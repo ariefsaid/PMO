@@ -192,3 +192,37 @@ it('refreshes after a conditional refusal and keeps the draft until Reset', asyn
   expect(screen.getByRole('combobox', { name: 'Down payment item' })).toHaveTextContent('REPLACEMENT');
   expect(h.set).toHaveBeenCalledTimes(1);
 });
+
+it('blocks repeated save after ACCOUNT_SETTING_CHANGED even when refresh returns the same value', async () => {
+  h.get.mockResolvedValue('ORIGINAL');
+  h.set.mockRejectedValueOnce({ code: 'ACCOUNT_SETTING_CHANGED' });
+  renderAccounting();
+  const user = userEvent.setup();
+  const field = await screen.findByRole('combobox', { name: 'Down payment item' });
+  await user.click(field);
+  await user.click(await screen.findByRole('option', { name: /PB-DOWN-PAYMENT/ }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText(/The setting or your access changed/)).toBeVisible();
+  expect(screen.queryByText(/The saved item changed/)).not.toBeInTheDocument();
+  expect(field).toHaveTextContent('PB-DOWN-PAYMENT');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(h.set).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(field).toHaveTextContent('ORIGINAL');
+  expect(screen.queryByText(/The setting or your access changed/)).not.toBeInTheDocument();
+});
+
+it('keeps the draft and Reset reachable when refresh fails after ACCOUNT_SETTING_CHANGED', async () => {
+  h.get.mockResolvedValueOnce('ORIGINAL').mockRejectedValueOnce(new Error('Network error'));
+  h.set.mockRejectedValueOnce({ code: 'ACCOUNT_SETTING_CHANGED' });
+  renderSetting();
+  const user = userEvent.setup();
+  const field = await screen.findByRole('combobox', { name: 'Down payment item' });
+  await user.click(field);
+  await user.click(await screen.findByRole('option', { name: /PB-DOWN-PAYMENT/ }));
+  await user.click(screen.getByRole('button', { name: 'Save item' }));
+  expect(await screen.findByText(/The setting or your access changed/)).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Down payment item' })).toHaveTextContent('PB-DOWN-PAYMENT');
+  expect(screen.getByRole('button', { name: 'Save item' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Reload saved values' })).toBeEnabled();
+});

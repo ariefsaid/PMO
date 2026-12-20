@@ -1,5 +1,6 @@
 {
   "accountSettingChanged": "Pengaturan atau akses Anda berubah. Periksa nilai terbaru sebelum menyimpan lagi.",
+  "accountSettingChangedRecovery": "Pengaturan atau akses Anda berubah. Perubahan Anda tetap disimpan; muat ulang nilai tersimpan untuk membuangnya.",
   "listChange": {
     "undo": "Urungkan",
     "stale": "Baris ini berubah. Urungkan perubahan Anda dan periksa nilai terbaru."

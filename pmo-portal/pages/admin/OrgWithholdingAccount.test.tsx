@@ -272,3 +272,40 @@ it('stages withholding until section save and keeps refreshed untouched accounts
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(h.set).toHaveBeenCalledWith({ ...NONE, pph23Account: 'Updated' }, { ...only('LEGACY'), pph23Account: 'Updated' }));
 });
+
+it('blocks repeated save after ACCOUNT_SETTING_CHANGED even when refresh returns the same values', async () => {
+  h.get.mockResolvedValue(only('LEGACY'));
+  h.set.mockRejectedValueOnce({ code: 'ACCOUNT_SETTING_CHANGED' });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter>
+    <SettingsSaveProvider administration><OrgWithholdingAccount /><SettingsSaveAction /></SettingsSaveProvider>
+  </MemoryRouter></ToastProvider></QueryClientProvider>);
+  const user = userEvent.setup();
+  const field = await screen.findByRole('combobox', { name: 'Default account' });
+  await user.click(field);
+  await user.click(await screen.findByRole('option', { name: /Tax Prepaid - DEMO/ }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText(/The setting or your access changed/)).toBeVisible();
+  expect(screen.queryByText(/The saved account changed/)).not.toBeInTheDocument();
+  expect(field).toHaveTextContent('Tax Prepaid - DEMO');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(h.set).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(field).toHaveTextContent('LEGACY');
+  expect(screen.queryByText(/The setting or your access changed/)).not.toBeInTheDocument();
+});
+
+it('keeps edits and Reset reachable when refresh fails after ACCOUNT_SETTING_CHANGED', async () => {
+  h.get.mockResolvedValueOnce(only('LEGACY')).mockRejectedValueOnce(new Error('Network error'));
+  h.set.mockRejectedValueOnce({ code: 'ACCOUNT_SETTING_CHANGED' });
+  renderSetting();
+  const user = userEvent.setup();
+  const field = await screen.findByRole('combobox', { name: 'Default account' });
+  await user.click(field);
+  await user.click(await screen.findByRole('option', { name: /Tax Prepaid - DEMO/ }));
+  await user.click(screen.getByRole('button', { name: 'Save account' }));
+  expect(await screen.findByText(/The setting or your access changed/)).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Default account' })).toHaveTextContent('Tax Prepaid - DEMO');
+  expect(screen.getByRole('button', { name: 'Save account' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Reload saved value' })).toBeEnabled();
+});
