@@ -442,7 +442,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     const queue = screen.getByTestId('approvals-queue-region');
     const row = within(queue).getByRole('button', { name: /Settled Generator/i });
     await userEvent.click(row);
-    expect(within(screen.getByTestId('approvals-preview-region')).getByRole('button', { name: /Approve/i })).toBeInTheDocument();
+    expect(within(screen.getByTestId('decision-bar')).getByRole('button', { name: /Approve/i })).toBeInTheDocument();
 
     // Clicking Retry on KPITileError refetches the failed read
     await userEvent.click(within(errorTile).getByRole('button', { name: /Retry/i }));
@@ -742,7 +742,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     const v3 = renderApprovals('/approvals?scope=work_order_acceptance', 1440);
     await userEvent.click(screen.getByRole('button', { name: /final/i }));
     const acceptanceLinks = within(screen.getByTestId('approvals-preview-region')).getAllByRole('link');
-    expect(acceptanceLinks).toHaveLength(2);
+    expect(acceptanceLinks).toHaveLength(1);
     expect(acceptanceLinks.every((link) => link.getAttribute('href') === '/work-orders/wo-222')).toBe(true);
     v3.unmount();
 
@@ -836,7 +836,7 @@ it('places record-only decisions in an open-record bar', async () => {
   state.database.data = [{ kind: 'daily_report', recordId: 'd1', projectId: null, title: 'Site report', createdAt: '2026-11-15T08:00:00Z' }];
   renderApprovals('/approvals');
   await userEvent.click(screen.getByRole('button', { name: /Site report/i }));
-  expect(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: /open record/i })).toHaveAttribute('href', '/site-reports/d1');
+  expect(within(screen.getByTestId('decision-bar')).getByRole('link', { name: /open record/i })).toHaveAttribute('href', '/site-reports/d1');
 });
 
 it('disables the material record action when its evidence fails to load', async () => {
@@ -848,9 +848,9 @@ it('disables the material record action when its evidence fails to load', async 
   const row = rows.find((candidate) => candidate.getAttribute('aria-pressed') !== null);
   expect(row).toBeDefined();
   await userEvent.click(row!);
-  const preview = screen.getByTestId('approvals-preview-region');
-  expect(within(preview).getByRole('button', { name: /open record/i })).toBeDisabled();
-  expect(within(preview).getByText(/evidence has not loaded/i)).toBeInTheDocument();
+  const bar = screen.getByTestId('decision-bar');
+  expect(within(bar).getByRole('button', { name: /open record/i })).toBeDisabled();
+  expect(within(bar).getByText(/evidence has not loaded/i)).toBeInTheDocument();
 });
 
 it('closes an expense decision dialog when selection changes to another claim', async () => {
@@ -858,8 +858,16 @@ it('closes an expense decision dialog when selection changes to another claim', 
   renderApprovals('/approvals?scope=expense');
   await userEvent.click(screen.getByRole('button', { name: /Claim 1/ }));
   const nextRow = screen.getByRole('button', { name: /Claim 2/ });
-  await userEvent.click(within(screen.getByTestId('approvals-preview-region')).getByRole('button', { name: /^reject$/i }));
+  await userEvent.click(within(screen.getByTestId('decision-bar')).getByRole('button', { name: /^reject$/i }));
   expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   fireEvent.click(nextRow);
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+});
+
+it('places the selected purchase actions in the shared bar outside the evidence pane', async () => {
+  state.proc.data = [makeProc('p1', 'Shared bar purchase', '2026-11-10T08:00:00Z', 100)];
+  renderApprovals('/approvals?scope=procurement');
+  const bar = screen.getByTestId('decision-bar');
+  expect(await within(bar).findByRole('button', { name: /^approve$/i })).toBeEnabled();
+  expect(within(screen.getByTestId('approvals-preview-region')).queryByRole('button', { name: /^approve$/i })).toBeNull();
 });

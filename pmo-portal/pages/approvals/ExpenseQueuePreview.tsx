@@ -9,6 +9,7 @@ import { useExpenseReceipts } from '@/src/hooks/useExpenseReceipts';
 import { availableExpenseActions } from '@/src/lib/expenses/expenseRules';
 import { formatCurrency } from '@/src/lib/format';
 import { ExpenseDecisionBar } from '../expenses/ExpenseDecisionBar';
+import { DecisionBar } from '@/src/components/blocks/DecisionBar';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ExpenseClaimEvidencePreview } from './ExpenseClaimApprovalSection';
 
@@ -31,7 +32,7 @@ export const ExpenseQueuePreview: React.FC<{ row: ExpenseClaimAwaiting; onDecide
     {lines.data && lines.data.length > 0 && <ul>{lines.data.map((line) => <li key={line.id}>{line.description} · {formatCurrency(Number(line.amount), claim.currency, { precision: 'minor' })}</li>)}</ul>}
     {unavailable && !lines.isPending && !list.isPending && <p role="status">{t('approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</p>}
     {own && realRole && ['Admin', 'Executive', 'Finance', 'Project Manager'].includes(realRole) && builtInRoleKey !== 'billing_officer' ? (
-      <div className="flex justify-end border-t border-border py-3"><Button variant="primary" disabled>{t('common:expenses.actions.approve', 'Approve')}</Button></div>
+      <DecisionBar><div className="flex w-full justify-end gap-2"><Button variant="primary" disabled>{t('common:expenses.actions.approve', 'Approve')}</Button></div></DecisionBar>
     ) : <ExpenseDecisionBar claim={claim} actions={actions} advanceOutstanding={null} decisionDisabled={unavailable} onDecided={onDecided} />}
   </div>;
 };

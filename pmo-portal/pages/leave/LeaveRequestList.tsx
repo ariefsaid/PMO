@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DecisionBar } from '@/src/components/blocks/DecisionBar';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -25,7 +26,7 @@ const range = (r: LeaveRequestRow) => (r.start_date === r.end_date ? formatDay(r
  * reason, who decides or decided, the decision note and the actions. `decide` lists requests waiting on the viewer: Approve and
  * Reject sit on the row. The actions are those the database says the viewer may take (`can_decide`, `is_mine`). UX only: the RPC decides.
  */
-export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: string; decide?: boolean; emptyAction?: { label: string; onClick: () => void }; onDecided?: () => string | void }> = ({ rows, tableId, decide: deciding = false, emptyAction, onDecided }) => {
+export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: string; decide?: boolean; emptyAction?: { label: string; onClick: () => void }; onDecided?: () => string | void; decisionInBar?: boolean }> = ({ rows, tableId, decide: deciding = false, emptyAction, onDecided, decisionInBar = false }) => {
   const { t } = useTranslation('crews');
   const writeError = useLeaveErrorText();
   const { toast } = useToast();
@@ -75,7 +76,7 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
           { key: 'status', header: t('crews:statusHeader', 'Status'), kind: 'status' as const,
             cell: (r: LeaveRequestRow) => <StatusPill variant={PILL[r.status]}>{statusLabel[r.status]}</StatusPill> },
         ]),
-    ...(deciding ? [{ key: 'decide', header: <span className="sr-only">{t('crews:leave.decision', 'Decision')}</span>, kind: 'actions' as const, cell: decideButtons }] : []),
+    ...(deciding && !decisionInBar ? [{ key: 'decide', header: <span className="sr-only">{t('crews:leave.decision', 'Decision')}</span>, kind: 'actions' as const, cell: decideButtons }] : []),
   ];
   return (
     <>
@@ -86,6 +87,7 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
         onActivate={(r) => setOpenId(r.id)}
         rowLabel={(r) => t('crews:leave.openRow', 'Open the leave of {{name}}', { name: r.person_name })}
         rowMenu={rows.some(mayCancel) ? (r) => (mayCancel(r) ? [{ label: t('crews:leave.cancel', 'Cancel request'), onClick: () => cancelRequest(r) }] : []) : undefined} />
+      {decisionInBar && rows.length === 1 && <DecisionBar><div className="flex w-full justify-end gap-2">{decideButtons(rows[0])}</div></DecisionBar>}
       <Drawer open={open !== null} onClose={() => setOpenId(null)}
         title={open ? `${open.person_name} ·\u00a0${open.type_name}` : ''}
         status={open ? <StatusPill variant={PILL[open.status]}>{statusLabel[open.status]}</StatusPill> : undefined}

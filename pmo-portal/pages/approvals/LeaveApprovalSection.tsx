@@ -21,7 +21,7 @@ export const LeaveApprovalSection: React.FC<{ selectedLeaveId?: string; onDecide
     <section aria-label={t('crews:leave.sectionLabel', 'Leave requests awaiting you')} className="mb-4">
       <Card seam className="bg-waiting-surface">
         <CardHead className="rounded-t-lg">{t('crews:leave.waiting', 'Waiting for your decision ({{count}})', { count: rows.length })}</CardHead>
-        <LeaveRequestList rows={rows} tableId="approvals-leave-table" decide onDecided={onDecided} />
+        <LeaveRequestList rows={rows} tableId="approvals-leave-table" decide decisionInBar={Boolean(selectedLeaveId)} onDecided={onDecided} />
       </Card>
     </section>
   );

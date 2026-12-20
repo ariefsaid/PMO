@@ -32,11 +32,12 @@ test('a project manager approves and returns purchases while the next evidence o
     const queue = page.getByTestId('approvals-queue-region');
     await queue.getByRole('button', { name: new RegExp(titles[0]) }).click();
     const pane = page.getByTestId('approvals-preview-region');
-    await pane.getByRole('button', { name: /^(approve|setujui)$/i }).click();
+    const bar = page.getByTestId('decision-bar');
+    await bar.getByRole('button', { name: /^(approve|setujui)$/i }).click();
     await page.getByRole('dialog').getByRole('button', { name: /^(approve|setujui)$/i }).click();
     await expect(visibleToast(page, 'Procurement approved')).toContainText(titles[0]);
     await expect(pane.getByRole('heading', { name: titles[1] })).toBeVisible();
-    await pane.getByRole('button', { name: /^(return|kembalikan)$/i }).click();
+    await bar.getByRole('button', { name: /^(return|kembalikan)$/i }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('textbox').fill('Please revise the requested quantity.');
     await dialog.getByRole('button', { name: /^(return|kembalikan)$/i }).click();

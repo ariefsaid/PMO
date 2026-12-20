@@ -1,3 +1,4 @@
+import { DecisionBar } from '@/src/components/blocks/DecisionBar';
 import { EvidenceFrame } from '@/src/components/blocks/InlinePreviewPanel';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 /**
@@ -246,7 +247,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
         </div>
 
         {(canTransition || isInline) && (
-          <div role="group" aria-label={t('approvalRow.decisionFor', 'Decision for {{title}}', { title: row.title })} className="sticky bottom-0 mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-background py-3">
+          <DecisionBar><div role="group" aria-label={t('approvalRow.decisionFor', 'Decision for {{title}}', { title: row.title })} className="flex w-full flex-wrap items-center justify-end gap-2">
             {isInline && <Link
               to={`/procurement/${row.id}`}
               state={returnState}
@@ -258,7 +259,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
               {t('approvalRow.open', 'Open procurement')}
             </Link>}
             {actionCluster}
-          </div>
+          </div></DecisionBar>
         )}
       </div>
 

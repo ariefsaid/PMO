@@ -1,4 +1,5 @@
 {
+  "decisionBar": "Decision bar",
   "openRecord": "Open record",
   "nextItem": "Next: {{title}}",
   "countLine": "{{count}} approvals waiting",

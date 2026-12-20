@@ -1,3 +1,4 @@
+import { DecisionBar } from '@/src/components/blocks/DecisionBar';
 import { InlinePreviewPanel } from '@/src/components/blocks/InlinePreviewPanel';
 import { WeekHoursTable } from './WeekHoursTable';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -255,7 +256,7 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
         </div>
 
         {hasDecisionActions && (
-          <div role="group" aria-label={t('timesheets:approvalQueue.decisionFor', 'Decision for {{name}}', { name })} className="sticky bottom-0 mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-background py-3">{actionButtons}</div>
+          <DecisionBar><div role="group" aria-label={t('timesheets:approvalQueue.decisionFor', 'Decision for {{name}}', { name })} className="flex w-full flex-wrap items-center justify-end gap-2">{actionButtons}</div></DecisionBar>
         )}
       </div>
 

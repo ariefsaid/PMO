@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DecisionBar } from '@/src/components/blocks/DecisionBar';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card } from '@/src/components/blocks/Card';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -78,9 +79,9 @@ export const SalesInvoiceApprovalSection: React.FC<{ selectedInvoiceId?: string;
             <li key={inv.id}>
               {selectedInvoiceId ? <div className="space-y-3 p-4">
                 <SalesInvoiceApprovalPreview inv={inv} />
-                <div className="sticky bottom-0 flex justify-end border-t border-border bg-background py-3">
+                <DecisionBar><div className="flex w-full justify-end gap-2">
                   <Button variant="primary" onClick={() => setTarget(inv)}>{t('financeCopy.approve', 'Approve')}</Button>
-                </div>
+                </div></DecisionBar>
               </div> : <SalesInvoiceApprovalRow inv={inv} onApprove={setTarget} />}
             </li>
           ))}

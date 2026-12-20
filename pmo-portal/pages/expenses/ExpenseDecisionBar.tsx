@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DecisionBar, useDecisionBarTarget } from '@/src/components/blocks/DecisionBar';
 import { DecisionContextSummary } from '@/src/components/blocks/DecisionContextSummary';
 import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
@@ -40,6 +41,7 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
   const { toast } = useToast();
   const { transition, recordReturn } = useExpenseClaimMutations();
   const isNarrow = useIsNarrow();
+  const inQueue = useDecisionBarTarget() !== undefined;
   const [dialog, setDialog] = useState<Dialog>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
@@ -95,8 +97,8 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
 
   return (
     <>
-    {!isNarrow && showButtons && (
-    <span className="flex flex-wrap items-center gap-2" data-testid="expense-decision-bar">
+    {(!isNarrow || inQueue) && showButtons && (
+    <DecisionBar><span className="flex flex-wrap items-center gap-2" data-testid="expense-decision-bar">
       {actions.includes('submit') && submitBlockedReason && <span id={`${claim.id}-submit-reason`} className="text-control text-muted-foreground">{submitBlockedReason}</span>}
       {actions.includes('submit') && (
         <Button variant="primary" disabled={transition.isPending || !!submitBlockedReason} aria-describedby={submitBlockedReason ? `${claim.id}-submit-reason` : undefined}
@@ -117,10 +119,10 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
         <Button variant="outline" onClick={() => openDialog('recordReturn')}><Icon name="dollar" />{t('expenses.actions.recordReturn', 'Record cash returned')}</Button>
       )}
       {actions.includes('cancel') && !cancelInMenu && <Button variant="ghost" onClick={() => openDialog('cancel')}><Icon name="x" />{cancelLabel}</Button>}
-    </span>
+    </span></DecisionBar>
     )}
-    <MobileDecisionBar actions={barActions} label={identity}
-      context={actions.includes('submit') && submitBlockedReason ? <span className="text-control">{submitBlockedReason}</span> : undefined} />
+    {!inQueue && <MobileDecisionBar actions={barActions} label={identity}
+      context={actions.includes('submit') && submitBlockedReason ? <span className="text-control">{submitBlockedReason}</span> : undefined} />}
 
       <ConfirmDialog
         open={dialog === 'approve'}

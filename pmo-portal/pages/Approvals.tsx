@@ -28,6 +28,7 @@ import { SalesInvoiceApprovalSection } from './approvals/SalesInvoiceApprovalSec
 import { PushAttentionSection } from './approvals/PushAttentionSection';
 import { EmployeeLinkConfirmSection } from './approvals/EmployeeLinkConfirmSection';
 import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection';
+import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
 import { nextDecisionItem } from './approvals/decisionNext';
 import { ApprovalKindChips, type KindChipOption } from './approvals/ApprovalKindChips';
@@ -667,6 +668,7 @@ const ApprovalsPageBody: React.FC = () => {
   const visibleQueueItems = paginatedQueue.items;
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [decisionBarTarget, setDecisionBarTarget] = useState<HTMLDivElement | null>(null);
   const pendingRestoreKeyRef = useRef<string | null>(null);
   const pendingFocusKeyRef = useRef<string | null>(null);
 
@@ -969,14 +971,14 @@ const ApprovalsPageBody: React.FC = () => {
         <p className="text-sm text-muted-foreground">{t('procurement:approvalQueue.pickItem', 'Pick an item above to see it and decide.')}</p>
       )}
       {selectedItem?.href && !['procurement', 'timesheets', 'expense', 'invoice', 'leave'].includes(selectedItem.kind) && (
-        <div className="sticky bottom-0 flex justify-end border-t border-border bg-background py-3">
+        <DecisionBar><div className="flex w-full justify-end gap-2">
           {materialEvidenceBlocked ? <div className="flex flex-col items-end gap-2">
             {!materialHeadersPending && <p role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</p>}
             <Button variant="primary" size="sm" disabled>{t('approvalInbox:openRecord', 'Open record')}</Button>
           </div> : <Link data-return-open="record" to={selectedItem.href} state={returnState} className={buttonClasses('primary', 'sm')}>
             {t('approvalInbox:openRecord', 'Open record')}
           </Link>}
-        </div>
+        </div></DecisionBar>
       )}
     </Card>
   );
@@ -1029,6 +1031,7 @@ const ApprovalsPageBody: React.FC = () => {
                 </p>
               </QueueSummary>
             ) : (
+              <DecisionBarProvider target={decisionBarTarget}>
               <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start">
                 <Card
                   variant="bare"
@@ -1149,7 +1152,11 @@ const ApprovalsPageBody: React.FC = () => {
                 </Card>
 
                 {isLargeScreen && previewRegion}
+                <div ref={setDecisionBarTarget} data-testid="decision-bar" role="region"
+                  aria-label={t('approvalInbox:decisionBar', 'Decision bar')}
+                  className={`${selectedItem ? '' : 'hidden'} lg:col-span-2 flex min-w-0 items-center gap-3 border-t border-border bg-background p-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--phone-nav-height)] max-lg:z-30`} />
               </div>
+              </DecisionBarProvider>
             )}
 
             {/* E06-REQ-20: the four non-decision sections stay below the queue with all gates and actions intact. */}

@@ -1,4 +1,5 @@
 {
+  "decisionBar": "Bilah keputusan",
   "openRecord": "Buka catatan",
   "nextItem": "Berikutnya: {{title}}",
   "countLine": "{{count}} persetujuan menunggu",
