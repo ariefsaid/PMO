@@ -126,7 +126,26 @@ describe('Expense claim one-page capture (AC-EXP1-001..005)', () => {
   expect(screen.getByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument();
   expect(h.navigate).not.toHaveBeenCalled();
  });
- it('keeps the primary action in ONE place: the sticky form footer, Cancel to its left, no copy at the top', () => { renderPage(); const saves = screen.getAllByRole('button', { name: 'Save draft' }); expect(saves).toHaveLength(1); expect(saves[0]).toHaveAttribute('type', 'submit'); const footer = screen.getByTestId('form-footer'); expect(footer).toContainElement(saves[0]); expect(footer.className).toContain('sticky'); expect(footer.className).toContain('bottom-[var(--phone-nav-height)]'); const cancel = screen.getByRole('button', { name: 'Cancel' }); expect(cancel.compareDocumentPosition(saves[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); });
+ it('keeps the primary action in ONE place: the docked form bar, ghost Cancel and Save draft to its left, no copy at the top', () => {
+  renderPage();
+  const submits = screen.getAllByRole('button', { name: 'Submit claim' });
+  const drafts = screen.getAllByRole('button', { name: 'Save draft' });
+  expect(submits).toHaveLength(1);
+  expect(drafts).toHaveLength(1);
+  expect(submits[0]).toHaveAttribute('type', 'submit');
+  expect(drafts[0]).toHaveAttribute('type', 'button');
+  const bar = screen.getByTestId('form-bar');
+  expect(bar).toHaveAttribute('data-mobile-action-bar');
+  expect(bar).toContainElement(drafts[0]);
+  expect(bar).toContainElement(submits[0]);
+  expect(bar.className).toContain('fixed');
+  expect(bar.className).toContain('bottom-[var(--phone-nav-height)]');
+  const cancel = screen.getByRole('button', { name: 'Cancel' });
+  expect(bar).toContainElement(cancel);
+  expect(cancel.className).toContain('hover:bg-muted');
+  expect(cancel.compareDocumentPosition(drafts[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(drafts[0].compareDocumentPosition(submits[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ });
  it('AC-EXP1-001 renders editable header, lines and receipts without a separate claim amount', () => { renderPage(); expect(screen.getByLabelText(/Title/)).toBeInTheDocument(); expect(screen.getByLabelText('Project')).toBeInTheDocument(); expect(screen.getByLabelText('Budget category')).toBeInTheDocument(); expect(screen.getByLabelText('Purpose')).toBeInTheDocument(); expect(screen.getByText('Lines')).toBeInTheDocument(); expect(screen.getByLabelText('Receipt (optional)')).toBeInTheDocument(); expect(screen.getAllByLabelText(/^Amount/)).toHaveLength(1); });
  it.each(['0', 'not-an-amount'])('C1: a populated invalid amount (%s) is reported as invalid, not missing', (amount) => {
   renderPage();
@@ -563,5 +582,131 @@ describe('E13 ENG-8 start at the new claim', () => {
   it('starts once when the page mounts and sends no done there', () => {
     renderPage();
     expect(jobTap()).toEqual(['started:ENG-8']);
+  });
+});
+
+describe('E07 shared FormBar on ExpenseClaimNew', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.cleanup.mockResolvedValue(undefined);
+    h.may.mockReturnValue(true);
+    h.claims = [];
+    h.readiness = 'ready';
+    h.choices = [];
+    h.limit = null;
+    h.orgCurrency = { currency: 'IDR', isResolved: true, isError: false };
+    h.adv.pending = false;
+    h.adv.error = false;
+    h.setFloat.mockResolvedValue(undefined);
+    h.capture.mockResolvedValue('claim-1');
+    h.transition.mockResolvedValue(undefined);
+  });
+
+  it('shows the bar from the first paint, advances the disabled reason step-by-step and enables Submit claim once filled', () => {
+    renderPage();
+    const submit = screen.getByRole('button', { name: 'Submit claim' });
+    const draft = screen.getByRole('button', { name: 'Save draft' });
+    expect(screen.getByTestId('form-bar')).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+    expect(draft).toBeEnabled();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Enter a title first.');
+    expect(submit).toHaveAccessibleDescription('Enter a title first.');
+
+    fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Site trip' } });
+    expect(submit).toBeDisabled();
+    expect(draft).toBeEnabled();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Add a line first');
+
+    fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: '2026-11-10' } });
+    expect(submit).toBeDisabled();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Choose a type on every line.');
+
+    fireEvent.change(screen.getByLabelText(/^Type/), { target: { value: 'Travel' } });
+    expect(submit).toBeDisabled();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Enter a description on every line.');
+
+    fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Taxi to site' } });
+    expect(submit).toBeDisabled();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Enter an amount on every line.');
+
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '120000' } });
+    expect(submit).toBeEnabled();
+    expect(screen.queryByTestId('form-bar-reason')).toBeNull();
+  });
+
+  it('keeps Submit claim enabled when only an amount format is invalid and shows the error beside the field after pressing it', () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Site trip' } });
+    fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: '2026-11-10' } });
+    fireEvent.change(screen.getByLabelText(/^Type/), { target: { value: 'Travel' } });
+    fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Taxi to site' } });
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '0' } });
+
+    const submit = screen.getByRole('button', { name: 'Submit claim' });
+    expect(submit).toBeEnabled();
+    expect(screen.queryByTestId('form-bar-reason')).toBeNull();
+
+    fireEvent.click(submit);
+    expect(screen.getByText(/Enter an amount greater than zero/)).toBeInTheDocument();
+    expect(h.capture).not.toHaveBeenCalled();
+  });
+
+  it('retains receipt attachment when submitting from the bar', async () => {
+    renderPage();
+    const receipt = new File(['receipt'], 'taxi.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Site taxi' } });
+    fireEvent.change(screen.getByLabelText('Receipt (optional)'), { target: { files: [receipt] } });
+    fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: '2026-11-10' } });
+    fireEvent.change(screen.getByLabelText(/^Type/), { target: { value: 'Travel' } });
+    fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Taxi to site' } });
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '85.50' } });
+
+    expect(screen.getByRole('button', { name: 'Remove taxi.pdf' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit claim' }));
+    await waitFor(() => expect(h.transition).toHaveBeenCalledWith({ id: 'claim-1', to: 'Submitted' }));
+    expect(h.capture.mock.calls[0][0]).toMatchObject({
+      header: { title: 'Site taxi' },
+      firstLine: { description: 'Taxi to site', amount: 85.5 },
+      receiptFile: receipt,
+    });
+  });
+
+  it('shows the bar reason while advances load or fail while keeping Cancel enabled', () => {
+    h.adv.pending = true;
+    const first = renderPage();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Waiting for your advances to load.');
+    expect(screen.getByRole('button', { name: 'Submit claim' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    first.unmount();
+
+    h.adv.pending = false;
+    h.adv.error = true;
+    renderPage();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent("Advances didn't load. Retry above.");
+    expect(screen.getByRole('button', { name: 'Submit claim' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  });
+
+  it('shows the spinner, keeps labels, disables Cancel and Save draft, and hides the reason while submitting', async () => {
+    let resolveCapture!: (claimId: string) => void;
+    h.capture.mockImplementationOnce(() => new Promise((resolve) => { resolveCapture = resolve; }));
+    renderPage();
+    fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Site trip' } });
+    fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: '2026-11-10' } });
+    fireEvent.change(screen.getByLabelText(/^Type/), { target: { value: 'Travel' } });
+    fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Taxi to site' } });
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '120' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit claim' }));
+    expect(screen.getByTestId('button-spinner')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Submit claim' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.queryByTestId('form-bar-reason')).toBeNull();
+
+    resolveCapture('claim-1');
+    await waitFor(() => expect(h.navigate).toHaveBeenCalledWith('/expenses/claim-1', { replace: true }));
   });
 });
