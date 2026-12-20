@@ -1,21 +1,25 @@
 -- project_overview_read.test.sql — AC-PERF-005/006: get_project_overview_read returns exactly what the individual
 -- reads return, for every role, refuses the way they refuse, and shows another org nothing.
 begin;
-select plan(35);
+select plan(59);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('06520000-0000-0000-0000-0000000000a0','POR A','IDR','Asia/Jakarta'), ('06520000-0000-0000-0000-0000000000b0','POR B','USD','UTC');
 insert into auth.users (id, email) values
   ('06520000-0000-0000-0000-0000000000a1','por-admin@example.test'), ('06520000-0000-0000-0000-0000000000a2','por-exec@example.test'),
   ('06520000-0000-0000-0000-0000000000a3','por-fin@example.test'),   ('06520000-0000-0000-0000-0000000000a4','por-pm@example.test'),
-  ('06520000-0000-0000-0000-0000000000a5','por-eng@example.test'),   ('06520000-0000-0000-0000-0000000000b1','por-b@example.test');
+  ('06520000-0000-0000-0000-0000000000a5','por-eng@example.test'),   ('06520000-0000-0000-0000-0000000000b1','por-b@example.test'),
+  ('06520000-0000-0000-0000-0000000000a6','por-disabled@example.test'), ('06520000-0000-0000-0000-0000000000b2','por-b-fin@example.test');
 insert into profiles (id, org_id, full_name, email, role, status) values
   ('06520000-0000-0000-0000-0000000000a1','06520000-0000-0000-0000-0000000000a0','Admin','por-admin@example.test','Admin','active'),
   ('06520000-0000-0000-0000-0000000000a2','06520000-0000-0000-0000-0000000000a0','Exec','por-exec@example.test','Executive','active'),
   ('06520000-0000-0000-0000-0000000000a3','06520000-0000-0000-0000-0000000000a0','Fin','por-fin@example.test','Finance','active'),
   ('06520000-0000-0000-0000-0000000000a4','06520000-0000-0000-0000-0000000000a0','PM','por-pm@example.test','Project Manager','active'),
   ('06520000-0000-0000-0000-0000000000a5','06520000-0000-0000-0000-0000000000a0','Eng','por-eng@example.test','Engineer','active'),
-  ('06520000-0000-0000-0000-0000000000b1','06520000-0000-0000-0000-0000000000b0','Other','por-b@example.test','Admin','active');
+  ('06520000-0000-0000-0000-0000000000b1','06520000-0000-0000-0000-0000000000b0','Other','por-b@example.test','Admin','active'),
+  ('06520000-0000-0000-0000-0000000000a6','06520000-0000-0000-0000-0000000000a0','Disabled finance','por-disabled@example.test','Finance','disabled'),
+  ('06520000-0000-0000-0000-0000000000b2','06520000-0000-0000-0000-0000000000b0','Other finance','por-b-fin@example.test','Finance','active');
+update organizations set hide_prices_from_requesters = true where id = '06520000-0000-0000-0000-0000000000a0';
 insert into projects (id, org_id, name, status, currency, contract_value, tax_treatment, tax_amount) values
   ('06520000-0000-0000-0000-0000000000d1','06520000-0000-0000-0000-0000000000a0','POR project','Ongoing Project','IDR',5000000,'exclusive',0);
 update projects set project_manager_id = '06520000-0000-0000-0000-0000000000a4' where id = '06520000-0000-0000-0000-0000000000d1';
@@ -50,6 +54,23 @@ insert into budget_versions (id, org_id, project_id, version, name, status) valu
   ('06520000-0000-0000-0000-0000000000f2','06520000-0000-0000-0000-0000000000a0','06520000-0000-0000-0000-0000000000d2',1,'big','Draft');
 insert into budget_line_items (org_id, budget_version_id, category, budgeted_amount)
   select '06520000-0000-0000-0000-0000000000a0','06520000-0000-0000-0000-0000000000f2','Labor',1 from generate_series(1,4001);
+-- The other organisation has its own distinguishable, populated header facts.
+insert into projects (id, org_id, name, status, currency, contract_value, tax_treatment, tax_amount) values
+  ('06520000-0000-0000-0000-0000000000d3','06520000-0000-0000-0000-0000000000b0','POR other project','Ongoing Project','USD',20000,'exclusive',0);
+insert into boq_items (id, org_id, project_id, item_code, description, unit, quantity, rate, line_no) values
+  ('06520000-0000-0000-0000-0000000000c3','06520000-0000-0000-0000-0000000000b0','06520000-0000-0000-0000-0000000000d3','B3','Other line','m',20,50,1);
+insert into work_orders (id, org_id, project_id, title, status, order_value, tax_treatment, tax_amount, currency) values
+  ('06520000-0000-0000-0000-000000000202','06520000-0000-0000-0000-0000000000b0','06520000-0000-0000-0000-0000000000d3','Other survey order','Issued',1000,'exclusive',0,'USD');
+insert into work_order_lines (org_id, work_order_id, boq_item_id, quantity) values
+  ('06520000-0000-0000-0000-0000000000b0','06520000-0000-0000-0000-000000000202','06520000-0000-0000-0000-0000000000c3',12);
+insert into survey_records (org_id, project_id, work_order_id, boq_item_id, survey_date, surveyed_quantity, quality_ready_quantity, status, recorded_by, confirmed_by, confirmed_at, confirm_basis) values
+  ('06520000-0000-0000-0000-0000000000b0','06520000-0000-0000-0000-0000000000d3','06520000-0000-0000-0000-000000000202','06520000-0000-0000-0000-0000000000c3','2026-12-01',7,6,'confirmed','06520000-0000-0000-0000-0000000000b2','06520000-0000-0000-0000-0000000000b1',now(),'standard');
+insert into budget_versions (id, org_id, project_id, version, name, status) values
+  ('06520000-0000-0000-0000-0000000000f3','06520000-0000-0000-0000-0000000000b0','06520000-0000-0000-0000-0000000000d3',1,'other','Draft');
+insert into budget_line_items (org_id, budget_version_id, category, budgeted_amount, actual_amount) values
+  ('06520000-0000-0000-0000-0000000000b0','06520000-0000-0000-0000-0000000000f3','Materials',2500,0);
+update budget_versions set status = 'Active' where id = '06520000-0000-0000-0000-0000000000f3';
+
 insert into external_domain_ownership (org_id, external_tier, domain) values
   ('06520000-0000-0000-0000-0000000000a0','clickup','tasks'), ('06520000-0000-0000-0000-0000000000a0','erpnext','procurement');
 
@@ -118,6 +139,25 @@ set local request.jwt.claims = '{"sub":"06520000-0000-0000-0000-0000000000a5","r
 select is(pg_temp.parity('06520000-0000-0000-0000-0000000000d1', true, true, true), '', 'AC-PERF-005 Engineer: refused exactly as the individual reads refuse (or equal)');
 select is(pg_temp.parity('06520000-0000-0000-0000-0000000000d1', false, false, false), '', 'AC-PERF-005 Engineer, delivery lens flags off: equal');
 
+-- A price-hidden delivery caller can still open its project but cannot request the money read.
+set local request.jwt.claims = '{"sub":"06520000-0000-0000-0000-0000000000a5","role":"authenticated"}';
+select is(public.is_active_member(), true, 'The price-hidden delivery caller is an active member');
+select is(public.actor_shown_prices(), false, 'The organisation hides prices from the delivery caller');
+select is((select count(*)::int from public.projects where id = '06520000-0000-0000-0000-0000000000d1'), 1, 'The delivery caller can read its own populated project');
+select ok((select survey_figures is null and budget_positions is null and finances is null and billing is null and boq_items is null and budget_versions is null and committed_spend is null
+  from public.get_project_overview_read('06520000-0000-0000-0000-0000000000d1', false, false, false)), 'The delivery overview returns no header money or budget position');
+select throws_ok($q$select * from public.get_project_overview_read('06520000-0000-0000-0000-0000000000d1', true, false, false)$q$, '42501', 'not authorized', 'The price-hidden caller cannot force the money projection');
+
+-- The same organisation and role as active Finance, with membership disabled.
+set local request.jwt.claims = '{"sub":"06520000-0000-0000-0000-0000000000a6","role":"authenticated"}';
+select is(public.is_active_member(), false, 'The disabled Finance caller is not an active member');
+select is(public.actor_shown_prices(), false, 'The disabled caller is not shown prices');
+select is((select count(*)::int from public.survey_certified_lines where work_order_id = '06520000-0000-0000-0000-000000000201'), 0, 'The disabled caller cannot see the populated survey');
+select is((select count(*)::int from public.project_budget_positions(array['06520000-0000-0000-0000-0000000000d1'::uuid])), 0, 'The disabled caller receives no position');
+select ok((select survey_figures is null and budget_positions is null and finances is null and billing is null and boq_items is null and budget_versions = '[]'::jsonb and milestones = '[]'::jsonb and comment_count = 0
+  from public.get_project_overview_read('06520000-0000-0000-0000-0000000000d1', false, false, true)), 'The disabled caller receives no project facts when budget is requested');
+select throws_ok($q$select * from public.get_project_overview_read('06520000-0000-0000-0000-0000000000d1', true, false, false)$q$, '42501', 'your account is not an active member of this organisation', 'The disabled caller cannot force the money projection');
+
 -- Concrete pins so an all-null parity cannot pass: Finance sees real figures in the right shape.
 set local request.jwt.claims = '{"sub":"06520000-0000-0000-0000-0000000000a3","role":"authenticated"}';
 select is((select jsonb_array_length(boq_items) from get_project_overview_read('06520000-0000-0000-0000-0000000000d1', true, true, true)), 2,
@@ -140,6 +180,8 @@ select is((select comment_count from get_project_overview_read('06520000-0000-00
 select ok((select budget_versions is null from get_project_overview_read('06520000-0000-0000-0000-0000000000d2', false, false, true)),
           'AC-PERF-005 an overflowing budget returns null so the client reads it itself');
 
+select is(public.is_active_member(), true, 'The Finance caller is an active member');
+select is(public.actor_shown_prices(), true, 'Active Finance retains price visibility');
 select is((select (budget_positions->0->>'active_budget_amount')::numeric from get_project_overview_read('06520000-0000-0000-0000-0000000000d1', true, true, true)), 1000000::numeric, 'Finance receives the canonical active budget position');
 select is((select (survey_figures->0->>'certified_quantity')::numeric from get_project_overview_read('06520000-0000-0000-0000-0000000000d1', true, true, true)), 4::numeric, 'Confirmed survey quantity arrives for the allocated line');
 set local request.jwt.claims = '{"sub":"06520000-0000-0000-0000-0000000000a5","role":"authenticated"}';
@@ -154,8 +196,23 @@ select is((select (finances is null and billing is null and boq_items is null an
              from get_project_overview_read('06520000-0000-0000-0000-0000000000d1', false, false, false)), true,
           'AC-PERF-005 flags off: gated sections are null');
 
+-- Active Finance cannot read the other organisation, despite its populated facts.
+set local request.jwt.claims = '{"sub":"06520000-0000-0000-0000-0000000000a3","role":"authenticated"}';
+select is((select count(*)::int from public.survey_certified_lines where work_order_id = '06520000-0000-0000-0000-000000000202'), 0, 'Finance cannot see the populated foreign survey');
+select is((select count(*)::int from public.project_budget_positions(array['06520000-0000-0000-0000-0000000000d3'::uuid])), 0, 'Finance cannot see the populated foreign budget position');
+select throws_ok($q$select * from public.get_project_overview_read('06520000-0000-0000-0000-0000000000d3', true, false, false)$q$, 'P0002', 'project not found', 'Finance cannot force the foreign money projection');
+select ok((select survey_figures is null and budget_positions is null and finances is null and billing is null and boq_items is null and budget_versions = '[]'::jsonb and milestones = '[]'::jsonb
+  from public.get_project_overview_read('06520000-0000-0000-0000-0000000000d3', false, false, true)), 'Finance sees no foreign header facts with the money flag off');
+
 -- AC-PERF-006: another org's caller gets nothing of this project.
 set local request.jwt.claims = '{"sub":"06520000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+select is(public.is_active_member(), true, 'The other organisation caller is active');
+select is(pg_temp.parity('06520000-0000-0000-0000-0000000000d3', true, true, true), '', 'The other organisation own header matches every standalone reader');
+select is((select (budget_positions->0->>'active_budget_amount')::numeric from public.get_project_overview_read('06520000-0000-0000-0000-0000000000d3', true, false, false)), 2500::numeric, 'The other organisation sees its own populated budget');
+select is((select (survey_figures->0->>'certified_quantity')::numeric from public.get_project_overview_read('06520000-0000-0000-0000-0000000000d3', true, false, false)), 7::numeric, 'The other organisation sees its own populated survey');
+select is((select (survey_figures->0->>'quality_ready_quantity')::numeric from public.get_project_overview_read('06520000-0000-0000-0000-0000000000d3', true, false, false)), 6::numeric, 'The other organisation sees its own quality-ready quantity');
+select is((select count(*)::int from public.survey_certified_lines where work_order_id = '06520000-0000-0000-0000-000000000201'), 0, 'The other organisation cannot see the first populated survey');
+select is((select count(*)::int from public.project_budget_positions(array['06520000-0000-0000-0000-0000000000d1'::uuid])), 0, 'The other organisation cannot see the first populated position');
 select is(pg_temp.parity('06520000-0000-0000-0000-0000000000d1', true, true, true), '', 'AC-PERF-006 another org: parity (same refusal or same empty answer)');
 select ok((select r.milestones = '[]'::jsonb and r.comment_count = 0 and r.finances is null and r.billing is null and r.boq_items is null
                   and r.budget_versions is null and r.committed_spend is null and r.reads_erp_ledger is null
