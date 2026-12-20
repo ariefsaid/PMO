@@ -1182,7 +1182,11 @@
     "nameRequired": "Masukkan nama kategori",
     "pendingBadge": "Baru",
     "removeDraft": "Hapus",
-    "removeDraftLabel": "Hapus kategori baru {{name}}"
+    "removeDraftLabel": "Hapus kategori baru {{name}}",
+    "pendingArchiveBadge": "Akan diarsipkan",
+    "pendingRestoreBadge": "Akan dipulihkan",
+    "undoArchive": "Batalkan arsip",
+    "undoRestore": "Batalkan pemulihan"
   },
   "documentTypes": {
     "countLine": "{{count}} jenis dokumen",

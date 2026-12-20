@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { DocumentCategory } from '@/src/lib/db/documentCategories';
 
-const state = vi.hoisted(() => ({ canManage: true, setAccess: vi.fn(), create: vi.fn(), archive: vi.fn(), rename: vi.fn() }));
+const state = vi.hoisted(() => ({ canManage: true, setAccess: vi.fn(), create: vi.fn(), archive: vi.fn(), rename: vi.fn(), restore: vi.fn() }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => state.canManage }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'o1' } }) }));
 vi.mock('@/src/lib/repositories', () => ({
@@ -17,7 +17,9 @@ vi.mock('@/src/lib/repositories', () => ({
       setAccess: (...a: unknown[]) => state.setAccess(...a),
       create: (...a: unknown[]) => state.create(...a),
       archive: (...a: unknown[]) => state.archive(...a),
-      rename: (...a: unknown[]) => state.rename(...a), restore: vi.fn(), reorder: vi.fn(),
+      rename: (...a: unknown[]) => state.rename(...a),
+      restore: (...a: unknown[]) => state.restore(...a),
+      reorder: vi.fn(),
     },
   },
 }));
@@ -43,6 +45,9 @@ beforeEach(() => {
   state.canManage = true;
   state.setAccess.mockResolvedValue(undefined);
   state.create.mockResolvedValue('new-id');
+  state.archive.mockResolvedValue(undefined);
+  state.restore.mockResolvedValue(undefined);
+  state.rename.mockResolvedValue(undefined);
   vi.mocked(repositories.documentCategory.list).mockResolvedValue(cats);
 });
 
@@ -312,5 +317,196 @@ describe('Administration › Document categories (deferred creation)', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(state.create).toHaveBeenCalledExactlyOnceWith('Combined category', ['Executive', 'Admin']));
     await waitFor(() => expect(state.setAccess).toHaveBeenCalledExactlyOnceWith('c-inv', ['Admin'], []));
+  });
+});
+
+describe('Administration › Document categories (deferred archive and restore)', () => {
+  const archivedCat: DocumentCategory = {
+    id: 'c-old',
+    name: 'Legacy',
+    is_system: false,
+    sort_order: 30,
+    archived_at: '2026-12-01T00:00:00Z',
+    roles: ['Admin'],
+  };
+  const catsWithArchived: DocumentCategory[] = [...cats, archivedCat];
+
+  const wrapAdmin = (client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => {
+    const tree = () => (
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <ToastProvider>
+            <SettingsSaveProvider administration>
+              <SettingsSaveAction />
+              <AdministrationDocumentCategories />
+            </SettingsSaveProvider>
+          </ToastProvider>
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+    return { ...render(tree()), rerenderAdmin: (view: ReturnType<typeof render>) => view.rerender(tree()) };
+  };
+
+  const confirmArchive = async (user: ReturnType<typeof userEvent.setup>, card: HTMLElement) => {
+    await user.click(within(card).getByRole('button', { name: /More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Archive$/ }));
+    await user.click(within(await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'))).getByRole('button', { name: /^Archive$/ }));
+  };
+
+  const clickRestore = async (user: ReturnType<typeof userEvent.setup>, card: HTMLElement) => {
+    await user.click(within(card).getByRole('button', { name: /More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Restore$/ }));
+  };
+
+  it('stages archive after confirmation until shared section Save', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(catsWithArchived);
+    wrapAdmin();
+    const card = await screen.findByTestId('document-category-c-inv');
+    await confirmArchive(user, card);
+    expect(state.archive).not.toHaveBeenCalled();
+    expect(within(card).getByText('Pending archive')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.archive).toHaveBeenCalledExactlyOnceWith('c-inv'));
+    await waitFor(() => expect(within(card).queryByText('Pending archive')).not.toBeInTheDocument());
+  });
+
+  it('stages restore until shared section Save while keeping the saved Archived badge visible', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(catsWithArchived);
+    wrapAdmin();
+    const card = await screen.findByTestId('document-category-c-old');
+    await clickRestore(user, card);
+    expect(state.restore).not.toHaveBeenCalled();
+    expect(within(card).getByText('Archived')).toBeInTheDocument();
+    expect(within(card).getByText('Pending restore')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.restore).toHaveBeenCalledExactlyOnceWith('c-old'));
+    await waitFor(() => expect(within(card).queryByText('Pending restore')).not.toBeInTheDocument());
+  });
+
+  it('supports undoing a staged archive or restore and resetting all pending status changes', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(catsWithArchived);
+    wrapAdmin();
+    const liveCard = await screen.findByTestId('document-category-c-inv');
+    const oldCard = await screen.findByTestId('document-category-c-old');
+    await confirmArchive(user, liveCard);
+    await clickRestore(user, oldCard);
+    await user.click(within(liveCard).getByRole('button', { name: /More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Undo archive$/ }));
+    expect(within(liveCard).queryByText('Pending archive')).not.toBeInTheDocument();
+    expect(within(oldCard).getByText('Pending restore')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(within(oldCard).queryByText('Pending restore')).not.toBeInTheDocument();
+    expect(state.archive).not.toHaveBeenCalled();
+    expect(state.restore).not.toHaveBeenCalled();
+  });
+
+  it('recovers from partial archive and restore failure without replaying succeeded writes', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(catsWithArchived);
+    state.archive.mockResolvedValueOnce(undefined);
+    state.restore
+      .mockRejectedValueOnce(new Error('Restore refused'))
+      .mockResolvedValueOnce(undefined);
+    wrapAdmin();
+    const liveCard = await screen.findByTestId('document-category-c-inv');
+    const oldCard = await screen.findByTestId('document-category-c-old');
+    await confirmArchive(user, liveCard);
+    await clickRestore(user, oldCard);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.archive).toHaveBeenCalledExactlyOnceWith('c-inv'));
+    await waitFor(() => expect(state.restore).toHaveBeenCalledExactlyOnceWith('c-old'));
+    expect(within(liveCard).queryByText('Pending archive')).not.toBeInTheDocument();
+    expect(within(oldCard).getByText('Pending restore')).toBeInTheDocument();
+    expect(within(oldCard).getByRole('alert')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.restore).toHaveBeenCalledTimes(2));
+    expect(state.archive).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(within(oldCard).queryByText('Pending restore')).not.toBeInTheDocument());
+  });
+
+  it('retains pending archive and restore drafts and blocks unauthorized writes when manage right is removed', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(catsWithArchived);
+    const view = wrapAdmin();
+    const liveCard = await screen.findByTestId('document-category-c-inv');
+    const oldCard = await screen.findByTestId('document-category-c-old');
+    await confirmArchive(user, liveCard);
+    await clickRestore(user, oldCard);
+    state.canManage = false;
+    view.rerenderAdmin(view);
+    expect(within(liveCard).getByText('Pending archive')).toBeInTheDocument();
+    expect(within(oldCard).getByText('Pending restore')).toBeInTheDocument();
+    expect(within(liveCard).queryByRole('button', { name: /More actions/ })).not.toBeInTheDocument();
+    expect(within(oldCard).queryByRole('button', { name: /More actions/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
+    expect(state.archive).not.toHaveBeenCalled();
+    expect(state.restore).not.toHaveBeenCalled();
+    state.canManage = true;
+    view.rerenderAdmin(view);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.archive).toHaveBeenCalledExactlyOnceWith('c-inv'));
+    await waitFor(() => expect(state.restore).toHaveBeenCalledExactlyOnceWith('c-old'));
+  });
+
+  it('does not send a queued archive if manage right is removed during an earlier role write', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(catsWithArchived);
+    let finishAccess!: () => void;
+    state.setAccess.mockImplementationOnce(() => new Promise<void>((resolve) => { finishAccess = resolve; }));
+    const view = wrapAdmin();
+    const drawCard = await screen.findByTestId('document-category-c-draw');
+    const liveCard = await screen.findByTestId('document-category-c-inv');
+    await user.click(within(drawCard).getByRole('checkbox', { name: /Finance/ }));
+    await confirmArchive(user, liveCard);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.setAccess).toHaveBeenCalled());
+    state.canManage = false;
+    view.rerenderAdmin(view);
+    finishAccess();
+    await waitFor(() => expect(screen.getByText(/Some changes were not saved/i)).toBeInTheDocument());
+    expect(state.archive).not.toHaveBeenCalled();
+    expect(within(liveCard).getByText('Pending archive')).toBeInTheDocument();
+  });
+
+  it('runs role, rename, create, archive, and restore together in one Save pass', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(catsWithArchived);
+    wrapAdmin();
+    const drawCard = await screen.findByTestId('document-category-c-draw');
+    const liveCard = await screen.findByTestId('document-category-c-inv');
+    const oldCard = await screen.findByTestId('document-category-c-old');
+    await user.click(within(drawCard).getByRole('checkbox', { name: /Finance/ }));
+    await user.click(within(liveCard).getByRole('button', { name: /More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Rename$/ }));
+    const input = within(liveCard).getByLabelText('Category name');
+    await user.clear(input);
+    await user.type(input, 'Bills');
+    await confirmArchive(user, liveCard);
+    await clickRestore(user, oldCard);
+    await user.click(screen.getByRole('button', { name: 'New category' }));
+    const form = await screen.findByTestId('document-category-new');
+    await user.type(within(form).getByLabelText(/Category name/i), 'Legal');
+    await user.click(screen.getByRole('button', { name: /Create category/i }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.setAccess).toHaveBeenCalledExactlyOnceWith('c-draw', ['Executive', 'Project Manager', 'Engineer', 'Admin'], []));
+    await waitFor(() => expect(state.rename).toHaveBeenCalledExactlyOnceWith('c-inv', 'Bills'));
+    await waitFor(() => expect(state.create).toHaveBeenCalledExactlyOnceWith('Legal', ['Admin']));
+    await waitFor(() => expect(state.archive).toHaveBeenCalledExactlyOnceWith('c-inv'));
+    await waitFor(() => expect(state.restore).toHaveBeenCalledExactlyOnceWith('c-old'));
+  });
+
+  it('restores immediately in standalone mode', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(catsWithArchived);
+    wrap();
+    const oldCard = await screen.findByTestId('document-category-c-old');
+    await clickRestore(user, oldCard);
+    await waitFor(() => expect(state.restore).toHaveBeenCalledExactlyOnceWith('c-old'));
   });
 });
