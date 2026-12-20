@@ -45,6 +45,11 @@ test('AC-ICM-013: a listed type, closed issues grouped by it, and effective hour
   // The Admin adds the type on the Administration card.
   await signIn(page, 'admin@acme.test');
   await page.goto('/administration/projects#projects-issues');
+  const grouping = page.getByLabel('Default grouping', { exact: true });
+  await expect(grouping).toHaveValue('type');
+  await grouping.selectOption('department_groups');
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(grouping).toHaveValue('type');
   const card = page.getByRole('region', { name: 'Issue types' });
   await card.getByLabel('New issue type').fill(type);
   await card.getByRole('button', { name: 'Add', exact: true }).click();
