@@ -104,7 +104,9 @@
       "neededBy": "Tanggal dibutuhkan belum diisi.",
       "noLocation": "Proyek ini belum punya lokasi pengiriman.",
       "plan": "Menunggu kuantitas rencana dimuat.",
+      "planFailed": "Kuantitas rencana belum termuat. Coba lagi di atas.",
       "project": "Pilih proyek terlebih dahulu.",
+      "quantity": "Isi jumlah di setiap baris.",
       "workOrder": "Pilih work order."
     },
     "chooseDestination": "Pilih lokasi",

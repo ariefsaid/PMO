@@ -104,7 +104,9 @@
       "neededBy": "Needed-by date is missing.",
       "noLocation": "This project has no delivery location yet.",
       "plan": "Waiting for the planned quantities to load.",
+      "planFailed": "Planned quantities didn't load. Retry above.",
       "project": "Choose a project first.",
+      "quantity": "Enter a quantity on every line.",
       "workOrder": "Choose a work order."
     },
     "chooseDestination": "Choose a location",
