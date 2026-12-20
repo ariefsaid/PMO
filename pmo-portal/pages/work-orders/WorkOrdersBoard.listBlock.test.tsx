@@ -364,6 +364,17 @@ describe('the SPK list on the block', () => {
     expect(screen.getByText('Work 26')).toBeInTheDocument();
   });
 
+  it('leaves the retained list accessible when the full page opens', async () => {
+    h.rows = [row('wo-1', 'Work 1', 'Issued')];
+    renderBoard();
+    await userEvent.click(screen.getByRole('button', { name: /open WO-1.*Work 1/i }));
+    const drawer = await screen.findByRole('dialog', { name: 'Work 1' });
+    await userEvent.click(within(drawer).getByRole('link', { name: 'Open full page' }));
+    expect(screen.getByTestId('route-search')).toHaveTextContent('/work-orders/wo-1');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('rowheader', { name: /Work 1/ })).toBeVisible();
+  });
+
   it('pages the list at the bottom once it outgrows one page', async () => {
     h.rows = Array.from({ length: 30 }, (_, index) => row(`wo-${index + 1}`, `Work ${index + 1}`, 'Issued'));
     renderBoard();

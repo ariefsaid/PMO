@@ -657,7 +657,11 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       />
       {!projectId && selectedOrder && (
         <Drawer open title={selectedOrder.title} subtitle={selectedOrder.wo_number} onClose={() => setSelectedOrderId(null)}
-          headerActions={<Link className={buttonClasses('outline')} to={`/work-orders/${selectedOrder.id}`}>{t('all.openFullPage', 'Open full page')}</Link>}>
+          headerActions={<Link className={buttonClasses('outline')} to={`/work-orders/${selectedOrder.id}`}
+            onClick={(event) => {
+              // Back can restore the mounted list, including an open modal.
+              if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setSelectedOrderId(null);
+            }}>{t('all.openFullPage', 'Open full page')}</Link>}>
           <DrawerTotals rows={columns.filter((column) => ['progress', 'cost', 'costBasis', 'budget', 'value', 'billed', 'missing', 'end'].includes(column.key))
             .map((column) => ({ label: column.header, value: column.cell(selectedOrder) }))} />
         </Drawer>
