@@ -269,7 +269,7 @@ describe('Project Manager home (one question: what needs me, which of my project
     expect(within(waitsRegion()).queryByRole('link', { name: /0 tasks/ })).not.toBeInTheDocument();
   });
 
-  it('shows my contract value under the header, then what waits on me, then my projects, with working destinations and one help control', () => {
+  it('shows waiting, my projects, then my contract value, with working destinations and one help control', () => {
     renderDashboard();
     expect(screen.getByRole('heading', { level: 1, name: 'My dashboard' })).toBeInTheDocument();
     // Refresh matches the other homes' compact button; what matters is its touch target, not its height token.
@@ -288,9 +288,9 @@ describe('Project Manager home (one question: what needs me, which of my project
     expect(tile).toHaveTextContent('3 projects');
     expect(within(tile).getByRole('link')).toHaveAttribute('href', '/projects?filter=delivery&pm=pm-1');
 
-    // The figure strip sits under the header, ahead of both lists.
-    expect(tile.compareDocumentPosition(waitsRegion()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The queue and project list precede the position figure.
     expect(waitsRegion().compareDocumentPosition(projectsRegion()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(projectsRegion().compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(projectsRegion()).getByRole('link', { name: 'All 3 projects' })).toHaveAttribute('href', '/projects?filter=delivery&pm=pm-1');
   });
 
@@ -440,7 +440,10 @@ describe('Project Manager home — layouts', () => {
     expect(screen.queryByTestId('kpi-tasks-overdue')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Delivery and budget used by project' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Overdue tasks by project' })).not.toBeInTheDocument();
-    expect(await screen.findByRole('img', { name: /plan vs actual by project/i })).toBeInTheDocument();
+    const chart = await screen.findByRole('img', { name: /plan vs actual by project/i });
+    const workOrders = screen.getByTestId('work-orders-tile');
+    expect(screen.getByTestId('kpi-my-contract-value').compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(chart.compareDocumentPosition(workOrders) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('Overview includes sorted contract, budget, and known spending in the project comparison chart', async () => {
@@ -470,6 +473,8 @@ describe('Project Manager home — layouts', () => {
     localStorage.setItem('home-layout', 'focused');
     renderDashboard();
     expect(screen.getByTestId('kpi-my-contract-value')).toBeInTheDocument();
+    expect(waitsRegion().compareDocumentPosition(projectsRegion()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(projectsRegion().compareDocumentPosition(screen.getByTestId('kpi-my-contract-value')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByTestId('kpi-team-hours')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Overdue tasks by project' })).not.toBeInTheDocument();
   });
