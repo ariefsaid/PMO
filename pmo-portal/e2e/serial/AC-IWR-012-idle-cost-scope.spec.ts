@@ -49,6 +49,8 @@ test('AC-IWR-012 an Admin makes idle cost cover people and rented equipment and 
   const scope = page.getByRole('combobox', { name: 'Idle cost covers' });
   await expect(scope).toHaveValue('labour_average');
   await scope.selectOption('people_and_equipment');
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reset', exact: true })).toHaveCount(0);
   await expect(scope).toHaveValue('people_and_equipment');
   await page.reload();
   await expect(page.getByRole('combobox', { name: 'Idle cost covers' })).toHaveValue('people_and_equipment');

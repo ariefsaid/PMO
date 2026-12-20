@@ -1554,6 +1554,8 @@
     "save": "Save changes",
     "saving": "Saving…",
     "changed": "Changed",
+    "draftHeld": "Your unsaved change is kept. Reset it or resume editing when access returns.",
+    "remoteChanged": "The saved setting changed. Your edit is kept; reset to load the saved value.",
     "confirmTitle": "Discard your changes?",
     "confirmBody": "Your unsaved changes will be lost.",
     "discard": "Discard changes",
