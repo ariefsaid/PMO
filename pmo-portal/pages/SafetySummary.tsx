@@ -59,11 +59,16 @@ const SafetySummary: React.FC = () => {
   if (!enabled.data) return <ListState variant="empty" icon="reports" title={t('summary.off', 'Safety records are turned off for this organisation. An Admin can turn them on under Modules.')} />;
 
   const figures = summary.data ? deriveSafetySummaryView(summary.data) : [];
+  const incidentKeys: SafetyFigureKey[] = ['lostTimeIncidents', 'recordableIncidents', 'nearMisses'];
+  const orderedFigures = (items: SafetyFigure[]) => {
+    const isActiveIncident = (f: SafetyFigure) => incidentKeys.includes(f.key) && f.value !== null && f.value > 0;
+    return [...items.filter(isActiveIncident), ...items.filter((f) => !isActiveIncident(f))];
+  };
   const label = (f: SafetyFigure) => t(`summary.figure.${f.key}`, FIGURE_LABEL[f.key]);
   const value = (f: SafetyFigure) => (f.value === null ? '—' : f.unit === 'minutes' ? formatSafetyMinutes(f.value) : String(f.value));
   const hidden = figures.filter((f) => f.hidden);
   const tiles = !summary.isPending && !summary.isError && <div data-testid="safety-figures"><KPIRow dashboardCount={figures.length} className="min-[900px]:grid-flow-row min-[900px]:grid-cols-6 min-[900px]:auto-cols-auto min-[900px]:[&>*]:col-span-2 min-[900px]:[&>*:nth-child(n+7)]:col-span-3">
-    {(client ? deriveSafetySummaryView({ ...summary.data, ...toClientExport(summary.data), timezone: '', projectId: null, hidden: summary.data.hidden }) : figures).map((f) => {
+    {orderedFigures(client ? deriveSafetySummaryView({ ...summary.data, ...toClientExport(summary.data), timezone: '', projectId: null, hidden: summary.data.hidden }) : figures).map((f) => {
       const kind = DETAIL_KIND[f.key];
       const drill = !client && kind && f.value !== null && f.value > 0;
       return <KPITile key={f.key} icon="reports" tone="blue" label={label(f)} value={<span data-testid={`safety-figure-${f.key}`}>{value(f)}</span>} footerContent={(targets.data?.[f.key] != null || drill) ? <>
