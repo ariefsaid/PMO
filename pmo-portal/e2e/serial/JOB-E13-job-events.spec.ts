@@ -100,8 +100,9 @@ test('JOB-E13 PM-2 a Project Manager opens Approvals and decides a purchase requ
     await page.goto('/approvals?scope=procurement');
     await expect.poll(async () => (await jobEvents(page)).map((e) => e.event), { timeout: 20_000 }).toEqual(['user_job_started']);
 
-    // Open the request from the inbox (a client-side move, so the open start stays open) and approve it.
-    await page.getByRole('link', { name: new RegExp(tag) }).first().click();
+    // Select the request in the inbox, then open it from the side panel (a client-side move, so the open start stays open) and approve it.
+    await page.getByRole('button', { name: new RegExp(tag) }).first().click();
+    await page.getByRole('link', { name: 'Open procurement' }).click();
     await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Requested', { timeout: 15_000 });
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true }).click();
