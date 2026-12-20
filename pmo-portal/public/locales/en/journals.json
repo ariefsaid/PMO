@@ -70,6 +70,11 @@
     "taxDeposit": "Tax deposit"
   },
   "list": {
+    "listCount_one": "{{count}} journal",
+    "listCount_other": "{{count}} journals",
+    "listCountFiltered_one": "{{matching}} of {{total}} journal",
+    "listCountFiltered_other": "{{matching}} of {{total}} journals",
+
     "origin": "Source",
     "emptySub": "Journals appear here for the selected dates.",
     "searchPlaceholder": "Search journals…",

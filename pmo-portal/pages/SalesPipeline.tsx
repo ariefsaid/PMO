@@ -102,7 +102,7 @@ const SalesPipeline: React.FC = () => {
       forceFrame
       title={t('shell.nav.sales', 'Sales Pipeline')}
       // While Won and Lost still load the line holds its one-line height, so the header does not grow when they land (AC-NBR-030).
-      countLine={ready ? (m.resultsComplete ? t('sales:results.many', { count: m.filtered.length, defaultValue: '{{count}} projects' }) : '\u00A0') : undefined}
+      toolbarCount={ready ? (m.resultsComplete ? t('sales:results.many', { count: m.filtered.length, defaultValue: '{{count}} projects' }) : '\u00A0') : undefined}
       help={t('sales:options.weightedNote', 'Value × chance of winning')}
       headerSubtitle={<FigureHiddenLine compact />}
       primaryAction={<NewProjectButton m={m} />}
