@@ -311,6 +311,20 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     expect(within(await screen.findByTestId('wo-category-ledger-equipment-0')).getByRole('button', { name: 'Lihat 6 baris di buku biaya' })).toBeInTheDocument();
   });
 
+  it('keeps people who share a name separate while combining one person’s timesheet entries', () => {
+    const entry = (recordId: string, personId: string | null) =>
+      amountLine({ source: 'timesheet_entry', recordId, personId, quantityUnit: 'hours' });
+    const label = { person: 'Sam', weekStart: '2026-11-09' };
+    const items = buildCategoryItems('labour', [
+      entry('a', 'one'), entry('b', 'two'), entry('c', 'one'), entry('d', null), entry('e', null),
+    ], 'IDR', { a: label, b: label, c: label, d: label, e: label });
+    expect(items).toHaveLength(4);
+    expect(items.every(item => item.label === 'Sam')).toBe(true);
+    expect(items[0].lines.map(line => line.recordId)).toEqual(['a', 'c']);
+    expect(items.map(item => item.quantity)).toEqual([2, 1, 1, 1]);
+    expect(items.map(item => item.actual)).toEqual(['200.00', '100.00', '100.00', '100.00']);
+  });
+
   it('does not infer or combine machines when the authorized ledger rows are unavailable', () => {
     const items = buildCategoryItems('equipment', [amountLine({ recordId: 'one', reference: null, amount: null, reason: 'unresolved-direct' }), amountLine({ recordId: 'two', reference: null })], 'IDR');
     expect(items).toHaveLength(2);

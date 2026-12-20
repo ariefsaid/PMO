@@ -235,7 +235,9 @@ export function buildCategoryItems(
       key = `equipment|${identity}|${unit ?? ''}`;
     } else if (line.source === 'timesheet_entry' && sheet?.person) {
       label = sheet.person;
-      key = `timesheet_entry|${sheet.person}|${unit ?? ''}`;
+      // Names can coincide. Without a visible person ID, keep each entry separate.
+      const identity = line.personId ? `person:${line.personId}` : `entry:${line.recordId}`;
+      key = `timesheet_entry|${identity}|${unit ?? ''}`;
     } else if (line.source === 'timesheet_entry' || line.source === 'attendance_day' || line.source === 'headcount_day') {
       label = cleanRef;
       key = `${line.source}|${line.labourClassId ?? ''}|${cleanRef ?? ''}|${unit ?? ''}`;
