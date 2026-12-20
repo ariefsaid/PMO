@@ -10,6 +10,7 @@ import { availableExpenseActions } from '@/src/lib/expenses/expenseRules';
 import { formatCurrency } from '@/src/lib/format';
 import { ExpenseDecisionBar } from '../expenses/ExpenseDecisionBar';
 import { DecisionBar } from '@/src/components/blocks/DecisionBar';
+import { ListState } from '@/src/components/blocks/ListState';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ExpenseClaimEvidencePreview } from './ExpenseClaimApprovalSection';
 
@@ -30,7 +31,11 @@ export const ExpenseQueuePreview: React.FC<{ row: ExpenseClaimAwaiting; onDecide
     <Link data-return-open="decision" to={`/expenses/${claim.id}`} className="text-primary-text underline">{t('expenseClaims:approvals.reviewDecision', 'Review and decide')}</Link>
     <ExpenseClaimEvidencePreview claim={claim} />
     {lines.data && lines.data.length > 0 && <ul>{lines.data.map((line) => <li key={line.id}>{line.description} · {formatCurrency(Number(line.amount), claim.currency, { precision: 'minor' })}</li>)}</ul>}
-    {unavailable && !lines.isPending && !list.isPending && <p role="status">{t('approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</p>}
+    {unavailable && !lines.isPending && !list.isPending && <>
+      <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', "Couldn't load decision evidence")}
+        onRetry={() => { void lines.refetch(); void list.refetch(); }} />
+      <DecisionBar><span role="status" className="text-control text-muted-foreground">{t('approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span></DecisionBar>
+    </>}
     {own && realRole && ['Admin', 'Executive', 'Finance', 'Project Manager'].includes(realRole) && builtInRoleKey !== 'billing_officer' ? (
       <DecisionBar><div className="flex w-full justify-end gap-2"><Button variant="primary" disabled>{t('common:expenses.actions.approve', 'Approve')}</Button></div></DecisionBar>
     ) : <ExpenseDecisionBar claim={claim} actions={actions} advanceOutstanding={null} decisionDisabled={unavailable} onDecided={onDecided} />}

@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({ transition: vi.fn(), toast: vi.fn() }));
 vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaimMutations: () => ({ transition: { mutateAsync: h.transition, isPending: false }, recordReturn: { mutateAsync: vi.fn(), isPending: false } }) }));
 vi.mock('@/src/hooks/useIsNarrow', () => ({ useIsNarrow: () => false }));
 vi.mock('@/src/components/blocks/Toast', () => ({ useToast: () => ({ toast: h.toast }) }));
+import { DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { ExpenseDecisionBar } from '../expenses/ExpenseDecisionBar';
 const claim = { id: 'claim-1', claim_number: 'EXP-1', title: 'Taxi', amount: 42, currency: 'USD', kind: 'claim', advance_id: null } as never;
 beforeEach(() => { h.transition.mockReset(); h.toast.mockReset(); });
@@ -31,4 +32,27 @@ it('keeps the rejection dialog open and does not advance when the transition fai
   await userEvent.click(within(dialog).getByRole('button', { name: /^reject$/i }));
   expect(onDecided).not.toHaveBeenCalled();
   expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+});
+it('closes a staged decision when its evidence becomes unavailable', async () => {
+  const view = render(<ExpenseDecisionBar claim={claim} actions={['approve', 'reject']} advanceOutstanding={null} />);
+  await userEvent.click(screen.getByRole('button', { name: /^reject$/i }));
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  view.rerender(<ExpenseDecisionBar claim={claim} actions={['approve', 'reject']} advanceOutstanding={null} decisionDisabled />);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(h.transition).not.toHaveBeenCalled();
+});
+it('closes a staged decision when the queue source fails', async () => {
+  const Harness = ({ blocked }: { blocked: boolean }) => {
+    const [target, setTarget] = React.useState<HTMLDivElement | null>(null);
+    return <DecisionBarProvider target={target} blocked={blocked}>
+      <ExpenseDecisionBar claim={claim} actions={['approve', 'reject']} advanceOutstanding={null} />
+      <div ref={setTarget} />
+    </DecisionBarProvider>;
+  };
+  const view = render(<Harness blocked={false} />);
+  await userEvent.click(screen.getByRole('button', { name: /^reject$/i }));
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  view.rerender(<Harness blocked />);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(h.transition).not.toHaveBeenCalled();
 });

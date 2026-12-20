@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DecisionBar } from '@/src/components/blocks/DecisionBar';
+import { DecisionBar, useDecisionEvidenceBlocked } from '@/src/components/blocks/DecisionBar';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -26,8 +26,10 @@ const range = (r: LeaveRequestRow) => (r.start_date === r.end_date ? formatDay(r
  * reason, who decides or decided, the decision note and the actions. `decide` lists requests waiting on the viewer: Approve and
  * Reject sit on the row. The actions are those the database says the viewer may take (`can_decide`, `is_mine`). UX only: the RPC decides.
  */
-export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: string; decide?: boolean; emptyAction?: { label: string; onClick: () => void }; onDecided?: () => string | void; decisionInBar?: boolean }> = ({ rows, tableId, decide: deciding = false, emptyAction, onDecided, decisionInBar = false }) => {
+export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: string; decide?: boolean; emptyAction?: { label: string; onClick: () => void }; onDecided?: () => string | void; decisionInBar?: boolean; decisionDisabled?: boolean }> = ({ rows, tableId, decide: deciding = false, emptyAction, onDecided, decisionInBar = false, decisionDisabled = false }) => {
   const { t } = useTranslation('crews');
+  const sourceBlocked = useDecisionEvidenceBlocked();
+  const blocked = decisionDisabled || sourceBlocked;
   const writeError = useLeaveErrorText();
   const { toast } = useToast();
   const { decide, cancel } = useLeaveMutations();
@@ -40,8 +42,10 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
   const [rejecting, setRejecting] = useState<LeaveRequestRow | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => { if (blocked) setRejecting(null); }, [blocked]);
   const open = rows.find((r) => r.id === openId) ?? null;
   const run = async (fn: () => Promise<unknown>, done: string, decided?: LeaveRequestRow) => {
+    if (decided && (blocked || (decisionInBar && decided.is_mine))) return;
     setProblem(null);
     try { await fn(); const next = decided ? onDecided?.() : undefined; const detail = decided ? [decided.person_name, decided.type_name, next ? t('crews:leave.nextItem', 'Next: {{title}}', { title: next }) : null].filter(Boolean).join(' · ') : undefined; toast(done, detail, 'success'); } catch (err) { setProblem(writeError(err)); }
   };
@@ -60,8 +64,8 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
   };
   const decideButtons = (r: LeaveRequestRow) => (mayDecide(r) ? (
     <span className="inline-flex gap-2">
-      <Button variant="outline" size="sm" onClick={() => setRejecting(r)}>{t('crews:leave.reject', 'Reject')}</Button>
-      <Button variant="primary" size="sm" onClick={() => approve(r)}>{t('crews:leave.approve', 'Approve')}</Button>
+      <Button variant="outline" size="sm" disabled={blocked || (decisionInBar && r.is_mine)} onClick={() => setRejecting(r)}>{t('crews:leave.reject', 'Reject')}</Button>
+      <Button variant="primary" size="sm" disabled={blocked || (decisionInBar && r.is_mine)} onClick={() => approve(r)}>{t('crews:leave.approve', 'Approve')}</Button>
     </span>
   ) : null);
   const columns: Column<LeaveRequestRow>[] = [
@@ -87,15 +91,15 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
         onActivate={(r) => setOpenId(r.id)}
         rowLabel={(r) => t('crews:leave.openRow', 'Open the leave of {{name}}', { name: r.person_name })}
         rowMenu={rows.some(mayCancel) ? (r) => (mayCancel(r) ? [{ label: t('crews:leave.cancel', 'Cancel request'), onClick: () => cancelRequest(r) }] : []) : undefined} />
-      {decisionInBar && rows.length === 1 && <DecisionBar><div className="flex w-full justify-end gap-2">{decideButtons(rows[0])}</div></DecisionBar>}
+      {decisionInBar && rows.length === 1 && <DecisionBar><div className="flex w-full flex-wrap items-center justify-end gap-2">{decisionDisabled && !sourceBlocked && <span role="status" className="text-control text-muted-foreground">{t('crews:leave.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}{rows[0].is_mine && <span role="status" className="text-control text-muted-foreground">{t('crews:leave.ownRequest', 'You submitted this leave request. Another user must approve it.')}</span>}{decideButtons(rows[0])}</div></DecisionBar>}
       <Drawer open={open !== null} onClose={() => setOpenId(null)}
         title={open ? `${open.person_name} ·\u00a0${open.type_name}` : ''}
         status={open ? <StatusPill variant={PILL[open.status]}>{statusLabel[open.status]}</StatusPill> : undefined}
         footer={open && (mayDecide(open) || mayCancel(open)) ? (
           <div className="flex flex-wrap justify-end gap-2">
             {mayCancel(open) && <Button variant="ghost" onClick={() => { cancelRequest(open); setOpenId(null); }}>{t('crews:leave.cancel', 'Cancel request')}</Button>}
-            {mayDecide(open) && <Button variant="outline" onClick={() => setRejecting(open)}>{t('crews:leave.reject', 'Reject')}</Button>}
-            {mayDecide(open) && <Button variant="primary" onClick={() => { approve(open); setOpenId(null); }}>{t('crews:leave.approve', 'Approve')}</Button>}
+            {mayDecide(open) && <Button variant="outline" disabled={blocked || (decisionInBar && open.is_mine)} onClick={() => setRejecting(open)}>{t('crews:leave.reject', 'Reject')}</Button>}
+            {mayDecide(open) && <Button variant="primary" disabled={blocked || (decisionInBar && open.is_mine)} onClick={() => { approve(open); setOpenId(null); }}>{t('crews:leave.approve', 'Approve')}</Button>}
           </div>
         ) : undefined}>
         {open && (

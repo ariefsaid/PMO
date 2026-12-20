@@ -24,3 +24,12 @@ it('keeps its actions in place when there is no queue provider', () => {
   render(<DecisionBar><button>Approve</button></DecisionBar>);
   expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
 });
+
+it('disables existing actions while their source evidence is unavailable', () => {
+  const Harness = () => {
+    const [target, setTarget] = useState<HTMLDivElement | null>(null);
+    return <DecisionBarProvider target={target} blocked><DecisionBar><button>Approve</button></DecisionBar><div ref={setTarget} /></DecisionBarProvider>;
+  };
+  render(<Harness />);
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
+});

@@ -3,6 +3,8 @@
   "weekProjectCount_one": "{{count}} proyek",
   "submitWeek": "Ajukan minggu ini",
   "approvalQueue": {
+    "evidenceFailure": "Bukti keputusan tidak dapat dimuat",
+    "evidenceNotLoaded": "Bukti belum dimuat.",
     "nextItem": "Berikutnya: {{title}}",
     "decisionFor": "Putusan untuk {{name}}",
     "ownSheet": "Anda yang mengajukan lembar waktu ini. Pengguna lain yang menyetujuinya.",

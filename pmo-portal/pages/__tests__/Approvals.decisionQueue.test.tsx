@@ -42,7 +42,7 @@ vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => state.pro
 vi.mock('@/src/hooks/useProcurementDetail', () => ({
   useProcurementBulkTransition: () => ({ mutateAsync: vi.fn() }),
   useProcurementDetail: (id?: string) => ({
-    data: { id: id ?? 'p1', title: 'Detail', project: { name: 'Apollo', code: 'AP' }, vendor: null, items: [] },
+    data: { id: id ?? 'p1', title: 'Detail', project: { name: 'Apollo', code: 'AP' }, vendor: null, items: [], purchase_requests: [], rfqs: [], quotations: [], purchase_orders: [], receipts: [], invoices: [], payments: [] },
     isPending: false,
     isError: false,
     refetch: vi.fn(),
@@ -870,4 +870,54 @@ it('places the selected purchase actions in the shared bar outside the evidence 
   const bar = screen.getByTestId('decision-bar');
   expect(await within(bar).findByRole('button', { name: /^approve$/i })).toBeEnabled();
   expect(within(screen.getByTestId('approvals-preview-region')).queryByRole('button', { name: /^approve$/i })).toBeNull();
+});
+
+it('blocks the record action when a selected record kind fails to refresh', async () => {
+  state.database.data = [{ kind: 'daily_report', recordId: 'd1', projectId: null, title: 'Site report', createdAt: '2026-11-15T08:00:00Z' }];
+  state.database.isError = true;
+  renderApprovals('/approvals');
+  await userEvent.click(screen.getByRole('button', { name: /Site report/i }));
+  const bar = screen.getByTestId('decision-bar');
+  expect(within(bar).getByRole('button', { name: /open record/i })).toBeDisabled();
+  expect(within(bar).getByText(/evidence has not loaded/i)).toBeInTheDocument();
+  expect(within(screen.getByTestId('approvals-preview-region')).getByRole('button', { name: /retry/i })).toBeInTheDocument();
+});
+
+it('docks the shared decision bar above phone navigation for the selected row', async () => {
+  state.proc.data = [makeProc('p1', 'Phone purchase', '2026-11-10T08:00:00Z', 100)];
+  renderApprovals('/approvals?scope=procurement', 390);
+  await userEvent.click(screen.getByRole('button', { name: /Phone purchase/i }));
+  const bar = screen.getByTestId('decision-bar');
+  expect(bar).toHaveAttribute('data-mobile-action-bar');
+  expect(bar).toHaveClass('max-lg:fixed');
+  expect(within(bar).getByRole('button', { name: /^approve$/i })).toBeEnabled();
+});
+
+it('shows the leave source failure once in the shared bar', async () => {
+  state.leave.data = [{ id: 'l1', person_name: 'Dewi', type_name: 'Annual Leave', start_date: '2026-11-12', end_date: '2026-11-13', days: 2, reason: 'Rest', status: 'Pending', can_decide: true, is_mine: false, waiting_for_names: [] }];
+  state.leave.isError = true;
+  renderApprovals('/approvals?scope=leave');
+  await userEvent.click(within(screen.getByTestId('approvals-queue-list')).getByRole('button', { name: /Dewi/i }));
+  const bar = screen.getByTestId('decision-bar');
+  expect(within(bar).getAllByText(/evidence has not loaded/i)).toHaveLength(1);
+  expect(within(bar).getByRole('button', { name: /^approve$/i })).toBeDisabled();
+});
+
+it('restores the selected record after opening it from the shared bar', async () => {
+  state.database.data = Array.from({ length: 6 }, (_, i) => ({ kind: 'daily_report', recordId: `d${i + 1}`, projectId: null, title: `Site report ${i + 1}`, createdAt: `2026-11-${String(10 + i).padStart(2, '0')}T08:00:00Z` }));
+  const RecordStub = () => { const go = useNavigate(); return <button onClick={() => go(-1)}>Return to queue</button>; };
+  stubViewport(1440);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={['/approvals?scope=daily_report']}><ImpersonationProvider realRole={state.role}><ToastProvider><Routes>
+    <Route path="/approvals" element={<><ApprovalsPage /><LocationProbe /></>} />
+    <Route path="/site-reports/:id" element={<RecordStub />} />
+  </Routes></ToastProvider></ImpersonationProvider></MemoryRouter></QueryClientProvider>);
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await userEvent.click(screen.getByRole('button', { name: /Site report 6/i }));
+  await userEvent.click(within(screen.getByTestId('decision-bar')).getByRole('link', { name: /open record/i }));
+  await userEvent.click(screen.getByRole('button', { name: 'Return to queue' }));
+  await waitFor(() => {
+    expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
+    expect(screen.getByRole('button', { name: /Site report 6/i })).toHaveAttribute('aria-pressed', 'true');
+  });
 });

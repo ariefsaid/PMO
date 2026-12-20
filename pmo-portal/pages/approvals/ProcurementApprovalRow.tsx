@@ -1,4 +1,4 @@
-import { DecisionBar } from '@/src/components/blocks/DecisionBar';
+import { DecisionBar, useDecisionEvidenceBlocked } from '@/src/components/blocks/DecisionBar';
 import { EvidenceFrame } from '@/src/components/blocks/InlinePreviewPanel';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 /**
@@ -13,7 +13,7 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
  * No navigation away from the inbox. `transition_procurement` RPC is the SoD
  * authority; `can('transition','procurement')` is the UX-only gate (ADR-0016).
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useRowReturnState } from '@/src/hooks/useRowReturn';
 import { useQueryClient } from '@tanstack/react-query';
@@ -69,7 +69,14 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
   const canTransition = may('transition', 'procurement');
   const isInline = surface === 'inline';
   const ownRequest = Boolean(currentUser?.id && row.requested_by_id === currentUser.id);
-  const evidenceUnavailable = detail.isPending || detail.isError || !detail.data || budgetEvidence !== 'ready';
+  const sourceBlocked = useDecisionEvidenceBlocked();
+  const attachmentSets: unknown[] = detail.data ? [detail.data.purchase_requests, detail.data.rfqs, detail.data.quotations,
+    detail.data.purchase_orders, detail.data.receipts, detail.data.invoices, detail.data.payments] : [];
+  const attachmentDataMissing = attachmentSets.some((records) => !Array.isArray(records)
+    || records.some((record: { files?: unknown }) => !Array.isArray(record.files)));
+  const detailMissing = !detail.data || !Array.isArray(detail.data.items) || attachmentDataMissing;
+  const evidenceUnavailable = sourceBlocked || detail.isPending || detail.isError || detailMissing || budgetEvidence !== 'ready';
+  useEffect(() => { if (evidenceUnavailable) { setPending(null); setDecisionError(null); } }, [evidenceUnavailable]);
 
   const money = (amount: number) => formatTableMoney(amount, row.currency) ?? '—';
   const groups: Array<{ phase: ProcPhase; rows: Array<{ id: string; files?: EmbeddedProcurementFile[] }> }> = [
@@ -87,7 +94,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
   }));
 
   const handleConfirm = async (reason?: string) => {
-    if (!pending) return;
+    if (!pending || evidenceUnavailable || (pending === 'Approved' && ownRequest)) return;
     const action = pending;
     setDecisionError(null);
     try {
@@ -143,7 +150,6 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
       <div className={isInline ? 'space-y-3' : 'flex h-full flex-col'}>
         {/* Phone: the title and the decision stay in view while the evidence scrolls. */}
         {ownRequest && <p role="status" className="text-control text-muted-foreground">{t('approvalRow.ownRequest', 'You submitted this request. Another user must approve it.')}</p>}
-        {evidenceUnavailable && !detail.isPending && (detail.isError || !detail.data || budgetEvidence === 'error') && <p role="status" className="text-control text-muted-foreground">{t('approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</p>}
         <div className={isInline ? 'space-y-3' : 'border-b border-border bg-background pb-4 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:pt-2'}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
@@ -187,7 +193,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
         <div className={isInline ? 'space-y-3' : 'min-h-0 flex-1 space-y-4 overflow-y-auto pt-4'}>
           {detail.isPending ? (
             <ListState variant="loading" rows={3} />
-          ) : detail.isError ? (
+          ) : detail.isError || detailMissing ? (
             <ListState
               variant="error"
               title={t('approvalRow.loadError', "Couldn't load procurement details")}
@@ -203,6 +209,10 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
                 projectLegalName={detail.data.project?.name}
                 projectStatus={detail.data.project?.status}
                 onEvidenceStateChange={setBudgetEvidence}
+                onEvidenceRetry={() => {
+                  void queryClient.invalidateQueries({ queryKey: ['external-domain-ownership', currentUser?.org_id] });
+                  void queryClient.invalidateQueries({ queryKey: ['org-reads-erp-ledger', currentUser?.org_id] });
+                }}
                 captionInTooltip
                 flush
                 status={detail.data.status}
@@ -258,6 +268,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
             >
               {t('approvalRow.open', 'Open procurement')}
             </Link>}
+            {evidenceUnavailable && !detail.isPending && (detail.isError || detailMissing || budgetEvidence === 'error') && <span role="status" className="text-control text-muted-foreground">{t('approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}
             {actionCluster}
           </div></DecisionBar>
         )}

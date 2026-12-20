@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DecisionBar, useDecisionBarTarget } from '@/src/components/blocks/DecisionBar';
+import { DecisionBar, useDecisionBarTarget, useDecisionEvidenceBlocked } from '@/src/components/blocks/DecisionBar';
 import { DecisionContextSummary } from '@/src/components/blocks/DecisionContextSummary';
 import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
@@ -42,11 +42,14 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
   const { transition, recordReturn } = useExpenseClaimMutations();
   const isNarrow = useIsNarrow();
   const inQueue = useDecisionBarTarget() !== undefined;
+  const sourceBlocked = useDecisionEvidenceBlocked();
+  const decisionsBlocked = decisionDisabled || sourceBlocked;
   const [dialog, setDialog] = useState<Dialog>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [reference, setReference] = useState('');
   const [returnAmount, setReturnAmount] = useState('');
+  useEffect(() => { if (decisionsBlocked) { setDialog(null); setDecisionError(null); } }, [decisionsBlocked]);
   const showReopen = actions.includes('reopen') && !hideReopen;
   if (actions.length === 0 || (hideReopen && actions.every((action) => action === 'reopen'))) return null;
 
@@ -69,7 +72,7 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
     }
   };
   const move = (to: ExpenseClaimStatus, success: string, opts: { notes?: string | null; paymentReference?: string | null } = {}) =>
-    run(() => transition.mutateAsync({ id: claim.id, to, ...opts }), success, to === 'Approved' || to === 'Rejected');
+    decisionsBlocked && (to === 'Approved' || to === 'Rejected') ? Promise.resolve(false) : run(() => transition.mutateAsync({ id: claim.id, to, ...opts }), success, to === 'Approved' || to === 'Rejected');
 
   // A wrong number on screen is worse than none: with a linked advance whose outstanding is not yet known, show "—".
   const previewKnown = !claim.advance_id || advanceOutstanding !== null;
@@ -87,8 +90,8 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
   const barActions: MobileDecisionAction[] = [
     ...(actions.includes('submit') ? [{ key: 'submit', label: t('expenses.actions.submit', 'Submit for approval'), variant: 'primary' as const, disabled: transition.isPending || !!submitBlockedReason, onSelect: () => void move('Submitted', t('expenses.toast.submitted', 'Submitted for approval')) }] : []),
     ...(showReopen ? [{ key: 'reopen', label: t('expenses.actions.reopen', 'Edit and resubmit'), variant: 'primary' as const, disabled: transition.isPending, onSelect: () => void move('Draft', t('expenses.toast.reopened', 'Back to Draft')) }] : []),
-    ...(actions.includes('reject') ? [{ key: 'reject', label: t('expenses.actions.reject', 'Reject'), variant: 'outline' as const, disabled: decisionDisabled, onSelect: () => openDialog('reject') }] : []),
-    ...(actions.includes('approve') ? [{ key: 'approve', label: t('expenses.actions.approve', 'Approve'), variant: 'primary' as const, disabled: decisionDisabled, onSelect: () => openDialog('approve') }] : []),
+    ...(actions.includes('reject') ? [{ key: 'reject', label: t('expenses.actions.reject', 'Reject'), variant: 'outline' as const, disabled: decisionsBlocked, onSelect: () => openDialog('reject') }] : []),
+    ...(actions.includes('approve') ? [{ key: 'approve', label: t('expenses.actions.approve', 'Approve'), variant: 'primary' as const, disabled: decisionsBlocked, onSelect: () => openDialog('approve') }] : []),
     ...(actions.includes('pay') ? [{ key: 'pay', label: t('expenses.actions.pay', 'Mark paid'), variant: 'primary' as const, onSelect: () => openDialog('pay') }] : []),
     ...(actions.includes('recordReturn') ? [{ key: 'recordReturn', label: t('expenses.actions.recordReturn', 'Record cash returned'), variant: 'outline' as const, onSelect: () => openDialog('recordReturn') }] : []),
     ...(actions.includes('cancel') && !cancelInMenu ? [{ key: 'cancel', label: cancelLabel, variant: 'ghost' as const, onSelect: () => openDialog('cancel') }] : []),
@@ -112,8 +115,8 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
           <Icon name="pencil" />{t('expenses.actions.reopen', 'Edit and resubmit')}
         </Button>
       )}
-      {actions.includes('reject') && <Button variant="outline" disabled={decisionDisabled} onClick={() => { safeTrack(() => trackJobStarted('PM-3')); openDialog('reject'); }}><Icon name="back" />{t('expenses.actions.reject', 'Reject')}</Button>}
-      {actions.includes('approve') && <Button variant="primary" disabled={decisionDisabled} onClick={() => openDialog('approve')}><Icon name="check" />{t('expenses.actions.approve', 'Approve')}</Button>}
+      {actions.includes('reject') && <Button variant="outline" disabled={decisionsBlocked} onClick={() => { safeTrack(() => trackJobStarted('PM-3')); openDialog('reject'); }}><Icon name="back" />{t('expenses.actions.reject', 'Reject')}</Button>}
+      {actions.includes('approve') && <Button variant="primary" disabled={decisionsBlocked} onClick={() => openDialog('approve')}><Icon name="check" />{t('expenses.actions.approve', 'Approve')}</Button>}
       {actions.includes('pay') && <Button variant="primary" onClick={() => openDialog('pay')}><Icon name="dollar" />{t('expenses.actions.pay', 'Mark paid')}</Button>}
       {actions.includes('recordReturn') && (
         <Button variant="outline" onClick={() => openDialog('recordReturn')}><Icon name="dollar" />{t('expenses.actions.recordReturn', 'Record cash returned')}</Button>

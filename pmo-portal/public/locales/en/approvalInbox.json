@@ -1,4 +1,6 @@
 {
+  "ownInvoice": "You helped prepare this invoice. Another user must approve it.",
+  "evidenceFailureTitle": "Couldn't load decision evidence",
   "decisionBar": "Decision bar",
   "openRecord": "Open record",
   "nextItem": "Next: {{title}}",

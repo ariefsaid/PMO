@@ -5,6 +5,7 @@ import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasse
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Card } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -932,7 +933,7 @@ const ApprovalsPageBody: React.FC = () => {
           />
         );
       case 'timesheets':
-        return <TimesheetApprovalPreview key={item.key} sheet={item.payload.row} surface="panel" eligibleFromQueue viewerId={selfId} onDecided={() => advanceAfterDecision(item)} />;
+        return <TimesheetApprovalPreview key={item.key} sheet={item.payload.row} surface="panel" eligibleFromQueue viewerId={selfId} onRetryEvidence={() => void refetchTimesheets()} onDecided={() => advanceAfterDecision(item)} />;
       case 'expense':
         return <ExpenseQueuePreview key={item.key} row={item.payload.row} onDecided={() => advanceAfterDecision(item)} />;
       case 'invoice':
@@ -942,7 +943,7 @@ const ApprovalsPageBody: React.FC = () => {
       case 'imprest':
         return <ImprestApprovalSection selectedItemKey={item.key.replace(/^imprest:/, '')} />;
       case 'leave':
-        return <LeaveApprovalSection key={item.key} selectedLeaveId={item.payload.row.id} onDecided={() => advanceAfterDecision(item)} />;
+        return <LeaveApprovalSection key={item.key} selectedRow={item.payload.row} selectedLeaveId={item.payload.row.id} onDecided={() => advanceAfterDecision(item)} />;
       case 'work_order_acceptance':
         return <WorkOrderAcceptanceSection entries={decisionEntries} selectedAcceptanceId={item.payload.row.id} />;
       default:
@@ -960,6 +961,9 @@ const ApprovalsPageBody: React.FC = () => {
   const materialEvidenceBlocked = selectedItem?.payload.kind === 'material' && (
     materialHeadersPending || materialHeadersError || !materialHeadersById.has(selectedItem.payload.row.requestId)
   );
+  const sourceEvidenceFailed = Boolean(selectedItem && decisionFailedKinds.includes(selectedItem.kind));
+  const sourceEvidencePending = Boolean(selectedItem && decisionPendingKinds.includes(selectedItem.kind));
+  const recordEvidenceBlocked = Boolean(materialEvidenceBlocked || sourceEvidenceFailed || sourceEvidencePending);
   const previewRegion = (
     <Card variant="bare" role="region" aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
       id="approvals-preview" data-return-row={selectedItem?.key} data-testid="approvals-preview-region"
@@ -967,13 +971,16 @@ const ApprovalsPageBody: React.FC = () => {
       {selectedItem && <p data-testid="decision-evidence-age" className="text-control text-muted-foreground">
         {selectedItem.ageDays === null ? '—' : selectedItem.ageDays === 0 ? t('approvalInbox:row.today', 'Today') : t('approvalInbox:row.waitingDays', { count: selectedItem.ageDays, defaultValue_one: '{{count}} day', defaultValue_other: '{{count}} days' })}
       </p>}
+      {sourceEvidenceFailed && selectedItem && !['invoice', 'leave'].includes(selectedItem.kind) && (
+        <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', "Couldn't load decision evidence")} onRetry={retryFailedWaiting} />
+      )}
       {selectedItem ? renderPreviewItem(selectedItem) : previewFallback ?? (
         <p className="text-sm text-muted-foreground">{t('procurement:approvalQueue.pickItem', 'Pick an item above to see it and decide.')}</p>
       )}
       {selectedItem?.href && !['procurement', 'timesheets', 'expense', 'invoice', 'leave'].includes(selectedItem.kind) && (
         <DecisionBar><div className="flex w-full justify-end gap-2">
-          {materialEvidenceBlocked ? <div className="flex flex-col items-end gap-2">
-            {!materialHeadersPending && <p role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</p>}
+          {recordEvidenceBlocked ? <div className="flex flex-col items-end gap-2">
+            {materialEvidenceBlocked && !materialHeadersPending && !sourceEvidenceFailed && !sourceEvidencePending && <p role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</p>}
             <Button variant="primary" size="sm" disabled>{t('approvalInbox:openRecord', 'Open record')}</Button>
           </div> : <Link data-return-open="record" to={selectedItem.href} state={returnState} className={buttonClasses('primary', 'sm')}>
             {t('approvalInbox:openRecord', 'Open record')}
@@ -1031,7 +1038,7 @@ const ApprovalsPageBody: React.FC = () => {
                 </p>
               </QueueSummary>
             ) : (
-              <DecisionBarProvider target={decisionBarTarget}>
+              <DecisionBarProvider target={decisionBarTarget} blocked={sourceEvidenceFailed || sourceEvidencePending}>
               <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start">
                 <Card
                   variant="bare"
@@ -1152,9 +1159,12 @@ const ApprovalsPageBody: React.FC = () => {
                 </Card>
 
                 {isLargeScreen && previewRegion}
-                <div ref={setDecisionBarTarget} data-testid="decision-bar" role="region"
-                  aria-label={t('approvalInbox:decisionBar', 'Decision bar')}
-                  className={`${selectedItem ? '' : 'hidden'} lg:col-span-2 flex min-w-0 items-center gap-3 border-t border-border bg-background p-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--phone-nav-height)] max-lg:z-30`} />
+                <MobileActionBar data-testid="decision-bar" role="region" aria-label={t('approvalInbox:decisionBar', 'Decision bar')}
+                  className={`${selectedItem ? '' : 'hidden'} lg:col-span-2 flex min-w-0 items-center gap-3 border-t border-border bg-background p-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--phone-nav-height)] max-lg:z-30`}>
+                  {selectedItem && <span className="text-control text-muted-foreground max-lg:hidden">{t('procurement:approvalRow.decisionFor', 'Decision for {{title}}', { title: selectedItem.title })}</span>}
+                  {sourceEvidenceFailed && <span role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}
+                  <div ref={setDecisionBarTarget} className="flex min-w-0 flex-1 justify-end" />
+                </MobileActionBar>
               </div>
               </DecisionBarProvider>
             )}

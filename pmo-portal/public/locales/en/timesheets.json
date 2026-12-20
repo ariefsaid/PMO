@@ -3,6 +3,8 @@
   "weekProjectCount_one": "{{count}} project",
   "submitWeek": "Submit week",
   "approvalQueue": {
+    "evidenceFailure": "Couldn't load decision evidence",
+    "evidenceNotLoaded": "Evidence has not loaded.",
     "nextItem": "Next: {{title}}",
     "decisionFor": "Decision for {{name}}",
     "ownSheet": "You submitted this timesheet. Another user must approve it.",

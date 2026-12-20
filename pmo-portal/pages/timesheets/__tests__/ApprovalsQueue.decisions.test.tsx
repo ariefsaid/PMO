@@ -48,6 +48,7 @@ vi.mock('@/src/hooks/useTimesheetApproval', () => ({
   }),
 }));
 
+import { DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { ApprovalsQueue, TimesheetApprovalPreview } from '../ApprovalsQueue';
 
 const sheet = queue.data[0] as unknown as Parameters<typeof TimesheetApprovalPreview>[0]['sheet'];
@@ -251,4 +252,26 @@ it('names the next item in the success message', async () => {
   await userEvent.click(screen.getByRole('button', { name: /^approve$/i }));
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^approve$/i }));
   expect(await findToastAnnouncement('status', /next: next purchase/i)).toBeInTheDocument();
+});
+
+it('disables both timesheet decisions and offers retry when the hours evidence is missing', async () => {
+  const retry = vi.fn();
+  render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider>
+    <TimesheetApprovalPreview sheet={{ ...sheet, entries: undefined as never }} onRetryEvidence={retry} />
+  </ToastProvider></ImpersonationProvider></MemoryRouter>);
+  expect(screen.getByRole('button', { name: /^approve$/i })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /^return$/i })).toBeDisabled();
+  expect(screen.getByText(/evidence has not loaded/i)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+  expect(retry).toHaveBeenCalledOnce();
+});
+
+it('places timesheet actions in the shared queue bar', () => {
+  const Harness = () => {
+    const [target, setTarget] = React.useState<HTMLDivElement | null>(null);
+    return <DecisionBarProvider target={target}><section aria-label="Evidence"><TimesheetApprovalPreview sheet={sheet} /></section><div ref={setTarget} role="region" aria-label="Decision bar" /></DecisionBarProvider>;
+  };
+  render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><Harness /></ToastProvider></ImpersonationProvider></MemoryRouter>);
+  expect(within(screen.getByRole('region', { name: 'Decision bar' })).getByRole('button', { name: /^approve$/i })).toBeEnabled();
+  expect(within(screen.getByRole('region', { name: 'Evidence' })).queryByRole('button', { name: /^approve$/i })).toBeNull();
 });

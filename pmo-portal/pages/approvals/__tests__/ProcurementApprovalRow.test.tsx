@@ -351,3 +351,32 @@ it('names the decided purchase and the next item on success', async () => {
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Approve$/i }));
   expect((await screen.findAllByText(/inverter units has been approved.*next: next purchase/i)).length).toBeGreaterThan(0);
 });
+
+it('blocks decisions and offers retry when purchase lines are missing', async () => {
+  detailState.data = { ...detailData, items: undefined } as never;
+  renderAs();
+  expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /^Return$/i })).toBeDisabled();
+  expect(screen.getByText(/evidence has not loaded/i)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+  expect(detailState.refetch).toHaveBeenCalled();
+});
+
+it('closes an open purchase confirmation if its evidence fails', async () => {
+  const view = renderAs();
+  await userEvent.click(screen.getByRole('button', { name: /^Approve$/i }));
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  detailState.isError = true;
+  view.rerender(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><ProcurementApprovalPreview row={ROW as never} surface="inline" /></ToastProvider></ImpersonationProvider></MemoryRouter>);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(transitionMutate).not.toHaveBeenCalled();
+});
+
+it('blocks decisions when the attachment evidence for a purchase record is missing', () => {
+  Object.assign(detailData, { purchase_requests: [{ id: 'request-1' }] });
+  renderAs();
+  expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /^Return$/i })).toBeDisabled();
+  expect(screen.getByText(/evidence has not loaded/i)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+});
