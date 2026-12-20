@@ -217,11 +217,22 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const visible = view === 'table' || view === 'cards' ? pageRows : [];
-  const detailIds = !isPending && !isError && !healthPending && !healthError ? visible.map((p) => p.id) : [];
-  const { data: deliverySummary, isPending: deliveryPending, isError: deliveryError } = useProjectsDeliverySummary(detailIds);
+  // E03-REQ-07: the money and delivery reads start with the list, beside the health read. While health is
+  // pending the page is the provisional order (late first); when health reorders it, the per-row cache reads
+  // only the rows that joined the page.
+  // ponytail: rows that leave the page after the health sort were read for nothing; fold health into the
+  // money read only if that waste shows on the box.
+  const detailIds = !isPending && !isError ? visible.map((p) => p.id) : [];
+  const deliveryQuery = useProjectsDeliverySummary(detailIds);
   const moneyQuery = useProjectsMoneyCollection(detailIds);
-  const projectMoney = moneyQuery.data;
-  const moneyPending = healthPending || (moneyQuery.isPending && moneyQuery.fetchStatus !== 'idle');
+  // E03-REQ-09: health still gates what a row shows, so the figures and the failure state are the same as
+  // when the reads waited for it.
+  const healthSettled = !healthPending && !healthError;
+  const deliverySummary = healthSettled ? deliveryQuery.data : undefined;
+  const deliveryPending = !healthSettled || deliveryQuery.isPending;
+  const deliveryError = healthSettled && deliveryQuery.isError;
+  const projectMoney = healthSettled ? moneyQuery.data : undefined;
+  const moneyPending = healthPending || (!healthError && moneyQuery.isPending && moneyQuery.fetchStatus !== 'idle');
   const moneyError = healthError || moneyQuery.isError;
   const refetchMoney = () => healthError ? healthQuery.refetch() : moneyQuery.refetch();
 
