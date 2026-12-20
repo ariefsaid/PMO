@@ -43,7 +43,7 @@ test('AC-STK-031: an Engineer keeping only the site is refused at central; the c
   await page.getByRole('option', { name: new RegExp(item.code) }).click();
   await page.getByLabel(/^Quantity/).fill('50');
   await page.getByLabel(/^Unit cost/).fill('25');
-  await page.getByRole('button', { name: 'Post receipt' }).click();
+  await page.getByRole('button', { name: 'Receive 1 item' }).click();
   await page.getByRole('dialog', { name: 'Post this receipt?' }).getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page).toHaveURL(/\/stock\/documents\/[0-9a-f-]{36}$/, { timeout: 20_000 });
 

@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { FormActions } from '@/src/components/blocks/form/FormActions';
+import { FormBar } from '@/src/components/blocks/form/FormBar';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
@@ -165,6 +166,29 @@ const StockMovementForm: React.FC = () => {
   const offersAttribution = needsProject || kind === 'transfer';
   const heading = t(`kinds.${kind}`);
 
+  // E07: one docked bottom bar from the first paint for a receipt. The reason names the next
+  // missing step, in this order, and disables the primary only on EMPTY required fields — a
+  // format error never disables it, so a press still shows the inline field errors.
+  const receiveMissingStep = (): string | undefined => {
+    for (const l of lines) {
+      if (!l.itemId) return t('form.receiveBar.pickItem');
+      if (l.quantity.trim() === '') return t('form.receiveBar.enterQuantity');
+      if (!clientTag(l) && l.unitCost.trim() === '') return t('form.receiveBar.enterUnitCost');
+    }
+    return undefined;
+  };
+  const receiveReason = kind !== 'receive' || create.isPending
+    ? undefined
+    : viewOnly ? t('form.viewOnly')
+      : !warehouseId ? t('form.receiveBar.pickWarehouse')
+        : !canSubmit ? t('form.receiveBar.notKeeper')
+          : linesPending ? t('form.receiveBar.linesLoading')
+            : linesError ? t('form.receiveBar.linesFailed')
+              : receiveMissingStep();
+  const receiveSubmitLabel = kind !== 'receive'
+    ? undefined
+    : receiveReason ? t('form.receiveBar.disabled') : t('form.receiveBar.submit', { count: lines.length });
+
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   function validate(): { input: StockDocumentInput | null; errors: Record<string, string> } {
     const e: Record<string, string> = {};
@@ -275,7 +299,16 @@ const StockMovementForm: React.FC = () => {
         <ListState variant="empty" icon="folder" title={t('form.noWarehouse.title')} sub={t('form.noWarehouse.sub')} />
       )}
       {!headerPending && !headerError && usable.length > 0 && (
-        <form data-testid="stock-movement-form" onSubmit={(e) => { e.preventDefault(); if (linesSettled) askToPost(); }} noValidate className="space-y-4">
+        <form
+          data-testid="stock-movement-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (kind === 'receive') { if (canSubmit && linesSettled && !create.isPending && !receiveReason) askToPost(); }
+            else if (linesSettled) askToPost();
+          }}
+          noValidate
+          className={kind === 'receive' ? 'space-y-4 pb-24 sm:pb-0' : 'space-y-4'}
+        >
           {viewOnly && <p className="text-sm text-muted-foreground">{t('form.viewOnly')}</p>}
           <div data-testid="stock-movement-header">
           <FormSection legend={t('form.sections.where')}>
@@ -411,7 +444,16 @@ const StockMovementForm: React.FC = () => {
 
           {!insufficient && <FormErrorStrip>{submitError ? errorText(submitError) : null}</FormErrorStrip>}
 
-          {canSubmit ? (
+          {kind === 'receive' ? (
+            <FormBar
+              submitLabel={receiveSubmitLabel ?? t('form.receiveBar.disabled')}
+              cancelLabel={t('actions.cancel')}
+              reason={receiveReason}
+              disabled={Boolean(receiveReason)}
+              loading={create.isPending}
+              onCancel={() => guardLeave(() => navigate('/stock/documents'))}
+            />
+          ) : canSubmit ? (
             <MobileActionBar dock="medium">
               <FormActions submitLabel={t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/documents'))} loading={create.isPending} disabled={!linesSettled} extraActions={kind === 'transfer' ? <Button variant="outline" disabled={!linesSettled || create.isPending} onClick={() => void submit(false)}>{t('form.saveDraft')}</Button> : undefined} />
             </MobileActionBar>

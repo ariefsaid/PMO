@@ -95,6 +95,7 @@ const SHARED_TABLE_MODULES = [ // list screens only: no detail, form or Home rou
 const SHARED_FORM_MODULES = [ // forms, lists and the project record; never Home
   'src/components/blocks/Checkbox.tsx',
   'src/components/blocks/form/FormActions.tsx',
+  'src/components/blocks/form/FormBar.tsx',
   'src/components/blocks/form/FormFooter.tsx',
   'src/components/blocks/form/useEntityForm.ts',
   'src/lib/classifyMutationError.ts',
