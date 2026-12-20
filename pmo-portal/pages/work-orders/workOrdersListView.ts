@@ -292,6 +292,7 @@ export function workOrderSortValue(row: DashboardRow, key: string): string | num
       const variance = planVariance(row.cost.plan, row.cost.direct);
       return variance.state === 'over' ? unitsOrNull(variance.by) : unitsOrNull(row.cost.plan);
     }
+    case 'budget': return unitsOrNull(row.cost?.plan);
     case 'value': return row.billing?.orderNet ?? null;
     case 'billed': return row.billing?.invoiced ?? null;
     case 'missing': return row.openSteps + row.late;

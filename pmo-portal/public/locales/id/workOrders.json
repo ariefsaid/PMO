@@ -523,9 +523,12 @@
       "cost": "Biaya langsung",
       "billed": "Ditagih",
       "end": "Selesai",
-      "costBasis": "Anggaran / kelebihan"
+      "costBasis": "Anggaran / kelebihan",
+      "budgetVariance": "Selisih anggaran",
+      "budget": "Anggaran"
     },
     "costOver": "Melebihi anggaran {{amount}}",
+    "costRemaining": "Sisa {{amount}}",
     "costBudget": "Anggaran {{amount}}",
     "cannotTotal": "Tidak dapat dijumlah",
     "ofOrder": "dari {{amount}}",

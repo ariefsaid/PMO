@@ -265,6 +265,23 @@ describe('the SPK list on the block', () => {
     expect(screen.getByRole('row', { name: /Late tie/ }).querySelector('.text-destructive-text')).toBeNull();
   });
 
+  it('shows the eight default columns, leads with the name, and remembers added figures', async () => {
+    const { unmount } = renderBoard();
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'Work order', 'Project', 'Status', 'Progress', 'Direct cost', 'Budget variance', 'Billed', 'Still missing',
+    ]);
+    const identity = within(screen.getByRole('row', { name: /Bridge work/ })).getByRole('rowheader');
+    expect(identity).toHaveTextContent('Bridge workWO-1');
+    await userEvent.click(screen.getByRole('button', { name: /columns/i }));
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Budget' }));
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Order value' }));
+    expect(screen.getByRole('columnheader', { name: 'Budget' })).toBeInTheDocument();
+    unmount();
+    renderBoard();
+    expect(screen.getByRole('columnheader', { name: 'Budget' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Order value' })).toBeInTheDocument();
+  });
+
   it('sorts by a column header and remembers a hidden column across a reload', async () => {
     const { unmount } = renderBoard();
     const progressHeader = screen.getByRole('columnheader', { name: 'Progress' });
