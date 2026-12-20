@@ -95,7 +95,7 @@
     "back": "Material requests",
     "blocked": {
       "crumb": "New request",
-    "destination": "Choose where the material goes.",
+      "destination": "Choose where the material goes.",
       "generic": "Complete the required fields.",
       "item": "Choose an item on every line.",
       "lines": "Fix the items marked above.",
@@ -343,7 +343,8 @@
     "minLeadDays": "Days ahead",
     "minLeadSaved": "Earliest day saved",
     "saveMinLead": "Save earliest day",
-    "signatureBlock": "Signature block"
+    "signatureBlock": "Signature block",
+    "restoreStandIn": "Undo end"
   },
   "status": {
     "approved": "Approved",

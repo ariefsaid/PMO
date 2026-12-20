@@ -9,7 +9,7 @@ test('admin finds the nine Administration groups and their destinations', async 
   for (const group of ['People and access', 'Finance', 'Purchasing', 'Stock', 'Projects and sites', 'Equipment', 'General', 'Connections', 'Plan']) {
     await expect(nav.getByText(group, { exact: true })).toBeVisible();
   }
-  for (const [name, path] of [['Purchase types', '/purchase-types/settings'], ['Stock transfers and reservations', '/stock/setup'], ['Monthly equipment plan', '/administration/equipment-plan'], ['Equipment targets', '/administration/equipment-targets']]) {
+  for (const [name, path] of [['Purchase types', '/administration/purchase-types'], ['Material requests', '/administration/material-requests'], ['Stock transfers and reservations', '/stock/setup'], ['Monthly equipment plan', '/administration/equipment-plan'], ['Equipment targets', '/administration/equipment-targets']]) {
     await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('href', path);
   }
   for (const [name, id] of [['Tax and fiscal year', 'accounting-tax'], ['Approvals and checks', 'accounting-approvals'], ['Purchase orders', 'accounting-orders'], ['Costs and account mapping', 'accounting-posting'], ['Numbering and project lists', 'projects-numbering'], ['Daily site reports', 'projects-site'], ['Work orders', 'projects-work-orders'], ['Issues', 'projects-issues']]) {
@@ -28,7 +28,7 @@ test('finance sees only its current Administration sections', async ({ page }) =
   await signIn(page, 'finance@acme.test', { goto: '/administration/exchange-rates' });
   const nav = page.getByRole('navigation', { name: 'Administration sections' });
   for (const name of ['People', 'Document types', 'Exchange rates', 'Cost attribution']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
-  for (const name of ['Users', 'Accounting setup', 'Stock transfers and reservations', 'Equipment targets']) await expect(nav.getByRole('link', { name, exact: true })).toHaveCount(0);
+  for (const name of ['Users', 'Accounting setup', 'Purchase types', 'Material requests', 'Stock transfers and reservations', 'Equipment targets']) await expect(nav.getByRole('link', { name, exact: true })).toHaveCount(0);
   await nav.getByRole('link', { name: 'People', exact: true }).click();
   await expect(page).toHaveURL(/\/administration\/people$/);
 });

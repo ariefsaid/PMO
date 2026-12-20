@@ -7,7 +7,7 @@ import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { SettingsPage } from '@/src/components/templates/SettingsPage';
 import { useRefusalLine } from '@/src/lib/refusals';
@@ -25,25 +25,33 @@ const TypeRow: React.FC<{ type: PurchaseType | null; canManage: boolean; nextPos
   const [nameId, setNameId] = useState(type?.nameId ?? '');
   const [isRental, setIsRental] = useState(type?.isRental ?? false);
   const [error, setError] = useState<string | null>(null);
-  const dirty = !type || name !== type.name || nameId !== (type.nameId ?? '') || isRental !== type.isRental;
+  const [baseline, setBaseline] = useState({ name: type?.name ?? '', nameId: type?.nameId ?? '', isRental: type?.isRental ?? false });
+  const [active, setActive] = useState(type?.active ?? true);
+  const [savedActive, setSavedActive] = useState(type?.active ?? true);
+  const dirty = name !== baseline.name || nameId !== baseline.nameId || isRental !== baseline.isRental;
   const save = async () => {
     setError(null);
     try {
       await m.upsert.mutateAsync({ id: type?.id ?? null, name: name.trim(), nameId: nameId.trim() || null, isRental, position: type?.position ?? nextPosition });
       toast(t('settings.saved', 'Purchase types updated'), undefined, 'success');
-      if (!type) { setName(''); setNameId(''); setIsRental(false); onDone?.(); }
-    } catch (err) { setError(refusal(err)); }
+      if (!type) { setName(''); setNameId(''); setIsRental(false); setBaseline({ name: '', nameId: '', isRental: false }); onDone?.(); }
+      else setBaseline({ name, nameId, isRental });
+    } catch (err) { setError(refusal(err)); throw err; }
   };
-  const pageSave = useSettingsSaveEntry(type && canManage ? { dirty, invalid: !name.trim(), busy: m.upsert.isPending, save, reset: () => { setName(type.name); setNameId(type.nameId ?? ''); setIsRental(type.isRental); setError(null); } } : null);
-  const toggleActive = async () => {
-    if (!type) return;
-    setError(null);
-    try { await m.setActive.mutateAsync({ id: type.id, active: !type.active }); } catch (err) { setError(refusal(err)); }
-  };
+  const pageSave = useSettingsSaveEntry(canManage ? { dirty, invalid: !name.trim(), busy: m.upsert.isPending, save, reset: () => { setName(baseline.name); setNameId(baseline.nameId); setIsRental(baseline.isRental); setError(null); } } : null);
+  useSettingsSaveEntry(type && canManage ? {
+    dirty: active !== savedActive, busy: m.setActive.isPending,
+    save: async () => {
+      setError(null);
+      try { await m.setActive.mutateAsync({ id: type.id, active }); setSavedActive(active); }
+      catch (err) { setError(refusal(err)); throw err; }
+    },
+    reset: () => { setActive(savedActive); setError(null); },
+  } : null);
   return (
     <TypeRowFrame type={type} label={type ? type.name : t('settings.add', 'Add type')}>
       {error && <FormErrorStrip>{error}</FormErrorStrip>}
-      {type && !type.active && <p className="text-sm text-muted-foreground">{t('settings.retired', 'Retired')}</p>}
+      {type && !active && <p className="text-sm text-muted-foreground">{t('settings.retired', 'Retired')}</p>}
       <div className="grid w-full gap-3 sm:grid-cols-2">
         <TextField label={t('settings.name', 'Name (English)')} value={name} onChange={setName} disabled={!canManage} wrapperClassName="min-w-0" fullWidth />
         <TextField label={t('settings.nameId', 'Name in Bahasa Indonesia')} value={nameId} onChange={setNameId} disabled={!canManage} wrapperClassName="min-w-0" fullWidth />
@@ -51,10 +59,10 @@ const TypeRow: React.FC<{ type: PurchaseType | null; canManage: boolean; nextPos
       <Checkbox checked={isRental} onChange={setIsRental} disabled={!canManage} label={t('settings.isRental', 'This type has a rental period')}>{t('settings.isRental', 'This type has a rental period')}</Checkbox>
       {canManage && (
         <span className="flex min-h-10 flex-wrap items-center gap-2">
-          {(!pageSave || !type) && <Button variant={type ? 'outline' : 'primary'} size="sm" disabled={!dirty || !name.trim()} loading={m.upsert.isPending} onClick={() => void save()}>
+          {!pageSave && <Button variant={type ? 'outline' : 'primary'} size="sm" disabled={!dirty || !name.trim()} loading={m.upsert.isPending} onClick={() => { void save().catch(() => undefined); }}>
             {type ? t('settings.save', 'Save') : t('settings.add', 'Add type')}
           </Button>}
-          {type && <Button variant="outline" size="sm" onClick={() => void toggleActive()}>{type.active ? t('settings.retire', 'Retire') : t('settings.restore', 'Restore')}</Button>}
+          {type && <Button variant="outline" size="sm" onClick={() => setActive(!active)}>{active ? t('settings.retire', 'Retire') : t('settings.restore', 'Restore')}</Button>}
         </span>
       )}
     </TypeRowFrame>
@@ -89,13 +97,19 @@ const TypeList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
       {types.data && (
         <>
           <ul className="divide-y divide-border">
-            {list.map((x) => <TypeRow key={`${x.id}:${x.name}:${x.nameId ?? ''}:${x.isRental}`} type={x} canManage={canManage} nextPosition={0} />)}
+            {list.map((x) => <TypeRow key={x.id} type={x} canManage={canManage} nextPosition={0} />)}
           </ul>
           {canManage && <TypeRow key={`new-${list.length}`} type={null} canManage nextPosition={list.length + 1} />}
         </>
       )}
     </SettingsSection>
   );
+};
+
+export const PurchaseTypeSettingsContent: React.FC = () => {
+  const { t } = useTranslation('purchaseTypes');
+  const canManage = usePermission()('manage', 'purchaseType');
+  return <>{!canManage && <SettingsReadOnlyNotice>{t('settings.adminOnly', 'Only an Admin can change purchase types.')}</SettingsReadOnlyNotice>}<TypeList canManage={canManage} /></>;
 };
 
 /** Admin screen for the organisation's purchase types (#2697): the list. Purchase types are on for everyone (#2746) and hidden with the Purchasing extras module. Other roles see it read-only. */

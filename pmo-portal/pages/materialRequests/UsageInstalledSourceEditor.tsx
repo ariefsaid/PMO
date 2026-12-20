@@ -1,5 +1,5 @@
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -22,14 +22,13 @@ export const UsageInstalledSourceEditor: React.FC = () => {
   const [edited, setEdited] = useState<UsageInstalledSource | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { setEdited(null); }, [q.data]);
   const value = edited ?? q.data ?? 'site_reports';
   const unavailable = q.isError || q.isPending;
   const save = async () => {
     if (edited === null || unavailable) return;
     setError(null); setSaving(true);
-    try { await repo.setUsageInstalledSource(edited); await q.refetch(); toast(t('usage.installedSaved', 'Source saved'), undefined, 'success'); }
-    catch (err) { setError(refusal(err)); }
+    try { await repo.setUsageInstalledSource(edited); await q.refetch(); setEdited(null); toast(t('usage.installedSaved', 'Source saved'), undefined, 'success'); }
+    catch (err) { setError(refusal(err)); throw err; }
     finally { setSaving(false); }
   };
   const pageSave = useSettingsSaveEntry({ dirty: edited !== null && edited !== q.data, invalid: unavailable, busy: saving, save, reset: () => { setEdited(null); setError(null); } });
@@ -43,7 +42,7 @@ export const UsageInstalledSourceEditor: React.FC = () => {
       <SettingRow label={t('usage.installedLabel', 'Installed material comes from')}>
         <SelectField disabled={unavailable || saving} label={t('usage.installedLabel', 'Installed material comes from')} hideLabel fullWidth value={value} onChange={(v) => setEdited(v as UsageInstalledSource)}
           options={[{ value: 'site_reports', label: t('usage.installedSiteReports', 'Validated site reports') }, { value: 'stock_issues', label: t('usage.installedStockIssues', 'Storekeeper issues to the work order (less returns)') }]} />
-        {!pageSave && <Button variant="primary" disabled={unavailable || edited === null || edited === q.data} loading={saving} onClick={() => void save()}>{t('usage.installedSave', 'Save source')}</Button>}
+        {!pageSave && <Button variant="primary" disabled={unavailable || edited === null || edited === q.data} loading={saving} onClick={() => { void save().catch(() => undefined); }}>{t('usage.installedSave', 'Save source')}</Button>}
       </SettingRow>
     </SettingsSection>
   );

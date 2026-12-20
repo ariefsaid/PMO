@@ -202,6 +202,8 @@ vi.mock('./admin/SpendApprovers', () => ({ default: () => <div id="spend-approve
 vi.mock('./admin/OrgWithholdingAccount', () => ({ default: () => <h2 id="withholding-account-heading" tabIndex={-1}>Receipt withholding</h2> }));
 vi.mock('./admin/OrgVendorTaxAccounts', () => ({ default: () => <h2 id="vendor-tax-accounts-heading" tabIndex={-1}>Supplier bill tax accounts</h2> }));
 vi.mock('./admin/OrgDownPaymentItem', () => ({ default: () => <h2 id="down-payment-item-heading" tabIndex={-1}>Down payments</h2> }));
+vi.mock('./admin/panels/PurchaseTypes', () => ({ default: () => <div data-testid="administration-panel-purchase-types" /> }));
+vi.mock('./admin/panels/MaterialRequests', () => ({ default: () => <div data-testid="administration-panel-material-requests" /> }));
 vi.mock('./admin/OrgProcurementGates', () => ({ default: () => <h2 id="procurement-gates-heading" tabIndex={-1}>Purchase rules</h2> }));
 vi.mock('./admin/BudgetAccountMap', () => ({ default: () => {
   panelMounts.accounting += 1;
@@ -635,7 +637,7 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
       '/administration/accounting#accounting-approvals', '/administration/accounting#accounting-orders',
       '/administration/accounting#accounting-posting', '/administration/exchange-rates',
       '/administration/cost-attribution', '/finance/billing-plan', '/finance/billing-board',
-      '/purchase-types/settings', '/material-requests/settings', '/stock/setup',
+      '/administration/purchase-types', '/administration/material-requests', '/stock/setup',
       '/administration/projects', '/administration/projects#projects-numbering', '/administration/projects#projects-site',
       '/administration/projects#projects-work-orders', '/administration/projects#projects-issues', '/administration/task-templates',
       '/administration/equipment-plan', '/administration/equipment-targets', '/administration/modules', '/administration/terminology',
@@ -725,6 +727,8 @@ const SECTION_BEHAVIOUR: Array<{ id: string; nav: Role[]; gate: Role[] }> = [
   { id: 'document-types', nav: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'], gate: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'] },
   { id: 'email-notifications', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'integrations', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'purchase-types', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'material-requests', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'equipment-plan', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'equipment-targets', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'modules', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
