@@ -50,6 +50,7 @@ export default function OrgVendorTaxAccounts() {
   const [pph42, setPph42] = useState('');
   const [error, setError] = useState<string>();
   const [remoteChanged, setRemoteChanged] = useState(false);
+  const [saveConflict, setSaveConflict] = useState(false);
   const hydrated = useRef(false);
   const savedBaseline = useRef<Accounts | null>(null);
   const draft = useCallback((): Accounts => ({ inputVatAccount: inputVat || null, pph23PayableAccount: pph23 || null, pph42PayableAccount: pph42 || null }), [inputVat, pph23, pph42]);
@@ -104,9 +105,13 @@ export default function OrgVendorTaxAccounts() {
     setRemoteChanged(false);
   }, [draft, query.data, query.isSuccess]);
 
+  const baseline = savedBaseline.current;
   const context = React.useContext(SettingsSaveContext);
   const mutation = useMutation({
-    mutationFn: (value: Accounts) => repositories.orgSettings.setVendorTaxAccounts(value),
+    mutationFn: (value: Accounts) => {
+      if (!baseline) throw new Error('Missing observed accounts');
+      return repositories.orgSettings.setVendorTaxAccounts(value, baseline);
+    },
     onSuccess: (_result, value) => {
       savedBaseline.current = value;
       setRemoteChanged(false);
@@ -114,14 +119,19 @@ export default function OrgVendorTaxAccounts() {
       void qc.invalidateQueries({ queryKey });
       if (!context) toast(t('uxs11.vendorTaxSaved', 'Supplier tax accounts saved'), undefined, 'success');
     },
-    onError: (err) => {
+    onError: async (err) => {
+      if ((err as { code?: string })?.code === 'ACCOUNT_SETTING_CHANGED') {
+        setSaveConflict(true);
+        setError(t('administration:accountSettingChanged', 'The setting or your access changed. Check the latest value before saving again.'));
+        await qc.invalidateQueries({ queryKey });
+        return;
+      }
       const classified = classifyMutationError(err);
       setError(classified.detail || classified.headline);
     },
   });
 
   const current = query.data;
-  const baseline = savedBaseline.current;
   const dirty = !!baseline && (inputVat !== (baseline.inputVatAccount ?? '')
     || pph23 !== (baseline.pph23PayableAccount ?? '')
     || pph42 !== (baseline.pph42PayableAccount ?? ''));
@@ -147,12 +157,13 @@ export default function OrgVendorTaxAccounts() {
     setPph23(saved.pph23PayableAccount ?? '');
     setPph42(saved.pph42PayableAccount ?? '');
     setRemoteChanged(false);
+    setSaveConflict(false);
     setError(undefined);
     mutation.reset();
   };
   const shared = useSettingsSaveEntry({
     dirty: hydrated.current && dirty,
-    invalid: !canManage || query.isError || !current || remoteChanged || !canSave || !canBrowse,
+    invalid: !canManage || query.isError || !current || !baseline || remoteChanged || saveConflict || !canSave || !canBrowse,
     busy: mutation.isPending,
     reset,
     save: async () => {
@@ -176,7 +187,7 @@ export default function OrgVendorTaxAccounts() {
         {t('uxs11.vendorTaxHeading', 'Supplier bill tax accounts')}
       </h2>
       <div className="mt-3 max-w-md">
-        {query.isError ? (
+        {query.isError && !saveConflict ? (
           <ListState variant="error" title={t('uxs11.vendorTaxLoadError', "Couldn't load the tax accounts")} onRetry={() => void query.refetch()} />
         ) : query.isPending ? (
           <ListState variant="loading" rows={3} />
@@ -184,17 +195,25 @@ export default function OrgVendorTaxAccounts() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              if (shared || busy || !dirty || !canSave || remoteChanged) return;
+              if (shared || busy || !dirty || !canSave || remoteChanged || saveConflict || !baseline || query.isError) return;
               setError(undefined);
               mutation.mutate(draft());
             }}
             className="space-y-3"
           >
-            {remoteChanged && (
+            {remoteChanged ? (
               <div role="status" className="rounded-md bg-secondary px-3 py-2 text-control text-secondary-foreground">
                 <p>{t('uxs11.vendorTaxRemoteChanged', 'The saved accounts changed. Your edits are kept; reload the saved values to discard them.')}</p>
                 <Button type="button" variant="outline" size="sm" className="mt-2" disabled={busy} onClick={reset}>{t('uxs11.reloadSaved', 'Reload saved values')}</Button>
               </div>
+            ) : saveConflict && (
+              <div role="status" className="rounded-md bg-secondary px-3 py-2 text-control text-secondary-foreground">
+                <p>{t('administration:accountSettingChangedRecovery', 'The setting or your access changed. Your edits are kept; reload the saved values to discard them.')}</p>
+                <Button type="button" variant="outline" size="sm" className="mt-2" disabled={busy} onClick={reset}>{t('uxs11.reloadSaved', 'Reload saved values')}</Button>
+              </div>
+            )}
+            {saveConflict && query.isError && (
+              <ListState variant="error" title={t('uxs11.vendorTaxLoadError', "Couldn't load the tax accounts")} onRetry={() => void query.refetch()} />
             )}
             {commonStatus && <p role="status" className="text-control text-muted-foreground">{commonStatus}</p>}
             {binding.isError && (
@@ -246,8 +265,8 @@ export default function OrgVendorTaxAccounts() {
                 </div>
               );
             })}
-            {error && <FieldError>{error}</FieldError>}
-            {!shared && <Button type="submit" variant="primary" disabled={busy || !dirty || !canSave || remoteChanged}>
+            {error && !(saveConflict && !remoteChanged) && <FieldError>{error}</FieldError>}
+            {!shared && <Button type="submit" variant="primary" disabled={busy || !dirty || !canSave || remoteChanged || saveConflict || !baseline || query.isError}>
               {t('uxs11.saveVendorTax', 'Save accounts')}
             </Button>}
           </form>

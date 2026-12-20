@@ -1,4 +1,6 @@
 {
+  "accountSettingChanged": "The setting or your access changed. Check the latest value before saving again.",
+  "accountSettingChangedRecovery": "The setting or your access changed. Your edits are kept; reload the saved values to discard them.",
   "listChange": {
     "undo": "Undo",
     "stale": "This row changed. Undo your edit and check the latest value."
