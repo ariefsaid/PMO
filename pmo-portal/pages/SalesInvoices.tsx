@@ -701,7 +701,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     <ListPage
       title={invoiceId ? t('shell.nav.invoiceRecord', 'Invoice record') : embedded ? t('finance:area.invoicesList', 'Invoices') : t('financeCopy.salesInvoices', "Sales Invoices")}
       count={!invoiceId && state === undefined ? sortedInvoices.length : undefined}
-      toolbarCount={!invoiceId && state === undefined ? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: sortedInvoices.length, total: all.length }) : undefined}
+      toolbarCount={!invoiceId && state === undefined ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: sortedInvoices.length, total: all.length }) : undefined}
       total={undefined}
       headingLevel={embedded ? 2 : 1}
       banner={odooOffline ? <p role="status" className="mb-3 text-sm text-muted-foreground">{t('finance:odooOutcome.offlineAction', 'Odoo is unavailable. You can still view the last data PMO read; no new changes were sent from this screen.')}</p> : undefined}

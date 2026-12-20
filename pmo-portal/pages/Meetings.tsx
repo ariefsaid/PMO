@@ -217,7 +217,7 @@ const Meetings: React.FC = () => {
       countLine={countLine}
       total={(search || (projectFilter && projectFilter !== 'All')) ? unfiltered.total : total}
       toolbarCount={count !== undefined && !unfiltered.isPlaceholderData && !unfiltered.isPartial && !unfiltered.isError && unfiltered.total !== undefined
-        ? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total: unfiltered.total })
+        ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total: unfiltered.total })
         : undefined}
       primaryAction={
         state !== 'loading' && state !== 'empty' && canCreate && (

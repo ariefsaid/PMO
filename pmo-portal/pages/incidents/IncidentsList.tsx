@@ -240,7 +240,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
       title={scope?.projectId && !scope?.workOrderId ? t('projectScope', 'Project incidents') : t('title', 'Incidents')}
       count={allTotal}
       toolbarCount={!isPending && !isError && !isPlaceholderData && allTotal !== undefined
-        ? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: total, total: allTotal })
+        ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: total, total: allTotal })
         : undefined}
       primaryAction={
         closingReportSettings?.enabled ? (

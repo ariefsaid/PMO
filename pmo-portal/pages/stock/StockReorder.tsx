@@ -165,7 +165,7 @@ const StockReorder: React.FC = () => {
     <ListPage sectionNavigation={<StockTabs />}
       title={t('reorder.title')}
       count={state === undefined ? rows.length : undefined}
-      toolbarCount={unknown ? undefined : t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: rows.length, total: loaded.length })}
+      toolbarCount={unknown ? undefined : t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: rows.length, total: loaded.length })}
       searchConfig={{
         value: search, onChange: setSearch,
         placeholder: t('reorder.worklist.columns.item'),
