@@ -25,7 +25,7 @@ import { ExportButton, useExport } from '@/src/components/export';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { safeTrack, trackPurchaseApproved } from '@/src/lib/analytics';
+import { safeTrack, trackJobDone, trackPurchaseApproved } from '@/src/lib/analytics';
 import { useAuth } from '@/src/auth/useAuth';
 import { useProject } from '@/src/hooks/useProjects';
 import { useProcurements, useProjectProcurements } from '@/src/hooks/useProcurements';
@@ -401,6 +401,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     ),
     onSuccess: (_data, { to }) => {
       if (to === 'Approved') safeTrack(() => trackPurchaseApproved(realRole ?? 'unknown'));
+      if (to === 'Approved' || to === 'Rejected') safeTrack(() => trackJobDone('PM-2'));
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['procurements'] });

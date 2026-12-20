@@ -1238,3 +1238,27 @@ describe('#3566 Back from an opened procurement restores the queue selection', (
     expect(screen.getByRole('link', { name: 'Open Item a' })).not.toBe(document.activeElement);
   });
 });
+
+describe('E13 PM-2 start on the Approvals page', () => {
+  type Tap = { event: string; properties: Record<string, unknown> };
+  const win = window as unknown as { __pmoAnalyticsTap?: Tap[] };
+  const jobEvents = () => (win.__pmoAnalyticsTap ?? []).filter((e) => e.event.startsWith('user_job_'));
+  beforeEach(async () => {
+    (await import('@/src/lib/analytics/jobs')).__resetJobsForTests();
+    win.__pmoAnalyticsTap = [];
+  });
+  afterEach(() => { delete win.__pmoAnalyticsTap; });
+
+  it('sends one start with job_id PM-2 once per visit when an item waits', async () => {
+    queryState.data = submittedSheets;
+    renderPage('timesheets');
+    await waitFor(() => expect(jobEvents()).toHaveLength(1));
+    expect(jobEvents()[0]).toEqual({ event: 'user_job_started', properties: { job_id: 'PM-2' } });
+  });
+
+  it('sends nothing when no item waits', () => {
+    queryState.data = [];
+    renderPage('timesheets');
+    expect(jobEvents()).toEqual([]);
+  });
+});

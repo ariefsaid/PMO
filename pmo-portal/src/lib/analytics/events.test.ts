@@ -117,4 +117,12 @@ describe('search and form outcome events have facade producers', () => {
   ])('%s -> %s', (event, producer) => {
     expect(EVENT_PRODUCERS[event as keyof typeof EVENT_PRODUCERS]).toEqual({ producer, kind: 'facade' });
   });
+
+  it('E13-REQ-06: job events keep only their allowlisted keys, in dev and production', () => {
+    const input = { job_id: 'ENG-1', duration_ms: 12, name: 'Ada', record_id: 'r1', amount: 5 };
+    for (const production of [false, true]) {
+      expect(buildEventProperties('user_job_done', input, production)).toEqual({ job_id: 'ENG-1', duration_ms: 12 });
+      expect(buildEventProperties('user_job_started', input, production)).toEqual({ job_id: 'ENG-1' });
+    }
+  });
 });

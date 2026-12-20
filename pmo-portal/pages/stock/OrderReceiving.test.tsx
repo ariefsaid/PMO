@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -253,5 +253,41 @@ describe('receive against order workflow', () => {
     expect(h.setEnabled).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }));
     expect(h.setEnabled).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('E13 STO-1 job events on the receiving screen', () => {
+  type Tap = { event: string; properties: Record<string, unknown> };
+  const win = window as unknown as { __pmoAnalyticsTap?: Tap[] };
+  const jobEvents = () => (win.__pmoAnalyticsTap ?? []).filter((e) => e.event.startsWith('user_job_')).map((e) => e.event);
+  beforeEach(async () => {
+    (await import('@/src/lib/analytics/jobs')).__resetJobsForTests();
+    win.__pmoAnalyticsTap = [];
+  });
+  async function record() {
+    const user = await mount();
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
+    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '4');
+    await user.click(screen.getByRole('button', { name: 'Record receipt' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
+  }
+
+  it('picking an order starts STO-1 and a posted receipt finishes it', async () => {
+    await record();
+    expect(await screen.findByText('Receipt posted')).toBeInTheDocument();
+    expect(jobEvents()).toEqual(['user_job_started', 'user_job_done']);
+  });
+
+  it('a receipt that waits for approval, or a refused receipt, sends no done', async () => {
+    h.receive.mockResolvedValueOnce({ id: 'count', status: 'waiting', document_id: null });
+    await record();
+    await waitFor(() => expect(h.receive).toHaveBeenCalled());
+    expect(jobEvents()).toEqual(['user_job_started']);
+    cleanup();
+    h.receive.mockRejectedValueOnce(new Error('refused'));
+    win.__pmoAnalyticsTap = [];
+    await record();
+    expect(await screen.findByText('refused')).toBeInTheDocument();
+    expect(jobEvents()).toEqual(['user_job_started']);
   });
 });
