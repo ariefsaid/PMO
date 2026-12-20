@@ -1,4 +1,6 @@
 import React from 'react';
+import { MemoryRouter } from 'react-router';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -20,7 +22,7 @@ vi.mock('@/src/hooks/useLabourCost', () => ({
   useLabourCostEnabled: () => ({ data: h.enabled, isError: false, refetch: vi.fn() }),
   useLabourClasses: () => ({ data: h.enabled ? h.classes : undefined, isError: false, refetch: vi.fn() }),
   useLabourRates: () => ({ data: h.enabled ? h.rates : undefined, isError: false, refetch: vi.fn() }),
-  useLabourClassAssignments: () => ({ data: [], isError: false, refetch: vi.fn() }),
+  useLabourClassAssignments: () => ({ data: [{ id: 'a1', workerId: 'w1', workerName: 'Budi', classId: 'c1', effectiveFrom: '2026-10-01', effectiveTo: null }], isError: false, refetch: vi.fn() }),
   usePeopleWithoutLogin: () => ({ data: [], isError: false, isPending: false, refetch: vi.fn() }),
   useLabourCostMutations: () => {
     const wrap = (fn: (...a: never[]) => unknown) => ({ isPending: false, mutate: (v: never, o?: { onSuccess?: () => void; onError?: (e: unknown) => void }) => { Promise.resolve(fn(v)).then(() => o?.onSuccess?.(), (e) => o?.onError?.(e)); }, mutateAsync: async (v: never) => fn(v) });
@@ -195,5 +197,75 @@ describe('AC-LCM-018 labour cost settings', () => {
     await user.click(within(rateRow).getByRole('button', { name: 'Archive' }));
     await user.click(screen.getByRole('button', { name: 'Archive rate' }));
     await waitFor(() => expect(screen.getAllByText(/would change hours already priced/i).length).toBeGreaterThan(0));
+  });
+});
+
+describe('Administration labour cost drafts', () => {
+  const section = () => <MemoryRouter><ToastProvider><SettingsSaveProvider administration>
+    <LabourCostSettings /><SettingsSaveAction />
+  </SettingsSaveProvider></ToastProvider></MemoryRouter>;
+
+  it('stages the switch and lets Finance reset or save it', async () => {
+    h.role = 'Finance';
+    const user = userEvent.setup();
+    render(section());
+    const box = screen.getByRole('checkbox');
+    await user.click(box);
+    expect(h.repo.setEnabled).not.toHaveBeenCalled();
+    expect(box).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(box).not.toBeChecked();
+    await user.click(box);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(h.repo.setEnabled).toHaveBeenCalledWith(true));
+  });
+
+  it('saves classes and rates together and retries only a refused rate', async () => {
+    h.enabled = true;
+    h.repo.archiveRate.mockRejectedValueOnce(Object.assign(new Error('locked'), { code: '23514' }));
+    const user = userEvent.setup();
+    render(section());
+    await user.click(screen.getByRole('button', { name: 'Archive Guard' }));
+    await user.click(within(screen.getByTestId('labour-rates')).getByRole('button', { name: 'Archive' }));
+    await user.click(screen.getByRole('button', { name: 'Archive rate' }));
+    expect(h.repo.archiveClass).not.toHaveBeenCalled();
+    expect(h.repo.archiveRate).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText(/would change hours already priced/i);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(h.repo.archiveRate).toHaveBeenCalledTimes(2));
+    expect(h.repo.archiveClass).toHaveBeenCalledTimes(1);
+  });
+
+  it('stages crew assignment changes before saving the last day', async () => {
+    h.enabled = true;
+    const user = userEvent.setup();
+    render(section());
+    await user.click(screen.getByRole('button', { name: 'End Budi' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Last day/), '2026-11-30');
+    await user.click(within(dialog).getByRole('button', { name: 'End' }));
+    expect(h.repo.endAssignment).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(h.repo.endAssignment).toHaveBeenCalledWith({ id: 'a1', endDate: '2026-11-30' }));
+  });
+
+  it('retains staged class edits when access changes and blocks stale writes', async () => {
+    h.enabled = true;
+    const user = userEvent.setup();
+    const view = render(section());
+    await user.click(screen.getByRole('button', { name: 'Archive Guard' }));
+    h.role = 'Engineer';
+    view.rerender(section());
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    expect(screen.queryByText('Guard')).not.toBeInTheDocument();
+    h.role = 'Admin';
+    const original = h.classes;
+    try {
+      h.classes = original.map(c => ({ ...c, name: c.name + ' updated' }));
+      view.rerender(section());
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+      expect(h.repo.archiveClass).not.toHaveBeenCalled();
+    } finally { h.classes = original; }
   });
 });
