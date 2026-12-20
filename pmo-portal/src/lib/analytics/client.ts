@@ -508,6 +508,12 @@ export const analyticsClient = {
   },
 
   capture(event: AnalyticsEventName, properties: SafeProperties = {}) {
+    // Browser-proof tap: a page that created `window.__pmoAnalyticsTap` (an array) gets each
+    // already-sanitized event, even when no PostHog key is set. Never when the person opted out.
+    const tap = (globalThis as { __pmoAnalyticsTap?: unknown }).__pmoAnalyticsTap;
+    if (Array.isArray(tap) && !readOptOut()) {
+      tap.push({ event, properties: buildEventProperties(event, properties, true) });
+    }
     if (!isLive()) return;
     // Sanitise BEFORE buffering: a queued event is already clean (#1840, FR-OF-011).
     const safe = buildEventProperties(event, properties, activeConfig!.isProd);
