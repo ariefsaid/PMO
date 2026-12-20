@@ -59,6 +59,19 @@ import { toAppError } from './appError.ts';
  */
 export const PAGE_SCAN_SIZE = 1000;
 
+/** A Supabase query builder is lazy and takes the cancel signal through `abortSignal`. */
+type Abortable<R> = PromiseLike<R> & { abortSignal?: (signal: AbortSignal) => PromiseLike<R> };
+
+/**
+ * Send one page request with the query's cancel signal (#3617). A cancelled read requests no further
+ * page: it throws the abort before building the request, and an in-flight request gets the signal.
+ */
+function send<R>(make: () => PromiseLike<R>, signal?: AbortSignal): PromiseLike<R> {
+  if (signal?.aborted) throw signal.reason ?? new DOMException('The operation was aborted', 'AbortError');
+  const req = make() as Abortable<R>;
+  return signal && typeof req.abortSignal === 'function' ? req.abortSignal(signal) : req;
+}
+
 export interface PagedReadError {
   message: string;
   code?: string;
@@ -77,13 +90,14 @@ export interface PageResult<T> {
  */
 export async function fetchAllPages<T>(
   page: (from: number, to: number) => PromiseLike<PageResult<T>>,
+  signal?: AbortSignal,
 ): Promise<T[]> {
   const out: T[] = [];
   // ⚑ The window advances by rows ACTUALLY RECEIVED, never by the requested page size. If the server
   // returns fewer rows than asked for (its own cap, a narrower window), advancing by the request size
   // would step OVER the rows it withheld — losing money mid-scan with no error to show for it.
   for (let from = 0; ; ) {
-    const { data, error } = await page(from, from + PAGE_SCAN_SIZE - 1);
+    const { data, error } = await send(() => page(from, from + PAGE_SCAN_SIZE - 1), signal);
     if (error) throw toAppError(error);
     const rows = data ?? [];
     for (const row of rows) out.push(row);
@@ -113,18 +127,19 @@ const PARALLEL_PAGES = 6;
  */
 export async function fetchAllPagesParallel<T>(
   page: (from: number, to: number, withCount: boolean) => PromiseLike<CountedPageResult<T>>,
+  signal?: AbortSignal,
 ): Promise<T[]> {
-  const first = await page(0, PAGE_SCAN_SIZE - 1, true);
+  const first = await send(() => page(0, PAGE_SCAN_SIZE - 1, true), signal);
   if (first.error) throw toAppError(first.error);
   const head = first.data ?? [];
   if (head.length < PAGE_SCAN_SIZE) return head;
   const total = first.count;
-  const sequential = () => fetchAllPages<T>((from, to) => page(from, to, false));
+  const sequential = () => fetchAllPages<T>((from, to) => page(from, to, false), signal);
   if (typeof total !== 'number' || total < head.length) return sequential();
   const starts: number[] = [];
   for (let from = PAGE_SCAN_SIZE; from < total; from += PAGE_SCAN_SIZE) starts.push(from);
   const pages = await mapBounded(starts, PARALLEL_PAGES, async (from) => {
-    const res = await page(from, from + PAGE_SCAN_SIZE - 1, false);
+    const res = await send(() => page(from, from + PAGE_SCAN_SIZE - 1, false), signal);
     if (res.error) throw toAppError(res.error);
     return res.data ?? [];
   });
@@ -152,11 +167,12 @@ export async function fetchAllRowsByKeyset<T extends { id: string }>(
   /** Called with each page as it arrives, before the next page is requested: lets a caller start work that
    *  needs only that page (a per-page follow-up read) while the next page loads. Must not throw. */
   onPage?: (rows: T[]) => void,
+  signal?: AbortSignal,
 ): Promise<T[]> {
   const out: T[] = [];
   let cursor: string | null = null;
   for (;;) {
-    const { data, error } = await page(cursor, PAGE_SCAN_SIZE);
+    const { data, error } = await send(() => page(cursor, PAGE_SCAN_SIZE), signal);
     if (error) throw toAppError(error);
     const rows = data ?? [];
     onPage?.(rows);
@@ -195,6 +211,7 @@ export async function fetchAllRowsByKeysetRanges<T extends { id: string }>(
   page: (afterId: string | null, limit: number, upToId: string | null, withCount: boolean) => PromiseLike<CountedPageResult<T>>,
   boundaryAt: (offset: number) => PromiseLike<PageResult<{ id: string }>>,
   onPage?: (rows: T[]) => void,
+  signal?: AbortSignal,
 ): Promise<T[]> {
   /** One range by keyset: after `from` (exclusive), up to `upTo` (inclusive, or open). */
   const readRange = async (from: string | null, upTo: string | null, first?: CountedPageResult<T>): Promise<T[]> => {
@@ -202,7 +219,7 @@ export async function fetchAllRowsByKeysetRanges<T extends { id: string }>(
     let cursor = from;
     let result = first;
     for (;;) {
-      result ??= await page(cursor, PAGE_SCAN_SIZE, upTo, false);
+      result ??= await send(() => page(cursor, PAGE_SCAN_SIZE, upTo, false), signal);
       if (result.error) throw toAppError(result.error);
       const rows = result.data ?? [];
       result = undefined;
@@ -214,14 +231,14 @@ export async function fetchAllRowsByKeysetRanges<T extends { id: string }>(
     }
   };
 
-  const first = await page(null, PAGE_SCAN_SIZE, null, true);
+  const first = await send(() => page(null, PAGE_SCAN_SIZE, null, true), signal);
   if (first.error) throw toAppError(first.error);
   const firstRows = first.data ?? [];
   const probes = Math.min(MAX_RANGE_PROBES, Math.floor((first.count ?? 0) / PAGE_SCAN_SIZE) - 1);
   if (firstRows.length < PAGE_SCAN_SIZE || probes < 1) return readRange(null, null, first);
 
   const edges: string[] = [String(firstRows[firstRows.length - 1]!.id)];
-  const found = await Promise.all(Array.from({ length: probes }, (_, i) => boundaryAt((i + 2) * PAGE_SCAN_SIZE - 1)));
+  const found = await Promise.all(Array.from({ length: probes }, (_, i) => send(() => boundaryAt((i + 2) * PAGE_SCAN_SIZE - 1), signal)));
   for (const { data, error } of found) {
     if (error) throw toAppError(error);
     const id = data?.[0]?.id;
