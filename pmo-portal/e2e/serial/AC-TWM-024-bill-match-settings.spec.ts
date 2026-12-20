@@ -58,7 +58,7 @@ test('AC-TWM-024 an Admin switches the match on and fixes a held bill\'s lines i
   if (receipt.error) throw new Error(`receipt insert failed: ${receipt.error.message}`);
 
   await login(page, 'admin@acme.test');
-  await page.goto('/administration/accounting');
+  await page.goto('/administration/accounting#org-three-way-match');
   // Accounting setup carries several sections with their own Save and Saved: scope every step to this one.
   const section = page.getByTestId('org-three-way-match');
   const toggle = section.getByRole('switch', { name: 'Check vendor bills against the order and receipts before payment' });
