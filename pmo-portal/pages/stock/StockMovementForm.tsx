@@ -1,3 +1,4 @@
+import { isNoReplyError } from '@/src/lib/classifyMutationError';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { safeTrack, trackJobDone, trackJobStarted, type JobId } from '@/src/lib/analytics';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -302,6 +303,8 @@ const StockMovementForm: React.FC = () => {
 
   // A chosen line the server no longer lists as eligible (returned in full, cancelled, another project) blocks the save and says why.
   const staleSource = (id: string) => Boolean(id) && chosenSources.isSuccess && !chosenSources.isFetching && !chosenSources.isPlaceholderData && !(chosenSources.data ?? []).some((r) => r.id === id);
+  const receiptConnectionLost = kind === 'receive' && (isNoReplyError(submitError)
+    || (submitError instanceof Error && /^connection lost$/i.test(submitError.message)));
   const insufficient = parseRefusal(submitError)?.code === 'STK_INSUFFICIENT';
 
   return (
@@ -472,7 +475,7 @@ const StockMovementForm: React.FC = () => {
               if (failedSnapshot.current !== snapshot) askToPost();
               else void submit();
             }}>{t('actions.retry')}</Button> : undefined}
-          >{submitError ? `${errorText(submitError)}${kind === 'receive' ? ` ${t('form.receiveBar.inputKept')}` : ''}` : null}</FormErrorStrip>}
+          >{submitError ? `${receiptConnectionLost ? t('form.receiveBar.connectionLost') : errorText(submitError)}${kind === 'receive' ? ` ${t('form.receiveBar.inputKept')}` : ''}` : null}</FormErrorStrip>}
 
           {kind === 'receive' ? (
             <FormBar

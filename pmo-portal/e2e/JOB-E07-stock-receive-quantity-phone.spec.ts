@@ -33,6 +33,12 @@ test('a warehouse keeper sees the item unit and receives stock on a phone', asyn
     }
     expect(await quantity.evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px');
     await quantity.fill('4');
+    const inputBox = await quantity.boundingBox();
+    const unitBox = await page.getByText(`E2E-U${suffix}`, { exact: true }).boundingBox();
+    expect(inputBox).not.toBeNull();
+    expect(unitBox).not.toBeNull();
+    expect(inputBox!.x + inputBox!.width).toBeLessThan(unitBox!.x);
+    expect(unitBox!.x + unitBox!.width).toBeLessThanOrEqual(390);
     await page.getByLabel(/^Unit cost/).fill('25');
     await page.getByRole('button', { name: /^Receive 1 item$/ }).click();
     await page.getByRole('dialog', { name: 'Post this receipt?' }).getByRole('button', { name: 'Post', exact: true }).click();

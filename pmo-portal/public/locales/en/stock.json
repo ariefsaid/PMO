@@ -458,6 +458,7 @@
       "retryDetails": "Retry loading the details"
     },
     "receiveBar": {
+      "connectionLost": "Connection lost. We could not confirm whether the receipt was saved.",
       "inputKept": "Your input is kept.",
       "disabled": "Receive items",
       "submit_one": "Receive {{count}} item",

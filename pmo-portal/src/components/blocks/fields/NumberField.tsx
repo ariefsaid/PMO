@@ -47,7 +47,11 @@ export const NumberField: React.FC<NumberFieldProps> = ({
       hideLabel={hideLabel}
     >
       {(ctl) => (
-        <div className="relative">
+        <div className={cn('relative', suffix && [
+          'flex min-w-0 items-center gap-2 rounded-md border bg-card pr-3 focus-within:ring-2 focus-within:ring-ring',
+          error ? 'border-destructive' : 'border-border hover:border-input',
+          rest.disabled && 'bg-secondary',
+        ])}>
           {prefix && (
             <span
               aria-hidden
@@ -72,14 +76,15 @@ export const NumberField: React.FC<NumberFieldProps> = ({
               formControlShell,
               'tabular text-right',
               prefix && 'pl-6',
+              suffix && 'min-w-0 flex-1 border-0 bg-transparent pr-0',
               error && formControlInvalid,
               className,
             )}
             // A currency CODE adornment ("IDR") is wider than a single glyph ("$"): reserve room
             // per character so a long value never runs under it (#694).
-            style={{ ...(prefix && prefix.length > 1 ? { paddingLeft: `${14 + prefix.length * 8}px` } : {}), ...(suffix ? { paddingRight: `${14 + suffix.length * 8}px` } : {}), ...rest.style }}
+            style={{ ...(prefix && prefix.length > 1 ? { paddingLeft: `${14 + prefix.length * 8}px` } : {}), ...rest.style }}
           />
-          {suffix && <span id={`${ctl.id}-suffix`} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-control text-muted-foreground">{suffix}</span>}
+          {suffix && <span id={`${ctl.id}-suffix`} className="pointer-events-none max-w-[45%] break-all py-1 text-control text-muted-foreground">{suffix}</span>}
         </div>
       )}
     </FieldShell>

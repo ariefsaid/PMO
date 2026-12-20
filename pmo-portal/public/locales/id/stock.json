@@ -458,6 +458,7 @@
       "retryDetails": "Coba lagi memuat data"
     },
     "receiveBar": {
+      "connectionLost": "Koneksi terputus. Kami belum dapat memastikan apakah penerimaan sudah disimpan.",
       "inputKept": "Data yang Anda isi tetap tersimpan.",
       "disabled": "Terima barang",
       "submit_one": "Terima {{count}} barang",

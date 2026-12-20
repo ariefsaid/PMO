@@ -655,7 +655,7 @@ describe('E07 the receive form shows its bottom bar from the first paint', () =>
   });
 
   it.each([false, true])('E07 retries the same request and confirms any edits before posting (edited: %s)', async (edited) => {
-    documents.create.mockRejectedValueOnce(new Error('network down'));
+    documents.create.mockRejectedValueOnce(new Error(edited ? 'Failed to fetch' : 'Connection lost'));
     renderForm('receive');
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
@@ -666,7 +666,7 @@ describe('E07 the receive form shows its bottom bar from the first paint', () =>
     await userEvent.click(primary());
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
     const retry = await screen.findByRole('button', { name: 'Retry' });
-    expect(retry.closest('[role="alert"]')).toHaveTextContent(/your input is kept/i);
+    expect(retry.closest('[role="alert"]')).toHaveTextContent(/connection.*your input is kept/i);
     expect(screen.getByLabelText(/^Quantity/)).toHaveValue('4');
     if (edited) {
       await userEvent.clear(screen.getByLabelText(/^Quantity/));
