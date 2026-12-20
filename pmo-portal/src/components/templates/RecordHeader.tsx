@@ -201,7 +201,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
       )}
     >
       {leading}
-      {mobilePrimary && primaryAction && typeof document !== 'undefined' && createPortal(<MobileActionBar dock="phone" hidden={mobilePrimaryHidden} data-testid="record-mobile-primary" className="[&_button]:min-h-11 [&_button]:w-full">{primaryAction}</MobileActionBar>, document.body)}
+      {mobilePrimary && primaryAction && typeof document !== 'undefined' && createPortal(<MobileActionBar dock="phone" hidden={mobilePrimaryHidden} data-testid="record-mobile-primary" className="[&_button]:min-h-11 [&_button]:w-full [&_a]:min-h-11 [&_a]:w-full">{primaryAction}</MobileActionBar>, document.body)}
       {/* Narrow widths: the record name gets width priority; the action zone can wrap below. */}
       <div className="flex flex-wrap items-start gap-3">
         {icon && (

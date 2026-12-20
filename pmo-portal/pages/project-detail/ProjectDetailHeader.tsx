@@ -631,7 +631,6 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
             </div>
           </>
         )}
-        {phoneLockNote && <button type="button" title={t('projectDetail.header.contractLocked', 'Contract value is locked for your role')} aria-label={t('projectDetail.header.contractLocked', 'Contract value is locked for your role')} aria-expanded={lockReasonOpen} aria-controls="contract-value-lock-reason" onClick={() => setLockReasonOpen(open => !open)} className="grid size-11 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><Icon name="lock" className="size-3.5" /></button>}
         {phoneLockNote && (
           <p className="px-3 py-2 text-control text-muted-foreground" data-testid="phone-contract-lock-note">
             {t('projectDetail.header.contractLocked', 'Contract value is locked for your role')}. {t('projectDetail.header.sodLockedNote', 'Once a project is won, the contract value is locked for your role. Only Executive or Finance can change it, and the change is recorded.')}
@@ -798,14 +797,6 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
       /></div>
       {detailsPanel}
       {compact && secondaryAction}
-
-      {showCompactContractLock && (
-        <div data-testid="contract-value-lock-lane" className="mb-1" hidden={!lockReasonOpen}>
-          <p id="contract-value-lock-reason" data-testid="contract-value-lock-reason" className="text-control text-muted-foreground">
-            {t('projectDetail.header.sodLockedNote', 'Once a project is won, the contract value is locked for your role. Only Executive or Finance can change it, and the change is recorded.')}
-          </p>
-        </div>
-      )}
 
       {/* UIP-006: one compact read strip, with the explicit edit/lock next to Contract.
           The editor and its confirm remain unchanged; no finance or authority changes. */}

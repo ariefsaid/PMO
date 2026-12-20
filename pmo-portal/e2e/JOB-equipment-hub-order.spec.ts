@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { need, ORG_ID, orgToday, serviceClient } from './support/jobJourney';
 import { roleJobUser } from './support/roleJobUser';
 import { runId } from './support/jobFixtures';
+import { waitForFonts } from './helpers';
 
 const must = need('equipment hub order');
 const db = serviceClient('equipment hub order');
@@ -49,5 +50,22 @@ test('equipment manager reads the down machine first and saves its status', asyn
   await expect(header.getByRole('heading', { name: 'Down machine' })).toBeVisible();
   await expect(header.getByText(downCode, { exact: true })).toBeVisible();
   await header.getByRole('link', { name: 'Availability' }).click();
+  await expect(page).toHaveURL(/\/equipment\/availability$/);
+});
+
+
+test('equipment manager opens availability from the phone asset header', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await manager.signIn(page);
+  await page.goto(`/equipment/assets/${downId}`);
+  await waitForFonts(page);
+  const bar = page.getByTestId('record-mobile-primary');
+  const link = bar.getByRole('link', { name: 'Availability' });
+  await expect(link).toBeVisible();
+  const bounds = await link.boundingBox();
+  const barBounds = await bar.boundingBox();
+  expect(bounds!.height).toBeGreaterThanOrEqual(44);
+  expect(bounds!.width).toBeGreaterThanOrEqual(barBounds!.width - 24);
+  await link.click();
   await expect(page).toHaveURL(/\/equipment\/availability$/);
 });
