@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FieldError } from '@/src/components/blocks/form';
 import { TextField } from '@/src/components/blocks/fields';
@@ -31,12 +32,7 @@ const OrgWorkInHandCapacity: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const shown = draft ?? (saved === null ? '' : String(saved));
 
-  useEffect(() => {
-    if (query.isSuccess) setDraft(null);
-  }, [query.isSuccess, saved]);
-
-  if (!canManage) return null;
-
+  const busy = useSettingsSaveBusy() || mutation.isPending;
   const trimmed = shown.trim();
   const parsedValue = trimmed === '' ? null : (parseMoneyInput(trimmed) ?? 'invalid');
 
@@ -51,12 +47,24 @@ const OrgWorkInHandCapacity: React.FC = () => {
     }
     try {
       await mutation.mutateAsync(nextValue);
-      toast(t('capacitySetting.saved', 'Monthly work capacity saved'), undefined, 'success');
+      setDraft(null);
+      if (!shared) toast(t('capacitySetting.saved', 'Monthly work capacity saved'), undefined, 'success');
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
       setError(detail || headline);
+      if (shared) throw err;
     }
   };
+
+  const shared: boolean = useSettingsSaveEntry(canManage ? {
+    dirty: draft !== null && (!query.isSuccess || parsedValue !== saved),
+    invalid: !query.isSuccess || parsedValue === 'invalid',
+    busy: mutation.isPending,
+    save: () => submit(trimmed),
+    reset: () => { setDraft(null); setError(null); },
+  } : null);
+
+  if (!canManage) return null;
 
   return (
     <section id="work-in-hand-capacity" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="work-in-hand-capacity-heading">
@@ -72,7 +80,7 @@ const OrgWorkInHandCapacity: React.FC = () => {
         )}
       </p>
       </div><div className="min-w-0">
-      {query.isError && query.data === undefined ? (
+      {query.isError ? (
         <div className="mt-3">
           <ListState
             variant="error"
@@ -83,30 +91,31 @@ const OrgWorkInHandCapacity: React.FC = () => {
       ) : (
         <form
           className="mt-3 flex flex-wrap items-end gap-2"
-          onSubmit={(event) => { event.preventDefault(); void submit(trimmed); }}
+          onSubmit={(event) => { event.preventDefault(); if (!shared && query.isSuccess && !busy) void submit(trimmed); }}
         >
           <TextField
             label={t('capacitySetting.label', 'Monthly capacity ({{currency}})', { currency: orgCurrency })}
             value={shown}
             inputMode="decimal"
             onChange={(value) => { setDraft(value); setError(null); }}
-            disabled={mutation.isPending}
+            disabled={busy || !query.isSuccess}
           />
-          <Button type="submit" variant="primary" disabled={mutation.isPending || parsedValue === saved}>
+          {!shared && <Button type="submit" variant="primary" disabled={mutation.isPending || parsedValue === saved}>
             {t('capacitySetting.save', 'Save capacity')}
-          </Button>
+          </Button>}
           {saved !== null && (
             <Button
               type="button"
               variant="outline"
-              disabled={mutation.isPending}
-              onClick={() => { setDraft(''); void submit(null); }}
+              disabled={busy || !query.isSuccess}
+              onClick={() => { setDraft(''); setError(null); if (!shared) void submit(null); }}
             >
               {t('capacitySetting.clear', 'Clear capacity')}
             </Button>
           )}
         </form>
       )}
+      {shared && parsedValue === 'invalid' && <FieldError>{t('capacitySetting.invalid', 'Enter a valid amount.')}</FieldError>}
       {error && <FieldError id="work-in-hand-capacity-error">{error}</FieldError>}
       <p className="mt-2 text-control text-muted-foreground" role="status">
         {saved === null

@@ -1,3 +1,4 @@
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useId, useMemo, useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
@@ -46,18 +47,28 @@ const DailyReportValidateRoles: React.FC = () => {
   const saved = useMemo(() => [...(query.data ?? [])].sort(), [query.data]);
   const selected = useMemo(() => draft ?? saved, [draft, saved]);
   const dirty = draft !== null && [...selected].sort().join(',') !== saved.join(',');
-  const disabled = !isAdmin || !builtInOn || save.isPending;
+  const busy = useSettingsSaveBusy();
+  const disabled = busy || !isAdmin || !builtInOn || save.isPending;
 
   const onSave = async () => {
     setError(null);
     try {
       await save.mutateAsync(selected);
       remoteDraft.acceptSaved(JSON.stringify([...selected].sort()));
-      toast(t('admin.dsrValidateRoles.saved', 'Site report validator roles saved'), undefined, 'success');
+      if (!shared) toast(t('admin.dsrValidateRoles.saved', 'Site report validator roles saved'), undefined, 'success');
     } catch (err) {
       setError(refusal(err));
+      if (shared) throw err;
     }
   };
+
+  const shared: boolean = useSettingsSaveEntry(isAdmin && builtInOn ? {
+    dirty: remoteDraft.dirty && (!query.isSuccess || dirty),
+    invalid: !query.isSuccess,
+    busy: save.isPending,
+    reset: () => { remoteDraft.reload(); setError(null); },
+    save: onSave,
+  } : null);
 
   return (
     <section
@@ -87,7 +98,7 @@ const DailyReportValidateRoles: React.FC = () => {
           <ListState variant="loading" rows={2} />
         ) : (
           <>
-            {remoteDraft.remoteChanged && <div role="status"><p>{t('common:uxs11.downPaymentRemoteChanged', 'The saved item changed. Your edit is kept; reload the saved value to discard it.')}</p><Button variant="outline" size="sm" onClick={remoteDraft.reload}>{t('common:uxs11.reloadSaved', 'Reload saved values')}</Button></div>}
+            {remoteDraft.remoteChanged && <div role="status"><p>{t('common:uxs11.downPaymentRemoteChanged', 'The saved item changed. Your edit is kept; reload the saved value to discard it.')}</p><Button variant="outline" size="sm" disabled={busy} onClick={remoteDraft.reload}>{t('common:uxs11.reloadSaved', 'Reload saved values')}</Button></div>}
             <RoleChecklist
               legend={t('admin.dsrValidateRoles.legend', 'Job roles that validate daily site reports')}
               hideLegend
@@ -112,7 +123,7 @@ const DailyReportValidateRoles: React.FC = () => {
                   'Turn on built-in roles in Administration > People to assign this capability.',
                 )}
               </p>
-            ) : (
+            ) : shared ? null : (
               <div className="flex items-center gap-3 pt-1">
                 <Button
                   variant="primary"
