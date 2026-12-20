@@ -1,3 +1,6 @@
+import { ToastProvider } from '@/src/components/blocks/Toast';
+import { MemoryRouter } from 'react-router';
+import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -29,4 +32,26 @@ describe('OrgOrderNeededBy (1124d)', () => {
     renderIt();
     expect(await screen.findByRole('switch', { name: /Require a needed-by date/ })).toBeDisabled();
   });
+});
+
+it('stages the switch, supports reset and keeps the draft for retry', async () => {
+  const user = userEvent.setup();
+  h.set.mockRejectedValueOnce(new Error('offline'));
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider>
+    <SettingsSaveProvider administration><OrgOrderNeededBy /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  const control = await screen.findByRole('switch');
+  await user.click(control);
+  expect(control).toBeChecked();
+  expect(h.set).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(control).not.toBeChecked();
+  await user.click(control);
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await screen.findByText('Some changes were not saved. Try again.');
+  expect(control).toBeChecked();
+  expect(h.set).toHaveBeenCalledWith(true);
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument());
+  expect(h.set).toHaveBeenCalledTimes(2);
 });

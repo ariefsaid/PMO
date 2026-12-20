@@ -1,3 +1,4 @@
+import { useSettingDraft } from '@/src/components/admin/useSettingDraft';
 import React, { useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -23,18 +24,22 @@ const OrgClaimOverCap: React.FC = () => {
   const qc = useQueryClient();
   const query = useClaimOverCap();
   const [error, setError] = useState<string>();
-  const blocking = query.data === 'block';
+
 
   const mutation = useMutation({
     mutationFn: (next: 'warn' | 'block') => claimOverCapRepository.set(next),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: [CLAIM_OVER_CAP_KEY] });
-      toast(t('admin.claimOverCap.saved', 'Claim quantity setting saved'), undefined, 'success');
     },
     onError: (err) => {
       const { headline, detail } = classifyMutationError(err);
       setError(detail || headline);
     },
+  });
+
+  const setting = useSettingDraft<'warn' | 'block'>({
+    value: query.data, editable: canManage, readFailed: query.isError, busy: mutation.isPending,
+    clearError: () => { setError(undefined); mutation.reset(); }, save: (next) => mutation.mutateAsync(next),
   });
 
   return (
@@ -43,7 +48,7 @@ const OrgClaimOverCap: React.FC = () => {
         {t('admin.claimOverCap.title', 'Claims over the claimable quantity')}
       </h2>
       <div className="mt-3 max-w-xl space-y-3">
-        {query.isError && !query.data ? (
+        {query.isError ? (
           <ListState variant="error" title={t('admin.claimOverCap.loadError', "Couldn't load the claim quantity setting")} onRetry={() => void query.refetch()} />
         ) : query.data === undefined ? (
           <ListState variant="loading" rows={1} />
@@ -52,9 +57,16 @@ const OrgClaimOverCap: React.FC = () => {
             <SettingSwitch
               label={t('admin.claimOverCap.turnOn', 'Refuse claims over the claimable quantity')}
               consequence={t('admin.claimOverCap.helper', 'A claim line is measured against the quantity still claimable on its work order line: the surveyed quantity when there is one, otherwise the accepted (BAST) quantity, otherwise the ordered quantity, less what live claims already took. Warn only lets the claim through with a warning on the form. Refuse stops the claim until the quantity is lowered or the next acceptance is confirmed.')}
-              checked={blocking}
-              disabled={!canManage || mutation.isPending}
-              onChange={(next) => { setError(undefined); mutation.mutate(next ? 'block' : 'warn'); }}
+              checked={setting.value === 'block'}
+              disabled={setting.disabled}
+              onChange={(next) => {
+                const mode = next ? 'block' : 'warn';
+                if (setting.shared) setting.stage(mode);
+                else {
+                  setError(undefined);
+                  mutation.mutate(mode, { onSuccess: () => toast(t('admin.claimOverCap.saved', 'Claim quantity setting saved'), undefined, 'success') });
+                }
+              }}
             />
             {!canManage && <AdminOnlyNotice className="text-control text-muted-foreground">{t('admin.claimOverCap.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>}
             {error && <FieldError>{error}</FieldError>}

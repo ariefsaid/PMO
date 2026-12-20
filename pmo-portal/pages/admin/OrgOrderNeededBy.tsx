@@ -1,3 +1,4 @@
+import { useSettingDraft } from '@/src/components/admin/useSettingDraft';
 import React from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,7 +20,11 @@ export default function OrgOrderNeededBy() {
   const canManage = usePermission()('manage', 'orgAccounting');
   const qc = useQueryClient();
   const q = useQuery({ queryKey: [PO_NEEDED_BY_REQUIRED_QUERY_KEY, orgId], queryFn: () => repositories.procurement.getPoNeededByRequired(), enabled: Boolean(orgId), ...SESSION_QUERY_OPTIONS });
-  const set = useMutation({ mutationFn: (on: boolean) => repositories.procurement.setPoNeededByRequired(on), onSuccess: () => { void qc.invalidateQueries({ queryKey: [PO_NEEDED_BY_REQUIRED_QUERY_KEY, orgId] }); } });
+  const set = useMutation({ mutationFn: (on: boolean) => repositories.procurement.setPoNeededByRequired(on), onSuccess: async () => { await qc.invalidateQueries({ queryKey: [PO_NEEDED_BY_REQUIRED_QUERY_KEY, orgId] }); } });
+  const setting = useSettingDraft<boolean>({
+    value: q.data, editable: canManage, readFailed: q.isError, busy: set.isPending,
+    clearError: set.reset, save: (next) => set.mutateAsync(next),
+  });
   const error = set.isError ? classifyMutationError(set.error) : null;
   return (
     <section aria-labelledby="order-needed-by-heading">
@@ -31,7 +36,7 @@ export default function OrgOrderNeededBy() {
             <>
               <SettingSwitch label={t('orderNeededBy.settingLabel', 'Require a needed-by date before an order is sent')}
                 consequence={t('orderNeededBy.settingHelp', 'When on, an order cannot be sent to the supplier until it has a needed-by date. Orders created before you turn this on are not blocked.')}
-                checked={q.data === true} disabled={!canManage || set.isPending} onChange={(c) => set.mutate(c)} />
+                checked={setting.value === true} disabled={setting.disabled} onChange={(next) => setting.shared ? setting.stage(next) : set.mutate(next)} />
               {!canManage && <AdminOnlyNotice className="text-control text-muted-foreground">{t('linePlanning.onlyAdmin', 'Only an Admin can change this.')}</AdminOnlyNotice>}
             </>
           )}
