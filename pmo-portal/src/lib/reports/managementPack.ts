@@ -54,6 +54,7 @@ export interface PackRow {
   projectNumber: string | null;
   clientName: string | null;
   projectManagerId: string | null;
+  projectManagerName?: string | null;
   projectStatus: string | null;
   currency: string;
   contractNet: Cents | null;
@@ -108,6 +109,8 @@ export interface ManagementPack {
   /** Dated work invoices with no amount yet, per currency and month (`YYYY-MM-01`). */
   unpricedInvoices?: Array<{ currency: string; month: string; invoiceCount: number }>;
   unpricedInvoiceCount?: number;
+  /** Submitted invoices per `${projectId ?? ''}|${currency}`; undefined when the facts carry none (older server). */
+  invoiceCounts?: Map<string, number>;
 }
 
 export interface BilledWorkTotal {
@@ -374,6 +377,7 @@ function buildRow(r: RowInput): PackRow {
     projectNumber: r.project?.pmo_project_number ?? null,
     clientName: r.project?.client_name ?? null,
     projectManagerId: r.project?.project_manager_id ?? null,
+    projectManagerName: r.project?.project_manager_name ?? null,
     projectStatus: r.project?.status ?? null,
     currency: r.currency,
     contractNet,
@@ -516,5 +520,8 @@ export function buildManagementPack(facts: ManagementPackFacts): ManagementPack 
     billedHistory: (facts.invoiced_history ?? []).map((h) => ({ currency: h.currency, net: toCents(h.net), invoiceCount: h.invoice_count })),
     unpricedInvoices,
     unpricedInvoiceCount: unpricedInvoices.reduce((sum, u) => sum + u.invoiceCount, 0),
+    invoiceCounts: facts.invoice_counts
+      ? new Map(facts.invoice_counts.map((c) => [`${c.project_id ?? ''}|${c.currency}`, c.invoice_count] as const))
+      : undefined,
   };
 }
