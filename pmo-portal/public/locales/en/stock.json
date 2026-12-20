@@ -658,7 +658,17 @@
       "value": "Value",
       "issuedBy": "Issued by"
     },
-    "rangeReversed": "The first month is after the last month. Choose a start month on or before the end month."
+    "rangeReversed": "The first month is after the last month. Choose a start month on or before the end month.",
+    "activity": "Material activity",
+    "activityLoading": "Loading movements…",
+    "activityUnavailable": "Movement details are unavailable.",
+    "activityCoverage": "These are visible stock movements; other sources can also contribute to the monthly total.",
+    "activityEmpty": "No visible stock movements.",
+    "activityMore": "Show more movements",
+    "activityKind": {
+      "issue": "Issue",
+      "return": "Return"
+    }
   },
   "allowance": {
     "action": "Material allowance",

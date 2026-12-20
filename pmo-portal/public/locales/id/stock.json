@@ -658,7 +658,17 @@
       "value": "Nilai",
       "issuedBy": "Dikeluarkan oleh"
     },
-    "rangeReversed": "Bulan awal setelah bulan akhir. Pilih bulan awal pada atau sebelum bulan akhir."
+    "rangeReversed": "Bulan awal setelah bulan akhir. Pilih bulan awal pada atau sebelum bulan akhir.",
+    "activity": "Aktivitas material",
+    "activityLoading": "Memuat pergerakan…",
+    "activityUnavailable": "Rincian pergerakan tidak tersedia.",
+    "activityCoverage": "Ini adalah pergerakan stok yang terlihat; sumber lain juga dapat membentuk total bulanan.",
+    "activityEmpty": "Tidak ada pergerakan stok yang dapat dilihat.",
+    "activityMore": "Tampilkan pergerakan lainnya",
+    "activityKind": {
+      "issue": "Pengeluaran",
+      "return": "Pengembalian"
+    }
   },
   "allowance": {
     "action": "Jatah material",

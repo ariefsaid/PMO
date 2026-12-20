@@ -2,16 +2,18 @@ import { ListFrame } from '@/src/components/blocks/FramedList';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useState } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { SelectField } from '@/src/components/blocks/fields';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
+import { ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
 import { DataTable, type Column } from '@/src/components/templates/table';
-import { useProjectConsumption } from '@/src/hooks/useStock';
+import { useProjectConsumption, useStockLedger } from '@/src/hooks/useStock';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { formatQuantity, formatStockValue, monthRangeDates, defaultMonthRange } from '@/src/lib/stockFormat';
-import { formatUtcMonthYearFull } from '@/src/lib/format';
+import { formatDay, formatUtcMonthYearFull } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import type { ConsumptionAllowanceRow, ConsumptionMonthRow, ConsumptionUnplannedRow } from '@/src/lib/db/stockReports';
 
@@ -30,6 +32,24 @@ const Section: React.FC<{ title: string; sub?: string; children: React.ReactNode
     <ListFrame data-testid={testId} className="min-w-0">{children}</ListFrame>
   </section>
 );
+
+const MonthMovementDetails: React.FC<{ projectId: string; row: ConsumptionMonthRow }> = ({ projectId, row }) => {
+  const { t } = useTranslation('stock');
+  const [all, setAll] = useState(false);
+  const month = row.month.slice(0, 7);
+  const { from, to } = monthRangeDates(month, month);
+  const q = useStockLedger({ projectId, itemId: row.itemId, boqItemId: row.boqItemId, from, to });
+  if (q.isPending) return <span role="status">{t('consumption.activityLoading', 'Loading movements…')}</span>;
+  if (q.isError || !q.data) return <div role="status">{t('consumption.activityUnavailable', 'Movement details are unavailable.')} <button type="button" className="min-h-11 text-primary-text underline" onClick={() => void q.refetch()}>{t('actions.retry')}</button></div>;
+  const movements = q.data.pages.flatMap((page) => page.rows).filter((line) => line.kind === 'issue' || line.kind === 'return');
+  const shown = all ? movements : movements.slice(0, 4);
+  return <div><p className="text-muted-foreground">{t('consumption.activityCoverage', 'These are visible stock movements; other sources can also contribute to the monthly total.')}</p>
+    {shown.length === 0 && !q.hasNextPage && <p>{t('consumption.activityEmpty', 'No visible stock movements.')}</p>}
+    <ul>{shown.map((line) => <li key={line.id}>{formatDay(line.occurredOn)} · {line.documentId ? <Link className="text-primary-text underline" to={`/stock/documents/${line.documentId}`}>{line.documentNumber}</Link> : line.documentNumber} · {t(`consumption.activityKind.${line.kind}`, line.kind)} · {formatQuantity(line.qtyDelta, getNumberLocale())} {line.unitCode}{line.actorName ? ` · ${line.actorName}` : ''}</li>)}</ul>
+    {(movements.length > 4 && !all) ? <button type="button" className="min-h-11 text-primary-text underline" onClick={() => setAll(true)}>{t('consumption.activityMore', 'Show more movements')}</button>
+      : q.hasNextPage && <button type="button" className="min-h-11 text-primary-text underline" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('consumption.activityMore', 'Show more movements')}</button>}
+  </div>;
+};
 
 /**
  * Consumption against allowance for one project (#1512 S5, FR-STK-042/043): "how much of X did this project use per month,
@@ -128,6 +148,15 @@ const ConsumptionReport: React.FC<{ projectId: string }> = ({ projectId }) => {
               />
             </Section>
           )}
+
+          {r.months.length > 0 && <ExpandableBreakdown title={t('consumption.activity', 'Material activity')}
+            itemLabel={t('consumption.columns.item')} quantityLabel={t('consumption.columns.net')}
+            actualLabel={showValue ? t('consumption.columns.value') : undefined} showAllLabel={t('consumption.activityMore', 'Show more movements')}
+            testId="project-material-breakdown" items={r.months.map((month) => ({
+              key: `${month.month}:${month.boqItemId}:${month.itemId}`, label: `${monthLabel(month.month)} · ${month.itemCode} · ${month.itemName} · ${month.boqItemCode} · ${month.boqDescription}`,
+              quantity: qty(month.netConsumed, month.unitCode), actual: showValue ? formatStockValue(month.netValue, currency, loc) : undefined,
+              detail: <MonthMovementDetails projectId={projectId} row={month} />,
+            }))} />}
 
           <Section title={t('consumption.monthTitle')} sub={t('consumption.monthSub')} testId="consumption-phone-months">
             {r.months.length === 0 ? (
