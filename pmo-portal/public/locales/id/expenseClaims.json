@@ -47,7 +47,16 @@
     "submitting": "Mengajukan…",
     "submitFailed": "Tersimpan sebagai draf, belum diajukan",
     "removeLine": "Hapus rincian {{number}}",
-    "advanceTitle": "Ajukan uang muka karyawan"
+    "advanceTitle": "Ajukan uang muka karyawan",
+    "bar": {
+      "advancesLoading": "Menunggu uang muka Anda dimuat.",
+      "advancesFailed": "Uang muka belum termuat. Coba lagi di atas.",
+      "title": "Isi judul dulu.",
+      "date": "Pilih tanggal di setiap rincian.",
+      "type": "Pilih jenis di setiap rincian.",
+      "description": "Isi keterangan di setiap rincian.",
+      "amount": "Isi jumlah di setiap rincian."
+    }
   },
   "postings": {
     "recordedBeforeConnection": "Dicatat sebelum terhubung ke ERP"

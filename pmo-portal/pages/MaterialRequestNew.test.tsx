@@ -387,7 +387,7 @@ describe('raise a material request', () => {
   it('#3551 before a project is chosen Send says why it is unavailable, and the page has no Back button beside the breadcrumb', () => {
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
     expect(screen.getByRole('button', { name: 'Send for approval' })).toBeDisabled();
-    expect(screen.getByTestId('mrq-send-reason')).toHaveTextContent('Choose a project first.');
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Choose a project first.');
     expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveAccessibleDescription('Choose a project first.');
     expect(screen.queryByRole('button', { name: /^Back/ })).not.toBeInTheDocument();
   });
@@ -533,7 +533,7 @@ describe('raise a material request', () => {
       await open();
       expect(screen.getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'true');
       expect(screen.getByRole('button', { name: 'Send for approval' })).toBeDisabled();
-      expect(screen.getByTestId('mrq-send-reason')).toHaveTextContent('Loading the delivery locations…');
+      expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Loading the delivery locations…');
       expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveAccessibleDescription('Loading the delivery locations…');
       expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
       expect(h.submit.mutateAsync).not.toHaveBeenCalled();
@@ -546,7 +546,7 @@ describe('raise a material request', () => {
       await open();
       expect(screen.getByText("Couldn't load delivery locations")).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Send for approval' })).toBeDisabled();
-      expect(screen.getByTestId('mrq-send-reason')).toHaveTextContent("Delivery locations didn't load. Retry above.");
+      expect(screen.getByTestId('form-bar-reason')).toHaveTextContent("Delivery locations didn't load. Retry above.");
       expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
       expect(h.submit.mutateAsync).not.toHaveBeenCalled();
     });
@@ -558,7 +558,7 @@ describe('raise a material request', () => {
       await open();
       expect(screen.getByText(/no site, yard or staging location yet/)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Send for approval' })).toBeDisabled();
-      expect(screen.getByTestId('mrq-send-reason')).toHaveTextContent('This project has no delivery location yet.');
+      expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('This project has no delivery location yet.');
       expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
       expect(h.submit.mutateAsync).not.toHaveBeenCalled();
     });
@@ -661,5 +661,140 @@ describe('E13 CF-FC-4 start at the new request', () => {
     resetJobTap();
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
     expect(jobTap()).toEqual(['started:CF-FC-4']);
+  });
+});
+
+describe('E07 shared FormBar on MaterialRequestNew', () => {
+  afterEach(() => {
+    h.existing = null;
+    h.query = { projects: {}, units: {}, plans: {} };
+    h.saveDraft.isPending = false;
+    h.submit.isPending = false;
+    vi.clearAllMocks();
+  });
+
+  it('shows the docked bar from the first paint with ghost Cancel, Save draft, disabled primary and step-by-step reason', async () => {
+    render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
+    const bar = screen.getByTestId('form-bar');
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const draft = screen.getByRole('button', { name: 'Save draft' });
+    const primary = screen.getByRole('button', { name: 'Send for approval' });
+    expect(bar).toHaveAttribute('data-mobile-action-bar');
+    expect(bar).toContainElement(cancel);
+    expect(bar).toContainElement(draft);
+    expect(bar).toContainElement(primary);
+    expect(cancel.className).toContain('hover:bg-muted');
+    expect(cancel).toHaveAttribute('type', 'button');
+    expect(draft).toHaveAttribute('type', 'button');
+    expect(primary).toHaveAttribute('type', 'submit');
+    expect(cancel.compareDocumentPosition(draft) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(draft.compareDocumentPosition(primary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    expect(primary).toBeDisabled();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Choose a project first.');
+    expect(primary).toHaveAccessibleDescription('Choose a project first.');
+
+    await pick(/^project/i, 'Site Alpha');
+    expect(primary).toBeDisabled();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Choose a work order.');
+
+    await pick(/^work order/i, 'WO-1 · Slab');
+    expect(primary).toBeDisabled();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Choose an item on every line.');
+
+    await pickItem('i1');
+    expect(primary).toBeDisabled();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Enter a quantity on every line.');
+
+    await userEvent.type(screen.getByLabelText(/^quantity/i), '3');
+    expect(primary).toBeEnabled();
+    expect(screen.queryByTestId('form-bar-reason')).toBeNull();
+  });
+
+  it('keeps the primary enabled when only a field format is invalid and shows the error beside the field after pressing it', async () => {
+    render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
+    await pick(/^project/i, 'Site Alpha');
+    await pick(/^work order/i, 'WO-1 · Slab');
+    await pickItem('i2');
+    await userEvent.type(screen.getByLabelText(/^quantity/i), '2,5');
+
+    const primary = screen.getByRole('button', { name: 'Send for approval' });
+    expect(primary).toBeEnabled();
+    expect(screen.queryByTestId('form-bar-reason')).toBeNull();
+
+    await userEvent.click(primary);
+    expect(await screen.findByText(/counted in whole units/)).toBeInTheDocument();
+    expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('shows the spinner, disables Cancel, Save draft and primary, and hides the reason while saving', () => {
+    h.submit.isPending = true;
+    render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
+    expect(screen.getByTestId('button-spinner')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Send for approval' })).toBeDisabled();
+    expect(screen.queryByTestId('form-bar-reason')).toBeNull();
+  });
+
+  it('disables the primary with a reason when planned quantities fail to load', async () => {
+    h.query.plans = { isError: true, data: undefined, refetch: vi.fn() };
+    render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
+    await pick(/^project/i, 'Site Alpha');
+    await pick(/^work order/i, 'WO-1 · Slab');
+    await pickItem('i1');
+    await userEvent.type(screen.getByLabelText(/^quantity/i), '3');
+    expect(screen.getByRole('button', { name: 'Send for approval' })).toBeDisabled();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent("Planned quantities didn't load. Retry above.");
+  });
+
+  it('navigates straight back on Cancel when clean, and guards unsaved input before discarding', async () => {
+    const clean = render(
+      <MemoryRouter initialEntries={['/material-requests/new']}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/material-requests/new" element={<MaterialRequestNewPage />} />
+            <Route path="/material-requests" element={<div data-testid="mrq-list">List</div>} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByTestId('mrq-list')).toBeInTheDocument();
+    clean.unmount();
+
+    render(
+      <MemoryRouter initialEntries={['/material-requests/new']}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/material-requests/new" element={<MaterialRequestNewPage />} />
+            <Route path="/material-requests" element={<div data-testid="mrq-list">List</div>} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.type(screen.getByLabelText(/^note/i), 'Gate B');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(screen.getByDisplayValue('Gate B')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(screen.getByTestId('mrq-list')).toBeInTheDocument();
+  });
+
+  it('returns to the request detail page on Cancel when editing an unchanged draft', async () => {
+    render(
+      <MemoryRouter initialEntries={['/material-requests/r1/edit']}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/material-requests/:requestId/edit" element={<MaterialRequestNewPage />} />
+            <Route path="/material-requests/:requestId" element={<div data-testid="mrq-detail">Detail</div>} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByTestId('mrq-detail')).toBeInTheDocument();
   });
 });
