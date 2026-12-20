@@ -9,6 +9,9 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import Procurement from './Procurement';
 import ErpPurchases from './ErpPurchases';
 
+const exportSpy = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: exportSpy, busy: false }) }));
+
 const now = Date.now();
 const daysAgo = (days: number) => new Date(now - days * 86_400_000).toISOString();
 const row = (over: Record<string, unknown> = {}) => ({
@@ -197,6 +200,22 @@ describe('Procurement list restructure', () => {
     // #2497: the count sits once, at the end of the filter bar (as on Projects), not beside the title.
     expect(within(screen.getByTestId('procurement-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('2 purchases, 1 need approval');
     expect(within(screen.getByTestId('list-page-header')).queryByTestId('list-page-count')).not.toBeInTheDocument();
+  });
+
+  it('filters and groups procurement, exports the filtered list, and opens a purchase', async () => {
+    exportSpy.mockClear();
+    roleState.role = 'Finance';
+    procState.data = [row({ id: 'target', title: 'Target supplies' }), row({ id: 'other', title: 'Other supplies', status: 'Requested' })];
+    renderPage('/procurement?tab=all&view=table');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search procurements' }), 'Target');
+    expect(screen.queryByText('Other supplies')).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /group by/i }), 'status');
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Export list' }));
+    await waitFor(() => expect(exportSpy).toHaveBeenCalledOnce());
+    expect((exportSpy.mock.calls[0] as unknown as [Array<{ id: string }>])[0].map((r) => r.id)).toEqual(['target']);
+    await userEvent.click(screen.getByRole('button', { name: 'Open Target supplies' }));
+    expect(screen.getByTestId('route-path')).toHaveTextContent('open=target');
   });
 
   it('Finance reaches Needs you from its tab with the oldest unpaid supplier invoice first', async () => {
