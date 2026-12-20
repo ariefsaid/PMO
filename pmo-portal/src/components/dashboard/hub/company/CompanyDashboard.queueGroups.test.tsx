@@ -200,20 +200,22 @@ describe('CompanyDashboard queue groups', () => {
     expect(within(queue).getByRole('link', { name: /7 client invoices overdue/ })).toHaveAttribute('href', '/finance/receivables?overdue=true');
   });
 
-  it('a follow-up source still loading withholds the total and marks the group counts as at least', async () => {
+  it('a follow-up source still loading keeps the known total as a lower bound and marks the group counts as at least', async () => {
     h.needs = { items: [followUp], approvals: [approval], availableApprovals: [approval], isPending: true };
     renderDashboard('Executive');
     const queue = await screen.findByTestId('waits-on-you');
-    expect(within(queue).queryByTestId('waits-count')).toBeNull();
+    // E11-REQ-04: a missing waiting source shows the known count as a lower bound ("8+"), never a final-looking total.
+    expect(within(queue).getByTestId('waits-count')).toHaveTextContent('8+');
+    expect(within(queue).getByTestId('waits-count')).toHaveTextContent('at least 8');
     expect(within(queue).getByTestId('waits-breakdown')).toHaveTextContent('may rise');
     expect(within(queue).getByRole('tab', { name: /Follow-up work.*at least 7/ })).toBeInTheDocument();
   });
 
-  it('a failed follow-up source withholds the total too', async () => {
+  it('a failed follow-up source keeps the known total as a lower bound too', async () => {
     h.needs = { items: [followUp], approvals: [approval], availableApprovals: [approval], isError: true };
     renderDashboard('Executive');
     const queue = await screen.findByTestId('waits-on-you');
-    expect(within(queue).queryByTestId('waits-count')).toBeNull();
+    expect(within(queue).getByTestId('waits-count')).toHaveTextContent('8+');
   });
 
   it('a lone approval with no follow-up work is one compact list with no tabs', async () => {
