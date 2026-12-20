@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { Link, MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
-const h = vi.hoisted(() => ({ role: 'Admin', enabled: true, setSettings: vi.fn(), upsert: vi.fn(), setActive: vi.fn() }));
+const h = vi.hoisted(() => ({ role: 'Admin', enabled: true, approvalStep: 'spend_approvers', setSettings: vi.fn(), upsert: vi.fn(), setActive: vi.fn() }));
 const ok = { isPending: false, isError: false, refetch: vi.fn() };
 vi.mock('@/src/hooks/useEquipmentPlans', () => ({
-  useEquipmentPlanSettings: () => ({ ...ok, data: { enabled: h.enabled, approvalStep: 'spend_approvers', allowSelfApproval: false } }),
+  useEquipmentPlanSettings: () => ({ ...ok, data: { enabled: h.enabled, approvalStep: h.approvalStep, allowSelfApproval: false } }),
   usePlanCategories: () => ({ ...ok, data: [
     { id: 'k1', name: 'Cranes', nameId: 'Derek', position: 1, active: true },
     { id: 'k2', name: 'Pumps', nameId: null, position: 2, active: false },
@@ -20,12 +20,13 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1'
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
 vi.mock('@/src/components/shell', () => ({ BackBar: () => null }));
 
-import EquipmentPlanSettingsPage from './EquipmentPlanSettings';
+import EquipmentPlanSettingsPage, { EquipmentPlanSettingsContent } from './EquipmentPlanSettings';
+import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 
 const renderPage = (section?: string) => render(<MemoryRouter initialEntries={[section ? `/?section=${section}` : '/']}><ToastProvider><EquipmentPlanSettingsPage /></ToastProvider></MemoryRouter>);
 
 describe('monthly plan settings (#2700)', () => {
-  beforeEach(() => { h.role = 'Admin'; h.enabled = true; h.setSettings.mockReset(); h.upsert.mockReset(); h.setActive.mockReset(); });
+  beforeEach(() => { h.role = 'Admin'; h.enabled = true; h.approvalStep = 'spend_approvers'; h.setSettings.mockReset(); h.upsert.mockReset(); h.setActive.mockReset(); });
 
   it('AC-EQP-018 a non-Admin sees no save, add or retire control', () => {
     h.role = 'Engineer';
@@ -84,4 +85,38 @@ describe('monthly plan settings (#2700)', () => {
     renderPage();
     expect(screen.queryAllByTestId('plan-category-row')).toHaveLength(0);
   });
+});
+
+it('Administration holds the approval step and retries a failed save', async () => {
+  h.role = 'Admin'; h.enabled = true; h.approvalStep = 'spend_approvers'; h.setSettings.mockReset().mockRejectedValueOnce(new Error('failed')).mockImplementationOnce(async (value) => { h.approvalStep = value.approvalStep; });
+  render(<MemoryRouter><ToastProvider><SettingsSaveProvider administration><EquipmentPlanSettingsContent /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></MemoryRouter>);
+  await userEvent.selectOptions(screen.getByLabelText('Approval step'), 'senior_role');
+  expect(h.setSettings).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Some changes were not saved. Try again.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(h.setSettings).toHaveBeenCalledTimes(2);
+  expect(await screen.findByDisplayValue('Senior approvers')).toBeInTheDocument();
+});
+
+it('Administration protects a plan draft when switching sections', async () => {
+  h.role = 'Admin'; h.enabled = true; h.approvalStep = 'spend_approvers'; h.setSettings.mockReset();
+  render(<MemoryRouter><ToastProvider><SettingsSaveProvider administration><Link to="/administration/equipment-targets">Equipment targets</Link><EquipmentPlanSettingsContent /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></MemoryRouter>);
+  await userEvent.selectOptions(screen.getByLabelText('Approval step'), 'senior_role');
+  await userEvent.click(screen.getByRole('link', { name: 'Equipment targets' }));
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Stay on this page' }));
+  expect(screen.getByLabelText('Approval step')).toHaveValue('senior_role');
+  expect(h.setSettings).not.toHaveBeenCalled();
+});
+
+it('Administration holds category additions and retirements until save', async () => {
+  h.role = 'Admin'; h.enabled = true; h.upsert.mockReset().mockResolvedValue(undefined); h.setActive.mockReset().mockResolvedValue(undefined);
+  render(<MemoryRouter><ToastProvider><SettingsSaveProvider administration><EquipmentPlanSettingsContent /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></MemoryRouter>);
+  await userEvent.click(screen.getByRole('button', { name: 'Retire' }));
+  await userEvent.type(screen.getByTestId('plan-category-new').querySelector('input') as HTMLElement, 'Scaffolding');
+  expect(h.upsert).not.toHaveBeenCalled(); expect(h.setActive).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(h.setActive).toHaveBeenCalledWith({ id: 'k1', active: false });
+  expect(h.upsert).toHaveBeenCalledWith({ id: null, name: 'Scaffolding', nameId: null, position: 3 });
 });

@@ -1,4 +1,8 @@
 {
+  "listCount_one": "{{count}} project",
+  "listCount_other": "{{count}} projects",
+  "listCountFiltered_one": "{{matching}} of {{total}} project",
+  "listCountFiltered_other": "{{matching}} of {{total}} projects",
   "listPage": {
     "loadedMoreAvailable": "{{count}} loaded, more available",
     "showingRange": "Showing {{from}} to {{to}} of {{total}}"

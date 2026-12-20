@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -22,6 +22,7 @@ const h = vi.hoisted(() => {
     ] as { id: string; name: string; code: string; project_manager_id: string }[],
     over: [] as OverContractRow[],
     list: { rows: [] as QcrListRow[], hasMore: false },
+    fixtureRows: null as QcrListRow[] | null,
     listArgs: { filter: {} as Record<string, string>, page: 0 },
     limit: null as number | null,
     builtInRoles: true,
@@ -35,7 +36,8 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/hooks/useQuantityChanges', () => ({
   useQuantityChangeRequests: (filter: Record<string, string>, page: number) => {
     h.listArgs = { filter, page };
-    return { ...h.listState, data: h.list };
+    const data = h.fixtureRows ? { rows: h.fixtureRows.slice(page * 50, (page + 1) * 50), hasMore: h.fixtureRows.length > (page + 1) * 50 } : h.list;
+    return { ...h.listState, data };
   },
   useOverContract: () => ({ ...h.overState, data: h.over }),
   useQuantityChangeLimit: () => ({ data: h.limit }),
@@ -88,6 +90,7 @@ beforeEach(() => {
   h.approverState = { isError: false, isPending: false, refetch: vi.fn() };
   h.over = [];
   h.list = { rows: [], hasMore: false };
+  h.fixtureRows = null;
   h.limit = null;
   h.listState = { isPending: false, isError: false, refetch: vi.fn() };
   h.overState = { isPending: false, isError: false, refetch: vi.fn() };
@@ -95,6 +98,21 @@ beforeEach(() => {
 });
 
 describe('QuantityChanges hub', () => {
+  it('filters requests, pages forward and back, and opens a request', async () => {
+    h.fixtureRows = Array.from({ length: 51 }, (_, i) => listRow({ id: `q${i}`, status: 'approved', work_order_label: `Journey ${String(i).padStart(2, '0')}` }));
+    render(<QueryClientProvider client={qc()}><MemoryRouter initialEntries={['/quantity-changes']}><ToastProvider><Routes>
+      <Route path="/quantity-changes" element={<QuantityChanges />} />
+      <Route path="/quantity-changes/:id" element={<p>Request record</p>} />
+    </Routes></ToastProvider></MemoryRouter></QueryClientProvider>);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^Approved/i }));
+    await waitFor(() => expect(h.listArgs.filter).toEqual({ status: 'approved' }));
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('link', { name: 'Journey 50' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    await user.click(screen.getByRole('link', { name: 'Journey 00' }));
+    expect(screen.getByText('Request record')).toBeInTheDocument();
+  });
   it('explains that saved reviewer roles are inactive while built-in roles are off', () => {
     h.role = 'Admin';
     h.builtInRoles = false;
@@ -110,13 +128,13 @@ describe('QuantityChanges hub', () => {
     h.role = 'Engineer';
     view();
     expect(screen.queryByRole('button', { name: 'New request' })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('qcr-limit')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Request limit' })).not.toBeInTheDocument();
   });
 
   it('a Finance sees New request; only an Admin sees the request limit', () => {
     view();
     expect(screen.getByRole('button', { name: 'New request' })).toBeInTheDocument();
-    expect(screen.queryByTestId('qcr-limit')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Request limit' })).not.toBeInTheDocument();
   });
 
   it('opening New request offers the raise dialog wired to navigate to the new draft', async () => {
@@ -233,6 +251,12 @@ describe('QuantityChanges hub', () => {
     expect(screen.getByTestId('qcr-list')).toHaveTextContent('Pat PM');
   });
 
+  it('places the settled request count in the shared toolbar', () => {
+    h.list = { rows: [listRow()], hasMore: false };
+    view();
+    expect(within(screen.getByTestId('qcr-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('1 result');
+  });
+
   it('no requests yet shows the empty sentence', () => {
     view();
     expect(screen.getByText('No quantity change requests yet')).toBeInTheDocument();
@@ -273,41 +297,10 @@ describe('QuantityChanges hub', () => {
     await waitFor(() => expect(h.listArgs.filter).toEqual({}));
   });
 
-  it('the Admin limit refuses a non-positive number in place and saves a valid one', async () => {
+  it('offers the Admin a link to the request limit settings', () => {
     h.role = 'Admin';
-    const user = userEvent.setup();
     view();
-    const save = screen.getByRole('button', { name: 'Save limit' });
-    expect(save).toBeDisabled();
-    await user.type(screen.getByLabelText('Limit per work order'), '0');
-    expect(screen.getByText('A whole number of 1 or more')).toBeInTheDocument();
-    expect(save).toBeDisabled();
-    await user.clear(screen.getByLabelText('Limit per work order'));
-    await user.type(screen.getByLabelText('Limit per work order'), '5');
-    await user.click(save);
-    await waitFor(() => expect(h.m.setLimit.mutateAsync).toHaveBeenCalledWith(5));
-  });
-
-  it('clearing the field saves the null limit', async () => {
-    h.role = 'Admin';
-    h.limit = 5;
-    const user = userEvent.setup();
-    view();
-    const field = screen.getByLabelText('Limit per work order');
-    expect(field).toHaveValue('5');
-    await user.clear(field);
-    await user.click(screen.getByRole('button', { name: 'Save limit' }));
-    await waitFor(() => expect(h.m.setLimit.mutateAsync).toHaveBeenCalledWith(null));
-  });
-
-  it('a refused limit save warns through the classifier', async () => {
-    h.role = 'Admin';
-    h.m.setLimit.mutateAsync.mockRejectedValue(new Error('boom'));
-    const user = userEvent.setup();
-    view();
-    await user.type(screen.getByLabelText('Limit per work order'), '5');
-    await user.click(screen.getByRole('button', { name: 'Save limit' }));
-    expect(await screen.findAllByText('Update failed').then((x) => x.length)).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'Request limit' })).toHaveAttribute('href', '/administration/quantity-limit');
   });
 
   it('AC-CHR-010 the Admin ticks a reviewer role and saves the list; a non-Admin sees no control', async () => {

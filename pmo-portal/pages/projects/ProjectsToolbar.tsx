@@ -25,7 +25,6 @@ interface ProjectsToolbarInputs {
 }
 
 export interface ProjectsListConfig {
-  viewsOwnRow: boolean;
   layouts: ListLayoutConfig<ProjectView>;
   exportImport: ListExportImportConfig;
   searchConfig: ListSearchConfig;
@@ -80,7 +79,6 @@ export function projectsToolbar({
   </React.Suspense> : null;
 
   return {
-    viewsOwnRow: true,
     layouts: {
       options: viewOptions,
       value: view,

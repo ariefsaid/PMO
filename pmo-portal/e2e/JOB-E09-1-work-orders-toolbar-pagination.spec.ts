@@ -63,6 +63,21 @@ test('JOB-E09-1 the list toolbar keeps chips, count and numbered pages with the 
     expect(await numbers()).toEqual(second);
     await expect(count).toHaveText(new RegExp(`^${total} of \\d+ work orders?$`));
     await expect(pageSize).toHaveValue('50');
+
+    // The full desktop row must still fit with two active chips and a search.
+    await page.goto('/work-orders?project=' + projectId + '&status=Issued&q=' + encodeURIComponent(suffix));
+    await expect(count).toHaveText(new RegExp(`^${total} of \\d+ work orders?$`));
+    const chips = toolbar.locator('[data-slot="filter-chip"]');
+    await expect(chips).toHaveCount(2);
+    await waitForFonts(page);
+    const busySearch = await toolbar.getByRole('searchbox').boundingBox();
+    for (const control of [chips.first(), chips.last(), toolbar.getByRole('button', { name: 'Clear all' }),
+      toolbar.getByRole('combobox', { name: 'Group by' }), toolbar.getByTestId('list-columns-button'), count]) {
+      const bounds = await control.boundingBox();
+      expect(bounds!.y).toBeLessThan(busySearch!.y + busySearch!.height);
+      expect(bounds!.y + bounds!.height).toBeGreaterThan(busySearch!.y);
+    }
+    expect(await toolbar.evaluate(row => row.scrollWidth - row.clientWidth)).toBeLessThanOrEqual(1);
   } finally {
     await cleanupAll(admin, [
       ['work_orders', 'project_id', [projectId]],

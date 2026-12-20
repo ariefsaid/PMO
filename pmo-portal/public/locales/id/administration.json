@@ -783,6 +783,11 @@
       }
     },
     "spendApprovers": {
+      "duplicate": "Orang ini sudah terdaftar untuk lingkup ini.",
+      "pendingAdd": "Tambahkan saat disimpan",
+      "pendingRemove": "Hapus saat disimpan",
+      "overhead": "Biaya umum",
+      "undo": "Urungkan",
       "form": {
         "personNoun": "orang",
         "personNounPlural": "orang",
@@ -1474,6 +1479,13 @@
     "erp": "Pengaturan ini tersedia untuk organisasi yang menggunakan biaya pembayaran PMO."
   },
   "documentTypesNav": "Jenis dokumen",
+  "stockTransfers": {
+    "title": "Transfer dan reservasi stok"
+  },
+  "stockReceiving": {
+    "title": "Penerimaan berdasarkan pesanan",
+    "readOnly": "Hanya Admin yang dapat mengubah ini."
+  },
   "adminShell": {
     "navGroups": {
       "access": "Orang dan akses",
@@ -1532,6 +1544,7 @@
   },
   "taskTemplatesNav": "Templat tugas",
   "pageSave": {
+    "pendingArchive": "Akan diarsipkan",
     "count_one": "{{count}} perubahan belum disimpan",
     "count_other": "{{count}} perubahan belum disimpan",
     "saved": "Perubahan disimpan",
@@ -1544,5 +1557,21 @@
     "confirmBody": "Perubahan yang belum disimpan akan hilang.",
     "discard": "Buang perubahan",
     "stay": "Tetap di halaman ini"
+  },
+  "equipmentTargets": {
+    "loadError": "Target peralatan tidak dapat dimuat",
+    "readOnly": "Hanya pengelola peralatan yang berwenang dapat mengubah target ini."
+  },
+  "setupWorkflows": {
+    "title": "Impor SPK dan saldo awal",
+    "settings": "Pengaturan",
+    "label": "Impor SPK dan ringkasan saldo awal",
+    "on": "Aktif",
+    "off": "Nonaktif"
+  },
+  "peopleSite": {
+    "quantityLimit": "Batas perubahan kuantitas",
+    "leavePhone": "Cuti dan check-in telepon",
+    "clearance": "Izin ke lokasi"
   }
 }

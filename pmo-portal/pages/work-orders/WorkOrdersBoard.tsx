@@ -242,9 +242,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const columns = useMemo<Column<DashboardRow>[]>(() => [
     { key: 'number', header: t('all.col.workOrder', 'Work order'), kind: 'primary', rowHeader: true,
       // A work order with no number leads with its title, so unnumbered rows do not all read the same.
-      cell: (r) => projectId ? (r.wo_number ?? <span className="line-clamp-2" title={r.title}>{r.title}</span>) : <span className="line-clamp-2" title={r.title}>{r.title}</span>,
+      cell: (r) => projectId ? (r.wo_number ?? <span className="line-clamp-2" title={r.title}>{r.title}</span>) : <span className="line-clamp-2 [overflow-wrap:anywhere]" title={r.title}>{r.title}</span>,
       secondaryCell: (r) => <>
-        {r.wo_number && (projectId ? <span className="line-clamp-2" title={r.title}>{r.title}</span> : <span className="text-muted-foreground">{r.wo_number}</span>)}
+        {r.wo_number && (projectId ? <span className="line-clamp-2" title={r.title}>{r.title}</span> : <span className="text-muted-foreground [overflow-wrap:anywhere]">{r.wo_number}</span>)}
         {projectId && r.status === 'Draft' && may('transition', 'workOrder')
           && projectOrderMetadata.get(r.id)?.issue_eligibility !== 'allowed' && issueGate(r.id)}
       </>, size: 200,
@@ -344,6 +344,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   // so a new column is sortable and choosable the moment it is declared.
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
     ...column,
+    // Keep the outer insets aligned with the toolbar and give the eight default columns room inside.
+    colClassName: projectId ? column.colClassName : `[--table-cell-inset:0.75rem] [--table-edge-inset:var(--space-content-inset)] ${column.colClassName ?? ''}`,
     // A filter can leave every cell blank. Keep the list layout set by the chooser.
     keepWhenBlank: !projectId || column.keepWhenBlank,
     label: column.label ?? (typeof column.header === 'string' ? column.header : column.key),
@@ -657,7 +659,11 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       />
       {!projectId && selectedOrder && (
         <Drawer open title={selectedOrder.title} subtitle={selectedOrder.wo_number} onClose={() => setSelectedOrderId(null)}
-          headerActions={<Link className={buttonClasses('outline')} to={`/work-orders/${selectedOrder.id}`}>{t('all.openFullPage', 'Open full page')}</Link>}>
+          headerActions={<Link className={buttonClasses('outline')} to={`/work-orders/${selectedOrder.id}`}
+            onClick={(event) => {
+              // Back can restore the mounted list, including an open modal.
+              if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setSelectedOrderId(null);
+            }}>{t('all.openFullPage', 'Open full page')}</Link>}>
           <DrawerTotals rows={columns.filter((column) => ['progress', 'cost', 'costBasis', 'budget', 'value', 'billed', 'missing', 'end'].includes(column.key))
             .map((column) => ({ label: column.header, value: column.cell(selectedOrder) }))} />
         </Drawer>

@@ -101,3 +101,72 @@ describe('OrgProcurementGates', () => {
     expect(screen.queryByText('Site cash limit')).toBeNull();
   });
 });
+
+describe('Purchase rules in Administration', () => {
+  async function openSection() {
+    const { MemoryRouter } = await import('react-router');
+    const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+    h.get.mockResolvedValue(OFF);
+    h.getLimit.mockResolvedValue(100);
+    h.canManage = true;
+    h.imprestOn = true;
+    h.limitRole = 'Admin';
+    vi.clearAllMocks();
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+      <SettingsSaveProvider administration><OrgProcurementGates /><SettingsSaveAction /></SettingsSaveProvider>
+    </QueryClientProvider></MemoryRouter>);
+    const toggle = await screen.findByRole('switch', { name: 'Approval required before payment' });
+    const limit = await screen.findByLabelText('Limit per spend');
+    await waitFor(() => expect(limit).toHaveValue('100'));
+    return { toggle, limit };
+  }
+
+  it('resets both drafts without a write and blocks an invalid limit', async () => {
+    const { toggle, limit } = await openSection();
+    await userEvent.click(toggle);
+    await userEvent.clear(limit);
+    expect(h.set).not.toHaveBeenCalled();
+    expect(h.setLimit).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Save limit' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(limit).toHaveValue('100');
+  });
+
+  it('keeps refused rules staged and omits reverted switches on retry', async () => {
+    const { toggle } = await openSection();
+    const receipt = screen.getByRole('switch', { name: 'Receipt required before invoice' });
+    h.set.mockRejectedValueOnce(new Error('Rules refused')).mockResolvedValueOnce({ ...OFF, approval_before_payment: true });
+    await userEvent.click(toggle);
+    await userEvent.click(receipt);
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Rules refused')).toBeVisible();
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    expect(h.set).toHaveBeenCalledWith({ approval_before_payment: true, receipt_before_invoice: true });
+    await userEvent.click(receipt);
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull());
+    expect(h.set).toHaveBeenLastCalledWith({ approval_before_payment: true });
+  });
+
+  it('retries only the failed limit and keeps the successful switch', async () => {
+    const { toggle, limit } = await openSection();
+    h.set.mockResolvedValue({ ...OFF, approval_before_payment: true });
+    h.setLimit.mockRejectedValueOnce(new Error('Limit refused')).mockResolvedValueOnce(undefined);
+    await userEvent.click(toggle);
+    await userEvent.clear(limit);
+    await userEvent.type(limit, '200');
+    expect(h.set).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Limit refused')).toBeVisible();
+    expect(limit).toHaveValue('200');
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    h.getLimit.mockResolvedValue(200);
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull());
+    expect(h.setLimit).toHaveBeenCalledTimes(2);
+    expect(h.set).toHaveBeenCalledTimes(1);
+    expect(h.set).toHaveBeenCalledWith({ approval_before_payment: true });
+  });
+});

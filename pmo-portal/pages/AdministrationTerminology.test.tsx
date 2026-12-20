@@ -121,3 +121,64 @@ describe('AC-TERM-004 Administration › Terminology', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Terms' })).toBeInTheDocument();
   });
 });
+
+it('retains failed terminology edits and guards the role view until discard', async () => {
+  const { MemoryRouter } = await import('react-router');
+  save.mockRejectedValueOnce(new Error('Save refused'));
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><ToastProvider><SettingsSaveProvider administration><SettingsSaveAction /><AdministrationTerminology /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  const row = await screen.findByTestId('term-row-workOrder-en');
+  const singular = within(row).getByRole('textbox', { name: 'Singular' });
+  fireEvent.change(singular, { target: { value: 'Draft wording' } });
+  fireEvent.click(within(screen.getByTestId('form-footer')).getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Some changes were not saved. Try again.')).toBeVisible();
+  expect(singular).toHaveValue('Draft wording');
+  fireEvent.click(within(screen.getByRole('group', { name: 'What to rename' })).getByRole('button', { name: 'Role names' }));
+  const dialog = screen.getByRole('alertdialog');
+  expect(dialog).toBeVisible();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Discard changes' }));
+  expect(await screen.findByTestId('role-name-card-storekeeper')).toBeVisible();
+});
+
+it('retries only the failed language after a partial terminology save', async () => {
+  const { MemoryRouter } = await import('react-router');
+  permissions.write = true;
+  save.mockReset().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Save refused')).mockResolvedValue(undefined);
+  vi.mocked(listOrgTerminology).mockReset().mockResolvedValueOnce({ en: { workOrder: { singular: 'Job card', plural: 'Job cards' } } }).mockResolvedValue({ en: { workOrder: { singular: 'Job sheet', plural: 'Job cards' } } });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><ToastProvider><SettingsSaveProvider administration><SettingsSaveAction /><AdministrationTerminology /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  const en = within(await screen.findByTestId('term-row-workOrder-en')).getByRole('textbox', { name: 'Singular' });
+  const id = within(screen.getByTestId('term-row-workOrder-id')).getByRole('textbox', { name: 'Singular' });
+  fireEvent.change(en, { target: { value: 'Job sheet' } });
+  fireEvent.change(id, { target: { value: 'Pengawas' } });
+  fireEvent.click(within(screen.getByTestId('form-footer')).getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Some changes were not saved. Try again.')).toBeVisible();
+  expect(id).toHaveValue('Pengawas');
+  fireEvent.click(within(screen.getByTestId('form-footer')).getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(3));
+  expect(save.mock.calls[2][0]).toMatchObject({ locale: 'id', singular: 'Pengawas' });
+});
+
+it('stages restoring a term to its default until Save changes', async () => {
+  const { MemoryRouter } = await import('react-router');
+  permissions.write = true;
+  reset.mockReset().mockResolvedValue(undefined);
+  vi.mocked(listOrgTerminology).mockReset().mockResolvedValue({ en: { workOrder: { singular: 'Job card', plural: 'Job cards' } } });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><SettingsSaveProvider administration><SettingsSaveAction /><AdministrationTerminology /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  const card = await screen.findByTestId('term-card-workOrder');
+  fireEvent.click(within(card).getByRole('button', { name: 'Reset' }));
+  expect(reset).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByTestId('form-footer')).getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(reset).toHaveBeenCalledWith('workOrder', 'en'));
+});
+
+it('clears a saved single-form term after the server fills its plural', async () => {
+  const { MemoryRouter } = await import('react-router');
+  permissions.write = true;
+  save.mockReset().mockResolvedValue(undefined);
+  vi.mocked(listOrgTerminology).mockReset().mockResolvedValueOnce({}).mockResolvedValue({ en: { workOrder: { singular: 'Ticket', plural: 'Ticket' } } });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><SettingsSaveProvider administration><SettingsSaveAction /><AdministrationTerminology /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  const en = within(await screen.findByTestId('term-row-workOrder-en')).getByRole('textbox', { name: 'Singular' });
+  fireEvent.change(en, { target: { value: 'Ticket' } });
+  fireEvent.click(within(screen.getByTestId('form-footer')).getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByTestId('form-footer')).not.toBeInTheDocument());
+  await waitFor(() => expect(within(screen.getByTestId('term-row-workOrder-en')).getByRole('textbox', { name: 'Plural' })).toHaveValue('Ticket'));
+});

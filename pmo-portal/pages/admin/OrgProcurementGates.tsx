@@ -1,3 +1,4 @@
+import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useId } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -52,6 +53,19 @@ export default function OrgProcurementGates() {
     mutationFn: (patch: Partial<ProcurementGates>) => repositories.orgSettings.setProcurementGates(patch),
     onSuccess: (gates) => qc.setQueryData(queryKey, gates),
   });
+  const section = React.useContext(SettingsSaveContext);
+  const [draft, setDraft] = React.useState<Partial<ProcurementGates>>({});
+  const changed = Object.keys(draft).length > 0;
+  useSettingsSaveEntry(canManage ? {
+    dirty: changed,
+    invalid: !query.isSuccess,
+    busy: mutation.isPending,
+    reset: () => { setDraft({}); mutation.reset(); },
+    save: async () => {
+      await mutation.mutateAsync(draft);
+      setDraft({});
+    },
+  } : null);
   const saveError = mutation.isError ? classifyMutationError(mutation.error) : null;
 
   return (
@@ -68,16 +82,24 @@ export default function OrgProcurementGates() {
                 <RuleSwitch
                   key={key}
                   label={t(`procurement:gates.${key}`, label)}
-                  on={query.data[key]}
-                  disabled={!canManage || mutation.isPending}
-                  onToggle={(next) => { mutation.reset(); mutation.mutate({ [key]: next }); }}
+                  on={draft[key] ?? query.data[key]}
+                  disabled={!canManage || mutation.isPending || section?.saving === true}
+                  onToggle={(next) => {
+                    mutation.reset();
+                    if (!section) return mutation.mutate({ [key]: next });
+                    setDraft(previous => {
+                      const patch = { ...previous, [key]: next };
+                      if (next === query.data[key]) delete patch[key];
+                      return patch;
+                    });
+                  }}
                 />
               ))}
             </ul>
           )}
         {!canManage && <AdminOnlyNotice className="mt-2 text-control text-muted-foreground">{t('procurement:gates.onlyAdmin', 'Only an Admin can change this.')}</AdminOnlyNotice>}
         <p role="status" className="mt-1 text-control text-muted-foreground">
-          {mutation.isPending ? t('procurement:gates.saving', 'Saving…') : mutation.isSuccess ? t('procurement:gates.saved', 'Saved') : ''}
+          {section ? (changed ? t('administration:pageSave.changed', 'Changed') : '') : mutation.isPending ? t('procurement:gates.saving', 'Saving…') : mutation.isSuccess ? t('procurement:gates.saved', 'Saved') : ''}
         </p>
         {saveError && <FieldError>{saveError.detail || saveError.headline}</FieldError>}
         <OrgImprestLimit />

@@ -1,3 +1,4 @@
+import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -33,11 +34,22 @@ export default function OrgImprestLimit() {
     mutationFn: (amount: number) => repositories.imprest.setProcurementLimit(amount),
     onSuccess: () => { setDraft(null); void qc.invalidateQueries({ queryKey }); },
   });
-  if (!on) return null;
   const current = query.data ?? null;
   const shown = draft ?? (current === null ? '' : String(current));
   const parsed = parseMoneyInputAtScale(shown, 2);
   const valid = parsed !== null && parsed > 0;
+  const section = React.useContext(SettingsSaveContext);
+  const changed = draft !== null && (!valid || parsed !== current);
+  useSettingsSaveEntry(on && canManage ? {
+    dirty: changed,
+    invalid: !valid || !query.isSuccess,
+    busy: mutation.isPending,
+    reset: () => { setDraft(null); mutation.reset(); },
+    save: async () => {
+      if (parsed !== null && valid) await mutation.mutateAsync(parsed);
+    },
+  } : null);
+  if (!on) return null;
   const saveError = mutation.isError ? classifyMutationError(mutation.error) : null;
   return (
     <div className="mt-4 max-w-md" data-testid="org-imprest-limit">
@@ -54,15 +66,16 @@ export default function OrgImprestLimit() {
       {query.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void query.refetch()} /> : query.isPending ? <ListState variant="loading" rows={1} /> : null}
       <div className="mt-2 flex items-end gap-2">
         <TextField label={t('procurement:gates.imprestLimit.label', 'Limit per spend')} inputMode="decimal" value={shown}
-          onChange={(v: string) => setDraft(v)} disabled={!canManage || !query.isSuccess || query.isError} />
-        {canManage && (
+          onChange={(v: string) => { mutation.reset(); setDraft(v); }} disabled={!canManage || !query.isSuccess || mutation.isPending || section?.saving === true} />
+        {canManage && !section && (
           <Button variant="primary" size="sm" disabled={!valid || draft === null || !query.isSuccess || query.isError} loading={mutation.isPending}
             onClick={() => { if (parsed !== null) { mutation.reset(); mutation.mutate(parsed); } }}>
             {t('procurement:gates.imprestLimit.save', 'Save limit')}
           </Button>
         )}
       </div>
-      {mutation.isSuccess && <p role="status" className="mt-1 text-control text-muted-foreground">{t('procurement:gates.saved', 'Saved')}</p>}
+      {section && changed && <p className="text-control text-muted-foreground">{t('administration:pageSave.changed', 'Changed')}</p>}
+      {!section && mutation.isSuccess && <p role="status" className="mt-1 text-control text-muted-foreground">{t('procurement:gates.saved', 'Saved')}</p>}
       {saveError && <FieldError>{saveError.detail || saveError.headline}</FieldError>}
     </div>
   );

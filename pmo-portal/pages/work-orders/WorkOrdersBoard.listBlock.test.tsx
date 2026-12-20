@@ -315,6 +315,15 @@ describe('the SPK list on the block', () => {
     }
   });
 
+  it('sets the shared desktop cell inset without competing horizontal padding utilities', () => {
+    renderBoard();
+    const row = screen.getByRole('row', { name: /Bridge work/ });
+    for (const cell of [...screen.getAllByRole('columnheader'), ...within(row).getAllByRole('cell'), within(row).getByRole('rowheader')]) {
+      expect(cell).toHaveClass('[--table-cell-inset:0.75rem]', '[--table-edge-inset:var(--space-content-inset)]');
+      expect(cell).not.toHaveClass('px-3');
+    }
+  });
+
   it('shows the eight default columns, leads with the name, and remembers added figures', async () => {
     const { unmount } = renderBoard();
     expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
@@ -362,6 +371,17 @@ describe('the SPK list on the block', () => {
     await userEvent.click(within(drawer).getByRole('button', { name: /close/i }));
     expect(screen.getByTestId('route-search')).toHaveTextContent('/work-orders?status=Issued&page=2');
     expect(screen.getByText('Work 26')).toBeInTheDocument();
+  });
+
+  it('leaves the retained list accessible when the full page opens', async () => {
+    h.rows = [row('wo-1', 'Work 1', 'Issued')];
+    renderBoard();
+    await userEvent.click(screen.getByRole('button', { name: /open WO-1.*Work 1/i }));
+    const drawer = await screen.findByRole('dialog', { name: 'Work 1' });
+    await userEvent.click(within(drawer).getByRole('link', { name: 'Open full page' }));
+    expect(screen.getByTestId('route-search')).toHaveTextContent('/work-orders/wo-1');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('rowheader', { name: /Work 1/ })).toBeVisible();
   });
 
   it('pages the list at the bottom once it outgrows one page', async () => {

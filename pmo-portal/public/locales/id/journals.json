@@ -70,6 +70,11 @@
     "taxDeposit": "Setoran pajak"
   },
   "list": {
+    "listCount_one": "{{count}} jurnal",
+    "listCount_other": "{{count}} jurnal",
+    "listCountFiltered_one": "{{matching}} dari {{total}} jurnal",
+    "listCountFiltered_other": "{{matching}} dari {{total}} jurnal",
+
     "origin": "Sumber",
     "emptySub": "Jurnal untuk tanggal yang dipilih akan muncul di sini.",
     "searchPlaceholder": "Cari jurnal…",

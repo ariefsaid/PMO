@@ -34,11 +34,14 @@ export type { AdministrationSection } from './admin/sectionLabels';
 type NavGroup = 'access' | 'finance' | 'purchasing' | 'stock' | 'projects' | 'equipment' | 'general' | 'connections' | 'plan';
 const NAV_GROUPS: readonly NavGroup[] = ['access', 'finance', 'purchasing', 'stock', 'projects', 'equipment', 'general', 'connections', 'plan'];
 const SECTION_GROUP: Partial<Record<AdministrationSection, NavGroup>> = {
-  users: 'access', people: 'access', 'document-types': 'access',
-  accounting: 'finance', 'exchange-rates': 'finance', 'cost-attribution': 'finance',
-  projects: 'projects', 'task-templates': 'projects',
+  'leave-phone': 'access', 'site-clearance': 'access', users: 'access', people: 'access', 'document-types': 'access',
+  'setup-workflows': 'finance', accounting: 'finance', 'exchange-rates': 'finance', 'cost-attribution': 'finance',
+  'purchase-types': 'purchasing', 'material-requests': 'purchasing',
+  'stock-receiving': 'stock', 'stock-transfers': 'stock',
+  'equipment-plan': 'equipment', 'equipment-targets': 'equipment',
+  'quantity-limit': 'projects', projects: 'projects', 'task-templates': 'projects',
   modules: 'general', terminology: 'general', 'document-categories': 'general',
-  integrations: 'connections', 'scheduled-reports': 'connections', plan: 'plan', credits: 'plan',
+  'email-notifications': 'connections', integrations: 'connections', 'scheduled-reports': 'connections', plan: 'plan', credits: 'plan',
 };
 const navGroupLabel = (t: TFunction, id: NavGroup): string => {
   switch (id) {
@@ -60,11 +63,6 @@ const workLinks = (t: TFunction): { group: NavGroup; path: string; label: string
   { group: 'finance', path: ORG_SETTINGS.billingPlan.route, label: t('administration:adminShell.workLinks.billingPlan', 'Billing target and currency') },
   { group: 'finance', path: ORG_SETTINGS.billingSteps.route, label: t('administration:adminShell.workLinks.billingSteps', 'Billing steps') },
   // Temporary destinations until the purchasing, stock and equipment settings move.
-  { group: 'purchasing', path: '/purchase-types/settings', label: t('administration:adminShell.workLinks.purchaseTypes', 'Purchase types') },
-  { group: 'purchasing', path: '/material-requests/settings', label: t('administration:adminShell.workLinks.materialRequests', 'Material requests') },
-  { group: 'stock', path: '/stock/setup', label: t('administration:adminShell.workLinks.stockTransfers', 'Stock transfers and reservations') },
-  { group: 'equipment', path: '/equipment-plans/settings', label: t('administration:adminShell.workLinks.equipmentPlan', 'Monthly equipment plan') },
-  { group: 'equipment', path: '/equipment/availability', label: t('administration:adminShell.workLinks.equipmentTargets', 'Equipment targets') },
 ];
 
 function administrationSectionForPath(pathname: string): AdministrationSection | undefined {
@@ -341,6 +339,10 @@ const Administration: React.FC = () => {
   const navigationSections = administrationNavigationSections(access);
   const sectionLabels = buildSectionLabels(t);
   const label = (id: AdministrationSection) => sectionLabels[id];
+
+  if (hash === '#email-notifications-title' && pathname === '/administration/integrations') {
+    return <Navigate to="/administration/email-notifications#email-notifications-title" replace />;
+  }
 
   if (hash === '#org-project-number-pattern' && pathname === '/administration/accounting') {
     return <Navigate to="/administration/projects#org-project-number-pattern" replace />;

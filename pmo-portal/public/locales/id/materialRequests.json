@@ -95,7 +95,7 @@
     "back": "Permintaan material",
     "blocked": {
       "crumb": "Permintaan baru",
-    "destination": "Pilih tujuan pengiriman material.",
+      "destination": "Pilih tujuan pengiriman material.",
       "generic": "Lengkapi kolom yang wajib diisi.",
       "item": "Pilih item di setiap baris.",
       "lines": "Perbaiki item yang bertanda di atas.",
@@ -343,7 +343,8 @@
     "minLeadDays": "Hari ke depan",
     "minLeadSaved": "Hari paling awal disimpan",
     "saveMinLead": "Simpan hari paling awal",
-    "signatureBlock": "Kolom tanda tangan"
+    "signatureBlock": "Kolom tanda tangan",
+    "restoreStandIn": "Batalkan pengakhiran"
   },
   "status": {
     "approved": "Disetujui",

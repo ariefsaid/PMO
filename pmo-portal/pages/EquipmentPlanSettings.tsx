@@ -1,6 +1,6 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
-import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import React, { useState } from 'react';
+import { SettingsSaveContext, useSettingsSaveDirty, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import React, { useContext, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
@@ -25,18 +25,23 @@ const CategoryRow: React.FC<{ category: PlanCategory | null; canManage: boolean;
   const [name, setName] = useState(category?.name ?? '');
   const [nameId, setNameId] = useState(category?.nameId ?? '');
   const [error, setError] = useState<string | null>(null);
-  const dirty = !category || name !== category.name || nameId !== (category.nameId ?? '');
+  const adminSave = useContext(SettingsSaveContext)?.administration === true;
+  const [active, setActive] = useState(category?.active ?? true);
+  const dirty = category ? active !== category.active || name !== category.name || nameId !== (category.nameId ?? '') : !!name.trim() || !!nameId.trim();
   const save = async () => {
     setError(null);
     try {
-      await m.upsertCategory.mutateAsync({ id: category?.id ?? null, name: name.trim(), nameId: nameId.trim() || null, position: category?.position ?? nextPosition });
-      toast(t('settings.saved', 'Plan settings updated'), undefined, 'success');
+      if (!category || name !== category.name || nameId !== (category.nameId ?? '')) await m.upsertCategory.mutateAsync({ id: category?.id ?? null, name: name.trim(), nameId: nameId.trim() || null, position: category?.position ?? nextPosition });
+      if (!adminSave) toast(t('settings.saved', 'Plan settings updated'), undefined, 'success');
       if (!category) { setName(''); setNameId(''); }
-    } catch (err) { setError(refusal(err)); }
+    } catch (err) { setError(refusal(err)); if (adminSave) throw err; }
   };
-  const pageSave = useSettingsSaveEntry(category && canManage ? { dirty, invalid: !name.trim(), busy: m.upsertCategory.isPending, save, reset: () => { setName(category.name); setNameId(category.nameId ?? ''); setError(null); } } : null);
+  const nameDirty = category ? name !== category.name || nameId !== (category.nameId ?? '') : !!name.trim() || !!nameId.trim();
+  const pageSave = useSettingsSaveEntry(canManage && (category || adminSave) ? { dirty: nameDirty, invalid: !name.trim(), busy: m.upsertCategory.isPending, save, reset: () => { setName(category?.name ?? ''); setNameId(category?.nameId ?? ''); setError(null); } } : null);
+  useSettingsSaveEntry(adminSave && canManage && category ? { dirty: active !== category.active, busy: m.setCategoryActive.isPending, reset: () => { setActive(category.active); setError(null); }, save: async () => { setError(null); try { await m.setCategoryActive.mutateAsync({ id: category.id, active }); } catch (err) { setError(refusal(err)); throw err; } } } : null);
   const toggle = async () => {
     if (!category) return;
+    if (adminSave) { setActive(!active); return; }
     setError(null);
     try { await m.setCategoryActive.mutateAsync({ id: category.id, active: !category.active }); } catch (err) { setError(refusal(err)); }
   };
@@ -50,11 +55,11 @@ const CategoryRow: React.FC<{ category: PlanCategory | null; canManage: boolean;
       {category && !category.active && !canManage && <StatusPill variant="neutral">{t('settings.retired', 'Retired')}</StatusPill>}
       {canManage && (
         <span className="flex min-h-10 flex-wrap items-center gap-2">
-          {category && !category.active && <StatusPill variant="neutral">{t('settings.retired', 'Retired')}</StatusPill>}
-          {(!pageSave || !category) && <Button variant={category ? 'outline' : 'primary'} size="sm" disabled={!dirty || !name.trim()} loading={m.upsertCategory.isPending} onClick={() => void save()}>
+          {category && !(adminSave ? active : category.active) && <StatusPill variant="neutral">{t('settings.retired', 'Retired')}</StatusPill>}
+          {(!pageSave || (!category && !adminSave)) && <Button variant={category ? 'outline' : 'primary'} size="sm" disabled={!dirty || !name.trim()} loading={m.upsertCategory.isPending} onClick={() => void save()}>
             {category ? t('settings.save', 'Save') : t('settings.add', 'Add category')}
           </Button>}
-          {category && <Button variant="ghost" size="sm" onClick={() => void toggle()}>{category.active ? t('settings.retire', 'Retire') : t('settings.restore', 'Restore')}</Button>}
+          {category && <Button variant="ghost" size="sm" onClick={() => void toggle()}>{(adminSave ? active : category.active) ? t('settings.retire', 'Retire') : t('settings.restore', 'Restore')}</Button>}
         </span>
       )}
     </SettingRow>
@@ -70,6 +75,7 @@ const SwitchSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const refusal = useRefusalLine();
   const settings = useEquipmentPlanSettings();
   const m = usePlanSettingsMutations();
+  const adminSave = useContext(SettingsSaveContext)?.administration === true;
   const [draft, setDraft] = useState<{ enabled?: boolean; step?: ApprovalStep; self?: boolean }>({});
   const [error, setError] = useState<string | null>(null);
   const enabled = draft.enabled ?? settings.data?.enabled ?? false;
@@ -77,8 +83,8 @@ const SwitchSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const self = draft.self ?? settings.data?.allowSelfApproval ?? false;
   const save = async () => {
     setError(null);
-    try { await m.setSettings.mutateAsync({ enabled, approvalStep: step, allowSelfApproval: self }); setDraft({}); toast(t('settings.saved', 'Plan settings updated'), undefined, 'success'); }
-    catch (err) { setError(refusal(err)); }
+    try { await m.setSettings.mutateAsync({ enabled, approvalStep: step, allowSelfApproval: self }); setDraft({}); if (!adminSave) toast(t('settings.saved', 'Plan settings updated'), undefined, 'success'); }
+    catch (err) { setError(refusal(err)); if (adminSave) throw err; }
   };
   const pageSave = useSettingsSaveEntry(canManage ? { dirty: Object.keys(draft).length > 0, busy: m.setSettings.isPending, save, reset: () => { setDraft({}); setError(null); } } : null);
   const none = Object.keys(draft).length === 0;
@@ -119,7 +125,12 @@ const CategoryList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const { t } = useTranslation('equipmentPlans');
   const settings = useEquipmentPlanSettings();
   const categories = usePlanCategories();
-  if (!settings.data?.enabled) return null;
+  const administration = useContext(SettingsSaveContext)?.administration === true;
+  const dirty = useSettingsSaveDirty();
+  const wasEnabled = useRef(false);
+  if (settings.data?.enabled) wasEnabled.current = true;
+  else if (!dirty) wasEnabled.current = false;
+  if (!settings.data?.enabled && !(administration && wasEnabled.current && dirty)) return null;
   const list = categories.data ?? [];
   return (
     <SettingsSection
@@ -135,7 +146,7 @@ const CategoryList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
       {categories.data && (
         <>
           <ul className="divide-y divide-border">
-            {list.map((c) => <CategoryRow key={`${c.id}:${c.name}:${c.nameId ?? ''}`} category={c} canManage={canManage} nextPosition={0} />)}
+            {list.map((c) => <CategoryRow key={c.id} category={c} canManage={canManage} nextPosition={0} />)}
           </ul>
           {canManage && <CategoryRow key={`new-${list.length}`} category={null} canManage nextPosition={list.length + 1} />}
         </>
@@ -145,6 +156,12 @@ const CategoryList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
 };
 
 /** Admin screen for the monthly plan (#2700): the switch, the approval step, the self-approval setting and the category list. Other roles see it read-only. */
+export const EquipmentPlanSettingsContent: React.FC = () => {
+  const { t } = useTranslation('equipmentPlans');
+  const canManage = usePermission()('manage', 'equipmentPlan');
+  return <>{!canManage && <p>{t('settings.adminOnly', 'Only an Admin can change the plan settings.')}</p>}<SwitchSection canManage={canManage} /><CategoryList canManage={canManage} /></>;
+};
+
 const EquipmentPlanSettingsPage: React.FC = () => {
   const { t } = useTranslation('equipmentPlans');
   const canManage = usePermission()('manage', 'equipmentPlan');

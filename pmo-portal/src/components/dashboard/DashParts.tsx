@@ -188,7 +188,7 @@ const WaitGroups: React.FC<{
       >
         <span className="whitespace-nowrap">{name}</span>
       </CardHead>
-      <div className="flex flex-col px-[var(--panel-inset)] pb-2">
+      <div className="flex flex-col px-4 pb-2">
         <p data-testid="waits-breakdown" className="pb-1 text-control text-foreground tabular">
           {complete && followUp !== undefined
             ? (mine > 0

@@ -56,12 +56,35 @@ describe('/equipment/assets list (S6.4)', () => {
     h.del = vi.fn().mockResolvedValue(undefined);
   });
 
+  it('lets an authorised reader filter, page forward and back, then open an asset', async () => {
+    h.role = 'Admin';
+    const assets = Array.from({ length: 51 }, (_, i) => asset(`a${i}`, `EQU-${String(i).padStart(2, '0')}`, `Journey asset ${String(i).padStart(2, '0')}`));
+    h.assetPages = { ...h.assetPages, data: { pages: [{ rows: assets, truncated: false }] }, total: assets.length };
+    renderAtRoutes();
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('searchbox', { name: 'Search assets' }), 'Journey asset');
+    expect(screen.getByRole('link', { name: 'Open Journey asset 00' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('link', { name: 'Open Journey asset 50' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    await user.click(screen.getByRole('link', { name: 'Open Journey asset 00' }));
+    expect(screen.getByText('Asset record a0')).toBeInTheDocument();
+  });
+
   it('AC-EQU-017 the list shows code, name, unit and the external reference', () => {
     renderPage();
     const row = screen.getByRole('row', { name: /Crane/ });
     expect(within(row).getByText('EQU-2')).toBeInTheDocument();
     expect(within(row).getByText('AST-9')).toBeInTheDocument();
     expect(within(row).getByText('days')).toBeInTheDocument();
+  });
+
+  it('shows matching assets against the total in the toolbar when filtered', async () => {
+    renderPage();
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search assets' }), 'Crane');
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2');
+    expect(screen.getByRole('row', { name: /Crane/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /Loader 1/ })).not.toBeInTheDocument();
   });
 
   it('keeps the register open after a later page fails and offers a targeted retry', async () => {

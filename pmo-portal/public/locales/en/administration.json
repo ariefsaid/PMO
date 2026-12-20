@@ -783,6 +783,11 @@
       }
     },
     "spendApprovers": {
+      "duplicate": "This person is already listed for this scope.",
+      "pendingAdd": "Add on save",
+      "pendingRemove": "Remove on save",
+      "overhead": "Overhead",
+      "undo": "Undo",
       "form": {
         "personNoun": "person",
         "personNounPlural": "people",
@@ -1474,6 +1479,13 @@
     "erp": "This setting is available for organisations using PMO-paid costs."
   },
   "documentTypesNav": "Document types",
+  "stockTransfers": {
+    "title": "Stock transfers and reservations"
+  },
+  "stockReceiving": {
+    "title": "Order-based receiving",
+    "readOnly": "Only an Admin can change this."
+  },
   "adminShell": {
     "navGroups": {
       "access": "People and access",
@@ -1532,6 +1544,7 @@
   },
   "taskTemplatesNav": "Task templates",
   "pageSave": {
+    "pendingArchive": "Will be archived",
     "count_one": "{{count}} unsaved change",
     "count_other": "{{count}} unsaved changes",
     "saved": "Changes saved",
@@ -1544,5 +1557,21 @@
     "confirmBody": "Your unsaved changes will be lost.",
     "discard": "Discard changes",
     "stay": "Stay on this page"
+  },
+  "equipmentTargets": {
+    "loadError": "Could not load equipment targets",
+    "readOnly": "Only authorised equipment managers can change these targets."
+  },
+  "setupWorkflows": {
+    "title": "Work order import and opening balances",
+    "settings": "Settings",
+    "label": "Work order import and opening balances",
+    "on": "On",
+    "off": "Off"
+  },
+  "peopleSite": {
+    "quantityLimit": "Quantity change limit",
+    "leavePhone": "Leave and phone check-in",
+    "clearance": "Site clearance"
   }
 }

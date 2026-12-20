@@ -166,3 +166,23 @@ it('explains an unavailable tier setting with retry alongside loaded approvers',
   expect(await screen.findByRole('button', { name: /Retry/i })).toBeInTheDocument();
   expect(screen.getByText('Fiona Finance')).toBeInTheDocument();
 });
+
+it('stages the amount switch in Administration and resets it without a write', async () => {
+  realRole = 'Admin';
+  const { MemoryRouter } = await import('react-router');
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider>
+    <SettingsSaveProvider administration><SpendApprovers /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  const box = await screen.findByRole('checkbox', { name: 'Choose the approver by amount' });
+  await waitFor(() => expect(box).toBeEnabled());
+  await userEvent.click(box);
+  expect(m.setSpendApprovalTiersEnabled).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(box).not.toBeChecked();
+  await userEvent.click(box);
+  m.getSpendApprovalTiersEnabled.mockResolvedValue(true);
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(m.setSpendApprovalTiersEnabled).toHaveBeenCalledWith(true));
+  expect(m.setSpendApprovalTiersEnabled).toHaveBeenCalledTimes(1);
+});

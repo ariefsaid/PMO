@@ -1,4 +1,8 @@
 {
+  "listCount_one": "{{count}} proyek",
+  "listCount_other": "{{count}} proyek",
+  "listCountFiltered_one": "{{matching}} dari {{total}} proyek",
+  "listCountFiltered_other": "{{matching}} dari {{total}} proyek",
   "listPage": {
     "loadedMoreAvailable": "{{count}} dimuat, masih ada lagi",
     "showingRange": "Menampilkan {{from}} sampai {{to}} dari {{total}}"

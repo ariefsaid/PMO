@@ -168,6 +168,8 @@ export interface ListPageProps {
   exportImport?: ListExportImportConfig;
   /** Allow an embedded list to place its export control in this header. */
   embeddedExportToHeader?: boolean;
+  /** Place an embedded export in the parent's existing phone Options panel. */
+  embeddedExportToOptions?: boolean;
   /** Optional secondary header controls (e.g. Work in hand link, Add group menu) before Export & import. */
   headerSecondaryActions?: React.ReactNode;
   /** Optional summary strip above the toolbar; clicking a figure applies a filter. */
@@ -291,6 +293,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   layouts,
   exportImport,
   embeddedExportToHeader = false,
+  embeddedExportToOptions = false,
   headerSecondaryActions,
   summary,
   summaryPortal = false,
@@ -434,10 +437,11 @@ export const ListPage: React.FC<ListPageProps> = ({
   );
 
   // --- Assembled toolbar (desktop & narrow) ---
+  const localExport = hideHeader && parentExportTarget ? undefined : exportImport;
   const hasAssembledToolbar = Boolean(
     searchConfig || viewsConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || toolbarCount != null
     || (isWideAssembled && (layoutSwitch || (hideHeader && !parentExportTarget && exportImportMenu)))
-    || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || exportImport)),
+    || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || localExport || embeddedExportToOptions)),
   );
 
   const renderSearchField = (containerClassName: string) =>
@@ -542,12 +546,13 @@ export const ListPage: React.FC<ListPageProps> = ({
       </div>
     ) : null;
 
+  const busyToolbar = toolbarCount != null && activeFilterCount >= 2 && !viewsConfig;
   const renderAssembledToolbar = () => {
     if (!hasAssembledToolbar) return null;
 
     if (!isWideAssembled) {
       // The group-by select is a secondary control: on a phone it lives in Options, not on a row of its own.
-      const hasOptions = Boolean(layoutSwitch || headerSecondaryActions || exportImport || showColumns || showGroup || filterBuilder || filterBuilderPending);
+      const hasOptions = Boolean(layoutSwitch || headerSecondaryActions || localExport || embeddedExportToOptions || showColumns || showGroup || filterBuilder || filterBuilderPending);
       const optionsMenu = hasOptions ? (
         <ListFilterCountContext.Provider value={reportFilterCount}>
         <MobileToolbarDisclosure
@@ -583,10 +588,11 @@ export const ListPage: React.FC<ListPageProps> = ({
                 />
               </div>
             )}
-            {(headerSecondaryActions || exportImport || showColumns) && (
+            {(headerSecondaryActions || localExport || embeddedExportToOptions || showColumns) && (
               <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
                 {headerSecondaryActions}
-                {exportImport?.content}
+                {localExport?.content}
+                {embeddedExportToOptions && <span ref={setExportTarget} />}
                 {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} />}
               </div>
             )}
@@ -634,16 +640,18 @@ export const ListPage: React.FC<ListPageProps> = ({
           <Toolbar flat className={desktopToolbarClassName}>
             <div data-testid={desktopToolbarTestId} className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2 [&_[data-slot=button]]:h-8 [&_[data-slot=native-select]]:h-8">
               {viewsConfig && (viewsOwnRow ? <div className="basis-full">{renderViewPills()}</div> : renderViewPills())}
-              {renderSearchField('w-56 shrink-0')}
+              {renderSearchField(busyToolbar ? 'w-40 shrink-0' : 'w-56 shrink-0')}
               {/* Floor at the slot's own fit-content width (the widest control inside, e.g. a longer
                   locale's `+ Tambah filter` button): flex-basis 0 with a `min-w-0` floor let the row
                   shrink the slot under the Group select instead of wrapping it (#1202). The row is
                   `flex-wrap`, so a slot that no longer fits flows to the next line, uncut. */}
               {(filterBuilder || filterBuilderPending) && (
-                <div className="min-w-fit max-w-full flex-1">{renderFilterBuilder()}</div>
+                <div className={busyToolbar
+                  ? 'min-w-0 flex-1 overflow-x-auto py-1 [&_[data-slot=filters]]:w-max [&_[data-slot=filters]]:flex-nowrap [&_[role=toolbar]]:flex-nowrap [&_[data-slot=button-group-text]]:px-1.5'
+                  : 'min-w-fit max-w-full flex-1'}>{renderFilterBuilder()}</div>
               )}
               {renderGroupControl()}
-              {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} />}
+              {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} compact={busyToolbar} />}
               {/* An embedded list without a parent header target keeps its export menu here. */}
               {hideHeader && !parentExportTarget && exportImportMenu}
               {(layoutSwitch || toolbarCount != null) && (
@@ -824,7 +832,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   return (
     <div className={cnMerge('min-w-0', className)}>
-      {hideHeader && isWideAssembled && parentExportTarget && exportImportMenu && createPortal(exportImportMenu, parentExportTarget)}
+      {hideHeader && parentExportTarget && exportImport && createPortal(isWideAssembled ? exportImportMenu : exportImport.content, parentExportTarget)}
       {dashboard ? (
         <DashboardPage
           header={<>{header}{sectionNavigation}</>}

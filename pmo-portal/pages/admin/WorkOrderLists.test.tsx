@@ -92,3 +92,25 @@ describe('AC-WAG-009 work-order area and group lists', () => {
     expect(screen.queryByRole('button', { name: 'Archive North' })).not.toBeInTheDocument();
   });
 });
+
+it('holds list changes until the shared save and retains refused rows for retry', async () => {
+  const { MemoryRouter } = await import('react-router');
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider>
+    <SettingsSaveProvider administration><WorkOrderLists /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Edit North' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await user.type(dialog.getByLabelText(/Name/), ' revised');
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+  expect(h.update).not.toHaveBeenCalled();
+  expect(screen.getByText('North revised')).toBeVisible();
+  h.update.mockRejectedValueOnce(new Error('Update refused'));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Update refused')).toBeVisible();
+  expect(screen.getByText('North revised')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull());
+  expect(h.update).toHaveBeenCalledTimes(2);
+});

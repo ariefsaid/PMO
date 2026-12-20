@@ -61,6 +61,7 @@ describe('StockOpeningHistory (opening-stock-history)', () => {
 
   it('AC-OSH-014 the template columns are on the screen, and Confirm says why it is disabled before a file is chosen', async () => {
     renderPage();
+    expect(screen.getByTestId('list-page-header')).toHaveClass('border-b');
     for (const name of ['Date', 'Location', 'Item', 'Direction', 'Quantity', 'Unit cost', 'Reference']) expect((await screen.findAllByText(name)).length).toBeGreaterThan(0);
     expect(screen.getAllByText('The code of an existing stock location.').length).toBeGreaterThan(0);
     expect(screen.getByTestId('opening-download-template')).toBeInTheDocument();

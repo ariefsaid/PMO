@@ -34,7 +34,6 @@ import { formatMonthYearShort } from '@/src/lib/format';
 import { groupUnknownOverdueReceivablesByAge } from '@/src/lib/finance/financePosition';
 import { usePayablesPosition } from '@/src/lib/finance/payablesPosition';
 import { useSetupWorkflows } from '@/src/hooks/useSetupWorkflows';
-import { SetupWorkflowSetting } from '@/src/components/finance/SetupWorkflowSetting';
 
 /**
  * #3392: the monthly revenue chart is its own chunk. It pulls the chart library (recharts) into
@@ -264,11 +263,11 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
           <p>{t('financeHub:hub.helpAges', 'Client balances by age count days past due, tax included. Waiting to pay counts days since the supplier invoice was recorded, or last updated.')}</p>
         </>}
         helpSubject={t('financeHub:hub.title', 'Finance')}
-        action={canAct ? (
+        action={<div className="flex items-center gap-2">{may('configure', 'setupWorkflowSettings') && <Link id="setup-workflows-title" to="/administration/setup-workflows" className="text-control font-medium text-primary-text underline-offset-4 hover:underline">{t('financeHub:setupWorkflows.configure', 'Set up in Administration')}</Link>}{canAct ? (
           <MobileActionBar className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-background p-3 sm:static sm:inset-auto sm:z-auto sm:border-0 sm:bg-transparent sm:p-0">
             <Button variant="primary" onClick={() => navigate('/finance/receivables?create=1')} className="w-full shrink-0 sm:w-auto"><Icon name="plus" />{t('financeHub:hub.newInvoice', 'New invoice')}</Button>
           </MobileActionBar>
-        ) : undefined}
+        ) : null}</div>}
       />
       {/* ECA-5: Finance accepts invoice pairs here. Receivables is hidden while an ERP owns revenue, so this is the page Finance can always reach; self-hides when there is nothing to review. */}
       {firstContentPainted && <InvoicePairReview orgId={currentUser?.org_id} />}
@@ -290,7 +289,6 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
             {ageings}
         </div>
         {billingLinks && <Card><CardHead>{t('financeHub:hub.billingAndWork', 'Billing and work')}</CardHead><CardPad>{billingLinks}</CardPad></Card>}
-        {firstContentPainted && <SetupWorkflowSetting />}
     </DashboardPage>
     </FigureScope>
   );

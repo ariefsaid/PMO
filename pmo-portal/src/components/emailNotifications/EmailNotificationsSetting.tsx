@@ -22,7 +22,7 @@ const KEY = ['emailNotificationSettings'] as const;
  * Admin edits; everyone else is not shown the card's controls (the Administration page itself is Admin/Operator).
  * UX only: set_email_event_setting / set_email_locale (1223) re-check the Admin role.
  */
-export const EmailNotificationsSetting: React.FC = () => {
+export const EmailNotificationsSetting: React.FC<{ showScheduled?: boolean }> = ({ showScheduled = true }) => {
   const { t } = useTranslation('emailNotifications');
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -66,7 +66,15 @@ export const EmailNotificationsSetting: React.FC = () => {
     },
   } : null);
   const changeEvent = (v: { event: EmailEvent; enabled: boolean; extraRoles: string[] }) => {
-    if (pageSave) setDraftEvents((all) => ({ ...all, [v.event]: v })); else eventMutation.mutate(v);
+    if (pageSave) {
+      const original = query.data?.events.find((event) => event.event === v.event);
+      setDraftEvents((all) => {
+        const next = { ...all };
+        if (original && original.enabled === v.enabled && original.extraRoles.length === v.extraRoles.length && original.extraRoles.every((role) => v.extraRoles.includes(role))) delete next[v.event];
+        else next[v.event] = v;
+        return next;
+      });
+    } else eventMutation.mutate(v);
   };
   return (
     <section className="mt-4 rounded-card border border-border bg-card px-4 py-3" aria-labelledby="email-notifications-title">
@@ -143,7 +151,7 @@ export const EmailNotificationsSetting: React.FC = () => {
                 label={t('language', 'Email language')}
                 value={draftLocale ?? query.data.locale}
                 disabled={localeMutation.isPending}
-                onChange={(value) => pageSave ? setDraftLocale(value as EmailLocale) : localeMutation.mutate(value as EmailLocale)}
+                onChange={(value) => pageSave ? setDraftLocale(value === query.data.locale ? null : value as EmailLocale) : localeMutation.mutate(value as EmailLocale)}
                 options={[
                   { value: 'en', label: t('languageEn', 'English') },
                   { value: 'id', label: t('languageId', 'Indonesian') },
@@ -151,7 +159,7 @@ export const EmailNotificationsSetting: React.FC = () => {
               />
             </div>
           ) : null}
-          <ScheduledReportsSetting />
+          {showScheduled && <ScheduledReportsSetting />}
         </>
       )}
     </section>

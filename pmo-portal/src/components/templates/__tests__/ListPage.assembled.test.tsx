@@ -46,6 +46,17 @@ describe('Assembled ListPage block', () => {
     expect(within(screen.getByTestId('list-page-header')).getByRole('button', { name: 'Export & import' })).toBeInTheDocument();
   });
 
+  it('keeps a narrow embedded export in the parent Options menu beside the other controls', async () => {
+    mockViewport(false);
+    render(<ListPage title="Purchases" embeddedExportToHeader embeddedExportToOptions toolbarCount="3 results">
+      <ListPage title="" hideHeader exportImport={{ content: <button>Export purchases</button> }} />
+    </ListPage>);
+    const toolbar = screen.getByTestId('list-page-mobile-toolbar');
+    expect(within(toolbar).getByText('3 results')).toBeVisible();
+    await userEvent.click(within(toolbar).getByRole('button', { name: /Options/ }));
+    expect(within(toolbar).getByRole('button', { name: 'Export purchases' })).toBeVisible();
+  });
+
   it('reserves disabled search, view, filter, group and columns slots while their config is pending', () => {
     render(
       <ListPage
