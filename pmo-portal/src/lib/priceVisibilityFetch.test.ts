@@ -108,3 +108,22 @@ it('leaves writes and unrelated RPCs unchanged while unresolved', async () => {
   await wrapped('https://example.test/rest/v1/rpc/save_equipment_plan', { method: 'POST' });
   expect(base).toHaveBeenCalledTimes(2);
 });
+
+it('AC-3617-E a count-only read of a masked view goes out at once while visibility is unknown', async () => {
+  setHidePricesActive(null);
+  const base = vi.fn().mockResolvedValue(new Response(null));
+  await createPriceVisibilityFetch(base)('https://example.test/rest/v1/procurements_masked?select=id', { method: 'HEAD' });
+  expect(base).toHaveBeenCalledTimes(1);
+  expect(new URL(String(base.mock.calls[0][0])).pathname).toBe('/rest/v1/procurements_masked');
+});
+
+it('AC-3617-E a row read of a masked view still waits for visibility', async () => {
+  setHidePricesActive(null);
+  const base = vi.fn().mockResolvedValue(new Response('[]'));
+  const pending = createPriceVisibilityFetch(base)('https://example.test/rest/v1/procurements_masked?select=id');
+  await Promise.resolve();
+  expect(base).not.toHaveBeenCalled();
+  setHidePricesActive(false);
+  await pending;
+  expect(new URL(String(base.mock.calls[0][0])).pathname).toBe('/rest/v1/procurements');
+});
