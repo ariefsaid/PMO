@@ -31,6 +31,8 @@ test('a project manager opens equipment days, its source and the filtered ledger
   await openWorkOrderArea(page, 'cost');
   const category = page.getByTestId('wo-category-equipment');
   await expect(category).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('wo-category-direct-total')).toContainText(/No plan|Tanpa rencana/i);
+  await expect(page.getByTestId('wo-category-subtotal')).toContainText(/No comparable categories|Tidak ada kategori yang dapat dibandingkan/i);
   await category.getByRole('button').click();
   const item = page.getByTestId('wo-category-item-equipment-0');
   await expect(item).toContainText(run);
