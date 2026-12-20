@@ -294,6 +294,8 @@
     "other": "Other cost",
     "over": "Over plan",
     "near": "Near limit",
-    "within": "Within plan"
+    "within": "Within plan",
+    "empty": "No costs recorded for this work order.",
+    "openCosts": "Open costs"
   }
 }

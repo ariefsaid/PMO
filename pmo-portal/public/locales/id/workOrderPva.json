@@ -294,6 +294,8 @@
     "other": "Biaya lainnya",
     "over": "Melebihi rencana",
     "near": "Mendekati batas",
-    "within": "Sesuai rencana"
+    "within": "Sesuai rencana",
+    "empty": "Belum ada biaya tercatat untuk SPK ini.",
+    "openCosts": "Buka biaya"
   }
 }

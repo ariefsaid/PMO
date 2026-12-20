@@ -78,7 +78,9 @@
       "amount": "Amount"
     },
     "open": "Open expenses",
-    "pricesHidden": "Cost and plan are hidden for your role. Ask an administrator for access."
+    "pricesHidden": "Cost and plan are hidden for your role. Ask an administrator for access.",
+    "openRecords": "Open cost records",
+    "backToCost": "Back to cost"
   },
   "billing": {
     "noFigures": "No billing figures for this work order yet.",

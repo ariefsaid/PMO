@@ -78,7 +78,9 @@
       "amount": "Nilai"
     },
     "open": "Buka biaya",
-    "pricesHidden": "Rencana dan biaya disembunyikan untuk peran Anda. Minta akses ke admin."
+    "pricesHidden": "Rencana dan biaya disembunyikan untuk peran Anda. Minta akses ke admin.",
+    "openRecords": "Buka catatan biaya",
+    "backToCost": "Kembali ke biaya"
   },
   "billing": {
     "noFigures": "Belum ada angka penagihan untuk $t(common:terms.clientWorkOrder) ini.",

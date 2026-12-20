@@ -1,4 +1,5 @@
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -11,6 +12,8 @@ import { setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { rollupProject, type CostAmountLine, type PvaWorkOrder, type PlanLine } from '@/src/lib/workOrderPlanVsActual';
 import { PlanVsActualSection, CategoryBreakdown } from './PlanVsActualSection';
 
+const viewport = vi.hoisted(() => ({ desktop: true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => viewport.desktop }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' } }) }));
 
 /** #2570 — the work-order page's plan-vs-actual panel: loading / error / restricted / empty / data (FR-WPVA-040, FR-WPVA-041). */
@@ -27,7 +30,7 @@ function data(workOrders: PvaWorkOrder[], lines: CostAmountLine[], plans: PlanLi
 const ok = (d: ReturnType<typeof data>) => ({ data: d, isPending: false, isError: false, refetch: vi.fn() });
 const discs = [{ id: 'civ', code: 'CIV', name: 'Civil' }] as never;
 
-beforeEach(() => { setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' }); });
+beforeEach(() => { viewport.desktop = true; setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' }); });
 
 describe('PlanVsActualSection', () => {
   it('AC-WPVA-016 shows this work order\'s planned and actual cost, shared share, revenue and both margins', () => {
@@ -136,4 +139,37 @@ describe('CategoryBreakdown renderer', () => {
     expect(rows[4].textContent).toContain('Near limit');
     expect(rows[5].textContent).toContain('Within plan');
   });
+});
+
+describe('category actual basis', () => {
+  it('does not show a direct zero for a work order with no counted direct cost', () => {
+    render(<MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(data([wo('A', '1')], []))} disciplines={[]} /></MemoryRouter>);
+    expect(screen.getByTestId('wo-page-pva-categories-empty')).toBeVisible();
+    expect(screen.getByTestId('wo-page-pva-direct')).toHaveTextContent('Unknown');
+  });
+
+  it('shows the empty state and a working costs destination when no direct category exists', () => {
+    render(<MemoryRouter><CategoryBreakdown currency="IDR" directPlan={null} directActual="0.00" rows={[]} /></MemoryRouter>);
+    expect(screen.queryByTestId('wo-page-pva-categories')).toBeNull();
+    expect(screen.getByText('No costs recorded for this work order.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open costs' })).toHaveAttribute('href', '/expenses');
+  });
+  it('keeps a real zero when a counted category exists', () => {
+    render(<CategoryBreakdown currency="IDR" directPlan={null} directActual="0.00" rows={[{id:'equipment', plan:null, actual:'0.00'}]} />);
+    expect(screen.getByTestId('wo-category-equipment').textContent).toContain(formatTableMoney('0.00', 'IDR'));
+  });
+  it('names positive amounts left and over', () => {
+    render(<CategoryBreakdown currency="IDR" directPlan={null} directActual="110.00" rows={[{id:'equipment', plan:'100.00', actual:'110.00'}, {id:'labour', plan:'100.00', actual:'80.00'}]} />);
+    expect(screen.getByTestId('wo-category-equipment').textContent).toContain('Over plan by ' + formatTableMoney('10.00', 'IDR'));
+    expect(screen.getByTestId('wo-category-labour').textContent).toContain(formatTableMoney('20.00', 'IDR') + ' left');
+  });
+});
+
+it('keeps labelled plan, actual and difference in the phone card when plans are unknown', () => {
+  viewport.desktop = false;
+  render(<CategoryBreakdown currency="IDR" directPlan={null} directActual="10.00" rows={[{id:'equipment', plan:null, actual:'10.00'}]} />);
+  const row = screen.getByTestId('wo-category-equipment');
+  expect(within(row).getByText('Plan')).toBeVisible();
+  expect(within(row).getByText('Actual')).toBeVisible();
+  expect(within(row).getByText('Left or over')).toBeVisible();
 });

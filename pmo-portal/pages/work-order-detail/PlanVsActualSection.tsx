@@ -1,5 +1,6 @@
 import { useAreaHelp } from './useAreaHelp';
 import React, { useState } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Figure } from '@/src/components/blocks/figures';
@@ -8,7 +9,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import WorkOrderPlanModal from '../project-detail/WorkOrderPlanModal';
 import { formatTableMoney } from '@/src/lib/format';
 import { PvaTable, type PvaCell, type PvaRow } from '../project-detail/PvaTable';
-import { planVariance, sortCategoryRows, categoryStatus, categoryDifference, type DirectCategory } from '@/src/lib/workOrderPlanVsActual';
+import { planVariance, sortCategoryRows, categoryStatus, type DirectCategory } from '@/src/lib/workOrderPlanVsActual';
 import type { Margin } from '@/src/lib/projectFinances';
 import type { ProjectPlanVsActual } from '@/src/lib/repositories/workOrderFinance';
 import type { CostDiscipline } from '@/src/lib/db/workOrderCosts';
@@ -32,6 +33,9 @@ export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string 
   const { t } = useTranslation('workOrderPva');
   const money = (value: string | null) => value === null ? t('unknown', 'Unknown') : formatTableMoney(value, currency) ?? t('unknown', 'Unknown');
   const ordered = sortCategoryRows(rows);
+  if (rows.length === 0) return <div data-testid="wo-page-pva-categories-empty" className="text-control text-muted-foreground">
+    {t('categories.empty', 'No costs recorded for this work order.')} <Link className="text-primary-text underline" to="/expenses">{t('categories.openCosts', 'Open costs')}</Link>
+  </div>;
   return <PvaTable dense testId="wo-page-pva-categories" caption={t('categories.title', 'Cost by category')}
     firstColumn={t('categories.category', 'Category')}
     columns={[{ key: 'plan', label: t('col.planShort', 'Plan') }, { key: 'actual', label: t('col.actualShort', 'Actual') }, { key: 'diff', label: t('col.difference', 'Left or over') }, { key: 'status', label: t('categories.status', 'Status') }]}
@@ -39,13 +43,13 @@ export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string 
       { key: 'total', head: t('col.direct', 'Direct cost'), total: true, cells: [{ text: directPlan === null ? t('noPlan', 'No plan') : money(directPlan) }, { text: money(directActual) }, { text: '—' }, { text: '—' }] },
       ...ordered.map((row, index) => {
         const status = categoryStatus(row.plan, row.actual);
-        const difference = categoryDifference(row.plan, row.actual);
+        const variance = planVariance(row.plan, row.actual);
         const danger = index === 0 && status === 'over';
         const statusText = status === 'over' ? t('categories.over', 'Over plan') : status === 'near' ? t('categories.near', 'Near limit') : status === 'within' ? t('categories.within', 'Within plan') : status === 'no-plan' ? t('categories.noPlan', 'No plan') : t('unknown', 'Unknown');
         return { key: row.id, testId: `wo-category-${row.id}`, head: t(`categories.${row.id}`, row.id), cells: [
           { text: row.plan === null ? <>—<span className="block text-muted-foreground">{t('unknown', 'Unknown')}</span></> : money(row.plan) },
           { text: money(row.actual) },
-          { text: difference === null ? '—' : money(difference), tone: danger ? 'over' as const : undefined },
+          { text: variance.by === null ? <>—<span className="sr-only">{t('unknown', 'Unknown')}</span></> : status === 'over' ? t('overPlan', 'Over plan by {{amount}}', { amount: money(variance.by) }) : t('underPlan', '{{amount}} left', { amount: money(variance.by) }), tone: danger ? 'over' as const : undefined },
           { text: statusText, tone: danger ? 'over' as const : undefined },
         ] };
       }),
@@ -129,7 +133,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
     <RecordSection title={title} actions={planAction} data-testid="wo-page-pva">
       {(f.directMargin.reason === 'different-currencies' || f.result.reason === 'different-currencies') && <OtherCurrencyNote />}
       <PvaTable dense testId="wo-page-pva-cost" caption={title} firstColumn={<span className="sr-only">{t('col.cost', 'Cost')}</span>} columns={columns} rows={[
-        legRow('direct', t('col.direct', 'Direct cost'), f.plan.direct_budget, f.direct, 'wo-page-pva-plan-direct', 'wo-page-pva-direct'),
+        legRow('direct', t('col.direct', 'Direct cost'), f.plan.direct_budget, Object.keys(f.directByCategory).length ? f.direct : null, 'wo-page-pva-plan-direct', 'wo-page-pva-direct'),
         legRow('shared', t('col.shared', 'Shared cost'), f.plan.indirect_budget, f.allocated, 'wo-page-pva-plan-indirect', 'wo-page-pva-allocated'),
       ]} />
       <CategoryBreakdown currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct}

@@ -1,0 +1,95 @@
+// @e2e-isolation: serial — temporarily changes the seed organisation price setting and restores it; owns and cleans its users, project, work order and costs.
+import { test, expect } from '@playwright/test';
+import { waitForFonts } from '../helpers';
+import { ORG_ID, need, ok, cleanupAll, cleanupEquipment, equipmentCost, projectWithWorkOrders, runId, serviceClient, type EquipmentCostFixture } from '../support/jobFixtures';
+import { roleJobUser } from '../support/roleJobUser';
+import { openWorkOrderArea } from '../support/workOrderArea';
+
+test.setTimeout(120_000);
+
+test('a project manager reads two actual cost categories on desktop and phone, while hidden prices have an explanation', async ({ page }) => {
+  const admin = serviceClient('JOB-cost-category-breakdown');
+  const run = runId('COSTCAT');
+  const previous = need('read price visibility setting', await admin.from('organizations').select('hide_prices_from_requesters').eq('id', ORG_ID).single()).hide_prices_from_requesters;
+  const pm = await roleJobUser(admin, 'project_manager', `${run}-pm`);
+  const engineer = await roleJobUser(admin, 'engineer', `${run}-eng`);
+  let projectId = '';
+  let woId = '';
+  let claimId = '';
+  let equipment: EquipmentCostFixture | undefined;
+  try {
+    const fx = await projectWithWorkOrders(admin, run, ['Equipment'], { managerId: pm.id });
+    projectId = fx.projectId;
+    woId = fx.workOrders[0].id;
+    equipment = await equipmentCost(admin, run, projectId, 100, [{ woId, day: '2026-11-10', hours: 3 }]);
+    // Two distinct direct sources. Neither has a category plan, so neither contributes a variance.
+    claimId = need('approved claim', await admin.from('expense_claims').insert({
+      org_id: ORG_ID, claimant_id: engineer.id, project_id: projectId, work_order_id: woId,
+      kind: 'claim', currency: 'USD', amount: 125, status: 'Approved', title: run,
+      approved_by_id: pm.id, approved_at: new Date().toISOString(),
+    }).select('id').single()).id;
+    ok('show prices for PM', await admin.from('organizations').update({ hide_prices_from_requesters: false }).eq('id', ORG_ID));
+    await pm.signIn(page);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/work-orders/${woId}`);
+      await openWorkOrderArea(page, 'cost');
+      const table = page.getByTestId('wo-page-pva-categories');
+      await expect(table).toBeVisible({ timeout: 20_000 });
+      await expect(table).toContainText('425');
+      for (const [category, actual] of [['equipment', '300'], ['claims', '125']]) {
+        const row = table.getByTestId('wo-category-' + category);
+        await expect(row).toContainText('No plan');
+        await expect(row).toContainText('Unknown');
+        await expect(row).toContainText(actual);
+      }
+      if (width === 390) {
+        await waitForFonts(page);
+        const cards = table.getByTestId('dt-card-branch');
+        await expect(cards).toBeVisible();
+        await expect(table.getByTestId('dt-table-branch')).toHaveCount(0);
+        const card = cards.getByTestId('wo-category-equipment');
+        for (const label of ['Plan', 'Actual', 'Left or over']) await expect(card.locator('dt', { hasText: label })).toBeVisible();
+        const labelPositions = await card.locator('dt').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
+        expect(labelPositions.every((top, i) => i === 0 || top > labelPositions[i - 1])).toBe(true);
+        expect(await table.evaluate((node) => {
+          const ancestors: Element[] = [];
+          for (let el = node.parentElement; el && el !== document.body; el = el.parentElement) ancestors.push(el);
+          return [...ancestors, node, ...node.querySelectorAll('*')].filter((el) => {
+          const style = getComputedStyle(el);
+          return /(auto|scroll)/.test(style.overflowX) && (el as HTMLElement).offsetParent !== null;
+          }).every((el) => el.scrollWidth <= el.clientWidth + 1);
+        })).toBe(true);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+      }
+    }
+    ok('hide prices', await admin.from('organizations').update({ hide_prices_from_requesters: true }).eq('id', ORG_ID));
+    await engineer.signIn(page);
+    const maySee = await page.evaluate(async ({ url, key }) => {
+      const storageKey = Object.keys(localStorage).find((k) => k.startsWith('sb-') && k.endsWith('-auth-token'));
+      if (!storageKey) throw new Error('Missing signed-in session');
+      const token = JSON.parse(localStorage.getItem(storageKey)!).access_token as string;
+      const response = await fetch(`${url}/rest/v1/rpc/get_may_see_prices`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' });
+      if (!response.ok) throw new Error(`Visibility check failed: ${response.status}`);
+      return response.json();
+    }, { url: process.env.SUPABASE_URL!, key: process.env.VITE_SUPABASE_ANON_KEY! });
+    expect(maySee).toBe(false);
+    await page.goto(`/work-orders/${woId}`);
+    await openWorkOrderArea(page, 'cost');
+    await expect(page.getByTestId('wo-page-pva-categories')).toHaveCount(0);
+    await expect(page.getByRole('table', { name: 'Costs' })).toHaveCount(0);
+    await expect(page.getByTestId('cost-group-equipment_usage')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Open cost records' }).click();
+    await expect(page.getByTestId('cost-group-equipment_usage')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: /cost and plan are hidden/i })).toHaveCount(1);
+  } finally {
+    try {
+      ok('restore price visibility setting', await admin.from('organizations').update({ hide_prices_from_requesters: previous }).eq('id', ORG_ID));
+    } finally {
+      await cleanupEquipment(admin, equipment);
+      await cleanupAll(admin, [['expense_claims', 'id', claimId ? [claimId] : []], ['work_orders', 'id', woId ? [woId] : []], ['projects', 'id', projectId ? [projectId] : []]]);
+      await pm.cleanup();
+      await engineer.cleanup();
+    }
+  }
+});
