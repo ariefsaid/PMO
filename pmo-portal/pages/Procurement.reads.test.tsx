@@ -32,6 +32,7 @@ describe('the procurement list on open', () => {
   it('opens the Project Manager list with one scoped first-page read', async () => {
     const calls = await open('Project Manager');
     const listReads = calls.filter((c) => ['rest/rpc/purchase_list_page', 'rest/projects', 'rest/procurements', 'rest/rpc/actor_may_order_purchases', 'rest/rpc/actor_may_read_purchase_cases'].includes(c.name));
+    expect(names(calls)).not.toContain('rest/erp_purchase_documents_linked');
     expect(listReads.map((c) => c.name)).toEqual(['rest/rpc/purchase_list_page']);
   }, 60_000);
   it('shows the first page while later pages load and then finds an older purchase', async () => {
@@ -39,7 +40,7 @@ describe('the procurement list on open', () => {
       id: `p-${String(i).padStart(3, '0')}`, title: `Purchase ${i}`, status: 'Draft', currency: 'USD', total_value: i,
       created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', requested_by_id: 'u-1',
       project_id: null, vendor_id: null, budget_category: null, project: null, vendor: null, requested_by: { full_name: 'Test User' },
-      purchase_requests: [], purchase_orders: [], procurement_invoices: [], payments: [], receipts: [], status_events: [], erp_documents: [],
+      purchase_requests: [], purchase_orders: [], procurement_invoices: [], payments: [], receipts: [], status_events: [], erp_documents: [{ doctype: 'Purchase Invoice', grand_total: 50, outstanding_amount: 30, doc_date: '2026-01-01' }],
     }));
     const total = [{ currency: 'USD', status: 'Draft', count: 52, known_amount: 1326, unknown_count: 0,
       unpaid_known_amount: null, unpaid_unknown_count: 52, pay_known_amount: 1326, pay_unknown_count: 0, needs_known_amount: 1326, needs_unknown_count: 0 }];

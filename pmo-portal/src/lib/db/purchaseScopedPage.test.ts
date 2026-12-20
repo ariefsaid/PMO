@@ -55,3 +55,14 @@ describe('scoped purchase pages', () => {
     await expect(readRemainingPurchasePages(initial, {})).rejects.toThrow('changed while loading');
   });
 });
+
+it('keeps linked money and stage dates on the scoped row without another read', async () => {
+  const doc = { doctype: 'Purchase Invoice', grand_total: 15, outstanding_amount: 0, doc_date: '2026-01-01' };
+  h.rpc.mockResolvedValue({ data: { ...page([], 1), rows: [{ ...row(1), erp_documents: [doc] }] }, error: null });
+  const result = await getPurchaseScopedPage();
+  expect(result.rows[0]).toMatchObject({
+    linkedPurchaseDocuments: [{ procurementId: 'id-001', doctype: 'Purchase Invoice', grandTotal: 15, outstanding: 0, docDate: '2026-01-01' }],
+  });
+  h.rpc.mockResolvedValue({ data: { ...page([], 1), rows: [{ ...row(1), erp_documents: [{ ...doc, outstanding_amount: 'bad' }] }] }, error: null });
+  await expect(getPurchaseScopedPage()).rejects.toThrow('Purchase page unavailable');
+});

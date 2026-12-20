@@ -352,10 +352,12 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const canDecideRow = useCallback((row: ProcurementWithRefs) => canApprove &&
     pendingProcurementApprovals([row], currentUser?.id, role === 'Admin').length > 0,
   [canApprove, currentUser?.id, role]);
-  const erp = useErpPurchases(projectId, { enabled: canSeeMoney });
+  const embeddedDocuments = useMemo(() => providedRows?.every(row => Array.isArray(row.linkedPurchaseDocuments))
+    ? providedRows.flatMap(row => row.linkedPurchaseDocuments ?? []) : undefined, [providedRows]);
+  const erp = useErpPurchases(projectId, { enabled: canSeeMoney && embeddedDocuments === undefined });
   // #2101: one grouping pass per ERP data change, then one derivation per row — read by cells,
   // export accessors, the value/age comparators and the stage totals instead of 17 rescans.
-  const erpDocuments = erp.data;
+  const erpDocuments = embeddedDocuments ?? erp.data;
   const erpByProcurement = useMemo(() => groupErpDocumentsByProcurement(erpDocuments), [erpDocuments]);
   const derivations = useMemo(() => {
     const byId = new Map<string, ProcurementRowDerivation>();

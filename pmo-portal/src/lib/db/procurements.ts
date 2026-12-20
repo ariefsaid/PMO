@@ -10,6 +10,7 @@ export type ProcurementRow = Tables<'procurements'>;
 
 /** A procurement row with project/vendor/requester names resolved in SQL (kills render-time .find()). */
 export type ProcurementWithRefs = ProcurementRow & {
+  linkedPurchaseDocuments?: import('../procurement/rowDerivations').ProcurementErpDocument[];
   project: { name: string; short_name?: string | null; code: string | null; pmo_project_number?: string | null; project_manager_id?: string | null; status?: string | null } | null;
   vendor: { name: string } | null;
   requested_by: { full_name: string } | null;

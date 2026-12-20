@@ -1,6 +1,6 @@
 -- Role parity, paging and tenancy for the scoped purchase list (3023).
 begin;
-select plan(41);
+select plan(42);
 insert into organizations (id, name, built_in_roles_enabled) values
   ('30230000-0000-0000-0000-000000000001', 'Scoped list A', true),
   ('30230000-0000-0000-0000-000000000002', 'Scoped list B', false);
@@ -39,8 +39,8 @@ insert into procurements (id, org_id, title, project_id, requested_by_id, status
  ('30230000-0000-0000-0000-000000000101','30230000-0000-0000-0000-000000000001','Own overhead',null,'30230000-0000-0000-0000-0000000000b1','Draft',8,'IDR'),
  ('30230000-0000-0000-0000-000000000102','30230000-0000-0000-0000-000000000001','Other overhead',null,'30230000-0000-0000-0000-0000000000a1','Draft',9,'IDR'),
  ('30230000-0000-0000-0000-000000000103','30230000-0000-0000-0000-000000000002','Other org',null,'30230000-0000-0000-0000-0000000000f1','Draft',10,'IDR');
-insert into erp_purchase_documents (id, org_id, erp_doctype, erp_name, currency, grand_total, outstanding_amount, erp_docstatus, erp_modified)
-values ('30230000-0000-0000-0000-000000000201','30230000-0000-0000-0000-000000000001','Purchase Invoice','SCOPED-ERP-1','IDR',100,60,1,'2026-01-01');
+insert into erp_purchase_documents (id, org_id, erp_doctype, erp_name, currency, grand_total, outstanding_amount, erp_docstatus, erp_modified, doc_date)
+values ('30230000-0000-0000-0000-000000000201','30230000-0000-0000-0000-000000000001','Purchase Invoice','SCOPED-ERP-1','IDR',100,60,1,'2026-01-01','2025-12-23');
 insert into procurement_erp_links (org_id, procurement_id, erp_purchase_document_id)
 values ('30230000-0000-0000-0000-000000000001',md5('3023-purchase-1')::uuid,'30230000-0000-0000-0000-000000000201');
 
@@ -69,6 +69,7 @@ select ok(not exists(select 1 from pg_temp.page_ids() x where x = '30230000-0000
 select is((select (t->>'known_amount')::numeric from jsonb_array_elements(public.purchase_list_page()->'totals') t where t->>'currency' = 'IDR' and t->>'status' = 'Draft'), 5360::numeric, 'whole-set latest amounts include the linked ERP invoice and all pages');
 select is((select (t->>'unpaid_known_amount')::numeric from jsonb_array_elements(public.purchase_list_page()->'totals') t where t->>'currency' = 'IDR' and t->>'status' = 'Draft'), 60::numeric, 'ERP invoice outstanding is the unpaid figure');
 select set_eq('select * from pg_temp.page_ids()', $$select p.id from public.procurements_masked p left join public.projects j on j.id = p.project_id where p.requested_by_id = auth.uid() or j.project_manager_id = auth.uid()$$, 'Manager pages equal the former scope');
+select is(public.purchase_list_page(null,null,jsonb_build_object('project',md5('3023-project-1')::uuid)) #>> '{rows,0,erp_documents,0,doc_date}', '2025-12-23', 'linked invoice stage date travels with its scoped purchase');
 select is((public.purchase_list_page(null,null,jsonb_build_object('project',md5('3023-project-1')::uuid))->>'filtered_total')::integer,1,'project filter applies over the whole scope');
 select is((select x->>'id' from jsonb_array_elements(public.purchase_list_page(null,null,'{"q":"Purchase 102"}'::jsonb)->'rows') x),md5('3023-purchase-102')::uuid::text,'a matching row appears even when outside the first unfiltered page');
 select is(jsonb_array_length(public.purchase_list_page(null,null,'{"q":"absent-purchase"}'::jsonb)->'rows'),0,'zero matches return an empty page');

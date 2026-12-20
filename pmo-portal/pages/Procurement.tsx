@@ -313,7 +313,11 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const { openRecord } = useListReturn({ list: 'procurement', contentReady: !isPending && !isError });
 
   // L12: unpaid totals read each procurement's linked accounting documents, as the record does (Engineers see no money).
-  const linkedDocuments = useErpPurchases(fixedProjectId, { enabled: !isEngineer && afterFirstData });
+  // Older cached rows have no embedded document list. Never treat missing evidence as zero.
+  const includesDocuments = scopedPurchaseRead && (data ?? scopedQuery.first?.rows ?? []).every(row => Array.isArray(row.linkedPurchaseDocuments));
+  const legacyDocuments = useErpPurchases(fixedProjectId, { enabled: !includesDocuments && !isEngineer && afterFirstData });
+  const scopedDocuments = useMemo(() => data?.flatMap(row => row.linkedPurchaseDocuments ?? []), [data]);
+  const linkedDocuments = includesDocuments ? { data: scopedDocuments, isPending: false, isError: false, refetch } : legacyDocuments;
   const all = useMemo(() => {
     const rows = withLinkedDocuments(data, linkedDocuments.data) ?? [];
     const visible = mayOrder || mayReadAllCases ? rows
@@ -563,12 +567,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const ready = tab === 'orphans' || (!isPending && !isError && data !== undefined && linkedReady);
   const partialParams = new URLSearchParams(location.search);
   const unfilteredList = tab === 'all' && ['q', 'project', 'supplier', 'raisedBy', 'category', 'status', 'stage', 'next'].every((key) => !partialParams.get(key));
-  // The scoped page itself proves whether these rows have linked documents; a row without them needs no ERP wait.
-  const firstPageHasNoErpDocuments = scopedQuery.first?.rows.every((row) => {
-    const docs = (row as ProcurementWithRefs & { erp_documents?: unknown }).erp_documents;
-    return Array.isArray(docs) && docs.length === 0;
-  }) === true;
-  const partialFirstPage = scopedPurchaseRead && !ready && !isError && (linkedReady || firstPageHasNoErpDocuments) && unfilteredList && currentView === 'table'
+  const partialFirstPage = includesDocuments && !ready && !isError && unfilteredList && currentView === 'table'
     && Boolean(scopedQuery.first?.rows.length);
   const initialHeadline = scopedPurchaseRead && !ready && unfilteredList && scopedQuery.first
     ? { total: scopedQuery.first.total, approval: scopedQuery.first.totals.filter((x) => x.status === 'Requested').reduce((n, x) => n + x.count, 0) }

@@ -47,7 +47,7 @@ begin
       coalesce((select jsonb_agg(jsonb_build_object('invoice_id', p.invoice_id, 'currency', p.currency, 'amount', p.amount,
                        'date', p.date, 'created_at', p.created_at, 'status', p.status))
                 from public.payments_masked p where p.procurement_id = s.id), '[]'::jsonb) as payments,
-      coalesce((select jsonb_agg(jsonb_build_object('doctype', e.erp_doctype, 'grand_total', e.grand_total, 'outstanding_amount', e.outstanding_amount))
+      coalesce((select jsonb_agg(jsonb_build_object('doctype', e.erp_doctype, 'doc_date', e.doc_date, 'grand_total', e.grand_total, 'outstanding_amount', e.outstanding_amount))
                 from public.erp_purchase_documents_linked e
                 where e.procurement_id = s.id and e.erp_docstatus = 1 and not e.pmo_owned), '[]'::jsonb) as erp_documents
     from scoped s
@@ -213,7 +213,7 @@ create function public.assert_purchase_list_page_3023() returns void
 language plpgsql stable security invoker set search_path = public, pg_temp as $$
 declare v_ok boolean;
 begin
-  select md5(p.prosrc) = '5ba806f951728bdb86a00093463ff2ec' and not p.prosecdef and p.provolatile = 's'
+  select md5(p.prosrc) = '3f1eb7dcd63bdb6a517d527ed3baa1ed' and not p.prosecdef and p.provolatile = 's'
          and not p.proretset and not p.proisstrict and p.pronargdefaults = 3
          and p.proconfig = array['search_path=public, pg_temp']::text[]
          and l.lanname = 'plpgsql' and p.prorettype = 'jsonb'::regtype

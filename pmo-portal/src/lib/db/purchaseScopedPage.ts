@@ -24,12 +24,15 @@ const count = (value: unknown): value is number => typeof value === 'number' && 
 const amount = (value: unknown): boolean => value === null || (typeof value === 'number' && Number.isFinite(value));
 const nullableString = (value: unknown): boolean => value === null || typeof value === 'string';
 const nullableObject = (value: unknown): boolean => value === null || isRecord(value);
-function validRow(row: unknown): row is ProcurementWithRefs {
+type ScopedDocument = { doctype: string; doc_date: string | null; grand_total: number | null; outstanding_amount: number | null };
+function validRow(row: unknown): row is ProcurementWithRefs & { erp_documents: ScopedDocument[] } {
   return isRecord(row) && typeof row.id === 'string' && typeof row.created_at === 'string' && typeof row.status === 'string'
     && Number.isFinite(Date.parse(row.created_at)) && typeof row.title === 'string' && typeof row.currency === 'string' && amount(row.total_value)
     && nullableString(row.project_id) && nullableString(row.vendor_id) && nullableString(row.requested_by_id)
     && nullableObject(row.project) && nullableObject(row.vendor) && nullableObject(row.requested_by)
-    && ['purchase_requests', 'purchase_orders', 'procurement_invoices', 'payments', 'receipts', 'status_events', 'erp_documents']
+    && Array.isArray(row.erp_documents) && row.erp_documents.every((doc: unknown) => isRecord(doc) &&
+      typeof doc.doctype === 'string' && nullableString(doc.doc_date) && amount(doc.grand_total) && amount(doc.outstanding_amount))
+    && ['purchase_requests', 'purchase_orders', 'procurement_invoices', 'payments', 'receipts', 'status_events']
       .every((key) => Array.isArray(row[key]));
 }
 function validTotals(value: unknown, expected: number): value is PurchasePageTotal[] {
@@ -61,7 +64,12 @@ export async function getPurchaseScopedPage(input: { cursor?: PurchasePageCursor
       || (!input.cursor && data.rows.length < PAGE_SIZE && data.rows.length !== data.filtered_total)) {
     throw new Error('Purchase page unavailable');
   }
-  const rows = data.rows;
+  const rows = data.rows.map(({ erp_documents, ...row }) => ({
+    ...row,
+    linkedPurchaseDocuments: erp_documents.map(doc => ({
+      procurementId: row.id, doctype: doc.doctype, docDate: doc.doc_date, grandTotal: doc.grand_total, outstanding: doc.outstanding_amount,
+    })),
+  }));
   if (new Set(rows.map((row) => row.id)).size !== rows.length) throw new Error('Purchase page contains duplicate rows');
   return {
     rows: attachRawApprovalRoutes(rows, data.approval_routes), total: data.total, filteredTotal: data.filtered_total,
