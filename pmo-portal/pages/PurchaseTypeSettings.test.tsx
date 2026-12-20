@@ -49,8 +49,21 @@ describe('purchase type settings (#2697)', () => {
     const fresh = screen.getByTestId('purchase-type-new');
     await userEvent.type(fresh.querySelector('input[type="text"], input:not([type])') as HTMLElement, 'Plant hire');
     await userEvent.click(within(fresh).getByText('This type has a rental period'));
-    await userEvent.click(screen.getByRole('button', { name: 'Add type' }));
+    expect(h.upsert).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(h.upsert).toHaveBeenCalledWith({ id: null, name: 'Plant hire', nameId: null, isRental: true, position: 3 });
+  });
+
+  it('holds activation until save and retains a failed change for retry', async () => {
+    h.setActive.mockRejectedValueOnce(new Error('failure')).mockResolvedValueOnce(undefined);
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Retire' }));
+    expect(h.setActive).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.setActive).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Some changes were not saved. Try again.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.setActive).toHaveBeenCalledTimes(2);
   });
 
   it('AC-PTR-016 a refusal from the server is shown in words, not swallowed', async () => {
