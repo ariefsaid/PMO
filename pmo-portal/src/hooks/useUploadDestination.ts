@@ -13,10 +13,11 @@ export type UploadDestination = { kind: 'microsoft' } | { kind: 'private' } | { 
 /** `enabled: false` starts no read and answers `unknown` (the attach control stays disabled until the destination is read). */
 export function useUploadDestination({ enabled = true }: { enabled?: boolean } = {}): UploadDestination {
   const m365 = useFeature('m365_integration');
-  const { defaultLibrary, isPending, defaultError } = useMicrosoftDocuments({ enabled });
+  // Only the org default decides the destination: no connection check on record open, no read at all without M365 (#3617).
+  const { defaultLibrary, isPending, defaultError } = useMicrosoftDocuments({ enabled: enabled && m365, connection: false });
   if (!m365) return { kind: 'private' };
   if (!enabled) return { kind: 'unknown' };
-  // Only the org default decides the destination; a connection status failure is reported by the upload itself.
+  // A connection status failure is reported by the upload itself.
   if (defaultError || isPending) return { kind: 'unknown' };
   return defaultLibrary ? { kind: 'microsoft' } : { kind: 'private' };
 }
