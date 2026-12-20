@@ -91,8 +91,8 @@ const BillingPlan: React.FC = () => {
   const query = projectId ? filtered : all;
   const unacceptedQuery = projectId ? unacceptedFiltered : unacceptedAll;
   // A section that failed before it loaded keeps its failure, marked as retrying, while Retry re-reads.
-  const planHold = useHeldFailure(query.isError, query.isPending);
-  const unacceptedHold = useHeldFailure(unacceptedQuery.isError, unacceptedQuery.isPending);
+  const planHold = useHeldFailure(query.isError, query.isPending, { identity: projectId ?? '', fetching: query.isFetching });
+  const unacceptedHold = useHeldFailure(unacceptedQuery.isError, unacceptedQuery.isPending, { identity: projectId ?? '', fetching: unacceptedQuery.isFetching });
   const rows = useMemo(() => query.data?.rows ?? [], [query.data]);
   const allGroups = useMemo(() => groupByProject(rows), [rows]);
   const ordered = useMemo(() => allGroups.flatMap((group) => group.candidates), [allGroups]);
@@ -213,8 +213,8 @@ const BillingPlan: React.FC = () => {
         />
       </div>
 
-      {planHold.pending && <ListState variant="loading" shape="cards" rows={3} section={t('billingPlan.title', 'Billing plan')} minHeight={112} />}
-      {planHold.failed && <ListState variant="error" section={t('billingPlan.title', 'Billing plan')} minHeight={112} retrying={planHold.retrying || query.isFetching} onRetry={() => { void query.refetch(); }} />}
+      {planHold.pending && <ListState variant="loading" shape="cards" rows={3} section={t('billingPlan.title', 'Billing plan')} holdClass="min-h-28" />}
+      {planHold.failed && <ListState variant="error" section={t('billingPlan.title', 'Billing plan')} holdClass="min-h-28" retrying={planHold.retrying || query.isFetching} onRetry={() => { void query.refetch(); }} />}
       {query.isSuccess && rows.length === 0 && (!managementViewsEnabled || (unacceptedQuery.isSuccess && unacceptedRows.length === 0)) && (
         <ListState variant="empty" title={t('billingPlan.empty', 'No candidates to show')} sub={t('billingPlan.emptySub', 'Work appears here once it is accepted and not yet claimed.')} />
       )}
@@ -247,8 +247,8 @@ const BillingPlan: React.FC = () => {
       )}
       {managementViewsEnabled && <section aria-labelledby="billing-plan-unaccepted-title" data-testid="billing-plan-unaccepted-group" className="mt-5">
         <h2 id="billing-plan-unaccepted-title" className="mb-3 text-[16px] font-semibold">{t('billingPlan.unacceptedTitle', 'Progress not yet accepted by the client')}</h2>
-        {unacceptedHold.pending && <ListState variant="loading" shape="rows" rows={2} section={t('billingPlan.unacceptedTitle', 'Progress not yet accepted by the client')} minHeight={120} />}
-        {unacceptedHold.failed && <ListState variant="error" section={t('billingPlan.unacceptedTitle', 'Progress not yet accepted by the client')} minHeight={120} retrying={unacceptedHold.retrying || unacceptedQuery.isFetching} onRetry={() => { void unacceptedQuery.refetch(); }} />}
+        {unacceptedHold.pending && <ListState variant="loading" shape="rows" rows={2} section={t('billingPlan.unacceptedTitle', 'Progress not yet accepted by the client')} holdClass="min-h-[120px]" />}
+        {unacceptedHold.failed && <ListState variant="error" section={t('billingPlan.unacceptedTitle', 'Progress not yet accepted by the client')} holdClass="min-h-[120px]" retrying={unacceptedHold.retrying || unacceptedQuery.isFetching} onRetry={() => { void unacceptedQuery.refetch(); }} />}
         {unacceptedQuery.isSuccess && unacceptedQuery.data.truncated && (
           <p role="status" data-testid="billing-plan-unaccepted-truncated" className="mb-3 text-control text-muted-foreground">
             {t('billingPlan.unacceptedTruncated', { defaultValue: 'Showing the {{count}} largest quantities. Filter by project to see the rest.', count: PLAN_LIMIT })}

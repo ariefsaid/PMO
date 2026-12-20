@@ -332,7 +332,6 @@
       "hoursUnavailable": "Team hours are unavailable because one or more timesheet entries are missing.",
       "openTimesheets": "Open team timesheets to approve",
       "loadError": "Couldn't load your projects and attention items",
-      "projectsFigureUnavailable": "Project data could not be loaded. Retry to refresh this figure.",
       "noProjects": "No delivery projects assigned to you yet",
       "viewAllProjects": "View all {{count}} projects",
       "topContractProjectsAttentionOrder": "Largest 5 projects by contract, most attention first",

@@ -36,8 +36,6 @@ export interface WorkInHandSummaryProps {
  * - Other currencies are shown beside it, labelled, and stated as not included in months (no conversion).
  * - When no capacity is set, the months line states so (with a settings link for Admin).
  */
-/** The figure skeleton's height, held while the summary loads and when it fails. */
-const FIGURE_HEIGHT = 132;
 
 export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
   showLink = true,
@@ -80,7 +78,7 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
     return (
       <Card role="region" aria-label={title} data-testid={testId} className={className}>
         {showHeader && <CardHead level={2} actions={actions}>{title}</CardHead>}
-        <CardPad><ListState variant="loading" shape="figure" section={title} minHeight={FIGURE_HEIGHT} /></CardPad>
+        <CardPad><ListState variant="loading" shape="figure" section={title} holdClass="min-h-[132px]" /></CardPad>
       </Card>
     );
   }
@@ -94,7 +92,7 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
             variant="error"
             quiet
             section={title}
-            minHeight={FIGURE_HEIGHT}
+            holdClass="min-h-[132px]"
             retrying={hold.retrying}
             onRetry={() => void query.refetch()}
           />

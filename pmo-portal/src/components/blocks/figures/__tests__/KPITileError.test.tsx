@@ -60,7 +60,7 @@ describe('KPITile: the failed value slot and the held failure', () => {
     rtlRender(tile({ loading: true, value: null, caption: undefined }));
     expect(screen.getByTestId('t')).not.toHaveTextContent('Still loading');
     act(() => { vi.advanceTimersByTime(5_000); });
-    expect(screen.getByTestId('t')).toHaveTextContent('Still loading net profit…');
+    expect(screen.getByTestId('t')).toHaveTextContent('Still loading Net profit…');
     vi.useRealTimers();
   });
 });

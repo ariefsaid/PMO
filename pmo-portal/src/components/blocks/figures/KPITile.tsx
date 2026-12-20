@@ -229,7 +229,7 @@ export function KPITile({
   const stackCaptions = React.useContext(StackCaptionsContext);
   const inRow = row !== false;
   // A tile still loading after five seconds names itself in its caption line.
-  const caption = slowLoading ? fillCopy(loadingCopy(i18n.language).sectionSlowNamed, { section: label.toLowerCase() }) : captionProp ?? vs;
+  const caption = slowLoading ? fillCopy(loadingCopy(i18n.language).sectionSlowNamed, { section: label }) : captionProp ?? vs;
   const unknownRaw = !loading && !error && (unavailableReason != null || value == null);
   const kept = unknownRaw && keepWhenUnknown;
   const unknown = unknownRaw && !kept;
@@ -241,7 +241,7 @@ export function KPITile({
   const inScope = useFigureReport(hiddenEntry, help && !unknown ? [{ label: helpLabel ?? label, text: help }] : []);
   if (unknown && inScope) return null;
   if (error && onRetry) {
-    return <KPITileError testId={testId} icon={icon} tone={tone} label={label} sublabel={sublabel} caption={caption} onRetry={onRetry} retrying={retrying} to={to} linkLabel={linkLabel} />;
+    return <KPITileError testId={testId} icon={icon} tone={tone} label={label} sublabel={sublabel} caption={caption} onRetry={onRetry} retrying={retrying} to={to} linkLabel={linkLabel} className={className} />;
   }
   const isLink = to != null;
   const rootClass = cn(
@@ -342,7 +342,7 @@ export function KPITile({
  * A tile whose figure failed to load. It keeps its icon, label and caption line, so the strip keeps its shape. The
  * value slot holds the failure ("Could not be loaded") and Retry, never a number.
  */
-export function KPITileError({ icon, tone = 'blue', label, sublabel, caption, onRetry, retrying = false, cause = 'error', timeoutSeconds, testId, to, linkLabel }: {
+export function KPITileError({ icon, tone = 'blue', label, sublabel, caption, onRetry, retrying = false, cause = 'error', timeoutSeconds, testId, to, linkLabel, className }: {
   icon?: IconName;
   tone?: KPITone;
   label: string;
@@ -356,6 +356,8 @@ export function KPITileError({ icon, tone = 'blue', label, sublabel, caption, on
   /** The destination the healthy tile opens; a failed tile keeps it on its label. */
   to?: string;
   linkLabel?: string;
+  /** Extra classes on the tile, e.g. the loaded height the failed tile shares. */
+  className?: string;
 }) {
   const { t, ready, i18n } = useTranslation(undefined, { useSuspense: false });
   const copy = loadingCopy(ready ? i18n.language : undefined);
@@ -367,7 +369,7 @@ export function KPITileError({ icon, tone = 'blue', label, sublabel, caption, on
       data-kpi-tile
       data-testid={testId}
       role={retrying ? 'status' : 'alert'}
-      className={cn('flex h-full min-h-[146px] min-w-0 flex-col gap-3 rounded-card border border-border bg-card p-4', row === 'panel' && 'min-[900px]:row-span-3')}
+      className={cn('flex h-full min-w-0 flex-col gap-3 rounded-card border border-border bg-card p-4', row === 'panel' && 'min-[900px]:row-span-3', className)}
     >
       <div className="flex items-center gap-2">
         {icon && (

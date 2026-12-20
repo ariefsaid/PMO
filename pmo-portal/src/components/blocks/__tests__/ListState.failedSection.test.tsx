@@ -12,11 +12,11 @@ afterEach(() => {
 describe('ListState: a failed section says what failed and offers Retry', () => {
   it('names the section, gives the connection cause and an outline Retry that retries only this read', () => {
     const onRetry = vi.fn();
-    render(<ListState variant="error" section="My projects" minHeight={96} onRetry={onRetry} />);
+    render(<ListState variant="error" section="My projects" holdClass="min-h-24" onRetry={onRetry} />);
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('My projects could not be loaded.');
     expect(alert).toHaveTextContent('The connection or the server has a problem.');
-    expect(alert).toHaveStyle({ minHeight: '96px' });
+    expect(alert).toHaveClass('min-h-24');
     const retry = screen.getByRole('button', { name: 'Retry' });
     expect(retry.className).toMatch(/min-h-11/);
     fireEvent.click(retry);
@@ -55,8 +55,8 @@ describe('ListState: a failed section says what failed and offers Retry', () => 
   it('the slow wait names the section after five seconds', () => {
     vi.useFakeTimers();
     render(<ListState variant="loading" section="My projects" />);
-    expect(screen.queryByText('Still loading my projects…')).toBeNull();
+    expect(screen.queryByText('Still loading My projects…')).toBeNull();
     act(() => { vi.advanceTimersByTime(5_000); });
-    expect(screen.getAllByText('Still loading my projects…').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Still loading My projects…').length).toBeGreaterThan(0);
   });
 });

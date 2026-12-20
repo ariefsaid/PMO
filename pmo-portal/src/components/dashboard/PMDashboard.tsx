@@ -38,8 +38,8 @@ import {
   sumAwaitingTimesheetHours,
 } from './hub/pm/metrics';
 
-/** The plan-vs-actual panel's loaded height: its eight-bar skeleton (8 rows of 44px). */
-const PLAN_HEIGHT = 352;
+/** "Menunggu Anda": the body's loaded height at each width (CSS, so the skeleton, the failure and the cells match). */
+const WAITS_HOLD = 'min-h-[114px] max-[899px]:min-h-[259px]';
 const PlanVsActualChart = React.lazy(() => import('./hub/company/PlanVsActualChart').then((m) => ({ default: m.PlanVsActualChart })));
 const DELIVERY_PROJECT_STATUSES = new Set([...ON_HAND_STATUSES, ...INTERNAL_STATUSES]);
 /** #1461: the drill lands on exactly the figure's set — my delivery projects (the figure's
@@ -183,7 +183,7 @@ export const PMDashboard: React.FC = () => {
   if (approvalsCell.failed) {
     waitRows.unshift({ id: 'approvals', count: '', label: t('home.approvalsFailedLabel', 'Approvals waiting for you'), href: '/approvals', tone: 'warn', failed: true, retrying: approvalsCell.retrying });
   }
-  const projectsHold = useHeldFailure(projectsQuery.isError, projectsQuery.isPending);
+  const projectsHold = useHeldFailure(projectsQuery.isError, projectsQuery.isPending, { fetching: projectsQuery.fetchStatus !== 'idle' });
   const projectsError = projectsHold.failed;
   const projectsPending = projectsHold.pending;
 
@@ -198,7 +198,7 @@ export const PMDashboard: React.FC = () => {
       <FigureHiddenLine compact />
     </div>
   );
-  const waitsEl = <DashboardWaitsOnYou retryTasksWithQueue rows={waitRows} pending={needs.isPending} error={needs.isError} onRetry={refresh} />;
+  const waitsEl = <DashboardWaitsOnYou holdClass={WAITS_HOLD} rows={waitRows} pending={needs.isPending} error={needs.isError} onRetry={needs.refetch} />;
   const projectsEl = (
     <ProjectRows
       title={t('home.myProjects', 'My projects')}
@@ -206,12 +206,13 @@ export const PMDashboard: React.FC = () => {
       pending={projectsPending}
       error={projectsError}
       retrying={projectsHold.retrying}
-      onRetry={refresh}
+      holdClass="min-h-[378px] max-[899px]:min-h-[706px]"
+      onRetry={() => void projectsQuery.refetch()}
       footer={budgetUseStatus}
       allLink={{ to: projectsHref(userId), label: projectsPending || projectsError ? t('home.allProjectsBare', 'All projects') : t('home.allMine', 'All {{count}} projects', { count: projects.length }) }}
       emptyLabel={t('hub.pm.noProjects', 'No delivery projects assigned to you yet')}
       testId="pm-projects"
-      skeletonRows={7}
+      skeletonRows={5}
     />
   );
   // A failed read keeps the tile in its place: its label and one line, never a hole in the figure strip.
@@ -231,6 +232,7 @@ export const PMDashboard: React.FC = () => {
       error={projectsError}
       retrying={projectsHold.retrying || projectsQuery.fetchStatus === 'fetching'}
       onRetry={() => void projectsQuery.refetch()}
+      className="min-h-[147px]! max-sm:min-h-[160px]!"
       to={projectsHref(userId)}
       linkLabel={t('hub.pm.openMyProjects', 'Open my projects')}
       help={t('hub.pm.contractHelp', 'Contract value for your delivery projects, in each project currency; currencies are not converted or added together.')}
@@ -257,7 +259,7 @@ export const PMDashboard: React.FC = () => {
           <div className="grid items-stretch gap-[var(--space-panel-gap)] min-[900px]:grid-cols-12">
             <div className="min-w-0 min-[900px]:col-span-12 min-[900px]:row-start-1">
               {/* Exception colour once per group: a neutral panel where only overdue counts are coloured. */}
-              <DashboardWaitsOnYou retryTasksWithQueue className="h-full" band overdueOnly rows={waitRows} pending={needs.isPending} error={needs.isError} onRetry={refresh} />
+              <DashboardWaitsOnYou holdClass={WAITS_HOLD} className="h-full" band overdueOnly rows={waitRows} pending={needs.isPending} error={needs.isError} onRetry={needs.refetch} />
             </div>
             <div className="min-w-0 min-[900px]:col-span-12 min-[900px]:row-start-2">{projectsEl}</div>
             <div className="min-w-0 min-[900px]:col-span-12"><HomeSection>{(enabled) => <WorkInHandSummary testId="dashboard-work-in-hand" enabled={enabled} />}</HomeSection></div>
@@ -268,7 +270,7 @@ export const PMDashboard: React.FC = () => {
             <CardHead level={2}>{planTitle}</CardHead>
             <CardPad className="min-w-0">
               {projectsPending ? <ListState variant="loading" shape="bars" rows={8} section={planTitle} className="max-[899px]:[&_[data-skeleton-shape]>div]:min-h-16" />
-                : projectsError ? <ListState variant="error" section={planTitle} retrying={projectsHold.retrying || projectsQuery.fetchStatus === 'fetching'} minHeight={PLAN_HEIGHT} onRetry={() => { void projectsQuery.refetch(); }} quiet />
+                : projectsError ? <ListState variant="error" section={planTitle} retrying={projectsHold.retrying || projectsQuery.fetchStatus === 'fetching'} holdClass="min-h-[352px]" onRetry={() => { void projectsQuery.refetch(); }} quiet />
                   : <React.Suspense fallback={<ListState variant="loading" shape="bars" rows={8} />}><PlanVsActualChart dense projects={projects} currency={orgCurrency} /></React.Suspense>}
             </CardPad>
           </Card>

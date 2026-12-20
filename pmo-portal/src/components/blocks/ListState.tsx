@@ -59,8 +59,11 @@ interface ListStateBaseProps {
   /** Error: one quiet line under a panel's heading (warning icon, message, Retry text button), no tinted box.
    *  Empty: one line inside a panel section (what is absent, its fix; no icon), on the section's left edge, no tall well. */
   quiet?: boolean;
-  /** The section's least height. Loading and failed states hold it, so the page does not jump. */
+  /** Loading only (older callers): the body's least height in pixels. New sections use `holdClass`. */
   minHeight?: number;
+  /** The section's loaded height as CSS classes (responsive where the width changes it), e.g. `min-h-24 max-[899px]:min-h-48`.
+   *  The loading and failed states both take it, so the page does not jump between them. */
+  holdClass?: string;
   /** Names the section this state stands in for. A failed section reads "{section} could not be loaded." and a
    *  slow one reads "Still loading {section}…". */
   section?: string;
@@ -319,6 +322,7 @@ export const ListState: React.FC<ListStateProps> = ({
   retrying = false,
   retryLabel,
   section,
+  holdClass,
   cause = 'error',
   timeoutSeconds,
   rows = 5,
@@ -350,7 +354,7 @@ export const ListState: React.FC<ListStateProps> = ({
   // The slow copy belongs to the wait that earned it, so a new read never renders the old read's copy.
   const [slowWait, setSlowWait] = useState<string | null>(null);
   const slowLoading = wait !== null && slowWait === wait;
-  const slowCopy = section ? fillCopy(loadingCopy(ready ? i18n.language : undefined).sectionSlowNamed, { section: section.toLowerCase() }) : loadingCopy().sectionSlow;
+  const slowCopy = section ? fillCopy(loadingCopy(ready ? i18n.language : undefined).sectionSlowNamed, { section }) : loadingCopy().sectionSlow;
   const resolvedRetryLabel = retryLabel ?? (ready ? t('ui.listState.retry', 'Retry') : 'Retry');
   useEffect(() => {
     const el = loadingRef.current;
@@ -389,7 +393,7 @@ export const ListState: React.FC<ListStateProps> = ({
         aria-busy={wait !== null}
         aria-label={loadingAriaLabel}
         aria-live={wait !== null ? 'polite' : 'off'}
-        className={cn(!SHAPES_WITHOUT_INSET.has(shape) && 'py-4', framed === 'compact' && 'p-0', className)}
+        className={cn(!SHAPES_WITHOUT_INSET.has(shape) && 'py-4', framed === 'compact' && 'p-0', holdClass, className)}
         style={minHeight ? { minHeight } : undefined}
       >
         <span className="sr-only">{slowLoading ? slowCopy : loadingLabel ?? (ready ? t('ui.listState.loading', 'Loading…') : 'Loading…')}</span>
@@ -444,9 +448,9 @@ export const ListState: React.FC<ListStateProps> = ({
       <div
         role={retrying ? 'status' : 'alert'}
         aria-live={retrying ? 'polite' : 'assertive'}
-        style={minHeight ? { minHeight } : undefined}
         className={cn(
           'flex flex-col items-start gap-3 text-control',
+          holdClass,
           quiet ? 'py-2' : 'rounded-lg border px-4 py-3',
           !quiet && (retrying ? 'border-border' : 'border-destructive/30 bg-destructive/[0.07]'),
           className,

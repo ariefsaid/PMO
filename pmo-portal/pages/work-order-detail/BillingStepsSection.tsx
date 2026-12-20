@@ -265,7 +265,7 @@ const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, pro
   const checklistEdit = useOrgSwitch('workOrderChecklist');
   const formId = useId();
   const query = useWorkOrderSteps(workOrderId);
-  const stepsHold = useHeldFailure(query.isError, query.isPending);
+  const stepsHold = useHeldFailure(query.isError, query.isPending, { identity: workOrderId, fetching: query.isFetching });
   const [refusal, setRefusal] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -278,7 +278,7 @@ const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, pro
   const canAdd = !viewOnly && issued && checklistEnabled && mayChangeStepList({ userId: auth?.currentUser?.id ?? null, builtInRoleKey: auth?.currentUser?.built_in_role ?? null, role: realRole });
   if (status === 'Draft') return null;
   if (stepsHold.failed) {
-    return <RecordSection title={title}><ListState variant="error" section={title} minHeight={56} retrying={stepsHold.retrying} onRetry={() => void query.refetch()} /></RecordSection>;
+    return <RecordSection title={title}><ListState variant="error" section={title} holdClass="min-h-14" retrying={stepsHold.retrying} onRetry={() => void query.refetch()} /></RecordSection>;
   }
   if (!query.data) return null;
   const steps = query.data;

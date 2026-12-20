@@ -332,7 +332,6 @@
       "hoursUnavailable": "Jam tim tidak tersedia karena entri $t(common:terms.timesheet) belum lengkap.",
       "openTimesheets": "Buka $t(common:terms.timesheet) tim untuk disetujui",
       "loadError": "Tidak dapat memuat proyek dan hal yang perlu ditangani",
-      "projectsFigureUnavailable": "Data proyek tidak dapat dimuat. Coba lagi untuk memperbarui angka ini.",
       "noProjects": "Belum ada proyek pelaksanaan yang ditugaskan kepada Anda",
       "viewAllProjects": "Lihat semua {{count}} proyek",
       "topContractProjectsAttentionOrder": "5 proyek berkontrak terbesar, paling perlu perhatian di atas",

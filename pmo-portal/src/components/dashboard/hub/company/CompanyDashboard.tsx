@@ -94,9 +94,6 @@ const WAIT_ORDER: Record<'Executive' | 'Admin' | 'Finance', string[]> = {
 };
 
 
-/** The plan-vs-actual panel and the project health list hold their skeleton heights when they fail. */
-const PLAN_CHART_HEIGHT = 224;
-const HEALTH_HEIGHT = 5 * 96;
 
 export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | 'Admin' | 'Finance'> }) {
   const { t } = useTranslation('dashboard');
@@ -363,7 +360,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const planCard = (
     <Card>
       <CardHead level={2} actions={cardLink('/projects', t('dashboard:hub.company.openProjects', 'Open projects'))}>{t('dashboard:hub.company.planVsActual.title', 'Plan vs actual')}</CardHead>
-      <CardPad>{!afterFirstData || projectsPending ? <ListState variant="loading" shape="chart" rows={4} section={t('dashboard:hub.company.planVsActual.title', 'Plan vs actual')} minHeight={PLAN_CHART_HEIGHT} waiting={dashboardWaiting} readKey={dashboardReadKey} /> : projectsError ? <ListState variant="error" section={t('dashboard:hub.company.planVsActual.title', 'Plan vs actual')} minHeight={PLAN_CHART_HEIGHT} retrying={dashboardHold.retrying} onRetry={() => { figures.dashboardRetry(); void projects.refetch(); }} /> : <React.Suspense fallback={<ListState variant="loading" shape="chart" rows={4} waiting={false} />}><PlanVsActualChart projects={data?.top_projects ?? []} currency={orgCurrency} /></React.Suspense>}</CardPad>
+      <CardPad>{!afterFirstData || projectsPending ? <ListState variant="loading" shape="chart" rows={4} section={t('dashboard:hub.company.planVsActual.title', 'Plan vs actual')} holdClass="min-h-56" waiting={dashboardWaiting} readKey={dashboardReadKey} /> : projectsError ? <ListState variant="error" section={t('dashboard:hub.company.planVsActual.title', 'Plan vs actual')} holdClass="min-h-56" retrying={dashboardHold.retrying} onRetry={() => { figures.dashboardRetry(); void projects.refetch(); }} /> : <React.Suspense fallback={<ListState variant="loading" shape="chart" rows={4} waiting={false} />}><PlanVsActualChart projects={data?.top_projects ?? []} currency={orgCurrency} /></React.Suspense>}</CardPad>
     </Card>
   );
   const purchasingCard = (
@@ -506,7 +503,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     );
     // 900px and wider: Project health is the work queue, one table across the page. A phone keeps the list.
     const healthState = !afterFirstData || projectsPending ? <ListState variant="loading" shape="rows" rows={5} section={t('home.projectHealth', 'Project health')} waiting={dashboardWaiting} readKey={dashboardReadKey} />
-      : projectsError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} minHeight={HEALTH_HEIGHT} retrying={dashboardHold.retrying} onRetry={figures.dashboardRetry} quiet /> : undefined;
+      : projectsError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} holdClass="min-h-[480px]" retrying={dashboardHold.retrying} onRetry={figures.dashboardRetry} quiet /> : undefined;
     const healthCard = wide
       ? <React.Suspense fallback={<div className="min-w-0 min-[900px]:col-span-12">{tableHold}</div>}><ProjectHealthTable className="min-w-0 min-[900px]:col-span-12" rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} /></React.Suspense>
       : (

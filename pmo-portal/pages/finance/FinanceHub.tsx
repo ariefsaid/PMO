@@ -59,8 +59,6 @@ const FinanceRevenueTrendFallback: React.FC<{ title: string; actions?: React.Rea
 );
 
 /** `noAccounting` (#2734) comes from the route wrapper, so this page stays free of the ownership reads; absent means today's behaviour. */
-/** The least height a finance section holds while it loads and when it fails: its two-line skeleton. */
-const SECTION_HEIGHT = 96;
 const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.ReactNode }> = ({ noAccounting = false, deferredAccounting }) => {
   const { t } = useTranslation();
   const may = usePermission();
@@ -197,8 +195,8 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
       <CardHead id="finance-hub-waiting">{t('financeHub:hub.waitingForYou', 'Waiting for your decision')}{waiting.count !== undefined && ` (${waiting.count})`}</CardHead>
       <CardPad>
         {waitingHold.failed ? (
-          <ListState variant="error" quiet section={t('financeHub:hub.waitingForYou', 'Waiting for your decision')} minHeight={SECTION_HEIGHT} retrying={waitingHold.retrying} onRetry={waiting.refetch} />
-        ) : waitingHold.pending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.waitingForYou', 'Waiting for your decision')} minHeight={SECTION_HEIGHT} />
+          <ListState variant="error" quiet section={t('financeHub:hub.waitingForYou', 'Waiting for your decision')} holdClass="min-h-24" retrying={waitingHold.retrying} onRetry={waiting.refetch} />
+        ) : waitingHold.pending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.waitingForYou', 'Waiting for your decision')} holdClass="min-h-24" />
           : waiting.entries.length === 0 ? (
             <p className="text-control text-muted-foreground">{t('financeHub:hub.waitingNone', 'Nothing is waiting for your decision.')}</p>
           ) : (
@@ -233,13 +231,13 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
         <div className="grid items-start gap-[var(--space-panel-gap)] min-[1600px]:grid-cols-2">
           <div>
             {receivablesError ? (
-              <ListState variant="error" quiet section={t('financeHub:hub.receivables', 'Receivables')} minHeight={SECTION_HEIGHT} retrying={receivablesHold.retrying} onRetry={finance.retry} />
-            ) : receivablesPending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.receivables', 'Receivables')} minHeight={SECTION_HEIGHT} /> : <AgeingStrip kind="receivables" heading={t('financeHub:hub.receivables', 'Receivables')} values={finance.position.receivablesAgeing} unknownCounts={receivablesUnknownAgeing.counts} noDueDateCounts={finance.position.receivablesNoDueDateCounts} unknownTotal={receivablesUnknownWithoutAge} />}
+              <ListState variant="error" quiet section={t('financeHub:hub.receivables', 'Receivables')} holdClass="min-h-24" retrying={receivablesHold.retrying} onRetry={finance.retry} />
+            ) : receivablesPending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.receivables', 'Receivables')} holdClass="min-h-24" /> : <AgeingStrip kind="receivables" heading={t('financeHub:hub.receivables', 'Receivables')} values={finance.position.receivablesAgeing} unknownCounts={receivablesUnknownAgeing.counts} noDueDateCounts={finance.position.receivablesNoDueDateCounts} unknownTotal={receivablesUnknownWithoutAge} />}
           </div>
           <div>
             {payablesRegionError ? (
-              <ListState variant="error" quiet section={t('financeHub:hub.payables', 'Payables')} minHeight={SECTION_HEIGHT} retrying={payablesHold.retrying} onRetry={finance.retry} />
-            ) : payablesRegionPending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.payables', 'Payables')} minHeight={SECTION_HEIGHT} /> : <AgeingStrip kind="payables" heading={t('financeHub:hub.payables', 'Payables')} values={finance.position.payablesAgeing} unknownCounts={payablesUnknownAgeing} />}
+              <ListState variant="error" quiet section={t('financeHub:hub.payables', 'Payables')} holdClass="min-h-24" retrying={payablesHold.retrying} onRetry={finance.retry} />
+            ) : payablesRegionPending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.payables', 'Payables')} holdClass="min-h-24" /> : <AgeingStrip kind="payables" heading={t('financeHub:hub.payables', 'Payables')} values={finance.position.payablesAgeing} unknownCounts={payablesUnknownAgeing} />}
           </div>
         </div>
       </CardPad>

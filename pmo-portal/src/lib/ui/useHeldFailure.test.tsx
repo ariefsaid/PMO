@@ -40,3 +40,39 @@ describe('a first-load failure keeps its message while Retry re-reads', () => {
     cleanup();
   });
 });
+
+import { renderHook } from '@testing-library/react';
+
+describe('the hold belongs to one running read', () => {
+  type Props = { failed: boolean; pending: boolean; identity?: string; fetching?: boolean };
+  const run = (initial: Props) => renderHook((p: Props) => useHeldFailure(p.failed, p.pending, { identity: p.identity, fetching: p.fetching }), { initialProps: initial });
+
+  it('a second failure after a retry shows the failure again, not "retrying"', () => {
+    const view = run({ failed: true, pending: false });
+    view.rerender({ failed: false, pending: true });
+    expect(view.result.current.retrying).toBe(true);
+    view.rerender({ failed: true, pending: false });
+    expect(view.result.current).toEqual({ failed: true, pending: false, retrying: false });
+    view.rerender({ failed: false, pending: true });
+    expect(view.result.current.retrying).toBe(true);
+  });
+
+  it('a disabled query (pending, not fetching) is plain pending and never "retrying"', () => {
+    const view = run({ failed: true, pending: false });
+    view.rerender({ failed: false, pending: true, fetching: false });
+    expect(view.result.current).toEqual({ failed: false, pending: true, retrying: false });
+  });
+
+  it('a key change drops the hold, so a different read starts as plain pending', () => {
+    const view = run({ failed: true, pending: false, identity: 'project-a' });
+    view.rerender({ failed: false, pending: true, identity: 'project-b' });
+    expect(view.result.current).toEqual({ failed: false, pending: true, retrying: false });
+  });
+
+  it('a read that never failed is untouched', () => {
+    const view = run({ failed: false, pending: true });
+    expect(view.result.current).toEqual({ failed: false, pending: true, retrying: false });
+    view.rerender({ failed: false, pending: false });
+    expect(view.result.current.failed).toBe(false);
+  });
+});
