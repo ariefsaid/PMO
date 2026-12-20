@@ -944,9 +944,13 @@ describe('WorkOrderDetail', () => {
 
 it('hides the cost region while keeping its records at a linked destination', async () => {
   priceVisibility.visible = false;
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'own-equipment', null)] });
+  h.money = q({ equipment_usage: null });
   await renderPage('cost');
-  expect(screen.queryByTestId('cost-group-purchase_order')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('cost-group-equipment_usage')).not.toBeInTheDocument();
   expect(screen.getAllByRole('status').filter((el) => el.textContent?.includes('Cost and plan are hidden'))).toHaveLength(1);
   await userEvent.click(screen.getByRole('link', { name: 'Open cost records' }));
-  expect(await screen.findByTestId('cost-group-purchase_order')).toBeVisible();
+  expect(await screen.findByTestId('cost-group-equipment_usage')).toBeVisible();
+  expect(screen.getByTestId('cost-line-own-equipment')).toBeVisible();
+  expect(screen.getByTestId('cost-restricted-equipment_usage')).toBeVisible();
 });
