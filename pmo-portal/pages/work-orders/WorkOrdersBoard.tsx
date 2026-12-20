@@ -302,8 +302,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         const variance = planVariance(r.cost.plan, r.cost.direct);
         return variance.state === 'over' ? variance.by : r.cost.plan ?? '';
       }, exportType: 'number' as const }] : []),
-    ...(!projectId && costState === 'shown' ? [{ key: 'budget', header: t('all.col.budget', 'Budget'), kind: 'money' as const, size: 150, defaultHidden: true, keepWhenBlank: true, cell: (r: DashboardRow) => r.cost?.plan != null ? formatTableMoney(r.cost.plan, r.cost.currency) : pendingMark, exportValue: (r: DashboardRow) => r.cost?.plan ?? '' }] : []),
-    ...(canBilling ? [{ key: 'value', header: t('all.tile.orderValue', 'Order value'), kind: 'money' as const, size: 176, defaultHidden: !projectId, keepWhenBlank: !projectId, cell: (r: DashboardRow) => r.billing?.complete ? formatTableMoney(r.billing.orderNet, r.billing.currency) : pendingMark, exportValue: (r: DashboardRow) => r.billing?.complete ? r.billing.orderNet : '' }] : []),
+    ...(!projectId && costState === 'shown' ? [{ key: 'budget', header: t('all.col.budget', 'Budget'), kind: 'money' as const, size: 150, defaultHidden: true, cell: (r: DashboardRow) => r.cost?.plan != null ? formatTableMoney(r.cost.plan, r.cost.currency) : pendingMark, exportValue: (r: DashboardRow) => r.cost?.plan ?? '' }] : []),
+    ...(canBilling ? [{ key: 'value', header: t('all.tile.orderValue', 'Order value'), kind: 'money' as const, size: 176, defaultHidden: !projectId, cell: (r: DashboardRow) => r.billing?.complete ? formatTableMoney(r.billing.orderNet, r.billing.currency) : pendingMark, exportValue: (r: DashboardRow) => r.billing?.complete ? r.billing.orderNet : '' }] : []),
     ...(canBilling ? [{ key: 'billed', header: t('all.col.billed', 'Billed'), kind: 'money' as const, size: 176, minSize: projectId ? undefined : 96, keepWhenBlank: true,
       cell: (r: DashboardRow) => (!r.billing ? pendingMark : !r.billing.complete ? t('all.cannotTotal', "Can't total")
         : <span data-testid={`wo-billed-${r.id}`} className="tabular-nums whitespace-nowrap">{formatTableMoney(r.billing.invoiced, r.billing.currency)}</span>),
@@ -342,6 +342,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   // so a new column is sortable and choosable the moment it is declared.
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
     ...column,
+    // A filter can leave every cell blank. Keep the list layout set by the chooser.
+    keepWhenBlank: !projectId || column.keepWhenBlank,
     label: column.label ?? (typeof column.header === 'string' ? column.header : column.key),
     sortKey: column.key,
     sortValue: column.sortValue ?? ((row: DashboardRow) => workOrderSortValue(row, column.key)),

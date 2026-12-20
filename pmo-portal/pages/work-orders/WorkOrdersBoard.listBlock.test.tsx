@@ -299,15 +299,18 @@ describe('the SPK list on the block', () => {
   });
 
   it('keeps chosen figures visible after reload even when every amount is unavailable', async () => {
-    h.rows = h.rows.map(row => ({ ...row, cost: null, billing: null }));
+    h.rows = h.rows.map(row => ({ ...row, cost: null, billing: null, late: 0, openSteps: 0, end_date: null }));
     const { unmount } = renderBoard();
+    expect(screen.getAllByRole('columnheader').map(header => header.textContent)).toEqual([
+      'Work order', 'Project', 'Status', 'Progress', 'Direct cost', 'Budget variance', 'Billed', 'Still missing',
+    ]);
     await userEvent.click(screen.getByRole('button', { name: /columns/i }));
-    for (const name of ['Budget', 'Order value']) {
+    for (const name of ['Budget', 'Order value', 'End']) {
       await userEvent.click(screen.getByRole('menuitemcheckbox', { name }));
     }
     unmount();
     renderBoard();
-    for (const name of ['Budget', 'Order value']) {
+    for (const name of ['Budget', 'Order value', 'End']) {
       expect(screen.getByRole('columnheader', { name })).toBeVisible();
     }
   });
