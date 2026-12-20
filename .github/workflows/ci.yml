@@ -471,6 +471,13 @@ jobs:
       - name: Entry preload list excludes recharts/markdown/compiler
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npx vitest run src/lib/build/entryPreload.test.ts
+      # #3617 (F1): the median script files per lazy page load stays under its limit. Runs on the build above;
+      # REQUIRE_BUILD makes a missing dist/ fail instead of skip.
+      - name: Script files per page load
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        env:
+          REQUIRE_BUILD: '1'
+        run: npx vitest run src/lib/build/pageFiles.test.ts
       - name: Lock wrapper process tests
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         working-directory: .
