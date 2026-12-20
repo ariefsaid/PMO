@@ -50,7 +50,7 @@ test('JOB-E07 the storekeeper reads the bar, picks a warehouse and two items, se
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(itemB.code);
     await page.getByRole('option', { name: new RegExp(itemB.code) }).click();
     await page.getByLabel(/^Quantity 2/).fill('2');
-    await page.getByLabel(/^Unit cost 2/).fill('15');
+    await page.getByLabel(/^Unit cost.* 2$/).fill('15');
     await expect(primary).toHaveText('Receive 2 items');
     await expect(primary).toBeEnabled();
     await expect(reason).toHaveCount(0);

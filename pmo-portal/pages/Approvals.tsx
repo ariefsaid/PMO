@@ -33,6 +33,7 @@ import {
   DECISION_QUEUE_PAGE_SIZE,
   buildDecisionQueueItems,
   formatWeekLabel,
+  isDecisionQueueKind,
   paginateDecisionQueueItems,
   type DecisionQueueItem,
 } from './approvals/decisionQueueItems';
@@ -572,7 +573,7 @@ const ApprovalsPageBody: React.FC = () => {
     if (activeScope === 'invoice') return invoices.isPending;
     if (activeScope === 'material') return materialPending;
     if (activeScope === 'work_order_acceptance') return bastPending;
-    return decisionPendingKinds.includes(activeScope);
+    return isDecisionQueueKind(activeScope) && decisionPendingKinds.includes(activeScope);
   }, [
     materialSearchWaiting,
     invoiceSearchWaiting,
