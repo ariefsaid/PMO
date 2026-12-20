@@ -1,3 +1,4 @@
+import { installJobTap, expectJobEvents } from '../support/jobAnalytics';
 // @e2e-isolation: serial — required clearance items affect every person in the organisation; removes its items and owned fixtures in finally.
 import { test, expect } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient } from '../support/jobFixtures';
@@ -18,14 +19,17 @@ test('AC-HRM-001 HR Officer records a person’s medical clearance and expiry on
       itemIds.push(need('checklist item', await admin.from('clearance_items').insert({ name, is_required: true, document_type_id: documentType }).select('id').single()).id);
     }
     await actor.signIn(page);
+    await installJobTap(page);
     await page.goto(`/equipment/people/${personId}`);
     await page.getByRole('button', { name: 'Add document', exact: true }).click();
+    await expectJobEvents(page, 'CF-HR-2', ['user_job_started']);
     const dialog = page.getByRole('dialog', { name: 'Add document' });
     await dialog.getByLabel('Document type').selectOption(typeId);
     await dialog.getByLabel('Medical status').selectOption('fit');
     await dialog.getByLabel('Expiry date').fill('2028-12-31');
     await dialog.getByRole('button', { name: 'Save document', exact: true }).click();
     await expect(dialog).toBeHidden();
+    await expectJobEvents(page, 'CF-HR-2', ['user_job_started', 'user_job_done']);
     await expect(page.getByText('Fit', { exact: true })).toBeVisible();
     const stored = need('saved medical record', await svc.from('expiry_documents').select('is_medical,medical_status,expires_on').eq('person_id', personId).single());
     expect(stored).toEqual({ is_medical: true, medical_status: 'fit', expires_on: '2028-12-31' });

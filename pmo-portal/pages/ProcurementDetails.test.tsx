@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { clearOwnershipCache, setTaskOwnership } from '@/src/lib/adapterSeam/ownershipCache';
+const ap2Test = vi.hoisted(() => ({ realMutations: false, transition: vi.fn(), createPayment: vi.fn() }));
 const itemEligibility = vi.hoisted(() => ({ data: true, isPending: false, isError: false, isFetching: false, refetch: vi.fn() }));
 const recordPush = vi.hoisted(() => ({ status: 'idle' as string, error: null }));
 const linkedDocumentModule = vi.hoisted(() => ({ loaded: false }));
@@ -106,7 +107,7 @@ vi.mock('@/src/hooks/useProcurementRecords', () => ({
     createPurchaseRequest: { mutateAsync: vi.fn(), isPending: false },
     createRfq: { mutateAsync: vi.fn(), isPending: false },
     createPurchaseOrder: { mutateAsync: mockCreatePurchaseOrder, isPending: false },
-    createPayment: { mutateAsync: vi.fn(), isPending: false },
+    createPayment: { mutateAsync: (...args: unknown[]) => ap2Test.createPayment(...args), isPending: false },
     pendingPush: recordPush,
   }),
 }));
@@ -142,9 +143,11 @@ vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
     },
   };
 });
-vi.mock('@/src/hooks/useProcurementDetail', () => ({
+vi.mock('@/src/hooks/useProcurementDetail', async (original) => {
+  const actual = await original<typeof import('@/src/hooks/useProcurementDetail')>();
+  return {
   useProcurementDetail: () => detailState,
-  useProcurementMutations: () => ({
+  useProcurementMutations: (id: string) => ap2Test.realMutations ? actual.useProcurementMutations(id) : ({
     transition: { mutateAsync: mockTransition, isPending: false, error: null },
     createQuotation: { mutateAsync: mockCreateQuotation, isPending: false, error: null },
     createReceipt: { mutateAsync: mockCreateReceipt, isPending: false, error: null },
@@ -154,7 +157,8 @@ vi.mock('@/src/hooks/useProcurementDetail', () => ({
     setEfaktur: { mutateAsync: vi.fn(), isPending: false },
     approveAmount: { mutateAsync: mockApproveAmount, isPending: false },
   }),
-}));
+};
+});
 
 // CRUD slice hooks (editing paths). Stubbed so the detail-page tests can assert
 // the affordances + delegation without a live repository.
@@ -203,6 +207,7 @@ let mockBuiltInRole: string | null = null;
 let mockRealRole: string | null = null; // null = same as the effective role
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ effectiveRole: mockEffectiveRole, realRole: mockRealRole ?? mockEffectiveRole }),
+  useOptionalRealRole: () => mockRealRole ?? mockEffectiveRole,
 }));
 
 // Toast: the IA-3 detail page emits a success toast on transition. Tabs are
@@ -246,6 +251,8 @@ vi.mock('@/src/hooks/useVendorWithholdingSlips', () => ({
 }));
 
 import ProcurementDetails from './ProcurementDetails';
+import { analyticsClient } from '@/src/lib/analytics/client';
+import { repositories } from '@/src/lib/repositories';
 
 beforeEach(() => {
   mockRealRole = null;
@@ -2536,5 +2543,98 @@ describe('E13 ENG-5 a requester sees where the request stands (partly)', () => {
     detailState.data = { ...baseProcurement, status: 'Requested', requested_by_id: 'u-other' };
     renderPage();
     expect(jobTap()).toEqual([]);
+  });
+});
+
+
+describe('AP-2 real payment page boundaries', () => {
+  beforeEach(() => {
+    resetJobTap();
+    ap2Test.realMutations = true;
+    ap2Test.transition.mockReset().mockResolvedValue(undefined);
+    vi.spyOn(repositories.procurement, 'transition').mockImplementation((...args) => ap2Test.transition(...args));
+    ap2Test.createPayment.mockReset().mockResolvedValue({ id: 'payment-1' });
+    detailState.isPending = false;
+    detailState.isError = false;
+    detailState.data = { ...baseProcurement, status: 'Vendor Invoiced', requested_by_id: 'u-other', approved_by_id: 'u-someone-else' };
+    mockEffectiveRole = 'Finance';
+    vi.spyOn(analyticsClient, 'capture').mockImplementation(() => {});
+  });
+  afterEach(() => { ap2Test.realMutations = false; vi.restoreAllMocks(); });
+  const events = () => vi.mocked(analyticsClient.capture).mock.calls.filter(([name, props]) => (name === 'user_job_started' || name === 'user_job_done') && (props as { job_id?: string }).job_id === 'AP-2');
+  const openConfirmation = async () => { await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: 'Record payment' })); return screen.findByRole('dialog'); };
+  const openCapture = async () => { await chooseRecordKind('Payment'); return screen.findByTestId('form-capture-payment'); };
+
+  it('starts again when the payment capture is cancelled then reopened', async () => {
+    renderPage();
+    await openCapture();
+    await userEvent.click(screen.getByTestId('payment-cancel-btn'));
+    await openCapture();
+    expect(events()).toEqual([['user_job_started', { job_id: 'AP-2' }], ['user_job_started', { job_id: 'AP-2' }]]);
+  });
+
+  it('starts again when the mark-paid dialog is cancelled then reopened', async () => {
+    renderPage();
+    const dialog = await openConfirmation();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await openConfirmation();
+    expect(events()).toEqual([['user_job_started', { job_id: 'AP-2' }], ['user_job_started', { job_id: 'AP-2' }]]);
+    expect(ap2Test.transition).not.toHaveBeenCalled();
+  });
+
+  it('starts a fresh attempt after a saved capture and cancelled confirmation', async () => {
+    renderPage();
+    await openCapture();
+    await userEvent.type(screen.getByTestId('payment-ref-input'), 'reference');
+    await userEvent.type(screen.getByTestId('payment-amount-input'), '100');
+    await userEvent.click(screen.getByTestId('payment-save-btn'));
+    await waitFor(() => expect(screen.queryByTestId('form-capture-payment')).not.toBeInTheDocument());
+    const dialog = await openConfirmation();
+    expect(events()).toHaveLength(1);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await openConfirmation();
+    expect(events()).toEqual([['user_job_started', { job_id: 'AP-2' }], ['user_job_started', { job_id: 'AP-2' }]]);
+  });
+
+  it('keeps the start and command identity when a capture save fails and is retried', async () => {
+    ap2Test.createPayment.mockRejectedValueOnce(new Error('refused'));
+    renderPage();
+    await openCapture();
+    await userEvent.type(screen.getByTestId('payment-ref-input'), 'reference');
+    await userEvent.type(screen.getByTestId('payment-amount-input'), '100');
+    await userEvent.click(screen.getByTestId('payment-save-btn'));
+    await screen.findByTestId('record-capture-error');
+    expect(events()).toEqual([['user_job_started', { job_id: 'AP-2' }]]);
+    await userEvent.click(screen.getByTestId('payment-save-btn'));
+    await waitFor(() => expect(ap2Test.createPayment).toHaveBeenCalledTimes(2));
+    expect(ap2Test.createPayment.mock.calls[0][0].intent).toEqual(ap2Test.createPayment.mock.calls[1][0].intent);
+    await waitFor(() => expect(screen.queryByTestId('form-capture-payment')).not.toBeInTheDocument());
+    const dialog = await openConfirmation();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as Paid' }));
+    await waitFor(() => expect(events()).toHaveLength(2));
+    expect(events()).toEqual([['user_job_started', { job_id: 'AP-2' }], ['user_job_done', { job_id: 'AP-2', duration_ms: expect.any(Number) }]]);
+  });
+
+  it.each([true, false])('preserves the capture start through confirmation and a successful or failed transition: %s', async (ok) => {
+    if (!ok) ap2Test.transition.mockRejectedValueOnce(new Error('refused'));
+    renderPage();
+    await openCapture();
+    await userEvent.type(screen.getByTestId('payment-ref-input'), 'reference');
+    await userEvent.type(screen.getByTestId('payment-amount-input'), '100');
+    await userEvent.click(screen.getByTestId('payment-save-btn'));
+    await waitFor(() => expect(ap2Test.createPayment).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByTestId('form-capture-payment')).not.toBeInTheDocument());
+    const dialog = await openConfirmation();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as Paid' }));
+    await waitFor(() => expect(ap2Test.transition).toHaveBeenCalledTimes(1));
+    expect(ap2Test.transition).toHaveBeenCalledWith('proc-001', 'Paid', undefined);
+    if (ok) await waitFor(() => expect(events()).toHaveLength(2));
+    else await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Mark as Paid' })).toBeEnabled());
+    expect(events()).toEqual(ok ? [['user_job_started', { job_id: 'AP-2' }], ['user_job_done', { job_id: 'AP-2', duration_ms: expect.any(Number) }]] : [['user_job_started', { job_id: 'AP-2' }]]);
+    if (!ok) {
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as Paid' }));
+      await waitFor(() => expect(ap2Test.transition).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(events()).toEqual([['user_job_started', { job_id: 'AP-2' }], ['user_job_done', { job_id: 'AP-2', duration_ms: expect.any(Number) }]]));
+    }
   });
 });

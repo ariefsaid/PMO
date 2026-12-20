@@ -92,9 +92,13 @@ describe('E13-REQ-08/09 registry rows', () => {
     expect(capture).not.toHaveBeenCalled();
   });
 
-  it('a pending row sends nothing, and ENG-1, STO-1 and every wired manager row are wired', () => {
-    const pendingId = (Object.keys(JOBS) as JobId[]).find((id) => JOBS[id].status === 'pending')!;
-    trackJobStarted(pendingId);
+  it('keeps partly implemented jobs silent and tracks the wired jobs', () => {
+    const partial = (Object.keys(JOBS) as JobId[]).filter((id) => JOBS[id].status === 'partly');
+    expect(partial.length).toBeGreaterThan(0);
+    for (const id of partial) {
+      trackJobStarted(id);
+      trackJobDone(id);
+    }
     expect(capture).not.toHaveBeenCalled();
     const wired = (Object.keys(JOBS) as JobId[]).filter((id) => JOBS[id].status === 'wired');
     const managerWired = (Object.keys(MANAGER_JOBS) as JobId[]).filter((id) => JOBS[id].status === 'wired');

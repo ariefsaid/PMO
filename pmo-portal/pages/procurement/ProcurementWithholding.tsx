@@ -1,4 +1,5 @@
 import React from 'react';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -11,7 +12,8 @@ type Invoice = ProcurementDetail['invoices'][number];
 
 export function VendorWithholdingSlipRecordForm({ invoice, vendorId, vendorName, onClose }: { invoice: Invoice; vendorId: string; vendorName?: string; onClose: () => void }) {
   const mutation = useVendorWithholdingSlipMutations();
-  return <VendorWithholdingSlipModal invoice={invoice} vendorId={vendorId} vendorName={vendorName} open loading={mutation.record.isPending} onClose={onClose} onSave={(input) => mutation.record.mutateAsync(input)} />;
+  React.useEffect(() => { safeTrack(() => trackJobStarted('AP-3')); }, []);
+  return <VendorWithholdingSlipModal invoice={invoice} vendorId={vendorId} vendorName={vendorName} open loading={mutation.record.isPending} onClose={onClose} onSave={async (input) => { await mutation.record.mutateAsync(input); safeTrack(() => trackJobDone('AP-3')); }} />;
 }
 
 export function VendorWithholdingSlipHistory({ invoiceId, onClose, onView }: { invoiceId: string; onClose: () => void; onView: (id: string) => void }) {

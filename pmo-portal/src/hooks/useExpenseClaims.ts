@@ -150,6 +150,8 @@ export function useExpenseClaimMutations() {
       repositories.expenseClaim.transition(id, to, { notes: notes ?? null, paymentReference: paymentReference ?? null }),
     onSuccess: (_data, { to }) => {
       invalidate();
+      if (to === 'Approved' || to === 'Rejected') safeTrack(() => trackJobDone('DIR-2'));
+      if (to === 'Paid') safeTrack(() => trackJobDone('AP-4', 'CF-FIN-5'));
       if (to === 'Submitted') safeTrack(() => trackJobDone('ENG-8'));
     },
   });

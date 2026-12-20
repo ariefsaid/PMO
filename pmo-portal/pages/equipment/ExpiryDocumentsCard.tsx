@@ -91,7 +91,7 @@ export const ExpiryDocumentForm: React.FC<{ kind: SubjectKind; subjectId: string
       try {
         if (doc) await update.mutateAsync({ id: doc.id, fields, file: medical ? null : file, previousPath: doc.attachment_path });
         else await create.mutateAsync({ type_id: v.type_id, ...fields, file: medical ? null : file });
-        safeTrack(() => trackJobDone('CF-EQ-5'));
+        safeTrack(() => { trackJobDone('CF-EQ-5'); if (kind === 'person') trackJobDone('CF-HR-2'); });
         toast(renew ? t('equipment:expiryEdit.renewed', 'Document renewed') : t('equipment:expiryEdit.saved', 'Document saved'), undefined, 'success');
         onClose();
       } catch (err) { const c = classifyMutationError(err); setSubmitError({ headline: c.headline, detail: c.detail }); }
@@ -179,7 +179,7 @@ export const ExpiryDocumentsCard: React.FC<{ kind: SubjectKind; subjectId: strin
     { key: 'actions', header: <span className="sr-only">{t('equipment:expiryEdit.actions', 'Actions')}</span>,
       cell: (d) => (canEdit(d) || canArchive(d)) ? (
         <span className="flex gap-1">
-          {canEdit(d) && <Button variant="ghost" size="sm" aria-label={t('equipment:expiryEdit.editLabel', 'Edit {{name}}', { name: label(d) })} onClick={() => { safeTrack(() => trackJobStarted('CF-EQ-5')); setEditing(d); }}>{t('equipment:expiryEdit.edit', 'Edit')}</Button>}
+          {canEdit(d) && <Button variant="ghost" size="sm" aria-label={t('equipment:expiryEdit.editLabel', 'Edit {{name}}', { name: label(d) })} onClick={() => { safeTrack(() => { trackJobStarted('CF-EQ-5'); if (kind === 'person') trackJobStarted('CF-HR-2'); }); setEditing(d); }}>{t('equipment:expiryEdit.edit', 'Edit')}</Button>}
           {canArchive(d) && <Button variant="ghost" size="sm" aria-label={t('equipment:expiryEdit.archiveLabel', 'Archive {{name}}', { name: label(d) })} onClick={() => setArchiving(d)}>{t('equipment:expiryEdit.archive', 'Archive')}</Button>}
         </span>) : null },
   ];
@@ -187,7 +187,7 @@ export const ExpiryDocumentsCard: React.FC<{ kind: SubjectKind; subjectId: strin
   return (
     <RecordSection title={t('equipment:expiryEdit.title', 'Documents')} subline={t('equipment:recordFrame.documents', 'Documents and expiry dates for this record.')} flush={!q.isPending && !q.isError && rows.length > 0}
       actions={<CanWrite entity="expiryDocument" action="create" ctx={ctx}>
-        <Button variant="outline" size="sm" onClick={() => { safeTrack(() => trackJobStarted('CF-EQ-5')); setEditing('new'); }}>{t('equipment:expiryEdit.add', 'Add document')}</Button>
+        <Button variant="outline" size="sm" onClick={() => { safeTrack(() => { trackJobStarted('CF-EQ-5'); if (kind === 'person') trackJobStarted('CF-HR-2'); }); setEditing('new'); }}>{t('equipment:expiryEdit.add', 'Add document')}</Button>
       </CanWrite>}>
         {q.isPending && <ListState variant="loading" rows={2} />}
         {!q.isPending && q.isError && <ListState variant="error" title={t('equipment:expiryEdit.error', "Couldn't load documents")}

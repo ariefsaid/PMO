@@ -1,3 +1,4 @@
+import { installJobTap, expectJobEvents } from '../support/jobAnalytics';
 // @e2e-isolation: serial — turns the org-wide payment-channel switch on and off (Admin) and adds/removes its own channel; each purchase is this run's own.
 /**
  * JOB-PU6 — payment channel and paid status: on a request that already holds its order, receipt and bill, the Finance Officer sets
@@ -83,6 +84,7 @@ function stage(page: import('@playwright/test').Page, name: 'Order' | 'Receive' 
 
 test('JOB-PU6 the officer sets the channel, records the payment, and the stages read sourced, received and paid', async ({ page }) => {
   await officer.signIn(page);
+  await installJobTap(page);
   await page.goto(recorded.url);
   await expect(page.getByTestId('procurement-loading')).not.toBeVisible({ timeout: 15_000 });
 
@@ -110,8 +112,10 @@ test('JOB-PU6 the officer sets the channel, records the payment, and the stages 
   await form.getByTestId('payment-save-btn').click();
   // The payment is only scheduled until the officer marks it paid: the page's Record payment action, confirmed.
   await page.getByRole('button', { name: 'Record payment', exact: true }).click();
+  await expectJobEvents(page, 'AP-2', ['user_job_started']);
   await page.getByRole('dialog').getByRole('button', { name: 'Mark as Paid', exact: true }).click();
   await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Paid', { timeout: 20_000 });
+  await expectJobEvents(page, 'AP-2', ['user_job_started', 'user_job_done']);
   // The pay stage counts the bill and the payment together, so the recorded payment takes it from one record to two.
   await expect(stage(page, 'Pay')).toContainText('1 invoice', { timeout: 20_000 });
   await expect(stage(page, 'Pay')).toContainText('1 payment');

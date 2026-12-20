@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted, cancelJobStarted } from '@/src/lib/analytics';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -33,6 +34,10 @@ const cents = (n: number): number => Math.round(n * 100);
  * over-allocation regardless; a refusal keeps every entry and shows its headline in the dialog.
  */
 export const ApplyReceiptForm: React.FC<ApplyReceiptFormProps> = ({ receipt, unapplied, invoices, onApply, onClose }) => {
+  React.useEffect(() => {
+    safeTrack(() => trackJobStarted('AR-4'));
+    return () => safeTrack(() => cancelJobStarted('AR-4'));
+  }, []);
   const { t } = useTranslation();
   // One identity per form session (this component is mounted only while the form is open): a retry replays, never doubles.
   const intent = useCommandIntent();

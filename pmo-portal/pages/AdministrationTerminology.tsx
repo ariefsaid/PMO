@@ -1,3 +1,5 @@
+import { safeTrack } from '@/src/lib/analytics';
+import { createJobAttempt } from '@/src/lib/analytics/jobs';
 import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { usePermission } from '@/src/auth/usePermission';
@@ -67,7 +69,16 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
     // Only saved wording changes should update the baseline.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.en?.singular, current?.en?.plural, current?.id?.singular, current?.id?.plural, administrationSave]);
-  const edit = (locale: TermLocale, field: keyof Draft, value: string) => setDrafts((d) => ({ ...d, [locale]: { ...d[locale], [field]: value } }));
+  const started = useRef(false);
+  const [attempt] = useState(() => createJobAttempt('CF-HR-5'));
+  useEffect(() => () => attempt.cancel(), [attempt]);
+  const edit = (locale: TermLocale, field: keyof Draft, value: string) => {
+    if (!started.current) {
+      started.current = true;
+      safeTrack(() => attempt.start());
+    }
+    setDrafts((d) => ({ ...d, [locale]: { ...d[locale], [field]: value } }));
+  };
 
   const refresh = () => qc.invalidateQueries({ queryKey: ORG_TERMINOLOGY_KEY });
   const save = useMutation({
@@ -82,10 +93,16 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
       }
     },
     onSuccess: () => {
+      if (started.current) safeTrack(() => attempt.done());
+      started.current = false;
       if (!administrationSave) toast(t('administration:terminology.saved', 'Terminology saved'), undefined, 'success');
     },
     onError: (e) => {
-      if (!administrationSave) setDrafts({ en: draftOf(current?.en), id: draftOf(current?.id) });
+      if (!administrationSave) {
+        started.current = false;
+        attempt.cancel();
+        setDrafts({ en: draftOf(current?.en), id: draftOf(current?.id) });
+      }
       toast(classifyMutationError(e).headline, undefined, 'error');
     },
     onSettled: refresh,
@@ -106,7 +123,7 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
   const dirty = TERM_LOCALES.some((l) => isDirty(drafts[l], current?.[l]));
   const invalid = TERM_LOCALES.some((l) => drafts[l].singular.trim() !== '' && validateOverride({ key: termKey, locale: l, singular: drafts[l].singular, plural: drafts[l].plural || drafts[l].singular }) !== null);
   const hasOverride = TERM_LOCALES.some((l) => Boolean(current?.[l]));
-  const pageSave = useSettingsSaveEntry(canEdit ? { dirty, invalid, busy, save: () => save.mutateAsync(), reset: () => setDrafts({ en: draftOf(current?.en), id: draftOf(current?.id) }) } : null);
+  const pageSave = useSettingsSaveEntry(canEdit ? { dirty, invalid, busy, save: () => save.mutateAsync(), reset: () => { started.current = false; attempt.cancel(); setDrafts({ en: draftOf(current?.en), id: draftOf(current?.id) }); } } : null);
   const shippedEn = shippedTerm('en', termKey);
   const shippedId = shippedTerm('id', termKey);
   const title = i18n.resolvedLanguage?.startsWith('id') ? shippedId.singular : shippedEn.singular;

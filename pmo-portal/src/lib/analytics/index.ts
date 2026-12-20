@@ -16,7 +16,7 @@ export type { AnalyticsConfig, DemoAudience, DemoContext } from './config';
 export { routeAnalyticsForPath, SAFE_TAB_ID } from './route';
 export type { RouteAnalytics } from './route';
 export { safeTrack } from './safeTrack';
-export { trackJobStarted, trackJobDone } from './jobs';
+export { trackJobStarted, trackJobStartedOnce, cancelJobStarted, trackJobDone } from './jobs';
 export type { JobId } from './jobs';
 export * from './business';
 export * from './surveys';

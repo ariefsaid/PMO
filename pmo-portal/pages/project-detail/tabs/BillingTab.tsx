@@ -54,7 +54,7 @@ import { repositories } from '@/src/lib/repositories';
 import type { PricingChoice } from '../RatePicker';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
-import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 /**
  * The project's Billing tab (#766). Three things on one page, kept visibly apart (DD-PBL-2):
  *   • the PM's ASSESSMENT of progress ("Record progress") — operational, never an invoice;
@@ -115,6 +115,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
 
   // `undefined` = closed · `null` = add a line · a row = edit it.
   const [boqFormFor, setBoqFormFor] = useState<BoqItemRow | null | undefined>(undefined);
+  useEffect(() => { if (boqFormFor !== undefined) safeTrack(() => trackJobStarted('CF-FIN-2')); }, [boqFormFor]);
   const [boqDetailFor, setBoqDetailFor] = useState<BoqItemRow | null>(null);
   const [claimDetailFor, setClaimDetailFor] = useState<ProgressClaimWithInvoice | null>(null);
   const [deleteFor, setDeleteFor] = useState<BoqItemRow | null>(null);
@@ -155,6 +156,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
   const [evidenceFor, setEvidenceFor] = useState<string | null>(null);
   // The idempotency key is minted when the confirm opens, so a retry of the same confirm reuses it (ADR-0058).
   const [raiseFor, setRaiseFor] = useState<{ claim: ProgressClaimWithInvoice; idempotencyKey: string } | null>(null);
+  useEffect(() => { if (raiseFor) safeTrack(() => trackJobStarted('AR-1', 'CF-FIN-3')); }, [raiseFor]);
   const [withdrawFor, setWithdrawFor] = useState<ProgressClaimWithInvoice | null>(null);
 
   // Contract tools initially show only buttons. Their supporting lists belong to the opened drawer.
@@ -252,6 +254,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
   const saveBoq = async (input: BoqItemInput, pricing?: PricingChoice) => {
     if (pricing) {
       await mutations.savePricedBoq.mutateAsync({ id: boqFormFor?.id ?? null, input, itemId: pricing.itemId, variantId: pricing.variantId, asOf: pricing.asOf });
+      safeTrack(() => trackJobDone('CF-FIN-2'));
     } else if (boqFormFor) await mutations.updateBoq.mutateAsync({ id: boqFormFor.id, input: boqFormFor.catalogue_item_id ? { ...input, clearCatalogue: true } : input });
     else await mutations.createBoq.mutateAsync(input);
     toast(t('projectDetail.billing.boq.toast.saved', 'Bill of quantities line saved'), input.itemCode, 'success');
@@ -285,6 +288,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
         await mutations.raiseInvoice.mutateAsync({ claimId: claim.id, customerId: clientId, intent: { id: claim.id, idempotencyKey } });
         toast(t('projectDetail.billing.claims.toast.raised', 'Invoice raised in the ERP'), undefined, 'success');
       }
+      safeTrack(() => trackJobDone('AR-1', 'CF-FIN-3'));
     } catch (err) {
       const errCode = (err as { code?: string } | null)?.code;
       // #3151: name the stages the invoice waits for, in the screen's language; the server's English sentence is never shown.

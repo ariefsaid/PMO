@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
 
@@ -52,6 +52,7 @@ vi.mock('./useRouteFirstData', () => ({ useRouteFirstData: () => {} }));
 import { AuthContext } from '@/src/auth/AuthContext';
 import type { AuthContextValue } from '@/src/auth/AuthContext';
 
+import { createJobAttempt, trackJobStarted, trackJobDone } from './jobs';
 import { AnalyticsProvider } from './AnalyticsProvider';
 
 beforeEach(() => {
@@ -291,6 +292,9 @@ describe('AnalyticsProvider', () => {
     analytics.reset.mockClear();
     analytics.register.mockClear();
 
+    const attempt = createJobAttempt('CF-HR-5');
+    attempt.start();
+    trackJobStarted('AR-4');
     // Transition to signed-out
     rerender(
       <AuthContext.Provider value={makeAuthCtx()}>
@@ -306,6 +310,9 @@ describe('AnalyticsProvider', () => {
       expect(analytics.reset).toHaveBeenCalledTimes(1);
     });
 
+    attempt.done();
+    trackJobDone('AR-4');
+    expect(analytics.capture).not.toHaveBeenCalledWith('user_job_done', expect.anything());
     // After reset, base context must be re-registered
     expect(analytics.register).toHaveBeenCalledWith({
       environment: 'test',
@@ -478,4 +485,36 @@ describe('AnalyticsProvider', () => {
     expect(analytics.captureException).not.toHaveBeenCalled();
     mockConfig.enabled = originalEnabled;
   });
+});
+
+it('closes an executive queue attempt after navigation to an unrelated page', async () => {
+  const { createMemoryRouter, RouterProvider } = await import('react-router');
+  const { beginExecutiveDecision } = await import('./jobs/executiveDecision');
+  const { __resetJobsForTests, trackJobDone } = await import('./jobs');
+  __resetJobsForTests();
+  const identity = { userId: 'exec', orgId: 'org', role: 'Executive' };
+  const auth = makeAuthCtx({ currentUser: { id: identity.userId, org_id: identity.orgId } as AuthContextValue['currentUser'], role: 'Executive' });
+  const router = createMemoryRouter([{ path: '*', element: <AnalyticsProvider><div /></AnalyticsProvider> }], { initialEntries: ['/approvals'] });
+  render(<AuthContext.Provider value={auth}><RouterProvider router={router} /></AuthContext.Provider>);
+  beginExecutiveDecision(identity);
+  await act(async () => { await router.navigate('/projects'); });
+  trackJobDone('DIR-2');
+  expect(analytics.capture).not.toHaveBeenCalledWith('user_job_done', expect.objectContaining({ job_id: 'DIR-2' }));
+});
+
+it('keeps an executive attempt for the selected expense record and closes it on a saved decision', async () => {
+  const { createMemoryRouter, RouterProvider } = await import('react-router');
+  const { beginExecutiveDecision, allowExecutiveDecisionDestination, syncExecutiveDecision } = await import('./jobs/executiveDecision');
+  const { __resetJobsForTests, trackJobDone } = await import('./jobs');
+  syncExecutiveDecision('/elsewhere', null);
+  __resetJobsForTests();
+  const identity = { userId: 'exec', orgId: 'org', role: 'Executive' };
+  const auth = makeAuthCtx({ currentUser: { id: identity.userId, org_id: identity.orgId } as AuthContextValue['currentUser'], role: 'Executive' });
+  const router = createMemoryRouter([{ path: '*', element: <AnalyticsProvider><div /></AnalyticsProvider> }], { initialEntries: ['/approvals'] });
+  render(<AuthContext.Provider value={auth}><RouterProvider router={router} /></AuthContext.Provider>);
+  beginExecutiveDecision(identity);
+  allowExecutiveDecisionDestination('/expenses/one');
+  await act(async () => { await router.navigate('/expenses/one'); });
+  trackJobDone('DIR-2');
+  expect(analytics.capture).toHaveBeenCalledWith('user_job_done', expect.objectContaining({ job_id: 'DIR-2' }));
 });

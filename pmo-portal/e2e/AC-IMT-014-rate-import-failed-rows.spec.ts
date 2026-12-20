@@ -6,6 +6,7 @@
  */
 import { test, expect } from '@playwright/test';
 import ExcelJS from 'exceljs';
+import { installJobTap, expectJobEvents } from './support/jobAnalytics';
 import { signIn } from './helpers';
 import { ORG_ID, serviceClient } from './support/jobJourney';
 import { SEED_PROJECT_ID } from './support/stockFixture';
@@ -45,6 +46,7 @@ const fileOf = async (rows: string[][]) => {
 test('AC-IMT-014 a rate file with one bad row imports the good row, returns the bad one with its reason, and imports once fixed', async ({ page }) => {
   // The seeded delivery project: seed rows share one created_at, so "the oldest project" could be a pipeline deal with no billing.
   await signIn(page, 'admin@acme.test');
+  await installJobTap(page);
   await page.goto(`/projects/${SEED_PROJECT_ID}/billing`);
   await page.getByRole('button', { name: /^rate catalogue$/i }).click();
   const drawer = page.getByRole('dialog', { name: /rate catalogue/i });
@@ -76,6 +78,7 @@ test('AC-IMT-014 a rate file with one bad row imports the good row, returns the 
   await wizard.getByRole('button', { name: /import 1 /i }).click();
   await expect(wizard.getByTestId('import-result-summary')).toContainText('1 created', { timeout: 30_000 });
 
+  await expectJobEvents(page, 'CF-FIN-1', ['user_job_started']);
   const failedDownload = page.waitForEvent('download');
   await wizard.getByRole('button', { name: /download rows not imported/i }).click();
   const failed = await sheetOf(await (await failedDownload).path());
@@ -102,6 +105,7 @@ test('AC-IMT-014 a rate file with one bad row imports the good row, returns the 
   await expect(againSummary).toContainText('1 valid', { timeout: 20_000 });
   await again.getByRole('button', { name: /import 1 /i }).click();
   await expect(again.getByTestId('import-result-summary')).toContainText('1 created', { timeout: 30_000 });
+  await expectJobEvents(page, 'CF-FIN-1', ['user_job_started', 'user_job_started', 'user_job_done']);
   await again.getByRole('button', { name: /^done$/i }).click();
 
   const saved = await db.from('rate_catalogue_items').select('item_code').like('item_code', `${run}%`);
