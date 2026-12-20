@@ -2,18 +2,38 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DecisionQueueRow } from './ApprovalQueue';
-import type { DecisionQueueItem } from './decisionQueueItems';
+import { mapEntryToDecisionQueueItem, type BuildDecisionQueueOptions } from './decisionQueueItems';
+import { WAITING_KINDS, WAITING_KIND_META } from '@/src/lib/approvals/waitingKinds';
 import type { ProcurementBulkController } from './useProcurementBulkApprove';
 import type { BulkController } from '../timesheets/TimesheetBulkApprove';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, fallback: string, opts?: Record<string, unknown>) => fallback.replace(/{{(\w+)}}/g, (_, key) => String(opts?.[key] ?? '')) }) }));
 
-const item = (kind: DecisionQueueItem['kind']) => ({
-  key: `${kind}:one`, kind, kindLabel: kind, title: 'Waiting item', requester: null,
-  code: null, projectName: null, amount: null, currency: null, amountLabel: null,
-  createdAt: '', createdAtMs: null, ageDays: null, urgency: 'later', href: null,
-  searchValues: [], payload: { kind, row: { id: 'one', title: 'Waiting item', week_start_date: '2026-12-14', owner: { full_name: 'Lee' } } },
-}) as DecisionQueueItem;
+const scopeLabels = Object.fromEntries([
+  ['all', 'All pending'],
+  ...WAITING_KINDS.map((kind) => [kind, WAITING_KIND_META[kind].scopeLabel]),
+]) as BuildDecisionQueueOptions['scopeLabels'];
+
+const createdAt = '2026-12-14';
+const rows = {
+  procurement: { id: 'one', title: 'Waiting item', status: 'Requested' },
+  timesheets: { id: 'one', week_start_date: createdAt, owner: { full_name: 'Lee' }, entries: [] },
+  expense: { claim: { id: 'one', title: 'Waiting item' }, route: null },
+  invoice: { id: 'one', customer_name: 'Lee', amount: 100, currency: 'USD' },
+  material: { requestId: 'one', stepPosition: 1, submittedAt: createdAt },
+  leave: { id: 'one', person_name: 'Lee', start_date: createdAt, end_date: createdAt, days: 1 },
+  imprest: { id: 'one', number: 'REP-1', requested_at: createdAt, amount: 100 },
+  work_order_acceptance: { id: 'one', work_order_id: 'wo1', acceptance_date: createdAt },
+};
+
+function item(kind: keyof typeof rows) {
+  const mapped = mapEntryToDecisionQueueItem(
+    { key: `${kind}:one`, kind, createdAt, row: rows[kind] },
+    { scopeLabels, now: new Date(createdAt), t: (_, fallback) => fallback },
+  );
+  if (!mapped) throw new Error(`Expected a decision for ${kind}`);
+  return { ...mapped, title: 'Waiting item' };
+}
 
 describe('decision queue selection', () => {
   it.each(['expense', 'invoice', 'material', 'leave', 'imprest', 'work_order_acceptance'] as const)(
