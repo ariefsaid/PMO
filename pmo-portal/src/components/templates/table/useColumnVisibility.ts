@@ -23,8 +23,8 @@ export interface ListColumnsConfig {
   pending?: boolean;
 }
 
-function storageKey(listId: string, userId: string | undefined): string {
-  return `pmo.table.${listId}.columns.v1:${userId ?? 'anon'}`;
+function storageKey(listId: string, userId: string | undefined, version = 1): string {
+  return `pmo.table.${listId}.columns.v${version}:${userId ?? 'anon'}`;
 }
 
 export function isColumnHideable<Row>(column: Column<Row>, index: number): boolean {
@@ -55,11 +55,15 @@ export function readHiddenColumns<Row>(
   listId: string | undefined,
   userId: string | undefined,
   columns: Column<Row>[],
+  addedKeys?: readonly string[],
 ): Set<string> {
   const defaults = defaultHiddenKeys(columns);
   if (!listId || typeof window === 'undefined') return defaults;
   try {
-    const raw = window.localStorage.getItem(storageKey(listId, userId));
+    // A v1 array only records hidden keys. An absent, newly introduced key
+    // was never offered to this user. Only an explicit v2 choice can reveal it.
+    const current = addedKeys && window.localStorage.getItem(storageKey(listId, userId, 2));
+    const raw = current ?? window.localStorage.getItem(storageKey(listId, userId));
     if (!raw) return defaults;
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return defaults;
@@ -69,6 +73,9 @@ export function readHiddenColumns<Row>(
         .filter((k): k is string => k !== null),
     );
     const next = new Set<string>();
+    if (addedKeys && current == null) {
+      for (const key of addedKeys) if (defaults.has(key)) next.add(key);
+    }
     for (const item of parsed) {
       if (typeof item === 'string' && hideableKeys.has(item)) {
         next.add(item);
@@ -84,10 +91,11 @@ export function writeHiddenColumns(
   listId: string | undefined,
   userId: string | undefined,
   hidden: ReadonlySet<string>,
+  version = 1,
 ): void {
   if (!listId || typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(storageKey(listId, userId), JSON.stringify([...hidden]));
+    window.localStorage.setItem(storageKey(listId, userId, version), JSON.stringify([...hidden]));
   } catch {
     // Storage is an enhancement; column toggles still work in-session when denied.
   }
@@ -101,48 +109,52 @@ export function useColumnVisibility<Row>(
   listId: string | undefined,
   columns: Column<Row>[],
   userIdOverride?: string,
+  /** Newly added default-hidden columns absent from legacy preferences. */
+  addedKeys?: readonly string[],
 ) {
+  const version = addedKeys ? 2 : 1;
   const authUserId = useContext(AuthContext)?.currentUser?.id;
   const userId = userIdOverride ?? authUserId;
   const displayColumns = useMemo(() => columns.filter((col) => !col.exportOnly), [columns]);
   const [hiddenColumns, setHiddenState] = useState<Set<string>>(() =>
-    readHiddenColumns(listId, userId, displayColumns),
+    readHiddenColumns(listId, userId, displayColumns, addedKeys),
   );
 
-  const identity = `${listId ?? ''}:${userId ?? 'anon'}`;
+  const identity = `${version}:${listId ?? ''}:${userId ?? 'anon'}`;
   const prevIdentity = useRef(identity);
   useEffect(() => {
     if (prevIdentity.current === identity) return;
     prevIdentity.current = identity;
-    setHiddenState(readHiddenColumns(listId, userId, displayColumns));
-  }, [identity, listId, userId, displayColumns]);
+    setHiddenState(readHiddenColumns(listId, userId, displayColumns, addedKeys));
+  }, [identity, listId, userId, displayColumns, addedKeys]);
 
   const setHiddenColumns = useCallback((next: Set<string>) => {
     setHiddenState(next);
-    writeHiddenColumns(listId, userId, next);
-  }, [listId, userId]);
+    writeHiddenColumns(listId, userId, next, version);
+  }, [listId, userId, version]);
 
   const toggleColumn = useCallback((key: string) => {
     setHiddenState((current) => {
       const next = new Set(current);
       if (next.has(key)) next.delete(key);
       else next.add(key);
-      writeHiddenColumns(listId, userId, next);
+      writeHiddenColumns(listId, userId, next, version);
       return next;
     });
-  }, [listId, userId]);
+  }, [listId, userId, version]);
 
   const resetColumns = useCallback(() => {
     const defaults = defaultHiddenKeys(displayColumns);
     setHiddenState(defaults);
     if (listId && typeof window !== 'undefined') {
       try {
-        window.localStorage.removeItem(storageKey(listId, userId));
+        if (version === 2) writeHiddenColumns(listId, userId, defaults, version);
+        else window.localStorage.removeItem(storageKey(listId, userId));
       } catch {
         // ignore
       }
     }
-  }, [displayColumns, listId, userId]);
+  }, [displayColumns, listId, userId, version]);
 
   const chooserItems = useMemo<ColumnChooserItem[]>(
     () =>

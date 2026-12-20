@@ -265,6 +265,27 @@ describe('the SPK list on the block', () => {
     expect(screen.getByRole('row', { name: /Late tie/ }).querySelector('.text-destructive-text')).toBeNull();
   });
 
+  it('keeps existing choices and hides the new Budget column until selected', async () => {
+    localStorage.setItem('pmo.table.work-orders.columns.v1:viewer-1', JSON.stringify(['progress']));
+    const { unmount } = renderBoard();
+    expect(screen.queryByRole('columnheader', { name: 'Progress' })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'Order value' })).toBeVisible();
+    expect(screen.queryByRole('columnheader', { name: 'Budget' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /columns/i }));
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Budget' }));
+    unmount();
+    const restored = renderBoard();
+    expect(screen.getByRole('columnheader', { name: 'Budget' })).toBeVisible();
+    expect(screen.queryByRole('columnheader', { name: 'Progress' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /columns/i }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Reset columns' }));
+    restored.unmount();
+    renderBoard();
+    expect(screen.getByRole('columnheader', { name: 'Progress' })).toBeVisible();
+    expect(screen.queryByRole('columnheader', { name: 'Budget' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Order value' })).toBeNull();
+  });
+
   it('shows the eight default columns, leads with the name, and remembers added figures', async () => {
     const { unmount } = renderBoard();
     expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([

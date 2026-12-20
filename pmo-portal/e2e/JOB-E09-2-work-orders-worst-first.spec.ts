@@ -76,7 +76,7 @@ test('JOB-E09-3 a project manager chooses the work order figures', async ({ page
   await signIn(page, 'pm@acme.test', { goto: '/work-orders' });
   await page.evaluate(() => {
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith('pmo.table.work-orders.columns.v1:')) localStorage.removeItem(key);
+      if (key.startsWith('pmo.table.work-orders.columns.v1:') || key.startsWith('pmo.table.work-orders.columns.v2:')) localStorage.removeItem(key);
     }
   });
   await page.reload();
