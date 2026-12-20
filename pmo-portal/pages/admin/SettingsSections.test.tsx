@@ -117,7 +117,7 @@ describe('one administration settings section', () => {
     </MemoryRouter>);
     const draft = await screen.findByRole('textbox', { name: 'Purchase draft' });
     fireEvent.change(draft, { target: { value: 'edited' } });
-    fireEvent.click(screen.getByRole('link', { name: 'accounting', exact: true }));
+    fireEvent.click(screen.getByRole('link', { name: 'accounting' }));
     fireEvent.click(screen.getByRole('link', { name: 'Purchase orders' }));
     expect(await screen.findByRole('textbox', { name: 'Purchase draft' })).toHaveValue('edited');
   });
