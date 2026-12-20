@@ -65,6 +65,7 @@ const ADMINISTRATION_ENTRIES = [
   { id: 'setup-workflows', label: SETUP_WORKFLOWS_SECTION_LABEL, labelKey: 'administration:setupWorkflows.title', group: 'setup', audience: 'organization' },
   { id: 'purchase-types', label: 'Purchase types', labelKey: 'administration:adminShell.workLinks.purchaseTypes', group: 'setup', audience: 'organization' },
   { id: 'material-requests', label: MATERIAL_REQUEST_SECTION_LABEL, labelKey: 'administration:adminShell.workLinks.materialRequests', group: 'setup', audience: 'organization' },
+  { id: 'quantity-limit', label: 'Quantity change limit', labelKey: 'administration:peopleSite.quantityLimit', group: 'setup', audience: 'organization' },
   { id: 'equipment-plan', label: 'Monthly equipment plan', labelKey: 'administration:adminShell.workLinks.equipmentPlan', group: 'setup', audience: 'organization' },
   { id: 'equipment-targets', label: 'Equipment targets', labelKey: 'administration:adminShell.workLinks.equipmentTargets', group: 'setup', audience: 'organization' },
   { id: 'modules', label: 'Modules', labelKey: 'administration:admin.modulesNav', group: 'setup', audience: 'organization' },

@@ -18,6 +18,7 @@ export const SECTION_PANELS: Record<AdministrationSection, PreloadableLazy<Compo
   'setup-workflows': lazyWithPreload(() => import('./SetupWorkflows')),
   'purchase-types': lazyWithPreload(() => import('./PurchaseTypes')),
   'material-requests': lazyWithPreload(() => import('./MaterialRequests')),
+  'quantity-limit': lazyWithPreload(() => import('./QuantityLimit')),
   'equipment-plan': lazyWithPreload(() => import('./EquipmentPlan')),
   'equipment-targets': lazyWithPreload(() => import('./EquipmentTargets')),
   modules: lazyWithPreload(() => import('./Modules')),

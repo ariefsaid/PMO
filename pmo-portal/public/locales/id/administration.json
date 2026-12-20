@@ -1556,5 +1556,8 @@
     "label": "Impor SPK dan ringkasan saldo awal",
     "on": "Aktif",
     "off": "Nonaktif"
+  },
+  "peopleSite": {
+    "quantityLimit": "Batas perubahan kuantitas"
   }
 }
