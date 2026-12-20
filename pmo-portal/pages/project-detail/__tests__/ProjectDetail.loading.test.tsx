@@ -199,8 +199,10 @@ describe('AC-NBR-007 project shell renders while the overview read is pending', 
   });
 });
 
-it('starts the task tab read while the project is still pending', () => {
-  overviewState.projectPending = true;
-  renderAs('Project Manager', '/projects/p1/tasks');
-  expect(overviewState.taskRead).toHaveBeenCalledWith('p1', { tab: true, enabled: true });
-});
+it.each(['Executive', 'Project Manager', 'Finance', 'Engineer', 'Admin'] as const)(
+  'starts the task tab read for %s while the project is still pending', (role) => {
+    overviewState.projectPending = true;
+    renderAs(role, '/projects/p1/tasks');
+    expect(overviewState.taskRead).toHaveBeenCalledWith('p1', { tab: true, enabled: true });
+  },
+);

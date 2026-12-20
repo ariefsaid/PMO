@@ -1,3 +1,4 @@
+import { countedTasks } from '@/src/lib/tasks/taskTree';
 import { expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => {
   const reads = vi.fn();
@@ -40,7 +41,21 @@ it('requests an explicit task and group projection without wildcard columns', as
   expect(select).not.toMatch(/price|amount|value/i);
 });
 
-it('preserves 5000 recorded rows and reduces their response', async () => {
+it('keeps an archived child out of progress without losing its unarchive state', async () => {
+  h.fixture.rows = [
+    { id: 'parent', parent_task_id: null, archived_at: null },
+    { id: 'child', parent_task_id: 'parent', archived_at: '2026-12-01T00:00:00Z' },
+  ];
+  try {
+    const { tasks } = await listProjectTaskTab('p');
+    expect(countedTasks(tasks).map((task) => task.id)).toEqual(['parent']);
+    expect(tasks[1].archived_at).toBe('2026-12-01T00:00:00Z');
+  } finally {
+    h.fixture.rows = undefined;
+  }
+});
+
+it('preserves 5000 synthetic rows and reduces their response', async () => {
   const rows = Array.from({ length: 5000 }, (_, i) => ({ id: `t${i}`, name: `Task ${i}`, status: 'To Do', crew_tool_report_id: `unused-${i}`, section_id: `unused-${i}`, source_updated_at: '2026-12-01T00:00:00Z' }));
   h.fixture.rows = rows;
   h.fixture.bytes = 0;
