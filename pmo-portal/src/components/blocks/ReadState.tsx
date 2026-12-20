@@ -2,6 +2,7 @@ import React from 'react';
 import { ListState, type SkeletonSpec } from '@/src/components/blocks/ListState';
 import { resolveReadState, type ReadQueryLike } from '@/src/lib/ui/readStateModel';
 import { loadingCopy } from '@/src/lib/i18n/loading';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 
 export interface ReadStateLoadingOptions extends Partial<SkeletonSpec> {
   label?: string;
@@ -32,8 +33,8 @@ export interface ReadStateProps<T> {
   /** Why the read failed: `timeout` names the time limit (`timeoutSeconds`), the default is a connection or server fault. */
   cause?: 'error' | 'timeout';
   timeoutSeconds?: number;
-  /** The section's loaded height, held while it loads and when it fails. */
-  minHeight?: number;
+  /** The section's loaded height as CSS classes, held while it loads and when it fails. */
+  holdClass?: string;
   /** Render the error quietly (inline panel style). */
   quiet?: boolean;
   /** Render the error title as the page's level-one heading. */
@@ -57,7 +58,7 @@ export function ReadState<T>({
   section,
   cause,
   timeoutSeconds,
-  minHeight,
+  holdClass,
   loading,
   renderLoading,
   empty = null,
@@ -67,11 +68,13 @@ export function ReadState<T>({
   children,
 }: ReadStateProps<T>): React.ReactNode {
   const phase = resolveReadState(query, { isEmpty });
+  // A first-load failure keeps its message while Retry re-reads (the query is pending again, with no data).
+  const held = useHeldFailure(query.isError, query.isPending && query.data === undefined, { fetching: query.isFetching !== false });
   const updatingStatus = query.isFetching
     ? <p role="status" aria-live="polite" className="text-control text-muted-foreground">{loadingCopy().updating}</p>
     : null;
 
-  if (phase.status === 'loading') {
+  if (phase.status === 'loading' && !held.retrying) {
     if (renderLoading) return renderLoading();
     return (
       <ListState
@@ -79,7 +82,8 @@ export function ReadState<T>({
         shape={loading?.shape}
         rows={loading?.rows}
         columns={loading?.columns}
-        minHeight={loading?.minHeight ?? minHeight}
+        minHeight={loading?.minHeight}
+        holdClass={holdClass}
         section={section}
         loadingLabel={loading?.label}
         loadingRole={loading?.role}
@@ -100,15 +104,19 @@ export function ReadState<T>({
         section={section}
         cause={cause}
         timeoutSeconds={timeoutSeconds}
-        minHeight={isRefresh ? undefined : minHeight}
+        holdClass={isRefresh ? undefined : holdClass}
         quiet={quiet}
         titleAsPageHeading={!isRefresh && titleAsPageHeading}
         onRetry={onRetry}
-        retrying={query.isFetching}
+        retrying={query.isFetching || held.retrying}
       />
     );
     return wrapError ? wrapError(node) : node;
   };
+
+  if (phase.status === 'loading') {
+    return renderError(() => { void query.refetch(); }, false);
+  }
 
   if (phase.status === 'error') {
     return renderError(phase.onRetry, false);

@@ -1,3 +1,4 @@
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -131,6 +132,7 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
   const maySeePrices = useMaySeePrices();
   const q = useWorkOrderStockBalance({ workOrderId });
   const client = useWorkOrderClientMaterial(workOrderId);
+  const hold = useHeldFailure(q.isError || client.isError, q.isLoading || client.isPending, { identity: workOrderId });
   const ownership = useSyncExternalStore(subscribeOwnershipCache, () => isOwnershipCacheSynced() ? routeDomainWrite('inventory') : 'unknown');
   const woTransfers = useOrgSwitch('stockWoTransfers').data === true;
   // The move page's Cancel and Back step to this work order's entry, not to a fixed list.
@@ -207,8 +209,8 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
         <p role="status" className="text-sm text-muted-foreground">{t('siteWork.balance.loading')}</p>
       ) : ownership === 'external' ? (
         <p role="status" className="text-sm text-muted-foreground">{t('siteWork.balance.connectedUnavailable')}</p>
-      ) : q.isError || client.isError ? (
-        <ListState variant="error" quiet section={t('siteWork.balance.title')} retrying={q.isFetching || client.isFetching}
+      ) : hold.failed ? (
+        <ListState variant="error" quiet section={t('siteWork.balance.title')} holdClass="min-h-24" retrying={hold.retrying || q.isFetching || client.isFetching}
           onRetry={() => { if (q.isError) void q.refetch(); if (client.isError) void client.refetch(); }} />
       ) : q.isLoading || (client.isPending && rows.length === 0) ? ( // E02-REQ-03: shown rows never wait on the requisitions read; their figures fill in when it ends
         <p role="status" className="text-sm text-muted-foreground">{t('siteWork.balance.loading')}</p>

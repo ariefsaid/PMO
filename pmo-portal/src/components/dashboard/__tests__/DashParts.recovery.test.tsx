@@ -121,9 +121,43 @@ describe('a failed cell in "Waits on you" keeps its label', () => {
     const cell = screen.getByText('Approvals waiting for you').closest('li') as HTMLElement;
     expect(cell).toHaveTextContent('Could not be loaded');
     expect(cell.textContent).not.toMatch(/\d/);
-    expect(cell.querySelector('a')).toBeNull();
+    expect(cell.querySelector('a')).toHaveAttribute('href', '/approvals');
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(retryQueue).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a failed cell keeps its place while Retry re-reads', () => {
+  it('holds the failure of a first-load error and shows "Trying again…" while the queue is pending again', () => {
+    const rows = [{ id: 'team-timesheets', count: '', label: 'Team timesheets to approve', href: '/approvals?scope=timesheets', tone: 'warn' as const, failed: true, retrying: true }];
+    render(<MemoryRouter><DashboardWaitsOnYou band error pending onRetry={retryQueue} rows={rows} /></MemoryRouter>);
+    const cell = screen.getByText('Team timesheets to approve').closest('li') as HTMLElement;
+    expect(cell.querySelector('a')).toHaveAttribute('href', '/approvals?scope=timesheets');
+    expect(screen.getByRole('button', { name: 'Trying again…' })).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+import { ProjectRows } from '../DashParts';
+
+describe('the hold height belongs to loading and failed states only', () => {
+  const HOLD = 'min-h-[378px] max-[899px]:min-h-[706px]';
+  const rows = (props: Partial<React.ComponentProps<typeof ProjectRows>>) => render(
+    <MemoryRouter><ProjectRows title="My projects" rows={[]} emptyLabel="No delivery projects" onRetry={() => undefined} holdClass={HOLD} testId="p" {...props} /></MemoryRouter>,
+  );
+  const body = () => screen.getByTestId('p').querySelector('.pb-2') as HTMLElement;
+
+  it('an empty list (0 projects) carries no hold class and keeps its natural height', () => {
+    rows({});
+    expect(screen.getByText('No delivery projects')).toBeInTheDocument();
+    expect(body().className).not.toMatch(/min-h-/);
+  });
+
+  it('loading and failed carry the hold class', () => {
+    const view = rows({ pending: true });
+    expect(body().className).toContain('min-h-[378px]');
+    view.unmount();
+    rows({ error: true });
+    expect(body().className).toContain('min-h-[378px]');
   });
 });

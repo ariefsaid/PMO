@@ -194,7 +194,6 @@
     "workInHand": "Work in hand",
     "waitingForYou": "Waiting for your decision",
     "figures": "Finance figures",
-    "waitingError": "Couldn't load what is waiting for you",
     "waitingNone": "Nothing is waiting for your decision.",
     "waitingAll_one": "All {{count}} approval",
     "waitingAll_other": "All {{count}} approvals",
