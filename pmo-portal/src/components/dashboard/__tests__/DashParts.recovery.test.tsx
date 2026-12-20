@@ -137,3 +137,27 @@ describe('a failed cell keeps its place while Retry re-reads', () => {
     expect(screen.getByRole('button', { name: 'Trying again…' })).toHaveAttribute('aria-disabled', 'true');
   });
 });
+
+import { ProjectRows } from '../DashParts';
+
+describe('the hold height belongs to loading and failed states only', () => {
+  const HOLD = 'min-h-[378px] max-[899px]:min-h-[706px]';
+  const rows = (props: Partial<React.ComponentProps<typeof ProjectRows>>) => render(
+    <MemoryRouter><ProjectRows title="My projects" rows={[]} emptyLabel="No delivery projects" onRetry={() => undefined} holdClass={HOLD} testId="p" {...props} /></MemoryRouter>,
+  );
+  const body = () => screen.getByTestId('p').querySelector('.pb-2') as HTMLElement;
+
+  it('an empty list (0 projects) carries no hold class and keeps its natural height', () => {
+    rows({});
+    expect(screen.getByText('No delivery projects')).toBeInTheDocument();
+    expect(body().className).not.toMatch(/min-h-/);
+  });
+
+  it('loading and failed carry the hold class', () => {
+    const view = rows({ pending: true });
+    expect(body().className).toContain('min-h-[378px]');
+    view.unmount();
+    rows({ error: true });
+    expect(body().className).toContain('min-h-[378px]');
+  });
+});

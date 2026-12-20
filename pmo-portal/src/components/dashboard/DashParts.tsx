@@ -82,7 +82,7 @@ export const WaitsOnYou: React.FC<{
   readKey?: string;
   /** False while any read behind the groups is pending or failed: the group counts then read "at least", never as a final figure. */
   queueComplete?: boolean;
-  /** The body's loaded height as CSS classes: the skeleton, the failure and the cells all take it. */
+  /** The body's loaded height as CSS classes. Only the loading and failed states take it; the cells and the empty line keep their natural height. */
   holdClass?: string;
 }> = ({ rows, pending: pendingProp = false, error: errorProp = false, onRetry, errorTitle, retrying: retryingProp, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain = false, count, linkCount, band = false, skeletonRows = 3, waiting = pendingProp, readKey, queueComplete = true, holdClass }) => {
   // A first-load failure stays on screen, marked as retrying, while Retry re-reads.
@@ -117,7 +117,7 @@ export const WaitsOnYou: React.FC<{
           {badge ? <span data-testid="waits-count" className="inline-grid whitespace-nowrap min-w-6 place-items-start align-middle text-control font-medium leading-6 text-warning-foreground tabular">{t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })}</span> : null}
         </span>
       </CardHead>
-      <div className={cn('flex flex-1 flex-col px-[var(--panel-inset)] pb-1', holdClass)}>
+      <div className={cn('flex flex-1 flex-col px-[var(--panel-inset)] pb-1', (pending || error) && holdClass)}>
         {pending && !error && rows.length === 0 && !lead ? <ListState variant="loading" shape="items" rows={held} waiting={waiting} readKey={readKey} className={bandHold} section={sectionName} />
           : error && rows.length === 0 && !lead ? failure
             : rows.length === 0 && !lead ? <p className="py-2.5 text-control text-muted-foreground">{emptyLabel ?? t('home.waitsNone', 'Nothing waits on you.')}</p>
@@ -406,7 +406,7 @@ export const ProjectRows: React.FC<{
   onRetry: () => void;
   /** The failed read is running again (the caller already holds the failure): the message stays and the button spins. */
   retrying?: boolean;
-  /** The section body's loaded height as CSS classes: the skeleton, the failure and the rows all take it. */
+  /** The section body's loaded height as CSS classes. Only the loading and failed states take it; the rows and the empty line keep their natural height. */
   holdClass?: string;
   /** "All 7 projects" link. */
   allLink?: { to: string; label: string };
@@ -441,7 +441,7 @@ export const ProjectRows: React.FC<{
   return (
     <Card data-testid={testId}>
       <CardHead level={2} actions={allLink ? <Link to={allLink.to} className="inline-flex items-center gap-1 text-control font-medium text-primary-text hover:underline pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{allLink.label}<Icon name="chev" className="size-4" /></Link> : undefined}>{title}</CardHead>
-      <div className={cn('px-[var(--panel-inset)] pb-2', holdClass)}>
+      <div className={cn('px-[var(--panel-inset)] pb-2', (pending || error) && holdClass)}>
         {pending ? <ListState variant="loading" shape="items" rows={skeletonRows} section={title} className="max-[899px]:[&_[data-skeleton-shape]>div]:min-h-24" />
           : error ? <ListState variant="error" section={title} retrying={retrying} onRetry={onRetry} quiet />
             : sorted.length === 0 ? <p className="pb-2 text-control text-muted-foreground">{emptyLabel}</p>

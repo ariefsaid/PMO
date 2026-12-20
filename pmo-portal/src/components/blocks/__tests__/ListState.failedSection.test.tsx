@@ -43,6 +43,8 @@ describe('ListState: a failed section says what failed and offers Retry', () => 
     expect(screen.getByRole('status')).toHaveTextContent('My projects could not be loaded.');
     const button = screen.getByRole('button', { name: 'Trying again…' });
     expect(button).toHaveAttribute('aria-disabled', 'true');
+    // The refresh icon spins while the read runs.
+    expect(button.querySelector('svg')).toHaveClass('animate-spin');
     fireEvent.click(button);
     expect(onRetry).not.toHaveBeenCalled();
   });

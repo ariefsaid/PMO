@@ -38,7 +38,7 @@ import {
   sumAwaitingTimesheetHours,
 } from './hub/pm/metrics';
 
-/** "Menunggu Anda": the body's loaded height at each width (CSS, so the skeleton, the failure and the cells match). */
+/** "Menunggu Anda": the body's loaded height at each width. Only its loading and failed states take it. */
 const WAITS_HOLD = 'min-h-[114px] max-[899px]:min-h-[259px]';
 const PlanVsActualChart = React.lazy(() => import('./hub/company/PlanVsActualChart').then((m) => ({ default: m.PlanVsActualChart })));
 const DELIVERY_PROJECT_STATUSES = new Set([...ON_HAND_STATUSES, ...INTERNAL_STATUSES]);
@@ -232,7 +232,7 @@ export const PMDashboard: React.FC = () => {
       error={projectsError}
       retrying={projectsHold.retrying || projectsQuery.fetchStatus === 'fetching'}
       onRetry={() => void projectsQuery.refetch()}
-      className="min-h-[147px]! max-sm:min-h-[160px]!"
+      className={projectsPending || projectsError ? 'min-h-[147px]! max-sm:min-h-[160px]!' : undefined}
       to={projectsHref(userId)}
       linkLabel={t('hub.pm.openMyProjects', 'Open my projects')}
       help={t('hub.pm.contractHelp', 'Contract value for your delivery projects, in each project currency; currencies are not converted or added together.')}
