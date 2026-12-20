@@ -552,7 +552,7 @@
       "expect": {
         "owner": "RentalInvoiceCheck",
         "value": "asset || null",
-        "onChange": "(v) => { clear(); setAsset(v ?? ''); }",
+        "onChange": "(v) => { if (v && !jobStarted.current) { jobStarted.current = true; safeTrack(() => trackJobStarted('CF-EQ-3')); } clear(); setAsset(v ?? ''); }",
         "module": "equipment",
         "rentedOnly": true,
         "flow": [
