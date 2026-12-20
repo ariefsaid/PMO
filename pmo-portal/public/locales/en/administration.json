@@ -1568,5 +1568,10 @@
     "label": "Work order import and opening balances",
     "on": "On",
     "off": "Off"
+  },
+  "peopleSite": {
+    "quantityLimit": "Quantity change limit",
+    "leavePhone": "Leave and phone check-in",
+    "clearance": "Site clearance"
   }
 }

@@ -49,6 +49,9 @@ const ORGANIZATION_SECTIONS = [
 ] as const;
 
 const EXPECTED_ORGANIZATION_LINKS = [
+  'Leave and phone check-in',
+  'Site clearance',
+  'Quantity change limit',
   'Crew tool reports',
   'Billing target and currency',
   'Billing steps',

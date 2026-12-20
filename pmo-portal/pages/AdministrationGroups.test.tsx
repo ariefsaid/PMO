@@ -43,6 +43,7 @@ describe('Administration groups and entry gates', () => {
     for (const name of ['People and access', 'Finance', 'Purchasing', 'Stock', 'Projects and sites', 'Equipment', 'General', 'Connections', 'Plan']) expect(within(nav).getByText(name)).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Stock transfers and reservations' })).toHaveAttribute('href', '/administration/stock-transfers');
     expect(within(nav).getByRole('link', { name: 'Order-based receiving' })).toHaveAttribute('href', '/administration/stock-receiving');
+    for (const id of ['leave-phone', 'site-clearance', 'quantity-limit']) expect(within(nav).getByRole('link', { name: id })).toHaveAttribute('href', `/administration/${id}`);
     expect(within(nav).getByRole('link', { name: 'Monthly equipment plan' })).toHaveAttribute('href', '/administration/equipment-plan');
     expect(within(nav).getByRole('link', { name: 'Equipment targets' })).toHaveAttribute('href', '/administration/equipment-targets');
   });

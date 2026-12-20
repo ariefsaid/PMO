@@ -13,6 +13,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { useDocumentTypes } from '@/src/hooks/useDocumentExpiry';
+import { useOptionalRealRole } from '@/src/auth/impersonation';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 import { usePeople } from '@/src/hooks/usePeople';
@@ -87,6 +88,8 @@ const ItemForm: React.FC<{ item?: ClearanceItemRow; nextOrder: number; onClose: 
 const ItemsSection: React.FC = () => {
   const { t } = useTranslation('administration');
   const canManage = usePermission()('manage', 'clearanceItem');
+  const realRole = useOptionalRealRole();
+  const moved = realRole === 'Admin' && canManage;
   const { toast } = useToast();
   const q = useClearanceItems();
   const { update } = useClearanceItemMutations();
@@ -97,10 +100,11 @@ const ItemsSection: React.FC = () => {
     <>
       <RecordSection title={t('clearance.items.heading', 'Checklist items')} headingId="clearance-items-heading"
         actions={(
-          <CanWrite action="manage" entity="clearanceItem">
+          {!moved && <CanWrite action="manage" entity="clearanceItem">
             <Button variant="primary" onClick={() => setEditing('new')}>{t('clearance.items.add', 'Add item')}</Button>
-          </CanWrite>
+          </CanWrite>}
         )}>
+        {moved && <Link className="text-primary-text underline" to="/administration/site-clearance">{t('peopleSite.clearance', 'Site clearance')}</Link>}
         {!canManage && <SettingsReadOnlyNotice className="mb-3">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
         {q.isError ? <ListState variant="error" title={t('clearance.items.loadError', 'Couldn’t load the checklist items')} onRetry={() => void q.refetch()} />
           : q.isPending ? <ListState variant="loading" rows={3} />
@@ -117,10 +121,10 @@ const ItemsSection: React.FC = () => {
                       <span className="text-control text-muted-foreground">{t('clearance.items.targetValue', '{{count}} days', { count: item.target_days })}</span>
                     )}
                     <StatusPill variant={item.is_required ? 'open' : 'neutral'}>{item.is_required ? t('clearance.items.requiredTag', 'Required') : t('clearance.items.optionalTag', 'Optional')}</StatusPill>
-                    <CanWrite action="manage" entity="clearanceItem">
+                    {!moved && <CanWrite action="manage" entity="clearanceItem">
                       <Button variant="ghost" size="sm" aria-label={t('clearance.items.editLabel', 'Edit {{name}}', { name: item.name })} onClick={() => setEditing(item)}>{t('clearance.items.edit', 'Edit')}</Button>
                       <Button variant="ghost" size="sm" aria-label={t('clearance.items.archiveLabel', 'Archive {{name}}', { name: item.name })} onClick={() => setArchiving(item)}>{t('clearance.items.archive', 'Archive')}</Button>
-                    </CanWrite>
+                    </CanWrite>}
                   </span>
                 </li>
               ))}

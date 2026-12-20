@@ -205,6 +205,9 @@ vi.mock('./admin/OrgDownPaymentItem', () => ({ default: () => <h2 id="down-payme
 vi.mock('./admin/panels/SetupWorkflows', () => ({ default: () => <div data-testid="administration-panel-setup-workflows" /> }));
 vi.mock('./admin/panels/PurchaseTypes', () => ({ default: () => <div data-testid="administration-panel-purchase-types" /> }));
 vi.mock('./admin/panels/StockReceiving', () => ({ default: () => <div data-testid="administration-panel-stock-receiving" /> }));
+vi.mock('./admin/panels/PeopleSettings', () => ({ default: () => <div data-testid="administration-panel-leave-phone" /> }));
+vi.mock('./admin/panels/ClearanceSettings', () => ({ default: () => <div data-testid="administration-panel-site-clearance" /> }));
+vi.mock('./admin/panels/QuantityLimit', () => ({ default: () => <div data-testid="administration-panel-quantity-limit" /> }));
 vi.mock('./admin/panels/StockTransfers', () => ({ default: () => <div data-testid="administration-panel-stock-transfers" /> }));
 vi.mock('./admin/panels/MaterialRequests', () => ({ default: () => <div data-testid="administration-panel-material-requests" /> }));
 vi.mock('./admin/OrgProcurementGates', () => ({ default: () => <h2 id="procurement-gates-heading" tabIndex={-1}>Purchase rules</h2> }));
@@ -635,13 +638,13 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     const nav = screen.getByRole('navigation', { name: 'Administration sections' });
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
-      '/administration/users', '/administration/people', '/administration/document-types', '/crews?view=tools',
+      '/administration/users', '/administration/people', '/administration/document-types', '/administration/leave-phone', '/administration/site-clearance', '/crews?view=tools',
       '/administration/setup-workflows', '/administration/accounting', '/administration/accounting#accounting-tax',
       '/administration/accounting#accounting-approvals', '/administration/accounting#accounting-orders',
       '/administration/accounting#accounting-posting', '/administration/exchange-rates',
       '/administration/cost-attribution', '/finance/billing-plan', '/finance/billing-board',
       '/administration/purchase-types', '/administration/material-requests', '/administration/stock-transfers', '/administration/stock-receiving',
-      '/administration/projects', '/administration/projects#projects-numbering', '/administration/projects#projects-site',
+      '/administration/quantity-limit', '/administration/projects', '/administration/projects#projects-numbering', '/administration/projects#projects-site',
       '/administration/projects#projects-work-orders', '/administration/projects#projects-issues', '/administration/task-templates',
       '/administration/equipment-plan', '/administration/equipment-targets', '/administration/modules', '/administration/terminology',
       '/administration/document-categories', '/administration/email-notifications', '/administration/integrations', '/administration/scheduled-reports',
@@ -656,6 +659,10 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     expect(links[2]).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(links[3]).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(links[4]).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(links[5]).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(screen.getByRole('link', { name: 'Work order import and opening balances' })).toHaveFocus();
     await user.keyboard('{Tab}');
@@ -737,6 +744,9 @@ const SECTION_BEHAVIOUR: Array<{ id: string; nav: Role[]; gate: Role[] }> = [
   { id: 'stock-receiving', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'stock-transfers', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'material-requests', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'leave-phone', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'site-clearance', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'quantity-limit', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'equipment-plan', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'equipment-targets', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'modules', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },

@@ -110,13 +110,13 @@ describe('QuantityChanges hub', () => {
     h.role = 'Engineer';
     view();
     expect(screen.queryByRole('button', { name: 'New request' })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('qcr-limit')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Request limit' })).not.toBeInTheDocument();
   });
 
   it('a Finance sees New request; only an Admin sees the request limit', () => {
     view();
     expect(screen.getByRole('button', { name: 'New request' })).toBeInTheDocument();
-    expect(screen.queryByTestId('qcr-limit')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Request limit' })).not.toBeInTheDocument();
   });
 
   it('opening New request offers the raise dialog wired to navigate to the new draft', async () => {
@@ -279,41 +279,10 @@ describe('QuantityChanges hub', () => {
     await waitFor(() => expect(h.listArgs.filter).toEqual({}));
   });
 
-  it('the Admin limit refuses a non-positive number in place and saves a valid one', async () => {
+  it('offers the Admin a link to the request limit settings', () => {
     h.role = 'Admin';
-    const user = userEvent.setup();
     view();
-    const save = screen.getByRole('button', { name: 'Save limit' });
-    expect(save).toBeDisabled();
-    await user.type(screen.getByLabelText('Limit per work order'), '0');
-    expect(screen.getByText('A whole number of 1 or more')).toBeInTheDocument();
-    expect(save).toBeDisabled();
-    await user.clear(screen.getByLabelText('Limit per work order'));
-    await user.type(screen.getByLabelText('Limit per work order'), '5');
-    await user.click(save);
-    await waitFor(() => expect(h.m.setLimit.mutateAsync).toHaveBeenCalledWith(5));
-  });
-
-  it('clearing the field saves the null limit', async () => {
-    h.role = 'Admin';
-    h.limit = 5;
-    const user = userEvent.setup();
-    view();
-    const field = screen.getByLabelText('Limit per work order');
-    expect(field).toHaveValue('5');
-    await user.clear(field);
-    await user.click(screen.getByRole('button', { name: 'Save limit' }));
-    await waitFor(() => expect(h.m.setLimit.mutateAsync).toHaveBeenCalledWith(null));
-  });
-
-  it('a refused limit save warns through the classifier', async () => {
-    h.role = 'Admin';
-    h.m.setLimit.mutateAsync.mockRejectedValue(new Error('boom'));
-    const user = userEvent.setup();
-    view();
-    await user.type(screen.getByLabelText('Limit per work order'), '5');
-    await user.click(screen.getByRole('button', { name: 'Save limit' }));
-    expect(await screen.findAllByText('Update failed').then((x) => x.length)).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'Request limit' })).toHaveAttribute('href', '/administration/quantity-limit');
   });
 
   it('AC-CHR-010 the Admin ticks a reviewer role and saves the list; a non-Admin sees no control', async () => {

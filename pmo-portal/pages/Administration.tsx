@@ -34,12 +34,12 @@ export type { AdministrationSection } from './admin/sectionLabels';
 type NavGroup = 'access' | 'finance' | 'purchasing' | 'stock' | 'projects' | 'equipment' | 'general' | 'connections' | 'plan';
 const NAV_GROUPS: readonly NavGroup[] = ['access', 'finance', 'purchasing', 'stock', 'projects', 'equipment', 'general', 'connections', 'plan'];
 const SECTION_GROUP: Partial<Record<AdministrationSection, NavGroup>> = {
-  users: 'access', people: 'access', 'document-types': 'access',
+  'leave-phone': 'access', 'site-clearance': 'access', users: 'access', people: 'access', 'document-types': 'access',
   'setup-workflows': 'finance', accounting: 'finance', 'exchange-rates': 'finance', 'cost-attribution': 'finance',
   'purchase-types': 'purchasing', 'material-requests': 'purchasing',
   'stock-receiving': 'stock', 'stock-transfers': 'stock',
   'equipment-plan': 'equipment', 'equipment-targets': 'equipment',
-  projects: 'projects', 'task-templates': 'projects',
+  'quantity-limit': 'projects', projects: 'projects', 'task-templates': 'projects',
   modules: 'general', terminology: 'general', 'document-categories': 'general',
   'email-notifications': 'connections', integrations: 'connections', 'scheduled-reports': 'connections', plan: 'plan', credits: 'plan',
 };
