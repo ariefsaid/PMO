@@ -1,6 +1,6 @@
 -- Role parity, paging and tenancy for the scoped purchase list (3023).
 begin;
-select plan(54);
+select plan(56);
 insert into organizations (id, name, built_in_roles_enabled) values
   ('30230000-0000-0000-0000-000000000001', 'Scoped list A', true),
   ('30230000-0000-0000-0000-000000000002', 'Scoped list B', false);
@@ -12,7 +12,7 @@ insert into org_features (org_id, feature_key, enabled) values
   ('30230000-0000-0000-0000-000000000002', 'procurement', true);
 insert into auth.users (id, email)
 select ('30230000-0000-0000-0000-0000000000' || n)::uuid, 'scope-' || n || '@example.com'
-from unnest(array['a1','b1','c1','d1','e1','f1','a2','a3']) n;
+from unnest(array['a1','b1','c1','d1','e1','f1','a2','a3','a4','a5']) n;
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
  ('30230000-0000-0000-0000-0000000000a1','30230000-0000-0000-0000-000000000001','Admin','scope-a1@example.com','Admin','active',null),
  ('30230000-0000-0000-0000-0000000000b1','30230000-0000-0000-0000-000000000001','Manager','scope-b1@example.com','Project Manager','active',null),
@@ -21,7 +21,9 @@ insert into profiles (id, org_id, full_name, email, role, status, built_in_role)
  ('30230000-0000-0000-0000-0000000000e1','30230000-0000-0000-0000-000000000001','Operations','scope-e1@example.com','Project Manager','active','operational_manager'),
  ('30230000-0000-0000-0000-0000000000f1','30230000-0000-0000-0000-000000000002','Other tenant','scope-f1@example.com','Admin','active',null),
  ('30230000-0000-0000-0000-0000000000a2','30230000-0000-0000-0000-000000000001','Finance','scope-a2@example.com','Finance','active',null),
- ('30230000-0000-0000-0000-0000000000a3','30230000-0000-0000-0000-000000000001','Buyer','scope-a3@example.com','Engineer','active','buyer');
+ ('30230000-0000-0000-0000-0000000000a3','30230000-0000-0000-0000-000000000001','Buyer','scope-a3@example.com','Engineer','active','buyer'),
+ ('30230000-0000-0000-0000-0000000000a4','30230000-0000-0000-0000-000000000001','Field','scope-a4@example.com','Engineer','active','field_user'),
+ ('30230000-0000-0000-0000-0000000000a5','30230000-0000-0000-0000-000000000001','Inactive','scope-a5@example.com','Engineer','disabled',null);
 insert into purchase_order_settings (org_id, order_job_roles)
 values ('30230000-0000-0000-0000-000000000001', '{buyer}')
 on conflict (org_id) do update set order_job_roles = excluded.order_job_roles;
@@ -60,6 +62,10 @@ begin
   end loop;
 end $$;
 set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"30230000-0000-0000-0000-0000000000a4","role":"authenticated"}', true);
+select throws_ok('select public.purchase_list_page()', '42501', 'LIGHT_ACCOUNT: this account has one phone home screen and cannot read this', 'light caller is refused by the page gate');
+select set_config('request.jwt.claims', '{"sub":"30230000-0000-0000-0000-0000000000a5","role":"authenticated"}', true);
+select throws_ok('select public.purchase_list_page()', '42501', 'an active account is required to read purchases', 'disabled caller is refused by the page gate');
 select set_config('request.jwt.claims', '{"sub":"30230000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
 select is((public.purchase_list_page()->>'total')::integer, 103, 'Manager sees own overhead and all 102 managed projects');
 select is(jsonb_array_length(public.purchase_list_page()->'rows'), 50, 'first page has 50 rows');

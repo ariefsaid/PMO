@@ -13,8 +13,13 @@ declare
   v_routes jsonb := '[]'::jsonb;
   v_revision text;
 begin
-  perform public.assert_not_light();
-  perform public.assert_is_active_member();
+  -- Use the signed-in caller's predicates, as the underlying read policies do.
+  if public.actor_is_light() then
+    raise exception 'LIGHT_ACCOUNT: this account has one phone home screen and cannot read this' using errcode = '42501';
+  end if;
+  if public.is_active_member() is not true then
+    raise exception 'an active account is required to read purchases' using errcode = '42501';
+  end if;
   if p_filters is null or jsonb_typeof(p_filters) <> 'object' then
     raise exception 'filters must be an object' using errcode = '22023';
   end if;
@@ -229,7 +234,7 @@ create function public.assert_purchase_list_page_3023() returns void
 language plpgsql stable security invoker set search_path = public, pg_temp as $$
 declare v_ok boolean;
 begin
-  select md5(p.prosrc) = '71a35ca81f7a5c2cf05a7778baf36132' and not p.prosecdef and p.provolatile = 's'
+  select md5(p.prosrc) = 'debcbc30ced4ef49a6dd870f9a8a4f35' and not p.prosecdef and p.provolatile = 's'
          and not p.proretset and not p.proisstrict and p.pronargdefaults = 3
          and p.proconfig = array['search_path=public, pg_temp']::text[]
          and l.lanname = 'plpgsql' and p.prorettype = 'jsonb'::regtype
