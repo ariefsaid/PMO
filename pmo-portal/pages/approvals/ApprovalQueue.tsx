@@ -111,6 +111,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
         <Checkbox
           checked={bulk.selected.has(row.id)}
           onChange={() => bulk.toggleSelected(row.id)}
+          disabled={bulk.running}
           label={t('approvals.bulk.rowSelect', "Select {{owner}}'s {{week}}", {
             owner: row.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown'),
             week: weekLabel(row.week_start_date, t),

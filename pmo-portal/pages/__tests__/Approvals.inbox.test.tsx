@@ -15,6 +15,7 @@ import type { Role } from '@/src/auth/AuthContext';
  *   Role-awareness: eligible managers also receive their timesheet queue.
  */
 const navigateMock = vi.fn();
+const { bulkPurchase, bulkSheet, settleBatch } = vi.hoisted(() => ({ bulkPurchase: vi.fn(), bulkSheet: vi.fn(), settleBatch: vi.fn() }));
 const detailRead = { isError: false, refetch: vi.fn() };
 // FR-L10N-020: this tree reads useOrgCurrency (org-denominated aggregates). Pinned here rather
 // than left to a real query. ⚑ At LINE-START — inside a neighbouring vi.mock it parses as a
@@ -66,7 +67,8 @@ vi.mock('@/src/hooks/useTimesheetApproval', () => ({
   useReopenableApprovedTimesheets: () => reopenableState,
   useTimesheetsAwaitingApproval: () => ({ ...tsState, refetch: tsRefetch }),
   useTimesheetMutations: () => ({
-    approve: { mutate: vi.fn(), isPending: false },
+    approve: { mutate: vi.fn(), mutateAsync: bulkSheet, isPending: false },
+    settleBatch,
     reject: { mutate: vi.fn(), isPending: false },
     reopenApproved: { mutate: vi.fn(), isPending: false },
     attestNoErpDocument: { mutate: vi.fn(), isPending: false },
@@ -95,7 +97,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 // A request's own line items, keyed by id, so a test can prove the preview follows the selection.
 const detailItems: Record<string, Array<{ id: string; name: string; quantity: number; rate: number; amount: number; description: null }>> = {};
 vi.mock('@/src/hooks/useProcurementDetail', () => ({
-  useProcurementBulkTransition: () => ({ mutateAsync: vi.fn() }),
+  useProcurementBulkTransition: () => ({ mutateAsync: bulkPurchase }),
   useProcurementDetail: (id?: string) => ({
     data: {
       id: id ?? 'pr1',
@@ -145,6 +147,9 @@ const renderAs = (realRole: Role, initialPath = '/approvals') => render(pageAs(r
 
 beforeEach(() => {
   navigateMock.mockReset();
+  bulkPurchase.mockReset().mockResolvedValue(undefined);
+  bulkSheet.mockReset().mockResolvedValue(undefined);
+  settleBatch.mockReset().mockResolvedValue(undefined);
   procState.data = procRows;
   procState.isPending = false;
   procState.isError = false;
@@ -367,11 +372,51 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
   it('procurement row checkbox selects the request and Clear returns to the queue', async () => {
     const user = userEvent.setup();
     renderAs('Project Manager', '/approvals?scope=procurement');
-    await user.click(screen.getByRole('button', { name: 'Select purchases' }));
     await user.click(screen.getByRole('checkbox', { name: 'Select Steel beams' }));
-    expect(screen.getByText('1 selected')).toBeVisible();
+    expect(screen.getByText(/1 selected/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Clear' }));
-    expect(screen.queryByRole('checkbox', { name: 'Select Steel beams' })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Select Steel beams' })).not.toBeChecked();
+  });
+
+  it('selects purchases and timesheets together with a mixed header and separate totals', async () => {
+    const user = userEvent.setup();
+    renderAs('Project Manager', '/approvals?scope=all');
+    const header = screen.getByRole('checkbox', { name: 'Select all eligible items' });
+    await user.click(screen.getByRole('checkbox', { name: 'Select Steel beams' }));
+    expect(header).toHaveAttribute('aria-checked', 'mixed');
+    await user.click(screen.getByRole('checkbox', { name: /select Anita Rao/i }));
+    expect(header).toBeChecked();
+    const bar = screen.getByRole('group', { name: 'Bulk approve' });
+    expect(within(bar).getByText(/2 selected/)).toHaveTextContent('8 h');
+    expect(within(bar).getByRole('button', { name: 'Approve 2 items' })).toBeEnabled();
+    await user.click(within(bar).getByRole('button', { name: 'Clear' }));
+    expect(header).not.toBeChecked();
+  });
+
+  it('does not present a partial currency sum when an amount is unavailable', async () => {
+    procState.data = [procRows[0], { ...procRows[0], id: 'pr4', title: 'Unknown amount', total_value: null }];
+    const user = userEvent.setup();
+    renderAs('Project Manager', '/approvals?scope=procurement');
+    await user.click(screen.getByRole('checkbox', { name: 'Select all eligible items' }));
+    const bar = screen.getByRole('group', { name: 'Bulk approve' });
+    expect(within(bar).getByText('USD —')).toBeVisible();
+    expect(bar).not.toHaveTextContent('48,000');
+  });
+
+  it('confirms each kind and continues to timesheets after a purchase fails', async () => {
+    bulkPurchase.mockRejectedValue(new Error('stale'));
+    const user = userEvent.setup();
+    renderAs('Project Manager', '/approvals?scope=all');
+    await user.click(screen.getByRole('checkbox', { name: 'Select all eligible items' }));
+    await user.click(screen.getByRole('button', { name: 'Approve 2 items' }));
+    const purchaseDialog = await screen.findByRole('dialog');
+    expect(purchaseDialog).toHaveTextContent(/purchase request/i);
+    await user.click(within(purchaseDialog).getByRole('button', { name: /^Approve 1$/i }));
+    const sheetDialog = await screen.findByRole('dialog');
+    expect(sheetDialog).toHaveTextContent(/timesheet/i);
+    await user.click(within(sheetDialog).getByRole('button', { name: /^Approve 1$/i }));
+    expect(bulkPurchase).toHaveBeenCalledTimes(1);
+    expect(bulkSheet).toHaveBeenCalledWith({ id: 's1', batch: true });
   });
 
   it('a failed procurement preview has its own Retry for the detail read', async () => {

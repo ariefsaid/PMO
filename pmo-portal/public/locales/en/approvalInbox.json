@@ -33,5 +33,13 @@
   "queue": {
     "emptyFiltered": "No approvals match your current filter.",
     "emptyScope": "No items waiting in this kind."
+  },
+  "bulk": {
+    "selectAll": "Select all eligible items",
+    "eligible": "{{count}} eligible",
+    "label": "Bulk approve",
+    "selected": "{{count}} selected",
+    "clear": "Clear",
+    "approve": "Approve {{count}} items"
   }
 }

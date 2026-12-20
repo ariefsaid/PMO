@@ -18,8 +18,8 @@ import { scrollBehavior } from '@/src/lib/motion';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { TimesheetApprovalPreview } from './timesheets/ApprovalsQueue';
-import { TimesheetBulkConfirm, TimesheetBulkSelect, TimesheetBulkToolbar, useTimesheetBulkApprove } from './timesheets/TimesheetBulkApprove';
-import { ProcurementBulkConfirm, ProcurementBulkSelect, ProcurementBulkToolbar } from './approvals/ProcurementBulkApprove';
+import { TimesheetBulkConfirm, useTimesheetBulkApprove } from './timesheets/TimesheetBulkApprove';
+import { ProcurementBulkConfirm } from './approvals/ProcurementBulkApprove';
 import { useProcurementBulkApprove } from './approvals/useProcurementBulkApprove';
 import { ExpenseQueuePreview } from './approvals/ExpenseQueuePreview';
 import { LeaveApprovalSection } from './approvals/LeaveApprovalSection';
@@ -31,6 +31,8 @@ import { EmployeeLinkConfirmSection } from './approvals/EmployeeLinkConfirmSecti
 import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection';
 import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
+import { DecisionBulkBar, DecisionSelectionHeader } from './approvals/DecisionBulkBar';
+import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
 import { nextDecisionItem } from './approvals/decisionNext';
 import { ApprovalKindChips, type KindChipOption } from './approvals/ApprovalKindChips';
 import {
@@ -845,12 +847,46 @@ const ApprovalsPageBody: React.FC = () => {
 
   const showBulkTimesheets = (!activeScope || activeScope === 'all' || activeScope === 'timesheets') && canApproveTimesheets;
   const showBulkProcurement = (!activeScope || activeScope === 'all' || activeScope === 'procurement') && canApproveProcurement;
-  const bulkSelectControls = (
-    <div className="flex flex-wrap items-center gap-2">
-      {showBulkTimesheets && <TimesheetBulkSelect controller={timesheetBulk} />}
-      {showBulkProcurement && <ProcurementBulkSelect controller={procurementBulk} />}
-    </div>
-  );
+  const procCount = showBulkProcurement ? procurementBulk.effectiveSelected.size : 0;
+  const sheetCount = showBulkTimesheets ? timesheetBulk.effectiveSelected.size : 0;
+  const selectedCount = procCount + sheetCount;
+  const eligibleCount = (showBulkProcurement ? procurementBulk.approvableIds.size : 0)
+    + (showBulkTimesheets ? timesheetBulk.approvableIds.size : 0);
+  const clearBulk = () => { procurementBulk.exitSelection(); timesheetBulk.exitSelection(); };
+  const selectAllBulk = () => {
+    if (selectedCount === eligibleCount) { clearBulk(); return; }
+    if (showBulkProcurement && !procurementBulk.allSelected) procurementBulk.toggleSelectAll();
+    if (showBulkTimesheets && !timesheetBulk.allSelected) timesheetBulk.toggleSelectAll();
+  };
+  const selectedPurchases = procurementRows.filter((row) => showBulkProcurement && procurementBulk.effectiveSelected.has(row.id));
+  const currencies = new Map<string, number | null>();
+  let unknownAmount = false;
+  selectedPurchases.forEach((row) => {
+    if (!row.currency) { unknownAmount = true; return; }
+    if (!Number.isFinite(row.total_value)) { currencies.set(row.currency, null); return; }
+    const previous = currencies.get(row.currency);
+    if (previous !== null) currencies.set(row.currency, (previous ?? 0) + row.total_value);
+  });
+  const bulkAmounts = [...currencies].map(([currency, amount]) => amount === null
+    ? `${currency} —`
+    : formatTableMoney(amount, currency, { code: true }) ?? `${currency} —`);
+  if (unknownAmount) bulkAmounts.push('—');
+  if (sheetCount) {
+    const hours = timesheetRows.filter((row) => timesheetBulk.effectiveSelected.has(row.id))
+      .reduce((sum, row) => sum + (row.entries ?? []).reduce((total, entry) => total + entry.hours, 0), 0);
+    bulkAmounts.push(`${formatNumberExact(hours)} ${t('approvals.bulk.hoursUnit', 'h')}`);
+  }
+  const startBulk = () => {
+    if (procCount) procurementBulk.setConfirmOpen(true);
+    else if (sheetCount) timesheetBulk.setConfirmOpen(true);
+  };
+  const procurementConfirmController = {
+    ...procurementBulk,
+    commit: async () => {
+      await procurementBulk.commit();
+      if (sheetCount) timesheetBulk.setConfirmOpen(true);
+    },
+  };
 
   const showWaitingError = (!activeScope || activeScope === 'all')
     ? hasDecisionWaitingError
@@ -1056,7 +1092,6 @@ const ApprovalsPageBody: React.FC = () => {
                         onRetry={retryFailedWaiting}
                         retrying={retryingWaiting}
                       />
-                      {(showBulkTimesheets || showBulkProcurement) && bulkSelectControls}
                     </div>
                   ) : (
                     /* #2497: the waiting block says what its figure counts, so the number is never a bare "2". */
@@ -1069,23 +1104,16 @@ const ApprovalsPageBody: React.FC = () => {
                         </span>
                         <span>{t('procurement:approvalQueue.waitingOnYou', 'waiting on your decision')}</span>
                       </h2>
-                      {bulkSelectControls}
                     </QueueSummary>
                   )}
 
-                  {showBulkTimesheets && (
-                    <>
-                      <TimesheetBulkToolbar controller={timesheetBulk} sheets={timesheetRows} />
-                      <TimesheetBulkConfirm controller={timesheetBulk} sheets={timesheetRows} />
-                    </>
-                  )}
-
-                  {showBulkProcurement && (
-                    <>
-                      <ProcurementBulkToolbar controller={procurementBulk} />
-                      <ProcurementBulkConfirm controller={procurementBulk} procurements={procurementRows} />
-                    </>
-                  )}
+                  {eligibleCount > 0 && <DecisionSelectionHeader eligible={eligibleCount} selected={selectedCount} onSelectAll={selectAllBulk} running={procurementBulk.running || timesheetBulk.running} />}
+                  {showBulkTimesheets && <TimesheetBulkConfirm controller={timesheetBulk} sheets={timesheetRows} />}
+                  {showBulkProcurement && <ProcurementBulkConfirm controller={procurementConfirmController} procurements={procurementRows} />}
+                  {timesheetBulk.failedIds.some((id) => timesheetBulk.effectiveSelected.has(id)) && <div role="alert" aria-label={t('timesheets:approvalQueue.bulkFailedLabel', 'These weeks could not be approved')} className="text-control text-destructive">
+                    <p>{t('timesheets:approvalQueue.bulkFailedLead', 'These weeks could not be approved. They stay selected so you can retry.')}</p>
+                    <ul>{timesheetRows.filter((row) => timesheetBulk.failedIds.includes(row.id) && timesheetBulk.effectiveSelected.has(row.id)).map((row) => <li key={row.id}>{row.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown')} · {formatWeekLabel(row.week_start_date, translate)}</li>)}</ul>
+                  </div>}
 
                   {activeFailedSources.length > 0 && (
                     <div className="mb-3 space-y-2">
@@ -1160,10 +1188,11 @@ const ApprovalsPageBody: React.FC = () => {
 
                 {isLargeScreen && previewRegion}
                 <MobileActionBar data-testid="decision-bar" role="region" aria-label={t('approvalInbox:decisionBar', 'Decision bar')}
-                  className={`${selectedItem ? '' : 'hidden'} lg:col-span-2 flex min-w-0 items-center gap-3 border-t border-border bg-background p-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--phone-nav-height)] max-lg:z-30`}>
-                  {selectedItem && <span className="text-control text-muted-foreground max-lg:hidden">{t('procurement:approvalRow.decisionFor', 'Decision for {{title}}', { title: selectedItem.title })}</span>}
-                  {sourceEvidenceFailed && <span role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}
-                  <div ref={setDecisionBarTarget} className="flex min-w-0 flex-1 justify-end" />
+                  className={`${selectedItem || selectedCount ? '' : 'hidden'} lg:col-span-2 flex min-w-0 items-center gap-3 border-t border-border bg-background p-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--phone-nav-height)] max-lg:z-30`}>
+                  {!selectedCount && selectedItem && <span className="text-control text-muted-foreground max-lg:hidden">{t('procurement:approvalRow.decisionFor', 'Decision for {{title}}', { title: selectedItem.title })}</span>}
+                  {!selectedCount && sourceEvidenceFailed && <span role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}
+                  {selectedCount > 0 && <DecisionBulkBar count={selectedCount} amounts={bulkAmounts} onApprove={startBulk} onClear={clearBulk} running={procurementBulk.running || timesheetBulk.running} />}
+                  <div ref={setDecisionBarTarget} className={selectedCount > 0 ? 'hidden' : 'flex min-w-0 flex-1 justify-end'} />
                 </MobileActionBar>
               </div>
               </DecisionBarProvider>

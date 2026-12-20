@@ -387,6 +387,7 @@ export const ApprovalsQueue: React.FC = () => {
                     <Checkbox
                       checked={selected.has(sheet.id)}
                       onChange={() => bulk.toggleSelected(sheet.id)}
+                      disabled={bulk.running}
                       label={t('approvals.bulk.rowSelect', "Select {{owner}}'s {{week}}", { owner: name, week: bulkWeekLabel(sheet.week_start_date, t) })}
                     />
                   )}

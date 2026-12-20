@@ -28,7 +28,6 @@ export function useTimesheetBulkApprove(sheets: TimesheetAwaitingApproval[], eli
   const { toast } = useToast();
   const may = usePermission();
   const isApprover = eligibleFromQueue || may('transition', 'approval');
-  const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [running, setRunning] = useState(false);
@@ -54,7 +53,6 @@ export function useTimesheetBulkApprove(sheets: TimesheetAwaitingApproval[], eli
   const allSelected = approvableIds.size > 0 && effectiveSelected.size === approvableIds.size;
   const someSelected = effectiveSelected.size > 0 && !allSelected;
   const exitSelection = () => {
-    setSelecting(false);
     setSelected(new Set());
     setFailedIds([]);
   };
@@ -63,7 +61,7 @@ export function useTimesheetBulkApprove(sheets: TimesheetAwaitingApproval[], eli
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
-  const toggleSelectAll = () => setSelected(effectiveSelected.size > 0 ? new Set() : new Set(approvableIds));
+  const toggleSelectAll = () => setSelected(allSelected ? new Set() : new Set(approvableIds));
   const commit = async () => {
     const ids = sheets.filter((sheet) => effectiveSelected.has(sheet.id)).map((sheet) => sheet.id);
     if (ids.length === 0) { setConfirmOpen(false); return; }
@@ -107,25 +105,14 @@ export function useTimesheetBulkApprove(sheets: TimesheetAwaitingApproval[], eli
       );
     }
   };
-  return { total: sheets.length, selecting, setSelecting, selected, effectiveSelected, approvableIds, allSelected, someSelected, failedIds, toggleSelected, toggleSelectAll, exitSelection, confirmOpen, setConfirmOpen, running, commit };
-}
-
-export function TimesheetBulkSelect({ controller }: { controller: BulkController }) {
-  const { t } = useTranslation();
-  if (!controller.approvableIds.size || controller.selecting) return null;
-  return (
-    <Button variant="outline" size="sm" onClick={() => controller.setSelecting(true)}>
-      <Icon name="check" />
-      {t('procurement:approvalQueue.selectTimesheets', 'Select timesheets')}
-    </Button>
-  );
+  return { total: sheets.length, selecting: effectiveSelected.size > 0, selected, effectiveSelected, approvableIds, allSelected, someSelected, failedIds, toggleSelected, toggleSelectAll, exitSelection, confirmOpen, setConfirmOpen, running, commit };
 }
 
 export function TimesheetBulkToolbar({ controller, sheets }: { controller: BulkController; sheets: TimesheetAwaitingApproval[] }) {
   const { t } = useTranslation();
-  if (!controller.selecting) return null;
   const n = controller.effectiveSelected.size;
   const eligible = controller.approvableIds.size;
+  if (eligible === 0) return null;
   const failedShown = sheets.filter((sheet) => controller.failedIds.includes(sheet.id) && controller.effectiveSelected.has(sheet.id));
   const scope = eligible === controller.total
     ? (eligible === 1
@@ -149,9 +136,10 @@ export function TimesheetBulkToolbar({ controller, sheets }: { controller: BulkC
         checked={controller.allSelected ? true : controller.someSelected ? 'mixed' : false}
         onChange={controller.toggleSelectAll}
         label={t('approvals.bulk.selectAll', 'Select all approvable weeks')}
+        disabled={controller.running}
       />
-      <span className="inline-flex items-center rounded-full bg-secondary px-2 py-0.5 text-control font-semibold tabular text-muted-foreground">
-        {t('approvals.bulk.selectedCount', '{{count}} selected', { count: n })}
+      {n > 0 && <><span className="inline-flex items-center rounded-full bg-secondary px-2 py-0.5 text-control font-semibold tabular text-muted-foreground">
+        {t('approvals.bulk.selectedCount', '{{count}} selected', { count: n })} · {formatNumberExact(sheets.filter((sheet) => controller.effectiveSelected.has(sheet.id)).reduce((sum, sheet) => sum + (sheet.entries ?? []).reduce((total, entry) => total + entry.hours, 0), 0))} {t('approvals.bulk.hoursUnit', 'h')}
       </span>
       <span className="flex-1" />
       <Button variant="primary" size="sm" disabled={n === 0 || controller.running} loading={controller.running} onClick={() => controller.setConfirmOpen(true)}>
@@ -160,7 +148,7 @@ export function TimesheetBulkToolbar({ controller, sheets }: { controller: BulkC
       </Button>
       <Button variant="outline" size="sm" onClick={controller.exitSelection} disabled={controller.running}>
         {t('approvals.bulk.clear', 'Clear')}
-      </Button>
+      </Button></>}
     </div>
   );
 }
@@ -198,5 +186,5 @@ export function TimesheetBulkConfirm({ controller, sheets }: { controller: BulkC
 }
 
 export function TimesheetBulkControls({ controller, sheets }: { controller: BulkController; sheets: TimesheetAwaitingApproval[] }) {
-  return <><TimesheetBulkSelect controller={controller} /><TimesheetBulkToolbar controller={controller} sheets={sheets} /><TimesheetBulkConfirm controller={controller} sheets={sheets} /></>;
+  return <><TimesheetBulkToolbar controller={controller} sheets={sheets} /><TimesheetBulkConfirm controller={controller} sheets={sheets} /></>;
 }

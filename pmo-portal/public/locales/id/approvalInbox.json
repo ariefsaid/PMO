@@ -33,5 +33,13 @@
   "queue": {
     "emptyFiltered": "Tidak ada persetujuan yang cocok dengan filter saat ini.",
     "emptyScope": "Tidak ada item menunggu pada jenis ini."
+  },
+  "bulk": {
+    "selectAll": "Pilih semua item yang dapat disetujui",
+    "eligible": "{{count}} dapat disetujui",
+    "label": "Setujui massal",
+    "selected": "{{count}} dipilih",
+    "clear": "Kosongkan",
+    "approve": "Setujui {{count}} item"
   }
 }

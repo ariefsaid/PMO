@@ -6,7 +6,7 @@ import type { DecisionQueueItem } from './decisionQueueItems';
 import type { ProcurementBulkController } from './useProcurementBulkApprove';
 import type { BulkController } from '../timesheets/TimesheetBulkApprove';
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, fallback: string) => fallback }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, fallback: string, opts?: Record<string, unknown>) => fallback.replace(/{{(\w+)}}/g, (_, key) => String(opts?.[key] ?? '')) }) }));
 
 const item = (kind: 'procurement' | 'timesheets') => ({
   key: `${kind}:one`, kind, kindLabel: kind, title: 'Waiting item', requester: null,
@@ -26,4 +26,25 @@ describe('decision queue selection', () => {
     fireEvent.click(checkbox);
     expect(toggleSelected).toHaveBeenCalledWith('one');
   });
+});
+
+import { DecisionSelectionHeader, DecisionBulkBar } from './DecisionBulkBar';
+
+it('shows the header mixed state and selects all when partly selected', () => {
+  const selectAll = vi.fn();
+  render(<DecisionSelectionHeader eligible={3} selected={1} onSelectAll={selectAll} />);
+  const box = screen.getByRole('checkbox');
+  expect(box).toHaveAttribute('aria-checked', 'mixed');
+  fireEvent.click(box);
+  expect(selectAll).toHaveBeenCalled();
+});
+
+it('shows one bulk action with separate currency and hour totals', () => {
+  const approve = vi.fn();
+  render(<DecisionBulkBar count={3} amounts={['IDR 100', 'USD 4', '8 h']} onApprove={approve} onClear={vi.fn()} running={false} />);
+  expect(screen.getByText('IDR 100')).toBeInTheDocument();
+  expect(screen.getByText('USD 4')).toBeInTheDocument();
+  expect(screen.getByText('8 h')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Approve 3/ }));
+  expect(approve).toHaveBeenCalledOnce();
 });
