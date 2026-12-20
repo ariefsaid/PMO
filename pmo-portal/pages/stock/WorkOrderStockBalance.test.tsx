@@ -50,6 +50,14 @@ describe('WorkOrderStockBalance', () => {
     expect(screen.getByText(/SI-2/)).toBeVisible();
     expect(within(screen.getByRole('table', { name: 'siteWork.balance.title' })).getByText('2')).toBeVisible();
   });
+  it('shows transfer direction for both work-order halves', async () => {
+    h.data = [row()]; h.movements = { data: [{ id: 'out', occurredOn: '2026-11-20', kind: 'woTransferOut', quantity: '3', documentNumber: 'RET-1' }, { id: 'in', occurredOn: '2026-11-21', kind: 'woTransferIn', quantity: '3', documentNumber: 'ISS-1' }], isPending: false, isError: false };
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    await userEvent.click(screen.getByRole('button', { name: 'siteWork.balance.activity' }));
+    await userEvent.click(screen.getByRole('button', { name: /Valve.*YARD1/ }));
+    expect(screen.getByText(/RET-1/)).toHaveTextContent('siteWork.balance.movementKind.woTransferOut');
+    expect(screen.getByText(/ISS-1/)).toHaveTextContent('siteWork.balance.movementKind.woTransferIn');
+  });
   it('distinguishes unavailable movement details from an empty result', async () => {
     h.data = [row()]; h.movements = { data: undefined, isPending: false, isError: true };
     render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);

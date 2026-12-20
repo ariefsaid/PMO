@@ -189,7 +189,7 @@ export async function stockDocumentFileUrl(path: string): Promise<string> {
 export interface WorkOrderMovement { id: string; occurredOn: string; kind: string; quantity: string; documentNumber: string }
 export async function listWorkOrderMovements(workOrderId: string, itemId: string, warehouseId: string): Promise<WorkOrderMovement[]> {
   const documents = await fetchAllPages((from, to) => supabase.from('stock_documents')
-    .select('id, number, kind, occurred_on, warehouse_id, to_warehouse_id').eq('work_order_id', workOrderId).eq('status', 'Posted').order('id').range(from, to));
+    .select('id, number, kind, occurred_on, warehouse_id, to_warehouse_id, wo_transfer_id').eq('work_order_id', workOrderId).eq('status', 'Posted').order('id').range(from, to));
   const matching = documents.filter((d) => d.warehouse_id === warehouseId || d.to_warehouse_id === warehouseId);
   const byId = new Map(matching.map((d) => [d.id, d]));
   const result: WorkOrderMovement[] = [];
@@ -202,7 +202,7 @@ export async function listWorkOrderMovements(workOrderId: string, itemId: string
       const doc = byId.get(line.document_id);
       const quantity = line.quantity ?? line.counted_quantity;
       if (!doc || quantity === null) continue;
-      result.push({ id: line.id, occurredOn: doc.occurred_on, kind: doc.kind, quantity: String(quantity), documentNumber: doc.number });
+      result.push({ id: line.id, occurredOn: doc.occurred_on, kind: doc.wo_transfer_id && doc.kind === 'return' ? 'woTransferOut' : doc.wo_transfer_id && doc.kind === 'issue' ? 'woTransferIn' : doc.kind, quantity: String(quantity), documentNumber: doc.number });
     }
   }
   return result.sort((a, b) => b.occurredOn.localeCompare(a.occurredOn) || a.id.localeCompare(b.id));

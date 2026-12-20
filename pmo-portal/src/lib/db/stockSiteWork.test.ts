@@ -42,6 +42,14 @@ describe('stockSiteWork DAL', () => {
     expect(h.inFilter).toHaveBeenCalledWith('document_id', ['d1', 'd2']);
     expect(h.select.mock.calls.flat().join(' ')).not.toMatch(/value|cost/);
   });
+  it('classifies both linked work-order transfer documents and keeps ordinary issues and returns', async () => {
+    const doc = (id: string, kind: string, wo_transfer_id: string | null, warehouse_id = 'w1') => ({ id, number: id, kind, wo_transfer_id, warehouse_id, to_warehouse_id: null, occurred_on: '2026-11-20' });
+    h.pages.push([doc('out', 'return', 'tx'), doc('in', 'issue', 'tx'), doc('return', 'return', null), doc('issue', 'issue', null), doc('elsewhere', 'issue', 'tx', 'w2')]);
+    h.pages.push(['out', 'in', 'return', 'issue'].map((id) => ({ id, document_id: id, quantity: 3, counted_quantity: null })));
+    const rows = await listWorkOrderMovements('wo1', 'i1', 'w1');
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.kind]))).toEqual({ out: 'woTransferOut', in: 'woTransferIn', return: 'return', issue: 'issue' });
+    expect(h.inFilter).toHaveBeenCalledWith('document_id', ['out', 'in', 'return', 'issue']);
+  });
   it('propagates a denied movement read so the screen does not claim it is empty', async () => {
     h.errors.push({ message: 'denied', code: '42501' });
     await expect(listWorkOrderMovements('wo1', 'i1', 'w1')).rejects.toBeTruthy();

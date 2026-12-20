@@ -869,7 +869,9 @@
         "adjustment": "Penyesuaian",
         "count": "Penghitungan",
         "receive": "Penerimaan",
-        "opening": "Stok awal"
+        "opening": "Stok awal",
+        "woTransferOut": "Dipindahkan ke SPK lain",
+        "woTransferIn": "Diterima dari SPK lain"
       },
       "activityEmpty": "Tidak ada pergerakan yang dapat dilihat untuk barang dan lokasi ini."
     }

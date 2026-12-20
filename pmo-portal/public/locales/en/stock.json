@@ -869,7 +869,9 @@
         "adjustment": "Adjustment",
         "count": "Count",
         "receive": "Receipt",
-        "opening": "Opening stock"
+        "opening": "Opening stock",
+        "woTransferOut": "Moved to another work order",
+        "woTransferIn": "Received from another work order"
       },
       "activityEmpty": "No movements are visible for this item and location."
     }
