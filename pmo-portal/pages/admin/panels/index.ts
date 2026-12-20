@@ -14,6 +14,8 @@ export const SECTION_PANELS: Record<AdministrationSection, PreloadableLazy<Compo
   people: lazyWithPreload(() => import('./People')),
   'document-types': lazyWithPreload(() => import('./DocumentTypes')),
   integrations: lazyWithPreload(() => import('./Integrations')),
+  'equipment-plan': lazyWithPreload(() => import('./EquipmentPlan')),
+  'equipment-targets': lazyWithPreload(() => import('./EquipmentTargets')),
   modules: lazyWithPreload(() => import('./Modules')),
   accounting: lazyWithPreload(() => import('./Accounting')),
   projects: lazyWithPreload(() => import('./Projects')),

@@ -11,7 +11,7 @@ const admin: AdministrationAccess = { isAdminViewer: true, isFinance: false, isO
 const finance: AdministrationAccess = { ...admin, isAdminViewer: false, isFinance: true, canManageDocumentCategories: false, canManageTaskTemplates: false, canManageScheduledReports: false };
 function Location() { return <span data-testid="location">{useLocation().pathname}{useLocation().search}</span>; }
 function mount(access: AdministrationAccess) {
-  return render(<MemoryRouter><AdministrationNavigation section="people" sections={administrationNavigationSections(access)} isOperator={false} label={(id) => id} showAllSettings={access.isAdminViewer} showWorkLinks={access.isAdminViewer} /><Location /></MemoryRouter>);
+  return render(<MemoryRouter><AdministrationNavigation section="people" sections={administrationNavigationSections(access)} isOperator={false} label={(id) => ({ 'equipment-plan': 'Monthly equipment plan', 'equipment-targets': 'Equipment targets' } as Record<string, string>)[id] ?? id} showAllSettings={access.isAdminViewer} showWorkLinks={access.isAdminViewer} /><Location /></MemoryRouter>);
 }
 describe('Administration groups and entry gates', () => {
   it.each([
@@ -42,8 +42,8 @@ describe('Administration groups and entry gates', () => {
     const nav = screen.getByRole('navigation', { name: 'Administration sections' });
     for (const name of ['People and access', 'Finance', 'Purchasing', 'Stock', 'Projects and sites', 'Equipment', 'General', 'Connections', 'Plan']) expect(within(nav).getByText(name)).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Stock transfers and reservations' })).toHaveAttribute('href', '/stock/setup');
-    expect(within(nav).getByRole('link', { name: 'Monthly equipment plan' })).toHaveAttribute('href', '/equipment-plans/settings');
-    expect(within(nav).getByRole('link', { name: 'Equipment targets' })).toHaveAttribute('href', '/equipment/availability');
+    expect(within(nav).getByRole('link', { name: 'Monthly equipment plan' })).toHaveAttribute('href', '/administration/equipment-plan');
+    expect(within(nav).getByRole('link', { name: 'Equipment targets' })).toHaveAttribute('href', '/administration/equipment-targets');
   });
   it('offers the same eligible destinations in the phone picker', () => {
     viewport.desktop = false; mount(admin);
