@@ -1,3 +1,4 @@
+import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 /** Existing Admin-owned vendor tax settings, now using reviewed company-chart choices. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -103,13 +104,15 @@ export default function OrgVendorTaxAccounts() {
     setRemoteChanged(false);
   }, [draft, query.data, query.isSuccess]);
 
+  const context = React.useContext(SettingsSaveContext);
   const mutation = useMutation({
     mutationFn: (value: Accounts) => repositories.orgSettings.setVendorTaxAccounts(value),
     onSuccess: (_result, value) => {
       savedBaseline.current = value;
       setRemoteChanged(false);
+      qc.setQueryData(queryKey, value);
       void qc.invalidateQueries({ queryKey });
-      toast(t('uxs11.vendorTaxSaved', 'Supplier tax accounts saved'), undefined, 'success');
+      if (!context) toast(t('uxs11.vendorTaxSaved', 'Supplier tax accounts saved'), undefined, 'success');
     },
     onError: (err) => {
       const classified = classifyMutationError(err);
@@ -137,6 +140,26 @@ export default function OrgVendorTaxAccounts() {
     && valueAllowed('pph23PayableAccount', candidates.pph23)
     && valueAllowed('pph42PayableAccount', candidates.pph42);
   const canBrowse = canManage && hasActiveBinding && catalogue.isSuccess;
+  const busy = mutation.isPending || Boolean(context?.saving);
+  const reset = () => {
+    savedBaseline.current = saved;
+    setInputVat(saved.inputVatAccount ?? '');
+    setPph23(saved.pph23PayableAccount ?? '');
+    setPph42(saved.pph42PayableAccount ?? '');
+    setRemoteChanged(false);
+    setError(undefined);
+    mutation.reset();
+  };
+  const shared = useSettingsSaveEntry(canManage ? {
+    dirty: hydrated.current && dirty,
+    invalid: query.isError || !current || remoteChanged || !canSave || !canBrowse,
+    busy: mutation.isPending,
+    reset,
+    save: async () => {
+      setError(undefined);
+      await mutation.mutateAsync(draft());
+    },
+  } : null);
   const commonStatus = binding.isPending
     ? t('uxs11.checkingBinding', 'Checking ERPNext setup…')
     : binding.isError
@@ -161,6 +184,7 @@ export default function OrgVendorTaxAccounts() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
+              if (shared || busy || !dirty || !canSave || remoteChanged) return;
               setError(undefined);
               mutation.mutate(draft());
             }}
@@ -169,14 +193,7 @@ export default function OrgVendorTaxAccounts() {
             {remoteChanged && (
               <div role="status" className="rounded-md bg-secondary px-3 py-2 text-control text-secondary-foreground">
                 <p>{t('uxs11.vendorTaxRemoteChanged', 'The saved accounts changed. Your edits are kept; reload the saved values to discard them.')}</p>
-                <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => {
-                  const remote = query.data;
-                  if (!remote) return;
-                  const values = { inputVatAccount: remote.inputVatAccount ?? null, pph23PayableAccount: remote.pph23PayableAccount ?? null, pph42PayableAccount: remote.pph42PayableAccount ?? null };
-                  savedBaseline.current = values;
-                  setInputVat(values.inputVatAccount ?? ''); setPph23(values.pph23PayableAccount ?? ''); setPph42(values.pph42PayableAccount ?? '');
-                  setRemoteChanged(false); setError(undefined);
-                }}>{t('uxs11.reloadSaved', 'Reload saved values')}</Button>
+                <Button type="button" variant="outline" size="sm" className="mt-2" disabled={busy} onClick={reset}>{t('uxs11.reloadSaved', 'Reload saved values')}</Button>
               </div>
             )}
             {commonStatus && <p role="status" className="text-control text-muted-foreground">{commonStatus}</p>}
@@ -216,12 +233,12 @@ export default function OrgVendorTaxAccounts() {
                       else setPph42('');
                       setError(undefined);
                     }}
-                    clearable={Boolean(value && !mutation.isPending)}
+                    clearable={Boolean(value && !busy)}
                     loadOptions={loadOptions[field.purpose]}
                     noun={t('uxs11.accountNoun', 'account')}
                     placeholder={t('uxs11.accountPlaceholder', 'Choose…')}
                     searchPlaceholder={t('uxs11.accountSearch', 'Search account name or number')}
-                    disabled={mutation.isPending || !canBrowse}
+                    disabled={busy || !canBrowse}
                     error={isUnavailableDraftChoice ? t('v024Polish.accountDraftUnavailable', 'This unsaved choice is no longer available in the current chart. Choose another account or clear this field.') : undefined}
                   />
                   {savedUnavailableCopy && <p className="text-control text-muted-foreground">{savedUnavailableCopy}</p>}
@@ -230,9 +247,9 @@ export default function OrgVendorTaxAccounts() {
               );
             })}
             {error && <FieldError>{error}</FieldError>}
-            <Button type="submit" variant="primary" disabled={mutation.isPending || !dirty || !canSave}>
+            {!shared && <Button type="submit" variant="primary" disabled={busy || !dirty || !canSave || remoteChanged}>
               {t('uxs11.saveVendorTax', 'Save accounts')}
-            </Button>
+            </Button>}
           </form>
         ) : (
           <>
