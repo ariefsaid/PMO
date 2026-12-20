@@ -119,8 +119,11 @@ describe('Work orders dashboard', () => {
     await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Order value' }));
     expect(within(rowFor('WO-1')).getByText('$5,000')).toBeInTheDocument();
     expect(within(first).getByTestId('wo-missing-w1')).toHaveTextContent('2 late');
-    expect(within(first).getByRole('link', { name: /Open WO-1/ })).toHaveAttribute('href', '/work-orders/w1');
+    await userEvent.keyboard('{Escape}');
     expect(within(rowFor('WO-2')).getByText('Draft')).toBeInTheDocument();
+    await userEvent.click(within(rowFor('WO-1')).getByRole('button', { name: 'Open WO-1 · Pipe laying' }));
+    const preview = await screen.findByRole('dialog', { name: 'Pipe laying' });
+    expect(within(preview).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', '/work-orders/w1');
   });
 
   it('AC-WOD-004 a role without the invoice or plan right sees no billed or cost figure', () => {
@@ -145,7 +148,7 @@ describe('Work orders dashboard', () => {
     h.state = { ...h.state, rows: [row({ wo_number: null, title: 'Unnumbered fencing' })] };
     renderPage();
     const first = rowFor('Unnumbered fencing');
-    expect(within(first).getByRole('link', { name: 'Open Unnumbered fencing' })).toBeInTheDocument();
+    expect(within(first).getByRole('button', { name: 'Open Unnumbered fencing' })).toBeInTheDocument();
     expect(within(first).queryByText(/not numbered/i)).toBeNull();
   });
 
