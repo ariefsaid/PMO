@@ -284,6 +284,7 @@
     }
   },
   "categories": {
+    "atPlan": "Sesuai rencana",
     "comparableSubtotal": "Subtotal kategori yang dapat dibandingkan",
     "noComparable": "Tidak ada kategori yang dapat dibandingkan",
     "title": "Biaya per kategori",

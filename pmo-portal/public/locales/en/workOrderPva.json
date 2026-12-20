@@ -284,6 +284,7 @@
     }
   },
   "categories": {
+    "atPlan": "At plan",
     "comparableSubtotal": "Comparable categories subtotal",
     "noComparable": "No comparable categories",
     "title": "Cost by category",

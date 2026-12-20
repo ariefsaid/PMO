@@ -141,7 +141,8 @@ const PerformancePanel: React.FC<{ projectId: string; workOrderId: string; recor
   const { t } = useTranslation('workOrderPva');
   const query = useProjectPerformance(projectId, true);
   const title = t('performance.title', 'Cost and schedule performance');
-  const pendingFigure: PlanFigureEntry[] = query.isPending || query.isError || !query.data ? [{ key: 'scheduled', label: t('performance.scheduledWork', 'Scheduled work value'), value: null, caption: t('performance.scheduledBasis', 'Straight line from start to finish'), state: query.isPending ? 'loading' : 'error' }] : [];
+  const allowed = (query.error as { code?: string } | null)?.code !== '42501';
+  const pendingFigure: PlanFigureEntry[] = allowed && (query.isPending || query.isError || !query.data) ? [{ key: 'scheduled', label: t('performance.scheduledWork', 'Scheduled work value'), value: null, caption: t('performance.scheduledBasis', 'Straight line from start to finish'), state: query.isPending ? 'loading' : 'error' }] : [];
   usePlanFigureReport('performance-state', pendingFigure, () => void query.refetch());
   if (query.isPending) return <RecordSection title={title} data-testid="wo-page-performance"><ListState variant="loading" rows={2} /></RecordSection>;
   if (query.isError || !query.data) {

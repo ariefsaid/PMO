@@ -66,12 +66,13 @@ export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string 
         const status = categoryStatus(row.plan, row.actual);
         const variance = planVariance(row.plan, row.actual);
         const danger = index === 0 && status === 'over';
-        const statusText = status === 'over' ? t('categories.over', 'Over plan') : status === 'near' ? t('categories.near', 'Near limit') : status === 'within' ? t('categories.within', 'Within plan') : status === 'no-plan' ? t('categories.noPlan', 'No plan') : t('unknown', 'Unknown');
+        const atPlan = status === 'over' && variance.state === 'within';
+        const statusText = atPlan ? t('categories.atPlan', 'At plan') : status === 'over' ? t('categories.over', 'Over plan') : status === 'near' ? t('categories.near', 'Near limit') : status === 'within' ? t('categories.within', 'Within plan') : status === 'no-plan' ? t('categories.noPlan', 'No plan') : t('unknown', 'Unknown');
         const items = buildCategoryItems(row.id, lines, currency, labels, ledgerGroups ?? [], links);
         const category: PvaRow = { key: row.id, testId: `wo-category-${row.id}`, head: items.length ? <button type="button" className="min-h-11 text-left" aria-expanded={openCategories.includes(row.id)} onClick={() => toggle(row.id, setOpenCategories)}>{openCategories.includes(row.id) ? '▾' : '▸'} {t(`categories.${row.id}`, row.id)}</button> : t(`categories.${row.id}`, row.id), cells: [
           { text: row.plan === null ? <>—<span className="block text-muted-foreground">{t('unknown', 'Unknown')}</span></> : money(row.plan) },
           { text: money(row.actual) },
-          { text: variance.by === null ? <>—<span className="sr-only">{t('unknown', 'Unknown')}</span></> : status === 'over' ? t('overPlan', 'Over plan by {{amount}}', { amount: money(variance.by) }) : t('underPlan', '{{amount}} left', { amount: money(variance.by) }), tone: danger ? 'over' as const : undefined },
+          { text: variance.by === null ? <>—<span className="sr-only">{t('unknown', 'Unknown')}</span></> : atPlan ? t('categories.atPlan', 'At plan') : status === 'over' ? t('overPlan', 'Over plan by {{amount}}', { amount: money(variance.by) }) : t('underPlan', '{{amount}} left', { amount: money(variance.by) }), tone: danger ? 'over' as const : undefined },
           { text: statusText, tone: danger ? 'over' as const : undefined },
         ] };
         if (!openCategories.includes(row.id)) return [category];

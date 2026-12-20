@@ -149,7 +149,7 @@ describe('CategoryBreakdown renderer', () => {
     ]} />);
     const rows = within(screen.getByTestId('wo-page-pva-categories')).getAllByRole('row');
     expect(rows.slice(2, 6).map((r) => r.getAttribute('data-testid'))).toEqual(['wo-category-invoice', 'wo-category-equipment', 'wo-category-material', 'wo-category-labour']);
-    expect(rows[2].textContent).toContain('Over plan');
+    expect(rows[2].textContent).toContain('At plan');
     expect(rows[2].querySelector('.text-destructive')).toBeTruthy();
     expect(rows.slice(3, 6).every((r) => !r.querySelector('.text-destructive'))).toBe(true);
     expect(rows[3].textContent).toContain('Unknown');
@@ -276,5 +276,17 @@ describe.each([
     expect(row.textContent).toContain(formatTableMoney('-3.00', 'USD'));
     expect(row.textContent).toContain(formatTableMoney('1.00', 'USD'));
     expect(row.textContent).toContain(left);
+  });
+});
+
+describe.each([{ lang: 'en', word: 'At plan' }, { lang: 'id', word: 'Sesuai rencana' }] as const)('equal category plan in $lang', ({ lang, word }) => {
+  it('keeps the threshold while describing equality without excess', () => {
+    const i18n = createInstance();
+    void i18n.init({ lng: lang, defaultNS: 'workOrderPva', initImmediate: false, resources: { en: { workOrderPva: enPva }, id: { workOrderPva: idPva } }, react: { useSuspense: false } });
+    render(<I18nextProvider i18n={i18n}><CategoryBreakdown hasRecords currency="IDR" directPlan="100.00" directActual="100.00" rows={[{ id: 'labour', plan: '100.00', actual: '100.00' }]} /></I18nextProvider>);
+    const row = screen.getByTestId('wo-category-labour');
+    expect(row.textContent).toContain(word);
+    expect(row.textContent).not.toMatch(/Over plan|Melebihi rencana/);
+    expect(row.querySelector('.text-destructive')).toBeTruthy();
   });
 });

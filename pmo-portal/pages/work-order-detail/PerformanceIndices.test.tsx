@@ -90,6 +90,11 @@ describe('AC-CSP-018 the panels are off until the organisation turns them on', (
 });
 
 describe('planned work in the shared strip', () => {
+  it('omits the scheduled figure when the read is restricted', () => {
+    h.project.mockReturnValue({ data: undefined, isPending: false, isError: true, error: { code: '42501' }, refetch: vi.fn() });
+    wrap(<PlanFiguresProvider><PlanFiguresStrip /><PerformanceIndices projectId="p" workOrderId="w1" /></PlanFiguresProvider>);
+    expect(screen.queryByTestId('wo-plan-figure-scheduled')).toBeNull();
+  });
   it('keeps a retryable failed tile when the performance read fails', async () => {
     const refetch = vi.fn();
     h.project.mockReturnValue({ data: undefined, isPending: false, isError: true, refetch });
