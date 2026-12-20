@@ -1,4 +1,7 @@
 {
+  "spkRequired": "Choose a work order. This project uses work orders.",
+  "chooseWorkOrder": "Choose a work order",
+  "spkUnavailable": "Load work orders before saving this week.",
   "duplicateRows": "Choose a different work order or discipline for each row.",
   "weekProjectCount": "{{count}} projects",
   "weekProjectCount_one": "{{count}} project",

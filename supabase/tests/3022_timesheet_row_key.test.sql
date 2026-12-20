@@ -16,7 +16,8 @@ insert into profiles (id, org_id, full_name, email, role, status) values
  ('30220000-0000-0000-0000-0000000000b1','30220000-0000-0000-0000-000000000002','Foreign','row-key-b@example.com','Engineer','active');
 insert into projects (id, org_id, name, status) values
  ('30220000-0000-0000-0000-0000000000d1','30220000-0000-0000-0000-000000000001','Site','Ongoing Project'),
- ('30220000-0000-0000-0000-0000000000d2','30220000-0000-0000-0000-000000000002','Foreign site','Ongoing Project');
+ ('30220000-0000-0000-0000-0000000000d2','30220000-0000-0000-0000-000000000002','Foreign site','Ongoing Project'),
+ ('30220000-0000-0000-0000-0000000000d3','30220000-0000-0000-0000-000000000001','Internal site','Ongoing Project');
 insert into work_orders (id, org_id, project_id, title, status, order_value, tax_treatment, tax_amount) values
  ('30220000-0000-0000-0000-000000000401','30220000-0000-0000-0000-000000000001','30220000-0000-0000-0000-0000000000d1','Order 1','Issued',100,'exclusive',0),
  ('30220000-0000-0000-0000-000000000402','30220000-0000-0000-0000-000000000001','30220000-0000-0000-0000-0000000000d1','Order 2','Issued',100,'exclusive',0),
@@ -30,22 +31,22 @@ insert into timesheets (id, org_id, user_id, week_start_date, status) values
  ('30220000-0000-0000-0000-000000000703','30220000-0000-0000-0000-000000000001','30220000-0000-0000-0000-0000000000a1','2026-06-08','Draft');
 insert into timesheet_entries (id, org_id, timesheet_id, project_id, entry_date, hours) values
  ('30220000-0000-0000-0000-000000000799','30220000-0000-0000-0000-000000000001',
- '30220000-0000-0000-0000-000000000702','30220000-0000-0000-0000-0000000000d1','2026-06-01',7);
+ '30220000-0000-0000-0000-000000000702','30220000-0000-0000-0000-0000000000d3','2026-06-01',7);
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"30220000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select lives_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
  '[{"is_new":true,"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":2,"work_order_id":"30220000-0000-0000-0000-000000000401","discipline_id":"30220000-0000-0000-0000-000000000501"},
  {"is_new":true,"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":3,"work_order_id":"30220000-0000-0000-0000-000000000402","discipline_id":"30220000-0000-0000-0000-000000000501"},
  {"is_new":true,"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":4,"work_order_id":"30220000-0000-0000-0000-000000000401","discipline_id":"30220000-0000-0000-0000-000000000502"},
- {"is_new":true,"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":1,"work_order_id":null,"discipline_id":null}]'::jsonb) $$, 'Distinct keys on one day save together');
+ {"is_new":true,"project_id":"30220000-0000-0000-0000-0000000000d3","entry_date":"2026-06-01","hours":1,"work_order_id":null,"discipline_id":null}]'::jsonb) $$, 'Distinct keys on one day save together');
 select is((select count(*)::int from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701'),4,'All four keys are retained');
 select lives_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
- '[{"id":"30220000-0000-0000-0000-000000000788","is_new":true,"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-05","hours":1,"work_order_id":null,"discipline_id":null}]') $$,
+ '[{"id":"30220000-0000-0000-0000-000000000788","is_new":true,"project_id":"30220000-0000-0000-0000-0000000000d3","entry_date":"2026-06-05","hours":1,"work_order_id":null,"discipline_id":null}]') $$,
  'A new cell can use its client-generated id');
 select is((select count(*)::int from timesheet_entries where id='30220000-0000-0000-0000-000000000788'),1,'The generated id is persisted');
 -- Remove the extra day before the copy assertions below.
 select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
- '[{"delete":true,"id":"30220000-0000-0000-0000-000000000788","project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-05","original_work_order_id":null,"original_discipline_id":null,"original_hours":1,"original_notes":null}]');
+ '[{"delete":true,"id":"30220000-0000-0000-0000-000000000788","project_id":"30220000-0000-0000-0000-0000000000d3","entry_date":"2026-06-05","original_work_order_id":null,"original_discipline_id":null,"original_hours":1,"original_notes":null}]');
 select is((select sum(hours) from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701'),10::numeric,'Hours remain separate');
 select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
  '[{"is_new":true,"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":9,"work_order_id":"30220000-0000-0000-0000-000000000401","discipline_id":"30220000-0000-0000-0000-000000000501"}]') $$,
@@ -93,8 +94,8 @@ select is((select count(*)::int from timesheet_entries where id='30220000-0000-0
  'Delete stays pinned to the owner sheet');
 set local role authenticated;
 select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
- '[{"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-03","hours":2,"work_order_id":null,"discipline_id":null},
- {"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-04","hours":25,"work_order_id":null,"discipline_id":null}]') $$,
+ '[{"project_id":"30220000-0000-0000-0000-0000000000d3","entry_date":"2026-06-03","hours":2,"work_order_id":null,"discipline_id":null},
+ {"project_id":"30220000-0000-0000-0000-0000000000d3","entry_date":"2026-06-04","hours":25,"work_order_id":null,"discipline_id":null}]') $$,
  '23514',null,'An invalid later entry rejects the entire save');
 select is((select count(*)::int from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-03'),0,
  'The earlier entry is rolled back');
@@ -128,7 +129,7 @@ select lives_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-00
 select is((select count(*)::int from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-01'),3,
  'Deleting one key leaves its siblings');
 select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
- '[{"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-03","hours":25,"work_order_id":null,"discipline_id":null}]') $$,
+ '[{"project_id":"30220000-0000-0000-0000-0000000000d3","entry_date":"2026-06-03","hours":25,"work_order_id":null,"discipline_id":null}]') $$,
  '23514',null,'Hours bounds remain enforced');
 select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
  '[{"id":"30220000-0000-0000-0000-000000000999","project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-02","hours":5,"work_order_id":null,"discipline_id":null}]') $$,

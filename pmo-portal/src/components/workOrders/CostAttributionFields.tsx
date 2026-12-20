@@ -28,9 +28,11 @@ export interface CostAttributionFieldsProps {
   preselectSingle?: boolean;
   /** Delay the picker reads until their enclosing screen is ready. */
   enabled?: boolean;
+  /** Timesheet-only rule: do not offer a project-level clear when an order is required. */
+  requireWorkOrder?: boolean;
 }
 
-export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle, enabled = true }: CostAttributionFieldsProps) {
+export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle, enabled = true, requireWorkOrder = false }: CostAttributionFieldsProps) {
   const { t } = useTranslation('workOrderCost');
   const workOrders = useProjectWorkOrders(projectId ?? '', enabled);
   const disciplines = useCostDisciplines(enabled);
@@ -90,9 +92,9 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         statusOverride={workOrders.isLoading && !noProject ? 'loading' : workOrders.isError ? 'error' : undefined}
         onRetry={() => void workOrders.refetch()}
         onChange={(v) => { safeTrack(() => trackJobStarted('CF-PM-2')); onChange({ ...value, workOrderId: v || null }); }}
-        clearable
+        clearable={!requireWorkOrder}
         onClear={() => onChange({ ...value, workOrderId: null })}
-        placeholder={t('workOrderCost:projectLevel', 'Project level')}
+        placeholder={requireWorkOrder ? t('timesheets:chooseWorkOrder', 'Choose a work order') : t('workOrderCost:projectLevel', 'Project level')}
         searchPlaceholder={t('workOrderCost:searchWorkOrders', 'Search work orders…')}
         noun={t('workOrderCost:workOrderNoun', 'work order')}
         nounPlural={t('workOrderCost:workOrderNounPlural', 'work orders')}

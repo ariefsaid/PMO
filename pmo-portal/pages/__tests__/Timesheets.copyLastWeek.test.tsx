@@ -1,3 +1,12 @@
+// Most fixtures use internal projects; this state also exercises the required-SPK gate.
+const spkState = vi.hoisted(() => ({ required: new Set<string>(), unavailable: false }));
+vi.mock('@/pages/timesheets/useTimesheetSpkRequirements', () => ({
+  useTimesheetSpkRequirements: (_user: unknown, rows: Array<{ rowId: string; projectId: string; attribution: { workOrderId: string | null } }>) => ({
+    requirements: Object.fromEntries(rows.map((row) => [row.projectId, spkState.required.has(row.projectId) ? 'required' : 'optional'])),
+    missing: rows.filter((row) => spkState.required.has(row.projectId) && !row.attribution.workOrderId).map((row) => row.rowId),
+    unavailable: rows.length > 0 && spkState.unavailable,
+  }),
+}));
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -171,6 +180,8 @@ const renderAtUrl = (url = '/timesheets') =>
 const copyButton = () => screen.getByRole('button', { name: 'Copy last week' });
 
 beforeEach(() => {
+  spkState.required.clear();
+  spkState.unavailable = false;
   sheetSeq = 0;
   entrySeq = 0;
   sheetsState.data = [];
@@ -182,6 +193,18 @@ beforeEach(() => {
 });
 
 describe('Timesheets — Copy last week (draft weeks)', () => {
+  it('blocks a required work order and keeps an internal project submittable', () => {
+    const today = currentWeekStr();
+    sheetsState.data = [sheet('Draft', today, [entry('p-solar-1', 'Meridian Solar Phase 1', 'SP-2401', today, 8)])];
+    spkState.required.add('p-solar-1');
+    const view = renderAtUrl();
+    expect(within(screen.getByTestId('timesheets-row-attribution')).getByRole('alert')).toHaveTextContent('Choose a work order. This project uses work orders.');
+    expect(within(screen.getByTestId('timesheets-footer')).getByRole('button', { name: 'Submit week' })).toBeDisabled();
+    view.unmount();
+    spkState.required.clear();
+    renderAtUrl();
+    expect(within(screen.getByTestId('timesheets-footer')).getByRole('button', { name: 'Submit week' })).toBeEnabled();
+  });
   it('copies last week rows into the empty draft week with shifted hours + note, and marks the week dirty (no silent write)', async () => {
     const lastMon = lastWeekStr();
     const lastFri = iso(shiftDays(getWeekStartDate(), -3)); // last week's Friday (Monday + 4)
