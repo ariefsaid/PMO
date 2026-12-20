@@ -351,6 +351,38 @@ describe('large subcontract certificate picker scopes', () => {
     expect(page.rows.map((row) => row.po_id)).toEqual(['0000', '0001', '0002']);
     expect(page.hasMore).toBe(false);
   });
+  it('uses database instant order across pages, including microseconds and UTC offsets', async () => {
+    const rows = Array.from({ length: 26 }, (_, i) => ({ ...order(i * 5), created_at: '2026-12-01T12:00:00.1+00:00' }));
+    rows.push({ ...order(130), created_at: '2026-12-01T12:00:00+00:00' });
+    const other = [
+      { ...order(11), created_at: '2026-12-01T12:00:00.000999Z' },
+      { ...order(1), created_at: '2026-12-01T19:00:00.000001+07:00' },
+      { ...order(6), created_at: '2026-12-01T12:00:00.000001Z' },
+    ];
+    const ids: string[] = [];
+    for (const offset of [0, 25]) {
+      h.result.queue.push({ data: rows.slice(0, offset + 26), error: null }, { data: other, error: null });
+      const page = await searchSubcontractPos({ query: '', projectIds: projects.slice(0, 65), offset });
+      ids.push(...page.rows.map((r) => r.po_id));
+    }
+    expect(ids).toEqual([...rows.slice(0, 26), ...other, rows[26]].map((r) => r.id));
+  });
+  it('keeps later title-only matches in scope after 200 earlier matches with prices hidden', async () => {
+    setHidePricesActive(true);
+    const scope = projects.slice(0, 65);
+    h.result.queue.push({ data: projects.slice(0, 200).map((id) => ({ id })), error: null },
+      { data: [{ id: projects[201] }], error: null });
+    for (let i = 0; i < 4; i++) h.result.queue.push({ data: [], error: null });
+    h.result.queue.push({ data: [order(1)], error: null });
+    const page = await searchSubcontractPos({ query: 'steel', projectIds: scope, offset: 0 });
+    expect(page.rows.map((r) => r.po_id)).toEqual(['0001']);
+    expect(h.calls.from.every((table) => table.endsWith('_masked'))).toBe(true);
+    expect((h.calls.in as [string, string[]][]).filter(([field]) => field === 'project_id')).toEqual([
+      ['project_id', scope.slice(0, 64)], ['project_id', scope.slice(64)],
+    ]);
+    expect(h.calls.in).toContainEqual(['procurements.project_id', scope.slice(64)]);
+    expect(h.calls.or.at(-1)).toContain(projects[201]);
+  });
   it('surfaces a later project read failure instead of showing incomplete options', async () => {
     h.result.queue.push({ data: [order(0)], error: null }, { data: null, error: { code: '42501', message: 'read failed' } });
     await expect(searchSubcontractPos({ query: '', projectIds: projects, offset: 0 })).rejects.toMatchObject({ code: '42501' });

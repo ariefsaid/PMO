@@ -301,8 +301,13 @@ export async function listSubcontractPos(): Promise<SubcontractPoOption[]> {
 }
 
 export const SUBCONTRACT_PO_SEARCH_PAGE_SIZE = 25;
-/** Most procurement ids a typed title can match; a broader word narrows by typing more of it. */
-const SUBCONTRACT_PO_TITLE_MATCH_LIMIT = 200;
+
+// Match PostgreSQL timestamptz ordering across offsets without losing sub-millisecond precision.
+function instantMicros(value: string): number {
+  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!m) return Date.parse(value) * 1000;
+  return Date.parse(`${m[1]}T${m[2]}${m[4]}`) * 1000 + Number((m[3] ?? '').padEnd(6, '0').slice(0, 6));
+}
 
 // Two UUID filters share the URL budget, one for projects and one for title matches.
 const FILTER_IDS = 64;
@@ -327,19 +332,16 @@ export async function searchSubcontractPos(
   const term = input.query.trim();
   const scopes = input.projectIds ? idChunks([...new Set(input.projectIds)]) : [undefined];
   const titleIds: string[][] = [];
-  let remaining = SUBCONTRACT_PO_TITLE_MATCH_LIMIT;
   for (const scope of scopes) {
-    const ids: string[] = [];
-    if (term && remaining > 0) {
+    const matches = term ? await fetchAllRowsByKeyset<{ id: string }>((afterId, limit) => {
       let titles = supabase.from(priceSource('procurements') as 'procurements').select('id')
-        .eq('is_subcontract', true).ilike('title', likeContains(term));
+        .eq('is_subcontract', true).ilike('title', likeContains(term))
+        .order('id', { ascending: true });
       if (scope) titles = titles.in('project_id', scope);
-      const { data, error } = await titles.order('id', { ascending: true }).limit(remaining);
-      if (error) throwRpc(error);
-      for (const row of data ?? []) ids.push(row.id);
-      remaining -= ids.length;
-    }
-    titleIds.push(ids);
+      if (afterId !== null) titles = titles.gt('id', afterId);
+      return titles.limit(limit);
+    }) : [];
+    titleIds.push(matches.map(({ id }) => id));
   }
 
   // A single query can page directly. With multiple filters the global page may
@@ -374,7 +376,8 @@ export async function searchSubcontractPos(
     }
   }
   const ordered = [...rows.values()];
-  if (merge) ordered.sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
+  if (merge) ordered.sort((a, b) =>
+    instantMicros(b.created_at) - instantMicros(a.created_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const page = ordered.slice(input.offset - start, end - start + 1);
   return { rows: mapSubcontractPoRows(page.slice(0, SUBCONTRACT_PO_SEARCH_PAGE_SIZE)), hasMore: page.length > SUBCONTRACT_PO_SEARCH_PAGE_SIZE };
 }
