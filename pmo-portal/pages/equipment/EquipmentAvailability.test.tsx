@@ -346,3 +346,49 @@ describe('Equipment availability next-page failure', () => {
   });
   it('does not retry by itself', () => { failNext(); renderPage(); expect(h.fetchNext).not.toHaveBeenCalled(); });
 });
+
+describe('E13 CF-EQ-1 and CF-EQ-2 job events', () => {
+  type Tap = { event: string; properties: Record<string, unknown> };
+  const tapWin = window as unknown as { __pmoAnalyticsTap?: Tap[] };
+  const jobTap = () => (tapWin.__pmoAnalyticsTap ?? []).filter((e) => e.event.startsWith('user_job_')).map((e) => `${e.event}:${e.properties.job_id}`);
+  beforeEach(async () => {
+    (await import('@/src/lib/analytics/jobs')).__resetJobsForTests();
+    tapWin.__pmoAnalyticsTap = [];
+  });
+
+  it('CF-EQ-1 starts at the first pick, once, and finishes when the bulk save resolves', async () => {
+    renderPage();
+    expect(jobTap()).toEqual(['user_job_started:CF-EQ-2']);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status of EQU-1' }), 'broken');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status of EQU-2' }), 'ready');
+    expect(jobTap()).toEqual(['user_job_started:CF-EQ-2', 'user_job_started:CF-EQ-1']);
+    await userEvent.click(screen.getByRole('button', { name: 'Save statuses' }));
+    await waitFor(() => expect(jobTap()).toContain('user_job_done:CF-EQ-1'));
+  });
+
+  it('CF-EQ-1 a second save in the same mount starts and finishes again', async () => {
+    renderPage();
+    for (const status of ['broken', 'ready']) {
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status of EQU-1' }), status);
+      await userEvent.click(screen.getByRole('button', { name: 'Save statuses' }));
+      await waitFor(() => expect(jobTap().filter((e) => e === 'user_job_done:CF-EQ-1')).toHaveLength(status === 'broken' ? 1 : 2));
+    }
+    expect(jobTap().filter((e) => e === 'user_job_started:CF-EQ-1')).toHaveLength(2);
+  });
+
+  it('CF-EQ-1 sends no done when the bulk save rejects', async () => {
+    h.bulk = vi.fn().mockRejectedValue(new Error('refused'));
+    renderPage();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status of EQU-1' }), 'broken');
+    await userEvent.click(screen.getByRole('button', { name: 'Save statuses' }));
+    await waitFor(() => expect(h.bulk).toHaveBeenCalledTimes(1));
+    expect(jobTap()).not.toContain('user_job_done:CF-EQ-1');
+  });
+
+  it('CF-EQ-2 (partly) finishes at the first change of the metric interval', async () => {
+    h.role = 'Finance';
+    renderPage();
+    await userEvent.selectOptions(screen.getByLabelText('Metric interval'), 'week');
+    expect(jobTap()).toEqual(['user_job_started:CF-EQ-2', 'user_job_done:CF-EQ-2']);
+  });
+});

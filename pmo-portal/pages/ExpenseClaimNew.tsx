@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
@@ -64,6 +65,7 @@ const ExpenseClaimNew: React.FC = () => {
   const isDesktop = useIsDesktop();
   const receiptInput = useRef<HTMLInputElement>(null);
   const saveInFlight = useRef(false);
+  useEffect(() => { safeTrack(() => trackJobStarted('ENG-8')); }, []);
   const [title, setTitle] = useState('');
   const [titleEdited, setTitleEdited] = useState(false);
   const [projectId, setProjectId] = useState('');

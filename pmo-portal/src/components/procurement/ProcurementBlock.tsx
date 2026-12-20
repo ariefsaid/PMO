@@ -25,7 +25,7 @@ import { ExportButton, useExport } from '@/src/components/export';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { safeTrack, trackJobDone, trackPurchaseApproved } from '@/src/lib/analytics';
+import { safeTrack, trackJobDone, trackJobStarted, trackPurchaseApproved } from '@/src/lib/analytics';
 import { useAuth } from '@/src/auth/useAuth';
 import { useProject } from '@/src/hooks/useProjects';
 import { useProcurements, useProjectProcurements } from '@/src/hooks/useProcurements';
@@ -1118,7 +1118,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                 total={paged ? undefined : rows.length}
               />
               {canCreate && showCreate && (
-                <Button size="sm" onClick={() => navigate(projectId ? `/procurement/new?project=${encodeURIComponent(projectId)}` : '/procurement/new')}>
+                <Button size="sm" onClick={() => { if (projectId) safeTrack(() => trackJobStarted('ENG-3', 'ENG-4')); navigate(projectId ? `/procurement/new?project=${encodeURIComponent(projectId)}` : '/procurement/new'); }}>
                   <Icon name="plus" />{t('projectDetail.procurement.newRequest', 'New procurement')}
                 </Button>
               )}

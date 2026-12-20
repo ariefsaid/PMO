@@ -235,7 +235,10 @@ export default function ProcurementCreate() {
   const originPath = origin.path;
   const backLabel = origin.kind === 'stock' ? t('backToStock', 'Stock') : origin.kind === 'project' ? t('backToProject', 'project') : t('backToProcurement', 'Procurement');
   const backToProcurement = () => {
-    guardLeave(() => navigate(originPath));
+    guardLeave(() => {
+      if (origin.kind === 'project') safeTrack(() => trackJobDone('ENG-4'));
+      navigate(originPath);
+    });
   };
   // Discard means discard: the whole draft goes, not just the chosen type (C7). The project
   // preselected by the link is the form's starting value, not typed input, so it stays.
@@ -372,6 +375,7 @@ export default function ProcurementCreate() {
         trackJobDone('PM-4');
         if (restock !== null) trackJobDone('PUR-8');
       });
+      if (origin.kind === 'stock') safeTrack(() => trackJobDone('ENG-6', 'STO-5', 'CF-SK-5'));
       if (linePlanningOn && attemptHave === 'need') {
         // The draft exists; set category and date per filled line. A failure leaves the request saved and is reported once.
         const filled = input.lines.filter((line) => planning[line.id]?.categoryId || planning[line.id]?.neededBy);

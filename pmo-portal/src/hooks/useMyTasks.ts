@@ -47,6 +47,7 @@ export function useMyTaskMutations() {
     onSuccess: (data, vars) => {
       invalidate(data, vars);
       if (vars.status === 'Done') safeTrack(() => trackJobDone('CF-PM-6'));
+      safeTrack(() => trackJobDone('ENG-11'));
     },
   });
 

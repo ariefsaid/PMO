@@ -9,6 +9,8 @@ import React from 'react';
 import i18next from 'i18next';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AppError } from '@/src/lib/appError';
+import { addBuilderFilter } from '../__tests__/projectFilterBuilder.helpers';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { buildExportRows } from '@/src/lib/export';
 import type { StockLedgerRow } from '@/src/lib/db/stockReports';
 import stockEn from '@/public/locales/en/stock.json';
@@ -485,4 +487,31 @@ it('keeps a failed lookup recoverable even on an empty ledger', async () => {
   await vi.waitFor(() => expect(master.listWarehouses).toHaveBeenCalledTimes(2));
   expect(master.listItems).toHaveBeenCalledTimes(1);
   expect(reports.ledgerPage).toHaveBeenCalledTimes(1);
+});
+
+describe('StockLedger E13 STO-6 and CF-SK-4 job events (partly)', () => {
+  beforeEach(() => resetJobTap());
+
+  it('starts both ids once at the opening, and finishes at the first item filter', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await findActorNames();
+    expect(jobTap()).toEqual(['started:STO-6', 'started:CF-SK-4']);
+    await addBuilderFilter(user, 'Item', { value: /CEM/ });
+    expect(jobTap()).toEqual(['started:STO-6', 'started:CF-SK-4', 'done:STO-6', 'done:CF-SK-4']);
+  });
+
+  it('an item already in the URL is not a use of the filter', async () => {
+    renderPage('/stock/ledger?item=i1');
+    await findActorNames();
+    expect(jobTap()).toEqual(['started:STO-6', 'started:CF-SK-4']);
+  });
+
+  it('a filter change while an item is already set (a warehouse) is not the first item filter', async () => {
+    const user = userEvent.setup();
+    renderPage('/stock/ledger?item=i1');
+    await findActorNames();
+    await addBuilderFilter(user, 'Warehouse', { value: /SITE-A/ });
+    expect(jobTap()).toEqual(['started:STO-6', 'started:CF-SK-4']);
+  });
 });

@@ -104,6 +104,7 @@ export function useProcurementMutations(id: string) {
       if (to === 'Approved' || to === 'Rejected') safeTrack(() => { trackJobDone('PM-2'); trackJobDone('CF-AP-6'); });
       if (to === 'Rejected') safeTrack(() => trackJobDone('PM-3'));
       if (to === 'Ordered') safeTrack(() => trackJobDone('PUR-3'));
+      if (to === 'Requested') safeTrack(() => trackJobDone('ENG-3'));
     },
   });
 
@@ -272,6 +273,7 @@ export function useProcurementBulkTransition() {
       if (to === 'Approved' || to === 'Rejected') safeTrack(() => { trackJobDone('PM-2'); trackJobDone('CF-AP-6'); });
       if (to === 'Rejected') safeTrack(() => trackJobDone('PM-3'));
       if (to === 'Ordered') safeTrack(() => trackJobDone('PUR-3'));
+      if (to === 'Requested') safeTrack(() => trackJobDone('ENG-3'));
     },
   });
 }

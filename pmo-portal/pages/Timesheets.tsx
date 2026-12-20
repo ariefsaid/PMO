@@ -14,6 +14,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useNavigate, useSearchParams } from 'react-router';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { Trans, useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { TimesheetStatus } from '../types';
@@ -293,14 +294,17 @@ const TimesheetsPage: React.FC = () => {
     reopen.mutate(
       { id: currentTimesheet.id },
       {
-        onSuccess: () => toast(
+        onSuccess: () => {
+          safeTrack(() => trackJobStarted('ENG-2'));
+          toast(
             t('timesheets.toast.reopened.headline', 'Reopened for editing'),
             t(
               'timesheets.toast.reopened.detail',
               'Week moved back to Draft. Make your changes and resubmit.',
             ),
             'success',
-          ),
+          );
+        },
         onError: (err: unknown) => {
           const { headline, detail } = classifyMutationError(err);
           toast(headline, detail, 'warning');

@@ -98,7 +98,7 @@ describe('E13-REQ-08/09 registry rows', () => {
     expect(capture).not.toHaveBeenCalled();
     const wired = (Object.keys(JOBS) as JobId[]).filter((id) => JOBS[id].status === 'wired');
     const managerWired = (Object.keys(MANAGER_JOBS) as JobId[]).filter((id) => JOBS[id].status === 'wired');
-    expect(wired).toEqual(expect.arrayContaining(['ENG-1', 'STO-1', ...managerWired]));
+    expect(wired).toEqual(expect.arrayContaining(['ENG-1', 'PM-2', 'STO-1', ...managerWired]));
   });
 });
 

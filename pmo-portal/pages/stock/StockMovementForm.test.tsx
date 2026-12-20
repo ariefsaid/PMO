@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -500,3 +500,79 @@ describe('a movement form reads projects only when the project picker is opened'
   });
 });
 
+describe('E13 stock movement job events', () => {
+  type Tap = { event: string; properties: Record<string, unknown> };
+  const tapWin = window as unknown as { __pmoAnalyticsTap?: Tap[] };
+  const jobTap = () => (tapWin.__pmoAnalyticsTap ?? []).filter((e) => e.event.startsWith('user_job_')).map((e) => `${e.event}:${e.properties.job_id}`);
+  beforeEach(async () => {
+    (await import('@/src/lib/analytics/jobs')).__resetJobsForTests();
+    tapWin.__pmoAnalyticsTap = [];
+  });
+
+  it.each([
+    ['issue', ['ENG-7', 'STO-2', 'CF-SK-2']],
+    ['transfer', ['STO-3', 'CF-SK-2']],
+    ['receive', ['CF-SK-1']],
+  ] as const)('a %s form opening starts its jobs, once', async (kind, ids) => {
+    renderForm(kind);
+    await screen.findByTestId('stock-movement-form');
+    expect(jobTap()).toEqual(ids.map((id) => `user_job_started:${id}`));
+  });
+
+  it('a posted issue finishes ENG-7, STO-2 and CF-SK-2', async () => {
+    renderForm('issue');
+    await fillIssue();
+    await userEvent.click(screen.getByRole('button', { name: 'Post issue' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(jobTap().filter((e) => e.startsWith('user_job_done'))).toEqual(['user_job_done:ENG-7', 'user_job_done:STO-2', 'user_job_done:CF-SK-2']));
+  });
+
+  it('a rejected post sends no done', async () => {
+    documents.create.mockRejectedValueOnce(new Error('network down'));
+    renderForm('issue');
+    await fillIssue();
+    await userEvent.click(screen.getByRole('button', { name: 'Post issue' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
+    expect(jobTap().filter((e) => e.startsWith('user_job_done'))).toEqual([]);
+  });
+
+  async function fillTransfer() {
+    await pickOption(await screen.findByLabelText(/^From warehouse/), /SITE-A/);
+    await pickOption(screen.getByLabelText(/^To warehouse/), /SITE-B/);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.type(screen.getByLabelText(/^Quantity/), '2');
+  }
+
+  it('STO-3 one-step: a posted transfer finishes STO-3 and CF-SK-2, and Save draft sends no done', async () => {
+    renderForm('transfer');
+    await fillTransfer();
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(documents.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ post: false })));
+    expect(jobTap()).toEqual(['user_job_started:STO-3', 'user_job_started:CF-SK-2']);
+    cleanup();
+    documents.create.mockClear();
+    renderForm('transfer');
+    await fillTransfer();
+    await userEvent.click(screen.getByRole('button', { name: 'Post stock transfer' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(documents.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ post: true })));
+    await waitFor(() => expect(jobTap().filter((e) => e.startsWith('user_job_done'))).toEqual(['user_job_done:STO-3', 'user_job_done:CF-SK-2']));
+  });
+
+  it('CF-SK-1 (partly): a posted receipt finishes CF-SK-1 after its start', async () => {
+    renderForm('receive', 'Project Manager');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.type(screen.getByLabelText(/^Quantity/), '10');
+    await userEvent.type(screen.getByLabelText(/^Unit cost/), '5');
+    expect(jobTap()).toEqual(['user_job_started:CF-SK-1']);
+    await userEvent.click(screen.getByRole('button', { name: 'Post receipt' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(jobTap()).toEqual(['user_job_started:CF-SK-1', 'user_job_done:CF-SK-1']));
+  });
+});

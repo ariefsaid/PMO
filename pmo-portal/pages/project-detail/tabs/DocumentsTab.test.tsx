@@ -10,6 +10,7 @@ import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { DocumentViewerProvider } from '@/src/components/documents';
 import { AppError } from '@/src/lib/appError';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 
 // ── Repository-seam-backed hooks are mocked; the tab is the unit under test. ──
 const { listState, childDocs, mutations, fileUploadState, revisionState, repositoryState, profilesState, pagingState } = vi.hoisted(() => ({
@@ -1766,5 +1767,31 @@ describe('DocumentsTab — Folders view (#2806 AC-DOCTREE-001)', () => {
     renderTab('Engineer', 'eng-1', '/?documentsView=folders');
     expect(screen.getByText('No Microsoft folder is linked to this project.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Link from Microsoft 365' })).not.toBeInTheDocument();
+  });
+});
+
+describe('DocumentsTab — E13 ENG-12 job events (partly)', () => {
+  beforeEach(() => resetJobTap());
+
+  it('starts once when the tab shows, with no done until a file is opened', () => {
+    renderTab('Admin', 'admin-1');
+    expect(jobTap()).toEqual(['started:ENG-12']);
+  });
+
+  it('finishes at the first preview, and the first download adds nothing more', async () => {
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    renderTab('Admin', 'admin-1');
+    await userEvent.click(screen.getByRole('button', { name: 'View Survey Report' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Preview file for Survey Report/i }));
+    await screen.findByRole('dialog', { name: 'Survey Report' });
+    expect(jobTap()).toEqual(['started:ENG-12', 'done:ENG-12']);
+  });
+
+  it('finishes at the first download when no preview came first', async () => {
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    renderTab('Admin', 'admin-1');
+    await userEvent.click(screen.getByRole('button', { name: 'View Survey Report' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Download file for Survey Report/i }));
+    await waitFor(() => expect(jobTap()).toEqual(['started:ENG-12', 'done:ENG-12']));
   });
 });

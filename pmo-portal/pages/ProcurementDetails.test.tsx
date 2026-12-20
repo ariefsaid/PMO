@@ -54,6 +54,7 @@ vi.mock('@/src/lib/repositories', async (importOriginal) => {
 
 import userEvent from '@testing-library/user-event';
 import React from 'react';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
 // Clicks the Confirm button inside the active confirm dialog (the
@@ -2514,4 +2515,26 @@ it('withholds detail figures while linked accounting documents are loading', () 
   renderPage();
   expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
   expect(screen.queryByTestId('procurement-money-summary')).not.toBeInTheDocument();
+});
+
+describe('E13 ENG-5 a requester sees where the request stands (partly)', () => {
+  it('sends a start and a done once for the requester of a request past Draft', () => {
+    resetJobTap();
+    mockEffectiveRole = 'Engineer';
+    detailState.data = { ...baseProcurement, status: 'Requested', requested_by_id: 'u-alice' };
+    renderPage();
+    expect(jobTap()).toEqual(['started:ENG-5', 'done:ENG-5']);
+  });
+
+  it('sends nothing for a Draft, or for a person who is not the requester', () => {
+    resetJobTap();
+    mockEffectiveRole = 'Engineer';
+    detailState.data = { ...baseProcurement, status: 'Draft', requested_by_id: 'u-alice' };
+    renderPage();
+    cleanup();
+    mockEffectiveRole = 'Finance';
+    detailState.data = { ...baseProcurement, status: 'Requested', requested_by_id: 'u-other' };
+    renderPage();
+    expect(jobTap()).toEqual([]);
+  });
 });

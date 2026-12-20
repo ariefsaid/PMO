@@ -30,6 +30,11 @@ const { upload } = vi.hoisted(() => ({ upload: vi.fn() }));
 vi.mock('@/src/lib/repositories/stockSiteWork', () => ({ stockSiteWorkRepository: { files: { upload } } }));
 
 import StockCount from './StockCount';
+import { __resetJobsForTests } from '@/src/lib/analytics/jobs';
+
+type Tap = { event: string; properties: Record<string, unknown> };
+const tapWin = window as unknown as { __pmoAnalyticsTap?: Tap[] };
+const jobTap = () => (tapWin.__pmoAnalyticsTap ?? []).filter((e) => e.event.startsWith('user_job_')).map((e) => `${e.event}:${e.properties.job_id}`);
 
 const unit = { id: 'u1', code: 'bag', name: 'Bag', whole_only: true, archived_at: null };
 const metre = { id: 'u2', code: 'm', name: 'Metre', whole_only: false, archived_at: null };
@@ -444,5 +449,36 @@ describe('StockCount', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(documents.saveDraft).toHaveBeenCalledTimes(1));
     expect(documents.saveDraft.mock.calls[0][1]).toMatchObject({ kind: 'count', warehouseId: 'w1', workOrderId: null });
+  });
+});
+
+describe('E13 STO-4 and CF-SK-6 job events', () => {
+  beforeEach(() => { __resetJobsForTests(); tapWin.__pmoAnalyticsTap = []; });
+
+  it('starts when a count opens and finishes when the post resolves', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    expect(jobTap()).toEqual(['user_job_started:STO-4', 'user_job_started:CF-SK-6']);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '100');
+    await userEvent.click(await screen.findByRole('button', { name: 'Post count' }));
+    await waitFor(() => expect(jobTap()).toEqual(['user_job_started:STO-4', 'user_job_started:CF-SK-6', 'user_job_done:STO-4', 'user_job_done:CF-SK-6']));
+  });
+
+  it('sends no done when the save rejects', async () => {
+    documents.create.mockRejectedValue(new Error('refused'));
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '100');
+    await userEvent.click(await screen.findByRole('button', { name: 'Post count' }));
+    await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
+    expect(jobTap()).toEqual(['user_job_started:STO-4', 'user_job_started:CF-SK-6']);
+  });
+
+  it('an adjustment starts nothing', async () => {
+    renderAt('/stock/new/adjustment', 'Project Manager');
+    await screen.findByLabelText(/^Warehouse/);
+    expect(jobTap()).toEqual([]);
   });
 });

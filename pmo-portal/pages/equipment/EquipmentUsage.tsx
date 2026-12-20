@@ -1,6 +1,7 @@
 import { ReturnedBanner } from '@/src/components/blocks/ReturnedBanner';
 import { mapBoundedSettled } from '@/src/lib/pagedRead';
 import React, { useEffect, useMemo, useState } from 'react';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
@@ -40,7 +41,6 @@ import { CostAttributionFields } from '@/src/components/workOrders/CostAttributi
 import { NO_ATTRIBUTION, type CostAttribution } from '@/src/lib/repositories/workOrderCosts';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
-import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 type Field = 'quantity' | 'fuel_litres' | 'trips';
 type Kind = 'work' | 'standby';
 /** One grid line: an (asset, project, kind, work order, discipline) slot, or a fuel/trips line opened under it. */
@@ -229,6 +229,7 @@ const EquipmentUsagePage: React.FC = () => {
     const raw = text.trim().replace(',', '.');
     setProblem(null);
     setClash(null);
+    if (raw !== '') safeTrack(() => trackJobStarted('ENG-10', 'CF-FC-5', 'CF-EQ-4'));
     try {
       if (row.field === 'quantity' && raw === '') {
         if (entry && isEditable(entry)) await archive.mutateAsync(entry.id);
@@ -249,6 +250,7 @@ const EquipmentUsagePage: React.FC = () => {
         : { asset_id: row.assetId, project_id: row.projectId, work_date: date, quantity: value ?? 0, unit: unit as UsageInput['unit'], kind: row.kind, ...(row.attribution.workOrderId || row.attribution.disciplineId ? { work_order_id: row.attribution.workOrderId, discipline_id: row.attribution.disciplineId } : {}) };
       const result = await save.mutateAsync(input);
       safeTrack(() => trackJobDone('CF-PM-2'));
+      safeTrack(() => trackJobDone('ENG-10', 'CF-FC-5', 'CF-EQ-4'));
       setWarnings((w) => {
         const next = { ...w };
         if (result.over_24h) next[date] = result.day_total_hours; else delete next[date];

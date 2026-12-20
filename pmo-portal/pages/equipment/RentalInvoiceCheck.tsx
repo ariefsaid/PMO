@@ -1,5 +1,6 @@
 import HourlyRentalCheck from './HourlyRentalCheck';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { DateField } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
@@ -24,6 +25,8 @@ export default function RentalInvoiceCheck({ assets, today, monthFrom, statusLab
   const { t } = useTranslation();
   const check = useRentalCheck();
   const [hourly, setHourly] = useState(false);
+  // CF-EQ-3 starts once, at the first machine pick.
+  const jobStarted = useRef(false);
   const [asset, setAsset] = useState('');
   const [start, setStart] = useState<string | null>(null);
   const [end, setEnd] = useState<string | null>(null);
@@ -39,7 +42,11 @@ export default function RentalInvoiceCheck({ assets, today, monthFrom, statusLab
     // The typed amount is read in the viewer's number convention and sent as a canonical decimal (#2618).
     const amount = invoice.trim() === '' ? '' : normalizeLocalizedDecimal(invoice, 2);
     if (amount === null) { setProblem(t('equipment:availability.amountInvalid', 'Enter the amount as a number with at most 2 decimals')); return; }
-    try { await check.mutateAsync({ assetId: asset, from, to, invoice: amount, reason: includeReason ? reason : undefined }); }
+    try {
+      await check.mutateAsync({ assetId: asset, from, to, invoice: amount, reason: includeReason ? reason : undefined });
+      safeTrack(() => trackJobDone('CF-EQ-3'));
+      jobStarted.current = false;
+    }
     catch (error) { setProblem(classifyMutationError(error).headline); }
   };
   const proofLink = async (path: string) => {
@@ -51,13 +58,16 @@ export default function RentalInvoiceCheck({ assets, today, monthFrom, statusLab
     {problem && <p role="alert" className="mb-3 text-destructive-text">{problem}</p>}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <AssetSearchField rentedOnly module="equipment" label={t('equipment:availability.rentedAsset', 'Rented machine')} value={asset || null}
-        noneLabel={t('equipment:availability.choose', 'Choose…')} onChange={(v) => { clear(); setAsset(v ?? ''); }} />
+        noneLabel={t('equipment:availability.choose', 'Choose…')} onChange={(v) => {
+          if (v && !jobStarted.current) { jobStarted.current = true; safeTrack(() => trackJobStarted('CF-EQ-3')); }
+          clear(); setAsset(v ?? '');
+        }} />
       <DateField label={t('equipment:availability.from', 'Invoice period from')} value={from} onChange={(v) => { clear(); setStart(v); }} />
       <DateField label={t('equipment:availability.to', 'Invoice period to')} value={to} onChange={(v) => { clear(); setEnd(v); }} />
       {!hourly && <NumberField localeAware label={t('equipment:availability.invoiceAmount', 'Vendor invoice amount')} value={invoice} onChange={(v) => { clear(); setInvoice(v); }} />}
     </div>
     <div className="mt-3"><Checkbox label={t('equipment:availability.hourly', 'Hourly rental')} checked={hourly} onChange={(v) => { clear(); setHourly(v); }}>{t('equipment:availability.hourly', 'Hourly rental')}</Checkbox></div>
-    {hourly ? <HourlyRentalCheck key={`${asset}:${from}:${to}`} assetId={asset} from={from} to={to} /> : <>
+    {hourly ? <HourlyRentalCheck key={`${asset}:${from}:${to}`} assetId={asset} from={from} to={to} onChecked={() => { jobStarted.current = false; }} /> : <>
     <Button variant="primary" className="mt-3" disabled={!asset || !from || !to || check.isPending} onClick={() => void run(false)}>{t('equipment:availability.runCheck', 'Check invoice')}</Button>
     {check.data && <div className="mt-4" role="region" aria-label={t('equipment:availability.result', 'Check result')}>
       <dl className="grid max-w-md grid-cols-2 gap-x-6 gap-y-1">
