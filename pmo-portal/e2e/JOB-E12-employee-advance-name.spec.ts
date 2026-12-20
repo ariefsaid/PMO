@@ -26,7 +26,6 @@ test('an engineer opens an employee cash advance and reads its Indonesian name',
     await page.goto(`/expenses/${data.id}`);
     await expect(page.getByText('Uang muka karyawan', { exact: true })).toBeVisible();
   } finally {
-    const removed = await admin.from('expense_claims').delete().eq('id', data.id);
-    if (removed.error) throw removed.error;
+    await admin.from('expense_claims').delete().eq('id', data.id).throwOnError();
   }
 });

@@ -805,7 +805,7 @@ const ApprovalsPageBody: React.FC = () => {
     invoices,
     materialError,
     materialHeadersError,
-    materialHeadersState.refetch,
+    materialHeadersState,
     bastError,
     databaseError,
     refetchProc,
