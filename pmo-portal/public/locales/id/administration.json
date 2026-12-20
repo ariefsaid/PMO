@@ -1544,5 +1544,9 @@
     "confirmBody": "Perubahan yang belum disimpan akan hilang.",
     "discard": "Buang perubahan",
     "stay": "Tetap di halaman ini"
+  },
+  "equipmentTargets": {
+    "loadError": "Target peralatan tidak dapat dimuat",
+    "readOnly": "Hanya pengelola peralatan yang berwenang dapat mengubah target ini."
   }
 }

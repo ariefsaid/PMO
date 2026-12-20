@@ -6,6 +6,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { EquipmentTargetsContext, useEquipmentTargets, useSetEquipmentTargets } from '@/src/hooks/useEquipmentTargets';
+import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { DEFAULT_EQUIPMENT_TARGETS } from '@/src/lib/db/equipmentAvailability';
 
 /** #2701: the availability target, the use target and the escalation limit are organisation settings. Both pieces here
@@ -19,7 +20,7 @@ const Loaded: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 export const EquipmentTargetsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   useHasProviders() ? <Loaded>{children}</Loaded> : <>{children}</>;
 
-const Form: React.FC<{ onProblem: (headline: string) => void }> = ({ onProblem }) => {
+const Form: React.FC<{ onProblem: (headline: string) => void; deferred?: boolean; readOnly?: boolean }> = ({ onProblem, deferred = false, readOnly = false }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const data = useContext(EquipmentTargetsContext);
@@ -30,18 +31,21 @@ const Form: React.FC<{ onProblem: (headline: string) => void }> = ({ onProblem }
   const avValue = av ?? (data.availability_target_pct != null ? String(data.availability_target_pct) : '');
   const utValue = ut ?? (data.utilisation_target_pct != null ? String(data.utilisation_target_pct) : '');
   const limValue = lim ?? String(data.escalation_down_days);
+  const reset = () => { setAv(null); setUt(null); setLim(null); onProblem(''); };
+  const submit = async () => {
+    onProblem('');
+    try { await save.mutateAsync({ availability: avValue.trim() || null, utilisation: utValue.trim() || null, escalationDays: limValue.trim() }); reset(); if (!deferred) toast(t('equipment:availability.targetsSaved', 'Targets saved'), undefined, 'success'); }
+    catch (err) { onProblem(classifyMutationError(err).headline); if (deferred) throw err; }
+  };
+  useSettingsSaveEntry(deferred && !readOnly ? { dirty: av !== null || ut !== null || lim !== null, invalid: !limValue.trim(), busy: save.isPending, save: submit, reset } : null);
   return (
     <div className="mb-3 flex flex-wrap items-end gap-2">
-      <TextField label={t('equipment:availability.availabilityTarget', 'Availability target (%)')} inputMode="decimal" value={avValue} onChange={setAv} />
-      <TextField label={t('equipment:availability.utilisationTarget', 'Use target (%)')} inputMode="decimal" value={utValue} onChange={setUt} />
-      <TextField label={t('equipment:availability.escalationLimit', 'Escalate after more than (days down)')} inputMode="numeric" value={limValue} onChange={setLim} />
-      <Button variant="outline" disabled={save.isPending || !limValue} onClick={() => {
-        void save.mutateAsync({ availability: avValue.trim() || null, utilisation: utValue.trim() || null, escalationDays: limValue.trim() })
-          .then(() => { setAv(null); setUt(null); setLim(null); toast(t('equipment:availability.targetsSaved', 'Targets saved'), undefined, 'success'); })
-          .catch((err: unknown) => onProblem(classifyMutationError(err).headline));
-      }}>{t('equipment:availability.saveTargets', 'Save targets')}</Button>
+      <TextField label={t('equipment:availability.availabilityTarget', 'Availability target (%)')} inputMode="decimal" disabled={readOnly} value={avValue} onChange={setAv} />
+      <TextField label={t('equipment:availability.utilisationTarget', 'Use target (%)')} inputMode="decimal" disabled={readOnly} value={utValue} onChange={setUt} />
+      <TextField label={t('equipment:availability.escalationLimit', 'Escalate after more than (days down)')} inputMode="numeric" disabled={readOnly} value={limValue} onChange={setLim} />
+      {!deferred && <Button variant="outline" disabled={save.isPending || !limValue} onClick={() => void submit()}>{t('equipment:availability.saveTargets', 'Save targets')}</Button>}
     </div>
   );
 };
-export const EquipmentTargetSettings: React.FC<{ onProblem: (headline: string) => void }> = ({ onProblem }) =>
-  useHasProviders() ? <Form onProblem={onProblem} /> : null;
+export const EquipmentTargetSettings: React.FC<{ onProblem: (headline: string) => void; deferred?: boolean; readOnly?: boolean }> = ({ onProblem, deferred, readOnly }) =>
+  useHasProviders() ? <Form onProblem={onProblem} deferred={deferred} readOnly={readOnly} /> : null;

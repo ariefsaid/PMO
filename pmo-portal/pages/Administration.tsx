@@ -36,6 +36,7 @@ const NAV_GROUPS: readonly NavGroup[] = ['access', 'finance', 'purchasing', 'sto
 const SECTION_GROUP: Partial<Record<AdministrationSection, NavGroup>> = {
   users: 'access', people: 'access', 'document-types': 'access',
   accounting: 'finance', 'exchange-rates': 'finance', 'cost-attribution': 'finance',
+  'equipment-plan': 'equipment', 'equipment-targets': 'equipment',
   projects: 'projects', 'task-templates': 'projects',
   modules: 'general', terminology: 'general', 'document-categories': 'general',
   integrations: 'connections', 'scheduled-reports': 'connections', plan: 'plan', credits: 'plan',
@@ -63,8 +64,6 @@ const workLinks = (t: TFunction): { group: NavGroup; path: string; label: string
   { group: 'purchasing', path: '/purchase-types/settings', label: t('administration:adminShell.workLinks.purchaseTypes', 'Purchase types') },
   { group: 'purchasing', path: '/material-requests/settings', label: t('administration:adminShell.workLinks.materialRequests', 'Material requests') },
   { group: 'stock', path: '/stock/setup', label: t('administration:adminShell.workLinks.stockTransfers', 'Stock transfers and reservations') },
-  { group: 'equipment', path: '/equipment-plans/settings', label: t('administration:adminShell.workLinks.equipmentPlan', 'Monthly equipment plan') },
-  { group: 'equipment', path: '/equipment/availability', label: t('administration:adminShell.workLinks.equipmentTargets', 'Equipment targets') },
 ];
 
 function administrationSectionForPath(pathname: string): AdministrationSection | undefined {

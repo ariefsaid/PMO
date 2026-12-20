@@ -1544,5 +1544,9 @@
     "confirmBody": "Your unsaved changes will be lost.",
     "discard": "Discard changes",
     "stay": "Stay on this page"
+  },
+  "equipmentTargets": {
+    "loadError": "Could not load equipment targets",
+    "readOnly": "Only authorised equipment managers can change these targets."
   }
 }
