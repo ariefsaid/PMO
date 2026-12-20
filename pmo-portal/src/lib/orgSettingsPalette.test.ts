@@ -79,3 +79,14 @@ describe('buildSettingsPaletteItems (AC-OSM-034)', () => {
     expect(buildSettingsPaletteItems(tEn, instance, undefined, vi.fn())).toEqual([]);
   });
 });
+
+it.each([
+  ['dsrStockIssue', '/administration/stock-transfers'],
+  ['equipmentPlan', '/administration/equipment-plan'],
+  ['equipmentTargets', '/administration/equipment-targets'],
+])('opens the section editor for %s from the Admin palette', (key, path) => {
+  const navigate = vi.fn();
+  const items = buildSettingsPaletteItems(tEn, instance, 'Admin', navigate);
+  items.find(item => item.id === 'setting-' + key)!.run();
+  expect(navigate).toHaveBeenCalledWith(path);
+});
