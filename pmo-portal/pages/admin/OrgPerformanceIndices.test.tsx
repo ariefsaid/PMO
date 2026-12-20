@@ -1,3 +1,4 @@
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -72,4 +73,46 @@ it('saves only edited bands without writing the unreviewed enable flag', async (
   fireEvent.change(screen.getByLabelText(/Lower limit/), { target: { value: '0.8' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(h.save).toHaveBeenCalledWith({ low: 0.8, high: 1.1 }));
+});
+
+describe('shared performance settings', () => {
+  const card = (org = 'one') => (
+    <AuthContext.Provider value={{ currentUser: { org_id: org } } as never}>
+      <ToastProvider><SettingsSaveProvider><OrgPerformanceIndices /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>
+    </AuthContext.Provider>
+  );
+
+  it('keeps a rejected draft through refresh and retries only the edited limit', async () => {
+    const view = render(card());
+    fireEvent.change(screen.getByLabelText(/Lower limit/), { target: { value: '0,8' } });
+    h.settings.isError = true;
+    view.rerender(card());
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
+    h.settings.isError = false;
+    h.settings.data = { enabled: true, bands: { low: '0.90', high: '1.35' } };
+    view.rerender(card());
+    expect(screen.getByLabelText(/Lower limit/)).toHaveValue('0,8');
+    expect(screen.getByLabelText(/Upper limit/)).toHaveValue('1.35');
+    h.save.mockRejectedValueOnce(new Error('Limit refused'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Limit refused')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Lower limit/)).toHaveValue('0,8');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
+    expect(h.save.mock.calls).toEqual([[{ low: 0.8 }], [{ low: 0.8 }]]);
+  });
+
+  it('blocks malformed limits and clears pending changes on reset and organisation switch', () => {
+    const view = render(card());
+    fireEvent.change(screen.getByLabelText(/Upper limit/), { target: { value: '' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.getByLabelText(/Upper limit/)).toHaveValue('1.10');
+    fireEvent.change(screen.getByLabelText(/Lower limit/), { target: { value: '0.75' } });
+    view.rerender(card('two'));
+    expect(screen.getByLabelText(/Lower limit/)).toHaveValue('0.90');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(h.save).not.toHaveBeenCalled();
+  });
 });
