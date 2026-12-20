@@ -15,6 +15,7 @@ import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { SelectionActionBar } from '@/src/components/blocks/SelectionActionBar';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { ICON_TONE } from '@/src/components/blocks/figures/iconTone';
@@ -1069,10 +1070,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       >
         {(selectedRows.length > 0 || !filtersOutside) && <div className="flex min-h-[58px] flex-wrap items-center gap-2 border-b border-border px-3 py-2.5 sm:px-4">
           {selectedRows.length > 0 ? (
-            <>
-              <span aria-live="polite" className="mr-1 text-sm font-semibold text-foreground">
-                {t('projectDetail.procurement.selection.count', '{{count}} selected', { count: selectedRows.length })}
-              </span>
+            <SelectionActionBar label={t('projectDetail.procurement.selection.count', '{{count}} selected', { count: selectedRows.length })} summary={t('projectDetail.procurement.selection.count', '{{count}} selected', { count: selectedRows.length })}>
               <Button variant="ghost" size="sm" onClick={toggleVisibleSelection}>
                 {allVisibleSelected
                   ? t('projectDetail.procurement.selection.clearVisible', 'Clear visible')
@@ -1097,7 +1095,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
               <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>
                 {t('projectDetail.procurement.selection.clear', 'Clear selection')}
               </Button>
-            </>
+            </SelectionActionBar>
           ) : (
             <>
               {/* The host page that owns its filters (the purchases list) shows them above every view; a project tab keeps its own here. */}
