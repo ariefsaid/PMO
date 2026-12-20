@@ -1545,6 +1545,8 @@
   },
   "taskTemplatesNav": "Templat tugas",
   "pageSave": {
+    "listConflict": "Entri ini telah berubah atau dihapus. Setel ulang perubahan dan periksa daftar saat ini.",
+    "listUnavailable": "Perubahan ini tidak dapat disimpan saat daftar atau izin tidak tersedia.",
     "pendingArchive": "Akan diarsipkan",
     "count_one": "{{count}} perubahan belum disimpan",
     "count_other": "{{count}} perubahan belum disimpan",
