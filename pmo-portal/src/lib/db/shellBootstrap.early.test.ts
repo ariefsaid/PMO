@@ -103,3 +103,29 @@ it('E01-REQ-03: the early result never serves another person', async () => {
   m.dropEarlyShellBootstrap();
   expect(await m.earlyShellBootstrap(A, jwt(A, 'stored'))).toBeNull();
 });
+
+
+it('binds the RPC to the captured token even when the shared session changes', async () => {
+  const captured = session(A, 'captured', 3600);
+  localStorage.setItem(KEY, JSON.stringify(session(A, 'changed', 3600)));
+  const m = await load();
+  const { supabase } = await import('@/src/lib/supabase/client');
+  vi.spyOn(supabase.auth, 'getSession').mockResolvedValueOnce({ data: { session: captured }, error: null } as never);
+  m.startEarlyShellBootstrap();
+  expect((await m.earlyShellBootstrap(A, captured.access_token))?.profile?.id).toBe(A);
+  expect(rpcCalls()[0].auth).toBe(`Bearer ${captured.access_token}`);
+});
+
+it('rejects an old early result so the provider must read current permissions', async () => {
+  const stored = session(A, 'stored', 3600);
+  localStorage.setItem(KEY, JSON.stringify(stored));
+  const m = await load();
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  m.startEarlyShellBootstrap();
+  await vi.waitFor(() => expect(rpcCalls()).toHaveLength(1));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  clock.mockReturnValue(now + 10_000);
+  expect(await m.earlyShellBootstrap(A, stored.access_token)).toBeNull();
+  clock.mockRestore();
+});

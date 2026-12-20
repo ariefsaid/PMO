@@ -17,6 +17,7 @@ const ORG = '00000000-0000-0000-0000-000000000001';
 const PROFILE = { id: USER, org_id: ORG, full_name: 'Ana Engineer', role: 'Engineer', locale: null };
 
 vi.mock('@/src/lib/supabase/client', () => ({
+  createSessionReadClient: () => ({ rpc: state.rpc }),
   supabase: {
     auth: {
       getSession: vi.fn(() => Promise.resolve({ data: { session: { user: { id: state.sessionUser }, access_token: state.accessToken } } })),

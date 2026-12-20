@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { seedOrgReads } from './orgSettingsBatch';
 import { toRow, type ExternalDomainOwnershipDbRow } from './externalDomainOwnership';
-import { supabase } from '@/src/lib/supabase/client';
+import { createSessionReadClient, supabase } from '@/src/lib/supabase/client';
 import { rowsToOrgTerms, type OrgTermRow } from '@/src/lib/i18n/orgTerms';
 import { rowsToRoleNames, type RoleNameRow } from '@/src/lib/db/orgRoleNames';
 import { projectResolvedFeatures, type ResolvedFeatureRow } from '@/src/lib/db/orgFeatures';
@@ -37,9 +37,9 @@ export interface ShellBootstrap {
 }
 
 /** `null` when the call fails or is not deployed yet: the caller then reads the profile on its own. */
-export async function readShellBootstrap(): Promise<ShellBootstrap | null> {
+export async function readShellBootstrap(accessToken?: string): Promise<ShellBootstrap | null> {
   try {
-    const { data, error } = await supabase.rpc('shell_bootstrap');
+    const { data, error } = await (accessToken ? createSessionReadClient(accessToken) : supabase).rpc('shell_bootstrap');
     if (error || !data || typeof data !== 'object' || !('profile' in data)) return null;
     return data as unknown as ShellBootstrap;
   } catch {
@@ -49,29 +49,40 @@ export async function readShellBootstrap(): Promise<ShellBootstrap | null> {
 
 /**
  * The entry code starts the sign-in read before React renders (F4a). `getSession()` reads the stored session and refreshes
- * an expired token first; with no stored session nothing is sent. The read itself is the unchanged `readShellBootstrap()`.
+ * an expired token first; with no stored session nothing is sent. The RPC uses that exact token, independent of subsequent session changes.
  */
-let early: Promise<{ userId: string; accessToken: string; boot: ShellBootstrap | null } | null> | null = null;
+const EARLY_READ_WINDOW_MS = 3_000;
+let early: Promise<{ userId: string; accessToken: string; startedAt: number; completedAt: number; boot: ShellBootstrap | null } | null> | null = null;
 
 export function startEarlyShellBootstrap(): void {
+  const startedAt = Date.now();
   early = supabase.auth.getSession()
     .then(async ({ data }) => {
       const userId = data.session?.user?.id;
       const accessToken = data.session?.access_token;
-      return userId && accessToken ? { userId, accessToken, boot: await readShellBootstrap() } : null;
+      if (!userId || !accessToken) return null;
+      const boot = await readShellBootstrap(accessToken);
+      return { userId, accessToken, startedAt, completedAt: Date.now(), boot };
     })
     .catch(() => null);
 }
 
 /**
- * The early answer, taken once: only when it ran for this user and access token AND its profile is this user. Otherwise `null`: read
+ * The early answer, taken once: only when it ran recently for this user and access token AND its profile is this user. Otherwise `null`: read
  * again. In development, StrictMode's second effect therefore reads again; production runs the effect once.
  */
 export async function earlyShellBootstrap(userId: string, accessToken: string): Promise<ShellBootstrap | null> {
+  const providerStart = Date.now();
   const pending = early;
   early = null;
   const result = await pending;
-  return result?.userId === userId && !!accessToken && result.accessToken === accessToken && result.boot?.profile?.id === userId ? result.boot : null;
+  if (!result) return null;
+  const recent = result.startedAt <= providerStart
+    && providerStart - result.startedAt <= EARLY_READ_WINDOW_MS
+    && result.completedAt >= result.startedAt
+    && result.completedAt - providerStart <= EARLY_READ_WINDOW_MS;
+  return recent && result.userId === userId && !!accessToken && result.accessToken === accessToken
+    && result.boot?.profile?.id === userId ? result.boot : null;
 }
 
 /** A sign-out spends an early answer nobody took. */
