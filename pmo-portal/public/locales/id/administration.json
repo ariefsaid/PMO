@@ -1503,6 +1503,9 @@
       "peopleSettings": "Pengaturan"
     },
     "workLinks": {
+      "crewTools": "Laporan alat Kru",
+      "billingPlan": "Target dan mata uang penagihan",
+      "billingSteps": "Langkah penagihan",
       "purchaseTypes": "Jenis pembelian",
       "materialRequests": "Permintaan material",
       "stockTransfers": "Transfer dan reservasi stok",
