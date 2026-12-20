@@ -24,7 +24,7 @@ table or job and on a stale entry. Decision cell starts with `purge, <N days|mon
 | `agent_usage` | keep: owner decision pending (#1755); proposal 13 months for billing |
 | `agent_threads` | keep: owner decision pending (#1755); how long conversations are kept (privacy) |
 | `audit_events` | keep: audit trail; at scale split by year (#1746) |
-| `record_changes` | keep: audit trail; at scale split by year (#1746) |
+| `record_changes_store` | keep: audit trail; at scale split by year (#1746) |
 | `external_command_outbox` | keep: money-posting evidence |
 | `erp_financial_statement_*` | keep: raw ERP response and cleaned copy kept on purpose as statement evidence; an unfinished capture is replaced by the next one |
 | `procurement_status_events` | keep: procurement status history shown on the record |
