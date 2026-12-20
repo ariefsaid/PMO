@@ -108,3 +108,41 @@ describe('Administration non-working date drafts', () => {
     expect(s.add).toHaveBeenCalledTimes(1);
   });
 });
+
+function dateSection() {
+  return <MemoryRouter><SettingsSaveProvider administration><NonWorkingDatesCard /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>;
+}
+
+it.each(['enabled', 'canManage'] as const)('retains a protected draft when %s becomes false', async key => {
+  const { rerender } = render(dateSection());
+  await userEvent.type(screen.getByLabelText('Date'), '2026-12-25');
+  await userEvent.click(screen.getByRole('button', { name: 'Add date' }));
+  s[key] = false;
+  rerender(dateSection());
+  expect(screen.queryByTestId('nwd-2026-12-25')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  s[key] = true;
+  rerender(dateSection());
+  expect(screen.getByTestId('nwd-empty')).toBeVisible();
+  expect(s.add).not.toHaveBeenCalled();
+});
+
+it('retries a replacement label without deleting the same day twice', async () => {
+  s.list = [{ date: '2026-12-25', label: 'Old' }];
+  s.add.mockRejectedValueOnce(new Error('offline'));
+  render(dateSection());
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
+  await userEvent.click(dialog.querySelector('button:last-of-type') as HTMLElement);
+  await userEvent.type(screen.getByLabelText('Date'), '2026-12-25');
+  await userEvent.type(screen.getByLabelText('Label (optional)'), 'New');
+  await userEvent.click(screen.getByRole('button', { name: 'Add date' }));
+  expect(screen.getByTestId('nwd-2026-12-25')).toHaveTextContent('New');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(s.remove.mock.invocationCallOrder[0]).toBeLessThan(s.add.mock.invocationCallOrder[0]);
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(s.remove).toHaveBeenCalledTimes(1);
+  expect(s.add).toHaveBeenCalledTimes(2);
+  expect(s.add).toHaveBeenLastCalledWith({ date: '2026-12-25', label: 'New' });
+});

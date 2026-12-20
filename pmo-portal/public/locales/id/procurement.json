@@ -1041,6 +1041,8 @@
     "savedToast": "Pengaturan pesanan pembelian disimpan"
   },
   "threeWayMatchSettings": {
+    "conflict": "Toleransi yang tersimpan berubah. Atur ulang untuk melihat nilai terbaru sebelum mengedit lagi.",
+    "resetDraft": "Atur ulang",
     "heading": "Pencocokan tiga arah",
     "loadError": "Pengaturan pencocokan tiga arah tidak dapat dimuat",
     "switch": "Periksa tagihan vendor terhadap pesanan dan penerimaan sebelum pembayaran",

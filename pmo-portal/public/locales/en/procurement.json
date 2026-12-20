@@ -1041,6 +1041,8 @@
     "savedToast": "Purchase order settings saved"
   },
   "threeWayMatchSettings": {
+    "conflict": "A saved tolerance changed. Reset to see the latest values before editing again.",
+    "resetDraft": "Reset",
     "heading": "Three-way match",
     "loadError": "Couldn’t load the three-way match setting",
     "switch": "Check vendor bills against the order and receipts before payment",

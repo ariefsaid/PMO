@@ -125,3 +125,26 @@ it('stages the match rule, protects Enter and keeps the held-bill check on the s
   await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
   expect(h.save).toHaveBeenCalledWith({ enabled: false, quantityTolerancePct: 5, amountTolerancePct: 2 });
 });
+
+it('protects an edited tolerance across refresh and resets to the latest saved rule', async () => {
+  h.canManage = true;
+  h.save.mockClear();
+  const client = new QueryClient();
+  const initial = { enabled: false, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' };
+  h.settings.mockResolvedValue(initial);
+  render(<MemoryRouter><QueryClientProvider client={client}>
+    <SettingsSaveProvider administration><OrgThreeWayMatch /><SettingsSaveAction /></SettingsSaveProvider>
+  </QueryClientProvider></MemoryRouter>);
+  const quantity = await screen.findByLabelText('Quantity tolerance (%)');
+  fireEvent.change(quantity, { target: { value: '10' } });
+  client.setQueryData(['three-way-match-settings', 'o'], { ...initial, amountTolerancePct: '3.00' });
+  await waitFor(() => expect(screen.getByLabelText('Amount tolerance (%)')).toHaveValue('3'));
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  client.setQueryData(['three-way-match-settings', 'o'], { ...initial, quantityTolerancePct: '7.00' });
+  expect(await screen.findByText(/saved tolerance changed/i)).toBeVisible();
+  expect(quantity).toHaveValue('10');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(quantity).toHaveValue('7');
+  expect(h.save).not.toHaveBeenCalled();
+});
