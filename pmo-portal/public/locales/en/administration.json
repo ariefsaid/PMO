@@ -1477,7 +1477,13 @@
       "access": "People and access",
       "setup": "Setup",
       "connections": "Connections",
-      "plan": "Plan"
+      "plan": "Plan",
+      "finance": "Finance",
+      "purchasing": "Purchasing",
+      "stock": "Stock",
+      "projects": "Projects and sites",
+      "equipment": "Equipment",
+      "general": "General"
     },
     "settingsGroups": {
       "numberingDescription": "Set project numbers and lists.",
@@ -1493,6 +1499,13 @@
       "projectsWorkOrders": "Work orders",
       "projectsIssues": "Issues",
       "peopleSettings": "Settings"
+    },
+    "workLinks": {
+      "purchaseTypes": "Purchase types",
+      "materialRequests": "Material requests",
+      "stockTransfers": "Stock transfers and reservations",
+      "equipmentPlan": "Monthly equipment plan",
+      "equipmentTargets": "Equipment targets"
     }
   },
   "roleChecklist": {
