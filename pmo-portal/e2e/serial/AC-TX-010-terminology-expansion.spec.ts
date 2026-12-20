@@ -18,13 +18,15 @@ test('AC-TX-010: an Admin renames a new term and a role; both persist and reset 
   const previousRoles = await db.from('org_role_names').select('*').eq('org_id', org).eq('role_key', 'storekeeper');
   if (previousTerms.error) throw previousTerms.error;
   if (previousRoles.error) throw previousRoles.error;
+  const savedTerms = previousTerms.data;
+  const savedRoles = previousRoles.data;
   async function cleanup() {
     const a = await db.from('org_terminology').delete().eq('org_id', org).eq('term_key', 'deliveryNote');
     if (a.error) throw a.error;
     const b = await db.from('org_role_names').delete().eq('org_id', org).eq('role_key', 'storekeeper');
     if (b.error) throw b.error;
-    if (previousTerms.data.length) { const restored = await db.from('org_terminology').insert(previousTerms.data); if (restored.error) throw restored.error; }
-    if (previousRoles.data.length) { const restored = await db.from('org_role_names').insert(previousRoles.data); if (restored.error) throw restored.error; }
+    if (savedTerms.length) { const restored = await db.from('org_terminology').insert(savedTerms); if (restored.error) throw restored.error; }
+    if (savedRoles.length) { const restored = await db.from('org_role_names').insert(savedRoles); if (restored.error) throw restored.error; }
   }
   try {
     await login(page, 'admin@acme.test');
