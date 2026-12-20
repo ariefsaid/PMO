@@ -1,6 +1,6 @@
 -- Role parity, paging and tenancy for the scoped purchase list (3023).
 begin;
-select plan(42);
+select plan(54);
 insert into organizations (id, name, built_in_roles_enabled) values
   ('30230000-0000-0000-0000-000000000001', 'Scoped list A', true),
   ('30230000-0000-0000-0000-000000000002', 'Scoped list B', false);
@@ -117,6 +117,61 @@ select set_config('request.jwt.claims', '{"sub":"30230000-0000-0000-0000-0000000
 select is((public.purchase_list_page()->>'needs_you_total')::integer,1,'Manager queue includes another requester on a managed project but not their own request');
 select is((select x->>'id' from jsonb_array_elements(public.purchase_list_page(null,null,'{"tab":"needs-you"}'::jsonb)->'rows') x),'30230000-0000-0000-0000-000000000301','needs-you page contains the actionable purchase');
 select is((select (t->>'needs_known_amount')::numeric from jsonb_array_elements(public.purchase_list_page()->'needs_you_totals') t where t->>'status' = 'Requested'),25::numeric,'Manager queue total is scoped to the actionable request');
+-- Compare the same scope before and after changes between cursor requests.
+select set_config('request.jwt.claims', '{"sub":"30230000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+create temporary table revision_3023 as select public.purchase_list_page() as first_page;
+select ok(coalesce((select first_page->>'set_revision' from revision_3023), '') <> '', 'set revision is nonempty');
+select is(public.purchase_list_page(
+  (select (first_page #>> '{rows,49,created_at}')::timestamptz from revision_3023),
+  (select (first_page #>> '{rows,49,id}')::uuid from revision_3023))->>'set_revision',
+  (select first_page->>'set_revision' from revision_3023), 'unchanged pages have the same revision');
+reset role;
+update procurements set title = 'Changed purchase' where id = md5('3023-purchase-102')::uuid;
+set local role authenticated;
+select isnt(public.purchase_list_page()->>'set_revision', (select first_page->>'set_revision' from revision_3023), 'an off-page purchase change changes revision');
+update revision_3023 set first_page = public.purchase_list_page();
+reset role;
+update erp_purchase_documents set grand_total = 101, doc_date = '2025-12-24' where id = '30230000-0000-0000-0000-000000000201';
+set local role authenticated;
+select isnt(public.purchase_list_page()->>'set_revision', (select first_page->>'set_revision' from revision_3023), 'linked document amount and date change revision');
+update revision_3023 set first_page = public.purchase_list_page(null,null,'{"raisedBy":"30230000-0000-0000-0000-0000000000c1"}'::jsonb);
+reset role;
+update procurements set requested_by_id = '30230000-0000-0000-0000-0000000000a1' where id = md5('3023-purchase-1')::uuid;
+update procurements set requested_by_id = '30230000-0000-0000-0000-0000000000c1' where id = '30230000-0000-0000-0000-000000000102';
+set local role authenticated;
+select isnt(public.purchase_list_page(null,null,'{"raisedBy":"30230000-0000-0000-0000-0000000000c1"}'::jsonb)->>'set_revision',
+  (select first_page->>'set_revision' from revision_3023), 'equal-count replacement changes revision');
+update revision_3023 set first_page = public.purchase_list_page();
+reset role;
+update profiles set full_name = 'Renamed requester' where id = '30230000-0000-0000-0000-0000000000c1';
+set local role authenticated;
+select isnt(public.purchase_list_page()->>'set_revision', (select first_page->>'set_revision' from revision_3023), 'visible identity changes revision');
+update revision_3023 set first_page = public.purchase_list_page();
+reset role;
+insert into procurement_status_events (procurement_id, org_id, from_status, to_status, notes)
+values (md5('3023-purchase-102')::uuid, '30230000-0000-0000-0000-000000000001', 'Draft', 'Requested', 'Revision test');
+set local role authenticated;
+select isnt(public.purchase_list_page()->>'set_revision', (select first_page->>'set_revision' from revision_3023), 'off-page status event changes revision');
+update revision_3023 set first_page = public.purchase_list_page();
+reset role;
+insert into procurement_receipts (org_id, procurement_id, gr_number, receipt_date, status)
+values ('30230000-0000-0000-0000-000000000001', md5('3023-purchase-102')::uuid, 'REV-3023', '2026-01-01', 'Complete');
+set local role authenticated;
+select isnt(public.purchase_list_page()->>'set_revision', (select first_page->>'set_revision' from revision_3023), 'off-page receipt changes revision');
+update revision_3023 set first_page = public.purchase_list_page();
+reset role;
+insert into procurement_items (org_id, procurement_id, name, quantity, rate)
+values ('30230000-0000-0000-0000-000000000001', '30230000-0000-0000-0000-000000000301', 'Route amount', 1, 999);
+set local role authenticated;
+select isnt(public.purchase_list_page()->'approval_routes', (select first_page->'approval_routes' from revision_3023), 'route hint changes when request amount changes');
+select isnt(public.purchase_list_page()->>'set_revision', (select first_page->>'set_revision' from revision_3023), 'route hint change changes revision');
+select set_config('request.jwt.claims', '{"sub":"30230000-0000-0000-0000-0000000000a3","role":"authenticated"}', true);
+update revision_3023 set first_page = public.purchase_list_page();
+reset role;
+update purchase_order_settings set order_job_roles = '{}' where org_id = '30230000-0000-0000-0000-000000000001';
+set local role authenticated;
+select isnt(public.purchase_list_page()->>'may_order', (select first_page->>'may_order' from revision_3023), 'ordering permission changes');
+select isnt(public.purchase_list_page()->>'set_revision', (select first_page->>'set_revision' from revision_3023), 'permission change changes revision');
 reset role;
 create temporary table original_purchase_page_3023 as
   select pg_get_functiondef('public.purchase_list_page(timestamp with time zone,uuid,jsonb)'::regprocedure) as definition;

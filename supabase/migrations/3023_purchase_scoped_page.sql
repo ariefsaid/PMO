@@ -11,6 +11,7 @@ declare
   v_restricted boolean;
   v_result jsonb;
   v_routes jsonb := '[]'::jsonb;
+  v_revision text;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
@@ -36,18 +37,21 @@ begin
        or (v_role = 'Project Manager' and pr.project_manager_id = v_uid)
   ), docs as materialized (
     select s.*,
-      coalesce((select jsonb_agg(jsonb_build_object('amount', r.amount, 'date', r.date, 'created_at', r.created_at, 'external_ref', r.external_ref))
+      coalesce((select jsonb_agg(jsonb_build_object('amount', r.amount, 'date', r.date, 'created_at', r.created_at, 'external_ref', r.external_ref) order by jsonb_build_object('amount', r.amount, 'date', r.date, 'created_at', r.created_at, 'external_ref', r.external_ref))
                 from public.purchase_requests_masked r where r.procurement_id = s.id), '[]'::jsonb) as purchase_requests,
-      coalesce((select jsonb_agg(jsonb_build_object('amount', o.amount, 'date', o.date, 'created_at', o.created_at, 'external_ref', o.external_ref))
+      coalesce((select jsonb_agg(jsonb_build_object('amount', o.amount, 'date', o.date, 'created_at', o.created_at, 'external_ref', o.external_ref) order by jsonb_build_object('amount', o.amount, 'date', o.date, 'created_at', o.created_at, 'external_ref', o.external_ref))
                 from public.purchase_orders_masked o where o.procurement_id = s.id), '[]'::jsonb) as purchase_orders,
       coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'currency', i.currency, 'amount', i.amount, 'invoice_date', i.invoice_date,
+                       'created_at', i.created_at, 'erp_outstanding_amount', i.erp_outstanding_amount, 'external_ref', i.external_ref,
+                       'voided_at', i.voided_at, 'status', i.status) order by jsonb_build_object('id', i.id, 'currency', i.currency, 'amount', i.amount, 'invoice_date', i.invoice_date,
                        'created_at', i.created_at, 'erp_outstanding_amount', i.erp_outstanding_amount, 'external_ref', i.external_ref,
                        'voided_at', i.voided_at, 'status', i.status))
                 from public.procurement_invoices_masked i where i.procurement_id = s.id), '[]'::jsonb) as procurement_invoices,
       coalesce((select jsonb_agg(jsonb_build_object('invoice_id', p.invoice_id, 'currency', p.currency, 'amount', p.amount,
+                       'date', p.date, 'created_at', p.created_at, 'status', p.status) order by jsonb_build_object('invoice_id', p.invoice_id, 'currency', p.currency, 'amount', p.amount,
                        'date', p.date, 'created_at', p.created_at, 'status', p.status))
                 from public.payments_masked p where p.procurement_id = s.id), '[]'::jsonb) as payments,
-      coalesce((select jsonb_agg(jsonb_build_object('doctype', e.erp_doctype, 'doc_date', e.doc_date, 'grand_total', e.grand_total, 'outstanding_amount', e.outstanding_amount))
+      coalesce((select jsonb_agg(jsonb_build_object('doctype', e.erp_doctype, 'doc_date', e.doc_date, 'grand_total', e.grand_total, 'outstanding_amount', e.outstanding_amount) order by jsonb_build_object('doctype', e.erp_doctype, 'doc_date', e.doc_date, 'grand_total', e.grand_total, 'outstanding_amount', e.outstanding_amount))
                 from public.erp_purchase_documents_linked e
                 where e.procurement_id = s.id and e.erp_docstatus = 1 and not e.pmo_owned), '[]'::jsonb) as erp_documents
     from scoped s
@@ -166,8 +170,22 @@ begin
            count(*) filter (where (case when needs_reason = 'pay' then unpaid else most_real end) is null),
            sum(case when needs_reason = 'pay' then unpaid else most_real end)
     from filtered group by currency, status
+  ), enriched as materialized (
+    select p.created_at, p.id, p.status,
+      (to_jsonb(p) - 'project_name' - 'project_short_name' - 'project_code' - 'project_manager_id' - 'vendor_name' - 'requester_name'
+         - 'n_req' - 'n_order' - 'n_inv' - 'n_pay' - 'n_erp' - 'req_sum' - 'order_sum' - 'invoice_sum' - 'paid_sum'
+         - 'erp_outstanding' - 'n_erp_inv' - 'n_erp_pay' - 'n_paid' - 'most_real' - 'unpaid') ||
+      jsonb_build_object('project', case when p.project_name is null then null else jsonb_build_object('name', p.project_name,
+        'short_name', p.project_short_name, 'code', p.project_code, 'project_manager_id', p.project_manager_id) end,
+        'vendor', case when p.vendor_name is null then null else jsonb_build_object('name', p.vendor_name) end,
+        'requested_by', case when p.requester_name is null then null else jsonb_build_object('full_name', p.requester_name) end,
+        'status_events', coalesce((select jsonb_agg(jsonb_build_object('to_status', e.to_status, 'created_at', e.created_at) order by jsonb_build_object('to_status', e.to_status, 'created_at', e.created_at))
+          from public.procurement_status_events e where e.procurement_id = p.id), '[]'::jsonb),
+        'receipts', coalesce((select jsonb_agg(jsonb_build_object('receipt_date', r.receipt_date, 'created_at', r.created_at) order by jsonb_build_object('receipt_date', r.receipt_date, 'created_at', r.created_at))
+          from public.procurement_receipts r where r.procurement_id = p.id), '[]'::jsonb)) as row_data
+    from filtered p
   ), page as materialized (
-    select * from filtered
+    select * from enriched
     where p_after_created_at is null or created_at < p_after_created_at
        or (created_at = p_after_created_at and id > p_after_id)
     order by created_at desc, id asc limit 50
@@ -180,30 +198,28 @@ begin
     'totals', (select coalesce(jsonb_agg(to_jsonb(t) - 'scope' order by t.currency, t.status), '[]'::jsonb) from totals t where scope = 'all'),
     'needs_you_totals', (select coalesce(jsonb_agg(to_jsonb(t) - 'scope' order by t.currency, t.status), '[]'::jsonb) from totals t where scope = 'needs_you'),
     'filtered_totals', (select coalesce(jsonb_agg(to_jsonb(t) - 'scope' order by t.currency, t.status), '[]'::jsonb) from totals t where scope = 'filtered'),
-    'rows', (select coalesce(jsonb_agg(
-      (to_jsonb(p) - 'project_name' - 'project_short_name' - 'project_code' - 'project_manager_id' - 'vendor_name' - 'requester_name'
-         - 'n_req' - 'n_order' - 'n_inv' - 'n_pay' - 'n_erp' - 'req_sum' - 'order_sum' - 'invoice_sum' - 'paid_sum'
-         - 'erp_outstanding' - 'n_erp_inv' - 'n_erp_pay' - 'n_paid' - 'most_real' - 'unpaid') ||
-      jsonb_build_object('project', case when p.project_name is null then null else jsonb_build_object('name', p.project_name,
-        'short_name', p.project_short_name, 'code', p.project_code, 'project_manager_id', p.project_manager_id) end,
-        'vendor', case when p.vendor_name is null then null else jsonb_build_object('name', p.vendor_name) end,
-        'requested_by', case when p.requester_name is null then null else jsonb_build_object('full_name', p.requester_name) end,
-        'status_events', coalesce((select jsonb_agg(jsonb_build_object('to_status', e.to_status, 'created_at', e.created_at))
-          from public.procurement_status_events e where e.procurement_id = p.id), '[]'::jsonb),
-        'receipts', coalesce((select jsonb_agg(jsonb_build_object('receipt_date', r.receipt_date, 'created_at', r.created_at))
-          from public.procurement_receipts r where r.procurement_id = p.id), '[]'::jsonb))
-      order by p.created_at desc, p.id asc), '[]'::jsonb) from page p)
+    '_all_rows', (select coalesce(jsonb_agg(row_data order by created_at desc, id asc), '[]'::jsonb) from enriched),
+    'rows', (select coalesce(jsonb_agg(row_data order by created_at desc, id asc), '[]'::jsonb) from page)
   ) into v_result;
   -- As on the existing list, an unavailable route hint leaves the row unrouted.
   begin
-    select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) into v_routes
-    from public.get_procurement_approval_routes(array(
-      select (x->>'id')::uuid from jsonb_array_elements(v_result->'rows') x where x->>'status' = 'Requested'
-    )) r;
+    select coalesce(jsonb_agg(route_data order by route_data), '[]'::jsonb) into v_routes
+    from (select jsonb_set(to_jsonb(r), '{approvers}',
+             coalesce((select jsonb_agg(a order by a) from jsonb_array_elements(r.approvers) a), '[]'::jsonb)) as route_data
+      from public.get_procurement_approval_routes(array(
+        select (x->>'id')::uuid from jsonb_array_elements(v_result->'_all_rows') x where x->>'status' = 'Requested'
+      )) r) routes;
   exception when others then
     v_routes := '[]'::jsonb;
   end;
-  return v_result || jsonb_build_object('approval_routes', v_routes);
+  -- Hash only the visible, projected set and its visible route hints, never underlying rows.
+  v_revision := md5(((v_result - 'rows') || jsonb_build_object('approval_routes', v_routes))::text);
+  return (v_result - '_all_rows') || jsonb_build_object(
+    'set_revision', v_revision,
+    'approval_routes', coalesce((select jsonb_agg(r order by r)
+      from jsonb_array_elements(v_routes) r
+      where exists (select 1 from jsonb_array_elements(v_result->'rows') x
+                    where x->>'id' = r->>'procurement_id')), '[]'::jsonb));
 end $$;
 revoke all on function public.purchase_list_page(timestamptz, uuid, jsonb) from public, anon;
 grant execute on function public.purchase_list_page(timestamptz, uuid, jsonb) to authenticated;
@@ -213,7 +229,7 @@ create function public.assert_purchase_list_page_3023() returns void
 language plpgsql stable security invoker set search_path = public, pg_temp as $$
 declare v_ok boolean;
 begin
-  select md5(p.prosrc) = '3f1eb7dcd63bdb6a517d527ed3baa1ed' and not p.prosecdef and p.provolatile = 's'
+  select md5(p.prosrc) = '71a35ca81f7a5c2cf05a7778baf36132' and not p.prosecdef and p.provolatile = 's'
          and not p.proretset and not p.proisstrict and p.pronargdefaults = 3
          and p.proconfig = array['search_path=public, pg_temp']::text[]
          and l.lanname = 'plpgsql' and p.prorettype = 'jsonb'::regtype
