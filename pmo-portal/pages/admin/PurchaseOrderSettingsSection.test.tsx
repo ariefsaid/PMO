@@ -195,3 +195,19 @@ it('protects unfinished and stale print edits and retries the shared save with p
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(h.setSettings).toHaveBeenCalledTimes(2));
 });
+
+it('blocks standalone printing changes after a conflicting refresh and offers reset', async () => {
+  h.canManage = true;
+  h.getSettings.mockResolvedValue(DEFAULT_SETTINGS);
+  h.setSettings.mockClear();
+  const client = new QueryClient();
+  render(<QueryClientProvider client={client}><ToastProvider><PurchaseOrderSettingsSection /></ToastProvider></QueryClientProvider>);
+  await userEvent.type(await screen.findByLabelText(/new signature block/i), 'Checked{Enter}');
+  client.setQueryData(['purchase-order-settings', 'org-test'], { ...DEFAULT_SETTINGS, authorisedCollectors: ['Latest'] });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+  expect(screen.getByText('Checked')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(await screen.findByText('Latest')).toBeVisible();
+  expect(screen.queryByText('Checked')).toBeNull();
+  expect(h.setSettings).not.toHaveBeenCalled();
+});

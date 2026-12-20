@@ -84,12 +84,14 @@ export default function PurchaseOrderSettingsSection() {
 
   const editing = Boolean(newCollector || newBlock);
   const invalid = !query.data || !canManage || query.isError || changed || editing;
+  const reset = () => { setNewBlock(''); setNewCollector(''); setBaseline(undefined); setError(null); };
   const shared = useSettingsSaveEntry({
     dirty: isDirty || editing, invalid, busy: mutations.setSettings.isPending,
-    reset: () => { setNewBlock(''); setNewCollector(''); setBaseline(undefined); setError(null); },
+    reset,
     save: async () => { if (!invalid && isDirty) await handleSave(); },
   });
   const handleSave = async () => {
+    if (invalid || !isDirty || mutations.setSettings.isPending) return;
     setError(null);
     try {
       await mutations.setSettings.mutateAsync({
@@ -284,7 +286,7 @@ export default function PurchaseOrderSettingsSection() {
                   variant="primary"
                   onClick={handleSave}
                   loading={mutations.setSettings.isPending}
-                  disabled={!isDirty || busy}
+                  disabled={invalid || !isDirty || busy}
                 >
                   {t('procurement:poSettings.saveChanges', 'Save changes')}
                 </Button>
@@ -298,7 +300,8 @@ export default function PurchaseOrderSettingsSection() {
               </div>
             )}
 
-            {shared && changed && <FieldError>{t('administration:printSettingsConflict', 'Purchase order print settings changed. Reset to review the latest values.')}</FieldError>}
+            {!shared && changed && <Button variant="outline" onClick={reset} disabled={busy}>{t('administration:pageSave.reset', 'Reset')}</Button>}
+            {changed && <FieldError>{t('administration:printSettingsConflict', 'Purchase order print settings changed. Reset to review the latest values.')}</FieldError>}
             {error && <FieldError>{error}</FieldError>}
           </>
         )}
