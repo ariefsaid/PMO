@@ -40,6 +40,43 @@ import { formatMoneyInputValue } from '@/src/lib/format';
  */
 const approverRoles = Constants.public.Enums.user_role.filter((role) => can('transition', 'procurement', { realRole: role }));
 
+type ApproverChange = {
+  key: string;
+  name: string;
+  project: string | null;
+  minAmount: number | null;
+} & ({ action: 'add'; profileId: string; projectId: string | null } | { action: 'remove'; id: string });
+
+function PendingApprover({ change, disabled, clear, write }: {
+  change: ApproverChange;
+  disabled: boolean;
+  clear: () => void;
+  write: () => Promise<unknown>;
+}) {
+  const { t } = useTranslation('administration');
+  const [error, setError] = useState('');
+  const section = React.useContext(SettingsSaveContext);
+  useSettingsSaveEntry({
+    dirty: true, invalid: disabled, reset: clear,
+    save: async () => {
+      try { await write(); clear(); }
+      catch (cause) {
+        const { headline, detail } = classifyMutationError(cause);
+        setError(detail || headline);
+        throw cause;
+      }
+    },
+  });
+  return <li className="flex flex-wrap items-center gap-2 text-control">
+    <span>{change.action === 'add' ? t('admin.spendApprovers.pendingAdd', 'Add on save') : t('admin.spendApprovers.pendingRemove', 'Remove on save')}</span>
+    <span className="font-medium">{change.name}</span>
+    <span>{change.project ?? t('admin.spendApprovers.overhead', 'Overhead')}</span>
+    {change.minAmount !== null && <span>{t('admin.spendApprovers.tiers.from', { amount: formatMoneyInputValue(change.minAmount) })}</span>}
+    <Button variant="ghost" size="sm" disabled={section?.saving} onClick={clear}>{t('admin.spendApprovers.undo', 'Undo')}</Button>
+    {error && <span role="alert" className="text-destructive-text">{error}</span>}
+  </li>;
+}
+
 const SpendApprovers: React.FC = () => {
   const { t } = useTranslation();
   const may = usePermission();
@@ -68,6 +105,9 @@ const SpendApprovers: React.FC = () => {
   });
   const tiersOn = tiersQuery.isError ? undefined : tiersQuery.data;
   const section = React.useContext(SettingsSaveContext);
+  const [pending, setPending] = useState<ApproverChange[]>([]);
+  const stage = (change: ApproverChange) => setPending((rows) =>
+    rows.some((row) => row.key === change.key) ? rows : [...rows, change]);
   const [tiersDraft, setTiersDraft] = useState<boolean | null>(null);
   const [tiersError, setTiersError] = useState<string>();
   const tiersChanged = tiersDraft !== null && tiersDraft !== tiersOn;
@@ -130,7 +170,13 @@ const SpendApprovers: React.FC = () => {
   }, [projectRows]);
 
   const onRemoveConfirm = async () => {
-    if (!removing) return;
+    if (!removing || !canManage || section?.saving) return;
+    if (section) {
+      stage({ key: removing.id, action: 'remove', id: removing.id, name: removing.fullName,
+        project: removing.projectName, minAmount: removing.minAmount ?? null });
+      setRemoving(null);
+      return;
+    }
     try {
       await removeMutation.mutateAsync(removing.id);
       toast(t('admin.spendApprovers.toast.removed', 'Approver removed'), removing.fullName, 'success');
@@ -233,7 +279,7 @@ const SpendApprovers: React.FC = () => {
                 )}
               </span>
               {canManage && (
-                <Button variant="ghost" size="sm" onClick={() => setRemoving(r)}>
+                <Button variant="ghost" size="sm" disabled={section?.saving || pending.some((row) => row.key === r.id)} onClick={() => setRemoving(r)}>
                   {t('admin.spendApprovers.remove', { defaultValue: 'Remove {{name}}', name: r.fullName })}
                 </Button>
               )}
@@ -315,7 +361,7 @@ const SpendApprovers: React.FC = () => {
                 {t('admin.spendApprovers.orgSet.title', 'Overhead and over-budget approvers')}
               </h3>
               {canManage && (
-                <Button variant="outline" size="sm" onClick={() => openAdd('org')}>
+                <Button variant="outline" size="sm" disabled={section?.saving} onClick={() => openAdd('org')}>
                   {t('admin.spendApprovers.addOrg', 'Add overhead approver')}
                 </Button>
               )}
@@ -328,7 +374,7 @@ const SpendApprovers: React.FC = () => {
                 {t('admin.spendApprovers.projectSet.title', 'Project approvers')}
               </h3>
               {canManage && (
-                <Button variant="outline" size="sm" onClick={() => openAdd('project')}>
+                <Button variant="outline" size="sm" disabled={section?.saving} onClick={() => openAdd('project')}>
                   {t('admin.spendApprovers.addProject', 'Add project approver')}
                 </Button>
               )}
@@ -353,12 +399,25 @@ const SpendApprovers: React.FC = () => {
         </div>
       )}
 
-      {adding && (
+      {canManage && section && pending.length > 0 && <ul className="space-y-2">
+        {pending.map((change) => <PendingApprover key={change.key} change={change}
+          disabled={isError || isPending}
+          clear={() => setPending((rows) => rows.filter((row) => row.key !== change.key))}
+          write={() => change.action === 'remove' ? removeMutation.mutateAsync(change.id)
+            : addMutation.mutateAsync({ profileId: change.profileId, projectId: change.projectId, minAmount: change.minAmount })} />)}
+      </ul>}
+      {adding && canManage && (
         <AddApproverModal
           mode={adding}
           submitError={saveError}
           onClose={() => setAdding(null)}
-          onSubmit={async (profileId, projectId, minAmount) => {
+          onSubmit={async (profileId, projectId, minAmount, name, project) => {
+            if (section) {
+              stage({ action: 'add', key: JSON.stringify([profileId, projectId, minAmount ?? 0]),
+                profileId, projectId, minAmount, name, project });
+              setAdding(null);
+              return;
+            }
             try {
               await addMutation.mutateAsync({ profileId, projectId, minAmount });
               toast(t('admin.spendApprovers.toast.added', 'Approver added'), '', 'success');
@@ -404,7 +463,7 @@ interface AddApproverModalProps {
   /** #559: owned by the parent (which owns the mutation), rendered here. */
   submitError: SubmitError | null;
   onClose: () => void;
-  onSubmit: (profileId: string, projectId: string | null, minAmount: number | null) => Promise<void>;
+  onSubmit: (profileId: string, projectId: string | null, minAmount: number | null, name: string, project: string | null) => Promise<void>;
 }
 
 const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, submitError, onClose, onSubmit }) => {
@@ -449,7 +508,9 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, submitError, 
     e.preventDefault();
     void form.handleSubmit(async (v) => {
       const raw = v.minAmount.trim();
-      await onSubmit(v.profileId, mode === 'project' ? v.projectId : null, raw === '' ? null : Number(raw));
+      const projectId = mode === 'project' ? v.projectId : null;
+      const project = projectId ? projectOptions?.find((option) => option.value === projectId)?.label ?? projectId : null;
+      await onSubmit(v.profileId, projectId, raw === '' ? null : Number(raw), person?.label ?? v.profileId, project);
     });
   };
 

@@ -783,6 +783,10 @@
       }
     },
     "spendApprovers": {
+      "pendingAdd": "Tambahkan saat disimpan",
+      "pendingRemove": "Hapus saat disimpan",
+      "overhead": "Biaya umum",
+      "undo": "Urungkan",
       "form": {
         "personNoun": "orang",
         "personNounPlural": "orang",

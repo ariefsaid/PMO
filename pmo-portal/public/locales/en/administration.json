@@ -783,6 +783,10 @@
       }
     },
     "spendApprovers": {
+      "pendingAdd": "Add on save",
+      "pendingRemove": "Remove on save",
+      "overhead": "Overhead",
+      "undo": "Undo",
       "form": {
         "personNoun": "person",
         "personNounPlural": "people",
