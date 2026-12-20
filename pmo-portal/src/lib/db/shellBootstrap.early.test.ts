@@ -40,10 +40,18 @@ afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.resetModules(); 
 const load = () => import('./shellBootstrap');
 const rpcCalls = () => calls.filter((c) => c.url.includes('/rpc/shell_bootstrap'));
 
+it('refuses an early result when the same user has a different access token', async () => {
+  localStorage.setItem(KEY, JSON.stringify(session(A, 'old', 3600)));
+  const m = await load();
+  m.startEarlyShellBootstrap();
+  expect(await m.earlyShellBootstrap(A, jwt(A, 'new'))).toBeNull();
+  expect(rpcCalls()).toHaveLength(1);
+});
+
 it('E01-REQ-03: with no stored session the entry code sends no read', async () => {
   const m = await load();
   m.startEarlyShellBootstrap();
-  expect(await m.earlyShellBootstrap(A)).toBeNull();
+  expect(await m.earlyShellBootstrap(A, jwt(A, 'stored'))).toBeNull();
   expect(rpcCalls()).toHaveLength(0);
 });
 
@@ -52,7 +60,7 @@ it('E01-REQ-02: one read of the same function, no parameter, with the stored acc
   localStorage.setItem(KEY, JSON.stringify(stored));
   const m = await load();
   m.startEarlyShellBootstrap();
-  const boot = await m.earlyShellBootstrap(A);
+  const boot = await m.earlyShellBootstrap(A, jwt(A, 'stored'));
   expect(boot?.profile?.id).toBe(A);
   expect(rpcCalls()).toHaveLength(1);
   expect(new URL(rpcCalls()[0].url).pathname).toBe('/rest/v1/rpc/shell_bootstrap');
@@ -63,7 +71,7 @@ it('E01-REQ-03: an expired stored token is refreshed before the read, and the re
   localStorage.setItem(KEY, JSON.stringify(session(A, 'old', -60)));
   const m = await load();
   m.startEarlyShellBootstrap();
-  expect((await m.earlyShellBootstrap(A))?.profile?.id).toBe(A);
+  expect((await m.earlyShellBootstrap(A, jwt(A, 'fresh')))?.profile?.id).toBe(A);
   const refresh = calls.findIndex((c) => c.url.includes('/auth/v1/token'));
   const read = calls.findIndex((c) => c.url.includes('/rpc/shell_bootstrap'));
   expect(refresh).toBeGreaterThanOrEqual(0);
@@ -77,21 +85,21 @@ it('E01-REQ-03: a failed early read gives no early result, so the caller reads a
   bootStatus = 500;
   const m = await load();
   m.startEarlyShellBootstrap();
-  expect(await m.earlyShellBootstrap(A)).toBeNull();
+  expect(await m.earlyShellBootstrap(A, jwt(A, 'stored'))).toBeNull();
 });
 
 it('E01-REQ-03: the early result never serves another person', async () => {
   localStorage.setItem(KEY, JSON.stringify(session(A, 'stored', 3600)));
   const m = await load();
   m.startEarlyShellBootstrap();
-  expect(await m.earlyShellBootstrap(B)).toBeNull();
+  expect(await m.earlyShellBootstrap(B, jwt(A, 'stored'))).toBeNull();
   // A profile that is not the session's user is discarded too.
   bootProfileId = B;
   m.startEarlyShellBootstrap();
-  expect(await m.earlyShellBootstrap(A)).toBeNull();
+  expect(await m.earlyShellBootstrap(A, jwt(A, 'stored'))).toBeNull();
   // A dropped (spent) result is gone.
   bootProfileId = A;
   m.startEarlyShellBootstrap();
   m.dropEarlyShellBootstrap();
-  expect(await m.earlyShellBootstrap(A)).toBeNull();
+  expect(await m.earlyShellBootstrap(A, jwt(A, 'stored'))).toBeNull();
 });

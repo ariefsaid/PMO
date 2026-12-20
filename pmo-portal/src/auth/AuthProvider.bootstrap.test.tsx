@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   from: vi.fn(),
   rpc: vi.fn(),
   sessionUser: '00000000-0000-0000-0000-0000000000a2',
+  accessToken: 'session-token',
 }));
 
 const USER = '00000000-0000-0000-0000-0000000000a2';
@@ -18,7 +19,7 @@ const PROFILE = { id: USER, org_id: ORG, full_name: 'Ana Engineer', role: 'Engin
 vi.mock('@/src/lib/supabase/client', () => ({
   supabase: {
     auth: {
-      getSession: vi.fn(() => Promise.resolve({ data: { session: { user: { id: state.sessionUser } } } })),
+      getSession: vi.fn(() => Promise.resolve({ data: { session: { user: { id: state.sessionUser }, access_token: state.accessToken } } })),
       onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
     },
     rpc: state.rpc,
@@ -67,6 +68,7 @@ beforeEach(() => {
   state.boot = BOOT;
   state.bootError = null;
   state.sessionUser = USER;
+  state.accessToken = 'session-token';
   dropEarlyShellBootstrap();
 });
 
@@ -147,6 +149,18 @@ describe('F4a: the read the entry code started', () => {
     expect(state.from).not.toHaveBeenCalled();
   });
 
+  it('reads fresh permissions when the same user has a new access token', async () => {
+    state.boot = { ...BOOT, may_see_prices: true };
+    startEarlyShellBootstrap();
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
+    state.accessToken = 'new-session-token';
+    state.boot = { ...BOOT, may_see_prices: false };
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText('Ana Engineer|')).toBeInTheDocument());
+    expect(state.rpc).toHaveBeenCalledTimes(2);
+    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe(false);
+  });
+
   it('E01-REQ-03: an early read for another person is discarded and never shows', async () => {
     const OTHER_PROFILE = { ...PROFILE, id: OTHER, full_name: 'Budi Other' };
     state.rpc.mockImplementationOnce(() => Promise.resolve({ data: { ...BOOT, profile: PROFILE }, error: null }));
@@ -175,8 +189,8 @@ describe('F4a: the read the entry code started', () => {
     state.rpc.mockImplementationOnce(() => new Promise((r) => { release = r; }));
     startEarlyShellBootstrap();
     const { earlyShellBootstrap } = await import('@/src/lib/db/shellBootstrap');
-    const taken = earlyShellBootstrap(USER);
-    expect(await earlyShellBootstrap(USER)).toBeNull();
+    const taken = earlyShellBootstrap(USER, 'session-token');
+    expect(await earlyShellBootstrap(USER, 'session-token')).toBeNull();
     release({ data: BOOT, error: null });
     expect((await taken)?.profile?.id).toBe(USER);
   });

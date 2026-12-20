@@ -51,26 +51,27 @@ export async function readShellBootstrap(): Promise<ShellBootstrap | null> {
  * The entry code starts the sign-in read before React renders (F4a). `getSession()` reads the stored session and refreshes
  * an expired token first; with no stored session nothing is sent. The read itself is the unchanged `readShellBootstrap()`.
  */
-let early: Promise<{ userId: string; boot: ShellBootstrap | null } | null> | null = null;
+let early: Promise<{ userId: string; accessToken: string; boot: ShellBootstrap | null } | null> | null = null;
 
 export function startEarlyShellBootstrap(): void {
   early = supabase.auth.getSession()
     .then(async ({ data }) => {
       const userId = data.session?.user?.id;
-      return userId ? { userId, boot: await readShellBootstrap() } : null;
+      const accessToken = data.session?.access_token;
+      return userId && accessToken ? { userId, accessToken, boot: await readShellBootstrap() } : null;
     })
     .catch(() => null);
 }
 
 /**
- * The early answer, taken once: only when it ran for this user AND its profile is this user. Otherwise `null`: read
+ * The early answer, taken once: only when it ran for this user and access token AND its profile is this user. Otherwise `null`: read
  * again. In development, StrictMode's second effect therefore reads again; production runs the effect once.
  */
-export async function earlyShellBootstrap(userId: string): Promise<ShellBootstrap | null> {
+export async function earlyShellBootstrap(userId: string, accessToken: string): Promise<ShellBootstrap | null> {
   const pending = early;
   early = null;
   const result = await pending;
-  return result?.userId === userId && result.boot?.profile?.id === userId ? result.boot : null;
+  return result?.userId === userId && !!accessToken && result.accessToken === accessToken && result.boot?.profile?.id === userId ? result.boot : null;
 }
 
 /** A sign-out spends an early answer nobody took. */
