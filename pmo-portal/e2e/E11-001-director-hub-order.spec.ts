@@ -50,8 +50,10 @@ test.describe('story 11.1 — the director dashboard order', () => {
     const decision = waits.getByTestId('approval-item').first().getByRole('link');
     if (await decision.count()) {
       const href = await decision.getAttribute('href');
+      if (!href) throw new Error('The waiting item needs a destination');
+      const destination = new URL(href, page.url()).href;
       await decision.click();
-      await expect(page).toHaveURL(new RegExp(`${href ?? ''}$`));
+      await expect(page).toHaveURL(destination);
       return;
     }
     const followTab = waits.getByRole('tab', { name: /^Follow-up work/ });
@@ -59,9 +61,10 @@ test.describe('story 11.1 — the director dashboard order', () => {
     const row = waits.getByRole('listitem').filter({ has: page.getByRole('link') }).first().getByRole('link');
     await expect(row).toBeVisible();
     const href = await row.getAttribute('href');
-    expect(href, 'a waiting row links to its fix').toBeTruthy();
+    if (!href) throw new Error('The waiting item needs a destination');
+    const destination = new URL(href, page.url()).href;
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page).toHaveURL(destination);
   });
 
   test('phone: the waiting block is the first group, above the figures', async ({ page }) => {
