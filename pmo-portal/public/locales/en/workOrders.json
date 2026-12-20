@@ -510,7 +510,6 @@
     "tileEmpty": "No open work orders",
     "until": "until {{date}}",
     "filter": {
-      "statusLabel": "Status",
       "all": "All",
       "late": "Late",
       "project": "Project",

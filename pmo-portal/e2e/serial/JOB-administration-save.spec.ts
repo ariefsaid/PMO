@@ -38,7 +38,7 @@ test('an Admin holds two changes, stays and saves them together', async ({ page 
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('button', { name: 'Stay on this page' }).click();
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByText('Changes saved')).toBeVisible();
+  await expect(page.getByRole('listitem').getByText('Changes saved', { exact: true })).toBeVisible();
   await expect(page.getByText('2 unsaved changes')).toBeHidden();
   await page.reload();
   await expect(first).toHaveAttribute('aria-checked', String(!original!.management_views_enabled));

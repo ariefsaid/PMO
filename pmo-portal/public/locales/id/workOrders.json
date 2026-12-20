@@ -510,7 +510,6 @@
     "tileEmpty": "Tidak ada $t(common:terms.clientWorkOrder) yang terbuka",
     "until": "sampai {{date}}",
     "filter": {
-      "statusLabel": "Status",
       "all": "Semua",
       "late": "Terlambat",
       "project": "Proyek",
