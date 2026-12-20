@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
@@ -57,11 +57,13 @@ vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ export
 
 import IncomingPayments from './IncomingPayments';
 
-const mount = (entry = '/incoming-payments') => render(
+const LocationProbe = () => <output data-testid="location-probe">{useLocation().search}</output>;
+const mount = (entry = '/incoming-payments', embedded = false) => render(
   <ImpersonationProvider realRole="Finance">
     <MemoryRouter initialEntries={[entry]}>
       <ToastProvider>
-        <IncomingPayments />
+        <LocationProbe />
+        <IncomingPayments embedded={embedded} />
       </ToastProvider>
     </MemoryRouter>
   </ImpersonationProvider>,
@@ -93,6 +95,17 @@ beforeEach(() => {
 });
 
 describe('a Finance Officer runs the payments-received list', () => {
+  it('filters payments, pages forward and back, and opens a payment', async () => {
+    h.payments.data = Array.from({ length: 51 }, (_, i) => receipt({ id: `ip-${i}`, pmo_number: `RCV-JOURNEY-${String(i).padStart(2, '0')}`, customer_name: 'Journey client' }));
+    mount('/incoming-payments', true);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Search incoming payments'), 'Journey');
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('button', { name: 'Open RCV-JOURNEY-50' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    await user.click(screen.getByRole('button', { name: 'Open RCV-JOURNEY-00' }));
+    expect(screen.getByTestId('location-probe')).toHaveTextContent('open=ip-0');
+  });
   it('shows matching and total payments in the toolbar', async () => {
     mount();
     await userEvent.type(screen.getByLabelText('Search incoming payments'), 'acme');

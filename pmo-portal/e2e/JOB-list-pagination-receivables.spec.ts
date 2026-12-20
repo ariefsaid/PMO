@@ -32,3 +32,29 @@ test('a billing officer filters, pages and opens an invoice', async ({ page }) =
     await officer.remove();
   }
 });
+
+test('a finance officer filters, pages and opens a received-payment record', async ({ page }) => {
+  const db = serviceClient('payments-list-pagination');
+  const org = need('organisation', await db.from('organizations').insert({ name: `Payment pagination ${crypto.randomUUID()}`, built_in_roles_enabled: true, default_currency: 'USD' }).select('id').single());
+  const officer = await createJobRoleUser(db, org.id, 'finance_officer');
+  try {
+    const payments = need('payments', await db.from('incoming_payments').insert(Array.from({ length: 51 }, (_, i) => ({
+      org_id: org.id, ip_number: `IP-JOURNEY-${String(i).padStart(2, '0')}`, date: '2026-01-01', status: 'Scheduled', currency: 'USD', pmo_native: false,
+      created_at: new Date(Date.UTC(2026, 0, 1, 0, 0, 50 - i)).toISOString(),
+    }))).select('id,ip_number'));
+    const first = payments.find((payment) => payment.ip_number === 'IP-JOURNEY-00');
+    if (!first) throw new Error('The first fixture payment was not returned');
+    await officer.signIn(page);
+    await page.goto('/finance/receivables?view=payments');
+    await page.getByRole('searchbox', { name: 'Search incoming payments' }).fill('IP-JOURNEY');
+    await expect(page.getByRole('button', { name: 'Open IP-JOURNEY-00' })).toBeVisible();
+    await page.getByRole('button', { name: 'Next page' }).click();
+    await expect(page.getByRole('button', { name: 'Open IP-JOURNEY-50' })).toBeVisible();
+    await page.getByRole('button', { name: 'Previous page' }).click();
+    await page.getByRole('button', { name: 'Open IP-JOURNEY-00' }).click();
+    await expect(page).toHaveURL(new RegExp(`[?&]open=${first.id}(?:&|$)`));
+  } finally {
+    removeJobOrganization(org.id);
+    await officer.remove();
+  }
+});
