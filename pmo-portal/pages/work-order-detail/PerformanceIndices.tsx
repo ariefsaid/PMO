@@ -9,6 +9,7 @@ import { parseExactCents } from '@/src/lib/exactDecimal';
 import { useProjectPerformance } from '@/src/hooks/useWorkOrderPerformance';
 import { useAreaHelp } from './useAreaHelp';
 import { OtherCurrencyNote } from './AreaHelp';
+import { usePlanFigureReport, type PlanFigureEntry } from './PlanFiguresContext';
 import {
   deriveWorkOrderPerformance,
   type Bands,
@@ -82,10 +83,12 @@ export const PerformanceFigures: React.FC<{
       </div>
     );
   };
+  const summaryEntries: PlanFigureEntry[] = workOrderLabels ? [{ key: 'scheduled', label: t('performance.scheduledWork', 'Scheduled work value'), value: performance.pv === null ? null : formatTableMoney(performance.pv, currency), caption: t('performance.scheduledBasis', 'Straight line from start to finish'), state: 'value' }] : [];
+  const inStrip = usePlanFigureReport('performance-value', summaryEntries, () => undefined);
   const noRecordedData = performance.ev !== null && performance.ac !== null && parseExactCents(performance.ev) === 0n && parseExactCents(performance.ac) === 0n;
   const cv = noRecordedData ? null : sign(performance.costVariance);
   const sv = noRecordedData ? null : sign(performance.scheduleVariance);
-  const scheduledWork = <div className="min-w-0"><dt className="text-muted-foreground">{workOrderLabels ? t('performance.scheduledWork', 'Scheduled work value') : t('performance.pv', 'Planned value')}</dt><dd data-testid={`${idPrefix}-pv`}><Figure>{money(performance.pv)}</Figure></dd>{workOrderLabels && <dd className="text-muted-foreground">{t('performance.scheduledBasis', 'Straight line from start to finish')}</dd>}</div>;
+  const scheduledWork = <div hidden={inStrip && workOrderLabels} className="min-w-0"><dt className="text-muted-foreground">{workOrderLabels ? t('performance.scheduledWork', 'Scheduled work value') : t('performance.pv', 'Planned value')}</dt><dd data-testid={`${idPrefix}-pv`}><Figure>{money(performance.pv)}</Figure></dd>{workOrderLabels && <dd className="text-muted-foreground">{t('performance.scheduledBasis', 'Straight line from start to finish')}</dd>}</div>;
   if (noRecordedData) return <><p className="text-control text-muted-foreground">{recordedProgress !== null && recordedProgress > 0 ? t('performance.recordCostsNext', 'Record actual costs or enter a cost plan to see performance.') : t('performance.recordNext', 'Record progress or costs to see performance.')}</p>{workOrderLabels && <dl className="mt-3 text-control">{scheduledWork}</dl>}</>;
   const acText = performance.ac === null && otherCurrencyNoted && performance.cpi.state === 'not-comparable'
     ? '—'
@@ -138,6 +141,8 @@ const PerformancePanel: React.FC<{ projectId: string; workOrderId: string; recor
   const { t } = useTranslation('workOrderPva');
   const query = useProjectPerformance(projectId, true);
   const title = t('performance.title', 'Cost and schedule performance');
+  const pendingFigure: PlanFigureEntry[] = query.isPending || query.isError || !query.data ? [{ key: 'scheduled', label: t('performance.scheduledWork', 'Scheduled work value'), value: null, caption: t('performance.scheduledBasis', 'Straight line from start to finish'), state: query.isPending ? 'loading' : 'error' }] : [];
+  usePlanFigureReport('performance-state', pendingFigure, () => void query.refetch());
   if (query.isPending) return <RecordSection title={title} data-testid="wo-page-performance"><ListState variant="loading" rows={2} /></RecordSection>;
   if (query.isError || !query.data) {
     return (

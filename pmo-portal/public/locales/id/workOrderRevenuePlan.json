@@ -133,6 +133,8 @@
     "dailyTargetMonth": "Target harian bulan ini",
     "dailyMonthBasis": "Target harian {{month}}",
     "dailyTargetSelectedBasis": "Target {{month}}, dijumlah",
-    "dailyTargetSelected": "Target harian {{month}}"
+    "dailyTargetSelected": "Target harian {{month}}",
+    "stripTitle": "Rencana dan target",
+    "scheduleBasis": "Rencana pendapatan sampai kini"
   }
 }

@@ -133,6 +133,8 @@
     "dailyTargetMonth": "Daily target this month",
     "dailyMonthBasis": "Daily targets in {{month}}",
     "dailyTargetSelectedBasis": "{{month}}, daily targets summed",
-    "dailyTargetSelected": "Daily target in {{month}}"
+    "dailyTargetSelected": "Daily target in {{month}}",
+    "stripTitle": "Plan and targets",
+    "scheduleBasis": "Revenue plan to date"
   }
 }

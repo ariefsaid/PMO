@@ -23,6 +23,8 @@ vi.mock('@/src/hooks/useWorkOrderPerformance', () => ({
 }));
 
 import { PerformanceIndices } from './PerformanceIndices';
+import { PlanFiguresProvider } from './PlanFiguresProvider';
+import { PlanFiguresStrip } from './PlanFiguresStrip';
 import { AreaHelpProvider } from './AreaHelp';
 import { ProjectPerformance } from '../project-detail/ProjectPerformance';
 
@@ -84,6 +86,18 @@ describe('AC-CSP-018 the panels are off until the organisation turns them on', (
     wrap(<PerformanceIndices projectId="p" workOrderId="w1" />);
     expect(screen.getByTestId('wo-page-performance')).toBeTruthy();
     expect(h.project).toHaveBeenCalledWith('p', true);
+  });
+});
+
+describe('planned work in the shared strip', () => {
+  it('keeps a retryable failed tile when the performance read fails', async () => {
+    const refetch = vi.fn();
+    h.project.mockReturnValue({ data: undefined, isPending: false, isError: true, refetch });
+    wrap(<PlanFiguresProvider><PlanFiguresStrip /><PerformanceIndices projectId="p" workOrderId="w1" /></PlanFiguresProvider>);
+    const tile = await screen.findByTestId('wo-plan-figure-scheduled');
+    expect(tile).toHaveTextContent('Scheduled work value');
+    expect(tile.querySelector('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("Couldn't load cost and schedule performance")).toBeVisible();
   });
 });
 
