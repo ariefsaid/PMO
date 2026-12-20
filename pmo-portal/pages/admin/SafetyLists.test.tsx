@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within, waitFor } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 
-const h = vi.hoisted(() => ({ add: vi.fn(), rename: vi.fn(), archive: vi.fn(), targets: vi.fn(), allow: true, readError: false, org: 'org-a' }));
+const h = vi.hoisted(() => ({ add: vi.fn(), rename: vi.fn(), archive: vi.fn(), targets: vi.fn(), workedMinutes: 1200, allow: true, readError: false, org: 'org-a' }));
 vi.mock('@/src/hooks/useOrgId', () => ({ useOptionalOrgId: () => h.org }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.allow }));
 vi.mock('@/src/components/blocks/Toast', async (original) => ({ ...await original<typeof import('@/src/components/blocks/Toast')>(), useToast: () => ({ toast: vi.fn() }) }));
@@ -13,13 +13,13 @@ vi.mock('@/src/hooks/useSafetyDays', () => ({
   useSafetyMutations: () => ({ addItem: { mutateAsync: h.add }, renameItem: { mutateAsync: h.rename }, archiveItem: { mutateAsync: h.archive } }),
 }));
 vi.mock('@/src/hooks/useSafetyTargets', () => ({
-  useSafetyTargets: () => ({ data: h.readError ? undefined : { workedMinutes: 1200 }, isError: h.readError, isPending: false, refetch: vi.fn() }),
+  useSafetyTargets: () => ({ data: h.readError ? undefined : { workedMinutes: h.workedMinutes }, isError: h.readError, isPending: false, refetch: vi.fn() }),
   useSetSafetyTargets: () => ({ mutateAsync: h.targets, isPending: false }),
 }));
 import SafetyLists from './SafetyLists';
 
 beforeEach(() => {
-  vi.clearAllMocks(); h.allow = true; h.readError = false; h.org = 'org-a';
+  vi.clearAllMocks(); h.workedMinutes = 1200; h.allow = true; h.readError = false; h.org = 'org-a';
   h.add.mockResolvedValue(undefined); h.rename.mockResolvedValue(undefined); h.archive.mockResolvedValue(undefined); h.targets.mockResolvedValue(undefined);
 });
 function mount() { return render(<SettingsSaveProvider><SafetyLists /><SettingsSaveAction /></SettingsSaveProvider>); }
@@ -148,4 +148,22 @@ it('does not carry cached lists or target drafts across an organisation change',
   expect(screen.queryByText(/Fitness · Archived/)).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Worked hours')).not.toBeInTheDocument();
   expect(h.archive).not.toHaveBeenCalled(); expect(h.targets).not.toHaveBeenCalled();
+});
+
+it('blocks stale target writes and merges edits with refreshed untouched targets', async () => {
+  const view = mount();
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText('Near misses'), '3');
+  h.readError = true;
+  view.rerender(<SettingsSaveProvider><SafetyLists /><SettingsSaveAction /></SettingsSaveProvider>);
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  expect(screen.getByLabelText('Near misses')).toHaveValue('3');
+  expect(h.targets).not.toHaveBeenCalled();
+
+  h.workedMinutes = 1800;
+  h.readError = false;
+  view.rerender(<SettingsSaveProvider><SafetyLists /><SettingsSaveAction /></SettingsSaveProvider>);
+  expect(screen.getByLabelText('Worked hours')).toHaveValue('30');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(h.targets).toHaveBeenCalledWith({ workedMinutes: 1800, nearMisses: 3 }));
 });

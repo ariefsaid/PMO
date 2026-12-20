@@ -218,7 +218,10 @@ function SafetyTargetsContent() {
   const lastTargets = useRef(query.data);
   if (query.data) lastTargets.current = query.data;
   useEffect(() => {
-    if (!query.data || query.isError || !applied) return;
+    if (!applied) return;
+    // A retry must rebase edits on the newly read targets, not a previous save.
+    if (query.isError) { setApplied(null); return; }
+    if (!query.data) return;
     if (figures.every(({ key }) => (query.data?.[key] ?? null) === (applied[key] ?? null))) setApplied(null);
   }, [query.data, query.isError, applied]);
   const savedTargets = applied ?? lastTargets.current;
@@ -233,7 +236,12 @@ function SafetyTargetsContent() {
       invalidKey ??= figure.key;
     } else targets[figure.key] = Math.round(value);
   }
+  const readUnavailable = query.isError || !query.data;
   const save = async () => {
+    if (readUnavailable) {
+      if (shared) throw new Error('Safety targets unavailable');
+      return;
+    }
     if (invalidKey) { setInvalid(invalidKey); if (shared) throw new Error('Invalid safety target'); return; }
     setError('');
     setInvalid(null);
@@ -250,7 +258,7 @@ function SafetyTargetsContent() {
   };
   useSettingsSaveEntry(shared ? {
     dirty: Object.keys(draft).length > 0,
-    invalid: invalidKey !== null,
+    invalid: readUnavailable || invalidKey !== null,
     save,
     reset: () => { setDraft({}); setError(''); setInvalid(null); },
   } : null);
@@ -272,7 +280,7 @@ function SafetyTargetsContent() {
           })}
         </div>
         {error && <FieldError id="safety-target-error">{error}</FieldError>}
-        {!shared && <Button type="submit" variant="primary" disabled={mutation.isPending}>{t('targets.save', 'Save targets')}</Button>}
+        {!shared && <Button type="submit" variant="primary" disabled={mutation.isPending || readUnavailable}>{t('targets.save', 'Save targets')}</Button>}
       </form>
     </fieldset>
   );
