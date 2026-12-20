@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
 import { Icon } from '@/src/components/blocks/Icon';
-import { MODULES, canOpenBreadcrumbParent } from './routeMatch';
+import { MODULES, canOpenBreadcrumbParent } from './modules';
 import { AuthContext } from '@/src/auth/AuthContext';
 
 export interface BreadcrumbPart {

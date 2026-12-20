@@ -7,7 +7,7 @@ vi.mock('@/src/auth/usePermission', () => ({
   usePermission: () => (action: string, entity: string) => action === 'view' && entity === 'finance' && ['Finance', 'Executive', 'Admin'].includes(permissionState.role),
 }));
 
-import { appRouteConfig, FinanceAccessRoute, FinanceLegacyRedirect } from './App';
+import { appRouteConfig, FinanceAccessRoute, FinanceLegacyRedirect } from './appRoutes';
 
 function LocationProbe() {
   const location = useLocation();

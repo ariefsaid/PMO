@@ -4,7 +4,6 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import Startup from './Startup';
 import { AppUpdateNotice } from '@/src/components/AppUpdateNotice';
-import { preloadForPath } from './routePreload';
 import { installChunkReloadGuard } from '@/src/lib/chunkReload';
 import { registerServiceWorker, subscribeAppUpdate, getAppUpdateState } from '@/src/lib/pwa';
 
@@ -42,7 +41,8 @@ if (!rootElement) {
   throw new Error("Could not find root element to mount to");
 }
 
-preloadForPath(window.location.pathname);
+// #3617: the route table loads beside the startup code, not inside it; it starts this page's code once it lands.
+void import('./routePreload').then(({ preloadForPath }) => preloadForPath(window.location.pathname), () => undefined);
 const root = ReactDOM.createRoot(rootElement);
 // The update notice is its own tiny root, created only when a newer release is actually waiting.
 // It is imported STATICALLY, not as a lazy chunk: a kept old build's worker never precached the lazy

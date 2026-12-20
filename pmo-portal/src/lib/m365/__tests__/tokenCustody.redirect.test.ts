@@ -17,7 +17,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { matchRoutes } from 'react-router';
-import { appRouteConfig } from '@/App';
+import { appRouteConfig } from '@/appRoutes';
 import {
   redirectToFeError,
   redirectToFeSuccess,

@@ -1,64 +1,15 @@
 import { shippedTerm } from '@/src/lib/i18n/orgTerms';
 import { matchPath } from 'react-router';
-import type { IconName } from '@/src/components/blocks/Icon';
-import type { Action, Entity } from '@/src/auth/policy';
 import type { BreadcrumbPart } from './Breadcrumb';
 import { projectStatusGroup, type ProjectStatusGroup } from '@/src/lib/db/projectTransitions';
 import type { RunContext } from '@/src/lib/agent/runtime/port';
 import type { ListReturnNavigation } from '@/src/lib/listReturnContext';
 import { UserRole } from '../../../types';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import type { OrgFeatureKey } from '@/src/lib/features';
-import { ADMINISTRATION_BREADCRUMB_ROUTES, NAV_REGISTRY, PLACEHOLDER_ROUTES } from './navRegistry';
+import { ADMINISTRATION_BREADCRUMB_ROUTES, PLACEHOLDER_ROUTES } from './navRegistry';
 
-export interface ModuleDef {
-  module: string;
-  icon: IconName;
-  label: string;
-  /** Canonical route destination, including any query selector for a filtered doorway. */
-  path: string;
-  /** Detail route pattern (record drill) + the param name carrying the id. */
-  detail?: { pattern: string; param: string };
-  /**
-   * Roles that may navigate to this module (the registry audience).
-   * Undefined = visible to all authenticated users (e.g. Dashboard).
-   * AC-W3-N3: used by `modulesForRole` to filter the ⌘K Navigate group so it
-   * matches the rail — a denied role never sees a Navigate item for a hidden module.
-   */
-  roles?: UserRole[];
-  /** The page's own `can()` gate, set only where the registry asks the palette to check it; the palette then offers the module only when it admits the reader. */
-  permission?: [Action, Entity];
-  /** Canonical shell copy key shared by rail, palette, and breadcrumbs. */
-  labelKey?: string;
-  /** Optional organization entitlement needed to expose this destination in navigation. */
-  feature?: OrgFeatureKey;
-  /** Show this destination only while the entitlement is OFF (e.g. the Suppliers doorway). */
-  unlessFeature?: OrgFeatureKey;
-}
-
-/**
- * The module IA — the index + detail routes the ⌘K palette and the breadcrumb read, derived from the
- * one navigation registry (#2986) in its order. An `everyone` audience reads as ungated (`roles` absent).
- */
-export const MODULES: ModuleDef[] = NAV_REGISTRY.map((entry) => ({
-  module: entry.module,
-  icon: entry.icon,
-  label: entry.label,
-  labelKey: entry.labelKey,
-  path: entry.path,
-  ...(entry.detail ? { detail: entry.detail } : {}),
-  ...(entry.audience === 'everyone' ? {} : { roles: [...entry.audience] }),
-  ...(entry.feature ? { feature: entry.feature } : {}),
-  ...(entry.unlessFeature ? { unlessFeature: entry.unlessFeature } : {}),
-  ...(entry.permission && entry.paletteChecksPermission ? { permission: entry.permission } : {}),
-}));
-
-/** Whether the real user's top-bar breadcrumb may link to this parent route. */
-export function canOpenBreadcrumbParent(href: string | undefined, realRole: string | null): boolean {
-  if (!href || !realRole) return true;
-  const destination = MODULES.find((module) => module.path === href.split('?')[0]);
-  return !destination?.roles || (destination.roles as string[]).includes(realRole);
-}
+export { MODULES, canOpenBreadcrumbParent, type ModuleDef } from './modules';
+import { MODULES, type ModuleDef } from './modules';
 
 /**
  * Returns the subset of MODULES visible to the given role (AC-W3-N3 + AC-W3-N4).

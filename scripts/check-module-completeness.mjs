@@ -7,7 +7,7 @@
  * policy without its gate (#1783 item 3).
  *
  * Sources are the shipped ones — never a hand-kept list beside them:
- *   routes      pmo-portal/App.tsx                              appRouteConfig (routes as data)
+ *   routes      pmo-portal/appRoutes.tsx                        appRouteConfig (routes as data)
  *   nav         pmo-portal/src/components/shell/navRegistry.ts  NAV_REGISTRY, every entry but the foot (the rail)
  *   palette     pmo-portal/src/components/shell/navRegistry.ts  NAV_REGISTRY, every entry (the ⌘K Navigate group)
  *   registry    pmo-portal/src/lib/features.ts                  FEATURE_KEYS / CORE_FEATURES
@@ -34,7 +34,7 @@ import { dirname, resolve, join } from 'node:path';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-const APP = 'pmo-portal/App.tsx';
+const APP = 'pmo-portal/appRoutes.tsx'; // the route table (#3617 moved it out of App.tsx)
 // #2986: the rail and the palette are two views of one registry.
 const RAIL = 'pmo-portal/src/components/shell/navRegistry.ts';
 const PALETTE = RAIL;
@@ -407,7 +407,7 @@ function jsxFeature(block) {
   return block.match(/FeatureRoute[\s\S]{0,300}?feature=(?:"([^"]+)"|'([^']+)'|\{[^}]*?'([^']+)')/);
 }
 
-/** `pmo-portal/App.tsx` appRouteConfig -> [{ path, feature }] (the `*` catch-all included).
+/** `pmo-portal/appRoutes.tsx` appRouteConfig -> [{ path, feature }] (the `*` catch-all included).
  *  Comments are blanked before matching: a `/* TODO: gate this *\/` note is not a gate (#1783 review). */
 export function parseRoutes(appTsx) {
   return objectBlocks(appTsx, 'export const appRouteConfig')

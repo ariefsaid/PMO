@@ -273,6 +273,8 @@ export default defineConfig({
         'components/**/*.{ts,tsx}',
         'data/**/*.{ts,tsx}',
         'App.tsx',
+        'appRoutes.tsx',
+        'publicPages.ts',
         'index.tsx',
         'types.ts',
       ],

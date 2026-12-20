@@ -34,12 +34,8 @@ const roleState = vi.hoisted(() => ({ value: null as string | null }));
 vi.mock('@/src/auth/impersonation', async (importOriginal) => ({ ...await importOriginal<typeof import('@/src/auth/impersonation')>(), useOptionalRealRole: () => roleState.value }));
 const setEntity = vi.hoisted(() => vi.fn());
 vi.mock('@/src/lib/agent/context/useAgentContext', () => ({ useAgentContext: () => ({ setEntity, getContext: () => ({}) }), useAgentContextPublisher: () => ({ setEntity }), useAgentContextChange: () => '' }));
-vi.mock('@/src/components/shell', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/src/components/shell')>(),
-  AppShell: ({ assistant }: { assistant: React.ReactNode }) => <>{assistant}</>,
-  Rail: () => null,
-  ContextBar: () => null,
-}));
+vi.mock('@/src/components/shell/AppShell', () => ({ AppShell: ({ assistant }: { assistant: React.ReactNode }) => <>{assistant}</> }));
+vi.mock('@/src/components/shell/ContextBar', () => ({ ContextBar: () => null }));
 
 import { AgentRuntimeProvider } from '@/src/lib/agent/runtime/AgentRuntimeProvider';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
