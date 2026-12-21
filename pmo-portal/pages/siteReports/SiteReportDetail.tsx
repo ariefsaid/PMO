@@ -48,9 +48,10 @@ import { SiteReportPhotos } from './SiteReportPhotos';
 import { SiteReportWho } from './SiteReportWho';
 import { SiteCheckpoints } from './SiteCheckpoints';
 import SiteReportPeopleHours from './SiteReportPeopleHours';
-import { SiteReportStock } from './SiteReportStock';
+import { SiteReportStock, SiteReportStockPreviewView } from './SiteReportStock';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
-import { useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
+import { useDsrStockSettings, useDsrStockPreviewFacts } from '@/src/hooks/useDsrStockIssue';
+import { previewDsrStock } from './stockPreview';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { useSiteReportPickerPages, useSiteReportPickerSearch } from './useSiteReportPickerSearch';
 
@@ -229,7 +230,34 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const revenue = useDailySiteReportRevenue(report.id, seeRevenue);
   const woRevenue = useWorkOrderValidatedRevenue(report.work_order_id, seeWorkOrderRevenue);
   const m = useDailySiteReportMutations(report.project_id);
-  const stockOn = useDsrStockSettings().data?.enabled === true;
+  const checkStock = mayValidate && detail.consumables.length > 0;
+  const settingsRead = useDsrStockSettings(true, checkStock);
+  const stockSettings = settingsRead.data;
+  const stockOn = stockSettings?.enabled === true;
+  const stockPreviewOn = stockOn && checkStock;
+  const stockFacts = useDsrStockPreviewFacts({
+    projectId: report.project_id,
+    workOrderId: report.work_order_id,
+    itemIds: detail.consumables.map((c) => c.stock_item_id),
+  }, stockPreviewOn);
+  const readableItems = stockPreviewOn && stockFacts.data
+    ? new Set(stockFacts.data.items.map((item) => item.id))
+    : null;
+  const stockUnavailable = checkStock && (settingsRead.isError || (stockOn && (
+    !report.project_id || !report.work_order_id || stockFacts.isError ||
+    (stockFacts.data && !stockFacts.data.project?.status) ||
+    (readableItems && detail.consumables.some((line) => !readableItems.has(line.stock_item_id)))
+  )));
+  const stockPreview = stockPreviewOn && !stockUnavailable && stockFacts.data ? previewDsrStock({
+    settings: { enabled: stockOn, items: stockSettings?.items === 'consumables' ? 'consumables' : 'all' },
+    project: stockFacts.data.project,
+    siteLocation: stockFacts.data.siteLocation,
+    workOrderLines: stockFacts.data.workOrderLines,
+    items: stockFacts.data.items,
+    onHand: stockFacts.data.onHand,
+    consumables: detail.consumables,
+    progress: detail.progress,
+  }) : null;
 
   const qc = useQueryClient();
   const { form, update, dirty, restored, revision, markSaved, discard, rebase } = useSiteReportDraft({ orgId: currentUser?.org_id, userId, reportId: report.id, editable, detail });
@@ -514,6 +542,18 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         )}
       >
         {waitingLine && <p className="font-medium text-foreground" role="status" data-testid="dsr-waiting-for">{waitingLine}</p>}
+        {stockUnavailable ? (
+          <p role="alert" className="text-control text-warning-foreground">
+            {t('stock.preview.unavailable', 'Stock could not be checked. You can still validate the report. Check Stock afterward to confirm any deductions.')}
+          </p>
+        ) : checkStock && (settingsRead.isPending || (stockOn && stockFacts.isPending)) ? (
+          <p role="status">{t('stock.preview.checking', 'Checking stock before validation…')}</p>
+        ) : null}
+        {stockPreview && stockPreview.blocked.length > 0 && (
+          <p className="font-medium text-foreground" role="status" data-testid="dsr-stock-preview-note">
+            {t('stock.preview.validationNote', { count: stockPreview.blocked.length, defaultValue: '{{count}} material lines will not post a stock issue. You can still validate this report. See Stock for details.' })}
+          </p>
+        )}
         {report.status === 'submitted' && route.isError && (
           <Button variant="outline" size="sm" onClick={() => void route.refetch()}>{t('common:ui.listState.retry', 'Retry')}</Button>
         )}
@@ -720,7 +760,9 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           )}
         </RecordSection>}
 
-        {report.status === 'validated' && <SiteReportStock reportId={report.id} workOrderId={report.work_order_id} enabled={stockOn} />}
+        {report.status === 'validated'
+          ? <SiteReportStock reportId={report.id} workOrderId={report.work_order_id} enabled={stockOn} />
+          : stockPreview && <SiteReportStockPreviewView preview={stockPreview} workOrderId={report.work_order_id} />}
 
         <RecordSection title={t('equipment.title', 'Equipment hours')} data-testid="dsr-equipment"
           actions={editable ? <Link to="/equipment" className="text-primary-text hover:underline">{t('equipment.add', 'Add usage')}</Link> : undefined}>
