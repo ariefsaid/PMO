@@ -7,7 +7,6 @@ import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
-import { Drawer } from '@/src/components/templates/Drawer';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -48,8 +47,7 @@ import { AreaHelpButton, AreaHelpProvider, AreaNotes } from './work-order-detail
 import { useWorkOrderDecision } from './work-order-detail/WorkOrderDecision';
 import { PlanFiguresProvider } from './work-order-detail/PlanFiguresProvider';
 import { WorkOrderCancellation } from './work-order-detail/WorkOrderCancellation';
-
-const WorkOrderHistory = React.lazy(() => import('@/src/components/history/RecordHistory').then((module) => ({ default: module.RecordHistory })));
+import { WorkOrderHistoryDrawer } from './work-order-detail/WorkOrderHistoryDrawer';
 
 // Each section waits for its own code. One shared boundary swapped the whole area for a skeleton every time a
 // late section started loading, which shrank the page and threw the reader back to the top.
@@ -395,9 +393,7 @@ const WorkOrderDetail: React.FC = () => {
   );
   return (
     <>
-      {historyOpen && <Drawer open title={t('history.title', 'History')} onClose={() => setHistoryOpen(false)}>
-        <React.Suspense fallback={<ListState variant="loading" />}><WorkOrderHistory entityType="work_order" entityId={row.id} activity hideAmounts={typeof window === 'undefined' || !maySeePrices} /></React.Suspense>
-      </Drawer>}
+      {historyOpen && <WorkOrderHistoryDrawer workOrderId={row.id} hideAmounts={typeof window === 'undefined' || !maySeePrices} onClose={() => setHistoryOpen(false)} />}
       <AreaHelpProvider>{(help, notes) => (<>
       <RecordShell<Area>
         parentInBreadcrumb
