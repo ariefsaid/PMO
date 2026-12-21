@@ -32,7 +32,7 @@ test('Administrator stages, resets and saves the category lifecycle', async ({ p
     const bar = page.getByTestId('form-footer');
     await expect(live).toBeVisible();
     for (const name of ['Lifecycle alpha', 'Lifecycle beta']) {
-      await panel.getByRole('button', { name: 'New category', exact: true }).click();
+      await page.getByRole('button', { name: 'New category', exact: true }).click();
       const dialog = page.getByRole('dialog', { name: 'New category' });
       await dialog.getByLabel('Category name').fill(name);
       await dialog.getByRole('button', { name: 'Create category' }).click();
@@ -49,7 +49,7 @@ test('Administrator stages, resets and saves the category lifecycle', async ({ p
     expect(beta).toBeDefined();
     const alphaCard = panel.getByTestId(`document-category-${alpha!.id}`);
     const betaCard = panel.getByTestId(`document-category-${beta!.id}`);
-    const ids = () => live.getByRole('listitem').evaluateAll(elements => elements.map(el => el.getAttribute('data-testid')?.replace('document-category-', '')));
+    const ids = () => live.locator(':scope > [data-testid^="document-category-"]').evaluateAll(elements => elements.map(el => el.getAttribute('data-testid')?.replace('document-category-', '')));
     const originalOrder = initial.filter(row => row.archived_at === null).map(row => row.id);
     await expect(betaCard).toBeVisible();
     expect(await ids()).toEqual(originalOrder);
