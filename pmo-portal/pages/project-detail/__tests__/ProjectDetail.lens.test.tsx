@@ -267,7 +267,8 @@ describe('ProjectDetail — stage-adaptive lens (AC-IXD-PROJ-004)', () => {
     expect(screen.queryByText(/5,000,000/)).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Budget' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Contract' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Project details' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Project details' }));
     expect(await screen.findByTestId('project-detail-rail')).toBeInTheDocument();
     expect(screen.getByTestId('project-erp-link')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Change status' })).not.toBeInTheDocument();

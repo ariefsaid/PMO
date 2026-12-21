@@ -252,10 +252,11 @@ describe('AC-IFW-RECORD-01: pre-win detail layout — sales levers above deliver
     expect(screen.queryByRole('region', { name: 'Project activity' })).toBeNull();
   });
 
-  it('SUB-I: pre-win classification opens from the header Project details action — no standalone Classification block', async () => {
+  it('SUB-I: pre-win classification opens from the header Project actions menu — no standalone Classification block', async () => {
     await renderAt('/projects/opp1');
     expect(screen.queryByText('Classification')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Project details' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Project details' }));
     const rail = await screen.findByTestId('project-detail-rail');
     expect(within(rail).getByText('Engineering')).toBeInTheDocument();
     // a deal has no delivery status action: lifecycle changes belong to the pipeline lens
