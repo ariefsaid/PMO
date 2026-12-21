@@ -82,3 +82,39 @@ Deno.test('stale write is refused once without rereading or retrying', async () 
   const result = await actAction.run(prepared.value, ctx) as { refused?: boolean; code?: string };
   assertEquals([result.refused, result.code, calls], [true, '40001', 1]);
 });
+
+Deno.test('a large draft batches same-day matches without missing a sibling or guessing after a failed batch', async () => {
+  const entries = Array.from({ length: 51 }, (_, i) => ({
+    ...args.entries[0], project_id: project.slice(0, -4) + String(i).padStart(4, '0'),
+  }));
+  const input = { name: 'save_timesheet_week', args: { ...args, entries } };
+  for (const mode of ['ok', 'ambiguous', 'failed']) {
+    const batches: string[][] = [];
+    const ctx = { ...context(), supabase: { from: (table: string) => ({ select: () => {
+      let ids: string[] = [];
+      const q = {
+        eq(key: string, value: string) { if (key === 'project_id') ids = [value]; return q; },
+        in(key: string, values: string[]) { assertEquals(key, 'project_id'); ids = values; return q; },
+        limit() { return q; },
+        maybeSingle: async () => ({ data: { id: sheet }, error: null }),
+        then(resolve: (v: unknown) => unknown) {
+          assertEquals(table, 'timesheet_entries');
+          batches.push(ids);
+          const last = ids.includes(entries[50].project_id);
+          const cell = { ...row, project_id: entries[50].project_id };
+          const data = !last ? [] : mode === 'ambiguous' ? [cell, { ...cell, id: work }] : [cell];
+          return Promise.resolve({ data, error: last && mode === 'failed' ? { message: 'offline' } : null }).then(resolve);
+        },
+      };
+      return q;
+    } }) } } as unknown as DeputyContext;
+    const prepared = await actAction.prepare!(input, ctx);
+    assertEquals(batches.map(batch => batch.length), [50, 1]);
+    assertEquals(prepared.ok, mode === 'ok');
+    if (prepared.ok) {
+      const cells = (prepared.value as { args: { entries: Record<string, unknown>[] } }).args.entries;
+      assertEquals(cells[50].id, id);
+      assertEquals(cells.slice(0, 50), entries.slice(0, 50));
+    }
+  }
+});
