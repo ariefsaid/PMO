@@ -10,5 +10,6 @@ export const workOrderDailyTargetRepository = {
   forProject: (projectId: string, asOf?: string | null) => wrap(() => db.getProjectDailyTarget(projectId, asOf)),
   nonWorkingDates: () => wrap(() => db.listNonWorkingDates()),
   addNonWorkingDate: (date: string, label: string) => wrap(() => db.addNonWorkingDate(date, label)),
-  removeNonWorkingDate: (date: string) => wrap(() => db.removeNonWorkingDate(date)),
+  replaceNonWorkingDate: (date: string, oldLabel: string | null, createdAt: string, label: string) => wrap(() => db.replaceNonWorkingDate(date, oldLabel, createdAt, label)),
+  removeNonWorkingDate: (date: string, oldLabel: string | null, createdAt: string) => wrap(() => db.removeNonWorkingDate(date, oldLabel, createdAt)),
 };

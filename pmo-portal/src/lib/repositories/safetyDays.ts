@@ -4,6 +4,7 @@ import type { SafetyDayRepository } from './contracts/safetyDays';
 export const safetyDayRepository: SafetyDayRepository = {
   isEnabled: dal.isEnabled,
   setEnabled: dal.setEnabled,
+  conditionalUpdateListItem: dal.conditionalUpdateListItem,
   listItems: dal.listItems,
   addItem: dal.addItem,
   renameItem: dal.renameItem,

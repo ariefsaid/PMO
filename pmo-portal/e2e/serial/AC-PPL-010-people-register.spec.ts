@@ -57,7 +57,6 @@ test('AC-PPL-010: an Admin creates a person document type and warning days, then
 
   const warningDays = page.getByRole('textbox', { name: 'Warn this many days before expiry' });
   await warningDays.fill('10, 3');
-  await page.getByRole('button', { name: 'Save warning days' }).click();
   await expect(warningDays).toHaveValue('10, 3');
 
   await page.getByRole('button', { name: 'Add document type' }).first().click();
@@ -66,6 +65,10 @@ test('AC-PPL-010: an Admin creates a person document type and warning days, then
   await typeForm.getByLabel('Applies to').selectOption('person');
   await typeForm.getByRole('button', { name: 'Save document type' }).click();
   await expect(typeForm).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+  await page.reload();
+  await expect(warningDays).toHaveValue('10, 3');
   // The list is a table when the pane is wide and cards when it is narrow: either way the type is one row or one card.
   await expect(page.getByRole('row', { name: new RegExp(typeName) }).or(page.getByRole('listitem').filter({ hasText: typeName }))).toBeVisible();
 

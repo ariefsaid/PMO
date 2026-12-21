@@ -390,6 +390,7 @@
   "WDT_LABEL": "Label paling banyak 80 karakter.",
   "WDT_OFF": "Rencana pendapatan belum diaktifkan untuk organisasi ini.",
   "WDT_ROLE": "Anda tidak dapat melihat pendapatan proyek ini.",
+  "WDT_STALE": "Tanggal tidak bekerja ini telah berubah. Atur ulang perubahan Anda dan coba lagi.",
   "WOS_ALLOCATION_CAP": "Melebihi rencana $t(common:terms.clientWorkOrder)",
   "WOS_ALLOCATION_CAP_detail": "Jumlah rencana akan menjadi {{total}} terhadap rencana $t(common:terms.clientWorkOrder) sebesar {{plan}}.",
   "WOS_ARCHIVE_BLOCKED": "Belum bisa diarsipkan",

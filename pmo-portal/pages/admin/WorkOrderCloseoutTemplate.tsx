@@ -1,4 +1,5 @@
-import { FormSection } from '@/src/components/blocks/form';
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { FieldError, FormSection } from '@/src/components/blocks/form';
 import React, { useEffect, useRef, useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
@@ -39,13 +40,17 @@ export default function WorkOrderCloseoutTemplate() {
   const nextKey = useRef(0);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [baseline, setBaseline] = useState<string>();
+  const snapshot = JSON.stringify(query.data);
+  const changed = dirty && !!query.data && baseline !== snapshot;
   const [missing, setMissing] = useState(false);
   const [badTarget, setBadTarget] = useState<number | null>(null);
   const canEdit = may('edit', 'closeoutChecklist');
   const ownerOptions = useJobRoleOptions(t('admin.noOwner', 'No owner job role'));
 
   useEffect(() => {
-    if (rows !== null || !query.data) return;
+    if (!query.data || query.isError || dirty || (rows !== null && baseline === snapshot)) return;
+    setBaseline(snapshot);
     const loaded = query.data.map((i) => ({
       key: nextKey.current++, name: i.name, required: i.required, targetDays: i.targetDays === null ? '' : String(i.targetDays),
       ownerJobRole: i.ownerJobRole ?? '', dependsOnKey: null as number | null,
@@ -56,7 +61,46 @@ export default function WorkOrderCloseoutTemplate() {
       const dependsOn = query.data?.[index]?.dependsOn ?? null;
       return dependsOn === null ? r : { ...r, dependsOnKey: keyAt.get(dependsOn) ?? null };
     }));
-  }, [query.data, rows]);
+  }, [query.data, query.isError, rows, dirty, baseline, snapshot]);
+
+  const [saveError, setSaveError] = useState<string>();
+  const busy = useSettingsSaveBusy();
+  const submit = async () => {
+    if (!rows || !canEdit || query.isError || changed) throw new Error('Checklist unavailable or changed');
+    setSaveError(undefined);
+    const blank = rows.some((r) => r.name.trim() === '');
+    setMissing(blank);
+    const invalid = rows.find((r) => parseTargetDays(r.targetDays) === undefined);
+    setBadTarget(invalid?.key ?? null);
+    if (blank || invalid) return;
+    try {
+      const position = new Map(rows.map((r, index) => [r.key, index + 1]));
+      await save.mutateAsync(rows.map((r) => ({ name: r.name.trim(), required: r.required, targetDays: parseTargetDays(r.targetDays) ?? null,
+        ...(r.ownerJobRole ? { ownerJobRole: r.ownerJobRole } : {}),
+        ...(r.dependsOnKey === null ? {} : { dependsOn: position.get(r.dependsOnKey) }) })));
+      setDirty(false);
+      if (!shared) toast(t('admin.saved', 'Close-out checklist saved'), t('admin.savedSub', 'Work orders issued from now on use this list.'), 'success');
+    } catch (err) {
+      const { headline, detail } = refusal(err);
+      if (shared) { setSaveError(detail || headline); throw err; }
+      toast(headline, detail, 'warning');
+    }
+  };
+
+  const reset = () => {
+    setRows(null);
+    setDirty(false);
+    setMissing(false);
+    setBadTarget(null);
+    setSaveError(undefined);
+  };
+  const shared: boolean = useSettingsSaveEntry(canEdit ? {
+    dirty,
+    busy: save.isPending,
+    invalid: changed || query.isError || !rows || rows.some((row) => !row.name.trim() || parseTargetDays(row.targetDays) === undefined),
+    save: submit,
+    reset,
+  } : null);
 
   const title = t('admin.title', 'Close-out checklist');
   if (query.isError) {
@@ -80,42 +124,28 @@ export default function WorkOrderCloseoutTemplate() {
   const remove = (key: number) => edit(rows.filter((r) => r.key !== key));
   const add = () => edit([...rows, { key: nextKey.current++, name: '', required: true, targetDays: '', ownerJobRole: '', dependsOnKey: null }]);
 
-  const submit = async () => {
-    const blank = rows.some((r) => r.name.trim() === '');
-    setMissing(blank);
-    const invalid = rows.find((r) => parseTargetDays(r.targetDays) === undefined);
-    setBadTarget(invalid?.key ?? null);
-    if (blank || invalid) return;
-    try {
-      const position = new Map(rows.map((r, index) => [r.key, index + 1]));
-      await save.mutateAsync(rows.map((r) => ({ name: r.name.trim(), required: r.required, targetDays: parseTargetDays(r.targetDays) ?? null,
-        ...(r.ownerJobRole ? { ownerJobRole: r.ownerJobRole } : {}),
-        ...(r.dependsOnKey === null ? {} : { dependsOn: position.get(r.dependsOnKey) }) })));
-      setDirty(false);
-      toast(t('admin.saved', 'Close-out checklist saved'), t('admin.savedSub', 'Work orders issued from now on use this list.'), 'success');
-    } catch (err) {
-      const { headline, detail } = refusal(err);
-      toast(headline, detail, 'warning');
-    }
-  };
-
   return <section aria-label={title} className="grid gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6">
     <div>
     <h3 className="text-group font-semibold">{title}</h3>
     <p className="text-sm text-muted-foreground">{t('admin.help', 'The items every work order must complete, in order, before it can be closed. Each item needs an attached document. Work orders already issued keep the list they were issued with.')}</p>
     </div>
-    <div className="min-w-0 space-y-4">
+    <fieldset disabled={busy} className="min-w-0 space-y-4">
+    {changed && <div role="status">
+      <p>{t('common:uxs11.downPaymentRemoteChanged', 'The saved item changed. Your edit is kept; reload the saved value to discard it.')}</p>
+      <Button type="button" variant="outline" size="sm" onClick={reset}>{t('common:uxs11.reloadSaved', 'Reload saved values')}</Button>
+    </div>}
+    {saveError && <FieldError>{saveError}</FieldError>}
     {rows.length === 0 && <p className="text-sm text-muted-foreground">{t('admin.empty', 'No items. Work orders issued now close without a checklist.')}</p>}
     <ol className="space-y-3">
       {rows.map((row, index) => <li key={row.key}>
         <FormSection framed aria-label={t('admin.itemN', 'Item {{n}}', { n: index + 1 })}>
           <div className="flex flex-wrap items-end gap-3">
             <TextField label={t('admin.name', 'Item name')} value={row.name} disabled={!canEdit} onChange={(v) => update(row.key, { name: v })}
-              error={missing && row.name.trim() === '' ? t('admin.nameMissing', 'Name the item.') : undefined} />
+              error={(missing || shared) && row.name.trim() === '' ? t('admin.nameMissing', 'Name the item.') : undefined} />
             <TextField label={t('admin.targetDays', 'Target (days)')} value={row.targetDays} disabled={!canEdit} inputMode="numeric"
               helper={t('admin.targetDaysHelp', 'Optional. Counted from the day the work order is issued. Leave blank for no target.')}
               onChange={(v) => update(row.key, { targetDays: v })}
-              error={badTarget === row.key ? t('admin.targetDaysInvalid', 'Use a whole number of days from 1 to 365, or leave it blank.') : undefined} />
+              error={badTarget === row.key || (shared && parseTargetDays(row.targetDays) === undefined) ? t('admin.targetDaysInvalid', 'Use a whole number of days from 1 to 365, or leave it blank.') : undefined} />
             <SelectField label={t('admin.dependsOn', 'Waits for')} value={row.dependsOnKey === null ? '' : String(row.dependsOnKey)} disabled={!canEdit}
               options={[{ value: '', label: t('admin.noDependsOn', 'Nothing') },
                 ...rows.slice(0, index).map((earlier, earlierIndex) => ({ value: String(earlier.key), label: earlier.name.trim() || t('admin.itemN', 'Item {{n}}', { n: earlierIndex + 1 }) }))]}
@@ -141,10 +171,10 @@ export default function WorkOrderCloseoutTemplate() {
     {canEdit
       ? <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="outline" onClick={add} disabled={rows.length >= MAX_ITEMS}>{t('admin.add', 'Add item')}</Button>
-          <Button type="button" variant="primary" onClick={() => void submit()} disabled={save.isPending || !dirty}>{t('admin.save', 'Save checklist')}</Button>
+          {!shared && <Button type="button" variant="primary" onClick={() => void submit()} disabled={save.isPending || !dirty || changed}>{t('admin.save', 'Save checklist')}</Button>}
           {rows.length >= MAX_ITEMS && <span className="text-sm text-muted-foreground">{t('admin.limit', 'At most 20 items.')}</span>}
         </div>
       : <AdminOnlyNotice className="text-sm text-muted-foreground">{t('admin.readOnlyNote', 'Only an Admin can change the checklist.')}</AdminOnlyNotice>}
-    </div>
+    </fieldset>
   </section>;
 }

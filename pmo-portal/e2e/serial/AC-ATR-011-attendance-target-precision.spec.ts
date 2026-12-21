@@ -13,14 +13,15 @@ test('AC-ATR-011 an Admin saves valid decimal attendance targets and reads them 
     need('clear target', await svc.from('organizations').update({ attendance_target_rate: null })
       .eq('id', ORG_ID).select('id').single());
     await signIn(page, 'admin@acme.test');
-    await page.goto('/administration/projects');
+    await page.goto('/administration/projects#projects-site');
     const card = page.getByRole('region', { name: 'Attendance target', exact: true });
+    const save = page.getByRole('button', { name: 'Save changes', exact: true });
     const field = card.getByLabel('Target rate (%)');
     for (const value of ['80.1', '0.29', '92.25']) {
       await field.fill(value);
-      await card.getByRole('button', { name: 'Save target', exact: true }).click();
-      await expect(visibleToast(page, 'Attendance target saved')).toBeVisible();
-      await expect(card.getByRole('button', { name: 'Save target', exact: true })).toBeDisabled();
+      await save.click();
+      await expect(visibleToast(page, 'Changes saved')).toBeVisible();
+      await expect(save).toBeHidden();
       const saved = need('saved target', await svc.from('organizations')
         .select('attendance_target_rate').eq('id', ORG_ID).single());
       expect(Number(saved.attendance_target_rate)).toBe(Number(value));
@@ -32,7 +33,7 @@ test('AC-ATR-011 an Admin saves valid decimal attendance targets and reads them 
       ['100.01', 'The target runs from 0 to 100.'],
     ]) {
       await field.fill(value);
-      await card.getByRole('button', { name: 'Save target', exact: true }).click();
+      await expect(save).toBeDisabled();
       await expect(card.getByText(message, { exact: true })).toBeVisible();
       const saved = need('unchanged target', await svc.from('organizations')
         .select('attendance_target_rate').eq('id', ORG_ID).single());
