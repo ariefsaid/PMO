@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   count: vi.fn(),
   listOptions: vi.fn(),
   listAll: vi.fn(),
+  directoryDetails: vi.fn(),
   orgId: 'org-1' as string | undefined,
 }));
 
@@ -24,6 +25,7 @@ vi.mock('@/src/lib/repositories', () => ({
       count: (...args: unknown[]) => h.count(...args),
       listOptions: (...args: unknown[]) => h.listOptions(...args),
       listAll: (...args: unknown[]) => h.listAll(...args),
+      directoryDetails: (...args: unknown[]) => h.directoryDetails(...args),
     },
   },
 }));
@@ -36,6 +38,7 @@ import {
   useCompaniesExportAll,
   useCompaniesPage,
   useCompaniesTotal,
+  useCompanyDirectoryDetails,
   useCompanyOptions,
 } from './useCompanies';
 
@@ -49,6 +52,7 @@ beforeEach(() => {
   h.count.mockReset();
   h.listOptions.mockReset();
   h.listAll.mockReset();
+  h.directoryDetails.mockReset();
   h.orgId = 'org-1';
 });
 
@@ -60,7 +64,7 @@ describe('useCompaniesPage', () => {
       { wrapper: wrapper(client()) },
     );
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(h.listPage).toHaveBeenCalledWith({ page: 2, pageSize: 50, type: 'Vendor', search: 'volt' });
+    expect(h.listPage).toHaveBeenCalledWith({ page: 2, pageSize: 50, type: 'Vendor', search: 'volt' }, expect.any(AbortSignal));
     expect(result.current.data).toEqual({ rows: [{ id: 'c1' }], total: 21 });
   });
 
@@ -71,7 +75,7 @@ describe('useCompaniesPage', () => {
       { wrapper: wrapper(client()) },
     );
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(h.listPage).toHaveBeenCalledWith({ page: 1, pageSize: 50, type: undefined, search: undefined });
+    expect(h.listPage).toHaveBeenCalledWith({ page: 1, pageSize: 50, type: undefined, search: undefined }, expect.any(AbortSignal));
   });
 
   it('a filter/search/page change is a DIFFERENT cache entry — the old view is never served as the new one', async () => {
@@ -123,7 +127,7 @@ describe('useCompaniesTotal', () => {
     const { result } = renderHook(() => useCompaniesTotal(), { wrapper: wrapper(client()) });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toBe(21);
-    expect(h.count).toHaveBeenCalledWith();
+    expect(h.count).toHaveBeenCalledWith(expect.any(AbortSignal));
   });
 
   it('can be disabled (the directory only needs it while a filter/search is active)', () => {
@@ -137,8 +141,48 @@ describe('useCompanyOptions', () => {
     h.listOptions.mockResolvedValue([{ id: 'c1', name: 'Atlas', short_name: null }]);
     const { result } = renderHook(() => useCompanyOptions(), { wrapper: wrapper(client()) });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(h.listOptions).toHaveBeenCalledWith();
+    expect(h.listOptions).toHaveBeenCalledWith(expect.any(AbortSignal));
     expect(result.current.data?.[0]?.name).toBe('Atlas');
+  });
+});
+
+describe('E01-REQ-09: leaving cancels the unfinished company directory reads', () => {
+  it('the server page read is cancelled on unmount', () => {
+    h.listPage.mockClear().mockReturnValueOnce(new Promise(() => {}));
+    const { unmount } = renderHook(() => useCompaniesPage({ type: 'All', search: '', page: 1, pageSize: 50 }), {
+      wrapper: wrapper(client()),
+    });
+    const signal = h.listPage.mock.calls[0]?.[1] as AbortSignal | undefined;
+    expect(signal?.aborted).toBe(false);
+    unmount();
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it('the directory details read is cancelled on unmount', () => {
+    h.directoryDetails.mockClear().mockReturnValueOnce(new Promise(() => {}));
+    const { unmount } = renderHook(() => useCompanyDirectoryDetails(['c1']), { wrapper: wrapper(client()) });
+    const signal = h.directoryDetails.mock.calls[0]?.[1] as AbortSignal | undefined;
+    expect(signal?.aborted).toBe(false);
+    unmount();
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it('the total count read is cancelled on unmount', () => {
+    h.count.mockClear().mockReturnValueOnce(new Promise(() => {}));
+    const { unmount } = renderHook(() => useCompaniesTotal(), { wrapper: wrapper(client()) });
+    const signal = h.count.mock.calls[0]?.[0] as AbortSignal | undefined;
+    expect(signal?.aborted).toBe(false);
+    unmount();
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it('the options read is cancelled on unmount', () => {
+    h.listOptions.mockClear().mockReturnValueOnce(new Promise(() => {}));
+    const { unmount } = renderHook(() => useCompanyOptions(), { wrapper: wrapper(client()) });
+    const signal = h.listOptions.mock.calls[0]?.[0] as AbortSignal | undefined;
+    expect(signal?.aborted).toBe(false);
+    unmount();
+    expect(signal?.aborted).toBe(true);
   });
 });
 

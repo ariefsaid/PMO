@@ -27,7 +27,7 @@ export function useCompanies(type?: CompanyType, opts?: { enabled?: boolean }) {
   const orgId = currentUser?.org_id;
   return useQuery<CompanyRow[]>({
     queryKey: ['companies', orgId, type ?? 'all'],
-    queryFn: () => repositories.company.list(type ? { type } : undefined),
+    queryFn: ({ signal }: { signal: AbortSignal }) => repositories.company.list(type ? { type } : undefined, signal),
     enabled: Boolean(orgId) && opts?.enabled !== false,
   });
 }
@@ -64,7 +64,7 @@ export function useCompanyDirectoryDetails(ids: readonly string[], enabled = tru
   const orgId = currentUser?.org_id;
   return useQuery({
     queryKey: ['companies', orgId, 'directory-details', [...ids].sort()],
-    queryFn: () => repositories.company.directoryDetails(ids),
+    queryFn: ({ signal }: { signal: AbortSignal }) => repositories.company.directoryDetails(ids, signal),
     enabled: Boolean(orgId) && enabled && ids.length > 0,
   });
 }
@@ -79,7 +79,7 @@ export function useCompaniesTotal(opts?: { enabled?: boolean }) {
   const orgId = currentUser?.org_id;
   return useQuery<number>({
     queryKey: ['companies', orgId, 'total'],
-    queryFn: () => repositories.company.count(),
+    queryFn: ({ signal }: { signal: AbortSignal }) => repositories.company.count(signal),
     enabled: Boolean(orgId) && opts?.enabled !== false,
     staleTime: 30_000,
   });
@@ -95,7 +95,7 @@ export function useCompanyOptions(opts?: { enabled?: boolean }, type?: CompanyTy
   const orgId = currentUser?.org_id;
   return useQuery<CompanyOptionRow[]>({
     queryKey: ['companies', orgId, 'options'],
-    queryFn: () => repositories.company.listOptions(),
+    queryFn: ({ signal }: { signal: AbortSignal }) => repositories.company.listOptions(signal),
     select: type ? (rows) => rows.filter((row) => row.type === type) : undefined,
     staleTime: 5 * 60_000,
     enabled: Boolean(orgId) && opts?.enabled !== false,

@@ -18,6 +18,7 @@ const h = vi.hoisted(() => {
     range: [] as number[][],
     gt: [] as unknown[][],
     limit: [] as unknown[],
+    abortSignal: [] as AbortSignal[],
   };
   let result: { data: unknown; error: unknown; count?: number | null } = { data: [], error: null, count: 0 };
   const queue: Array<{ data: unknown; error: unknown; count?: number | null }> = [];
@@ -34,6 +35,7 @@ const h = vi.hoisted(() => {
     q.range = (a: number, b: number) => { calls.range.push([a, b]); return q; };
     q.gt = (...args: unknown[]) => { calls.gt.push(args); return q; };
     q.limit = (n: unknown) => { calls.limit.push(n); return q; };
+    q.abortSignal = (signal: AbortSignal) => { calls.abortSignal.push(signal); return q; };
     q.then = (resolve: (value: unknown) => unknown) => resolve(next());
     return q;
   });
@@ -54,6 +56,7 @@ const h = vi.hoisted(() => {
       calls.range.length = 0;
       calls.gt.length = 0;
       calls.limit.length = 0;
+      calls.abortSignal.length = 0;
       queue.length = 0;
       result = { data: [], error: null, count: 0 };
     },
@@ -233,5 +236,47 @@ describe('listCompaniesPage past the last page (#1989 review)', () => {
     h.pushResult({ data: null, error: { message: 'contacts unavailable' } });
     h.pushResult({ data: [], error: null });
     await expect(listCompanyDirectoryDetails(['c1'])).rejects.toThrow('contacts unavailable');
+  });
+});
+
+describe('E01-REQ-09: query cancellation through the directory and options reads', () => {
+  it('the server page, total, options and full-set reads forward the signal to Supabase', async () => {
+    const { signal } = new AbortController();
+    await listCompaniesPage({ page: 1, pageSize: 50 }, undefined, signal);
+    await countCompanies(signal);
+    await listCompanyOptions(signal);
+    await listCompanies(undefined, signal);
+    expect(h.calls.abortSignal).toEqual([signal, signal, signal, signal]);
+  });
+
+  it('the directory details forward ONE signal to BOTH parallel keyset reads', async () => {
+    const { signal } = new AbortController();
+    h.pushResult({ data: [], error: null });
+    h.pushResult({ data: [], error: null });
+    await listCompanyDirectoryDetails(['c1'], signal);
+    expect(h.calls.from).toEqual(['contacts', 'projects']);
+    expect(h.calls.abortSignal).toEqual([signal, signal]);
+  });
+
+  it('the PGRST103 head re-read also carries the signal', async () => {
+    const { signal } = new AbortController();
+    h.pushResult({ data: null, error: { code: 'PGRST103', message: 'Requested range not satisfiable' }, count: null });
+    h.pushResult({ data: null, error: null, count: 51 });
+    await listCompaniesPage({ page: 3, pageSize: 50 }, undefined, signal);
+    expect(h.calls.abortSignal).toEqual([signal, signal]);
+  });
+
+  it('an abandoned directory view starts no keyset page', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const { signal } = controller;
+    for (const read of [
+      () => listCompanyDirectoryDetails(['c1'], signal),
+      () => listCompanyOptions(signal),
+      () => listCompanies(undefined, signal),
+    ]) {
+      await expect(read()).rejects.toMatchObject({ name: 'AbortError' });
+    }
+    expect(h.calls.from).toEqual([]);
   });
 });
