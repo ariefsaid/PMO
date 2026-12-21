@@ -12,8 +12,8 @@ export interface WaitingDecisionRow {
 }
 
 /** `my_waiting_decisions()` (1560): what the caller may decide now among the kinds that had no per-person read. The database is the authority. */
-export async function listWaitingDecisions(): Promise<WaitingDecisionRow[]> {
-  const data = await fetchAllPages((from, to) => supabase.rpc('my_waiting_decisions').range(from, to));
+export async function listWaitingDecisions(signal?: AbortSignal): Promise<WaitingDecisionRow[]> {
+  const data = await fetchAllPages((from, to) => supabase.rpc('my_waiting_decisions').range(from, to), signal);
   return toWaitingDecisionRows(data);
 }
 

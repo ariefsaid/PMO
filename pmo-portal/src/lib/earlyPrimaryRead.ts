@@ -36,13 +36,13 @@ export interface EarlyIdentity {
   isCurrent: () => boolean;
 }
 
-function prefetch<T>(client: QueryClient, identity: EarlyIdentity, query: { queryKey: readonly unknown[]; queryFn: () => Promise<T>; staleTime?: number }): void {
+function prefetch<T>(client: QueryClient, identity: EarlyIdentity, query: { queryKey: readonly unknown[]; queryFn: (context: { signal: AbortSignal }) => Promise<T>; staleTime?: number }): void {
   void client.prefetchQuery({
     ...query,
     retry: false,
-    queryFn: async () => {
+    queryFn: async (context) => {
       if (!identity.isCurrent()) throw new Error('Session changed');
-      const result = await query.queryFn();
+      const result = await query.queryFn(context);
       if (!identity.isCurrent()) throw new Error('Session changed');
       return result;
     },
@@ -98,7 +98,7 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
       || (url.searchParams.get('tab') === 'orphans' && ['Admin', 'Finance'].includes(identity.profileRole))) return;
     const fullQuery = client.getQueryState(procurementsKey(identity.orgId, true, true));
     if (canShowProcurementHeadline(identity.profileRole, url.search) && !fullQuery?.data && fullQuery?.fetchStatus !== 'fetching') {
-      prefetch(client, identity, { queryKey: procurementHeadlineKey(identity.orgId), queryFn: () => import('./repositories/procurement').then(({ sessionProcurementReads }) => sessionProcurementReads.headline(sessionClient())) });
+      prefetch(client, identity, { queryKey: procurementHeadlineKey(identity.orgId), queryFn: ({ signal }) => import('./repositories/procurement').then(({ sessionProcurementReads }) => sessionProcurementReads.headline(sessionClient(), signal)) });
       return;
     }
     const restricted = listsOwnProjectsOnly(identity.profileRole, identity.builtInRoleKey);
@@ -107,7 +107,7 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     if (restricted && (!order || !caseRead || order.status === 'pending' || caseRead.status === 'pending')) return;
     const scopeUserId = restricted && order?.data !== true && caseRead?.data !== true ? identity.userId : undefined;
     const opts = { withRefs: true, withSharedDetails: true, ...(scopeUserId ? { scope: { userId: scopeUserId } } : {}) };
-    prefetch(client, identity, { queryKey: procurementsKey(identity.orgId, true, true, false, scopeUserId), queryFn: () => import('./repositories/procurement').then(({ sessionProcurementReads }) => sessionProcurementReads.list(sessionClient(), opts)) });
+    prefetch(client, identity, { queryKey: procurementsKey(identity.orgId, true, true, false, scopeUserId), queryFn: ({ signal }) => import('./repositories/procurement').then(({ sessionProcurementReads }) => sessionProcurementReads.list(sessionClient(), { ...opts, signal })) });
     return;
   }
   if (path === '/approvals') {

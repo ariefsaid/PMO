@@ -130,8 +130,19 @@ export function useRouteFirstData(): void {
       if (contentAt === undefined && contentState() === 'pending') return;
       send();
     };
-    const markers = new MutationObserver(() => { checkContent(); settle(); });
-    markers.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-first-content'] });
+    const markers = new MutationObserver((changes) => {
+      // Ignore unrelated class and style churn while waiting for a responsive layout to appear.
+      if (!changes.some(({ type, target, attributeName }) =>
+        type === 'childList' || attributeName === 'data-first-content' ||
+        (target instanceof Element && (target.matches('[data-first-content]') || target.querySelector('[data-first-content]')))
+      )) return;
+      checkContent();
+      settle();
+    });
+    markers.observe(document.body, {
+      subtree: true, childList: true, attributes: true,
+      attributeFilter: ['data-first-content', 'hidden', 'inert', 'aria-hidden', 'class', 'style'],
+    });
     checkContent();
     const unsubscribe = cache.subscribe((event) => {
       if (carried.has(event.query.queryHash)) {
@@ -178,13 +189,24 @@ export function useRouteFirstData(): void {
   }, [pathname, queryClient]);
 }
 
+function markerVisible(el: Element): boolean {
+  if (el.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+  if (typeof el.checkVisibility === 'function') return el.checkVisibility({ visibilityProperty: true });
+  // Older engines lack checkVisibility. An ancestor with display:none suppresses the entire subtree.
+  if (getComputedStyle(el).visibility !== 'visible') return false;
+  for (let node: Element | null = el; node; node = node.parentElement) {
+    if (getComputedStyle(node).display === 'none') return false;
+  }
+  return true;
+}
+
 /**
  * The page's visible first-content markers: `ready` once any shows its result (`ready`, or an error the
  * person can act on), `pending` while all still load, `none` on an unmarked page.
  */
 function contentState(): 'ready' | 'pending' | 'none' {
   const markers = Array.from(document.querySelectorAll('[data-first-content]'))
-    .filter((el) => !el.closest('[hidden], [inert], [aria-hidden="true"]'));
+    .filter(markerVisible);
   if (markers.some((el) => el.getAttribute('data-first-content') !== 'pending')) return 'ready';
   return markers.length > 0 ? 'pending' : 'none';
 }

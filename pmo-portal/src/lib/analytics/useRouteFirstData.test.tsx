@@ -385,6 +385,24 @@ describe('useRouteFirstData', () => {
     }
   });
 
+  it.each(['display:none', 'visibility:hidden'])('E01-REQ-10: ignores a ready copy inside %s until revealed', async (style) => {
+    const root = document.createElement('main');
+    root.innerHTML = `<div style="${style}"><h1 data-first-content="ready">Desktop</h1></div>
+      <div data-first-content="pending">Phone</div>`;
+    document.body.appendChild(root);
+    try {
+      mount();
+      await advance(600);
+      expect(capture).not.toHaveBeenCalled();
+      act(() => { root.firstElementChild!.removeAttribute('style'); });
+      await advance(10);
+      expect(capture).toHaveBeenCalledTimes(1);
+      expect(capture.mock.calls[0][1].content_ms).toBe(600);
+    } finally {
+      root.remove();
+    }
+  });
+
   it('E01-REQ-10: a pending marker holds the event until it shows, even after reads settle', async () => {
     const marker = document.createElement('main');
     marker.innerHTML = '<h1 data-first-content="pending">Project</h1>';

@@ -125,7 +125,7 @@ type RawTask = Omit<TaskWithRefs, 'dependencies'> & {
  */
 export async function listTasks(
   projectId: string,
-  opts: { workOrderId?: string | 'none' } = {},
+  opts: { workOrderId?: string | 'none'; signal?: AbortSignal } = {},
 ): Promise<TaskWithRefs[]> {
   // An exact count avoids an empty second request when the project has exactly one full page.
   const rows = await fetchAllPagesParallel((from, to, withCount) => {
@@ -141,7 +141,7 @@ export async function listTasks(
       .order('created_at', { ascending: true })
       .order('id', { ascending: true })
       .range(from, to);
-  }) as unknown as RawTask[];
+  }, opts.signal) as unknown as RawTask[];
   return rows.map((t) => ({
     ...t,
     assignee: t.assignee ?? null,
@@ -153,7 +153,7 @@ export async function listTasks(
  * #2531 FR-TWOP-003: the open tasks (not Done, not archived, not tombstoned) of one work order, with the
  * assignee, soonest due first. RLS scopes rows; org_id is never sent.
  */
-export async function listOpenTasksByWorkOrder(workOrderId: string): Promise<TaskWithRefs[]> {
+export async function listOpenTasksByWorkOrder(workOrderId: string, signal?: AbortSignal): Promise<TaskWithRefs[]> {
   const rows = await fetchAllPages((from, to) => supabase
     .from('tasks')
     .select(SELECT)
@@ -163,7 +163,7 @@ export async function listOpenTasksByWorkOrder(workOrderId: string): Promise<Tas
     .is('tombstoned_at', null)
     .order('end_date', { ascending: true, nullsFirst: false })
     .order('id', { ascending: true })
-    .range(from, to)) as unknown as RawTask[];
+    .range(from, to), signal) as unknown as RawTask[];
   return rows.map((t) => ({
     ...t,
     assignee: t.assignee ?? null,
@@ -199,7 +199,7 @@ const DUE_CHUNK = 100;
  * per chunk, not one per project). Narrow select: the PM dashboard only counts overdue tasks.
  * Excludes tombstoned rows like listTasks. Throws on any chunk failure (never a partial set).
  */
-export async function listTaskDueRows(projectIds: readonly string[]): Promise<TaskDueRow[]> {
+export async function listTaskDueRows(projectIds: readonly string[], signal?: AbortSignal): Promise<TaskDueRow[]> {
   const unique = [...new Set(projectIds)];
   const chunks: string[][] = [];
   for (let i = 0; i < unique.length; i += DUE_CHUNK) chunks.push(unique.slice(i, i + DUE_CHUNK));
@@ -211,7 +211,7 @@ export async function listTaskDueRows(projectIds: readonly string[]): Promise<Ta
     .is('tombstoned_at', null)
     .is('archived_at', null)
     .order('id', { ascending: true })
-    .range(from, to)) as unknown as Promise<TaskDueRow[]>);
+    .range(from, to), signal) as unknown as Promise<TaskDueRow[]>);
   return pages.flat();
 }
 
@@ -261,7 +261,7 @@ export async function listCalendarTasks(
  * assignee — the meeting detail's "Action items" list. Excludes tombstoned rows, mirrors
  * listTasks. RLS scopes rows; ordered by created_at so items read in the order they were minuted.
  */
-export async function listTasksByMeeting(meetingId: string): Promise<TaskWithRefs[]> {
+export async function listTasksByMeeting(meetingId: string, signal?: AbortSignal): Promise<TaskWithRefs[]> {
   const rows = await fetchAllPages((from, to) => supabase
     .from('tasks')
     .select(SELECT)
@@ -269,7 +269,7 @@ export async function listTasksByMeeting(meetingId: string): Promise<TaskWithRef
     .is('tombstoned_at', null)
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
-    .range(from, to)) as unknown as RawTask[];
+    .range(from, to), signal) as unknown as RawTask[];
   return rows.map((t) => ({
     ...t,
     assignee: t.assignee ?? null,
@@ -662,7 +662,7 @@ export interface MyTask {
  * (`.is('tombstoned_at', null)`, AC-CUA-002/C5c) — a ClickUp-native delete (C3) must not
  * remain in the cross-project My Tasks list either.
  */
-export async function listMyTasks(userId: string, client: typeof supabase = supabase): Promise<MyTask[]> {
+export async function listMyTasks(userId: string, client: typeof supabase = supabase, signal?: AbortSignal): Promise<MyTask[]> {
   const data = await fetchAllPages((from, to) => client
     .from('tasks')
     .select('id, name, status, assignee_id, project_id, meeting_id, work_order_id, start_date, end_date, priority, archived_at, procurement_id, expense_claim_id, material_request_id, closed_by_record_type, closed_by_record_status, work_order:work_orders!tasks_work_order_id_fkey(wo_number,title), project:projects!tasks_project_id_fkey(name, short_name)')
@@ -670,7 +670,7 @@ export async function listMyTasks(userId: string, client: typeof supabase = supa
     .is('tombstoned_at', null)
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
-    .range(from, to));
+    .range(from, to), signal);
   // Map the joined `project` shape onto `project_name`.
   return ((data ?? []) as unknown as Array<{
     id: string;

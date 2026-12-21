@@ -14,7 +14,7 @@ export const contactPageArgs = (input: ContactsPageInput) => ({
 });
 export const companiesPageQuery = (orgId: string | undefined, input: CompaniesPageInput) => ({
   queryKey: ['companies', orgId, 'page', input.type, input.search, input.page, input.pageSize] as const,
-  queryFn: () => repositories.company.listPage(companyPageArgs(input)),
+  queryFn: ({ signal }: { signal: AbortSignal }) => repositories.company.listPage(companyPageArgs(input), signal),
 });
 export const contactsPageQuery = (orgId: string | undefined, input: ContactsPageInput) => ({
   queryKey: ['contacts', orgId, 'page', input.companyId, input.search, input.page, input.pageSize] as const,

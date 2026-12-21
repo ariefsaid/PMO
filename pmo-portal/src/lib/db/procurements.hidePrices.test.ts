@@ -89,6 +89,16 @@ describe('#3617 E02-REQ-05 headline time limit', () => {
     expect(m.from).toHaveBeenCalledWith('procurements');
   });
 
+  it('attaches cancellation to both count requests after visibility resolves', async () => {
+    setPricesHidden(false, true);
+    const { signal } = new AbortController();
+    const abortSignal = vi.fn().mockReturnThis();
+    m.from.mockImplementation(() => Object.assign(countChain(), { abortSignal }));
+    const { getProcurementHeadline } = await import('./procurements');
+    await getProcurementHeadline(undefined, signal);
+    expect(abortSignal.mock.calls).toEqual([[signal], [signal]]);
+  });
+
   it('passes the cancel signal to the visibility wait', async () => {
     setHidePricesActive(null);
     const { getProcurementHeadline } = await import('./procurements');

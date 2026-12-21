@@ -96,13 +96,13 @@ async function viaErp<T>(procurementId: string, send: () => Promise<T>, native: 
   }
 }
 
-export const sessionProcurementReads = { list: (client: AppSupabaseClient, opts: ProcurementListOptions) => wrap(() => listProcurements(opts, client)), headline: (client: AppSupabaseClient) => wrap(() => getProcurementHeadline(client)) };
+export const sessionProcurementReads = { list: (client: AppSupabaseClient, opts: ProcurementListOptions) => wrap(() => listProcurements(opts, client)), headline: (client: AppSupabaseClient, signal?: AbortSignal) => wrap(() => getProcurementHeadline(client, signal)) };
 
 export const procurementRepository: ProcurementRepository = {
   itemValuesEditable: (id) => wrap(() => procurementItemValuesEditable(id)),
   // Options are forwarded only when supplied, so a bare call keeps its exact zero-arg DAL shape.
   list: ((opts?: ProcurementListOptions) => wrap(() => (opts ? listProcurements(opts) : listProcurements()))) as ProcurementRepository['list'],
-  listByProject: (projectId) => wrap(() => listProcurementsByProject(projectId)),
+  listByProject: (projectId, signal) => wrap(() => signal ? listProcurementsByProject(projectId, signal) : listProcurementsByProject(projectId)),
   getProjectCommittedSpend: (projectId) => wrap(() => getProjectCommittedSpend(projectId)),
   getProjectReservedSpend: (projectId) => wrap(() => getProjectReservedSpend(projectId)),
   getSupplierPayablesTotals: (today) => wrap(() => getSupplierPayablesTotals(today)),
@@ -111,7 +111,7 @@ export const procurementRepository: ProcurementRepository = {
   getNeededBy: (id) => wrap(() => getProcurementNeededBy(id)),
   setNeededBy: (id, neededBy, lines) => wrap(() => setProcurementNeededBy(id, neededBy, lines)),
   captureVendorInvoice: (input) => wrap(() => captureVendorInvoice(input)),
-  listByVendor: (vendorId) => wrap(() => listProcurementsByVendor(vendorId)),
+  listByVendor: (vendorId, signal) => wrap(() => signal ? listProcurementsByVendor(vendorId, signal) : listProcurementsByVendor(vendorId)),
   get: (id, opts) =>
     wrap(async () => {
       if (opts?.lean) return getProcurementDetail(id, { lean: true });

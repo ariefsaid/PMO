@@ -23,17 +23,17 @@ export interface CompanyRepository {
   /** Client companies only — the FK picker for project/opportunity clients. */
   listClients(): Promise<CompanyRow[]>;
   /** All companies in the org (archived hidden by default), optionally filtered by type. */
-  list(params?: { type?: CompanyType }): Promise<CompanyRow[]>;
+  list(params?: { type?: CompanyType }, signal?: AbortSignal): Promise<CompanyRow[]>;
   /** EVERY company matching the directory filter/search — the full-set export read (#1989). */
   listAll(params?: { type?: CompanyType; search?: string }): Promise<CompanyRow[]>;
   /** ONE server page of the directory: type filter + search applied server-side, exact total (#1989). */
-  listPage(input: { page: number; pageSize: number; type?: CompanyType; search?: string }): Promise<CompanyDirectoryPage>;
+  listPage(input: { page: number; pageSize: number; type?: CompanyType; search?: string }, signal?: AbortSignal): Promise<CompanyDirectoryPage>;
   /** Related rows for the visible directory page. */
-  directoryDetails(ids: readonly string[]): Promise<CompanyDirectoryDetails>;
+  directoryDetails(ids: readonly string[], signal?: AbortSignal): Promise<CompanyDirectoryDetails>;
   /** The exact non-archived total — the "of Y" behind a filtered "Showing X of Y" (#1989). */
-  count(): Promise<number>;
+  count(signal?: AbortSignal): Promise<number>;
   /** Every company as a display row (id + name fields) for pickers that must offer everyone (#1989). */
-  listOptions(): Promise<CompanyOptionRow[]>;
+  listOptions(signal?: AbortSignal): Promise<CompanyOptionRow[]>;
   /** A single company by id, or null when not found / not readable. */
   get(id: string): Promise<CompanyRow | null>;
   /** The readable subset of `ids` in batched reads; ids the caller cannot read are absent. */

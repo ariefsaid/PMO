@@ -114,10 +114,9 @@ export async function getProjectsDeliverySummary(
   if (ids.length === 0) return {};
   throwIfAborted(signal);
   const data = await fetchAllPages((from, to) => {
-    const page = supabase.rpc('get_projects_delivery', { p_ids: ids })
+    return supabase.rpc('get_projects_delivery', { p_ids: ids })
       .order('project_id', { ascending: true }).range(from, to);
-    return signal ? page.abortSignal(signal) : page;
-  });
+  }, signal);
   const map: Record<string, ProjectDeliverySummary> = {};
   for (const row of data ?? []) {
     if (row.project_id != null) {

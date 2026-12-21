@@ -33,6 +33,36 @@ describe('companyRepository reads and lifecycle', () => {
     ['archive', 'archiveCompany', ['c1']],
     ['delete', 'deleteCompany', ['c1']],
   ]);
+
+  it('E01-REQ-09: directory and options reads forward the query cancel signal to the DAL', async () => {
+    const { signal } = new AbortController();
+    const input = { page: 2, pageSize: 50, type: 'Vendor' as const, search: 'steel' };
+    vi.mocked(companies.listCompaniesPage).mockResolvedValue({ rows: [], total: 0 });
+    await companyRepository.listPage(input, signal);
+    expect(companies.listCompaniesPage).toHaveBeenCalledWith(input, undefined, signal);
+
+    vi.mocked(companies.listCompanyDirectoryDetails).mockResolvedValue({ contacts: [], projects: [] });
+    await companyRepository.directoryDetails(['c1'], signal);
+    expect(companies.listCompanyDirectoryDetails).toHaveBeenCalledWith(['c1'], signal);
+
+    vi.mocked(companies.countCompanies).mockResolvedValue(0);
+    await companyRepository.count(signal);
+    expect(companies.countCompanies).toHaveBeenCalledWith(signal);
+
+    vi.mocked(companies.listCompanyOptions).mockResolvedValue([]);
+    await companyRepository.listOptions(signal);
+    expect(companies.listCompanyOptions).toHaveBeenCalledWith(signal);
+
+    vi.mocked(companies.listCompanies).mockResolvedValue([]);
+    await companyRepository.list(undefined, signal);
+    expect(companies.listCompanies).toHaveBeenCalledWith(undefined, signal);
+  });
+
+  it('E01-REQ-09: the export mutation read gains no signal', async () => {
+    vi.mocked(companies.listCompanies).mockResolvedValue([]);
+    await companyRepository.listAll({ type: 'Client', search: 'st' });
+    expect(companies.listCompanies).toHaveBeenCalledWith({ type: 'Client', search: 'st' });
+  });
 });
 
 describe('companyRepository create/update routing', () => {

@@ -231,3 +231,16 @@ describe('approvals inbox: one request for every list on the page', () => {
     expect(Object.values(result.current.queries).some((q) => q.isError)).toBe(false);
   });
 });
+
+it('cancels a waiting list only when its last observer leaves, without recording a failed read', async () => {
+  h.own.decisions.mockImplementationOnce(() => new Promise(() => {}));
+  const first = renderHook(() => useDatabaseWaiting('org-1', 'me', true), { wrapper: bare });
+  const second = renderHook(() => useDatabaseWaiting('org-1', 'me', true), { wrapper: bare });
+  await waitFor(() => expect(h.own.decisions).toHaveBeenCalledOnce());
+  const [signal] = (h.own.decisions as Mock).mock.calls[0] as [AbortSignal];
+  first.unmount();
+  expect(signal?.aborted).toBe(false);
+  second.unmount();
+  expect(signal.aborted).toBe(true);
+  expect(client.getQueryState(['waiting-decisions', 'org-1', 'me'])).toMatchObject({ error: null, fetchStatus: 'idle' });
+});
