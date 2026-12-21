@@ -1,4 +1,7 @@
 {
+  "history": {"title": "Riwayat"},
+  "holder": {"issued": "Dipegang oleh {{holder}}. Berikutnya: selesaikan pemeriksaan penutupan.", "engineerUnavailable": "Insinyur lapangan yang ditunjuk tidak dapat ditampilkan. Berikutnya: selesaikan pemeriksaan penutupan.", "managerUnavailable": "Manajer proyek tidak dapat ditampilkan. Berikutnya: selesaikan pemeriksaan penutupan.", "none": "Belum ada insinyur lapangan atau manajer proyek yang ditunjuk. Berikutnya: selesaikan pemeriksaan penutupan.", "loading": "Memuat pemegang", "failed": "Pemegang perintah kerja tidak dapat dimuat.", "assigned": "Dipegang oleh {{holder}}. Berikutnya: terbitkan perintah kerja."},
+  "headerFacts": {"progressBasis": "Berdasarkan nilai kontrak", "unknown": "Belum diketahui", "zeroValue": "Belum ada nilai pesanan", "progressFailed": "Progres tidak dapat dimuat", "loading": "Memuat…", "zeroProgress": "Belum ada progres tercatat", "hiddenValue": "Nilai pesanan disembunyikan untuk peran Anda. Minta akses kepada administrator."},
   "recordFrame": {
     "reports": "Laporan harian untuk perintah kerja ini.",
     "responsible": "Penanggung jawab perintah kerja ini.",
@@ -597,6 +600,8 @@
     "add": "Tambah pemeriksaan"
   },
   "decision": {
+    "cancelActorLoading": "Memuat nama…",
+    "cancelActorUnavailable": "Nama tidak tersedia",
     "cancel": "Batalkan $t(common:terms.clientWorkOrder)",
     "cancelReason": "Alasan pembatalan",
     "cancelHelper": "Pembatalan bersifat final. Alasannya tetap tercatat pada $t(common:terms.clientWorkOrder) ini.",

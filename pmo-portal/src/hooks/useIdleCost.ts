@@ -11,11 +11,11 @@ export function useIdleCostEnabled(enabled = true) {
 }
 
 /** Per work order and idle reason for one project; empty unless both switches are on. */
-export function useProjectIdleCost(projectId: string | undefined, enabled = true) {
+export function useProjectIdleCost(projectId: string | undefined, enabled = true, scope?: { key: readonly unknown[]; read: (projectId: string) => Promise<import('@/src/lib/db/idleCost').IdleCostRow[]> }) {
   const orgId = useOrgId();
   return useQuery({
-    queryKey: ['idle-cost', orgId, 'project', projectId],
-    queryFn: () => idleCostRepository.forProject(projectId as string),
+    queryKey: ['idle-cost', orgId, 'project', projectId, ...(scope?.key ?? [])],
+    queryFn: () => scope ? scope.read(projectId as string) : idleCostRepository.forProject(projectId as string),
     enabled: enabled && Boolean(orgId) && Boolean(projectId),
     staleTime: 60_000,
     retry: false,

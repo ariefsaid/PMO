@@ -127,20 +127,22 @@ export const PerformanceFigures: React.FC<{
   );
 };
 
+type CostPerformanceScope = { key: readonly unknown[]; read: (projectId: string) => Promise<import('@/src/lib/db/workOrderPerformance').ProjectPerformanceRead>; invalidate: (projectId: string) => Promise<unknown> };
+
 /** The work-order page's panel. Renders nothing at all, and issues no request, until the organisation turns it on. */
-export const PerformanceIndices: React.FC<{ projectId: string; workOrderId: string; recordedProgress?: number | null }> = ({ projectId, workOrderId, recordedProgress }) => (
-  <PerformanceGate><PerformancePanel projectId={projectId} workOrderId={workOrderId} recordedProgress={recordedProgress} /></PerformanceGate>
+export const PerformanceIndices: React.FC<{ projectId: string; workOrderId: string; recordedProgress?: number | null; scope?: CostPerformanceScope }> = ({ projectId, workOrderId, recordedProgress, scope }) => (
+  <PerformanceGate><PerformancePanel projectId={projectId} workOrderId={workOrderId} recordedProgress={recordedProgress} scope={scope} /></PerformanceGate>
 );
 
-const PerformancePanel: React.FC<{ projectId: string; workOrderId: string; recordedProgress?: number | null }> = ({ projectId, workOrderId, recordedProgress }) => {
+const PerformancePanel: React.FC<{ projectId: string; workOrderId: string; recordedProgress?: number | null; scope?: CostPerformanceScope }> = ({ projectId, workOrderId, recordedProgress, scope }) => {
   const { t } = useTranslation('workOrderPva');
-  const query = useProjectPerformance(projectId, true);
+  const query = useProjectPerformance(projectId, true, ...(scope ? [scope] as const : []));
   const title = t('performance.title', 'Cost and schedule performance');
   if (query.isPending) return <RecordSection title={title} data-testid="wo-page-performance"><ListState variant="loading" rows={2} /></RecordSection>;
   if (query.isError || !query.data) {
     return (
       <RecordSection title={title} data-testid="wo-page-performance">
-        <ListState variant="error" title={t('performance.loadError', "Couldn't load cost and schedule performance")} retryLabel={t('performance.retry', 'Try again')} onRetry={() => void query.refetch()} />
+        <ListState variant="error" title={t('performance.loadError', "Couldn't load cost and schedule performance")} retryLabel={t('performance.retry', 'Try again')} onRetry={() => { if (scope) void scope.invalidate(projectId).then(() => query.refetch()); else void query.refetch(); }} />
       </RecordSection>
     );
   }

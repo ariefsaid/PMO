@@ -60,7 +60,11 @@ test('JOB-PC2 a project control manager opens the work order page from the proje
   await expect(workOrderRow).toBeVisible();
   await workOrderRow.getByRole('link', { name: new RegExp(`^Open ${wo.number}`) }).click();
   await expect(page).toHaveURL(new RegExp(`/work-orders/${wo.id}$`));
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(wo.number);
+  const header = page.getByTestId('record-header');
+  await expect(header.getByRole('heading', { level: 1 })).toHaveText(wo.title);
+  await expect(header).toContainText(wo.number);
+  for (const label of ['Project', 'Client', 'Order value', 'Complete']) await expect(header.getByText(label, { exact: true })).toBeVisible();
+  await expect(header.getByTestId('record-header-details-toggle')).toHaveCount(0);
   await expect(page.getByTestId(`scope-line-${boqId}`)).toContainText('Spool fabrication');
   await openWorkOrderArea(page, 'cost');
   await expect(page.getByTestId('cost-group-equipment_usage')).toBeVisible({ timeout: 20_000 });
