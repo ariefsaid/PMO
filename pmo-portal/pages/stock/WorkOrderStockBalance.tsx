@@ -124,6 +124,15 @@ const ReturnLeftoverForm: React.FC<{ workOrderId: string; rows: WorkOrderStockRo
   );
 };
 
+/** Show each signed movement explicitly, so an increase and a decrease never read alike. */
+function formatSignedQuantity(value: string, locale: string): string {
+  const text = value.trim();
+  const unsigned = text.replace(/^[+-]/, '');
+  const formatted = formatQuantity(unsigned, locale);
+  if (text.startsWith('-')) return `-${formatted}`;
+  return /^0(?:\.0+)?$/.test(unsigned) ? formatted : `+${formatted}`;
+}
+
 const MovementDetails: React.FC<{ workOrderId: string; row: WorkOrderStockRow }> = ({ workOrderId, row }) => {
   const { t } = useTranslation('stock');
   const [all, setAll] = useState(false);
@@ -132,7 +141,7 @@ const MovementDetails: React.FC<{ workOrderId: string; row: WorkOrderStockRow }>
   if (query.isError || !query.data) return <span role="status">{t('siteWork.balance.activityUnavailable')}</span>;
   if (query.data.length === 0) return <span role="status">{t('siteWork.balance.activityEmpty')}</span>;
   return <div><p className="text-muted-foreground">{t('siteWork.balance.activityCoverage')}</p>
-    <ul>{(all ? query.data : query.data.slice(0, 4)).map((line) => <li key={line.id}>{formatDay(line.occurredOn)} · {line.documentNumber} · {t(`siteWork.balance.movementKind.${line.kind}`, line.kind)} · {formatQuantity(line.quantity, getNumberLocale())} {row.unitCode}</li>)}</ul>
+    <ul>{(all ? query.data : query.data.slice(0, 4)).map((line) => <li key={line.id}>{formatDay(line.occurredOn)} · {line.documentNumber} · {t(`siteWork.balance.movementKind.${line.kind}`, line.kind)} · {formatSignedQuantity(line.quantity, getNumberLocale())} {row.unitCode}</li>)}</ul>
     {query.data.length > 4 && !all && <button type="button" className="min-h-11 text-primary-text underline" onClick={() => setAll(true)}>{t('siteWork.balance.showAllActivity')}</button>}
   </div>;
 };

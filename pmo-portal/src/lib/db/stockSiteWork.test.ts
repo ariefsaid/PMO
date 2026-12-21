@@ -34,7 +34,7 @@ describe('stockSiteWork DAL', () => {
     h.pages.push([{ id: 'a', document_id: 'd1', quantity: 6, counted_quantity: null }, { id: 'b', document_id: 'd2', quantity: 2, counted_quantity: null }]);
     expect(await listWorkOrderMovements('wo1', 'i1', 'w1')).toEqual([
       { id: 'b', documentNumber: 'S-2', occurredOn: '2026-11-21', kind: 'return', quantity: '2' },
-      { id: 'a', documentNumber: 'S-1', occurredOn: '2026-11-20', kind: 'transfer', quantity: '6' },
+      { id: 'a', documentNumber: 'S-1', occurredOn: '2026-11-20', kind: 'transfer', quantity: '-6' },
     ]);
     expect(h.from.mock.calls.map(([name]) => name)).toEqual(['stock_documents', 'stock_document_lines']);
     expect(h.eq).toHaveBeenCalledWith('work_order_id', 'wo1');
@@ -53,6 +53,54 @@ describe('stockSiteWork DAL', () => {
   it('propagates a denied movement read so the screen does not claim it is empty', async () => {
     h.errors.push({ message: 'denied', code: '42501' });
     await expect(listWorkOrderMovements('wo1', 'i1', 'w1')).rejects.toBeTruthy();
+  });
+  it('signs movements by the canonical posted stock direction, counts and corrections', async () => {
+    const doc = (id: string, kind: string, extra: Record<string, unknown> = {}) => ({
+      id, number: id, kind, occurred_on: '2026-11-20', warehouse_id: 'w1', to_warehouse_id: null, wo_transfer_id: null, ...extra,
+    });
+    h.pages.push([
+      doc('transfer-out', 'transfer', { to_warehouse_id: 'w2' }),
+      doc('transfer-in', 'transfer', { warehouse_id: 'w2', to_warehouse_id: 'w1' }),
+      doc('issue', 'issue'),
+      doc('return', 'return'),
+      doc('adjustment', 'adjustment'),
+      doc('count', 'count'),
+      doc('receive', 'receive'),
+    ]);
+    h.pages.push([
+      { id: 't-out', document_id: 'transfer-out', quantity: 6, counted_quantity: null, direction: null, expected_quantity: null },
+      { id: 't-in', document_id: 'transfer-in', quantity: 4, counted_quantity: null, direction: null, expected_quantity: null },
+      { id: 'iss', document_id: 'issue', quantity: 2.5, counted_quantity: null, direction: null, expected_quantity: null },
+      { id: 'ret', document_id: 'return', quantity: 1.125, counted_quantity: null, direction: null, expected_quantity: null },
+      { id: 'adj-in', document_id: 'adjustment', quantity: 5, counted_quantity: null, direction: 'in', expected_quantity: null },
+      { id: 'adj-out', document_id: 'adjustment', quantity: 3, counted_quantity: null, direction: 'out', expected_quantity: null },
+      { id: 'count-up', document_id: 'count', quantity: null, counted_quantity: 8, direction: null, expected_quantity: 5 },
+      { id: 'count-down', document_id: 'count', quantity: null, counted_quantity: 3, direction: null, expected_quantity: 5 },
+      { id: 'count-zero', document_id: 'count', quantity: null, counted_quantity: 5, direction: null, expected_quantity: 5 },
+      { id: 'count-unknown', document_id: 'count', quantity: null, counted_quantity: 8, direction: null, expected_quantity: null },
+      { id: 'recv-part', document_id: 'receive', quantity: 6, counted_quantity: null, direction: null, expected_quantity: null, qty_rejected: 2 },
+      { id: 'recv-none', document_id: 'receive', quantity: 3, counted_quantity: null, direction: null, expected_quantity: null, qty_rejected: 3 },
+    ]);
+    const rows = await listWorkOrderMovements('wo1', 'i1', 'w1');
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.quantity]))).toEqual({
+      't-out': '-6', 't-in': '4', iss: '-2.5', ret: '1.125', 'adj-in': '5', 'adj-out': '-3', 'count-up': '3', 'count-down': '-2', 'recv-part': '4',
+    });
+    expect(rows.some((row) => row.id === 'count-zero' || row.id === 'count-unknown' || row.id === 'recv-none')).toBe(false);
+  });
+  it('signs both halves of a work-order transfer from that work order’s side', async () => {
+    const doc = (id: string, kind: string) => ({
+      id, number: id, kind, occurred_on: '2026-11-20', warehouse_id: 'w1', to_warehouse_id: null, wo_transfer_id: 'tx',
+    });
+    h.pages.push([doc('out', 'return'), doc('in', 'issue')]);
+    h.pages.push([
+      { id: 'out', document_id: 'out', quantity: 3, counted_quantity: null, direction: null, expected_quantity: null },
+      { id: 'in', document_id: 'in', quantity: 3, counted_quantity: null, direction: null, expected_quantity: null },
+    ]);
+    const rows = await listWorkOrderMovements('wo1', 'i1', 'w1');
+    expect(Object.fromEntries(rows.map((row) => [row.id, [row.kind, row.quantity]]))).toEqual({
+      out: ['woTransferOut', '-3'],
+      in: ['woTransferIn', '3'],
+    });
   });
 
   it('AC-SSW-010 a work order with no ledger rows reads as an empty list, not a zero row', async () => {
