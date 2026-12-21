@@ -30,7 +30,7 @@ vi.mock('@/src/lib/supabase/client', () => ({
     },
     rpc: (name: string, args: Record<string, unknown>) => {
       h.rpcCalls.push({ name, args });
-      if (name === 'get_stock_on_hand') return Promise.resolve({ data: h.rpcResults.get(String(args.p_item_id)) ?? [], error: null });
+      if (name === 'get_stock_on_hand') return Promise.resolve({ data: args.p_item_id ? h.rpcResults.get(String(args.p_item_id)) ?? [] : [...h.rpcResults.values()].flat(), error: null });
       return Promise.resolve({ data: null, error: null });
     },
   },
@@ -59,8 +59,7 @@ describe('getDsrStockPreviewFacts', () => {
       onHand: [{ itemId: 'i1', qtyOnHand: '7.5' }, { itemId: 'i2', qtyOnHand: '0' }],
     });
     expect(h.rpcCalls).toEqual([
-      { name: 'get_stock_on_hand', args: { p_warehouse_id: 'wh1', p_item_id: 'i1', p_include_zero: true } },
-      { name: 'get_stock_on_hand', args: { p_warehouse_id: 'wh1', p_item_id: 'i2', p_include_zero: true } },
+      { name: 'get_stock_on_hand', args: { p_warehouse_id: 'wh1', p_include_zero: false } },
     ]);
     expect(h.fromCalls).toContain('projects');
     expect(h.fromCalls).toContain('work_orders');

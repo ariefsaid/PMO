@@ -61,11 +61,11 @@ export const SiteReportStockPreviewView: React.FC<{ preview: StockPreviewResult;
   return (
     <RecordSection title={t('stock.title', 'Stock')} data-testid="dsr-stock">
       <p className="text-muted-foreground" data-testid="dsr-stock-preview-independence">
-        {t('stock.preview.independence', 'Report validation and stock deduction are separate. Validating this report still succeeds; stock is deducted only for lines that meet the stock rules when the report is validated.')}
+        {t('stock.preview.independence', 'Report validation and stock deduction are separate. You can still validate this report. Check Stock afterward to confirm any deductions.')}
       </p>
       {preview.blocked.length === 0 ? (
         <p className="mt-2 text-foreground" data-testid="dsr-stock-preview-ready">
-          {t('stock.preview.allReady', 'All material lines meet the stock rules. They will be issued to stock when this report is validated.')}
+          {t('stock.preview.allReady', 'No stock issues found in this preview. Quantities can change before validation.')}
         </p>
       ) : (
         <DecisionSurface tone="waiting" role="alert" className="mt-2" data-testid="dsr-stock-preview">

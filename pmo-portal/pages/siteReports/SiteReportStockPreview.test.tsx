@@ -40,7 +40,7 @@ describe('SiteReportStockPreviewView', () => {
     renderView(inst, preview);
     const stock = screen.getByTestId('dsr-stock');
     expect(stock.textContent).toContain('Report validation and stock deduction are separate');
-    expect(stock.textContent).toContain('Validating this report still succeeds');
+    expect(stock.textContent).toContain('You can still validate this report');
     const warning = screen.getByTestId('dsr-stock-preview');
     expect(warning.textContent).toContain('4 material lines will not post a stock issue');
     expect(warning.textContent).toContain('no linked BOQ line (contract item)');
@@ -79,7 +79,7 @@ describe('SiteReportStockPreviewView', () => {
   it('says when all material lines meet the stock rules', async () => {
     const inst = await setup('en');
     renderView(inst, { location: 'Site one', readyCount: 1, blocked: [], projectNotActive: false });
-    expect(screen.getByTestId('dsr-stock-preview-ready').textContent).toContain('All material lines meet the stock rules');
+    expect(screen.getByTestId('dsr-stock-preview-ready').textContent).toContain('No stock issues found in this preview');
     expect(screen.queryByTestId('dsr-stock-preview')).toBeNull();
   });
 

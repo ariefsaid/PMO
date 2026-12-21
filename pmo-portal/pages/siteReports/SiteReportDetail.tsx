@@ -230,15 +230,20 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const revenue = useDailySiteReportRevenue(report.id, seeRevenue);
   const woRevenue = useWorkOrderValidatedRevenue(report.work_order_id, seeWorkOrderRevenue);
   const m = useDailySiteReportMutations(report.project_id);
-  const stockSettings = useDsrStockSettings().data;
+  const checkStock = mayValidate && detail.consumables.length > 0;
+  const settingsRead = useDsrStockSettings(true, checkStock);
+  const stockSettings = settingsRead.data;
   const stockOn = stockSettings?.enabled === true;
-  const stockPreviewOn = stockOn && report.status === 'submitted' && detail.consumables.length > 0;
+  const stockPreviewOn = stockOn && checkStock;
   const stockFacts = useDsrStockPreviewFacts({
     projectId: report.project_id,
     workOrderId: report.work_order_id,
     itemIds: detail.consumables.map((c) => c.stock_item_id),
   }, stockPreviewOn);
-  const stockPreview = stockPreviewOn && stockFacts.data ? previewDsrStock({
+  const stockUnavailable = checkStock && (settingsRead.isError || (stockOn && (
+    stockFacts.isError || (stockFacts.data && !stockFacts.data.project?.status)
+  )));
+  const stockPreview = stockPreviewOn && !stockUnavailable && stockFacts.data ? previewDsrStock({
     settings: { enabled: stockOn, items: stockSettings?.items === 'consumables' ? 'consumables' : 'all' },
     project: stockFacts.data.project,
     siteLocation: stockFacts.data.siteLocation,
@@ -532,9 +537,16 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         )}
       >
         {waitingLine && <p className="font-medium text-foreground" role="status" data-testid="dsr-waiting-for">{waitingLine}</p>}
+        {stockUnavailable ? (
+          <p role="alert" className="text-control text-warning-foreground">
+            {t('stock.preview.unavailable', 'Stock could not be checked. You can still validate the report. Check Stock afterward to confirm any deductions.')}
+          </p>
+        ) : checkStock && (settingsRead.isPending || (stockOn && stockFacts.isPending)) ? (
+          <p role="status">{t('stock.preview.checking', 'Checking stock before validation…')}</p>
+        ) : null}
         {stockPreview && stockPreview.blocked.length > 0 && (
           <p className="font-medium text-foreground" role="status" data-testid="dsr-stock-preview-note">
-            {t('stock.preview.validationNote', { count: stockPreview.blocked.length, defaultValue: '{{count}} material lines will not post a stock issue. Validating this report still succeeds; see Stock.' })}
+            {t('stock.preview.validationNote', { count: stockPreview.blocked.length, defaultValue: '{{count}} material lines will not post a stock issue. You can still validate this report. See Stock for details.' })}
           </p>
         )}
         {report.status === 'submitted' && route.isError && (

@@ -121,14 +121,23 @@ export async function getDsrStockPreviewFacts(input: { projectId: string; workOr
   }
   let onHand: DsrStockPreviewFacts['onHand'] = [];
   if (siteLocation && siteLocation.archivedAt === null && itemIds.length > 0) {
-    const locationId = siteLocation.id;
-    onHand = await Promise.all(itemIds.map(async (itemId) => {
-      const { data, error } = await supabase.rpc('get_stock_on_hand', { p_warehouse_id: locationId, p_item_id: itemId, p_include_zero: true });
-      if (error) throw toAppError(error);
-      const rows = (data ?? []) as Array<{ item_id?: string; qty_on_hand?: string | number }>;
-      const row = rows.find((r) => String(r.item_id) === itemId);
-      return { itemId, qtyOnHand: String(row?.qty_on_hand ?? '0') };
-    }));
+    // One site read per preview. Exclude zero balances and retain only requested quantities.
+    const { data, error } = await supabase.rpc('get_stock_on_hand', {
+      p_warehouse_id: siteLocation.id,
+      ...(itemIds.length === 1 ? { p_item_id: itemIds[0] } : {}),
+      p_include_zero: false,
+    });
+    if (error) throw toAppError(error);
+    if (!Array.isArray(data)) throw new Error('Stock quantities unavailable');
+    const quantities = new Map<string, string>();
+    for (const row of data) {
+      if (!row || typeof row !== 'object' || Array.isArray(row) || typeof row.item_id !== 'string' ||
+          (typeof row.qty_on_hand !== 'string' && typeof row.qty_on_hand !== 'number')) {
+        throw new Error('Stock quantities unavailable');
+      }
+      quantities.set(row.item_id, String(row.qty_on_hand));
+    }
+    onHand = itemIds.map((itemId) => ({ itemId, qtyOnHand: quantities.get(itemId) ?? '0' }));
   }
   return {
     project: projectRow ? { status: projectRow.status, archived_at: projectRow.archived_at } : null,

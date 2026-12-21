@@ -353,7 +353,9 @@
       "pending": "Menunggu"
     },
     "preview": {
-      "allReady": "Semua baris material memenuhi aturan stok. Material akan dikeluarkan dari stok saat laporan ini divalidasi.",
+      "checking": "Memeriksa stok sebelum validasi…",
+      "unavailable": "Stok tidak dapat diperiksa. Anda tetap dapat memvalidasi laporan. Periksa pengurangan stok setelah validasi.",
+      "allReady": "Tidak ada kendala stok yang terdeteksi. Jumlah stok dapat berubah sebelum validasi.",
       "fix": {
         "noLocation": "Atur lokasi lapangan di perintah kerja.",
         "noWorkItem": "Tautkan material ini ke butir kontrak (baris BOQ) di laporan, atau tambahkan baris itu di perintah kerja.",
@@ -361,7 +363,7 @@
         "projectNotOngoing": "Ubah status proyek menjadi Berjalan (Ongoing) dan pastikan tidak diarsipkan.",
         "short": "Terima atau transfer setidaknya {{n}} {{unit}} ke {{location}}."
       },
-      "independence": "Validasi laporan dan pengurangan stok adalah dua hal terpisah. Validasi laporan ini tetap berhasil; stok hanya dikurangi untuk baris yang memenuhi aturan stok saat laporan divalidasi.",
+      "independence": "Validasi laporan dan pengurangan stok adalah dua hal terpisah. Anda tetap dapat memvalidasi laporan ini. Periksa pengurangan stok setelah validasi.",
       "reason": {
         "noLocation": "$t(common:terms.clientWorkOrder) ini belum punya lokasi lapangan",
         "noWorkItem": "belum ada baris BOQ (butir kontrak) yang ditautkan untuk material ini",
@@ -369,8 +371,8 @@
         "projectNotOngoing": "proyek tidak berstatus Berjalan (Ongoing) atau sudah diarsipkan",
         "short": "kurang {{n}} di {{location}}"
       },
-      "validationNote_one": "{{count}} baris material tidak akan membuat pengeluaran stok. Validasi laporan ini tetap berhasil; lihat Stok.",
-      "validationNote_other": "{{count}} baris material tidak akan membuat pengeluaran stok. Validasi laporan ini tetap berhasil; lihat Stok.",
+      "validationNote_one": "{{count}} baris material tidak akan membuat pengeluaran stok. Anda tetap dapat memvalidasi laporan ini. Lihat rincian di Stok.",
+      "validationNote_other": "{{count}} baris material tidak akan membuat pengeluaran stok. Anda tetap dapat memvalidasi laporan ini. Lihat rincian di Stok.",
       "warning_one": "{{count}} baris material tidak akan dikeluarkan dari stok saat laporan ini divalidasi",
       "warning_other": "{{count}} baris material tidak akan dikeluarkan dari stok saat laporan ini divalidasi"
     },
