@@ -179,7 +179,9 @@ const renderAtUrl = (url = '/timesheets') =>
     </ImpersonationProvider>,
   );
 
-const copyButton = () => screen.getByRole('button', { name: /^Copy last week/ });
+/** The toolbar's copy button; the empty-week line in the grid carries a second one with the same action. */
+const copyButton = () => within(screen.getByTestId('timesheets-copy-last-week')).getByRole('button', { name: /^Copy last week/ });
+const emptyLineCopyButton = () => within(screen.getByTestId('timesheets-empty-actions')).getByRole('button', { name: /^Copy last week/ });
 
 beforeEach(() => {
   spkState.required.clear();
@@ -251,6 +253,28 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     expect(screen.getByTestId('timesheets-save-status')).toHaveTextContent('Unsaved changes');
     await waitFor(() => expect(screen.getByText('Rows copied from last week')).toBeInTheDocument());
     expect(copyButton()).toBeDisabled();
+  });
+
+  it('offers Copy last week (n) on the empty-week line inside the grid, with the same action and gate', async () => {
+    const lastMon = lastWeekStr();
+    sheetsState.data = [sheet('Draft', lastMon, [entry('p-solar-1', 'Meridian Solar Phase 1', 'SP-2401', lastMon, 8)])];
+    renderAtUrl();
+    const grid = screen.getByTestId('tsgrid-table');
+    expect(grid.contains(screen.getByTestId('timesheets-empty-actions'))).toBe(true);
+    expect(emptyLineCopyButton()).toHaveTextContent('Copy last week (1)');
+    expect(emptyLineCopyButton()).toBeEnabled();
+    await userEvent.click(emptyLineCopyButton());
+    expect(screen.getByLabelText('Meridian Solar Phase 1, Mon hours')).toHaveValue('8');
+    // The week is no longer empty, so the empty line and its copy button are gone; the toolbar gate now refuses.
+    expect(screen.queryByTestId('timesheets-empty-actions')).not.toBeInTheDocument();
+    expect(copyButton()).toBeDisabled();
+  });
+
+  it('keeps the empty-line copy button disabled when last week has nothing to copy', () => {
+    sheetsState.data = [];
+    renderAtUrl();
+    expect(emptyLineCopyButton()).toBeDisabled();
+    expect(emptyLineCopyButton()).toHaveAttribute('title', expect.stringContaining('Nothing to copy'));
   });
 
   it('keeps the status in the page header, Copy last week in the action row and Add row inside the grid', () => {

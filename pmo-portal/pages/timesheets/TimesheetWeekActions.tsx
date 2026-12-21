@@ -35,10 +35,10 @@ type Props = {
 export function TimesheetWeekActions({ mode, total, weekStartDate, hasRows, statusText, saveFailed = false, dirty, editValid, invalidHours, duplicateRows, spkMessage, canSubmit, hasHours, hasEntries, saving, submitting, deleting, isReconciling, onSave, onSubmit }: Props) {
   const { t } = useTranslation(['common', 'timesheets']);
   const reasonId = useId();
-  const reason = invalidHours ? t('timesheets:footer.fixHoursToSubmit', 'Fix the hours marked in red to submit')
+  const reason = invalidHours ? t('timesheets:footer.fixHoursToSubmit', 'Fix the hours marked in red first')
     : isReconciling ? t('timesheets:reconcile.message', 'Refresh this week before continuing.')
     : spkMessage ?? (!editValid
-    ? duplicateRows ? t('timesheets:duplicateRows', 'Choose a different work order or discipline for each row.') : t('timesheets:footer.fixHoursToSubmit', 'Fix the hours marked in red to submit')
+    ? duplicateRows ? t('timesheets:duplicateRows', 'Choose a different work order or discipline for each row.') : t('timesheets:footer.fixHoursToSubmit', 'Fix the hours marked in red first')
     : !hasRows ? t('timesheets:footer.addHoursToSubmit', 'Add a row and enter hours to submit')
     : !canSubmit ? t('timesheets.enterHoursToSubmit', 'Enter hours to submit') : undefined);
   const label = t('timesheets:submitHoursWeek', { defaultValue: 'Submit {{hours}} hours for week {{week}}', hours: formatNumberExact(total), week: getISOWeek(weekStartDate) });
