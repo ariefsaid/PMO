@@ -2,7 +2,8 @@ import { AutoPagedDataTable as DataTable } from '@/src/components/templates/tabl
 import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { toDraft, type RuleFormValues } from './costAttributionDraft';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { toAppError } from '@/src/lib/appError';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -66,6 +67,11 @@ const CostAttribution: React.FC = () => {
     return next;
   });
   const stale = ({ rule }: DraftRule) => !!rule && rules.data?.find(row => row.rule_key === rule.rule_key)?.version !== rule.version;
+  const writable = useRef(false);
+  useLayoutEffect(() => {
+    writable.current = canManage;
+    return () => { writable.current = false; };
+  }, [canManage]);
   const shared = useSettingsSaveEntry({
     dirty: changes.size > 0,
     count: changes.size,
@@ -75,6 +81,13 @@ const CostAttribution: React.FC = () => {
     save: async () => {
       let failed = false;
       for (const [key, change] of changes) {
+        // A refresh may have updated the cache before React renders the next version.
+        const current = qc.getQueryState<CostAttributionRule[]>(QUERY_KEY);
+        if (!writable.current || current?.status !== 'success' || current.fetchStatus !== 'idle'
+          || current.isInvalidated || (change.rule && current.data?.find(row => row.rule_key === key)?.version !== change.rule.version)) {
+          failed = true;
+          break;
+        }
         try {
           if ('endDate' in change) {
             await endCostAttributionRule(change.rule.rule_key, change.endDate, change.rule.version);
@@ -86,6 +99,7 @@ const CostAttribution: React.FC = () => {
           failed = true;
           const { headline, detail } = toError(err, change.rule ? 'update' : 'create');
           stage(key, { ...change, error: detail || headline });
+          if (toAppError(err).code === '42501') break;
         }
       }
       await reload();
