@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const h = vi.hoisted(() => ({
   read: vi.fn(), finances: vi.fn(), milestones: vi.fn(), committed: vi.fn(), ledger: vi.fn(), boq: vi.fn(), billing: vi.fn(),
-  can: true as boolean, role: 'Finance' as string,
+  budgetPositions: vi.fn(), can: true as boolean, role: 'Finance' as string,
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-1', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.can }));
@@ -13,6 +13,7 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 vi.mock('@/src/lib/repositories', () => ({
   repositories: {
     projectOverview: { read: h.read },
+    projectMoney: { budgetPositions: h.budgetPositions },
     revenue: { getProjectFinances: h.finances, getOrgReadsErpLedger: h.ledger },
     milestone: { list: h.milestones },
     procurement: { getProjectCommittedSpend: h.committed },
@@ -22,6 +23,7 @@ vi.mock('@/src/lib/repositories', () => ({
 }));
 import { LIST_STALE_TIME } from '@/src/lib/queryPolicies';
 import { useProjectOverviewRead } from './useProjectOverviewRead';
+import { useProjectBudgetPositions } from './useProjectBudgetPositions';
 import { projectOverviewQuery } from '@/src/lib/projectRouteQueries';
 import { useProjectFinances } from './useProjectFinances';
 import { useMilestones } from './useMilestones';
@@ -30,7 +32,7 @@ import { useProjectCommittedSpend } from './useProcurements';
 
 const FINANCES = { project_id: 'p1', marker: 'from-overview' };
 const OVERVIEW = {
-  finances: FINANCES, billing: null, boqItems: [{ id: 'b1' }],
+  finances: FINANCES, budgetPositions: { p1: { projectId: 'p1', activeBudgetAmount: '12' } }, billing: null, boqItems: [{ id: 'b1' }],
   committedSpend: { amount: 7, otherCurrencies: [] }, externalDomainOwnership: [], readsErpLedger: false,
   milestones: [{ id: 'm1' }], commentCount: 3, fxContext: { currency: 'IDR', timezone: 'UTC' },
 };
@@ -42,6 +44,7 @@ function setup() {
   // The page mounts the leaf hooks only after the overview read settles (ProjectDetail), so the test does the same.
   const mountLeaves = () => renderHook(() => ({
     finances: useProjectFinances('p1'),
+    budgetPosition: useProjectBudgetPositions(['p1']),
     milestones: useMilestones('p1'),
     boq: useBoqItems('p1'),
     billing: useProjectBilling('p1'),
@@ -66,6 +69,8 @@ describe('useProjectOverviewRead', () => {
     expect(client.getQueryData(['org-reads-erp-ledger', 'org-1'])).toBe(false);
     await waitFor(() => expect(result.current.committed.data).toBe(7));
     expect(result.current.milestones.data).toEqual([{ id: 'm1' }]);
+    expect(result.current.budgetPosition.data?.p1.activeBudgetAmount).toBe('12');
+    expect(h.budgetPositions).not.toHaveBeenCalled();
     expect(h.finances).not.toHaveBeenCalled();
     expect(h.milestones).not.toHaveBeenCalled();
     expect(h.committed).not.toHaveBeenCalled();
@@ -95,6 +100,7 @@ describe('useProjectOverviewRead', () => {
   it('AC-PERF-008 when the read fails the leaf hooks fetch for themselves and still load', async () => {
     h.read.mockRejectedValue(new Error('function missing'));
     h.finances.mockResolvedValue({ project_id: 'p1', marker: 'from-leaf' });
+    h.budgetPositions.mockResolvedValue({ p1: { projectId: 'p1', activeBudgetAmount: '34' } });
     h.milestones.mockResolvedValue([{ id: 'm9' }]);
     h.committed.mockResolvedValue({ amount: 9, otherCurrencies: [] });
     h.boq.mockResolvedValue([]);
@@ -105,6 +111,7 @@ describe('useProjectOverviewRead', () => {
     const { result } = mountLeaves();
     await waitFor(() => expect(result.current.finances.data).toEqual({ project_id: 'p1', marker: 'from-leaf' }));
     await waitFor(() => expect(result.current.milestones.data).toEqual([{ id: 'm9' }]));
+    await waitFor(() => expect(result.current.budgetPosition.data?.p1.activeBudgetAmount).toBe('34'));
     expect(h.read).toHaveBeenCalledTimes(1);
   });
   it('AC-PERF-008 a read the navigation prefetch already saw fail is not sent again by the page that mounts after it', async () => {

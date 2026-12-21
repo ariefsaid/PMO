@@ -34911,6 +34911,7 @@ export type Database = {
         Returns: {
           billing: Json
           boq_items: Json
+          budget_positions: Json
           budget_versions: Json
           comment_count: number
           committed_spend: Json
@@ -34921,6 +34922,7 @@ export type Database = {
           org_default_timezone: string
           project_id: string
           reads_erp_ledger: boolean
+          survey_figures: Json
         }[]
       }
       get_project_vat_editability: { Args: { p_id: string }; Returns: Json }

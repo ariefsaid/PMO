@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-const h = vi.hoisted(() => ({ rpc: vi.fn() }));
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: vi.fn() } }));
+const h = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from } }));
 import { getProjectOverviewRead } from './projectOverview';
 import { getProjectFinances } from './revenue';
 import { getProjectBilling } from './progressBilling';
@@ -21,7 +21,7 @@ const COMMITTED = [{ currency: 'IDR', amount: '1000', is_project_currency: true 
 const ROW = {
   project_id: PID, finances: FINANCES, billing: BILLING, boq_items: [{ id: 'b1' }], budget_versions: null,
   committed_spend: COMMITTED, external_domain_ownership: [{ id: 'e1', org_id: 'o1', external_tier: 'erpnext', domain: 'procurement' }],
-  reads_erp_ledger: true, milestones: [MILESTONE], comment_count: 2, org_default_currency: 'IDR', org_default_timezone: null,
+  survey_figures: [], budget_positions: [], reads_erp_ledger: true, milestones: [MILESTONE], comment_count: 2, org_default_currency: 'IDR', org_default_timezone: null,
 };
 const ALL = { money: true, commitments: true, budget: true };
 
@@ -44,6 +44,17 @@ describe('getProjectOverviewRead', () => {
     expect(read.commentCount).toBe(2);
     expect(read.fxContext).toEqual({ currency: 'IDR', timezone: 'UTC' });
     expect(read.budgetVersions).toBeNull();
+  });
+
+  it('uses survey and budget positions from the overview without another read', async () => {
+    const allocation = { work_order_id: 'w1', boq_item_id: 'b1', quantity: 10, claimed_quantity: 0, accepted_quantity: 0, final: false };
+    const billing = { ...BILLING, boq: [{ ...BILLING.boq[0], allocations: [allocation] }] };
+    h.rpc.mockResolvedValue({ data: [{ ...ROW, billing, survey_figures: [{ work_order_id: 'w1', boq_item_id: 'b1', certified_quantity: 4, quality_ready_quantity: 3 }], budget_positions: [{ project_id: PID, ledger_basis: 'pmo', active_budget_amount: '12' }] }], error: null });
+    const read = await getProjectOverviewRead(PID, ALL);
+    expect(read.billing?.contractLines[0].allocations[0]).toMatchObject({ surveyedQuantity: 4, qualityReadyQuantity: 3 });
+    expect(read.budgetPositions?.[PID]).toMatchObject({ activeBudgetAmount: '12' });
+    expect(h.rpc).toHaveBeenCalledTimes(1);
+    expect(h.from).not.toHaveBeenCalled();
   });
 
   it('AC-PERF-007 sends the flags and only parses the sections it asked for', async () => {

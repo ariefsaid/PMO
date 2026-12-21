@@ -70,7 +70,7 @@ interface PreloadRule {
 const preloadProjectEntry: NonNullable<PreloadRule['data']> = ({ projectId, tab }, { client, orgId, overviewAccess }) => {
   if (!projectId) return;
   if (tab === 'activity' || tab === 'history') preloadProjectActivity(client, orgId, projectId);
-  else preloadProjectHeader(client, orgId, projectId, overviewAccess);
+  else preloadProjectHeader(client, orgId, projectId, overviewAccess, tab !== 'contract' && tab !== 'billing' && tab !== 'work-orders');
 };
 
 const PRELOAD_RULES: PreloadRule[] = [
@@ -88,7 +88,7 @@ const PRELOAD_RULES: PreloadRule[] = [
         data: (params, context, search) => {
             const { projectId } = params;
             const { client, orgId, canReadClaims, canViewBilling, viewer } = context;
-            preloadProjectEntry(params, context, search);
+            if (projectId) preloadProjectHeader(client, orgId, projectId, context.overviewAccess, false);
             if (projectId && tab === 'contract') {
                 preloadContractProject(client, orgId, projectId, canViewBilling === true, viewer);
             }
