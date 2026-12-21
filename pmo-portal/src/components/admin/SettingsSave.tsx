@@ -30,13 +30,20 @@ export const SettingsSaveProvider: React.FC<{ children: React.ReactNode; adminis
 
   const saveAll = useCallback(async () => {
     if (savingRef.current) return;
-    const pending = [...entries.current.values()].filter((entry) => entry.dirty);
-    if (!pending.length || pending.some((entry) => entry.invalid || entry.busy)) return;
+    const pending = [...entries.current].filter(([, entry]) => entry.dirty);
+    if (!pending.length || pending.some(([, entry]) => entry.invalid || entry.busy)) return;
     savingRef.current = true;
     setSaving(true);
     setError(false);
     let failed = false;
-    for (const entry of pending) {
+    for (const [id, entry] of pending) {
+      // An earlier write can refresh permissions or unmount another editor.
+      // Recheck readiness while keeping the draft captured when Save was pressed.
+      const current = entries.current.get(id);
+      if (!current?.dirty || current.invalid || current.busy) {
+        failed = true;
+        continue;
+      }
       try { await entry.save(); }
       catch { failed = true; }
     }
@@ -53,7 +60,7 @@ export const SettingsSaveProvider: React.FC<{ children: React.ReactNode; adminis
     setError(false);
   }, []);
 
-  const value = useMemo(() => ({ entries: entries.current, register, saving, error, saveAll, resetAll, revision, administration, guard: (leave: () => void) => guardRef.current(leave) }),
+  const value = useMemo(() => ({ entries: entries.current, register, saving, error, dismissError: () => setError(false), saveAll, resetAll, revision, administration, guard: (leave: () => void) => guardRef.current(leave) }),
     [register, saving, error, saveAll, resetAll, revision, administration]);
   return <SettingsSaveContext.Provider value={value}>{administration && <AdministrationGuard guardRef={guardRef} success={success} clearSuccess={() => setSuccess(false)} />}{children}</SettingsSaveContext.Provider>;
 };
@@ -73,17 +80,26 @@ function AdministrationGuard({ guardRef, success, clearSuccess }: { guardRef: Re
 export const SettingsSaveAction: React.FC<{ describedBy?: string }> = ({ describedBy }) => {
   const context = useContext(SettingsSaveContext);
   const { t } = useTranslation();
-  if (!context || context.entries.size === 0) return null;
+  if (!context) return null;
   const pending = [...context.entries.values()].filter((entry) => entry.dirty);
+  const interrupted = context.error && !pending.length ? (
+    <div className="flex flex-wrap items-center gap-3">
+      <p role="alert" className="text-control text-destructive-text">
+        {t('ui:pageSave.interrupted', 'Some changes were not saved. Check the current settings before editing again.')}
+      </p>
+      <Button variant="outline" onClick={context.dismissError}>{t('ui:pageSave.dismiss', 'Dismiss')}</Button>
+    </div>
+  ) : null;
+  if (!context.entries.size) return interrupted;
   if (context.administration) {
-    if (!pending.length) return null;
+    if (!pending.length) return interrupted;
     return <FormFooter hint={<span>{t('administration:pageSave.count', '{{count}} unsaved changes', { count: pending.reduce<number>((sum, entry) => sum + (entry.count ?? 1), 0) })}{context.error && <span role="alert" className="block text-destructive-text">{t('administration:pageSave.failed', 'Some changes were not saved. Try again.')}</span>}</span>}><Button variant="outline" disabled={context.saving || pending.some((entry) => entry.busy || !entry.reset)} onClick={context.resetAll}>{t('administration:pageSave.reset', 'Reset')}</Button><Button variant="primary" disabled={context.saving || pending.some((entry) => entry.invalid || entry.busy)} onClick={() => void context.saveAll()}>{context.saving ? t('administration:pageSave.saving', 'Saving…') : t('administration:pageSave.save', 'Save changes')}</Button></FormFooter>;
   }
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {context.error && <p role="alert" className="text-control text-destructive-text">
+      {interrupted ?? (context.error && <p role="alert" className="text-control text-destructive-text">
         {t('ui:pageSave.failed', 'Some changes were not saved. Try again.')}
-      </p>}
+      </p>)}
       <Button variant="outline" disabled={context.saving || pending.length === 0 || pending.some((entry) => entry.busy || !entry.reset)} onClick={context.resetAll}>
         {t('ui:pageSave.reset', 'Reset')}
       </Button>

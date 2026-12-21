@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { DocumentCategory } from '@/src/lib/db/documentCategories';
 
-const state = vi.hoisted(() => ({ canManage: true, setAccess: vi.fn(), create: vi.fn(), archive: vi.fn() }));
+const state = vi.hoisted(() => ({ canManage: true, setAccess: vi.fn(), create: vi.fn(), archive: vi.fn(), rename: vi.fn() }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => state.canManage }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'o1' } }) }));
 vi.mock('@/src/lib/repositories', () => ({
@@ -16,7 +16,7 @@ vi.mock('@/src/lib/repositories', () => ({
       setAccess: (...a: unknown[]) => state.setAccess(...a),
       create: (...a: unknown[]) => state.create(...a),
       archive: (...a: unknown[]) => state.archive(...a),
-      rename: vi.fn(), restore: vi.fn(), reorder: vi.fn(),
+      rename: (...a: unknown[]) => state.rename(...a), restore: vi.fn(), reorder: vi.fn(),
     },
   },
 }));
@@ -63,6 +63,47 @@ describe('AC-DCV-020 Administration › Document categories', () => {
     await user.click(byName(/Executive/));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(state.setAccess).toHaveBeenCalledWith('c-inv', ['Executive', 'Admin'], []));
+  });
+
+  it('saves role and name drafts after a slow role write', async () => {
+    const user = userEvent.setup();
+    let resolveAccess!: () => void;
+    state.setAccess.mockImplementation(() => new Promise<void>((resolve) => { resolveAccess = resolve; }));
+    state.rename.mockResolvedValue(undefined);
+    wrap();
+    const card = await screen.findByTestId('document-category-c-inv');
+    await user.click(within(card).getByRole('checkbox', { name: /Finance/ }));
+    await user.click(within(card).getByRole('button', { name: /More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Rename$/ }));
+    const input = within(card).getByLabelText('Category name');
+    await user.clear(input);
+    await user.type(input, 'Bills');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(state.setAccess).toHaveBeenCalled());
+    expect(within(card).getByRole('checkbox', { name: /Finance/ })).toBeDisabled();
+    expect(input).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'New category' })).toBeDisabled();
+    resolveAccess();
+    await waitFor(() => expect(state.rename).toHaveBeenCalledWith('c-inv', 'Bills'));
+  });
+
+  it('blocks a role write while another category is being archived', async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    state.archive.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+    wrap();
+    const card = await screen.findByTestId('document-category-c-inv');
+    await user.click(within(screen.getByTestId('document-category-c-draw')).getByRole('checkbox', { name: /Finance/ }));
+    await user.click(within(card).getByRole('button', { name: /More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Archive$/ }));
+    await user.click(within(await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'))).getByRole('button', { name: /^Archive$/ }));
+    await waitFor(() => expect(state.archive).toHaveBeenCalledWith('c-inv'));
+    const save = screen.getByRole('button', { name: 'Save' });
+    await waitFor(() => expect(save).toBeDisabled());
+    await user.click(save);
+    expect(state.setAccess).not.toHaveBeenCalled();
+    finish();
+    await waitFor(() => expect(save).toBeEnabled());
   });
 
   it('accepts a save with every non-Admin role unchecked (Admin alone)', async () => {

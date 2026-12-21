@@ -127,3 +127,64 @@ it('publishes a refreshed refusal before the next layout consumer can submit the
   expect(write).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
 });
+
+it.each(['invalid', 'busy', 'removed'] as const)('skips a later write that became %s during the first save', async (reason) => {
+  let finish!: () => void;
+  const first = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+  const second = vi.fn().mockResolvedValue(undefined);
+  function Later({ blocked }: { blocked: boolean }) {
+    useSettingsSaveEntry({
+      dirty: true,
+      busy: blocked && reason === 'busy',
+      invalid: blocked && reason === 'invalid',
+      save: second,
+    });
+    return null;
+  }
+  const panel = (blocked: boolean) => (
+    <SettingsSaveProvider>
+      <SettingsSaveAction />
+      <Setting name="First" write={first} />
+      {(!blocked || reason !== 'removed') && <Later blocked={blocked} />}
+    </SettingsSaveProvider>
+  );
+  const view = render(panel(false));
+  fireEvent.change(screen.getByLabelText('First'), { target: { value: 'one' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(first).toHaveBeenCalledTimes(1);
+  view.rerender(panel(true));
+  await React.act(async () => finish());
+  expect(second).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert')).toHaveTextContent('Some changes were not saved');
+  view.rerender(panel(false));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(second).toHaveBeenCalledTimes(1));
+  expect(first).toHaveBeenCalledTimes(1);
+});
+
+it.each([true, false])('keeps a dismissible failure after every editor unmounts (administration=%s)', async (administration) => {
+  const { MemoryRouter } = await import('react-router');
+  let finish!: () => void;
+  const first = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+  const second = vi.fn().mockResolvedValue(undefined);
+  const panel = (visible: boolean) => (
+    <MemoryRouter>
+      <SettingsSaveProvider administration={administration}>
+        <SettingsSaveAction />
+        {visible && <Setting name="First" write={first} />}
+        {visible && <Setting name="Second" write={second} />}
+      </SettingsSaveProvider>
+    </MemoryRouter>
+  );
+  const view = render(panel(true));
+  fireEvent.change(screen.getByLabelText('First'), { target: { value: 'one' } });
+  fireEvent.change(screen.getByLabelText('Second'), { target: { value: 'two' } });
+  fireEvent.click(screen.getByRole('button', { name: administration ? 'Save changes' : 'Save' }));
+  view.rerender(panel(false));
+  await React.act(async () => finish());
+  expect(second).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert')).toHaveTextContent('Some changes were not saved');
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(first).toHaveBeenCalledTimes(1);
+});
