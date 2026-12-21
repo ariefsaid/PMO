@@ -13,6 +13,8 @@ insert into profiles (id, org_id, full_name, email, role, status) values
   ('30360000-0000-0000-0000-0000000002a1', '30360000-0000-0000-0000-00000000020a', 'Cell Admin', 'cellkey-admin@example.com', 'Admin', 'active'),
   ('30360000-0000-0000-0000-0000000002a2', '30360000-0000-0000-0000-00000000020a', 'Cell FC', 'cellkey-fc@example.com', 'Project Manager', 'active'),
   ('30360000-0000-0000-0000-0000000002a3', '30360000-0000-0000-0000-00000000020a', 'Cell Worker', 'cellkey-worker@example.com', 'Engineer', 'active');
+-- The field controller is ALSO the worker's line manager, so authenticated timesheet assertions are visible.
+update profiles set manager_id = '30360000-0000-0000-0000-0000000002a2' where id = '30360000-0000-0000-0000-0000000002a3';
 insert into projects (id, org_id, name, status, project_manager_id) values
   ('30360000-0000-0000-0000-0000000002d1', '30360000-0000-0000-0000-00000000020a', 'Cell Site', 'Ongoing Project', '30360000-0000-0000-0000-0000000002a1');
 insert into work_orders (id, org_id, project_id, title, status, order_value, tax_treatment, tax_amount) values
@@ -28,8 +30,8 @@ insert into people (id, org_id, kind, name, profile_id) values
   ('30360000-0000-0000-0000-000000002f01', '30360000-0000-0000-0000-00000000020a', 'own', 'Cell Worker', '30360000-0000-0000-0000-0000000002a3');
 insert into crew_members (org_id, crew_id, worker_id, valid_from) values
   ('30360000-0000-0000-0000-00000000020a', '30360000-0000-0000-0000-000000002c01', '30360000-0000-0000-0000-000000002f01', current_date - 50);
+-- One live roster: the crew serves the attendance order only.
 insert into work_order_crews (org_id, work_order_id, crew_id, valid_from) values
-  ('30360000-0000-0000-0000-00000000020a', '30360000-0000-0000-0000-000000002401', '30360000-0000-0000-0000-000000002c01', current_date - 50),
   ('30360000-0000-0000-0000-00000000020a', '30360000-0000-0000-0000-000000002402', '30360000-0000-0000-0000-000000002c01', current_date - 50);
 
 create temp table ck (k text primary key, d date, id uuid);
@@ -48,12 +50,15 @@ select attendance_record('30360000-0000-0000-0000-000000002402', pg_temp.week(),
 -- Scenario 2: the next Monday is present on the same order, for a same-key manual collision.
 select attendance_record('30360000-0000-0000-0000-000000002402', pg_temp.week() + 7, 'roster_tick',
   '[{"worker_id":"30360000-0000-0000-0000-000000002f01","status":"present","hours":8}]');
--- Split-day preservation: the week before carries two present work orders on one project-day.
-select attendance_record('30360000-0000-0000-0000-000000002401', pg_temp.week() - 7, 'roster_tick',
-  '[{"worker_id":"30360000-0000-0000-0000-000000002f01","status":"present","hours":4}]');
-select attendance_record('30360000-0000-0000-0000-000000002402', pg_temp.week() - 7, 'roster_tick',
-  '[{"worker_id":"30360000-0000-0000-0000-000000002f01","status":"present","hours":4}]');
 reset role;
+
+-- Split-day preservation: the week before carries two present work orders on one project-day.
+-- Seed the historical split-day rows directly, with attendance triggers enabled; no second live roster is needed.
+insert into attendance_days (org_id, worker_id, work_order_id, project_id, crew_id, work_date, status, hours, source) values
+  ('30360000-0000-0000-0000-00000000020a', '30360000-0000-0000-0000-000000002f01', '30360000-0000-0000-0000-000000002401',
+   '30360000-0000-0000-0000-0000000002d1', '30360000-0000-0000-0000-000000002c01', pg_temp.week() - 7, 'present', 4, 'roster_tick'),
+  ('30360000-0000-0000-0000-00000000020a', '30360000-0000-0000-0000-000000002f01', '30360000-0000-0000-0000-000000002402',
+   '30360000-0000-0000-0000-0000000002d1', '30360000-0000-0000-0000-000000002c01', pg_temp.week() - 7, 'present', 4, 'roster_tick');
 
 insert into timesheets (id, org_id, user_id, week_start_date, status) values
   ('30360000-0000-0000-0000-000000002701', '30360000-0000-0000-0000-00000000020a', '30360000-0000-0000-0000-0000000002a3', pg_temp.week(), 'Draft'),
