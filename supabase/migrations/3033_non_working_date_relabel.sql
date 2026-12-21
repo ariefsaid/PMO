@@ -3,6 +3,7 @@ create function public.non_working_date_relabel(p_date date, p_old_label text, p
   language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); v_label text := nullif(btrim(p_label), '');
 begin
+  perform public.assert_not_light();
   if not public.is_active_member() or public.auth_role() is distinct from 'Admin' then
     raise exception 'WDT_ROLE: only an Admin edits the non-working dates' using errcode = '42501';
   end if;
@@ -33,6 +34,7 @@ create function public.non_working_date_remove_if_unchanged(p_date date, p_old_l
   language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id();
 begin
+  perform public.assert_not_light();
   if not public.is_active_member() or public.auth_role() is distinct from 'Admin' then
     raise exception 'WDT_ROLE: only an Admin edits the non-working dates' using errcode = '42501';
   end if;
