@@ -617,6 +617,41 @@ describe('configured category breakdown (MP3.12)', () => {
     expect(restricted.workOrders[0].categoryBreakdown).toBeNull();
   });
 
+  it('gates explicit unclassifiedActual on the grouping currency and falls back to same-currency direct lines', () => {
+    const ownLine = line({ workOrderId: 'A', source: 'vendor_bill', recordId: 'vb-own', amount: '7.00' });
+    const foreignLine = line({ workOrderId: 'A', source: 'vendor_bill', recordId: 'vb-foreign', amount: '50.00', currency: 'USD' });
+    const r = rollupProject({
+      workOrders: [wo('A', 'WO-1')], plans: [], split: null, restricted: false,
+      lines: [ownLine, foreignLine],
+      categoryGroups: [grouping({
+        currency: 'USD',
+        categories: [{ categoryId: 'cat-a', name: 'Site works', plan: '100.00', actual: '7.00' }],
+        unclassifiedActual: '100.00',
+      })],
+    });
+    const a = r.workOrders[0];
+    expect(a.direct).toBe('7.00');
+    expect(a.categoryBreakdown?.rows).toEqual([
+      { id: UNCLASSIFIED_CATEGORY_ID, name: null, plan: null, actual: '7.00', kind: 'unclassified' },
+    ]);
+    expect(a.categoryBreakdown?.lineCategoryIds[costLineKey(ownLine)]).toBeNull();
+    expect(a.categoryBreakdown?.lineCategoryIds[costLineKey(foreignLine)]).toBeNull();
+    expect(JSON.stringify(a.categoryBreakdown)).not.toContain('100.00');
+    expect(JSON.stringify(a.categoryBreakdown)).not.toContain('50.00');
+    expect(JSON.stringify(a.categoryBreakdown)).not.toContain('cat-a');
+  });
+
+  it('honours explicit unclassifiedActual only when the grouping matches the work order currency', () => {
+    const r = rollupProject({
+      workOrders: [wo('A', 'WO-1')], plans: [], split: null, restricted: false,
+      lines: [line({ workOrderId: 'A', source: 'vendor_bill', recordId: 'vb-own', amount: '7.00' })],
+      categoryGroups: [grouping({ unclassifiedActual: '9.50' })],
+    });
+    expect(r.workOrders[0].categoryBreakdown?.rows).toEqual([
+      { id: UNCLASSIFIED_CATEGORY_ID, name: null, plan: null, actual: '9.50', kind: 'unclassified' },
+    ]);
+  });
+
   it('uses source-group fallback only when no configured classification is supplied', () => {
     const legacy = rollupProject({ workOrders: [wo('A', 'WO-1')], plans: [], split: null, restricted: false,
       lines: [line({ workOrderId: 'A', source: 'vendor_bill', amount: '4.44' })] });

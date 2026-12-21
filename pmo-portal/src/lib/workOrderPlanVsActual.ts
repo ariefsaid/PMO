@@ -461,10 +461,11 @@ export function rollupProject(input: RollupInput): ProjectRollup {
     }
 
     // MP3.12: authoritative grouped classification, when supplied for this work order and currency.
-    const grouping = Array.isArray(input.categoryGroups) ? input.categoryGroups.find((g) => g.workOrderId === w.id) : undefined;
+    const grouping = input.categoryGroups?.find((g) => g.workOrderId === w.id);
     let categoryBreakdown: WorkOrderCategoryBreakdown | null = null;
     if (grouping) {
-      const categories = grouping.currency === w.currency ? grouping.categories : [];
+      const currencyMatches = grouping.currency === w.currency;
+      const categories = currencyMatches ? grouping.categories : [];
       const knownIds = new Set(categories.map((c) => c.categoryId));
       const lineCategoryIds: Record<string, string | null> = {};
       for (const l of woLines) {
@@ -481,7 +482,7 @@ export function rollupProject(input: RollupInput): ProjectRollup {
       }));
       let hasUnclassified = false;
       let unclassified: ExactMoney | null = null;
-      if (grouping.unclassifiedActual !== undefined) {
+      if (currencyMatches && grouping.unclassifiedActual !== undefined) {
         hasUnclassified = true;
         unclassified = exact(grouping.unclassifiedActual);
       } else {

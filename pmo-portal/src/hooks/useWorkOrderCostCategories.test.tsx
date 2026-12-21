@@ -71,12 +71,30 @@ describe('MP3.12 catalogue reads and views', () => {
       row(),
       row({ id: 'c2', code: 'ELE', name: 'Electrical', archived_at: '2026-02-01T00:00:00Z' }),
     ]);
-    const { wrapper } = setup();
+    const { client, wrapper } = setup();
     const full = renderHook(() => useWorkOrderCostCategories(), { wrapper });
     const live = renderHook(() => useLiveWorkOrderCostCategories(), { wrapper });
     await waitFor(() => expect(full.result.current.data).toHaveLength(2));
     await waitFor(() => expect(live.result.current.data).toEqual([row()]));
     expect(h.repo.list).toHaveBeenCalledTimes(1);
+    expect(client.getQueryData(workOrderCostCategoriesKey('org-1'))).toHaveLength(2);
+  });
+
+  it('the live view keeps pending and error states fail-closed without reading the query promise', async () => {
+    let rejectList!: (reason?: unknown) => void;
+    h.repo.list.mockImplementation(() => new Promise((_, reject) => { rejectList = reject; }));
+    const { client, wrapper } = setup();
+    const live = renderHook(() => useLiveWorkOrderCostCategories(), { wrapper });
+    expect(live.result.current.status).toBe('pending');
+    expect(live.result.current.isError).toBe(false);
+    expect(live.result.current.data).toBeUndefined();
+
+    await act(async () => { rejectList(new Error('catalogue unavailable')); });
+    await waitFor(() => expect(live.result.current.status).toBe('error'));
+    expect(live.result.current.isError).toBe(true);
+    expect(live.result.current.data).toBeUndefined();
+    expect(live.result.current.error?.message).toBe('catalogue unavailable');
+    expect(client.getQueryData(workOrderCostCategoriesKey('org-1'))).toBeUndefined();
   });
 });
 

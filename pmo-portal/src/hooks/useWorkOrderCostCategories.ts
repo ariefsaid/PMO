@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useMutation, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
@@ -40,12 +39,11 @@ export function useWorkOrderCostCategories(enabled = true): UseQueryResult<WorkO
 
 /** Live categories only — the picker view. Archived rows are excluded here, never deleted. */
 export function useLiveWorkOrderCostCategories(enabled = true): UseQueryResult<WorkOrderCostCategory[]> {
-  const query = useWorkOrderCostCategories(enabled);
-  const live = useMemo(
-    () => (query.data ? liveWorkOrderCostCategories(query.data) : undefined),
-    [query.data],
+  return useOrgQuery<WorkOrderCostCategory[], WorkOrderCostCategory[]>(
+    [...WORK_ORDER_COST_CATEGORIES_KEY],
+    () => workOrderCostCategoryRepository.list(),
+    { enabled, staleness: 'live', select: liveWorkOrderCostCategories },
   );
-  return { ...query, data: live };
 }
 
 export interface WorkOrderCostCategoryMutations {
