@@ -24,12 +24,12 @@ test('engineer saves and reloads separate work orders for one project and day', 
       await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(run);
       await list.getByRole('option', { name: new RegExp(run) }).first().click();
       await expect(list).toBeHidden();
-      const dialog = page.getByRole('group', { name: 'Add row' });
+      const dialog = page.getByTestId('timesheets-add-row');
       const picker = dialog.getByRole('combobox', { name: 'Work order' });
       await expect(picker).toBeEnabled();
       await picker.click();
       await page.getByRole('option', { name: new RegExp(orderNumber) }).click();
-      await dialog.getByRole('button', { name: 'Add row' }).click();
+      await dialog.getByRole('button', { name: 'Add this row' }).click();
     };
     for (const [index, order] of fx.workOrders.entries()) {
       await addProject(order.number);

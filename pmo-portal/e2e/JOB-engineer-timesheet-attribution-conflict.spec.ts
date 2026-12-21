@@ -22,10 +22,10 @@ test('engineer reloads a stale attribution before correcting the draft', async (
     await page.getByRole('combobox', { name: 'Add a project' }).click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(run);
     await page.getByRole('listbox').getByRole('option', { name: new RegExp(run) }).first().click();
-    const add = page.getByRole('group', { name: 'Add row' });
+    const add = page.getByTestId('timesheets-add-row');
     await add.getByRole('combobox', { name: 'Work order' }).click();
     await page.getByRole('option', { name: new RegExp(fx.workOrders[0].number) }).click();
-    await add.getByRole('button', { name: 'Add row' }).click();
+    await add.getByRole('button', { name: 'Add this row' }).click();
     const summary = page.getByTestId('timesheets-row-attribution');
     const edit = summary.getByRole('button', { name: 'Edit work order and discipline' });
     const picker = summary.getByRole('combobox', { name: 'Work order' });

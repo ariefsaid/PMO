@@ -144,5 +144,7 @@
   "submitHoursWeek": "Kirim {{hours}} jam minggu {{week}}",
   "identityProjectLevel": "Tingkat proyek",
   "identityMissingWorkOrder": "SPK belum dipilih",
-  "identityNoDiscipline": "Tanpa disiplin"
+  "identityNoDiscipline": "Tanpa disiplin",
+  "newRow": "Baris baru",
+  "addRowConfirm": "Tambahkan baris"
 }

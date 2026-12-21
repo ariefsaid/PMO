@@ -144,5 +144,7 @@
   "submitHoursWeek": "Submit {{hours}} hours for week {{week}}",
   "identityProjectLevel": "Project level",
   "identityMissingWorkOrder": "No work order selected",
-  "identityNoDiscipline": "No discipline"
+  "identityNoDiscipline": "No discipline",
+  "newRow": "New row",
+  "addRowConfirm": "Add this row"
 }

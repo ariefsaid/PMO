@@ -84,7 +84,7 @@ test('AC-IXD-TS-001 engineer saves (stays editable) then submits a week — Save
   await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(PROJECT_NAME);
   await page.getByRole('listbox').getByRole('option', { name: /Acme Internal Platform/ }).first().click();
   await expect(page.getByRole('listbox')).toBeHidden();
-  await page.getByRole('group', { name: 'Add row' }).getByRole('button', { name: 'Add row' }).click();
+  await page.getByTestId('timesheets-add-row').getByRole('button', { name: 'Add this row' }).click();
   await expect(page.locator('tbody tr').filter({ hasText: PROJECT_NAME })).toBeVisible({ timeout: 5_000 });
   await fillHourCell(page, PROJECT_NAME, 'Mon', '8');
   await expect(page.getByTestId('tsgrid-grand-total')).toContainText('8');
