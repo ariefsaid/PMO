@@ -15,9 +15,8 @@ export async function openMoreActions() {
   return within(document.body);
 }
 
-/** Opens "Record another document" in the header and picks a document kind (e.g. 'Receipt', 'Supplier invoice'). */
+/** Opens the header's "More procurement actions" menu and picks a document kind (e.g. 'Receipt', 'Supplier invoice'). */
 export async function recordFromMenu(name: string) {
-  const header = headerActions();
-  await userEvent.click(header.getByRole('button', { name: 'Record another document' }));
-  await userEvent.click(await screen.findByRole('menuitem', { name }));
+  const menu = await openMoreActions();
+  await userEvent.click(menu.getByRole('menuitem', { name }));
 }
