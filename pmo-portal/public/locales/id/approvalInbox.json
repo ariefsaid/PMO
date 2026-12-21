@@ -46,5 +46,12 @@
     "selected": "{{count}} dipilih",
     "clear": "Kosongkan",
     "approve": "Setujui {{count}} item"
+  },
+  "evidence": {
+    "requestedBy": "Diajukan oleh",
+    "amount": "Jumlah",
+    "waiting": "Menunggu",
+    "since": "sejak {{date}}",
+    "factsLabel": "Fakta keputusan"
   }
 }

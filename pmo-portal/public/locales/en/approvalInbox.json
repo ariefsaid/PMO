@@ -46,5 +46,12 @@
     "selected": "{{count}} selected",
     "clear": "Clear",
     "approve": "Approve {{count}} items"
+  },
+  "evidence": {
+    "requestedBy": "Requested by",
+    "amount": "Amount",
+    "waiting": "Waiting",
+    "since": "since {{date}}",
+    "factsLabel": "Decision facts"
   }
 }

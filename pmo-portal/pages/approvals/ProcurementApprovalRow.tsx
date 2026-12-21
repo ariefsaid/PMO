@@ -47,6 +47,8 @@ export interface ProcurementApprovalPreviewProps {
   /** Called on a plain click of "Open procurement", so the queue can restore its selection on return. */
   onOpenRecord?: (event: React.MouseEvent) => void;
   onDecided?: () => string | void;
+  /** The queue already shows requester and amount in its facts line, so the header keeps only the status. */
+  factsShown?: boolean;
 }
 
 export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProps> = ({
@@ -54,6 +56,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
   surface = 'panel',
   onOpenRecord,
   onDecided,
+  factsShown = false,
 }) => {
   const returnState = useRowReturnState();
   const { t } = useTranslation('procurement');
@@ -167,10 +170,12 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
               </div>
               <h2 className="text-lg font-semibold tracking-[-0.01em]">{row.title}</h2>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-control text-muted-foreground">
-                <span>{row.requested_by?.full_name ?? t('approvalRow.unknownRequester', 'Unknown requester')}</span>
-                <span className="tabular font-medium text-foreground">
-                  {money(row.total_value)}
-                </span>
+                {!factsShown && <>
+                  <span>{row.requested_by?.full_name ?? t('approvalRow.unknownRequester', 'Unknown requester')}</span>
+                  <span className="tabular font-medium text-foreground">
+                    {money(row.total_value)}
+                  </span>
+                </>}
                 <StatusPill record="procurement" state={row.status} />
               </div>
             </div>

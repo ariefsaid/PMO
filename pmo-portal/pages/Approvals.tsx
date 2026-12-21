@@ -5,7 +5,6 @@ import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasse
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Card } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -33,6 +32,7 @@ import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection
 import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
 import { DecisionBulkBar, DecisionSelectionHeader } from './approvals/DecisionBulkBar';
+import { DecisionBarFrame, DecisionEvidenceFacts } from './approvals/DecisionEvidence';
 import { formatExactMoney, formatNumberExact } from '@/src/lib/format';
 import { formatExactCents, parseExactCents } from '@/src/lib/exactDecimal';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -982,6 +982,7 @@ const ApprovalsPageBody: React.FC = () => {
             key={item.key}
             row={item.payload.row}
             surface="panel"
+            factsShown
             onDecided={() => advanceAfterDecision(item)}
             onOpenRecord={(e) => remember(e, item.key, 'open', item.key)}
           />
@@ -1022,9 +1023,7 @@ const ApprovalsPageBody: React.FC = () => {
     <Card variant="bare" role="region" aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
       id="approvals-preview" data-return-row={selectedItem?.key} data-testid="approvals-preview-region"
       onClickCapture={handlePreviewClickCapture} className="min-w-0 max-lg:px-4 max-lg:pb-4">
-      {selectedItem && <p data-testid="decision-evidence-age" className="text-control text-muted-foreground">
-        {selectedItem.ageDays === null ? '—' : selectedItem.ageDays === 0 ? t('approvalInbox:row.today', 'Today') : t('approvalInbox:row.waitingDays', { count: selectedItem.ageDays, defaultValue_one: '{{count}} day', defaultValue_other: '{{count}} days' })}
-      </p>}
+      {selectedItem && <DecisionEvidenceFacts item={selectedItem} />}
       {sourceEvidenceFailed && selectedItem && !['invoice', 'leave'].includes(selectedItem.kind) && (
         <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', "Couldn't load decision evidence")} onRetry={retryFailedWaiting} />
       )}
@@ -1205,13 +1204,13 @@ const ApprovalsPageBody: React.FC = () => {
                 </Card>
 
                 {isLargeScreen && previewRegion}
-                <MobileActionBar data-testid="decision-bar" role="region" aria-label={t('approvalInbox:decisionBar', 'Decision bar')}
-                  className={`${selectedItem || selectedCount ? '' : 'hidden'} lg:col-span-2 flex min-w-0 items-center gap-3 border-t border-border bg-background p-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--phone-nav-height)] max-lg:z-30`}>
-                  {!selectedCount && selectedItem && <span className="text-control text-muted-foreground max-lg:hidden">{t('procurement:approvalRow.decisionFor', 'Decision for {{title}}', { title: selectedItem.title })}</span>}
-                  {!selectedCount && sourceEvidenceFailed && <span role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}
-                  {selectedCount > 0 && <DecisionBulkBar count={selectedCount} amounts={bulkAmounts} onApprove={startBulk} onClear={clearBulk} running={procurementBulk.running || timesheetBulk.running} />}
-                  <div ref={setDecisionBarTarget} className={selectedCount > 0 ? 'hidden' : 'flex min-w-0 flex-1 justify-end'} />
-                </MobileActionBar>
+                <DecisionBarFrame
+                  visible={Boolean(selectedItem || selectedCount)}
+                  title={selectedItem?.title ?? null}
+                  evidenceFailed={sourceEvidenceFailed}
+                  bulk={selectedCount > 0 ? <DecisionBulkBar count={selectedCount} amounts={bulkAmounts} onApprove={startBulk} onClear={clearBulk} running={procurementBulk.running || timesheetBulk.running} /> : null}
+                  targetRef={setDecisionBarTarget}
+                />
               </div>
               </DecisionBarProvider>
             )}
