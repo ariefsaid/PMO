@@ -48,6 +48,7 @@ export default function OrgPurchaseLines() {
   const drafts = useNamedListDrafts({
     rows: (categories.data ?? []).map(row => ({ ...row, archived: Boolean(row.archived_at) })),
     ready: canManage && planning.data === true && !planning.isError && !categories.isPending && !categories.isError,
+    refreshing: planning.fetchStatus !== 'idle' || categories.fetchStatus !== 'idle',
     editing: Boolean(newName || renaming || retiring),
     latest: () => {
       const state = qc.getQueryState<PurchaseLineCategory[]>(categoriesKey);

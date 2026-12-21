@@ -181,3 +181,30 @@ it('holds a rename when the preceding add refreshes a changed channel', async ()
   expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
 });
+
+it('keeps the draft and disables section Save until a background read settles', async () => {
+  vi.clearAllMocks(); h.canManage = true; h.enabled.mockResolvedValue(true);
+  const rows = CHANNELS;
+  h.list.mockResolvedValue(rows);
+  const client = new QueryClient();
+  render(<MemoryRouter><QueryClientProvider client={client}><SettingsSaveProvider administration>
+    <OrgPaymentChannels /><SettingsSaveAction />
+  </SettingsSaveProvider></QueryClientProvider></MemoryRouter>);
+  await userEvent.type(await screen.findByLabelText('Channel name'), 'New{Enter}');
+  const save = screen.getByRole('button', { name: 'Save changes' });
+  expect(save).toBeEnabled();
+  let finish!: () => void;
+  h.list.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(rows); }));
+  const refresh = client.invalidateQueries();
+  try {
+    await waitFor(() => expect(save).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
+    expect(h.save).not.toHaveBeenCalled();
+  } finally {
+    finish();
+    await refresh;
+  }
+  await waitFor(() => expect(save).toBeEnabled());
+  await userEvent.click(save);
+  await waitFor(() => expect(h.save).toHaveBeenCalledExactlyOnceWith(null, 'New'));
+});

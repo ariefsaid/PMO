@@ -158,3 +158,30 @@ it('holds a rename when the preceding add refreshes a changed category', async (
   expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
 });
+
+it('keeps the draft and disables section Save until a background read settles', async () => {
+  vi.clearAllMocks(); h.canManage = true; h.get.mockResolvedValue(true);
+  const rows = [cat('c1', 'Alpha')];
+  h.list.mockResolvedValue(rows);
+  const client = new QueryClient();
+  render(<MemoryRouter><QueryClientProvider client={client}><SettingsSaveProvider administration>
+    <OrgPurchaseLines /><SettingsSaveAction />
+  </SettingsSaveProvider></QueryClientProvider></MemoryRouter>);
+  await userEvent.type(await screen.findByLabelText('Category name'), 'New{Enter}');
+  const save = screen.getByRole('button', { name: 'Save changes' });
+  expect(save).toBeEnabled();
+  let finish!: () => void;
+  h.list.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(rows); }));
+  const refresh = client.invalidateQueries();
+  try {
+    await waitFor(() => expect(save).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
+    expect(h.save).not.toHaveBeenCalled();
+  } finally {
+    finish();
+    await refresh;
+  }
+  await waitFor(() => expect(save).toBeEnabled());
+  await userEvent.click(save);
+  await waitFor(() => expect(h.save).toHaveBeenCalledExactlyOnceWith(null, 'New'));
+});

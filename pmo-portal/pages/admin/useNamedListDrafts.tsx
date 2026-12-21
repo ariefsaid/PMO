@@ -11,6 +11,7 @@ type Change = { key: string; original?: Row; name: string; archived?: boolean; e
 export function useNamedListDrafts(options: {
   rows: Row[];
   ready: boolean;
+  refreshing: boolean;
   editing: boolean;
   latest: () => { ready: boolean; rows: Row[] };
   reset: () => void;
@@ -28,7 +29,9 @@ export function useNamedListDrafts(options: {
   const count = pending.length + Number(options.editing);
   const ready = useRef(options.ready);
   useLayoutEffect(() => { ready.current = options.ready; return () => { ready.current = false; }; }, [options.ready]);
-  const invalid = !options.ready || options.editing || pending.some(stale);
+  // Block starting a save during a refresh. Within a running queue the cache
+  // check below sees the settled result before React renders it.
+  const invalid = !options.ready || options.refreshing || options.editing || pending.some(stale);
   useSettingsSaveEntry(count ? {
     dirty: true, count, invalid,
     reset: () => { setPending([]); options.reset(); },

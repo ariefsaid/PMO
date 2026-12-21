@@ -34,6 +34,7 @@ export default function OrgPaymentChannels() {
   const drafts = useNamedListDrafts({
     rows: list.data ?? [],
     ready: canManage && on && !list.isPending && !list.isError && !onQuery.isError,
+    refreshing: onQuery.fetchStatus !== 'idle' || list.fetchStatus !== 'idle',
     editing: Boolean(newName || editing || archiving),
     latest: () => {
       const state = qc.getQueryState<PaymentChannel[]>(['payment-channels', 'list', orgId]);
