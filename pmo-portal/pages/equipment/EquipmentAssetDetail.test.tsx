@@ -71,7 +71,7 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     h.assets = assetPages([{ id: 'a1', code: 'EQU-1', name: 'Loader 1', default_unit: 'hours', external_ref: 'AST-1', external_tier: 'erp', archived_at: null }]);
     h.costing = ok([setting()]);
     h.allocations = ok({ rows: [alloc()], truncated: false });
-    h.usage = ok({ rows: [{ id: 'u1', asset_id: 'a1', project_id: 'pj1', work_date: '2026-10-02', quantity: 2, unit: 'hours', kind: 'work', status: 'approved' }], truncated: true });
+    h.usage = ok({ rows: [{ id: 'u1', asset_id: 'a1', project_id: 'pj1', work_date: '2026-10-02', quantity: 2, unit: 'hours', kind: 'work', status: 'Approved' }], truncated: true });
     h.totals = ok({ rows: [{ asset_id: 'a1', project_id: 'pj1', project_name: 'EQU P1', month: '2026-10-01', work_units: 6, standby_units: 0, fuel_litres: 0, trips: 0, unit: 'hours', entry_count: 3, submitted_count: 1, asset_code: 'EQU-1', asset_name: 'Loader 1' }], truncated: false });
     h.preview = vi.fn().mockResolvedValue([{ project_id: 'pj1', month: '2026-10-01', category: 'Equipment', basis: 'actual_cost', amount: 600, driver_total: 8, entry_count: 3 }]);
     h.save = vi.fn().mockResolvedValue({ setting_key: 'sk1', version: 3, changed: true });
@@ -118,6 +118,18 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     await user.click(within(usage).getByRole('button', { name: /EQU P1/ }));
     expect(within(usage).getByText(/2 hours/)).toBeInTheDocument();
     expect(within(usage).getByText(/Only some visible records are shown/)).toBeInTheDocument();
+  });
+
+  it('expands a rejected usage record with its shipped status label, not the raw status', async () => {
+    h.usage = ok({ rows: [{ id: 'u1', asset_id: 'a1', project_id: 'pj1', work_date: '2026-10-02', quantity: 2, unit: 'hours', kind: 'work', status: 'Rejected' }], truncated: false });
+    renderPage();
+    const usage = screen.getByRole('region', { name: 'Usage' });
+    const user = userEvent.setup();
+    await user.click(within(usage).getByRole('button', { name: 'Usage by month' }));
+    await user.click(within(usage).getByRole('button', { name: /EQU P1/ }));
+    const line = within(usage).getByText(/2 hours/);
+    expect(line).toHaveTextContent('Returned');
+    expect(line).not.toHaveTextContent(/\bRejected\b/);
   });
 
   it('shows the code on the identity line and links to availability', () => {

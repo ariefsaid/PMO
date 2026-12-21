@@ -40,6 +40,16 @@ import { BreakdownQuantity, ExpandableBreakdown } from '@/src/components/blocks/
 import { DataTable, type Column } from '@/src/components/templates/table';
 type T = ReturnType<typeof useTranslation>['t'];
 const rangeFor = (today: string) => ({ from: monthStart(today, -11), to: today });
+/** NFR-EQU-005: static status keys so the catalogue gate sees every label; stored statuses are capitalised. */
+const usageStatusLabel = (t: T, status: string): string => {
+  switch (status) {
+    case 'Draft': return t('equipment:status.draft', 'Draft');
+    case 'Submitted': return t('equipment:status.submitted', 'Submitted');
+    case 'Approved': return t('equipment:status.approved', 'Approved');
+    case 'Rejected': return t('equipment:status.rejected', 'Returned');
+    default: return status;
+  }
+};
 
 /** FR-EQU-044: every allocated amount exposes its inputs so it can be recomputed by hand. The server withholds what a role may not see. */
 const Calculation: React.FC<{ r: EquipmentAllocationRow; t: T; money: (n: number) => string }> = ({ r, t, money }) => {
@@ -241,7 +251,7 @@ const UsageCard: React.FC<{ assetId: string; today: string; projectName: (id: st
               <p>{records.isPending ? t('equipment:usage.loadingRecords', 'Loading visible records…') : records.isError ? t('equipment:usage.recordsError', 'Could not load visible records.') : records.data?.truncated ? t('equipment:usage.partialRecords', 'Only some visible records are shown.') : t('equipment:usage.visibleRecords', 'Records visible to you; monthly totals may include other records.')}</p>
               {records.isError && <Button variant="outline" size="sm" onClick={() => void records.refetch()}>{t('equipment:usage.retry', 'Retry')}</Button>}
             </div>,
-            lines: (records.data?.rows ?? []).filter((entry) => entry.project_id === r.project_id && entry.work_date.slice(0, 7) === r.month.slice(0, 7) && entry.unit === r.unit).map((entry) => ({ key: entry.id, content: `${formatDay(entry.work_date)} · ${entry.kind === 'work' ? t('equipment:usage.kindWork', 'Work') : t('equipment:usage.kindStandby', 'Standby')} · ${formatNumberMax2(Number(entry.quantity))} ${unitLabel(t, entry.unit)} · ${t(`equipment:status.${entry.status}`, entry.status)}` })),
+            lines: (records.data?.rows ?? []).filter((entry) => entry.project_id === r.project_id && entry.work_date.slice(0, 7) === r.month.slice(0, 7) && entry.unit === r.unit).map((entry) => ({ key: entry.id, content: `${formatDay(entry.work_date)} · ${entry.kind === 'work' ? t('equipment:usage.kindWork', 'Work') : t('equipment:usage.kindStandby', 'Standby')} · ${formatNumberMax2(Number(entry.quantity))} ${unitLabel(t, entry.unit)} · ${usageStatusLabel(t, entry.status)}` })),
           }))} />}
 
     </RecordSection>

@@ -136,7 +136,7 @@ describe('#3282 TasksTab workOrderId scope', () => {
     expect(screen.getByText(/load tasks/i).closest('[role="alert"]')).toBeInTheDocument();
     expect(screen.queryByText('0 tasks')).not.toBeInTheDocument();
     expect(screen.queryByText(/Showing 0 of 0/)).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'All tasks' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All tasks' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('searchbox', { name: 'Search tasks' })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: /Retry/i }));
     expect(h.refetch).toHaveBeenCalledTimes(1);

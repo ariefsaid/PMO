@@ -4,7 +4,7 @@
  * bar take the toolbar's place while rows are ticked. Row behaviour is proven by the TasksTab suites.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import TasksGrid, { type TasksGridProps } from './TasksGrid';
@@ -27,8 +27,9 @@ const setup = (over: Partial<TasksGridProps> = {}) => {
 describe('TasksGrid', () => {
   it('filters by a status tab, by name, and to the person’s own tasks', async () => {
     const props = setup();
-    expect(screen.getByRole('tab', { name: /All tasks\s*4/ })).toHaveAttribute('aria-selected', 'true');
-    await userEvent.click(screen.getByRole('tab', { name: /In progress\s*1/i }));
+    const statuses = screen.getByRole('group', { name: 'Tasks by status' });
+    expect(within(statuses).getByRole('button', { name: /All tasks\s*4/ })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(statuses).getByRole('button', { name: /In progress\s*1/i }));
     expect(props.onStatus).toHaveBeenCalledWith('In Progress');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search tasks' }), 'r');
     expect(props.onSearch).toHaveBeenCalledWith('r');
@@ -69,6 +70,6 @@ describe('TasksGrid', () => {
     setup({ loading: true, total: 0, shown: 0, statusCounts: { 'To Do': 0, 'In Progress': 0, Blocked: 0, Done: 0 } });
     expect(screen.queryByText('0 tasks')).not.toBeInTheDocument();
     expect(screen.queryByText(/Showing 0 of 0/)).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'All tasks' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All tasks' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
