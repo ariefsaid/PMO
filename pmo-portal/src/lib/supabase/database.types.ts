@@ -28229,6 +28229,7 @@ export type Database = {
       }
       work_order_plan_lines: {
         Row: {
+          category_id: string | null
           created_at: string
           created_by: string | null
           discipline_id: string | null
@@ -28244,6 +28245,7 @@ export type Database = {
           work_order_id: string
         }
         Insert: {
+          category_id?: string | null
           created_at?: string
           created_by?: string | null
           discipline_id?: string | null
@@ -28259,6 +28261,7 @@ export type Database = {
           work_order_id: string
         }
         Update: {
+          category_id?: string | null
           created_at?: string
           created_by?: string | null
           discipline_id?: string | null
@@ -28274,6 +28277,13 @@ export type Database = {
           work_order_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "work_order_plan_lines_category_fk"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "work_order_cost_categories"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "work_order_plan_lines_created_by_fkey"
             columns: ["created_by"]

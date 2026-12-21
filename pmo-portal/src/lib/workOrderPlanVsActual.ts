@@ -123,6 +123,12 @@ export interface PlanLine {
   disciplineId: string | null;
   /** #2576: the section the figure belongs to; null/absent = the unsectioned figure. A work order's plan is the sum of all of them. */
   sectionId?: string | null;
+  /**
+   * MP3.12 (migration 3040): the cost category this whole-order `direct_budget` figure is a portion of. Absent or
+   * null is the whole-order direct budget itself (the total), or a figure of another kind. The part of the total no
+   * portion names is derived, never stored: total minus the portions.
+   */
+  categoryId?: string | null;
   kind: PlanKind;
   /** Money kinds: scale-two decimal in the work order's currency. Hour kinds: a decimal number of hours. */
   value: string;
