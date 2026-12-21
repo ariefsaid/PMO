@@ -1,4 +1,5 @@
 {
+  "workOrderRateHint": "Work orders need a nominal tax rate. Enter 0 for a zero rate. If you leave the rate blank, you must set it on the project before creating a work order.",
   "listCount_one": "{{count}} project",
   "listCount_other": "{{count}} projects",
   "listCountFiltered_one": "{{matching}} of {{total}} project",

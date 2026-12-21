@@ -208,3 +208,34 @@ describe('#513 ProjectFormModal — contract-value tax basis', () => {
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ tax_amount: 100000 });
   });
 });
+
+it('warns before creation when a zero tax amount has no rate and accepts an explicit zero rate', async () => {
+  const { onSubmit } = renderModal();
+  await fillRequired();
+  await userEvent.type(screen.getByLabelText(/estimated value/i), '1000000');
+  await userEvent.selectOptions(treatmentSelect(), 'exclusive');
+  await userEvent.type(screen.getByLabelText(/tax amount/i), '0');
+  expect(screen.getByText(/enter 0 for a zero rate/i)).toBeVisible();
+  expect(onSubmit).not.toHaveBeenCalled();
+  await userEvent.type(screen.getByLabelText(/nominal tax rate/i), '0');
+  expect(screen.queryByText(/enter 0 for a zero rate/i)).toBeNull();
+  await userEvent.click(createButton());
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+  expect(onSubmit.mock.calls[0][0]).toMatchObject({
+    contract_value: 1000000, tax_treatment: 'exclusive', tax_amount: 0, tax_rate: 0,
+  });
+});
+
+it('preserves manual zero and the selected treatment without inventing a nominal rate', async () => {
+  const { onSubmit } = renderModal();
+  await fillRequired();
+  await userEvent.type(screen.getByLabelText(/estimated value/i), '1000000');
+  await userEvent.selectOptions(treatmentSelect(), 'exclusive');
+  await userEvent.type(screen.getByLabelText(/tax amount/i), '0');
+  expect(screen.getByText(/enter 0 for a zero rate/i)).toBeVisible();
+  await userEvent.click(createButton());
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+  expect(onSubmit.mock.calls[0][0]).toMatchObject({
+    contract_value: 1000000, tax_treatment: 'exclusive', tax_amount: 0, tax_rate: null,
+  });
+});
