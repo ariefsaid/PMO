@@ -273,7 +273,9 @@ describe('E12-REQ-06..09: Receivables Indonesian glossary and client-first payme
     expect(screen.getByText('Saldo klien menurut umur')).toBeInTheDocument();
     expect(screen.getByText('Tidak ada saldo untuk dikelompokkan menurut umur')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Klien' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Invoice' })).toBeInTheDocument();
+    // The invoice code is now the muted second line of the Klien cell; its sort stays in the Klien header.
+    expect(screen.queryByRole('columnheader', { name: 'Invoice' })).toBeNull();
+    expect(within(screen.getByRole('columnheader', { name: /Klien/ })).getByTestId('sort-by-si_number')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Pengiriman' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Saldo' })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Belum dibayar' })).toBeNull();
