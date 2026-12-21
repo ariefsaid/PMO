@@ -78,6 +78,10 @@ select is((select count(*) from work_order_cost_amounts('27500000-0000-0000-0000
           (select count(*) from work_order_cost_amounts('27500000-0000-0000-0000-0000000000d1')), 'PS1 own project: only own rows');
 select lives_ok($$select * from work_order_idle_cost('27500000-0000-0000-0000-0000000000d1')$$, 'PS1 own project: work_order_idle_cost returns');
 select throws_ok($$select * from work_order_idle_cost('27500000-0000-0000-0000-0000000000d2')$$, 'P0002', 'project not found', 'PS1 other project: work_order_idle_cost reads as not found');
+select is(public.work_order_cost_tab_bundle('27500000-0000-0000-0000-0000000000d2', true, true)->'costAmounts'->'error'->>'code', 'P0002', 'bundle keeps the other-project cost refusal');
+select is(public.work_order_cost_tab_bundle('27500000-0000-0000-0000-0000000000d2', true, true)->'idleCost'->'error'->>'code', 'P0002', 'bundle keeps the independent other-project idle refusal');
+select is(public.work_order_cost_tab_bundle('27500000-0000-0000-0000-0000000000d2', true, true)->'performance'->'error'->>'code', '42501', 'bundle keeps the distinct performance role and project refusal');
+
 select lives_ok($$select * from qcr_over_contract('27500000-0000-0000-0000-0000000000d1', false)$$, 'PS1 own project: qcr_over_contract returns');
 select throws_ok($$select * from qcr_over_contract('27500000-0000-0000-0000-0000000000d2', false)$$, 'P0002', 'project not found', 'PS1 other project: qcr_over_contract reads as not found');
 
@@ -115,6 +119,9 @@ select lives_ok($$select * from work_order_idle_cost('27500000-0000-0000-0000-00
 -- ── Another organisation is still refused ────────────────────────────────────────────────────────
 select pg_temp.act_as('27500000-0000-0000-0000-0000000000b1');
 select throws_ok($$select * from work_order_cost_amounts('27500000-0000-0000-0000-0000000000d1')$$, 'P0002', 'project not found', 'PS1 other organisation: work_order_cost_amounts still refused');
+select is(public.work_order_cost_tab_bundle('27500000-0000-0000-0000-0000000000d1', true, true)->'costAmounts'->'error'->>'code', 'P0002', 'bundle keeps the cross-organisation cost boundary');
+select is(public.work_order_cost_tab_bundle('27500000-0000-0000-0000-0000000000d1', true, true)->'idleCost'->'error'->>'code', 'P0002', 'bundle keeps the cross-organisation idle boundary');
+select is(public.work_order_cost_tab_bundle('27500000-0000-0000-0000-0000000000d1', true, true)->'performance'->'error'->>'code', 'P0002', 'bundle keeps the cross-organisation performance boundary');
 select throws_ok($$select * from get_bill_match('27500000-0000-0000-0000-000000000621')$$, 'P0002', 'invoice not found', 'PS1 other organisation: get_bill_match still refused');
 
 reset role;

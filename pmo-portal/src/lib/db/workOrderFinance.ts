@@ -69,11 +69,14 @@ export function costAmountRowFromWire(row: Record<string, unknown>): CostAmountR
 }
 
 /** Every cost record of one project with what it costs. A malformed row is an error, never a plausible figure. */
-export async function listProjectCostAmounts(projectId: string): Promise<CostAmountLine[]> {
-  const rows = await fetchAllPages<CostAmountRow>((from, to) =>
+export async function listProjectCostAmountRows(projectId: string): Promise<CostAmountRow[]> {
+  return fetchAllPages<CostAmountRow>((from, to) =>
     supabase.rpc('work_order_cost_amounts', { p_project_id: projectId })
       .order('record_id', { ascending: true }).order('source', { ascending: true }).range(from, to) as unknown as PromiseLike<{ data: CostAmountRow[] | null; error: { message: string; code?: string } | null }>);
-  return parseCostAmountRows(rows);
+}
+
+export async function listProjectCostAmounts(projectId: string): Promise<CostAmountLine[]> {
+  return parseCostAmountRows(await listProjectCostAmountRows(projectId));
 }
 
 export function parseCostAmountRows(rows: CostAmountRow[]): CostAmountLine[] {

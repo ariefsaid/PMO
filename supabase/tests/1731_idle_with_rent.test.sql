@@ -31,7 +31,7 @@
 --       cannot change both sides, so the pre-existing md5 differential stays green under M8 by design.
 begin;
 create extension if not exists pgtap;
-select plan(25);
+select plan(38);
 
 insert into organizations (id, name, default_currency) values
   ('17310000-0000-0000-0000-00000000000a', 'Idle Rent Org', 'IDR'),
@@ -145,7 +145,26 @@ select pg_temp.act_as('17310000-0000-0000-0000-0000000000a1');
 select public.save_labour_cost_settings(true);
 create temp table cls as select code, id from public.labour_cost_classes;
 grant select on cls to authenticated;
+-- Both sections reuse the same caller-scoped input; Finance receives the same exact rows as the independent reads.
+create temp table bundle_fin as select public.work_order_cost_tab_bundle('17310000-0000-0000-0000-0000000000d1', true, true, '2026-11-03') as payload;
+grant select on bundle_fin to authenticated;
+select is((select payload->'idleCost'->'data' from bundle_fin),
+  (select coalesce(jsonb_agg(to_jsonb(i) order by i.work_order_id, i.reason_label, i.reason_id), '[]'::jsonb)
+   from public.work_order_idle_cost('17310000-0000-0000-0000-0000000000d1') i), 'bundle idle rows match the original Finance reader');
+select is((select count(*) from (select jsonb_array_elements(payload->'costAmounts'->'data') from bundle_fin except all
+  select to_jsonb(c) from public.work_order_cost_amounts('17310000-0000-0000-0000-0000000000d1') c) x), 0::bigint, 'bundle cost rows add nothing');
+select is((select count(*) from (select to_jsonb(c) from public.work_order_cost_amounts('17310000-0000-0000-0000-0000000000d1') c except all
+  select jsonb_array_elements(payload->'costAmounts'->'data') from bundle_fin) x), 0::bigint, 'bundle cost rows omit nothing');
+select is((select payload->'performance'->'data' from bundle_fin), public.get_work_order_performance('17310000-0000-0000-0000-0000000000d1', '2026-11-03'), 'bundle performance matches the independent Finance reader');
+select ok(not has_function_privilege('authenticated', 'public.work_order_idle_cost_from_input(uuid,jsonb,jsonb)', 'EXECUTE') and
+  not has_function_privilege('authenticated', 'public.work_order_performance_from_input(uuid,date,jsonb,jsonb)', 'EXECUTE') and
+  not has_function_privilege('anon', 'public.work_order_idle_cost_from_input(uuid,jsonb,jsonb)', 'EXECUTE') and
+  not has_function_privilege('anon', 'public.work_order_performance_from_input(uuid,date,jsonb,jsonb)', 'EXECUTE'), 'clients cannot submit costs to the private helpers');
+select ok(has_function_privilege('authenticated', 'public.work_order_cost_tab_bundle(uuid,boolean,boolean,date)', 'EXECUTE') and
+  not has_function_privilege('anon', 'public.work_order_cost_tab_bundle(uuid,boolean,boolean,date)', 'EXECUTE'), 'the bundle is available only to signed-in callers');
+
 select public.save_labour_cost_settings(false);
+select is(public.work_order_cost_tab_bundle('17310000-0000-0000-0000-0000000000d1', true, false)->'idleCost'->'data', '[]'::jsonb, 'bundle leaves idle empty when labour costing is disabled');
 reset role;
 insert into public.labour_cost_rates (org_id, subject_kind, role_key, class_id, basis, amount, effective_from) values
   ('17310000-0000-0000-0000-00000000000a', 'role', 'Engineer', (select id from public.labour_cost_classes where code = 'direct' and org_id = '17310000-0000-0000-0000-00000000000a'), 'hourly', 50000, '2026-11-01');
@@ -249,8 +268,18 @@ select public.save_labour_cost_settings(true);
 select pg_temp.act_as('17310000-0000-0000-0000-0000000000a2');
 select is((select hourly_cost is null and amount = '431250.00' from public.work_order_idle_cost('17310000-0000-0000-0000-0000000000d1') where reason_label = 'Reason A'), true,
   'AC-IWR-010 a Project Manager reads the amounts with no hourly cost');
+select is((select (public.work_order_cost_tab_bundle('17310000-0000-0000-0000-0000000000d1', true, false)->'idleCost'->'data'->0->>'hourly_cost')), null::text, 'bundle preserves the Project Manager hourly-rate mask');
+select is((select count(*) from (select jsonb_array_elements(public.work_order_cost_tab_bundle('17310000-0000-0000-0000-0000000000d1', true, false)->'costAmounts'->'data') except all
+  select to_jsonb(c) from public.work_order_cost_amounts('17310000-0000-0000-0000-0000000000d1') c) x), 0::bigint, 'bundle adds no Project Manager cost row');
+select is((select count(*) from (select to_jsonb(c) from public.work_order_cost_amounts('17310000-0000-0000-0000-0000000000d1') c except all
+  select jsonb_array_elements(public.work_order_cost_tab_bundle('17310000-0000-0000-0000-0000000000d1', true, false)->'costAmounts'->'data')) x), 0::bigint, 'bundle preserves every aggregated Project Manager cost row');
+select is((select public.work_order_cost_tab_bundle('17310000-0000-0000-0000-0000000000d1', true, false)->'idleCost'->'data'),
+  (select coalesce(jsonb_agg(to_jsonb(i) order by i.work_order_id, i.reason_label, i.reason_id), '[]'::jsonb)
+   from public.work_order_idle_cost('17310000-0000-0000-0000-0000000000d1') i), 'bundle keeps the Project Manager idle amounts');
 select pg_temp.act_as('17310000-0000-0000-0000-0000000000a3');
 select throws_ok($$select * from public.work_order_idle_cost('17310000-0000-0000-0000-0000000000d1')$$, '42501', null, 'AC-IWR-010 an Engineer cannot read idle cost');
+select is(public.work_order_cost_tab_bundle('17310000-0000-0000-0000-0000000000d1', true, true)->'idleCost'->'error'->>'code', '42501', 'bundle keeps the Engineer idle refusal');
+select is(public.work_order_cost_tab_bundle('17310000-0000-0000-0000-0000000000d1', true, true)->'performance'->'error'->>'code', '42501', 'bundle keeps the Engineer performance refusal');
 select pg_temp.act_as('17310000-0000-0000-0000-0000000000a1');
 select throws_ok($$select * from public.work_order_idle_cost('17310000-0000-0000-0000-0000000000d9')$$, 'P0002', null,
   'AC-IWR-010 another organisation''s project reads as absent');

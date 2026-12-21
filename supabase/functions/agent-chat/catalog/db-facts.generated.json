@@ -62719,6 +62719,18 @@
     },
     {
       "schema": "public",
+      "name": "work_order_cost_tab_bundle",
+      "arguments": "p_project_id uuid, p_include_idle boolean DEFAULT false, p_include_performance boolean DEFAULT false, p_as_of date DEFAULT NULL::date",
+      "argumentNames": [
+        "p_project_id",
+        "p_include_idle",
+        "p_include_performance",
+        "p_as_of"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "work_order_cost_variations",
       "arguments": "p_work_order_id uuid",
       "argumentNames": [
@@ -62780,6 +62792,29 @@
         "headcount_hours"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "work_order_idle_cost_from_input",
+      "arguments": "p_project_id uuid, p_cost jsonb, p_cost_error jsonb",
+      "argumentNames": [
+        "p_project_id",
+        "p_cost",
+        "p_cost_error",
+        "work_order_id",
+        "reason_id",
+        "reason_label",
+        "minutes",
+        "hours",
+        "hourly_cost",
+        "amount",
+        "currency",
+        "reason",
+        "people_amount",
+        "equipment_amount",
+        "headcount_hours"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -62855,6 +62890,18 @@
       "argumentNames": [
         "p_work_order_id",
         "p_rows"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "work_order_performance_from_input",
+      "arguments": "p_project_id uuid, p_as_of date, p_cost jsonb, p_cost_error jsonb",
+      "argumentNames": [
+        "p_project_id",
+        "p_as_of",
+        "p_cost",
+        "p_cost_error"
       ],
       "execute": false
     },

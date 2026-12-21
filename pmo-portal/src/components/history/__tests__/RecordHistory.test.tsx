@@ -29,6 +29,8 @@ const { repo, listProcurementsByProject, listBudgetVersions, procDetail, authSta
     authState: { orgId: 'org-1' },
   };
 });
+const priceAccess = vi.hoisted(() => ({ visible: true }));
+vi.mock('@/src/hooks/useHidePrices', () => ({ useMaySeePrices: () => priceAccess.visible }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: repo }));
 vi.mock('@/src/lib/db/procurements', () => ({ listProcurementsByProject }));
 // #878: the procurement History names its document children (PR / RFQ / PO / payment) from the SAME
@@ -43,6 +45,7 @@ vi.mock('@/src/hooks/useProcurementDetail', () => ({
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: authState.orgId } }) }));
 
 import { RecordHistory } from '../RecordHistory';
+import { redactWorkOrderHistory } from '../workOrderHistoryPrivacy';
 
 const ev = (n: number, over: Record<string, unknown> = {}) => ({
   id: `e${n}`, source: 'change', seq: n, entityType: 'project', entityId: 'p1', op: 'update', action: null,
@@ -64,6 +67,7 @@ const renderIt = (props: Partial<React.ComponentProps<typeof RecordHistory>> = {
 beforeEach(() => {
   vi.resetAllMocks();
   authState.orgId = 'org-1';
+  priceAccess.visible = true;
   repo.recordHistory.lookupNames.mockResolvedValue({});
   repo.recordHistory.lookupProfiles.mockImplementation(async (ids: string[]) => [
     { id: 'u1', full_name: 'Dana PM' }, { id: 'u2', full_name: 'Sam Lead' },
@@ -107,6 +111,46 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.useRealTimers());
+
+describe('work order history with hidden prices', () => {
+  it('keeps status but masks known and unknown values throughout the rendered history', async () => {
+    repo.recordHistory.list.mockResolvedValue({ events: [ev(1, { entityType: 'work_order', entityId: 'w1', changes: { status: { old: 'Draft', new: 'Issued' }, order_value: { old: 123456, new: 987654 }, future_total: { old: 555123, new: 888123 } } })], nextCursor: null });
+    const view = renderIt({ entityType: 'work_order', entityId: 'w1' });
+    const row = await screen.findByTestId('history-event');
+    await userEvent.click(within(row).getByRole('button', { name: 'View details' }));
+    expect(row).toHaveTextContent('Draft → Issued');
+    for (const amount of ['123456', '987654', '555123', '888123', '123,456', '987,654']) expect(view.container).not.toHaveTextContent(amount);
+  });
+
+  it('removes values and arbitrary audit details from the projection used by display and export', () => {
+    const input = ev(1, { entityType: 'work_order', action: 'amount_123456', detail: { amount: 123456 }, changes: { status: { old: 'Draft', new: 'Issued', extra: 123456 }, future_123456: { new: 123456 }, title: { new: 'Budget 123456' } } });
+    const projected = redactWorkOrderHistory(input as Parameters<typeof redactWorkOrderHistory>[0]);
+    expect(JSON.stringify(projected)).not.toContain('123456');
+    expect(projected.changes.status).toEqual({ old: 'Draft', new: 'Issued' });
+    const unsafe = redactWorkOrderHistory(ev(2, { entityType: 'work_order', changes: { status: { old: 'Draft', new: 'Issued for 123456' } } }) as Parameters<typeof redactWorkOrderHistory>[0]);
+    expect(JSON.stringify(unsafe)).not.toContain('123456');
+    expect(unsafe.changes.status).toEqual({ changed: true });
+  });
+
+  it('does not trust an opt-out while the viewer cannot see prices', async () => {
+    priceAccess.visible = false;
+    repo.recordHistory.list.mockResolvedValue({ events: [ev(1, { entityType: 'work_order', entityId: 'w1', changes: { order_value: { old: 123456, new: 987654 } } })], nextCursor: null });
+    const view = renderIt({ entityType: 'work_order', entityId: 'w1', hideAmounts: false });
+    const row = await screen.findByTestId('history-event');
+    await userEvent.click(within(row).getByRole('button', { name: 'View details' }));
+    expect(view.container).not.toHaveTextContent('123,456');
+    expect(view.container).not.toHaveTextContent('987,654');
+  });
+
+  it('retains money details for a viewer with price access', async () => {
+    repo.recordHistory.list.mockResolvedValue({ events: [ev(1, { entityType: 'work_order', entityId: 'w1', changes: { order_value: { old: 1000, new: 2500 } } })], nextCursor: null });
+    renderIt({ entityType: 'work_order', entityId: 'w1', hideAmounts: false });
+    const row = await screen.findByTestId('history-event');
+    await userEvent.click(within(row).getByRole('button', { name: 'View details' }));
+    expect(row).toHaveTextContent('1,000');
+    expect(row).toHaveTextContent('2,500');
+  });
+});
 
 describe('RecordHistory — formatting (AC-CHG-015)', () => {
   it('does not announce a history placeholder as busy when the read is disabled', () => {

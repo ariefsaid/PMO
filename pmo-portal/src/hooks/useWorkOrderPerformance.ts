@@ -30,6 +30,6 @@ export function useSavePerformanceSettings() {
 }
 
 /** One project's per-work-order figures. `enabled` must already include the setting and the role gate. */
-export function useProjectPerformance(projectId: string, enabled: boolean) {
-  return useOrgQuery(['work-order-performance', projectId], () => workOrderPerformanceRepository.project(projectId), { enabled: enabled && Boolean(projectId) });
+export function useProjectPerformance(projectId: string, enabled: boolean, scope?: { key: readonly unknown[]; read: (projectId: string) => Promise<import('@/src/lib/db/workOrderPerformance').ProjectPerformanceRead> }) {
+  return useOrgQuery(['work-order-performance', projectId, ...(scope?.key ?? [])], () => scope ? scope.read(projectId) : workOrderPerformanceRepository.project(projectId), { enabled: enabled && Boolean(projectId) });
 }

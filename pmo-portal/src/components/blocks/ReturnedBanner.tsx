@@ -6,7 +6,7 @@ import { Button } from '@/src/components/shadcn/button';
 import { cn } from '@/src/components/shadcn/cn';
 import { Icon } from '@/src/components/blocks/Icon';
 
-type ReturnRecord = Extract<StatusRecord, 'timesheet' | 'expense' | 'equipmentUsage' | 'imprest'>;
+type ReturnRecord = Extract<StatusRecord, 'timesheet' | 'expense' | 'equipmentUsage' | 'imprest' | 'workOrder'>;
 
 export interface ReturnedBannerProps {
   record: ReturnRecord;
@@ -21,8 +21,9 @@ export interface ReturnedBannerProps {
 /** One decision summary for reversible returns and terminal rejections. */
 export const ReturnedBanner: React.FC<ReturnedBannerProps> = ({ record, reason, person, at, action, className }) => {
   const { t } = useTranslation(['common', 'status']);
-  const stateName = statusLabel(record, 'Rejected', t);
-  const isWaiting = statusTone(record, 'Rejected') === 'waiting';
+  const state = record === 'workOrder' ? 'Cancelled' : 'Rejected';
+  const stateName = statusLabel(record, state, t);
+  const isWaiting = statusTone(record, state) === 'waiting';
   const actorName = person?.trim() || null;
   const instant = at ? new Date(at) : null;
   const decisionTime = instant && Number.isFinite(instant.getTime()) ? formatDecisionDateTime(instant) : null;
