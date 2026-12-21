@@ -443,6 +443,22 @@ describe('site report record', () => {
     expect(within(block).getByText('2 days')).toBeInTheDocument();
   });
 
+  it('shows an incomplete check for an unreadable stock item instead of calling it untracked', () => {
+    h.stockOn = true;
+    h.userId = 'fin'; h.realRole = 'Finance';
+    h.detail = {
+      ...make('submitted'),
+      consumables: [{ id: 'c1', position: 1, stock_item_id: 'si1', quantity: 5, unit: 'pc', work_order_line_id: null }],
+    };
+    h.stockFacts = {
+      project: { status: 'Ongoing Project', archived_at: null },
+      siteLocation: null, workOrderLines: [], items: [], onHand: [],
+    };
+    renderPage();
+    expect(screen.getByText(/Stock could not be checked/)).toBeVisible();
+    expect(screen.queryByTestId('dsr-stock-preview-line')).toBeNull();
+  });
+
   it('warns the validator when stock checks fail without blocking independent validation', () => {
     h.stockOn = true;
     h.stockError = true;

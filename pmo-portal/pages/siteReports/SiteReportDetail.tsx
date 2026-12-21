@@ -240,8 +240,13 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     workOrderId: report.work_order_id,
     itemIds: detail.consumables.map((c) => c.stock_item_id),
   }, stockPreviewOn);
+  const readableItems = stockPreviewOn && stockFacts.data
+    ? new Set(stockFacts.data.items.map((item) => item.id))
+    : null;
   const stockUnavailable = checkStock && (settingsRead.isError || (stockOn && (
-    stockFacts.isError || (stockFacts.data && !stockFacts.data.project?.status)
+    !report.project_id || !report.work_order_id || stockFacts.isError ||
+    (stockFacts.data && !stockFacts.data.project?.status) ||
+    (readableItems && detail.consumables.some((line) => !readableItems.has(line.stock_item_id)))
   )));
   const stockPreview = stockPreviewOn && !stockUnavailable && stockFacts.data ? previewDsrStock({
     settings: { enabled: stockOn, items: stockSettings?.items === 'consumables' ? 'consumables' : 'all' },
