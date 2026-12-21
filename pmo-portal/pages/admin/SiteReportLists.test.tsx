@@ -6,9 +6,9 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
-const h = vi.hoisted(() => ({ canManage: true, list: vi.fn(), add: vi.fn(), rename: vi.fn(), archive: vi.fn() }));
+const h = vi.hoisted(() => ({ canManage: true, update: vi.fn(), list: vi.fn(), add: vi.fn(), rename: vi.fn(), archive: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({
-  repositories: { dailySiteReport: { listListItems: h.list, addListItem: h.add, renameListItem: h.rename, setListItemArchived: h.archive } },
+  repositories: { dailySiteReport: { conditionalUpdateListItem: h.update, listListItems: h.list, addListItem: h.add, renameListItem: h.rename, setListItemArchived: h.archive } },
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u', org_id: 'o' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canManage }));
@@ -17,6 +17,11 @@ import SiteReportLists from './SiteReportLists';
 beforeEach(() => {
   vi.clearAllMocks();
   h.canManage = true;
+  h.update.mockImplementation(async (kind, expected, patch) => {
+    if ('label' in patch) await h.rename(kind, expected.id, patch.label);
+    else await h.archive(kind, expected.id, Boolean(patch.archived_at));
+    return { ...expected, ...patch };
+  });
   h.list.mockImplementation(async (kind: string) => kind === 'idle'
     ? [{ id: 'i1', label: 'Other', archived_at: null }, { id: 'i2', label: 'Rain', archived_at: '2026-11-01T00:00:00Z' }]
     : [{ id: 'w1', label: 'Clear', archived_at: null }]);
@@ -72,6 +77,7 @@ it('holds an added entry until the section is saved', async () => {
 it('retains failed rows and retries only those rows', async () => {
   const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
   h.archive.mockRejectedValueOnce(new Error('Archive failed'));
+  h.rename.mockImplementation(async () => { h.list.mockImplementation(async (kind: string) => kind === 'idle' ? [{ id: 'i1', label: 'Delayed', archived_at: null }, { id: 'i2', label: 'Rain', archived_at: '2026-11-01T00:00:00Z' }] : [{ id: 'w1', label: 'Clear', archived_at: null }]); });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><SettingsSaveProvider><SiteReportLists /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider>);
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Rename Other' }));
@@ -156,4 +162,40 @@ it('keeps an unsuccessful new entry editable for retry', async () => {
   await user.click(screen.getByRole('button', { name: 'Save' }));
   expect(h.add).toHaveBeenLastCalledWith('idle', 'Strong wind');
   expect(h.add).toHaveBeenCalledTimes(2);
+});
+
+it.each([['idle reasons', 'idle'], ['weather conditions', 'weather']])('preserves %s input and guards navigation after permission loss', async (title) => {
+  const { MemoryRouter, Link } = await import('react-router');
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const tree = () => <MemoryRouter initialEntries={['/administration/projects']}><QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider administration><Link to="/elsewhere">Leave</Link><SiteReportLists /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>;
+  const view = render(tree()); const user = userEvent.setup();
+  await user.type(await screen.findByLabelText(`New ${title} entry`), 'Draft');
+  h.canManage = false; view.rerender(tree());
+  expect(screen.getByLabelText(`New ${title} entry`)).toHaveValue('Draft');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await user.click(screen.getByRole('link', { name: 'Leave' }));
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+});
+
+it('blocks a retry when a confirmed rename is reversed after a partial save', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  let label = 'Other';
+  h.list.mockImplementation(async (kind: string) => kind === 'idle' ? [{ id: 'i1', label, archived_at: null }] : []);
+  h.rename.mockImplementation(async () => { label = 'Delayed'; });
+  h.archive.mockRejectedValueOnce(new Error('Archive failed'));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider><SiteReportLists /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Rename Other' }));
+  const input = screen.getByLabelText('Name for Other');
+  await user.clear(input); await user.type(input, 'Delayed{Enter}');
+  await user.click(screen.getByRole('button', { name: 'Archive Delayed' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Archive failed')).toBeInTheDocument();
+  label = 'Other';
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
+  expect(h.archive).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(/Other · Archived/)).toBeInTheDocument();
 });
