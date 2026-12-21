@@ -170,6 +170,8 @@ test.describe('story 12.5 — plain menu labels, active navigation and terminolo
   });
 
   test('admin saves custom materialRequest and imprest terms in both languages through the terminology editor, PM sees them, and resetting restores plain Indonesian defaults while keeping another override', async ({ page }) => {
+    // Five sign-ins and two page walks: measured on the test box at about 28 s before the last step with four workers.
+    test.slow();
     const db = serviceClient('story-12-5-terminology-editor');
     const org = need(
       'organisation',
@@ -287,6 +289,7 @@ test.describe('story 12.5 — plain menu labels, active navigation and terminolo
       await material.click();
       await expect(page).toHaveURL(/\/material-requests$/);
       await expect(page.getByRole('heading', { name: 'Permintaan material', level: 1 })).toBeVisible();
+      mark('done');
     } finally {
       try { removeJobOrganization(org.id); } finally {
         if (manager) await manager.remove();
