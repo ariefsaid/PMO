@@ -57,7 +57,6 @@ insert into timesheet_entries (org_id, timesheet_id, project_id, entry_date, hou
   ('15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000d5', '15140000-0000-0000-0000-0000000000c1', '2026-10-12', 8);
 -- Week of 2 Nov: four days, assembled in different claims below.
 insert into timesheet_entries (id, org_id, timesheet_id, project_id, entry_date, hours) values
-  ('15140000-0000-0000-0000-000000000e10', '15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000da', '15140000-0000-0000-0000-0000000000c1', '2026-11-03', 8),
   ('15140000-0000-0000-0000-000000000e11', '15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000da', '15140000-0000-0000-0000-0000000000c1', '2026-11-04', 8),
   ('15140000-0000-0000-0000-000000000e12', '15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000da', '15140000-0000-0000-0000-0000000000c1', '2026-11-05', 8),
   ('15140000-0000-0000-0000-000000000e13', '15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000da', '15140000-0000-0000-0000-0000000000c1', '2026-11-06', 8);
@@ -73,6 +72,10 @@ insert into project_documents (id, org_id, project_id, category, title, status, 
 insert into work_orders (id, org_id, project_id, title, status, wo_number, order_value, tax_treatment, tax_amount, currency) values
   ('15140000-0000-0000-0000-0000000000f3', '15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000c1', 'TM WO small', 'Issued', 'WO-TM-3', 5000000, 'exclusive', 0, 'IDR'),
   ('15140000-0000-0000-0000-0000000000f4', '15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000c1', 'TM WO large', 'Issued', 'WO-TM-4', 10000000, 'exclusive', 0, 'IDR');
+
+-- The sign-off race edits this hour after assembly. Attribute it to an issued order from the start.
+insert into timesheet_entries (id, org_id, timesheet_id, project_id, entry_date, hours, work_order_id) values
+  ('15140000-0000-0000-0000-000000000e10', '15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000da', '15140000-0000-0000-0000-0000000000c1', '2026-11-03', 8, '15140000-0000-0000-0000-0000000000f4');
 
 -- A work-order quality document also serves later time-and-materials claims.
 insert into project_documents (id, org_id, project_id, category, title, status, author_id, file_path)
@@ -278,17 +281,12 @@ select is(pg_temp.status(pg_temp.st('claimB')), 'Draft', 'FR-TM-021 the refused 
 reset role;
 update timesheets set status = 'Approved' where id = '15140000-0000-0000-0000-0000000000da';
 -- Hours that changed after assembly are refused as well.
--- Simulate an external historical correction without changing the fixture attribution.
-set local session_replication_role = replica;
 update timesheet_entries set hours = 7 where id = '15140000-0000-0000-0000-000000000e10';
-set local session_replication_role = origin;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"15140000-0000-0000-0000-0000000000b3","role":"authenticated"}';
 select throws_ok($q$select confirm_tm_signoff(pg_temp.st('claimB')::uuid)$q$, 'P0001', null, 'FR-TM-021 confirm refuses an hour whose quantity changed since assembly');
 reset role;
-set local session_replication_role = replica;
 update timesheet_entries set hours = 8 where id = '15140000-0000-0000-0000-000000000e10';
-set local session_replication_role = origin;
 
 -- ── AC-TM-004: the rate changes after claim A was confirmed ─────────────────────────────────────
 set local role authenticated;

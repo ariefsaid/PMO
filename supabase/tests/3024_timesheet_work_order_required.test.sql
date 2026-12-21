@@ -1,6 +1,6 @@
 -- The guard covers direct writes, the week RPC and submission without rewriting history.
 begin;
-select plan(19);
+select plan(21);
 insert into organizations (id, name) values
  ('30240000-0000-0000-0000-000000000001','SPK requirement A'),
  ('30240000-0000-0000-0000-000000000002','SPK requirement B');
@@ -42,7 +42,7 @@ select lives_ok($$ select public.save_timesheet_week('30240000-0000-0000-0000-00
  'A project without orders still accepts project-level time');
 select throws_ok($$ update timesheet_entries set hours=5 where id='30240000-0000-0000-0000-000000000711' $$,
  '23514',null,'A historical row must be attributed before an edit');
-select throws_ok($$ update timesheets set status='Submitted' where id='30240000-0000-0000-0000-000000000701' $$,
+select throws_ok($$ select public.transition_timesheet('30240000-0000-0000-0000-000000000701','Submitted') $$,
  '23514',null,'A historical unattributed row prevents submission');
 select lives_ok($$ select public.save_timesheet_week('30240000-0000-0000-0000-000000000701','2026-06-01',
  '[{"id":"30240000-0000-0000-0000-000000000711","project_id":"30240000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":4,"notes":null,"work_order_id":"30240000-0000-0000-0000-000000000401","discipline_id":null,"original_work_order_id":null,"original_discipline_id":null,"original_hours":4,"original_notes":null}]') $$,
@@ -72,8 +72,12 @@ select lives_ok($$ select public.save_timesheet_week('30240000-0000-0000-0000-00
  'Week save permits project-level hours when all work orders are cancelled');
 select is((select sum(hours) from timesheet_entries where project_id='30240000-0000-0000-0000-0000000000d4' and work_order_id is null),5::numeric,
  'Both entries remain at project level');
-select lives_ok($$ update timesheets set status='Submitted' where id='30240000-0000-0000-0000-000000000701' $$,
+select throws_ok($$ update timesheets set status='Submitted' where id='30240000-0000-0000-0000-000000000701' $$,
+ '42501',null,'Direct status updates still cannot submit a week');
+select lives_ok($$ select public.transition_timesheet('30240000-0000-0000-0000-000000000701','Submitted') $$,
  'A week with project-level hours on an all-cancelled project can be submitted');
+select is((select status::text from timesheets where id='30240000-0000-0000-0000-000000000701'),'Submitted',
+ 'The owner submitted the week through the transition procedure');
 reset role;
 select is((select count(*)::int from timesheet_entries where id='30240000-0000-0000-0000-000000000711'),1,'The migration does not erase historical rows');
 select * from finish();
