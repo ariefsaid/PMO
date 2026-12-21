@@ -3,7 +3,7 @@
  * JOB-E13 — a walked job sends `user_job_started`, then `user_job_done` (story 13.1).
  * Three tracer jobs of docs/jtbd.md §6: ENG-1 (submit my hours), PM-2 (clear what waits for my decision)
  * and STO-1 (receive a delivery). Each journey installs the capture tap before the page loads, walks the job
- * as that role and asserts the two events, in order, with only the allowlisted keys.
+ * as that role and checks each job’s event pair in order with only the allowlisted keys.
  */
 import { randomUUID } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
@@ -28,15 +28,20 @@ async function jobEvents(page: Page): Promise<Tapped[]> {
   return all.filter((e) => e.event.startsWith('user_job_'));
 }
 
-/** The start comes before the done, both carry the job id, and no key goes beyond the allowlist. */
-async function expectStartThenDone(page: Page, jobId: string): Promise<void> {
-  await expect.poll(async () => (await jobEvents(page)).map((e) => e.event), { timeout: 20_000 })
-    .toEqual(['user_job_started', 'user_job_done']);
-  const [started, done] = await jobEvents(page);
-  expect(started.properties).toEqual({ job_id: jobId });
-  expect(Object.keys(done.properties).sort()).toEqual(['duration_ms', 'job_id']);
-  expect(done.properties.job_id).toBe(jobId);
-  expect(done.properties.duration_ms).toBeGreaterThanOrEqual(0);
+// One action can start a role job and a cross-functional job. Check the entire
+// sequence so a duplicate, an unexpected job or an extra property fails the journey.
+async function expectJobEvents(page: Page, ids: string[], completed = false): Promise<void> {
+  const starts = ids.map((job_id) => ({ event: 'user_job_started', properties: { job_id } }));
+  const finishes = ids.map((job_id) => ({
+    event: 'user_job_done', properties: { job_id, duration_ms: expect.any(Number) },
+  }));
+  await expect.poll(() => jobEvents(page), { timeout: 20_000 })
+    .toEqual(completed ? [...starts, ...finishes] : starts);
+  if (completed) {
+    for (const event of (await jobEvents(page)).slice(ids.length)) {
+      expect(event.properties.duration_ms).toBeGreaterThanOrEqual(0);
+    }
+  }
 }
 
 test('JOB-E13 ENG-1 an Engineer enters hours and submits the week: start, then done', async ({ page }) => {
@@ -60,7 +65,8 @@ test('JOB-E13 ENG-1 an Engineer enters hours and submits the week: start, then d
     expect(await jobEvents(page)).toEqual([]);
 
     await page.getByRole('textbox', { name: /Acme Internal Platform.*Project level.*Mon hours$/i }).fill('8');
-    await expect.poll(async () => (await jobEvents(page)).map((e) => e.event)).toEqual(['user_job_started']);
+    const jobs = ['ENG-1', 'CF-FC-6'];
+    await expectJobEvents(page, jobs);
 
     const submit = page.getByTestId('timesheets-mobile-action-strip').getByRole('button', { name: /submit .* hours for week/i });
     await expect(submit).toBeEnabled({ timeout: 10_000 });
@@ -69,7 +75,7 @@ test('JOB-E13 ENG-1 an Engineer enters hours and submits the week: start, then d
     await dialog.getByRole('button', { name: /submit week/i }).click();
     await expect(dialog).not.toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('Submitted', { exact: true })).toBeVisible({ timeout: 15_000 });
-    await expectStartThenDone(page, 'ENG-1');
+    await expectJobEvents(page, jobs, true);
   } finally {
     const sheets = await admin.from('timesheets').select('id').eq('user_id', engineer.id);
     const ids = (sheets.data ?? []).map((s) => s.id);
@@ -101,7 +107,8 @@ test('JOB-E13 PM-2 a Project Manager opens Approvals and decides a purchase requ
     await installTap(page);
     await signIn(page, 'pm@acme.test');
     await page.goto('/approvals?scope=procurement');
-    await expect.poll(async () => (await jobEvents(page)).map((e) => e.event), { timeout: 20_000 }).toEqual(['user_job_started']);
+    const jobs = ['PM-2', 'CF-AP-6'];
+    await expectJobEvents(page, jobs);
 
     // Select the request in the inbox, then open it from the side panel (a client-side move, so the open start stays open) and approve it.
     await page.getByRole('button', { name: new RegExp(tag) }).first().click();
@@ -110,7 +117,7 @@ test('JOB-E13 PM-2 a Project Manager opens Approvals and decides a purchase requ
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Approved', { timeout: 15_000 });
-    await expectStartThenDone(page, 'PM-2');
+    await expectJobEvents(page, jobs, true);
   } finally {
     if (procurementId) {
       await admin.from('procurement_status_events').delete().eq('procurement_id', procurementId);
@@ -147,13 +154,14 @@ test('JOB-E13 STO-1 a Storekeeper picks an order and records the receipt: start,
     await installTap(page);
     await keeper.signIn(page);
     await page.goto(`/stock/new/receive?order=${po}`);
-    await expect.poll(async () => (await jobEvents(page)).map((e) => e.event), { timeout: 20_000 }).toEqual(['user_job_started']);
+    const jobs = ['STO-1'];
+    await expectJobEvents(page, jobs);
     await chooseOptionById(page, page, /^Warehouse/, warehouse.id, warehouse.name);
     await page.getByLabel(/^Counted quantity/).fill('37');
     await page.getByRole('button', { name: 'Record receipt', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Record receipt', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: /^Receipt posted$/ })).toBeVisible({ timeout: 20_000 });
-    await expectStartThenDone(page, 'STO-1');
+    await expectJobEvents(page, jobs, true);
   } finally {
     await adminUser.rpc('set_order_receiving_enabled', { p_enabled: setting.data?.enabled ?? false });
     if (!setting.data) await admin.from('order_receiving_settings').delete().eq('org_id', ORG_ID);
