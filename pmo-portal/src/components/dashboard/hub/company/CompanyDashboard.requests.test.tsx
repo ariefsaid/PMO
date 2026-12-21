@@ -128,7 +128,7 @@ describe('company dashboard procurement reads (PERF-FIN-1)', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     const homeReads = h.procurementList.mock.calls.filter(([filter]) => (filter as { homeReadyToPay?: boolean } | undefined)?.homeReadyToPay);
     expect(homeReads).toHaveLength(1);
-    expect(homeReads[0][0]).toEqual({ homeReadyToPay: true });
+    expect(homeReads[0][0]).toEqual({ signal: expect.any(AbortSignal), homeReadyToPay: true });
     expect(h.procurementList.mock.calls.some(([filter]) => (filter as { lean?: boolean } | undefined)?.lean)).toBe(false);
   });
 
