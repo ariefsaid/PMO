@@ -4,7 +4,7 @@ import type { ProjectOrdersViewer } from '@/src/lib/routeQueries/useWorkOrders';
 import { projectWorkOrdersQuery } from '@/src/lib/routeQueries/useWorkOrders';
 import { validateTimesheetSpk, type WorkOrderRequirement } from './timesheetSpkRequirement';
 
-/** The same RLS-scoped project order reads used by each row's picker; any status counts. */
+/** Use the picker's RLS-scoped reads, and require an order only when one can take new costs. */
 export function useTimesheetSpkRequirements(
   user: ProjectOrdersViewer | null | undefined,
   rows: Array<{ rowId?: string; projectId: string; attribution: { workOrderId: string | null } }>,
@@ -21,8 +21,8 @@ export function useTimesheetSpkRequirements(
     const query = queries[index];
     // A cached list may be outdated while its refresh is in flight; it cannot choose a default.
     if (enabled && query.isSuccess && !query.isFetching && Array.isArray(query.data)) ordersByProject[id] = query.data;
-    requirements[id] = !enabled || query.isError || !query.isSuccess || !Array.isArray(query.data)
-      ? 'unknown' : query.data.length ? 'required' : 'optional';
+    requirements[id] = !enabled || query.isError || query.isFetching || !query.isSuccess || !Array.isArray(query.data)
+      ? 'unknown' : query.data.some((order) => order.status !== 'Cancelled') ? 'required' : 'optional';
   });
   return { requirements, ordersByProject, ...validateTimesheetSpk(rows, requirements) };
 }
