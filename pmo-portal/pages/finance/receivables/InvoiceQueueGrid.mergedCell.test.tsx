@@ -32,6 +32,22 @@ describe('receivables queue: the client and invoice code share one cell', () => 
     expect(screen.queryByRole('columnheader', { name: /^Invoice/ })).not.toBeInTheDocument();
   });
 
+  it('wraps the project and manager line instead of cutting it', () => {
+    render(<QueueClientCell name="Meridian Steelworks" project="Meridian Steelworks 4.2 MW Rooftop PV" manager="Diego Salvatierra" code="DEMO-SI-1" />);
+    const context = screen.getByTitle('4.2 MW Rooftop PV · Diego Salvatierra');
+    expect(context.className).toContain('whitespace-normal');
+    expect(context.className).not.toContain('text-ellipsis');
+    expect(context.className).not.toContain('whitespace-nowrap');
+  });
+
+  it('offers the invoice sort as a named icon button in the Client header, not a floating text label', () => {
+    grid();
+    const button = within(screen.getByRole('columnheader', { name: /Client/ })).getByRole('button', { name: /Sort by Invoice/ });
+    expect(button).toHaveAttribute('data-testid', 'sort-by-si_number');
+    expect(button).toHaveTextContent('');
+    expect(button.querySelector('svg')).not.toBeNull();
+  });
+
   it('keeps the open control on the cell, named by the invoice', async () => {
     const { onOpen } = grid();
     await userEvent.click(screen.getByRole('button', { name: 'Open DEMO-SI-240-0001' }));

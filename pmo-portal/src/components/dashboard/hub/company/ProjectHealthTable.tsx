@@ -103,8 +103,8 @@ export const ProjectHealthTable: React.FC<{
       ...(showContract ? [column('contract', t('home.healthColContract', 'Contract'), 90, (row) => (
         row.contract_value == null ? null : <span className="tabular">{money(row.contract_value, row.currency)}</span>
       ))] : []),
-      column('status', t('home.colStatus', 'Status'), 110, (row) => {
-        return <StatusPill record="project" state={row.status} wrap />;
+      column('status', t('home.colStatus', 'Status'), 150, (row) => {
+        return <StatusPill record="project" state={row.status} wrap className="min-w-0 max-w-full whitespace-normal" />;
       }),
     ];
   }, [budgetLinkOnOverBudget, delivery, showContract, t, ts]);

@@ -30,7 +30,8 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, id, hea
   const headingId = headingIdProp ?? generatedId;
   return (
     <section data-settings-section={id ?? ''} aria-labelledby={headingId} className={cn('flex flex-col overflow-hidden rounded-xl border border-border bg-card', className)}>
-      <div data-slot="settings-header" className="border-b border-border px-4 pb-3 pt-3">
+      {/* A hidden title with no description draws no band: the heading stays for screen readers only. */}
+      <div data-slot="settings-header" className={hideTitle && (description == null || description === false) ? 'sr-only' : 'border-b border-border px-4 pb-3 pt-3'}>
         <h2 id={headingId} className={hideTitle ? 'sr-only' : 'text-section font-semibold text-foreground'}>{title}</h2>
         {description != null && description !== false && <p className="mt-0.5 max-w-prose text-control text-muted-foreground">{description}</p>}
       </div>

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTable, type ColumnDef, type ExpandedState, type SortingState, type Updater } from '@tanstack/react-table';
-import { ChevronRightIcon } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, HashIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
 import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
@@ -82,20 +82,22 @@ export function QueueClientCell({ name, project, manager, code }: { name: string
     <span className="flex min-w-0 max-w-[16rem] flex-col">
       <span className="min-w-0 whitespace-normal break-words font-medium text-foreground" title={name}>{name}</span>
       {code != null && <span data-testid="queue-invoice-code" className="min-w-0 whitespace-normal break-all font-normal text-muted-foreground">{code}</span>}
-      {context && <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-normal text-muted-foreground" title={context}>{context}</span>}
+      {context && <span className="min-w-0 whitespace-normal break-words font-normal text-muted-foreground" title={context}>{context}</span>}
     </span>
   );
 }
 
-/** The second sort of a merged header: "Invoice" sorts by the code under the name, and a second press flips the direction. */
+/** The second sort of a merged header: a small icon button in the header ("Sort by Invoice") sorts by the code under the name, and a second press flips the direction. */
 function AlsoSort({ spec, sort, onSortChange }: { spec: { key: string; label: string }; sort?: { key: string; dir: 'asc' | 'desc' }; onSortChange: (next: { key: string; dir: 'asc' | 'desc' } | undefined) => void }) {
+  const { t } = useTranslation();
   const active = sort?.key === spec.key;
+  const Direction = !active ? HashIcon : sort!.dir === 'asc' ? ArrowUpIcon : ArrowDownIcon;
+  const name = `${t('projects:table.sortBy', 'Sort by {{name}}', { name: spec.label })}${active ? (sort!.dir === 'asc' ? ' ▲' : ' ▼') : ''}`;
   return (
-    <button type="button" data-testid={`sort-by-${spec.key}`} aria-pressed={active}
-      aria-label={`${spec.label}${active ? (sort!.dir === 'asc' ? ' ▲' : ' ▼') : ''}`}
+    <button type="button" data-testid={`sort-by-${spec.key}`} aria-pressed={active} aria-label={name} title={name}
       onClick={(event) => { event.stopPropagation(); onSortChange({ key: spec.key, dir: active && sort!.dir === 'asc' ? 'desc' : 'asc' }); }}
-      className="rounded-sm text-xs font-normal text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-      {spec.label}{active ? (sort!.dir === 'asc' ? ' ▲' : ' ▼') : ''}
+      className={cn('inline-flex size-6 items-center justify-center rounded-sm hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', active ? 'text-foreground' : 'text-muted-foreground')}>
+      <Direction aria-hidden className="size-3.5" />
     </button>
   );
 }

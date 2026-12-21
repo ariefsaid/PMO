@@ -45,6 +45,7 @@
   "table": {
     "selectRow": "Pilih {{row}}",
     "selectAllRows": "Pilih semua baris",
+    "sortBy": "Urutkan menurut {{name}}",
     "emptyDefault": "Belum ada data"
   },
   "groupBy": {

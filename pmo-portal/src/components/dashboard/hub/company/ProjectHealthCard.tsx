@@ -50,7 +50,7 @@ export const ProjectHealthCard: React.FC<{
   const allLabel = t('home.allProjectsBare', 'All projects');
   return (
     <Card data-testid="project-health" className={cn('flex flex-col', className)}>
-      <CardHead level={2} actions={<span className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">{headerFigure}<CardLink to="/projects">{allLabel}</CardLink></span>}>{t('home.projectHealth', 'Project health')}</CardHead>
+      <CardHead level={2} actions={<span className="flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-1">{headerFigure}<CardLink to="/projects">{allLabel}</CardLink></span>}>{t('home.projectHealth', 'Project health')}</CardHead>
       <div className="flex-1 px-[var(--panel-inset)] pb-2">
         {pending ? <ListState variant="loading" shape="rows" rows={5} className={phoneRow} />
           : error ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} onRetry={retry} quiet />
