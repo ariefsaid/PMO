@@ -22,9 +22,8 @@ import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { TaskPushBadge } from '@/src/components/tasks/TaskPushBadge';
 import { IDLE_PENDING_PUSH, type PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
-import { PartialTreeError, type TaskWithRefs, type TaskStatus, type TaskPriority, type TaskInput, type TaskPatch, type SubtaskDraft } from '@/src/lib/db/tasks';
+import { PartialTreeError, type ProjectTabTask, type TaskStatus, type TaskPriority, type TaskInput, type TaskPatch, type SubtaskDraft } from '@/src/lib/db/tasks';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
-import type { WithTaskGroup } from '@/src/lib/db/taskGroups';
 import { SubtaskDraftsEditor } from './SubtaskDrafts';
 import { countDrafts, namedDrafts, newDraft } from './subtaskDraftModel';
 import { STATUS_OPTIONS } from './taskViewModel';
@@ -68,9 +67,9 @@ export interface DepDelta {
 }
 
 interface TaskFormModalProps {
-  task: TaskWithRefs | null;
+  task: ProjectTabTask | null;
   projectId: string;
-  allTasks: TaskWithRefs[];
+  allTasks: ProjectTabTask[];
   /** Pre-populated milestone id when clicking "Add task" inside a milestone group (AC-DEL-011). */
   defaultMilestoneId?: string | null;
   /** #2807: pre-populated task group when clicking "Add task" inside a group section. */
@@ -174,7 +173,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
     (workOrderId && workOrdersStatus ? { value: workOrderId, label: tTasks(`proof.${unresolvedKey}`) } : null);
 
   // PGB-025: Track phase and parent changes as part of form dirty state
-  const initialTaskGroupId = task ? (task as TaskWithRefs & WithTaskGroup).task_group_id ?? null : defaultTaskGroupId;
+  const initialTaskGroupId = task ? task.task_group_id ?? null : defaultTaskGroupId;
   const [taskGroupId, setTaskGroupId] = useState<string | null>(initialTaskGroupId);
   const phaseDirty = milestoneId !== initialMilestoneId;
   const draftsDirty = countDrafts(drafts) > (startWithSubtask ? 1 : 0) || drafts.some((d) => d.name.trim());

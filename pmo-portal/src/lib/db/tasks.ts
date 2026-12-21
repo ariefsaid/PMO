@@ -22,7 +22,7 @@ export type ProjectTabTask = Omit<TaskRow, FullReadOnlyColumns> & {
   dependencies: { depends_on_id: string }[];
 };
 
-export type TaskWithRefs = ProjectTabTask & Partial<Pick<TaskRow, FullReadOnlyColumns>>;
+export type TaskWithRefs = ProjectTabTask & TaskRow;
 
 /** The fields a create form supplies. org_id is NEVER among them — RLS stamps it. */
 export interface TaskInput {

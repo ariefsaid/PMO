@@ -1,3 +1,4 @@
+import type { TaskRow, TaskWithRefs, ProjectTabTask } from './tasks';
 import { countedTasks } from '@/src/lib/tasks/taskTree';
 import { expect, expectTypeOf, it, vi } from 'vitest';
 const h = vi.hoisted(() => {
@@ -73,4 +74,9 @@ it('exposes only the selected task columns to project tab consumers', () => {
   type Missing = 'crew_tool_report_id' | 'section_id' | 'source_updated_at';
   expectTypeOf<Extract<keyof TabTask, Missing>>().toBeNever();
   expectTypeOf<TabTask['archived_at']>().toEqualTypeOf<string | null>();
+});
+
+it('keeps full task reads assignable to database rows and excludes tab results', () => {
+  expectTypeOf<TaskWithRefs>().toExtend<TaskRow>();
+  expectTypeOf<ProjectTabTask>().not.toExtend<TaskRow>();
 });

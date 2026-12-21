@@ -1,4 +1,4 @@
-import type { TaskWithRefs } from '@/src/lib/db/tasks';
+import type { ProjectTabTask } from '@/src/lib/db/tasks';
 
 /** The fields the counting rule reads. */
 export interface CountableTask {
@@ -31,7 +31,7 @@ export function countedTasks<T extends CountableTask>(tasks: readonly T[]): T[] 
 
 /** A node in the flattened render order: the task + its nesting depth (0 = top-level). */
 export interface TaskTreeNode {
-  task: TaskWithRefs;
+  task: ProjectTabTask;
   depth: number;
 }
 
@@ -48,15 +48,15 @@ export interface TaskTreeNode {
  * Order is stable: roots (top-level + orphans) keep their input order; children follow their
  * parent in input order. O(tasks) time.
  */
-export function buildTaskRenderOrder(tasks: TaskWithRefs[]): TaskTreeNode[] {
+export function buildTaskRenderOrder(tasks: ProjectTabTask[]): TaskTreeNode[] {
   if (tasks.length === 0) return [];
 
   // Index of which tasks are present in this slice (to detect orphans).
   const present = new Set(tasks.map((t) => t.id));
 
   // childrenByParent: parent_task_id → its direct children (input order preserved).
-  const childrenByParent = new Map<string, TaskWithRefs[]>();
-  const roots: TaskWithRefs[] = [];
+  const childrenByParent = new Map<string, ProjectTabTask[]>();
+  const roots: ProjectTabTask[] = [];
   for (const t of tasks) {
     const pid = t.parent_task_id;
     if (pid === null || !present.has(pid)) {
@@ -73,7 +73,7 @@ export function buildTaskRenderOrder(tasks: TaskWithRefs[]): TaskTreeNode[] {
 
   // DFS from each root. Cycle-safe via a visited set: the DB refuses cycles since 1970, but a loop
   // written before then must still never send this into an infinite loop.
-  const walk = (task: TaskWithRefs, depth: number, seen: Set<string>): void => {
+  const walk = (task: ProjectTabTask, depth: number, seen: Set<string>): void => {
     if (seen.has(task.id)) return; // defensive: cycle in the data
     seen.add(task.id);
     out.push({ task, depth });
@@ -93,8 +93,8 @@ export function buildTaskRenderOrder(tasks: TaskWithRefs[]): TaskTreeNode[] {
  *
  * Cycle-safe (visits each reachable id once). Returns the empty set for an unknown id or a leaf.
  */
-export function collectDescendants(taskId: string, tasks: TaskWithRefs[]): Set<string> {
-  const childrenByParent = new Map<string, TaskWithRefs[]>();
+export function collectDescendants(taskId: string, tasks: ProjectTabTask[]): Set<string> {
+  const childrenByParent = new Map<string, ProjectTabTask[]>();
   for (const t of tasks) {
     if (t.parent_task_id === null) continue;
     const arr = childrenByParent.get(t.parent_task_id);
@@ -166,7 +166,7 @@ export function buildRollups<T extends RollupInput>(tasks: readonly T[]): Map<st
   return out;
 }
 
-export function compareTaskUrgency(a: TaskWithRefs, b: TaskWithRefs): number {
+export function compareTaskUrgency(a: ProjectTabTask, b: ProjectTabTask): number {
   const aDone = a.status === 'Done';
   const bDone = b.status === 'Done';
   if (aDone !== bDone) return aDone ? 1 : -1;
@@ -177,7 +177,7 @@ export function compareTaskUrgency(a: TaskWithRefs, b: TaskWithRefs): number {
 }
 
 /** Urgency-ordered rows (done last, then by due date), hierarchy order as the tiebreak. */
-export function orderedTasks(tasks: TaskWithRefs[]): TaskWithRefs[] {
+export function orderedTasks(tasks: ProjectTabTask[]): ProjectTabTask[] {
   return buildTaskRenderOrder(tasks)
     .map((entry, index) => ({ task: entry.task, index }))
     .sort((a, b) => compareTaskUrgency(a.task, b.task) || a.index - b.index)
