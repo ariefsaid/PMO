@@ -37071,6 +37071,8 @@ export type Database = {
         Args: { p_date: string; p_label?: string }
         Returns: undefined
       }
+      non_working_date_remove_if_unchanged: { Args: { p_date: string; p_old_label: string; p_created_at: string }; Returns: undefined }
+      non_working_date_relabel: { Args: { p_date: string; p_old_label: string; p_created_at: string; p_label: string }; Returns: undefined }
       non_working_date_remove: { Args: { p_date: string }; Returns: undefined }
       normalize_procurement_import_refs: {
         Args: { p_refs: string[] }

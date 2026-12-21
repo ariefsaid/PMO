@@ -1,3 +1,4 @@
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,12 +11,13 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 const h = vi.hoisted(() => ({
   canManage: true,
   loaded: true,
+  failed: false,
   target: 75 as number | null,
   mutateAsync: vi.fn(),
 }));
 
 vi.mock('@/src/hooks/useAttendanceRate', () => ({
-  useAttendanceTarget: () => ({ data: h.target, isSuccess: h.loaded, isError: false, refetch: vi.fn() }),
+  useAttendanceTarget: () => ({ data: h.failed ? undefined : h.target, isSuccess: h.loaded && !h.failed, isError: h.failed, refetch: vi.fn() }),
   useSetAttendanceTarget: () => ({ mutateAsync: h.mutateAsync, isPending: false }),
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canManage }));
@@ -26,6 +28,7 @@ const renderPanel = () => render(<ToastProvider><OrgAttendanceTarget /></ToastPr
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.failed = false;
   h.canManage = true;
   h.loaded = true;
   h.target = 75;
@@ -125,5 +128,63 @@ describe('attendance target setting (#2706)', () => {
     h.canManage = false;
     renderPanel();
     expect(screen.queryByText('Attendance target')).toBeNull();
+  });
+});
+
+describe('shared attendance target drafts', () => {
+  const panel = () => <ToastProvider><SettingsSaveProvider><OrgAttendanceTarget /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>;
+
+  it('stages turning off, resets, and keeps the draft until a successful retry', async () => {
+    const user = userEvent.setup();
+    render(panel());
+    const field = screen.getByLabelText('Target rate (%)');
+    expect(screen.queryByRole('button', { name: 'Save target' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Turn off' }));
+    expect(field).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(field).toHaveValue('75');
+    await user.click(screen.getByRole('button', { name: 'Turn off' }));
+    await user.type(field, '{Enter}');
+    expect(h.mutateAsync).not.toHaveBeenCalled();
+    h.mutateAsync.mockRejectedValueOnce(new Error('Target write failed'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Target write failed')).toBeInTheDocument();
+    expect(field).toHaveValue('');
+    h.mutateAsync.mockImplementationOnce(async () => { h.target = null; });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.mutateAsync).toHaveBeenCalledTimes(2);
+    expect(h.mutateAsync).toHaveBeenLastCalledWith(null);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('keeps Turn off registered for reset during a failed refresh', async () => {
+    const user = userEvent.setup();
+    const view = render(panel());
+    await user.click(screen.getByRole('button', { name: 'Turn off' }));
+    h.failed = true;
+    view.rerender(panel());
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    h.failed = false;
+    view.rerender(panel());
+    expect(screen.getByLabelText('Target rate (%)')).toHaveValue('75');
+    expect(h.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('blocks invalid drafts and waits for the loaded target before saving', async () => {
+    const user = userEvent.setup();
+    h.loaded = false;
+    const view = render(panel());
+    const field = screen.getByLabelText('Target rate (%)');
+    await user.clear(field);
+    await user.type(field, '92,255');
+    expect(screen.getByText('Give the target at most two decimals.')).toBeVisible();
+    await user.keyboard('{Backspace}');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    h.loaded = true;
+    view.rerender(panel());
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.mutateAsync).toHaveBeenCalledWith(92.25);
   });
 });
