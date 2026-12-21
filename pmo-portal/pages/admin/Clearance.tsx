@@ -14,6 +14,7 @@ import {
 } from '@/src/hooks/useClearance';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { clearanceOverdueByPerson } from '@/src/lib/checklistDue';
+import { usePageSize } from '@/src/hooks/usePageSize';
 
 const ItemsSection: React.FC = () => {
   const { t } = useTranslation('administration');
@@ -59,9 +60,10 @@ const PeopleSection: React.FC = () => {
   const overdueByPerson = useMemo(() => clearanceOverdueByPerson(due.data ?? []), [due.data]);
   const failed = people.isError || summary.isError || due.isError;
   const total = people.data?.length ?? 0;
+  const [pageSize, setPageSize] = usePageSize(50);
   const requestedPage = Number(params.get('page'));
-  const page = Math.min(Math.max(1, Number.isInteger(requestedPage) ? requestedPage : 1), Math.max(1, Math.ceil(total / 50)));
-  const visiblePeople = (people.data ?? []).slice((page - 1) * 50, page * 50);
+  const page = Math.min(Math.max(1, Number.isInteger(requestedPage) ? requestedPage : 1), Math.max(1, Math.ceil(total / pageSize)));
+  const visiblePeople = (people.data ?? []).slice((page - 1) * pageSize, page * pageSize);
   const setPage = (nextPage: number) => {
     const next = new URLSearchParams(params);
     if (nextPage === 1) next.delete('page'); else next.set('page', String(nextPage));
@@ -97,7 +99,7 @@ const PeopleSection: React.FC = () => {
               );
             })}
           </ul>
-          <PaginationFooter pagination={{ page, pageSize: 50, onPageChange: setPage }} total={total} shown={visiblePeople.length} />
+          <PaginationFooter pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }} total={total} shown={visiblePeople.length} />
           </>
         )}
     </RecordSection>

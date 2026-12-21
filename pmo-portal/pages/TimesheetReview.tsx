@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
+import { usePageSize } from '@/src/hooks/usePageSize';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { Drawer } from '@/src/components/templates/Drawer';
@@ -60,6 +61,7 @@ const TimesheetReviewPage: React.FC = () => {
   const setSearch = (next: string) => setFilters({ q: next, page: '' });
   const hasActiveFilters = Boolean(from || to || projectId || personId || search.trim());
 
+  const [pageSize, setPageSize] = usePageSize(REVIEW_PAGE_SIZE);
   const page = parsePageParam(values.page);
   const setPage = useCallback(
     (next: number, options?: { replace?: boolean }) =>
@@ -109,12 +111,12 @@ const TimesheetReviewPage: React.FC = () => {
     });
   }, [allSheets, personId, from, to, projectId, search]);
 
-  useClampPage(page, filtered.length, REVIEW_PAGE_SIZE, setPage);
+  useClampPage(page, filtered.length, pageSize, setPage);
 
-  const startIndex = (page - 1) * REVIEW_PAGE_SIZE;
+  const startIndex = (page - 1) * pageSize;
   const pagedRows = useMemo(
-    () => filtered.slice(startIndex, startIndex + REVIEW_PAGE_SIZE),
-    [filtered, startIndex],
+    () => filtered.slice(startIndex, startIndex + pageSize),
+    [filtered, startIndex, pageSize],
   );
   const columns = useMemo(() => reviewColumns(t, projectId), [t, projectId]);
   const columnVisibility = useColumnVisibility(TIMESHEET_REVIEW_LIST_ID, columns);
@@ -215,7 +217,7 @@ const TimesheetReviewPage: React.FC = () => {
         <div className="space-y-3">
           <Card clip data-testid="timesheet-review-list">
             <ReviewTable rows={pagedRows} columns={columns} hiddenColumns={columnVisibility.hiddenColumns} groupBy={groupBy}
-              projectFilterId={projectId} total={filtered.length} pagination={{ page, pageSize: REVIEW_PAGE_SIZE, onPageChange: setPage }}
+              projectFilterId={projectId} total={filtered.length} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
               openSheet={openSheet} onOpen={setOpenId} />
           </Card>
         </div>
@@ -260,7 +262,7 @@ const ReviewTable: React.FC<{
   groupBy: 'none' | 'person' | 'project' | 'status';
   projectFilterId: string;
   total: number;
-  pagination: { page: number; pageSize: number; onPageChange: (page: number) => void };
+  pagination: { page: number; pageSize: number; onPageChange: (page: number) => void; onPageSizeChange?: (pageSize: number) => void };
   /** The week the address names, looked up across every sheet, so a filtered or paged-out row still opens. */
   openSheet: TimesheetForReview | null;
   onOpen: (id: string | null) => void;

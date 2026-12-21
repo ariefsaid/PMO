@@ -34,6 +34,7 @@ import {
   type RowMenuItem,
   type SortState,
 } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 const PAGE_SIZE = 50;
 
 /**
@@ -59,6 +60,7 @@ const PeoplePage: React.FC = () => {
   const groupMode: GroupMode = filters.group === 'staff' || filters.group === 'job' ? filters.group : 'none';
   const q = usePeople(staffView);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [sort, setSort] = useState<SortState | undefined>(undefined);
   const [editing, setEditing] = useState<PersonListRow | 'new' | null>(null);
   const [leaving, setLeaving] = useState<PersonListRow | null>(null);
@@ -135,8 +137,8 @@ const PeoplePage: React.FC = () => {
     return undefined;
   }, [groupMode, t]);
   const sorted = useMemo(() => (sort ? sortTableRows(filtered, columns, sort) : filtered), [filtered, columns, sort]);
-  const currentPage = Math.min(page, Math.max(1, Math.ceil(sorted.length / PAGE_SIZE)));
-  const pageRows = sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(sorted.length / pageSize)));
+  const pageRows = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const rowMenu = (p: PersonListRow): RowMenuItem[] => {
     if (p.archived_at) return [];
@@ -233,7 +235,7 @@ const PeoplePage: React.FC = () => {
             groupBy={groupByFn}
             rowMenu={canEdit || canLeave ? rowMenu : undefined}
             total={sorted.length}
-            pagination={{ page: currentPage, pageSize: PAGE_SIZE, onPageChange: setPage }}
+            pagination={{ page: currentPage, pageSize, onPageChange: setPage, onPageSizeChange: (size: number) => { setPageSize(size); setPage(1); } }}
             tableId="people-list"
             cardBelow={760}
           />)}
