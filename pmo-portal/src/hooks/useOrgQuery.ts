@@ -22,7 +22,7 @@ const LIVE_STALE_TIME = 60_000;
 
 export type OrgQueryStaleness = 'session' | 'live';
 
-export interface OrgQueryOptions<T = unknown, TData = T> {
+export interface OrgQueryOptions {
   /** The caller's own gate on top of the org gate; the read runs only when both hold. */
   enabled?: boolean;
   /** Named freshness window; omit for react-query's always-fresh default. */
@@ -32,22 +32,19 @@ export interface OrgQueryOptions<T = unknown, TData = T> {
    * screen commits. For a large screen's small independent reads, which otherwise wait for the whole tree to render.
    */
   startOnRender?: boolean;
-  /** Transform the cached read for this caller without changing the shared cache entry. */
-  select?: (data: T) => TData;
 }
 
-export function useOrgQuery<T, TData = T>(
+export function useOrgQuery<T>(
   key: readonly unknown[],
   queryFn: (context: { signal: AbortSignal }) => Promise<T>,
-  opts: OrgQueryOptions<T, TData> = {},
-): UseQueryResult<TData> {
+  opts: OrgQueryOptions = {},
+): UseQueryResult<T> {
   const orgId = useAuth().currentUser?.org_id;
   const qc = useQueryClient();
   const options = {
     queryKey: [key[0], orgId, ...key.slice(1)],
     queryFn,
     enabled: (opts.enabled ?? true) && Boolean(orgId),
-    ...(opts.select ? { select: opts.select } : {}),
     ...(opts.staleness === 'session' ? SESSION_QUERY_OPTIONS : opts.staleness === 'live' ? { staleTime: LIVE_STALE_TIME } : {}),
   };
   if (opts.startOnRender && options.enabled && !qc.getQueryState(options.queryKey)) void qc.prefetchQuery(options);

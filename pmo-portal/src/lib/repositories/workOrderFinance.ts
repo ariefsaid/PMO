@@ -29,7 +29,6 @@ export type { PlanChange };
 
 export interface ProjectPlanVsActual {
   workOrders: PvaWorkOrder[];
-  /** Every plan figure of the project. A whole-order `direct_budget` figure with a `categoryId` is a portion of the total (migration 3040). */
   plans: PlanLine[];
   split: SplitPercent[] | null;
   rollup: ProjectRollup;
@@ -148,11 +147,6 @@ export const workOrderFinanceRepository = {
   }),
   /** `readBilling` lets the caller supply the project's billing read (the page's cached one), so it is fetched once. */
   projectPlanVsActual: (projectId: string, readBilling?: () => Promise<WorkOrderBillingRow[]>, readCost?: () => Promise<CostAmountLine[]>): Promise<ProjectPlanVsActual> => wrap(() => load(projectId, readBilling, readCost)),
-  /**
-   * Saves one plan form in a single database transaction. A change with a `categoryId` addresses a portion of the
-   * whole-order direct budget; the database refuses a form whose portions would exceed the total (`23514`) and
-   * writes none of it.
-   */
   setPlan: (projectId: string, workOrderId: string, changes: readonly PlanChange[]): Promise<void> => wrap(() => setWorkOrderPlan(projectId, workOrderId, changes)),
   setSplit: (projectId: string, split: readonly SplitPercent[]): Promise<number> => wrap(() => setSharedSplit(projectId, split)),
   clearSplit: (projectId: string): Promise<number> => wrap(() => clearSharedSplit(projectId)),

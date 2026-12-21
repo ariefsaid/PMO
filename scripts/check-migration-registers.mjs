@@ -181,26 +181,18 @@ export function parseFunctions(sql) {
   return { definitions, skipped };
 }
 
-/** Canonical argument key shared by migration definitions and denominator entries. */
-export function canonicalSignatureArguments(args) {
-  return args
-    .toLowerCase()
-    .replace(/public\./g, '')
-    .replace(/\btimestamptz\b/g, 'timestamp with time zone')
-    .replace(/\s*\[\s*\]/g, '[]')
-    .replace(/\s+/g, '');
-}
-
 /** `name(uuid,text)` — the denominator's entry shape, schema-qualified types stripped. */
 export function signatureOf(fn) {
-  return `${fn.name}(${canonicalSignatureArguments(fn.args)})`;
+  const types = fn.args.split(',').map((t) => t.replace(/^public\./, '').trim()).filter(Boolean);
+  return `${fn.name}(${types.join(',')})`;
 }
 
 /** Same normalisation for a register entry (`public.foo( uuid, text )` → `foo(uuid,text)`), or null. */
 export function normaliseSignatureEntry(entry) {
   const m = entry.trim().match(/^"?(?:[a-z_][a-z0-9_]*\.)?([a-z_][a-z0-9_]*)\s*\((.*)\)$/i);
   if (!m) return null;
-  return `${m[1].toLowerCase()}(${canonicalSignatureArguments(m[2])})`;
+  const args = m[2].replace(/\s+/g, '').toLowerCase().replace(/public\./g, '');
+  return `${m[1].toLowerCase()}(${args})`;
 }
 
 /** grant/revoke of a named function: {action: 'grant'|'revoke', name, args|null, roles}. Body-blanked text. */
@@ -210,7 +202,7 @@ export function parseGrants(sql) {
   const re = /(grant|revoke)\s+(?:(?:all|execute)\s+)?on\s+function\s+(?:([a-z_][a-z0-9_]*)\.)?([a-z_][a-z0-9_]*)\s*(?:\(([^)]*)\))?\s+(?:to|from)\s+([^;]+)/gi;
   for (const m of text.matchAll(re)) {
     const roles = new Set(m[5].split(/[\s,]+/).filter(Boolean).map((r) => r.toLowerCase()));
-    out.push({ action: m[1].toLowerCase(), name: m[3].toLowerCase(), args: m[4] !== undefined ? canonicalSignatureArguments(m[4]) : null, roles });
+    out.push({ action: m[1].toLowerCase(), name: m[3].toLowerCase(), args: m[4] !== undefined ? normaliseArgs(m[4]) : null, roles });
   }
   return out;
 }
@@ -428,8 +420,7 @@ export function checkBranch({ headFiles, baseFiles, registers }) {
       }
 
       if (!isNew || !rpcSurface) continue;
-      const fnArgsKey = canonicalSignatureArguments(fn.args);
-      const grantsFor = grants.filter((g) => g.name === fn.name && (g.args === null || g.args === fnArgsKey));
+      const grantsFor = grants.filter((g) => g.name === fn.name && (g.args === null || g.args === fn.args));
       const revokedAuth = grantsFor.some((g) => g.action === 'revoke' && g.roles.has('authenticated'));
       const grantedAuth = grantsFor.some((g) => g.action === 'grant' && g.roles.has('authenticated'));
       const clientCallable = fn.definer && (grantedAuth || !revokedAuth);
@@ -474,7 +465,7 @@ export function checkBranch({ headFiles, baseFiles, registers }) {
       // (name-keyed) is covered by any same-name definition, the denominator (signature-keyed) by the
       // same-signature one. Only a drop nothing re-defines makes a register entry stale.
       const nameRedefined = definedNames.has(d.name);
-      const sig = d.args !== null ? signatureOf({ name: d.name, args: d.args }) : null;
+      const sig = d.args !== null ? `${d.name}(${d.args})` : null;
       const sigRedefined = sig !== null && definedSignatures.has(sig);
       const inInventory = registers.inventoryOwner.has(d.name) && !nameRedefined;
       const inDenominator = sig !== null

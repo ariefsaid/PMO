@@ -17,7 +17,6 @@ import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import {
   hoursVariance,
   planVariance,
-  wholeOrderPlanFigures,
   type CostAmountLine,
   type PvaWorkOrder,
   type WorkOrderFigures,
@@ -442,7 +441,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
         <WorkOrderPlanModal
           projectId={projectId}
           workOrder={planFor}
-          plans={wholeOrderPlanFigures(data.plans, planFor.id)}
+          plans={data.plans.filter((p) => p.workOrderId === planFor.id && p.disciplineId === null && (p.sectionId ?? null) === null)}
           onClose={() => setPlanFor(null)}
         />
       )}

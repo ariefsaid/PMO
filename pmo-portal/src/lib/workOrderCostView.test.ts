@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildCategoryItems, buildCostView, buildDailyCost, NO_DISCIPLINE } from './workOrderCostView';
 import type { WorkOrderCostLine, CostSource } from '@/src/lib/db/workOrderCosts';
-import { UNCLASSIFIED_CATEGORY_ID, type CostAmountLine } from './workOrderPlanVsActual';
+import type { CostAmountLine } from './workOrderPlanVsActual';
 
 const ln = (source: CostSource, id: string, disciplineId: string | null, q: number | null = null): WorkOrderCostLine => ({
   source, recordId: id, projectId: 'p', workOrderId: 'w', disciplineId, occurredOn: '2026-01-01', reference: id, quantity: q, quantityUnit: q == null ? null : 'h',
@@ -124,24 +124,5 @@ describe('#1126 buildDailyCost: one source, grouped by each record\'s own day', 
   });
   it('no counted cost lines at all: nothing to show', () => {
     expect(buildDailyCost([], 'IDR')).toEqual({ days: {}, undated: null });
-  });
-});
-
-describe('buildCategoryItems configured categories', () => {
-  const line = (recordId: string, extra: Partial<CostAmountLine> = {}): CostAmountLine => ({
-    source: 'vendor_bill', recordId, projectId: 'p', workOrderId: 'w', disciplineId: null, occurredOn: '2026-11-10',
-    reference: recordId, currency: 'IDR', amount: '10.00', reason: 'counted', quantity: null, quantityUnit: null, personId: null, ...extra,
-  });
-  it('drills into every source associated with the organisation category, not just one source group', () => {
-    const lines = [
-      line('vb-1', { categoryId: 'cat-site', reference: 'INV-1' }),
-      line('eq-1', { source: 'equipment_usage', categoryId: 'cat-site', reference: 'EQ-1', quantity: 2, quantityUnit: 'days' }),
-      line('cl-1', { source: 'expense_claim', reference: 'CL-1' }),
-      line('st-1', { source: 'stock_document', categoryId: 'cat-stock', reference: 'SD-1' }),
-    ];
-    const ids = buildCategoryItems({ id: 'cat-site', name: 'Site works', plan: '10.00', actual: '20.00', kind: 'category' }, lines, 'IDR');
-    expect(ids.flatMap((item) => item.lines.map((l) => l.recordId)).sort()).toEqual(['eq-1', 'vb-1']);
-    const unclassified = buildCategoryItems({ id: UNCLASSIFIED_CATEGORY_ID, name: null, plan: null, actual: '10.00', kind: 'unclassified' }, lines, 'IDR');
-    expect(unclassified.flatMap((item) => item.lines.map((l) => l.recordId))).toEqual(['cl-1']);
   });
 });

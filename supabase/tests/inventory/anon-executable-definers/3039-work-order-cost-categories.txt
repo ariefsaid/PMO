@@ -1,5 +1,0 @@
-# #3.12 org-scoped work-order cost category catalogue foundation (3039).
-# Admin-only writes; active non-light members read through the table's RLS policy.
-create_work_order_cost_category
-rename_work_order_cost_category_if_current
-set_work_order_cost_category_archived_if_current

@@ -39660,66 +39660,6 @@
     },
     {
       "schema": "public",
-      "name": "work_order_cost_categories",
-      "kind": "r",
-      "description": null,
-      "primaryKey": [
-        "id"
-      ],
-      "columns": [
-        {
-          "name": "id",
-          "udt_name": "uuid",
-          "ordinal": 1,
-          "description": null,
-          "select": true
-        },
-        {
-          "name": "org_id",
-          "udt_name": "uuid",
-          "ordinal": 2,
-          "description": null,
-          "select": true
-        },
-        {
-          "name": "code",
-          "udt_name": "text",
-          "ordinal": 3,
-          "description": null,
-          "select": true
-        },
-        {
-          "name": "name",
-          "udt_name": "text",
-          "ordinal": 4,
-          "description": null,
-          "select": true
-        },
-        {
-          "name": "archived_at",
-          "udt_name": "timestamptz",
-          "ordinal": 5,
-          "description": null,
-          "select": true
-        },
-        {
-          "name": "created_at",
-          "udt_name": "timestamptz",
-          "ordinal": 6,
-          "description": null,
-          "select": true
-        },
-        {
-          "name": "updated_at",
-          "udt_name": "timestamptz",
-          "ordinal": 7,
-          "description": null,
-          "select": true
-        }
-      ]
-    },
-    {
-      "schema": "public",
       "name": "work_order_cost_lines",
       "kind": "v",
       "description": null,
@@ -40236,13 +40176,6 @@
           "name": "section_id",
           "udt_name": "uuid",
           "ordinal": 13,
-          "description": null,
-          "select": true
-        },
-        {
-          "name": "category_id",
-          "udt_name": "uuid",
-          "ordinal": 14,
           "description": null,
           "select": true
         }
@@ -45666,16 +45599,6 @@
         "p_actor_id"
       ],
       "execute": false
-    },
-    {
-      "schema": "public",
-      "name": "create_work_order_cost_category",
-      "arguments": "p_code text, p_name text",
-      "argumentNames": [
-        "p_code",
-        "p_name"
-      ],
-      "execute": true
     },
     {
       "schema": "public",
@@ -57386,17 +57309,6 @@
     },
     {
       "schema": "public",
-      "name": "rename_work_order_cost_category_if_current",
-      "arguments": "p_id uuid, p_expected_updated_at timestamp with time zone, p_name text",
-      "argumentNames": [
-        "p_id",
-        "p_expected_updated_at",
-        "p_name"
-      ],
-      "execute": true
-    },
-    {
-      "schema": "public",
       "name": "renumber_claim_steps",
       "arguments": "p_claim uuid, p_open_ids uuid[], p_start date",
       "argumentNames": [
@@ -59804,17 +59716,6 @@
         "p_lat",
         "p_lng",
         "p_radius_m"
-      ],
-      "execute": true
-    },
-    {
-      "schema": "public",
-      "name": "set_work_order_cost_category_archived_if_current",
-      "arguments": "p_id uuid, p_expected_updated_at timestamp with time zone, p_archived boolean",
-      "argumentNames": [
-        "p_id",
-        "p_expected_updated_at",
-        "p_archived"
       ],
       "execute": true
     },
