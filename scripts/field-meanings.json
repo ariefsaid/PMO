@@ -634,7 +634,11 @@
         "filter": "useMemo(() => allOptions.filter((o) => !current.includes(o.value)), [allOptions, current])",
         "flow": [
           "setKeys([...current, pick])",
-          "save.mutateAsync(current)"
+          "remoteDraft.setDraft(JSON.stringify([...value].sort()))",
+          "JSON.parse(remoteDraft.draft)",
+          "write(current, false)",
+          "write(keys, true)",
+          "save.mutateAsync(value)"
         ]
       }
     },

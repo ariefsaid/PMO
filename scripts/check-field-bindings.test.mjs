@@ -311,6 +311,13 @@ test('job role fields reject free text, transformed writes, and an alternative o
   }
 });
 
+test('order role keys reach both the standalone and the section save', () => {
+  for (const call of ['write(current, false)', 'write(keys, true)', 'save.mutateAsync(value)']) {
+    const result = scanJobs({ [JOB_ORDER]: (source) => replaceSource(source, call, call.replace(/current|keys|value/, '[]')) });
+    assert.equal(result.records.find((r) => r.file === JOB_ORDER && r.boundedChoice)?.rule, 'wrong-bounded-choice-value');
+  }
+});
+
 test('job role tiers, disabled headings, and exclusion filters are part of the field contract', () => {
   for (const [file, search, replacement, rule] of [
     [JOB_ORDER, "['manager', 'officer']", "['manager', 'officer', 'field']", 'wrong-bounded-choice-scope'],
