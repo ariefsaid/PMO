@@ -485,7 +485,8 @@ describe('site report record', () => {
 
   it('names a project that is not Ongoing as the prerequisite to fix before validation', () => {
     h.stockOn = true;
-    h.userId = 'fin'; h.realRole = 'Finance';
+    h.userId = 'sup'; h.builtInRoleKey = 'site_supervisor';
+    h.supervisedWos = ['w1'];
     h.detail = {
       ...make('submitted'),
       progress: [{ id: 'pl1', position: 1, work_order_line_id: 'l1', sub_stage: null, quantity: 10, unit: 'm' }],
@@ -498,9 +499,15 @@ describe('site report record', () => {
       items: [{ id: 'si1', code: 'ROD', name: 'Welding rod', consumable: true }],
       onHand: [{ itemId: 'si1', qtyOnHand: '10' }],
     };
-    renderPage();
+    const { unmount } = renderPage();
     expect(screen.getByTestId('dsr-stock').textContent).toContain('the project is not Ongoing or is archived');
     expect(screen.getByTestId('dsr-stock').textContent).toContain('Set the project to Ongoing');
+    expect(screen.getByRole('button', { name: 'Validate' })).toBeEnabled();
+    unmount();
+    h.supervisedWos = ['w2'];
+    renderPage();
+    expect(screen.queryByTestId('dsr-stock-preview-note')).toBeNull();
+    expect(screen.queryByTestId('dsr-stock')).toBeNull();
   });
 
   it('does not show the pre-validation stock preview on a draft', () => {
