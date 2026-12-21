@@ -57390,6 +57390,20 @@
     },
     {
       "schema": "public",
+      "name": "resolve_expense_account_map_operation",
+      "arguments": "p_org_id uuid, p_actor_id uuid, p_operation_id uuid, p_account_key text, p_expected_account text, p_new_account text",
+      "argumentNames": [
+        "p_org_id",
+        "p_actor_id",
+        "p_operation_id",
+        "p_account_key",
+        "p_expected_account",
+        "p_new_account"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "resolve_feature_internal",
       "arguments": "p_org_id uuid, p_key text",
       "argumentNames": [
@@ -62644,12 +62658,40 @@
     },
     {
       "schema": "public",
+      "name": "write_budget_account_map_if_unchanged",
+      "arguments": "p_category budget_category, p_expected jsonb, p_action text, p_id uuid, p_account text, p_push boolean",
+      "argumentNames": [
+        "p_category",
+        "p_expected",
+        "p_action",
+        "p_id",
+        "p_account",
+        "p_push"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "write_connect_census",
       "arguments": "p_org_id uuid, p_tier text, p_rows jsonb",
       "argumentNames": [
         "p_org_id",
         "p_tier",
         "p_rows"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "write_expense_account_map",
+      "arguments": "p_org_id uuid, p_actor_id uuid, p_operation_id uuid, p_account_key text, p_expected_account text, p_new_account text",
+      "argumentNames": [
+        "p_org_id",
+        "p_actor_id",
+        "p_operation_id",
+        "p_account_key",
+        "p_expected_account",
+        "p_new_account"
       ],
       "execute": false
     },

@@ -6,7 +6,7 @@ create unique index audit_expense_map_operation_3035_idx
 create function public.resolve_expense_account_map_operation(
   p_org_id uuid, p_actor_id uuid, p_operation_id uuid, p_account_key text,
   p_expected_account text, p_new_account text
-) returns text language plpgsql security definer set search_path = pg_catalog, public as $$
+) returns text language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_event public.audit_events%rowtype;
   v_detail jsonb;
@@ -40,7 +40,7 @@ end $$;
 create function public.write_expense_account_map(
   p_org_id uuid, p_actor_id uuid, p_operation_id uuid, p_account_key text,
   p_expected_account text, p_new_account text
-) returns text language plpgsql security definer set search_path = pg_catalog, public as $$
+) returns text language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_rows integer;
 begin
