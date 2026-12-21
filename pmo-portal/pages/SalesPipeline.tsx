@@ -103,8 +103,12 @@ const SalesPipeline: React.FC = () => {
       title={t('shell.nav.sales', 'Sales Pipeline')}
       // Reserve the translated count width so Options does not wrap when Won and Lost arrive.
       toolbarCount={ready ? (
-        <span className="inline-block min-w-[15ch]">
-          {m.resultsComplete ? t('sales:results.many', { count: m.filtered.length, defaultValue: '{{count}} projects' }) : '\u00A0'}
+        <span aria-live="polite" aria-busy={m.resultsPending} className="inline-block min-w-[15ch] text-end">
+          {m.resultsComplete ? (
+            m.filtered.length === 1
+              ? t('sales:results.one', { count: 1, defaultValue: '{{count}} project' })
+              : t('sales:results.many', { count: m.filtered.length, defaultValue: '{{count}} projects' })
+          ) : '\u00A0'}
         </span>
       ) : undefined}
       help={t('sales:options.weightedNote', 'Value × chance of winning')}
