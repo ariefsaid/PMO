@@ -76,7 +76,16 @@ describe('useTasks', () => {
     const { result } = renderHook(() => useTasks('p1'), { wrapper: wrap(freshClient()) });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.[0].name).toBe('Survey site');
-    expect(task.list).toHaveBeenCalledWith('p1');
+    expect(task.list).toHaveBeenCalledWith('p1', { signal: expect.any(AbortSignal) });
+  });
+
+  it('E01-REQ-09: leaving cancels the unfinished project task read', () => {
+    task.list.mockClear().mockReturnValueOnce(new Promise(() => {}));
+    const { unmount } = renderHook(() => useTasks('p1'), { wrapper: wrap(freshClient()) });
+    const signal = task.list.mock.calls[0][1]?.signal;
+    expect(signal?.aborted).toBe(false);
+    unmount();
+    expect(signal.aborted).toBe(true);
   });
 
   it('AC-TASK-001: is disabled (no fetch) without a projectId', async () => {

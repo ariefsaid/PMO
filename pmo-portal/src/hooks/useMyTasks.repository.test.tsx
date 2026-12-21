@@ -12,7 +12,7 @@ describe('My Tasks repository', () => {
     task.listByAssignee.mockResolvedValue([{ id: 't1', project_name: 'Project' }]);
     const { result } = renderHook(() => useMyTasks(), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(task.listByAssignee).toHaveBeenCalledWith('u1');
+    expect(task.listByAssignee).toHaveBeenCalledWith('u1', expect.any(AbortSignal));
     expect(result.current.data?.[0].project_name).toBe('Project');
   });
   it('surfaces an assignee read error', async () => {

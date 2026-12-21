@@ -88,7 +88,7 @@ export function useMeetingActionItems(meetingId: string | undefined, enabled = t
   const orgId = currentUser?.org_id;
   return useQuery<TaskWithRefs[]>({
     queryKey: ['meeting-action-items', orgId, meetingId],
-    queryFn: () => repositories.task.listByMeeting(meetingId!),
+    queryFn: ({ signal }: { signal: AbortSignal }) => repositories.task.listByMeeting(meetingId!, signal),
     enabled: enabled && Boolean(orgId && meetingId),
   });
 }
