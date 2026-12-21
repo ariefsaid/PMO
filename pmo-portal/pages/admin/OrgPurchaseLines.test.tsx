@@ -139,3 +139,22 @@ it('waits for category invalidation before completing a shared save', async () =
   finish();
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Saving…' })).not.toBeInTheDocument());
 });
+
+it('holds a rename when the preceding add refreshes a changed category', async () => {
+  vi.clearAllMocks(); h.canManage = true; h.get.mockResolvedValue(true);
+  h.list.mockResolvedValueOnce([cat('c1', 'Alpha')]).mockResolvedValue([cat('c1', 'Remote name')]);
+  h.save.mockResolvedValue('c2');
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SettingsSaveProvider administration>
+    <OrgPurchaseLines /><SettingsSaveAction />
+  </SettingsSaveProvider></QueryClientProvider></MemoryRouter>);
+  await userEvent.type(await screen.findByLabelText('Category name'), 'Beta{Enter}');
+  await userEvent.click(screen.getByRole('button', { name: 'Rename' }));
+  await userEvent.type(screen.getAllByLabelText('Category name')[0], ' revised');
+  await userEvent.click(screen.getByRole('button', { name: 'Apply name' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText(/This row changed/)).toBeVisible();
+  expect(h.save).toHaveBeenCalledTimes(1);
+  expect(h.save).toHaveBeenCalledWith(null, 'Beta');
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+});

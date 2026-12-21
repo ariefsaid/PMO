@@ -49,6 +49,16 @@ export default function OrgPurchaseLines() {
     rows: (categories.data ?? []).map(row => ({ ...row, archived: Boolean(row.archived_at) })),
     ready: canManage && planning.data === true && !planning.isError && !categories.isPending && !categories.isError,
     editing: Boolean(newName || renaming || retiring),
+    latest: () => {
+      const state = qc.getQueryState<PurchaseLineCategory[]>(categoriesKey);
+      const currentPlanning = qc.getQueryState<boolean>(planningKey);
+      return {
+        ready: state?.status === 'success' && state.fetchStatus === 'idle' && !state.isInvalidated
+          && currentPlanning?.status === 'success' && currentPlanning.fetchStatus === 'idle'
+          && !currentPlanning.isInvalidated && currentPlanning.data === true,
+        rows: (state?.data ?? []).map(row => ({ ...row, archived: Boolean(row.archived_at) })),
+      };
+    },
     reset: () => { setNewName(''); setRenaming(null); setRetiring(null); save.reset(); retire.reset(); },
     write: save.mutateAsync,
     archive: id => retire.mutateAsync(id),

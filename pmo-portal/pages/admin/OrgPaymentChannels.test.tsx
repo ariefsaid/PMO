@@ -162,3 +162,22 @@ it('stops remaining writes when permission is lost during a save', async () => {
   expect(h.save).toHaveBeenCalledTimes(1);
   expect(screen.getByText(/unsaved changes are held/i)).toBeVisible();
 });
+
+it('holds a rename when the preceding add refreshes a changed channel', async () => {
+  vi.clearAllMocks(); h.canManage = true; h.enabled.mockResolvedValue(true);
+  h.list.mockResolvedValueOnce(CHANNELS).mockResolvedValue([{ ...CHANNELS[0], name: 'Remote name' }, CHANNELS[1]]);
+  h.save.mockResolvedValue(undefined);
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SettingsSaveProvider administration>
+    <OrgPaymentChannels /><SettingsSaveAction />
+  </SettingsSaveProvider></QueryClientProvider></MemoryRouter>);
+  await userEvent.type(await screen.findByLabelText('Channel name'), 'Wire{Enter}');
+  await userEvent.click(screen.getByRole('button', { name: 'Rename Bank transfer' }));
+  await userEvent.type(screen.getAllByLabelText('Channel name')[0], ' account');
+  await userEvent.click(screen.getByRole('button', { name: 'Apply name' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText(/This row changed/)).toBeVisible();
+  expect(h.save).toHaveBeenCalledTimes(1);
+  expect(h.save).toHaveBeenCalledWith(null, 'Wire');
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+});

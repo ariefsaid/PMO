@@ -12,6 +12,7 @@ export function useNamedListDrafts(options: {
   rows: Row[];
   ready: boolean;
   editing: boolean;
+  latest: () => { ready: boolean; rows: Row[] };
   reset: () => void;
   write: (input: { id: string | null; name: string }) => Promise<unknown>;
   archive: (id: string, archived: boolean) => Promise<unknown>;
@@ -35,7 +36,12 @@ export function useNamedListDrafts(options: {
       if (invalid) return;
       let failed = false;
       for (const item of pending) {
-        if (!ready.current) throw new Error('List update interrupted');
+        const latest = options.latest();
+        if (!ready.current || !latest.ready) throw new Error('List update interrupted');
+        if (item.original && !latest.rows.some(row => row.id === item.original?.id
+          && row.name === item.original.name && row.archived === item.original.archived)) {
+          throw new Error('List update conflict');
+        }
         try {
           if (item.original && item.archived !== undefined) await options.archive(item.original.id, item.archived);
           else await options.write({ id: item.original?.id ?? null, name: item.name });

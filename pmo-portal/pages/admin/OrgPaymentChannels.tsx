@@ -1,5 +1,7 @@
 import { useNamedListDrafts } from './useNamedListDrafts';
 import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/src/auth/useAuth';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
@@ -19,6 +21,8 @@ import type { PaymentChannel } from '@/src/lib/repositories/paymentChannels';
  */
 export default function OrgPaymentChannels() {
   const { t } = useTranslation();
+  const qc = useQueryClient();
+  const orgId = useAuth().currentUser?.org_id;
   const canManage = usePermission()('manage', 'orgAccounting');
   const { on, query: onQuery } = usePaymentChannelsOn();
   // Read beside the on/off read, not after it: a cold open pays one round trip, not two (#3243). Shown only while on.
@@ -31,6 +35,12 @@ export default function OrgPaymentChannels() {
     rows: list.data ?? [],
     ready: canManage && on && !list.isPending && !list.isError && !onQuery.isError,
     editing: Boolean(newName || editing || archiving),
+    latest: () => {
+      const state = qc.getQueryState<PaymentChannel[]>(['payment-channels', 'list', orgId]);
+      const enabled = qc.getQueryState<boolean>(['payment-channels', 'enabled', orgId]);
+      return { ready: state?.status === 'success' && state.fetchStatus === 'idle' && !state.isInvalidated
+        && enabled?.status === 'success' && enabled.fetchStatus === 'idle' && !enabled.isInvalidated && enabled.data === true, rows: state?.data ?? [] };
+    },
     reset: () => { setNewName(''); setEditing(null); setArchiving(null); m.save.reset(); m.archive.reset(); },
     write: m.save.mutateAsync,
     archive: (id, archived) => m.archive.mutateAsync({ id, archived }),
