@@ -362,6 +362,7 @@ declare
   v_detail text;
   v_hint text;
 begin
+  perform public.assert_not_light();
   begin
     select coalesce(jsonb_agg(to_jsonb(c) order by c.record_id, c.source), '[]'::jsonb)
       into v_cost from public.work_order_cost_amounts(p_project_id) c;

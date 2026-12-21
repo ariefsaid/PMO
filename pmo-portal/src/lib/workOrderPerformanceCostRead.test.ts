@@ -35,6 +35,17 @@ it('bundles the gated project costs once for both private server consumers', () 
   expect(sql).toMatch(/revoke\s+all\s+on\s+function\s+public\.work_order_performance_from_input/i);
 });
 
+it('refuses a field account before the bundle enters section result handling', () => {
+  const sql = readFileSync(join(process.cwd(), '../supabase/migrations/3021_performance_cost_single_read.sql'), 'utf8');
+  const bundle = sql.match(/create function public\.work_order_cost_tab_bundle\([^]*?end \$\$;/i)?.[0];
+  expect(bundle).toBeDefined();
+  const guard = bundle!.indexOf('perform public.assert_not_light();');
+  const handling = bundle!.indexOf('begin\n    select coalesce(jsonb_agg(to_jsonb(c)');
+  expect(guard).toBeGreaterThan(-1);
+  expect(handling).toBeGreaterThan(-1);
+  expect(guard).toBeLessThan(handling);
+});
+
 it('retains the original idle and performance gates and calculations inside the private helpers', () => {
   const dir = join(process.cwd(), '../supabase/migrations');
   const original = readFileSync(join(dir, '2768_pm_reads_own_project_money.sql'), 'utf8');
