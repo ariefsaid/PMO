@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { sumDecimal } from '@/src/lib/exactDecimal';
+import { breakdownTotals } from '@/src/lib/breakdownTotals';
 import { formatQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { DataTable, type Column } from '@/src/components/templates/table';
@@ -13,18 +13,6 @@ export interface BreakdownItem {
   actual?: React.ReactNode;
   lines?: ReadonlyArray<{ key: string; content: React.ReactNode }>;
   detail?: React.ReactNode;
-}
-
-/** Totals use only complete authoritative rows and never combine unlike units. */
-export function breakdownTotals(rows: ReadonlyArray<{ unit: string; value: string | number | null | undefined }>, complete = true): Array<{ unit: string; value: string }> | null {
-  if (!complete || rows.some((row) => !row.unit || row.value == null || !/^-?\d+(?:\.\d+)?$/.test(String(row.value)))) return null;
-  const grouped = new Map<string, string[]>();
-  for (const row of rows) {
-    const values = grouped.get(row.unit) ?? [];
-    values.push(String(row.value));
-    grouped.set(row.unit, values);
-  }
-  return [...grouped].map(([unit, values]) => ({ unit, value: sumDecimal(values, values.reduce((scale, v) => Math.max(scale, (v.split('.')[1] ?? '').length), 0)) }));
 }
 
 export function BreakdownQuantity({ rows, complete = true }: { rows: ReadonlyArray<{ unit: string; value: string | number | null | undefined }>; complete?: boolean }) {
