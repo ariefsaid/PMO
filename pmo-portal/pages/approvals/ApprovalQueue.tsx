@@ -56,7 +56,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
       data-queue-kind={item.kind}
     >
       <div data-testid="queue-row-head" className="flex min-w-0 items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate text-sm font-medium text-foreground" title={item.title}>{item.title}</span>
+        <span className="line-clamp-2 min-w-0 break-words text-sm font-medium text-foreground" title={item.title}>{item.title}</span>
         <span data-testid="queue-row-amount" className="shrink-0 text-right text-sm tabular-nums text-foreground">
           {item.amountLabel ?? '—'}
         </span>

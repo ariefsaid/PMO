@@ -28,10 +28,12 @@ export const DecisionQueueHeader: React.FC<{
         <span data-testid="approvals-waiting-count" className="tabular-nums">{count === undefined ? '—' : formatNumberWhole(count)}</span>{' '}
         <span>{t('queue.waitingOnYou', 'waiting on your decision')}</span>
       </h2>
-      {selected > 0 && (
+      {selected > 0 ? (
         <span className="text-control text-muted-foreground">
           {t('bulk.selectedOf', '{{selected}} of {{eligible}} selected', { selected: formatNumberWhole(selected), eligible: formatNumberWhole(eligible) })}
         </span>
+      ) : eligible > 0 && (
+        <span className="text-control text-muted-foreground">{t('bulk.eligible', '{{count}} eligible', { count: eligible })}</span>
       )}
       {showSort && (
         <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground">

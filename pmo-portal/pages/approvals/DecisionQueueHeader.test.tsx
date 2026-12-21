@@ -12,6 +12,7 @@ it('puts the waiting count, select all and the sort order in one queue header li
   expect(within(header).getByRole('heading', { name: /37 waiting on your decision/i })).toBeInTheDocument();
   expect(within(header).getByTestId('approvals-waiting-count')).toHaveTextContent('37');
   expect(header).toHaveTextContent('Oldest waiting first, then largest');
+  expect(within(header).getByText('5 eligible')).toBeInTheDocument();
   fireEvent.click(within(header).getByRole('checkbox', { name: 'Select all eligible items' }));
   expect(selectAll).toHaveBeenCalledOnce();
 });
@@ -21,6 +22,7 @@ it('shows the mixed box and how many of the eligible items are ticked', () => {
   const header = screen.getByTestId('approvals-waiting-summary');
   expect(within(header).getByRole('checkbox')).toHaveAttribute('aria-checked', 'mixed');
   expect(header).toHaveTextContent('2 of 5 selected');
+  expect(header).not.toHaveTextContent('5 eligible');
 });
 
 it('omits select all when no row can be decided in bulk and shows a dash while the count loads', () => {

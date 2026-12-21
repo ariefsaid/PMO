@@ -738,7 +738,8 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     // Leave isolation
     const v2 = renderApprovals('/approvals?scope=leave', 1440);
     await userEvent.click(screen.getByRole('button', { name: /Rudi Two/ }));
-    expect(within(screen.getByTestId('approvals-preview-region')).getByText(/Rudi Two/)).toBeInTheDocument();
+    // The facts line and the leave preview both name the requester.
+    expect(within(screen.getByTestId('approvals-preview-region')).getAllByText(/Rudi Two/).length).toBeGreaterThan(0);
     expect(within(screen.getByTestId('approvals-preview-region')).queryByText(/Dewi One/)).toBeNull();
     v2.unmount();
 
