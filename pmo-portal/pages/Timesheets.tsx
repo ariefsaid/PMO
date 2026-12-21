@@ -44,6 +44,7 @@ import { TimesheetWeekActions } from './timesheets/TimesheetWeekActions';
 import { TimesheetRowIdentity } from './timesheets/TimesheetRowIdentity';
 import { TimesheetAttributionSummary, TimesheetDisciplineLabel } from './timesheets/TimesheetAttributionSummary';
 import { useTimesheetSpkRequirements } from './timesheets/useTimesheetSpkRequirements';
+import { spkBarMessage } from './timesheets/timesheetSpkRequirement';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { orgDayDate } from '@/src/hooks/useOrgToday';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
@@ -164,9 +165,8 @@ const TimesheetsPage: React.FC = () => {
     if (pendingPrefill && prefillOrders) editor.actions.resolvePrefillDefault(pendingPrefill.projectId, prefillOrders);
   }, [pendingPrefill, prefillOrders, editor.actions]);
   const spkReady = !spk.unavailable && spk.missing.length === 0;
-  const spkMessage = spk.missing.length
-    ? t('timesheets:spkRequired', 'Choose a work order. This project uses work orders.')
-    : spk.unavailable ? t('timesheets:spkUnavailable', 'Load work orders before saving this week.') : undefined;
+  // The row says why ("Pilih SPK. Proyek ini memakai SPK."); the bar names the next step and how many rows it covers.
+  const spkMessage = spkBarMessage(spk, t);
   const [addOpen, setAddOpen] = useState(false);
   const [chosenProject, setChosenProject] = useState<string | null>(null);
   const [chosenAttribution, setChosenAttribution] = useState<CostAttribution>({ workOrderId: null, disciplineId: null });
