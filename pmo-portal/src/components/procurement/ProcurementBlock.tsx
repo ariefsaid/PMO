@@ -89,6 +89,11 @@ import {
  */
 export interface ProcurementBlockProps {
   projectId?: string;
+  /** A host that already owns the scoped list can share its rows and ordering right. */
+  providedRows?: ProcurementWithRefs[];
+  providedMayOrder?: boolean;
+  /** The first page can render while whole-set summaries and paging are still loading. */
+  partialTotal?: number;
   /** Narrows the rows after the role scope (the route's "Needs you" tab). */
   rowFilter?: (row: ProcurementWithRefs) => boolean;
   /** Overrides the default newest-created order for route-owned work queues. */
@@ -306,14 +311,15 @@ const purchaseSubtitle = (row: ProcurementWithRefs, projectShown: boolean): Reac
   return parts.length ? <>{parts.map((part, index) => <React.Fragment key={part.text}>{index > 0 && ' · '}<span className={part.number ? 'record-id' : undefined}>{part.text}</span></React.Fragment>)}</> : undefined;
 };
 
-export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra }) {
+export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, providedRows, providedMayOrder, partialTotal, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra }) {
   const summaryTarget = React.useContext(ListSummaryTargetContext);
   const { t } = useTranslation('procurement');
   // The state main action reuses the record page's labels, which live in the common catalogue.
   const { t: tCommon } = useTranslation();
   const { currentUser, role } = useAuth();
   // roles-that-decide FR-RTD-009: the database gate says whether this person orders by built-in role.
-  const mayOrderByRole = useMayOrderPurchases();
+  const legacyMayOrder = useMayOrderPurchases(providedRows === undefined);
+  const mayOrderByRole = providedRows === undefined ? legacyMayOrder : providedMayOrder === true;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { openRecord } = useListReturn({ list: 'procurement' });
@@ -324,11 +330,11 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const { exportXlsx, busy: exportBusy } = useExport();
   // A project's own list is not narrowed by the Project Manager scope, so its two reads are not made there.
   const builtInRoleKey = useBuiltInRoleKey();
-  const listScope = useProcurementListScope(!projectId && listsOwnProjectsOnly(realRole, builtInRoleKey));
-  const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !projectId && listScope.ready });
+  const listScope = useProcurementListScope(providedRows === undefined && !projectId && listsOwnProjectsOnly(realRole, builtInRoleKey));
+  const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: providedRows === undefined && !projectId && listScope.ready });
   const projectQuery = useProjectProcurements(projectId);
   const procurementQuery = projectId ? projectQuery : companyQuery;
-  const { data, isPending, isError, refetch } = procurementQuery;
+  const { data, isPending, isError, refetch } = providedRows === undefined ? procurementQuery : { data: providedRows, isPending: false, isError: false, refetch: procurementQuery.refetch };
   React.useEffect(() => {
     onCountChange?.(isPending || isError || data == null ? null : data.length);
   }, [data, isError, isPending, onCountChange]);
@@ -347,10 +353,12 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const canDecideRow = useCallback((row: ProcurementWithRefs) => canApprove &&
     pendingProcurementApprovals([row], currentUser?.id, role === 'Admin').length > 0,
   [canApprove, currentUser?.id, role]);
-  const erp = useErpPurchases(projectId, { enabled: canSeeMoney });
+  const embeddedDocuments = useMemo(() => providedRows?.every(row => Array.isArray(row.linkedPurchaseDocuments))
+    ? providedRows.flatMap(row => row.linkedPurchaseDocuments ?? []) : undefined, [providedRows]);
+  const erp = useErpPurchases(projectId, { enabled: canSeeMoney && embeddedDocuments === undefined });
   // #2101: one grouping pass per ERP data change, then one derivation per row — read by cells,
   // export accessors, the value/age comparators and the stage totals instead of 17 rescans.
-  const erpDocuments = erp.data;
+  const erpDocuments = embeddedDocuments ?? erp.data;
   const erpByProcurement = useMemo(() => groupErpDocumentsByProcurement(erpDocuments), [erpDocuments]);
   const derivations = useMemo(() => {
     const byId = new Map<string, ProcurementRowDerivation>();
@@ -479,7 +487,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   // The company list is numbered pages of 50 over the whole set (screen rule 11): the page lives in the address
   // (`?page=`, replaced like `stage` and `open`, absent on page 1). Search, sort, select-all and the stage band
   // still read the whole set. Any other filter or sort change starts again at page 1.
-  const pageCount = Math.max(1, Math.ceil(filteredRows.length / COMPANY_LIST_PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil((partialTotal ?? filteredRows.length) / COMPANY_LIST_PAGE_SIZE));
   const requestedPage = Math.floor(Number(searchParams.get('page'))) || 1;
   const page = Math.min(Math.max(1, requestedPage), pageCount);
   const setPage = useCallback((next: number) => {
@@ -497,7 +505,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     lastViewKey.current = viewKey;
     if (searchParams.has('page')) setPage(1);
   }, [viewKey, searchParams, setPage]);
-  const paged = filteredRows.length > COMPANY_LIST_PAGE_SIZE;
+  const paged = (partialTotal ?? filteredRows.length) > COMPANY_LIST_PAGE_SIZE;
   const pageRows = useMemo(() => filteredRows.slice((page - 1) * COMPANY_LIST_PAGE_SIZE, page * COMPANY_LIST_PAGE_SIZE), [filteredRows, page]);
 
   const selectedRows = rows.filter((row) => selectedIds.has(row.id));
@@ -992,12 +1000,12 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   return (
     <div className="space-y-4">
       {!maySeePrices && data && <WithheldPrice />}
-      {summaryTarget ? createPortal(stageBand, summaryTarget) : stageBand}
+      {partialTotal === undefined && (summaryTarget ? createPortal(stageBand, summaryTarget) : stageBand)}
       <div ref={listRef} className="min-w-0">
       <ProcurementList
         label={heading}
         rows={pageRows}
-        total={filteredRows.length}
+        total={partialTotal ?? filteredRows.length}
         pagination={{ page, pageSize: COMPANY_LIST_PAGE_SIZE, onPageChange: setPage }}
         columns={columns}
         embedded={false}
@@ -1044,7 +1052,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         selectedKey={selected?.id}
         selection={{ selectedIds, onChange: onSelectionChange, rowLabel: (row) => t('projectDetail.procurement.selection.selectRow', 'Select {{name}}', { name: row.title }) }}
         sort={sort}
-        onSort={onSort}
+        onSort={partialTotal === undefined ? onSort : undefined}
         tableId={projectId ? 'project-procurement' : 'company-procurement'}
         state={isPending ? 'loading' : isError ? 'error' : filteredRows.length === 0 ? 'empty' : undefined}
         emptyTitle={hasUnfilteredRows

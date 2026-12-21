@@ -23,6 +23,7 @@ import type {
   DocumentTarget,
 } from '@/src/lib/db/procurementCrud';
 import type { Tables } from '@/src/lib/supabase/database.types';
+import type { PurchasePageCursor, PurchasePageFilters, PurchaseScopedPage } from '@/src/lib/db/purchaseScopedPage';
 
 /** #1505 P8: one goods-receipt line the user entered: the order line's name and the quantity received. */
 export interface ReceiptLineInput { itemRef: string; quantity: number }
@@ -55,6 +56,8 @@ export interface ProcurementListOptions {
 }
 
 export interface ProcurementRepository {
+  scopedPage(input?: { cursor?: PurchasePageCursor; filters?: PurchasePageFilters; remainder?: boolean }, signal?: AbortSignal): Promise<PurchaseScopedPage>;
+  scopedRemainder(first: PurchaseScopedPage, filters: PurchasePageFilters, signal?: AbortSignal): Promise<ProcurementWithRefs[]>;
   itemValuesEditable(id: string): Promise<boolean>;
   list(): Promise<ProcurementListRow[]>;
   list(opts?: ProcurementListOptions): Promise<ProcurementWithRefs[]>;
