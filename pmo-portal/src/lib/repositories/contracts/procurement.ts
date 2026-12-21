@@ -41,6 +41,7 @@ export type ProcurementListRow = Omit<ProcurementWithRefs, 'project' | 'pr_refs'
 };
 
 export interface ProcurementListOptions {
+  signal?: AbortSignal;
   /** Home-only narrow Vendor Invoiced read; the Finance and Payables lists keep their full inputs. */
   homeReadyToPay?: boolean;
   withRefs?: boolean;
@@ -58,7 +59,7 @@ export interface ProcurementRepository {
   list(): Promise<ProcurementListRow[]>;
   list(opts?: ProcurementListOptions): Promise<ProcurementWithRefs[]>;
   /** One project's procurements (refs + approval routes), filtered server-side. */
-  listByProject(projectId: string): Promise<ProcurementWithRefs[]>;
+  listByProject(projectId: string, signal?: AbortSignal): Promise<ProcurementWithRefs[]>;
   /** The SQL open-commitment position for one project (ADR-0093). */
   getProjectCommittedSpend(projectId: string): Promise<ProjectCommittedSpend>;
   /** Approved-but-not-yet-ordered demand for one project (ADR-0034). */
@@ -77,7 +78,7 @@ export interface ProcurementRepository {
    * write — PMO-derived even on an externally-owned org (FR-ENA-101/073) — so it never routes external.
    */
   captureVendorInvoice(input: CaptureVendorInvoiceInput): Promise<ProcurementInvoiceRow>;
-  listByVendor(vendorId: string): Promise<ProcurementWithRefs[]>;
+  listByVendor(vendorId: string, signal?: AbortSignal): Promise<ProcurementWithRefs[]>;
   /** `lean` skips the record page's extras (approval route, payment ceiling, plan-purchase context, pre-cutover flag). */
   get(id: string, opts?: { lean?: boolean }): Promise<ProcurementDetail>;
   transition(id: string, to: ProcurementStatus, notes?: string): Promise<void>;

@@ -25,7 +25,7 @@ vi.mock('@/src/lib/repositories', async () => {
       revenue: { getOrgReadsErpLedger: () => ledgerSignal() },
       procurement: {
         list: (opts?: Parameters<typeof dal.listProcurements>[0]) => dal.listProcurements(opts),
-        listByProject: (id: string) => dal.listProcurementsByProject(id),
+        listByProject: dal.listProcurementsByProject,
         getProjectCommittedSpend: (id: string) => dal.getProjectCommittedSpend(id),
         getProjectReservedSpend: (id: string) => dal.getProjectReservedSpend(id),
       },
@@ -47,7 +47,7 @@ describe('useProcurements', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
     const { result } = renderHook(() => [useProcurements({ homeReadyToPay: true }), useProcurements({ homeReadyToPay: true })], { wrapper });
     await waitFor(() => expect(result.current.every((query) => query.isSuccess)).toBe(true));
-    expect(listProcurements).toHaveBeenCalledExactlyOnceWith({ homeReadyToPay: true });
+    expect(listProcurements).toHaveBeenCalledExactlyOnceWith({ signal: expect.any(AbortSignal), homeReadyToPay: true });
     expect(client.getQueryData(['procurements', 'org-1', 'home-ready-to-pay'])).toBe(result.current[0].data);
     expect(client.getQueryData(['procurements', 'org-1', 'lean-list'])).toBeUndefined();
   });
@@ -71,7 +71,7 @@ describe('useProcurements', () => {
     );
     const { result } = renderHook(() => useProcurements({ withRefs: true, withSharedDetails: true }), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(listProcurements).toHaveBeenCalledWith({ withRefs: true, withSharedDetails: true });
+    expect(listProcurements).toHaveBeenCalledWith({ signal: expect.any(AbortSignal), withRefs: true, withSharedDetails: true });
     expect(client.getQueryData(procurementsKey('org-1', true, true))).toBe(result.current.data);
   });
 });
@@ -85,7 +85,7 @@ describe('useProcurements lean', () => {
     );
     const { result } = renderHook(() => useProcurements({ lean: true }), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(listProcurements).toHaveBeenCalledWith({ lean: true });
+    expect(listProcurements).toHaveBeenCalledWith({ signal: expect.any(AbortSignal), lean: true });
     expect(client.getQueryData(['procurements', 'org-1', 'lean-list'])).toBe(result.current.data);
   });
 });
@@ -99,14 +99,14 @@ describe('useProcurements requested-only (approvals queue)', () => {
     );
     const { result } = renderHook(() => useProcurements({ status: 'Requested' }), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(listProcurements).toHaveBeenCalledWith({ status: 'Requested' });
+    expect(listProcurements).toHaveBeenCalledWith({ signal: expect.any(AbortSignal), status: 'Requested' });
     expect(client.getQueryData(['procurements', 'org-1', 'requested'])).toBe(result.current.data);
     expect(client.getQueryData(procurementsKey('org-1'))).toBeUndefined();
 
     // The transition's own invalidation (prefix ['procurements', orgId]) must reach the queue key.
     vi.mocked(listProcurements).mockClear();
     await client.invalidateQueries({ queryKey: ['procurements', 'org-1'] });
-    await waitFor(() => expect(listProcurements).toHaveBeenCalledWith({ status: 'Requested' }));
+    await waitFor(() => expect(listProcurements).toHaveBeenCalledWith({ signal: expect.any(AbortSignal), status: 'Requested' }));
   });
   it('Payables reads the lean rows of vendor-invoiced purchases only, in its own entry inside the list prefix', async () => {
     vi.mocked(listProcurements).mockClear();
@@ -116,12 +116,12 @@ describe('useProcurements requested-only (approvals queue)', () => {
     );
     const { result } = renderHook(() => useProcurements({ lean: true, status: 'Vendor Invoiced' }), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(listProcurements).toHaveBeenCalledExactlyOnceWith({ lean: true, status: 'Vendor Invoiced' });
+    expect(listProcurements).toHaveBeenCalledExactlyOnceWith({ signal: expect.any(AbortSignal), lean: true, status: 'Vendor Invoiced' });
     expect(client.getQueryData(['procurements', 'org-1', 'lean-list', 'Vendor Invoiced'])).toBe(result.current.data);
     expect(client.getQueryData(['procurements', 'org-1', 'lean-list'])).toBeUndefined();
     vi.mocked(listProcurements).mockClear();
     await client.invalidateQueries({ queryKey: ['procurements', 'org-1'] });
-    await waitFor(() => expect(listProcurements).toHaveBeenCalledWith({ lean: true, status: 'Vendor Invoiced' }));
+    await waitFor(() => expect(listProcurements).toHaveBeenCalledWith({ signal: expect.any(AbortSignal), lean: true, status: 'Vendor Invoiced' }));
   });
 });
 
@@ -191,7 +191,7 @@ describe('useProjectProcurements (AC-OVERFETCH-002)', () => {
     vi.mocked(listProcurements).mockClear();
     const { result } = renderHook(() => useProjectProcurements('proj-1'), { wrapper: wrap });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(listProcurementsByProject).toHaveBeenCalledWith('proj-1');
+    expect(listProcurementsByProject).toHaveBeenCalledWith('proj-1', expect.any(AbortSignal));
     expect(listProcurements).not.toHaveBeenCalled();
   });
 

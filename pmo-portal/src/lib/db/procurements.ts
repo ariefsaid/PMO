@@ -284,9 +284,10 @@ export async function getProcurementHeadline(client: typeof supabase = supabase,
 }
 
 export async function listProcurements(
-  opts?: { withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; homeReadyToPay?: boolean; status?: ProcurementRow['status']; scope?: { userId: string } },
+  opts?: { signal?: AbortSignal; withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; homeReadyToPay?: boolean; status?: ProcurementRow['status']; scope?: { userId: string } },
   client: typeof supabase = supabase,
 ): Promise<ProcurementWithRefs[]> {
+  opts?.signal?.throwIfAborted();
   const scopeFilter = opts?.scope ? await ownAndManagedFilter(opts.scope.userId, client) : null;
   const selection = opts?.homeReadyToPay ? SELECT_HOME_READY_TO_PAY : opts?.lean ? SELECT_LEAN_DETAILS : opts?.withSharedDetails ? COMPANY_LIST_SELECT : opts?.withRefs ? SELECT_WITH_REFS : SELECT;
   const filtered = <Q extends { eq: (c: string, v: string) => Q; or: (f: string) => Q }>(query: Q): Q => {
@@ -309,6 +310,7 @@ export async function listProcurements(
     },
     // The same filters as the pages: RLS and the scope decide which rows exist for the probe, exactly as they do for a page.
     (offset) => filtered(client.from(priceSource('procurements') as 'procurements').select('id')).order('id', { ascending: true }).range(offset, offset) as unknown as PromiseLike<{ data: { id: string }[] | null; error: { message: string; code?: string } | null }>,
+    undefined, opts?.signal,
   );
   // PERF-1130: the company, dashboard and home lists never carried `open_commitment`. #3635: the lists that did keep it,
   // from the set read beside the approval routes instead of the per-row embed.
@@ -321,13 +323,13 @@ export async function listProcurements(
  * the browser; same row shape as `listProcurements` (refs + approval routes). org_id is NEVER sent —
  * RLS scopes rows.
  */
-export async function listProcurementsByProject(projectId: string): Promise<ProcurementWithRefs[]> {
+export async function listProcurementsByProject(projectId: string, signal?: AbortSignal): Promise<ProcurementWithRefs[]> {
   const data = await fetchAllRowsByKeyset((afterId, limit) => {
     let query = supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(PROJECT_DETAIL_SELECT))
       .eq('project_id', projectId).order('id', { ascending: true }).limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
     return query as unknown as PromiseLike<{ data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null }>;
-  });
+  }, undefined, signal);
   return attachCommitmentsAndRoutes(data);
 }
 
@@ -340,12 +342,12 @@ export async function listProcurementsByProject(projectId: string): Promise<Proc
  * `listProcurements` / `listProcurementsByProject` beside it): PostgREST's 1,000-row cap would
  * otherwise cut the company record's procurement history short with no error.
  */
-export async function listProcurementsByVendor(vendorId: string): Promise<ProcurementWithRefs[]> {
+export async function listProcurementsByVendor(vendorId: string, signal?: AbortSignal): Promise<ProcurementWithRefs[]> {
   const data = await fetchAllRowsByKeyset((afterId, limit) => {
     let query = supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(SELECT))
       .eq('vendor_id', vendorId).order('id', { ascending: true }).limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
     return query as unknown as PromiseLike<{ data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null }>;
-  });
+  }, undefined, signal);
   return attachOpenCommitments(data);
 }

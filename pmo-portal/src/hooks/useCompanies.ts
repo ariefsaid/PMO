@@ -176,7 +176,7 @@ export function useProcurementsByVendor(companyId: string | undefined) {
   const orgId = currentUser?.org_id;
   return useQuery<ProcurementWithRefs[]>({
     queryKey: procurementKeys.byVendor(orgId, companyId),
-    queryFn: () => repositories.procurement.listByVendor(companyId!),
+    queryFn: ({ signal }) => repositories.procurement.listByVendor(companyId!, signal),
     enabled: Boolean(orgId && companyId),
   });
 }
