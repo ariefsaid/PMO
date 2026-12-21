@@ -133,6 +133,32 @@ describe('shell start-up in one read', () => {
 describe('F4a: the read the entry code started', () => {
   const OTHER = '00000000-0000-0000-0000-0000000000b9';
 
+  it('does not wait for slow early labels or let them replace the fresh result', async () => {
+    let finishEarly!: (value: unknown) => void;
+    state.rpc.mockImplementationOnce(() => new Promise((resolve) => { finishEarly = resolve; }));
+    startEarlyShellBootstrap();
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await screen.findByText('Ana Engineer|');
+    expect(state.rpc).toHaveBeenCalledTimes(2);
+    const freshTerms = seeded(['org-terminology', ORG]);
+    expect(freshTerms).not.toBe('NOT SEEDED');
+    await act(async () => finishEarly({ data: { ...BOOT, terminology: [], stage_names: [], may_see_prices: true }, error: null }));
+    expect(seeded(['org-terminology', ORG])).toEqual(freshTerms);
+    expect(seeded(['org-stage-names', ORG])).toEqual(BOOT.stage_names);
+    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe(false);
+  });
+
+  it('ignores malformed optional labels while the fresh profile loads', async () => {
+    state.rpc.mockResolvedValueOnce({ data: { ...BOOT, terminology: [null] }, error: null });
+    startEarlyShellBootstrap();
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await screen.findByText('Ana Engineer|');
+    expect(seeded(['org-terminology', ORG])).not.toBe('NOT SEEDED');
+    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe(false);
+  });
+
   it('keeps authorisation and prices unavailable while the fresh read is pending', async () => {
     let finishFresh: (value: unknown) => void = () => {};
     state.rpc.mockImplementationOnce(() => Promise.resolve({ data: { ...BOOT, may_see_prices: true }, error: null }))

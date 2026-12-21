@@ -169,16 +169,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setProfileErrorKind(null);
           }
         };
+        // Optional labels must never delay the authoritative profile or overwrite its answer.
+        let awaitingProfile = true;
         if (!profileLoadedRef.current) {
-          const earlyBoot = await earlyShellBootstrap(userId, s.access_token);
-          if (!isCurrent()) return;
-          // Labels contain no authorisation decisions; do not seed roles, features or prices.
-          if (earlyBoot?.profile?.org_id) {
+          void earlyShellBootstrap(userId, s.access_token).then((earlyBoot) => {
+            if (!awaitingProfile || !isCurrent() || !earlyBoot?.profile?.org_id) return;
             seedShellQueries(queryClient, { profile: earlyBoot.profile, terminology: earlyBoot.terminology, stage_names: earlyBoot.stage_names });
             earlyLabelsOrgRef.current = earlyBoot.profile.org_id;
-          }
+          }).catch(() => {
+            // The fresh read supplies labels when the optional response cannot be decoded.
+          });
         }
         const result = await loadProfile(userId);
+        awaitingProfile = false;
         if (!isCurrent()) return;
         reconcileEarlyLabels(result);
         publish(result);
