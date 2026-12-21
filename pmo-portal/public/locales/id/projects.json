@@ -1,4 +1,5 @@
 {
+  "workOrderRateHint": "SPK memerlukan tarif pajak nominal. Masukkan 0 jika tarifnya nol. Jika tarif dikosongkan, Anda harus mengisinya di proyek sebelum membuat SPK.",
   "listCount_one": "{{count}} proyek",
   "listCount_other": "{{count}} proyek",
   "listCountFiltered_one": "{{matching}} dari {{total}} proyek",
