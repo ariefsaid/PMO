@@ -93,13 +93,13 @@ function createTerminologyI18n(lng: 'en' | 'id'): I18nInstance {
   return instance;
 }
 
-function renderRail(role: string, i18n: I18nInstance) {
+function renderRail(role: string, i18n: I18nInstance, initialEntry = '/') {
   state.role = role;
   const auth = { currentUser: { id: 'u1', org_id: 'org-1', role, built_in_role: null } } as unknown as AuthContextValue;
   return render(
     <I18nextProvider i18n={i18n}>
       <AuthContext.Provider value={auth}>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[initialEntry]}>
           <RailDrawerContext.Provider value>
             <Rail />
           </RailDrawerContext.Provider>
@@ -124,6 +124,27 @@ describe('Story 12.5 — Plain Indonesian menu labels and org_terminology overri
 
     expect(screen.queryByRole('link', { name: /MRO/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /CA \(cash advance\)/i })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['/material-requests', 'Permintaan material'],
+    ['/imprest', 'Kas lapangan'],
+    ['/expenses', 'Biaya'],
+  ] as const)('marks only %s active while the other approved menu links keep their own destinations', (path, activeLabel) => {
+    const idI18n = createTerminologyI18n('id');
+    renderRail('Project Manager', idI18n, path);
+
+    const approved = [
+      { href: '/material-requests', label: 'Permintaan material' },
+      { href: '/imprest', label: 'Kas lapangan' },
+      { href: '/expenses', label: 'Biaya' },
+    ];
+    for (const { href, label } of approved) {
+      const link = screen.getByRole('link', { name: label });
+      expect(link).toHaveAttribute('href', href);
+      if (label === activeLabel) expect(link).toHaveAttribute('aria-current', 'page');
+      else expect(link).not.toHaveAttribute('aria-current');
+    }
   });
 
   it('keeps employee cash advance wording distinct on /expenses while /imprest keeps site cash meaning', () => {
@@ -179,6 +200,31 @@ describe('Story 12.5 — Plain Indonesian menu labels and org_terminology overri
     expect(screen.getByRole('link', { name: 'Biaya' })).toHaveAttribute('href', '/expenses');
   });
 
+  it('E12-REQ-16: explicit English org_terminology overrides take precedence on menu labels and clearing restores English defaults', () => {
+    setOrgTerms(rowsToOrgTerms([
+      { term_key: 'materialRequest', locale: 'en', singular: 'MRO', plural: 'MRO' },
+      { term_key: 'imprest', locale: 'en', singular: 'CA (cash advance)', plural: 'CA (cash advance)' },
+    ]));
+    const overriddenI18n = createTerminologyI18n('en');
+    const { unmount } = renderRail('Project Manager', overriddenI18n);
+
+    expect(screen.getByRole('link', { name: 'MRO' })).toHaveAttribute('href', '/material-requests');
+    expect(screen.getByRole('link', { name: 'CA (cash advance)' })).toHaveAttribute('href', '/imprest');
+    expect(screen.getByRole('link', { name: 'Expenses' })).toHaveAttribute('href', '/expenses');
+    expect(screen.queryByRole('link', { name: /Material requests|Site cash/ })).not.toBeInTheDocument();
+    expect(overriddenI18n.t('expenseClaims:list.views.advances')).toBe('Advances');
+    expect(overriddenI18n.t('expenseClaims:actions.requestAdvance')).toBe('Request advance');
+    expect(overriddenI18n.t('expenseClaims:kind.advance')).toBe('Cash advance');
+    unmount();
+
+    setOrgTerms({});
+    const defaultI18n = createTerminologyI18n('en');
+    renderRail('Project Manager', defaultI18n);
+    expect(screen.getByRole('link', { name: 'Material requests' })).toHaveAttribute('href', '/material-requests');
+    expect(screen.getByRole('link', { name: 'Site cash' })).toHaveAttribute('href', '/imprest');
+    expect(screen.getByRole('link', { name: 'Expenses' })).toHaveAttribute('href', '/expenses');
+  });
+
   it('preserves English menu labels and the restricted Engineer gate on /imprest', () => {
     const enI18n = createTerminologyI18n('en');
     const { unmount } = renderRail('Project Manager', enI18n);
@@ -192,9 +238,16 @@ describe('Story 12.5 — Plain Indonesian menu labels and org_terminology overri
       { term_key: 'imprest', locale: 'id', singular: 'CA (cash advance)', plural: 'CA (cash advance)' },
     ]));
     const idI18n = createTerminologyI18n('id');
-    renderRail('Engineer', idI18n);
+    const engineerView = renderRail('Engineer', idI18n);
     expect(screen.getByRole('link', { name: 'Permintaan material' })).toHaveAttribute('href', '/material-requests');
     expect(screen.getByRole('link', { name: 'Biaya' })).toHaveAttribute('href', '/expenses');
     expect(screen.queryByRole('link', { name: /Kas lapangan|CA \(cash advance\)/i })).not.toBeInTheDocument();
+    engineerView.unmount();
+
+    const enEngineerI18n = createTerminologyI18n('en');
+    renderRail('Engineer', enEngineerI18n);
+    expect(screen.getByRole('link', { name: 'Material requests' })).toHaveAttribute('href', '/material-requests');
+    expect(screen.getByRole('link', { name: 'Expenses' })).toHaveAttribute('href', '/expenses');
+    expect(screen.queryByRole('link', { name: /Site cash|CA \(cash advance\)/i })).not.toBeInTheDocument();
   });
 });
