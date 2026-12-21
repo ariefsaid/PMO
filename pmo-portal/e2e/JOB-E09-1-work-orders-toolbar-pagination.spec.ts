@@ -1,4 +1,4 @@
-// @e2e-isolation: self-isolated — owns a PM project and 55 issued work orders, removed in finally.
+// @e2e-isolation: self-isolated — owns two PM projects and 56 issued work orders, removed in finally.
 // JOB-E09-1 (story 9.1) — a Project Manager filters the work-order list, sees the matching-of-total count in the one
 // toolbar row, changes the page size (25 default, 25/50/100 offered), opens page two and reloads: the page number,
 // page size and filter stay in the address and the same filtered page returns.
@@ -13,6 +13,7 @@ test('JOB-E09-1 the list toolbar keeps chips, count and numbered pages with the 
   const suffix = runId('E09');
   const total = 55;
   const projectId = await ownProject(admin, suffix, PM_ID);
+  const projects = [projectId];
   try {
     const seeded = Array.from({ length: total }, (_, i) => ({
       org_id: ORG_ID, project_id: projectId, title: `Toolbar journey ${suffix} ${i + 1}`,
@@ -64,6 +65,12 @@ test('JOB-E09-1 the list toolbar keeps chips, count and numbered pages with the 
     await expect(count).toHaveText(new RegExp(`^${total} of \\d+ work orders?$`));
     await expect(pageSize).toHaveValue('50');
 
+    // The project filter is offered only when more than one project has orders.
+    const other = await ownProject(admin, runId('Other'), PM_ID);
+    projects.push(other);
+    ok('other project order', await admin.from('work_orders').insert({
+      ...seeded[0], project_id: other, title: 'Outside the filter', wo_number: runId('WO-other'),
+    }));
     // The full desktop row must still fit with two active chips and a search.
     await page.goto('/work-orders?project=' + projectId + '&status=Issued&q=' + encodeURIComponent(suffix));
     await expect(count).toHaveText(new RegExp(`^${total} of \\d+ work orders?$`));
@@ -80,8 +87,8 @@ test('JOB-E09-1 the list toolbar keeps chips, count and numbered pages with the 
     expect(await toolbar.evaluate(row => row.scrollWidth - row.clientWidth)).toBeLessThanOrEqual(1);
   } finally {
     await cleanupAll(admin, [
-      ['work_orders', 'project_id', [projectId]],
-      ['projects', 'id', [projectId]],
+      ['work_orders', 'project_id', projects],
+      ['projects', 'id', projects],
     ]);
   }
 });

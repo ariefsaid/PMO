@@ -72,6 +72,19 @@ test('JOB-E09-2 the work order list opens worst first and marks one exception pe
 });
 
 test('JOB-E09-3 a project manager chooses the work order figures', async ({ page }) => {
+  const db = serviceClient('JOB-E09-3');
+  const { projectId } = await projectWithWorkOrders(db, runId('e09-columns'), ['Columns']);
+  try {
+    await checkColumns(page);
+  } finally {
+    await cleanupAll(db, [
+      ['work_orders', 'project_id', [projectId]],
+      ['projects', 'id', [projectId]],
+    ]);
+  }
+});
+
+async function checkColumns(page: import('@playwright/test').Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, 'pm@acme.test', { goto: '/work-orders' });
   await page.evaluate(() => {
@@ -94,7 +107,7 @@ test('JOB-E09-3 a project manager chooses the work order figures', async ({ page
   expect(await scroller.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   await expect(page.getByRole('columnheader', { name: 'Budget', exact: true })).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: 'Order value', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: /columns/i }).click();
+  await page.getByTestId('work-orders-toolbar-row').getByRole('button', { name: /columns/i }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Budget', exact: true }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Order value', exact: true }).click();
   await page.keyboard.press('Escape');
@@ -104,4 +117,4 @@ test('JOB-E09-3 a project manager chooses the work order figures', async ({ page
   await page.reload();
   await expect(page.getByRole('columnheader', { name: 'Budget', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Order value', exact: true })).toBeVisible();
-});
+}
