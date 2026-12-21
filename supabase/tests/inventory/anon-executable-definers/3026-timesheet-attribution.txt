@@ -1,0 +1,4 @@
+# The timesheet client sends the entry values it observed.
+# The function checks active membership, organisation and edit rights before writing.
+# See 3026_timesheet_attribution_preimage.test.sql.
+set_timesheet_attribution_guarded
