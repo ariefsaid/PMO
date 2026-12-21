@@ -27,6 +27,16 @@ for (const [name, args, expected] of golden) {
   });
 }
 
+Deno.test('AC-ACG-030 save_timesheet_week carries an explicit work order on a new cell', () => {
+  const a = entry('save_timesheet_week');
+  const input = { weekStart: '2026-11-23', entries: [{ project_id: P, entry_date: '2026-11-23', hours: 8, work_order_id: U }] };
+  assert(validateArgs(a.args, input).ok);
+  assertEquals(buildPayload(a, input, 'rid'), {
+    p_timesheet_id: null, p_week_start_date: '2026-11-23',
+    p_upserts: [{ project_id: P, entry_date: '2026-11-23', hours: 8, work_order_id: U }],
+  });
+});
+
 Deno.test('AC-ACG-030 submit_timesheet: the model cannot choose the target state', () => {
   assertEquals(validateArgs(entry('submit_timesheet').args, { timesheet: U, p_to: 'Approved' }).ok, false);
   assertEquals(buildPayload(entry('submit_timesheet'), { timesheet: U }, 'rid').p_to, 'Submitted');

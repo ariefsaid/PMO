@@ -2,7 +2,7 @@
 import type { Catalog } from './types.ts';
 
 export const CATALOG: Catalog = {
-  "version": "62ca29e921e7",
+  "version": "218763a85a54",
   "entities": [
     {
       "key": "absence_reports",
@@ -7934,6 +7934,15 @@ export const CATALOG: Catalog = {
                 "id": "Catatan"
               },
               "maxLength": 500
+            },
+            {
+              "name": "work_order_id",
+              "type": "uuid",
+              "required": false,
+              "description": {
+                "en": "Work order id for a new cell only, when the project requires an SPK. Omit for legacy project-level time; never guess.",
+                "id": "Id perintah kerja hanya untuk sel baru, bila proyek mewajibkan SPK. Kosongkan untuk waktu tingkat proyek lama; jangan menebak."
+              }
             }
           ]
         }

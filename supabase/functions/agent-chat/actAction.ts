@@ -88,6 +88,7 @@ export const actAction: AgentAction & { validate: typeof validate; summarize: (i
       const prepared = await prepareTimesheet(result.value.args, ctx);
       if (!prepared.ok) return prepared;
       result.value.args = prepared.value;
+      if (prepared.summary) return { ok: true, value: result.value, summary: prepared.summary };
     }
     if (action.name === 'create_task') {
       const route = await tasksMasteredExternally(ctx.supabase, result.value.args.project);
