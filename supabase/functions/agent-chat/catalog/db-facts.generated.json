@@ -42423,6 +42423,13 @@
     },
     {
       "schema": "public",
+      "name": "assert_purchase_list_page_3023",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "assert_record_only_rollback_safe",
       "arguments": "",
       "argumentNames": null,
@@ -55700,6 +55707,17 @@
         "p_procurement_id"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "purchase_list_page",
+      "arguments": "p_after_created_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_after_id uuid DEFAULT NULL::uuid, p_filters jsonb DEFAULT '{}'::jsonb",
+      "argumentNames": [
+        "p_after_created_at",
+        "p_after_id",
+        "p_filters"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
