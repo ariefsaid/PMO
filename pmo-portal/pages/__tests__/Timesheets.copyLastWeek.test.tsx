@@ -179,8 +179,8 @@ const renderAtUrl = (url = '/timesheets') =>
     </ImpersonationProvider>,
   );
 
-/** The toolbar's copy button; the empty-week line in the grid carries a second one with the same action. */
-const copyButton = () => within(screen.getByTestId('timesheets-copy-last-week')).getByRole('button', { name: /^Copy last week/ });
+/** The one copy button: on the empty-week line inside the grid while the week is empty, else in the toolbar. */
+const copyButton = () => screen.getByRole('button', { name: /^Copy last week/ });
 const emptyLineCopyButton = () => within(screen.getByTestId('timesheets-empty-actions')).getByRole('button', { name: /^Copy last week/ });
 
 beforeEach(() => {
@@ -201,7 +201,7 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     const user = userEvent.setup();
     renderAtUrl();
     await user.click(within(screen.getByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' }));
-    const dialog = screen.getByTestId('timesheets-add-row');
+    const dialog = (document.getElementById('timesheets-new-row') as HTMLElement);
     await user.click(within(dialog).getByRole('combobox', { name: 'Add a project' }));
     await user.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'Windmill');
     await user.click(await screen.findByRole('option', { name: /Windmill Grid Alpha/ }));
@@ -263,6 +263,9 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     expect(grid.contains(screen.getByTestId('timesheets-empty-actions'))).toBe(true);
     expect(emptyLineCopyButton()).toHaveTextContent('Copy last week (1)');
     expect(emptyLineCopyButton()).toBeEnabled();
+    // The empty week shows the copy once: the toolbar has none.
+    expect(screen.getAllByRole('button', { name: /^Copy last week/ })).toHaveLength(1);
+    expect(screen.queryByTestId('timesheets-copy-last-week')).not.toBeInTheDocument();
     await userEvent.click(emptyLineCopyButton());
     expect(screen.getByLabelText('Meridian Solar Phase 1, Mon hours')).toHaveValue('8');
     // The week is no longer empty, so the empty line and its copy button are gone; the toolbar gate now refuses.
@@ -275,14 +278,17 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     renderAtUrl();
     expect(emptyLineCopyButton()).toBeDisabled();
     expect(emptyLineCopyButton()).toHaveAttribute('title', expect.stringContaining('Nothing to copy'));
+    expect(within(screen.getByTestId('timesheets-empty-actions')).getByTestId('timesheets-copy-reason')).toHaveTextContent('Nothing to copy');
   });
 
-  it('keeps the status in the page header, Copy last week in the action row and Add row inside the grid', () => {
+  it('keeps the status in the page header, Copy last week in the action row of a week with rows and Add row inside the grid', () => {
     const lastMon = lastWeekStr();
+    const today = currentWeekStr();
     sheetsState.data = [
       sheet('Draft', lastMon, [
         entry('p-solar-1', 'Meridian Solar Phase 1', 'SP-2401', lastMon, 8),
       ]),
+      sheet('Draft', today, [entry('p-wind-1', 'Windmill Grid Alpha', 'WG-1', today, 4)]),
     ];
     renderAtUrl();
 

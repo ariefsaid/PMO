@@ -24,7 +24,7 @@ test('engineer saves and reloads separate work orders for one project and day', 
       await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(run);
       await list.getByRole('option', { name: new RegExp(run) }).first().click();
       await expect(list).toBeHidden();
-      const dialog = page.getByTestId('timesheets-add-row');
+      const dialog = page.locator('#timesheets-new-row');
       const picker = dialog.getByRole('combobox', { name: 'Work order' });
       await expect(picker).toBeEnabled();
       await picker.click();
@@ -52,7 +52,8 @@ test('engineer saves and reloads separate work orders for one project and day', 
     for (const order of fx.workOrders) await expect(page.getByTestId('timesheets-row-attribution').getByText(order.number)).toBeVisible();
     await page.goto('/timesheets?week=2031-01-13');
     await expect(page.getByTestId('tsgrid-daily-total-0')).toHaveText('·');
-    await page.getByTestId('timesheets-copy-last-week').getByRole('button').click();
+    await // An empty week offers the copy once, on its empty line inside the grid.
+    await page.getByTestId('timesheets-empty-actions').getByRole('button', { name: /^Copy last week/ }).click();
     await expect(page.getByTestId('tsgrid-daily-total-0')).toHaveText('5');
     // Editable phone weeks put the week total in the sticky action bar.
     const actions = page.getByTestId('timesheets-mobile-action-strip');

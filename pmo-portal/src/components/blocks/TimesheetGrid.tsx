@@ -207,6 +207,10 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
   );
 };
 
+/** The new row's id inside the grid data, and the DOM id of its row on desktop and phone. */
+const NEW_ROW_ID = '__timesheet-new-row__';
+export const NEW_ROW_DOM_ID = 'timesheets-new-row';
+
 /** VD-13: the weekend tint is the cell surface itself (th, body td and tfoot td). The `!` keeps it over the header surface. */
 const weekendColumn = (weekend: boolean) => (weekend ? 'weekend bg-secondary/60!' : undefined);
 
@@ -354,6 +358,21 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
   // definitions stay stable and read this render's renderers through a ref.
   const renderers = React.useRef({ projectCell, hourCell, totalCell, deleteCell, discipline: (r: TimesheetGridRow) => renderDiscipline?.(r.id) ?? disciplineCell(r.disciplineLabel) });
   renderers.current = { projectCell, hourCell, totalCell, deleteCell, discipline: (r: TimesheetGridRow) => renderDiscipline?.(r.id) ?? disciplineCell(r.disciplineLabel) };
+  // The new row is a real grid row (owner ruling 21 Dec 2026): its choices sit in the project and
+  // discipline cells, its hour cells line up with the day columns, and its actions use the last cell.
+  if (editable && draftRow) {
+    const live = renderers.current;
+    const isDraft = (r: TimesheetGridRow) => r.id === NEW_ROW_ID;
+    renderers.current = {
+      projectCell: (r) => isDraft(r) ? <div className="grid min-w-0 gap-2 whitespace-normal">{draftRow.project}</div> : live.projectCell(r),
+      discipline: (r) => isDraft(r) ? <div className="min-w-0 whitespace-normal">{draftRow.discipline}</div> : live.discipline(r),
+      hourCell: (r, d, i) => isDraft(r)
+        ? <div aria-hidden="true" className="mx-auto h-9 max-w-[64px] rounded-md border border-dashed border-border" />
+        : live.hourCell(r, d, i),
+      totalCell: (r) => isDraft(r) ? <span aria-hidden="true" className="text-sm text-muted-foreground">·</span> : live.totalCell(r),
+      deleteCell: (r) => isDraft(r) ? <div className="flex flex-col items-center gap-1">{draftRow.actions}</div> : live.deleteCell(r),
+    };
+  }
 
   const projectTitle = t('timesheets:projectColumn', 'Work order and project');
   const disciplineTitle = t('workOrderCost:discipline', 'Discipline');
@@ -391,27 +410,21 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
     ];
   }, [stableDays, editable, projectTitle, disciplineTitle, totalTitle, deleteTitle]);
 
+  const data = React.useMemo(() => editable && draftRow
+    ? [...rows, { id: NEW_ROW_ID, project: draftRow.label, code: null, hours: [0, 0, 0, 0, 0, 0, 0] }]
+    : rows, [editable, draftRow, rows]);
   const table = useTable<DataGridFeatures, TimesheetGridRow>({
     features: dataGridFeatures,
-    data: rows,
+    data,
     columns,
     getRowId: (r) => r.id,
     manualSorting: true,
     manualPagination: true,
-    state: { pagination: { pageIndex: 0, pageSize: Math.max(rows.length, 1) } },
+    state: { pagination: { pageIndex: 0, pageSize: Math.max(data.length, 1) } },
   });
 
   const columnCount = columns.length;
-  const bodyCell = 'border-t border-border px-3 py-2 align-top';
-  const appendRow = editable && draftRow ? (
-    <tr data-testid="timesheets-add-row" aria-label={draftRow.label}>
-      <td className={bodyCell}><div className="grid min-w-0 gap-2 whitespace-normal">{draftRow.project}</div></td>
-      <td className={bodyCell}><div className="min-w-0 whitespace-normal">{draftRow.discipline}</div></td>
-      <td className={bodyCell} colSpan={columnCount - 2}>
-        <div className="flex flex-wrap items-start justify-end gap-2 whitespace-normal">{draftRow.actions}</div>
-      </td>
-    </tr>
-  ) : editable && onAddRow ? (
+  const appendRow = editable && draftRow ? null : editable && onAddRow ? (
     <tr data-testid="timesheets-add-project-control">
       <td className="border-t border-border p-1" colSpan={columnCount}>
         <Button type="button" variant="ghost" className="touch-target justify-start text-muted-foreground" onClick={onAddRow}>
@@ -445,7 +458,8 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
       <div data-testid="tsgrid-scroll" className="w-full overflow-x-auto">
         <DataGrid
           table={table}
-          recordCount={rows.length}
+          recordCount={data.length}
+          getRowDomId={(r) => (r.id === NEW_ROW_ID ? NEW_ROW_DOM_ID : undefined)}
           tableLabel={t('timesheets.title', 'Timesheets')}
           emptyMessage={emptyContent ?? ' '}
           appendRow={appendRow}
@@ -671,9 +685,9 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
         );
       })}
 
-      {rows.length === 0 && emptyContent}
+      {rows.length === 0 && !(editable && draftRow) && emptyContent}
       {editable && draftRow ? (
-        <div data-testid="timesheets-add-row" role="group" aria-label={draftRow.label} className="grid gap-3 px-3.5 py-3">
+        <div id={NEW_ROW_DOM_ID} role="group" aria-label={draftRow.label} className="grid gap-3 px-3.5 py-3">
           {draftRow.project}
           {draftRow.discipline}
           <div className="flex flex-wrap justify-end gap-2">{draftRow.actions}</div>

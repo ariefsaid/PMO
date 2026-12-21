@@ -82,7 +82,7 @@ describe('desktop prefilled project work order', () => {
     await userEvent.click(within(screen.getByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' }));
     await userEvent.click(screen.getByRole('combobox', { name: 'Add a project' }));
     await userEvent.click(await screen.findByRole('option', { name: /Project One/ }));
-    await userEvent.click(within(screen.getByTestId('timesheets-add-row')).getByRole('button', { name: 'Add this row' }));
+    await userEvent.click(within((document.getElementById('timesheets-new-row') as HTMLElement)).getByRole('button', { name: 'Add this row' }));
     state.orders = [order('sole')];
     view.rerender(app());
     expect(screen.getByTestId('timesheets-row-attribution')).not.toHaveTextContent('sole title');

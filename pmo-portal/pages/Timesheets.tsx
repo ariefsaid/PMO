@@ -287,6 +287,7 @@ const TimesheetsPage: React.FC = () => {
   // discipline choices sit in that row's cells. No separate card above or beside the table.
   const closeDraft = () => { setChosenProject(null); setChosenAttribution({ workOrderId: null, disciplineId: null }); setAddOpen(false); };
   const chosenRequirement = chosenProject ? addRequirement.requirements[chosenProject] : undefined;
+  const emptyDraftWeek = editable && editGridRows.length === 0;
   const draftRow = addOpen ? {
     label: t('timesheets:newRow', 'New row'),
     project: (
@@ -294,21 +295,26 @@ const TimesheetsPage: React.FC = () => {
         {projectsPending ? <span role="status">{t('timesheets:picker.loading', 'Loading projects…')}</span> : projectsError ? (
           <span role="alert">{t('timesheets:picker.error', 'Could not load projects.')} <Button variant="outline" onClick={() => refetchProjects()}>{t('timesheets:picker.retry', 'Retry projects')}</Button></span>
         ) : (
-          <Combobox id="ts-add-project" noun="project" label={t('timesheets.addAProject', 'Add a project')}
+          <Combobox id="ts-add-project" noun="project" label={t('timesheets.addAProject', 'Add a project')} compact hideLabel
             value={chosenProject} onChange={(value) => { setChosenProject(value || null); setChosenAttribution({ workOrderId: null, disciplineId: null }); }}
             serverSearch={{ options: addProjectOptions.slice(0, pickerLimit), status: 'ready', onQueryChange: (q) => { setPickerQuery(q); setPickerLimit(100); }, onOpenChange: (open) => { if (!open) setPickerLimit(100); }, onRetry: () => void refetchProjects(), hasMore: addProjectOptions.length > pickerLimit, onLoadMore: () => setPickerLimit((n) => n + 100), moreLabel: t('meetingCreate:projectSearch.more', 'Show more projects') }}
             placeholder={pickerOptions.length === 0 ? t('timesheets.picker.none', 'No projects to add') : t('timesheets.picker.select', 'Select a project…')} />
         )}
-        {chosenProject && <CostAttributionFields key={chosenProject} only="workOrder" idPrefix="ts-new" projectId={chosenProject} value={chosenAttribution} onChange={setChosenAttribution} preselectSoleWorkOrder enabled={afterFirstData} requireWorkOrder={chosenRequirement !== 'optional'} />}
+        {chosenProject && <CostAttributionFields key={chosenProject} only="workOrder" compact hideLabels idPrefix="ts-new" projectId={chosenProject} value={chosenAttribution} onChange={setChosenAttribution} preselectSoleWorkOrder enabled={afterFirstData} requireWorkOrder={chosenRequirement !== 'optional'} />}
       </>
     ),
     discipline: chosenProject
-      ? <CostAttributionFields key={chosenProject} only="discipline" idPrefix="ts-new" projectId={chosenProject} value={chosenAttribution} onChange={setChosenAttribution} enabled={afterFirstData} />
+      ? <CostAttributionFields key={chosenProject} only="discipline" compact hideLabels idPrefix="ts-new" projectId={chosenProject} value={chosenAttribution} onChange={setChosenAttribution} enabled={afterFirstData} />
       : null,
     actions: (
       <>
-        <Button variant="ghost" onClick={closeDraft}>{t('timesheets:cancelRow', 'Cancel')}</Button>
-        <Button disabled={!chosenProject || addRequirement.unavailable} onClick={() => { if (!chosenProject) return; addProject(chosenProject, chosenAttribution); closeDraft(); }}>{t('timesheets:addRowConfirm', 'Add this row')}</Button>
+        <Button variant="ghost" size="icon" className="touch-target" aria-label={t('timesheets:cancelRow', 'Cancel')} title={t('timesheets:cancelRow', 'Cancel')} onClick={closeDraft}>
+          <Icon name="x" aria-hidden />
+        </Button>
+        <Button variant="primary" size="icon" className="touch-target" aria-label={t('timesheets:addRowConfirm', 'Add this row')} title={t('timesheets:addRowConfirm', 'Add this row')}
+          disabled={!chosenProject || addRequirement.unavailable} onClick={() => { if (!chosenProject) return; addProject(chosenProject, chosenAttribution); closeDraft(); }}>
+          <Icon name="check" aria-hidden />
+        </Button>
       </>
     ),
   } : null;
@@ -406,9 +412,10 @@ const TimesheetsPage: React.FC = () => {
       )}
 
       <Card clip>
-        <div className="border-b border-border px-3.5 py-2.5">
+        {/* An empty draft week offers the copy once, on its empty line inside the grid. */}
+        {canEnterTimesheet && !emptyDraftWeek && <div className="border-b border-border px-3.5 py-2.5">
           <div data-testid="timesheets-entry-actions" className="flex min-w-0 flex-wrap items-center gap-2">
-            {canEnterTimesheet && (
+            {(
               <div data-testid="timesheets-copy-last-week" className="inline-flex items-center gap-2">
                 <Button
                   variant="outline"
@@ -427,7 +434,7 @@ const TimesheetsPage: React.FC = () => {
               </div>
             )}
           </div>
-        </div>
+        </div>}
 
         {editable ? (
           <TimesheetGrid days={gridDays} rows={editGridRows} editable notes={editNotes} rawHours={editRawHours}
@@ -437,11 +444,14 @@ const TimesheetsPage: React.FC = () => {
             emptyContent={<>
               <ListState testId="timesheets-empty" variant="empty" icon="clock" title={t('timesheets.emptyEdit.title', 'No hours logged this week')} />
               {/* The approved empty week offers the copy on its own line too: the same action and gate as the toolbar. */}
-              <div data-testid="timesheets-empty-actions" className="flex justify-center pb-3">
+              <div data-testid="timesheets-empty-actions" className="flex flex-wrap items-center justify-center gap-2 pb-3">
                 <Button variant="outline" onClick={copyLastWeek} disabled={copyDisabled} title={copyDisabledReason ?? undefined}>
                   <Icon name="clipboard-check" aria-hidden />
                   {copyLabel}
                 </Button>
+                {copyDisabledReason && (
+                  <span data-testid="timesheets-copy-reason" className="text-control text-muted-foreground">{copyDisabledReason}</span>
+                )}
               </div>
             </>}
             renderAttribution={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetAttributionSummary row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} missing={spk.missing.includes(rowId)} enabled={afterFirstData} /> : null; }}

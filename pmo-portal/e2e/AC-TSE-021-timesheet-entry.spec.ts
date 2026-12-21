@@ -43,7 +43,7 @@ async function addProjectFromPicker(page: Page, name: string): Promise<void> {
   await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(name);
   await listbox.getByRole('option', { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click();
   await expect(listbox).toBeHidden({ timeout: 10_000 });
-  await page.getByTestId('timesheets-add-row').getByRole('button', { name: 'Add this row' }).click();
+  await page.locator('#timesheets-new-row').getByRole('button', { name: 'Add this row' }).click();
 }
 
 async function pinEnglishLocale(page: Page) {

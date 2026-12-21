@@ -149,7 +149,7 @@ async function enterHours() {
   const user = userEvent.setup();
   await user.click(within(await screen.findByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' }));
   await pickOption(await screen.findByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
-  await user.click(within(screen.getByTestId('timesheets-add-row')).getByRole('button', { name: 'Add this row' }));
+  await user.click(within((document.getElementById('timesheets-new-row') as HTMLElement)).getByRole('button', { name: 'Add this row' }));
   await user.type(screen.getByLabelText('Acme Internal Platform, Mon hours'), '8');
   return user;
 }
