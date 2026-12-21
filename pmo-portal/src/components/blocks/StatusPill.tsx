@@ -80,7 +80,7 @@ const PillBody: React.FC<StatusPillBase & { variant: StatusVariant; children: Re
       className={cn(
         ({ open: BADGE_TONE.neutral, won: BADGE_TONE.positive, lost: BADGE_TONE.danger, overdue: BADGE_TONE.danger, warn: BADGE_TONE.warning, violet: BADGE_TONE.neutral, progress: BADGE_TONE.neutral, neutral: BADGE_TONE.neutral, draft: BADGE_TONE.neutral, superseded: BADGE_TONE.neutral })[variant],
         'min-w-0 max-w-full rounded-badge border font-medium',
-        wrap ? 'h-auto min-h-5' : 'h-5 whitespace-nowrap',
+        wrap ? 'h-auto min-h-5 whitespace-normal' : 'h-5 whitespace-nowrap',
         className
       )}
       style={style}

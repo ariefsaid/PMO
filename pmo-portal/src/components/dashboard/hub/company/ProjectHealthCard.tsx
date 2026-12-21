@@ -38,8 +38,10 @@ export const ProjectHealthCard: React.FC<{
   error: boolean;
   retry: () => void;
   budgetLinkOnOverBudget?: boolean;
+  /** A secondary figure beside the title (the director's Known margin). */
+  headerFigure?: React.ReactNode;
   className?: string;
-}> = ({ rows, delivery, pending, error, retry, budgetLinkOnOverBudget = false, className }) => {
+}> = ({ rows, delivery, pending, error, retry, budgetLinkOnOverBudget = false, headerFigure, className }) => {
   const { t, i18n } = useTranslation('dashboard');
   const { t: ts } = useTranslation('status');
   const phoneRow = i18n.language?.toLowerCase().startsWith('id') ? PHONE_ROW_LONG : PHONE_ROW;
@@ -48,7 +50,7 @@ export const ProjectHealthCard: React.FC<{
   const allLabel = t('home.allProjectsBare', 'All projects');
   return (
     <Card data-testid="project-health" className={cn('flex flex-col', className)}>
-      <CardHead level={2} actions={<CardLink to="/projects">{allLabel}</CardLink>}>{t('home.projectHealth', 'Project health')}</CardHead>
+      <CardHead level={2} actions={<span className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">{headerFigure}<CardLink to="/projects">{allLabel}</CardLink></span>}>{t('home.projectHealth', 'Project health')}</CardHead>
       <div className="flex-1 px-[var(--panel-inset)] pb-2">
         {pending ? <ListState variant="loading" shape="rows" rows={5} className={phoneRow} />
           : error ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} onRetry={retry} quiet />
