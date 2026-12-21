@@ -14,7 +14,7 @@ alter table public.timesheet_entries add constraint timesheet_entries_cell_uq
 create or replace function public.save_timesheet_week(
   p_timesheet_id uuid, p_week_start_date date, p_upserts jsonb default '[]'::jsonb,
   p_delete_ids uuid[] default '{}'::uuid[])
-  returns uuid language plpgsql security definer set search_path = public as $$
+  returns uuid language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_uid        uuid := auth.uid();
   v_org        uuid := auth_org_id();
