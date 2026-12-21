@@ -38,6 +38,7 @@ vi.mock('@/src/lib/db/workOrderBilling', () => ({
 import * as dal from './workOrderFinance';
 import { workOrderFinanceRepository } from '@/src/lib/repositories/workOrderFinance';
 import { workOrderSectionRepository } from '@/src/lib/repositories/workOrderSections';
+import { rollupProject, wholeOrderPlanFigures, type PlanLine } from '@/src/lib/workOrderPlanVsActual';
 
 const TOTAL = 'total-row';
 const PORTION = 'portion-row';
@@ -146,5 +147,41 @@ describe('saving a plan form', () => {
     const err = await workOrderFinanceRepository.setPlan('p1', 'A', [{ kind: 'direct_budget', value: '900.00', note: null, categoryId: CATEGORY }]).catch((e) => e);
     expect(err).toBeInstanceOf(AppError);
     expect(err.code).toBe('23514');
+  });
+});
+
+describe('summing the direct budget (security review: a portion is never added to the total)', () => {
+  const order = { id: 'A', woNumber: 'WO-1', title: 'One', status: 'Issued' as const, currency: 'IDR', revenue: '0.00', revenueComplete: true };
+  const rollup = (plans: PlanLine[]) => rollupProject({ workOrders: [order], lines: [], plans, split: null, restricted: false });
+
+  it('the work order direct budget is the total, not the total plus its portions', () => {
+    const plans = dal.parsePlanRows([planRow({ id: TOTAL, value: '1000.00' }), planRow({ id: PORTION, value: '600.00', category_id: CATEGORY })]);
+    const r = rollup(plans);
+    expect(r.workOrders[0].plan.direct_budget).toBe('1000.00');
+    expect(r.totals.find((t) => t.currency === 'IDR')?.planDirect).toBe('1000.00');
+  });
+
+  it('the panels bundle and the management pack rows carry the category, so the same roll-up counts the total once', () => {
+    const plans = dal.parsePlanRows([
+      dal.planRowFromWire(planRow({ id: TOTAL, value: '550.00' })),
+      dal.planRowFromWire(planRow({ id: PORTION, value: '300.00', category_id: CATEGORY })),
+    ]);
+    expect(rollup(plans).workOrders[0].plan.direct_budget).toBe('550.00');
+  });
+
+  it('portions alone are no direct budget figure: the total is unknown, never their sum', () => {
+    const plans = dal.parsePlanRows([planRow({ id: PORTION, value: '300.00', category_id: CATEGORY })]);
+    expect(rollup(plans).workOrders[0].plan.direct_budget).toBeNull();
+  });
+
+  it('the plan form edits the whole-order figures only: never a portion, a section figure or a discipline figure', () => {
+    const plans = dal.parsePlanRows([
+      planRow({ id: TOTAL, value: '1000.00' }),
+      planRow({ id: PORTION, value: '600.00', category_id: CATEGORY }),
+      planRow({ id: 'section-row', value: '10.00', section_id: 'S' }),
+      planRow({ id: 'discipline-row', value: '20.00', discipline_id: 'D' }),
+      planRow({ id: 'other-order', work_order_id: 'B', value: '30.00' }),
+    ]);
+    expect(wholeOrderPlanFigures(plans, 'A').map((p) => p.id)).toEqual([TOTAL]);
   });
 });

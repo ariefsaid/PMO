@@ -9,7 +9,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import WorkOrderPlanModal from '../project-detail/WorkOrderPlanModal';
 import { formatDay, formatQuantityUnit, formatTableMoney } from '@/src/lib/format';
 import { PvaTable, type PvaCell, type PvaRow } from '../project-detail/PvaTable';
-import { planVariance, sortCategoryRows, categoryStatus, UNCLASSIFIED_CATEGORY_ID, type CategoryBreakdownRow } from '@/src/lib/workOrderPlanVsActual';
+import { planVariance, sortCategoryRows, categoryStatus, UNCLASSIFIED_CATEGORY_ID, wholeOrderPlanFigures, type CategoryBreakdownRow } from '@/src/lib/workOrderPlanVsActual';
 import type { ProjectPlanVsActual } from '@/src/lib/repositories/workOrderFinance';
 import type { CostDiscipline } from '@/src/lib/db/workOrderCosts';
 import { OtherCurrencyNote } from './AreaHelp';
@@ -150,7 +150,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
     : undefined;
   const planModal = planning && projectId && w && (
     <WorkOrderPlanModal projectId={projectId} workOrder={w}
-      plans={query.data.plans.filter((p) => p.workOrderId === w.id && p.disciplineId === null && (p.sectionId ?? null) === null)}
+      plans={wholeOrderPlanFigures(query.data.plans, w.id)}
       onClose={() => setPlanning(false)} />
   );
   if (!f || !w) {

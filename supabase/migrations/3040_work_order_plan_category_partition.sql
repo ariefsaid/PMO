@@ -13,16 +13,21 @@
 --   • set_work_order_plan takes category_id on a change. It refuses, and writes nothing, when the portions of a work
 --     order would exceed its total: when a portion rises and when the total falls. A new figure takes a live category
 --     of the caller's organisation only. The editor gates are the 2822 gates, line for line.
+--   • The same rule holds for a direct table write. Authenticated keeps UPDATE (value, note) and DELETE on the table
+--     (0997), so a client could otherwise raise a portion, lower the total or delete it without the RPC. A deferrable
+--     constraint trigger re-checks each touched work order after the statement, under a per-work-order advisory lock
+--     that the RPC takes too. The RPC defers the trigger to its own end, so one form may move the total and the
+--     portions in any order, and then checks it at once. Both refuse with WPVA_PLAN_PORTIONS.
 --   • The 0997/1170 row guard covers every writer: a category is on the figure's own organisation, a new figure takes
 --     a live category, and a figure keeps its category, so one archived later stays on the figures that already name it.
 --   • Grants: one new column grant, INSERT (category_id), because the form RPC runs as its caller. Nothing else moves.
 -- A cancelled work order's plan stays frozen (the 1170 guard, restated with every line kept).
 --
--- Not here: the read side. A reader that sums direct_budget rows still sums the portions with the total until it
--- selects category_id: work_order_dashboard_costs, work_order_section_rollup, the project panels bundle and the
--- management pack. No screen writes a portion yet.
+-- Not here: the read side. 3042 makes every reader that sums direct_budget rows count the total once:
+-- work_order_dashboard_costs, work_order_section_rollup, the project panels bundle and the management pack.
+-- No screen writes a portion yet.
 -- Rollback: supabase/migrations/rollback/3040_work_order_plan_category_partition_down.sql
--- Proven by supabase/tests/database/3040_work_order_plan_category_partition.test.sql.
+-- Proven by supabase/tests/3040_work_order_plan_category_partition.test.sql.
 --
 -- Restated from the latest bodies: check_work_order_plan_line and audit_work_order_plan_line (1170), set_work_order_plan (2822).
 -- drops: audit_work_order_plan_line() | "pick constant text[] := array['section_id', 'discipline_id', 'kind', 'value', 'note'];" | the audit record carries the category (3040)
@@ -35,10 +40,10 @@ alter table public.work_order_plan_lines add column category_id uuid;
 alter table public.work_order_plan_lines
   add constraint work_order_plan_lines_category_fk foreign key (category_id)
     references public.work_order_cost_categories(id);
--- A portion is a whole-order direct budget figure: never a section figure, never another kind.
+-- A portion is a whole-order direct budget figure: never a section figure, never a discipline figure, never another kind.
 alter table public.work_order_plan_lines
   add constraint work_order_plan_lines_category_whole_direct_check
-    check (category_id is null or (kind = 'direct_budget' and section_id is null));
+    check (category_id is null or (kind = 'direct_budget' and section_id is null and discipline_id is null));
 
 -- One figure per work order, section, discipline, kind and category. Every existing figure has no category, so the
 -- key of each one is unchanged.
@@ -117,6 +122,39 @@ end $$;
 -- The form RPC runs as its caller, so its insert needs the new column.
 grant insert (category_id) on public.work_order_plan_lines to authenticated;
 
+-- Owner ruling 8 for every writer. After a statement inserts, updates or deletes a whole-order direct-budget figure
+-- (the total or a portion), the work order's portions must not exceed its total, and a portion needs a total.
+-- A definer, so the check sees every figure of the work order whatever the writer's row access. The advisory lock is
+-- the one set_work_order_plan takes: two writers of the same work order check one after the other, and each check reads
+-- the other's committed figures. Deferrable: the form RPC defers it to its own end, then checks it at once.
+create or replace function public.check_work_order_plan_partition() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_row public.work_order_plan_lines := case when tg_op = 'DELETE' then old else new end;
+  v_total numeric;
+  v_portions numeric;
+begin
+  if v_row.kind <> 'direct_budget' or v_row.section_id is not null or v_row.discipline_id is not null then
+    return null;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(v_row.work_order_id::text, 0));
+  select (select t.value from public.work_order_plan_lines t
+           where t.work_order_id = v_row.work_order_id and t.kind = 'direct_budget'
+             and t.section_id is null and t.discipline_id is null and t.category_id is null),
+         (select sum(p.value) from public.work_order_plan_lines p
+           where p.work_order_id = v_row.work_order_id and p.kind = 'direct_budget' and p.category_id is not null)
+    into v_total, v_portions;
+  if v_portions > coalesce(v_total, -1) then
+    raise exception 'WPVA_PLAN_PORTIONS: the category portions exceed the direct budget; lower them first' using errcode = '23514';
+  end if;
+  return null;
+end $$;
+revoke all on function public.check_work_order_plan_partition() from public, anon, authenticated;
+create constraint trigger work_order_plan_lines_partition
+  after insert or update or delete on public.work_order_plan_lines
+  deferrable initially immediate
+  for each row execute function public.check_work_order_plan_partition();
+
 -- set_work_order_plan (2822), restated: a change may name a category, which addresses a portion of the whole-order
 -- direct budget. Editor gates, work order scope, limits and refusals are the 2822 ones.
 create or replace function public.set_work_order_plan(p_project_id uuid, p_work_order_id uuid, p_changes jsonb)
@@ -144,11 +182,11 @@ begin
                   and w.org_id = public.auth_org_id()) then
     raise exception 'work order not found' using errcode = 'P0002';
   end if;
-  -- 3040: lock the whole-order direct-budget figures before the first write. Two forms saved at once then check the
-  -- partition (at the end of this function) one after the other, not each against a figure the other has not written yet.
-  perform 1 from public.work_order_plan_lines l
-   where l.org_id = public.auth_org_id() and l.work_order_id = p_work_order_id and l.kind = 'direct_budget'
-     and l.section_id is null and l.discipline_id is null for update;
+  -- 3040: take the work order's partition lock before the first write, the same key the partition trigger takes. Two
+  -- forms, or a form and a direct write, then check the partition one after the other, not each against a figure the
+  -- other has not written yet. The trigger waits for the end of this form, so the changes may come in any order.
+  perform pg_advisory_xact_lock(hashtextextended(p_work_order_id::text, 0));
+  set constraints public.work_order_plan_lines_partition deferred;
   if p_changes is null or jsonb_typeof(p_changes) <> 'array' or jsonb_array_length(p_changes) not between 1 and 200 then
     raise exception 'invalid plan changes' using errcode = '22023';
   end if;
@@ -158,7 +196,8 @@ begin
                  or (x ? 'note' and jsonb_typeof(x->'note') not in ('string', 'null'))
                  or (x ? 'section_id' and jsonb_typeof(x->'section_id') not in ('string', 'null'))
                  or jsonb_typeof(x->'value') not in ('string', 'null'))
-     or (select count(*) <> count(distinct (x->>'kind', x->>'section_id', x->>'category_id')) from jsonb_array_elements(p_changes) x) then
+     or (select count(*) <> count(distinct (x->>'kind', nullif(x->>'section_id', ''), nullif(x->>'category_id', '')))
+           from jsonb_array_elements(p_changes) x) then
     raise exception 'invalid plan changes' using errcode = '22023';
   end if;
   -- 3040: a category names a portion of the whole-order direct budget (owner ruling 7). It is a uuid, it never comes
@@ -218,5 +257,7 @@ begin
   if v_portions > coalesce(v_total, -1) then
     raise exception 'WPVA_PLAN_PORTIONS: the category portions exceed the direct budget; lower them first' using errcode = '23514';
   end if;
+  -- Run the deferred trigger checks now, inside the form, and leave the check immediate for the rest of the transaction.
+  set constraints public.work_order_plan_lines_partition immediate;
   return v_count;
 end $$;

@@ -327,6 +327,16 @@ function sumHours(values: number[]): number {
   return Math.round(values.reduce((t, v) => t + v, 0) * 10000) / 10000;
 }
 
+/** MP3.12 (migration 3040): a figure that names a cost category is a portion of the whole-order direct budget, never added to it. */
+export function isPlanPortion(plan: Pick<PlanLine, 'categoryId'>): boolean {
+  return plan.categoryId !== undefined && plan.categoryId !== null;
+}
+
+/** The whole-order figures the plan form edits: no section, no discipline and no category (a portion is not the total). */
+export function wholeOrderPlanFigures(plans: readonly PlanLine[], workOrderId: string): PlanLine[] {
+  return plans.filter((p) => p.workOrderId === workOrderId && p.disciplineId === null && (p.sectionId ?? null) === null && !isPlanPortion(p));
+}
+
 export function rollupProject(input: RollupInput): ProjectRollup {
   const { workOrders, lines, plans, split, restricted } = input;
   const counted = lines.filter((l) => l.reason === 'counted');
@@ -335,7 +345,8 @@ export function rollupProject(input: RollupInput): ProjectRollup {
   const cents = (l: CostAmountLine) => moneyUnits(l.amount);
 
   const planFor = (woId: string): WorkOrderFigures['plan'] => {
-    const own = plans.filter((p) => p.workOrderId === woId);
+    // A portion is part of the total, so the work order's plan figures leave it out (3040).
+    const own = plans.filter((p) => p.workOrderId === woId && !isPlanPortion(p));
     const money = (kind: PlanKind) => {
       const rows = own.filter((p) => p.kind === kind);
       return rows.length === 0 ? null : text(sumOrNull(rows.map((p) => moneyUnits(p.value))));

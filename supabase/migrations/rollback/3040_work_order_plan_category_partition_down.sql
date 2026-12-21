@@ -2,6 +2,7 @@
 -- Guarded: retire clients and allow the rollback before changing anything; refuse to discard a
 -- category portion somebody saved, refuse when an entry point was replaced after 3040, and let the
 -- column drop fail closed while anything else still depends on it. Audit events stay untouched.
+-- Roll back 3042 first: its readers name the category column, and a dropped column would break them at run time.
 do $$ begin
   if current_setting('app.allow_3040_rollback', true) is distinct from 'yes' then
     raise exception 'Set app.allow_3040_rollback to yes after retiring work-order plan category clients';
@@ -14,6 +15,19 @@ begin
     raise exception '3040 rollback refused: work_order_plan_lines carries category portions; remove them before rollback';
   end if;
 end $$;
+-- 3042 restates four readers to name category_id. Their bodies do not depend on the column in the catalogue, so the
+-- column drop below would not stop for them: refuse here instead.
+do $$
+begin
+  if exists (select 1 from pg_proc p
+              where p.oid in (to_regprocedure('public.work_order_section_rollup(uuid)'),
+                              to_regprocedure('public.work_order_dashboard_costs(uuid[])'),
+                              to_regprocedure('public.project_work_order_panels(uuid,boolean,boolean,boolean)'),
+                              to_regprocedure('public.project_plan_actual_sources(uuid[])'))
+                and p.prosrc like '%category_id%') then
+    raise exception '3040 rollback refused: a plan reader still names category_id; roll back 3042 first';
+  end if;
+end $$;
 -- Refuse to remove later replacements of the entry points. These are the exact 3040 bodies.
 do $$
 declare v record; v_oid regprocedure; v_src text;
@@ -21,7 +35,8 @@ begin
   for v in select * from (values
     ('public.check_work_order_plan_line()', '158d38edf0fdce93119c1148ddbc523d'),
     ('public.audit_work_order_plan_line()', 'c29df8fc5b2425364d2b16fa7e9dc55d'),
-    ('public.set_work_order_plan(uuid,uuid,jsonb)', '6e71c7b490f851d30e47358c26661e4e')) as checks(signature, expected) loop
+    ('public.set_work_order_plan(uuid,uuid,jsonb)', 'ac1d132f7945e17ee14d364463894497'),
+    ('public.check_work_order_plan_partition()', 'cc682e81751ba4fe0cc57113ab3ed355')) as checks(signature, expected) loop
     v_oid := to_regprocedure(v.signature);
     if v_oid is null then raise exception '3040 rollback: function missing: %', v.signature; end if;
     select prosrc into v_src from pg_proc where oid = v_oid;
@@ -30,6 +45,9 @@ begin
     end if;
   end loop;
 end $$;
+-- The partition trigger goes first: the setter restored below no longer defers it, and it reads the column.
+drop trigger work_order_plan_lines_partition on public.work_order_plan_lines;
+drop function public.check_work_order_plan_partition();
 -- Put the pre-3040 bodies back first: both work while the column still exists, so a failure below
 -- leaves a consistent schema (1170 guard and audit, 2822 setter; every line kept as they were).
 create or replace function public.check_work_order_plan_line() returns trigger
