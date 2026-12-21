@@ -218,7 +218,7 @@ const TimesheetsPage: React.FC = () => {
   const shownSaveStatus = spkMessage ?? (staleWeek ? t('timesheets:saveState.stale', 'This week changed elsewhere. Reload the page, then review your changes.') : saveStatusText);
 
   const actionProps = {
-    total: editTotals.weekly, weekStartDate, hasRows: editGridRows.length > 0, statusText: saveStatusText, invalidHours: invalidCells.size > 0, dirty, editValid: editValid && spkReady, duplicateRows, canSubmit: canSubmit && spkReady, spkMessage, hasHours: editBufferHasHours,
+    total: editTotals.weekly, weekStartDate, hasRows: editGridRows.length > 0, statusText: shownSaveStatus, invalidHours: invalidCells.size > 0, dirty, editValid: editValid && spkReady, duplicateRows, canSubmit: canSubmit && spkReady, spkMessage, hasHours: editBufferHasHours,
     hasEntries: currentWeekEntries.length > 0, saving: saveWeek.isPending, submitting: submit.isPending,
     deleting: deleteRow.isPending, isReconciling, onSave: () => { if (spkReady) commitSave(); }, onSubmit: () => { if (spkReady) requestSubmit(); },
   };
