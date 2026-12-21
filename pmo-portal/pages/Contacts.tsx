@@ -117,7 +117,7 @@ const Contacts: React.FC = () => {
   useEffect(() => {
     if (!directory.data || directory.isPlaceholderData || rawPageRows.length > 0 || serverTotal === 0 || page <= 1) return;
     setPage(Math.max(1, Math.ceil(serverTotal / pageSize)));
-  }, [directory.data, directory.isPlaceholderData, rawPageRows.length, serverTotal, page]);
+  }, [directory.data, directory.isPlaceholderData, rawPageRows.length, serverTotal, page, pageSize]);
 
   const [formTarget, setFormTarget] = useState<{ contact: ContactRow | null } | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<ContactRow | null>(null);

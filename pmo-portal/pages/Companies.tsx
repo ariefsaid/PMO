@@ -149,7 +149,7 @@ const Companies: React.FC = () => {
   useEffect(() => {
     if (!directory.data || directory.isPlaceholderData || rawPageRows.length > 0 || total === 0 || page <= 1) return;
     setPage(Math.max(1, Math.ceil(total / pageSize)));
-  }, [directory.data, directory.isPlaceholderData, rawPageRows.length, total, page]);
+  }, [directory.data, directory.isPlaceholderData, rawPageRows.length, total, page, pageSize]);
 
   // Modal: null = closed; { company: null } = create; { company } = edit.
   const [formTarget, setFormTarget] = useState<{ company: CompanyListRow | null } | null>(null);

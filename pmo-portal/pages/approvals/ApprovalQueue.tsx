@@ -11,6 +11,7 @@ import { PAGE_SIZE_CHOICES } from '@/src/hooks/usePageSize';
 import { weekLabel, type BulkController } from '../timesheets/TimesheetBulkApprove';
 import type { ProcurementBulkController } from './useProcurementBulkApprove';
 import type { DecisionQueueItem, DecisionQueueKind } from './decisionQueueItems';
+import { isBulkKind } from './isBulkKind';
 
 export interface DecisionQueueRowProps {
   item: DecisionQueueItem;
@@ -134,9 +135,6 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
     </div>
   );
 };
-
-/** Owner ruling 20 Dec 2026: only purchases and timesheets are decided in bulk. */
-export const isBulkKind = (kind: DecisionQueueKind): boolean => kind === 'procurement' || kind === 'timesheets';
 
 type RuleTranslate = (key: string, fallback: string) => string;
 const bulkRuleText = (kind: DecisionQueueKind, t: RuleTranslate) => kind === 'expense'

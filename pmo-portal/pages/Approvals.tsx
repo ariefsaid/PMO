@@ -30,7 +30,8 @@ import { PushAttentionSection } from './approvals/PushAttentionSection';
 import { EmployeeLinkConfirmSection } from './approvals/EmployeeLinkConfirmSection';
 import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection';
 import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
-import { DecisionKindRule, DecisionQueueRow, QueuePagination, isBulkKind } from './approvals/ApprovalQueue';
+import { DecisionKindRule, DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
+import { isBulkKind } from './approvals/isBulkKind';
 import { DecisionBulkBar, DecisionSelectionHeader } from './approvals/DecisionBulkBar';
 import { DecisionQueueHeader } from './approvals/DecisionQueueHeader';
 import { DecisionBarFrame, DecisionEvidenceFacts } from './approvals/DecisionEvidence';
@@ -734,7 +735,7 @@ const ApprovalsPageBody: React.FC = () => {
       setPage(targetPage, { replace: true });
     }
     setSelectedKey(saved.queueKey);
-  }, [location.key, orgId, selfId, realRole, effectiveRole, activeScopePending, filteredQueueItems, urlPage, setPage]);
+  }, [location.key, orgId, selfId, realRole, effectiveRole, activeScopePending, filteredQueueItems, urlPage, pageSize, setPage]);
 
   // One grammar at every width: below `lg` the preview stacks under the queue, so bring it into view.
   const pickItem = (key: string) => {

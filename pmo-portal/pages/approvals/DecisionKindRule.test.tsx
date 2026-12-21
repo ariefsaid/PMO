@@ -1,7 +1,8 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { DecisionKindRule, DecisionQueueRow, isBulkKind } from './ApprovalQueue';
+import { DecisionKindRule, DecisionQueueRow } from './ApprovalQueue';
+import { isBulkKind } from './isBulkKind';
 import type { DecisionQueueItem } from './decisionQueueItems';
 
 const claim = (id: string): DecisionQueueItem => ({
