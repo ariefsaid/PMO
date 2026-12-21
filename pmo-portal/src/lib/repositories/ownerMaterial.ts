@@ -6,8 +6,8 @@ export type { MaterialLine, MaterialRollupRow, Paged, ReconciliationStep, Materi
 export { MATERIAL_PAGE_SIZE } from '@/src/lib/db/ownerMaterial';
 
 export const ownerMaterialRepository = {
-  lines: (workOrderId: string, sectionId: string | null, page: number, pageSize?: number) => wrap(() => dal.listMaterialLines(workOrderId, sectionId, page, pageSize)),
-  rollup: (projectId: string, page: number, pageSize?: number) => wrap(() => dal.listMaterialRollup(projectId, page, pageSize)),
+  lines: (workOrderId: string, sectionId: string | null, page: number, pageSize?: number) => wrap(() => pageSize ? dal.listMaterialLines(workOrderId, sectionId, page, pageSize) : dal.listMaterialLines(workOrderId, sectionId, page)),
+  rollup: (projectId: string, page: number, pageSize?: number) => wrap(() => pageSize ? dal.listMaterialRollup(projectId, page, pageSize) : dal.listMaterialRollup(projectId, page)),
   orderNumbers: (ids: string[]) => wrap(() => dal.listOrderNumbers(ids)),
   config: () => wrap(() => dal.getMaterialConfig()),
   sectionStages: (workOrderId: string) => wrap(() => dal.listSectionStages(workOrderId)),

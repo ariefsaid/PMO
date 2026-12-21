@@ -34,7 +34,7 @@ export const ownAdvanceReads = {
 
 export const expenseClaimRepository: ExpenseClaimRepository = {
   list: (filters) => wrap(() => listExpenseClaims(filters)),
-  page: (filters, page, pageSize) => wrap(() => listExpenseClaimsPage(filters, page, undefined, pageSize)),
+  page: (filters, page, pageSize) => wrap(() => pageSize ? listExpenseClaimsPage(filters, page, undefined, pageSize) : listExpenseClaimsPage(filters, page)),
   listAll: (filters) => wrap(() => listAllExpenseClaimRows(filters)),
   count: (filters) => wrap(() => countExpenseClaims(filters)),
   get: (id) => wrap(() => getExpenseClaim(id)),
