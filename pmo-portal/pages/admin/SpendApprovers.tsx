@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { FramedList } from '@/src/components/blocks/FramedList';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -122,7 +123,10 @@ const SpendApprovers: React.FC = () => {
       v.minAmount === null
         ? repositories.orgSettings.addSpendApprover(v.profileId, v.projectId)
         : repositories.orgSettings.addSpendApprover(v.profileId, v.projectId, v.minAmount),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      safeTrack(() => trackJobDone('ADM-2'));
+      return invalidate();
+    },
   });
   const removeMutation = useMutation({
     mutationFn: (id: string) => repositories.orgSettings.removeSpendApprover(id),
@@ -303,6 +307,7 @@ const SpendApprovers: React.FC = () => {
 
   const openAdd = (mode: 'org' | 'project') => {
     setSaveError(null);
+    safeTrack(() => trackJobStarted('ADM-2'));
     setAdding(mode);
   };
 

@@ -5,6 +5,7 @@ import { seedWorkOrder } from './support/crewJourney';
 import { createJobRoleUser } from './support/jobRoleUser';
 import { cleanupAll } from './support/jobFixtures';
 import { pickComboboxOption, signIn, visibleToast } from './helpers';
+import { openListedWorkOrder } from './support/workOrderArea';
 import { revealDeferredSlots } from './support/contractWork';
 
 function primaryNavigation(page: Page) {
@@ -13,9 +14,7 @@ function primaryNavigation(page: Page) {
 
 async function openFixtureWorkOrder(page: Page, workOrder: { title: string; workOrderId: string }) {
   await primaryNavigation(page).locator('a[href="/work-orders"]').click();
-  await page.getByLabel('Search by number, title or project', { exact: true }).fill(workOrder.title);
-  await page.getByRole('link', { name: new RegExp(`^Open .*${workOrder.title}$`) })
-    .and(page.locator(`a[href="/work-orders/${workOrder.workOrderId}"]`)).click();
+  await openListedWorkOrder(page, workOrder.title, new RegExp(`^Open .*${workOrder.title}$`), workOrder.workOrderId);
   // Reach the deferred scope sections as a person does by scrolling the work order.
   await revealDeferredSlots(page);
 }

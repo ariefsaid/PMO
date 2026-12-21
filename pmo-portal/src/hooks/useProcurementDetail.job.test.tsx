@@ -60,7 +60,7 @@ describe('E13 PUR-3 and PM-3 done on the purchase transition', () => {
     h.transition.mockResolvedValueOnce(undefined);
     const { result } = renderHook(() => useProcurementMutations('p'), { wrapper });
     await act(async () => { await result.current.transition.mutateAsync({ to: 'Rejected' }); });
-    expect(sent()).toEqual(['PM-2', 'CF-AP-6', 'PM-3']);
+    expect(sent()).toEqual(['PM-2', 'CF-AP-6', 'DIR-2', 'PM-3']);
   });
 
   it('E13-REQ-03 a rejected save to Ordered sends no done', async () => {

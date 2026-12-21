@@ -17,6 +17,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { scrollBehavior } from '@/src/lib/motion';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
+import { allowExecutiveDecisionDestination, beginExecutiveDecision } from '@/src/lib/analytics/jobs/executiveDecision';
 import { TimesheetApprovalPreview } from './timesheets/ApprovalsQueue';
 import { TimesheetBulkConfirm, useTimesheetBulkApprove } from './timesheets/TimesheetBulkApprove';
 import { ProcurementBulkConfirm } from './approvals/ProcurementBulkApprove';
@@ -508,7 +509,14 @@ const ApprovalsPageBody: React.FC = () => {
     if (!hasWaitingItem || pm2Started.current) return;
     pm2Started.current = true;
     safeTrack(() => { trackJobStarted('PM-2'); trackJobStarted('CF-AP-6'); });
-  }, [hasWaitingItem]);
+  }, [hasWaitingItem, realRole]);
+
+  const beginDecision = useCallback(() => {
+    if (hasWaitingItem && realRole === 'Executive' && selfId && orgId) {
+      safeTrack(() => beginExecutiveDecision({ userId: selfId, orgId, role: realRole }));
+    }
+  }, [hasWaitingItem, realRole, selfId, orgId]);
+  useEffect(beginDecision, [beginDecision]);
 
   const countFor = useCallback(
     (kind: Scope) => decisionEntries.filter((entry: ApprovalPopulationEntry) => entry.kind === kind).length,
@@ -726,6 +734,8 @@ const ApprovalsPageBody: React.FC = () => {
 
   // One grammar at every width: below `lg` the preview stacks under the queue, so bring it into view.
   const pickItem = (key: string) => {
+    const kind = visibleQueueItems.find(item => item.key === key)?.kind;
+    if (kind === 'procurement' || kind === 'expense') beginDecision();
     pendingRestoreKeyRef.current = null;
     pendingFocusKeyRef.current = null;
     setSelectedKey(key);
@@ -882,7 +892,7 @@ const ApprovalsPageBody: React.FC = () => {
     bulkAmounts.push(`${formatNumberExact(hours)} ${t('approvals.bulk.hoursUnit', 'h')}`);
   }
   const startBulk = () => {
-    if (procCount) procurementBulk.setConfirmOpen(true);
+    if (procCount) { beginDecision(); procurementBulk.setConfirmOpen(true); }
     else if (sheetCount) timesheetBulk.setConfirmOpen(true);
   };
   const procurementConfirmController = {
@@ -936,12 +946,15 @@ const ApprovalsPageBody: React.FC = () => {
   })();
 
   const handlePreviewClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (!selectedItem || selectedItem.kind === 'procurement') return;
+    if (!selectedItem) return;
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (!orgId || !selfId) return;
     const target = event.target as HTMLElement | null;
+    if ((selectedItem.kind === 'expense' || selectedItem.kind === 'procurement') && target?.closest('button, a[data-return-open]')) beginDecision();
     const anchor = target?.closest<HTMLAnchorElement>('a[data-return-open]');
     if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+    if (anchor.origin === window.location.origin) safeTrack(() => allowExecutiveDecisionDestination(anchor.pathname));
+    if (selectedItem.kind === 'procurement') return;
     rememberPreviewSelection(location.key, {
       queueKey: selectedItem.key,
       orgId,

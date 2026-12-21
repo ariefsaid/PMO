@@ -1249,9 +1249,38 @@ describe('E13 PM-2 start on the Approvals page', () => {
     ]);
   });
 
+  it('opens a fresh executive attempt for the next purchase without counting reselection twice', async () => {
+    const { trackJobDone } = await import('@/src/lib/analytics/jobs');
+    authState.role = 'Executive';
+    procState.data = ['Steel', 'Gravel'].map(title => ({ id: title, title, status: 'Requested', requested_by_id: 'someone', total_value: 1000, currency: 'EUR' }));
+    renderPage('procurement');
+    await userEvent.click(await screen.findByRole('button', { name: /Steel/i }));
+    trackJobDone('DIR-2');
+    await userEvent.click(screen.getByRole('button', { name: /Gravel/i }));
+    trackJobDone('DIR-2');
+    expect(jobEvents().filter(e => e.properties.job_id === 'DIR-2').map(e => e.event)).toEqual([
+      'user_job_started', 'user_job_done', 'user_job_started', 'user_job_done',
+    ]);
+  });
+
   it('sends nothing when no item waits', () => {
     queryState.data = [];
     renderPage('timesheets');
     expect(jobEvents()).toEqual([]);
   });
+});
+
+it('starts an executive attempt and transfers it only through the selected record link', async () => {
+  const lifecycle = await import('@/src/lib/analytics/jobs/executiveDecision');
+  const start = vi.spyOn(lifecycle, 'beginExecutiveDecision');
+  const transfer = vi.spyOn(lifecycle, 'allowExecutiveDecisionDestination');
+  authState.role = 'Executive';
+  procState.data = [{ id: 'pr-1', title: 'Structural steel', status: 'Requested', requested_by_id: 'someone', total_value: 1000, currency: 'EUR' }];
+  renderPage('procurement');
+  await waitFor(() => expect(start).toHaveBeenCalledWith({ userId: 'u-mgr', orgId: 'org-1', role: 'Executive' }));
+  await userEvent.click(screen.getByRole('button', { name: /Structural steel/i }));
+  await userEvent.click(await screen.findByRole('link', { name: 'Open Structural steel' }));
+  expect(transfer).toHaveBeenCalledWith('/procurement/pr-1');
+  start.mockRestore();
+  transfer.mockRestore();
 });

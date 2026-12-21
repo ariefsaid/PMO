@@ -5,7 +5,7 @@ import { exactly, pickComboboxOption } from './helpers';
 import { siteRole } from './support/siteRoleJourney';
 import { createBillingFixture, cleanupBilling, type BillingFixture } from './support/billingFixture';
 import { inDays, need, ORG_ID } from './support/jobJourney';
-import { openRowUpdate, openWorkOrderArea } from './support/workOrderArea';
+import { openRowUpdate, openListedWorkOrder, openWorkOrderArea } from './support/workOrderArea';
 import { revealDeferredSlots } from './support/contractWork';
 
 const fixtures = JSON.parse(readFileSync(new URL('./UXS-3571-role-handover-fixtures.json', import.meta.url), 'utf8')) as {
@@ -44,8 +44,7 @@ test('UXS-3571 the quality inspector attaches evidence to the step and Finance s
     // The Quality Inspector opens the Work order menu and attaches the approved report to their owned step.
     await quality.login(page);
     await page.getByRole('link', { name: 'Work order', exact: true }).click();
-    await page.getByLabel('Search by number, title or project', { exact: true }).fill(fixture.workOrderNumber);
-    await page.getByRole('link', { name: new RegExp(`Open ${fixture.workOrderNumber}`) }).click();
+    await openListedWorkOrder(page, fixture.workOrderNumber, new RegExp(`^Open ${fixture.workOrderNumber}`), fixture.workOrderId);
     await openWorkOrderArea(page, 'billing');
     const stepName = `${fixture.documentTitle} quality check`;
     await expect(page.getByTestId('wo-billing-step').filter({ hasText: stepName })).toBeVisible({ timeout: 25_000 });
@@ -63,8 +62,7 @@ test('UXS-3571 the quality inspector attaches evidence to the step and Finance s
     // A base Engineer can read a billing step but cannot attach claim evidence to it.
     await viewer.login(page);
     await page.getByRole('link', { name: 'Work order', exact: true }).click();
-    await page.getByLabel('Search by number, title or project', { exact: true }).fill(fixture.workOrderNumber);
-    await page.getByRole('link', { name: new RegExp(`Open ${fixture.workOrderNumber}`) }).click();
+    await openListedWorkOrder(page, fixture.workOrderNumber, new RegExp(`^Open ${fixture.workOrderNumber}`), fixture.workOrderId);
     await openWorkOrderArea(page, 'billing');
     await expect(page.getByTestId('wo-billing-step').filter({ hasText: stepName })).toBeVisible({ timeout: 25_000 });
     await expect(page.getByRole('button', { name: `Update ${stepName}`, exact: true })).toHaveCount(0);

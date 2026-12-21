@@ -52757,10 +52757,33 @@
     },
     {
       "schema": "public",
+      "name": "non_working_date_relabel",
+      "arguments": "p_date date, p_old_label text, p_created_at timestamp with time zone, p_label text",
+      "argumentNames": [
+        "p_date",
+        "p_old_label",
+        "p_created_at",
+        "p_label"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "non_working_date_remove",
       "arguments": "p_date date",
       "argumentNames": [
         "p_date"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "non_working_date_remove_if_unchanged",
+      "arguments": "p_date date, p_old_label text, p_created_at timestamp with time zone",
+      "argumentNames": [
+        "p_date",
+        "p_old_label",
+        "p_created_at"
       ],
       "execute": true
     },

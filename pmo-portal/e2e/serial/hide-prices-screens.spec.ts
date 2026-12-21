@@ -100,6 +100,8 @@ test('Admin hides purchase and stock prices from a requester while a procurement
     await adminPage.goto('/administration/accounting#org-hide-prices');
     const card = adminPage.locator('#org-hide-prices');
     await card.getByRole('button', { name: 'Hide prices from requesters', exact: true }).click();
+    await adminPage.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect(adminPage.getByRole('button', { name: 'Reset', exact: true })).toHaveCount(0);
     await expect(card.getByRole('button', { name: 'Show prices to requesters again' })).toBeVisible();
 
     await pinLocale(requesterPage, () => requesterLocale);

@@ -94,9 +94,11 @@ export interface ImportWizardProps<Input> {
   descriptor: ImportDescriptor<Input>;
   /** Close the wizard. `didImport` is true when at least one row was created (drives refetch). */
   onClose: (didImport: boolean) => void;
+  /** At least one write succeeded and no rows failed validation or commit. */
+  onImportComplete?: () => void;
 }
 
-export function ImportWizard<Input>({ descriptor, onClose }: ImportWizardProps<Input>) {
+export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: ImportWizardProps<Input>) {
   // The wizard's own chrome (titles, subtitles, buttons) reads the `import` catalogue; declaring the
   // namespace here fetches it on mount (CATALOGUES.md route 1) instead of relying on the
   // missing-key handler's on-demand fetch + re-render.
@@ -105,6 +107,13 @@ export function ImportWizard<Input>({ descriptor, onClose }: ImportWizardProps<I
   // "Complete" only when every line became a record. A line already there is not a failure; a line the write refused,
   // or the preview refused for its errors, is a line not imported.
   const someNotImported = (wiz.result?.failed.length ?? 0) > 0 || wiz.validation.some((v) => !v.valid && !v.already);
+  const reported = useRef(false);
+  useEffect(() => {
+    if (wiz.step !== 'result' || !wiz.result || reported.current || someNotImported) return;
+    if (wiz.result.created + (wiz.result.updated ?? 0) === 0) return;
+    reported.current = true;
+    onImportComplete?.();
+  }, [wiz.step, wiz.result, someNotImported, onImportComplete]);
   const subId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const [pendingExit, setPendingExit] = React.useState<PendingImportExit | null>(null);

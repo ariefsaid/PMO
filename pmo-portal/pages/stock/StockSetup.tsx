@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import { ToolbarPanel, ToolbarRow } from '@/src/components/templates/ToolbarRow';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
@@ -360,6 +361,7 @@ interface Values { code: string; name: string; wholeOnly: boolean; kind: 'centra
 
 const MasterFormModal: React.FC<FormProps> = ({ which, row, projects, onClose, onDone }) => {
   const { t } = useTranslation('stock');
+  React.useEffect(() => { safeTrack(() => trackJobStarted('ADM-4')); }, []);
   const m = useStockMasterMutations();
   const vendors = useCompanyOptions({ enabled: which === 'warehouses' }, 'Vendor');
   const errorCopy = useErrorCopy();
@@ -406,6 +408,7 @@ const MasterFormModal: React.FC<FormProps> = ({ which, row, projects, onClose, o
           const input: StockWarehouseInput = { code: v.code, name: v.name, kind: v.kind, projectId: v.kind === 'vendor' ? null : v.projectId || null, coverValue: v.cover.trim() ? v.cover.trim() : null, ...(v.kind === 'vendor' ? { vendorCompanyId: v.vendorCompanyId || null } : whRow?.kind === 'vendor' ? { vendorCompanyId: null } : {}) };
           if (row) await m.updateWarehouse.mutateAsync({ id: row.id, input }); else await m.createWarehouse.mutateAsync(input);
         }
+        safeTrack(() => trackJobDone('ADM-4'));
         onDone(isEdit);
       } catch (err) {
         setSaveError(errorCopy(err, isEdit ? 'update' : 'create'));

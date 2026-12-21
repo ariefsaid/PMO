@@ -12,7 +12,7 @@ import { Avatar } from '@/src/components/blocks/Avatar';
 import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { useProcurementItemEligibility } from '@/src/hooks/useProcurementItemEligibility';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
+import { safeTrack, trackJobDone, trackJobStarted, trackJobStartedOnce, cancelJobStarted } from '@/src/lib/analytics';
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -281,6 +281,7 @@ const ProcurementDetails: React.FC = () => {
   }, [captureKind, showCreateGR, showCreateVI, showVICapture]);
   // Job starts: PUR-1 RFQ capture, PUR-3 purchase order capture, PUR-4 goods receipt form, PUR-5 invoice capture.
   useEffect(() => {
+    if (captureKind === 'payment') safeTrack(() => trackJobStartedOnce('AP-2'));
     if (captureKind === 'rfq') safeTrack(() => trackJobStarted('PUR-1'));
     if (captureKind === 'purchase_order') safeTrack(() => trackJobStarted('PUR-3'));
   }, [captureKind]);
@@ -342,7 +343,11 @@ const ProcurementDetails: React.FC = () => {
     guardHistory: true,
     onBlocked: (leave) => setPendingCaptureLeave(() => leave),
   });
+  const paymentCaptureSaved = useRef(false);
+  useEffect(() => () => { safeTrack(() => cancelJobStarted('AP-2')); }, [procurementId]);
   const closeCapture = () => {
+    if (captureKind === 'payment' && !paymentCaptureSaved.current) safeTrack(() => cancelJobStarted('AP-2'));
+    paymentCaptureSaved.current = false;
     setCaptureDirty(false);
     setCaptureKind(null);
   };
@@ -725,7 +730,7 @@ const ProcurementDetails: React.FC = () => {
     if (captureKind === 'purchase_request') return recordMutations.createPurchaseRequest.mutateAsync(input as Parameters<typeof recordMutations.createPurchaseRequest.mutateAsync>[0]);
     if (captureKind === 'rfq') return recordMutations.createRfq.mutateAsync(input as Parameters<typeof recordMutations.createRfq.mutateAsync>[0]);
     if (captureKind === 'purchase_order') return recordMutations.createPurchaseOrder.mutateAsync(input as Parameters<typeof recordMutations.createPurchaseOrder.mutateAsync>[0]);
-    if (captureKind === 'payment') return recordMutations.createPayment.mutateAsync(input as Parameters<typeof recordMutations.createPayment.mutateAsync>[0]);
+    if (captureKind === 'payment') return recordMutations.createPayment.mutateAsync(input as Parameters<typeof recordMutations.createPayment.mutateAsync>[0]).then((result) => { paymentCaptureSaved.current = true; return result; });
     return Promise.resolve(undefined);
   };
   const busyCapturing = captureKind === 'purchase_request' ? recordMutations.createPurchaseRequest.isPending
@@ -1306,7 +1311,10 @@ const ProcurementDetails: React.FC = () => {
         }
         loading={confirmInFlight}
         error={mutationError}
-        onCancel={() => setPendingConfirm(null)}
+        onCancel={() => {
+          if (pendingConfirm?.kind === 'transition' && pendingConfirm.to === 'Paid') safeTrack(() => cancelJobStarted('AP-2'));
+          setPendingConfirm(null);
+        }}
         onConfirm={() => void commitConfirm()}
       />
 

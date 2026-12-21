@@ -79,11 +79,7 @@ const companyReady: Route['ready'] = async (page, _width, language) => {
 };
 const financeReady: Route['ready'] = async (page, _width, language) => {
   const areas = page.getByRole('region', { name: language === 'id' ? 'Area keuangan' : 'Finance areas' });
-  // ux/1110 recomposed the hub's area cards into one KPI row: each area is a whole-surface link
-  // ("Open Receivables") whose tile carries the figure in `.tabular` with the exact amount as the
-  // figure's title. The three doorway figures are the readiness signal; the statement tile is
-  // deliberately hidden (the IDR fixture answers `statement.unpublished`, so the page reports it in
-  // the "N figures hidden" line instead of drawing a tile).
+  // Three known balances and an unpublished statement share the same row.
   for (const [href, amount] of [
     ['/finance/receivables', FINANCE_FIXTURE.receivable],
     ['/finance/payables', FINANCE_FIXTURE.payable],
@@ -93,11 +89,12 @@ const financeReady: Route['ready'] = async (page, _width, language) => {
     await expect(tile.getByRole('status')).toHaveCount(0);
     await expectFixtureAmount(tile.locator('.tabular').first(), amount, language);
   }
-  await expect(areas.locator('.tabular')).toHaveCount(3);
-  // The statement tile is deliberately absent (the IDR fixture answers `statement.unpublished`);
-  // the page says so once, in its hidden-figures line, instead of drawing an empty tile.
+  await expect(areas.locator('.tabular')).toHaveCount(4);
+  const statement = areas.locator('a[href="/finance/statements"]').locator('xpath=..');
+  await expect(statement.locator('.tabular')).toHaveText('—');
+  await expect(statement.getByText(language === 'id' ? 'Belum diketahui' : 'Unknown', { exact: true })).toBeVisible();
   await expect(page.getByTestId('figures-hidden').first()).toContainText(
-    language === 'id' ? /angka disembunyikan/ : /figure hidden/,
+    language === 'id' ? '1 angka belum diketahui: Laba bersih' : '1 figure unknown: Net profit',
   );
 };
 const reportReady: Route['ready'] = async (page, _width, language) => {

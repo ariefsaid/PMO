@@ -33,13 +33,19 @@ const maxDisplacement = (page: Page) => page.evaluate(() => {
   let max = 0;
   let maxVisible = 0;
   let who = '';
+  let visibleMover = '';
   document.querySelectorAll<HTMLElement>('[data-nbr-id]').forEach((e) => {
     if (e.closest('[data-testid="kanban-column-pending"], [data-testid="sales-phone-list-pending"]')) return;
     const d = Math.abs(e.getBoundingClientRect().top + window.scrollY - Number(e.dataset.nbrTop));
-    if (e.dataset.nbrVisible === '1' && d > maxVisible) maxVisible = d;
+    if (e.dataset.nbrVisible === '1' && d > maxVisible) {
+      maxVisible = d;
+      const ancestor = e.closest('[data-testid]');
+      visibleMover = [e.tagName, e.getAttribute('role'), ancestor?.getAttribute('data-testid'),
+        e.dataset.nbrTop, e.getBoundingClientRect().top + window.scrollY].join(' ');
+    }
     if (d > max) { max = d; who = `${e.tagName.toLowerCase()}${e.dataset.testid ? '#' + e.dataset.testid : ''}[${(e.textContent ?? '').trim().slice(0, 40)}]`; }
   });
-  return { max: Math.round(max * 100) / 100, visible: Math.round(maxVisible * 100) / 100, who };
+  return { max: Math.round(max * 100) / 100, visible: Math.round(maxVisible * 100) / 100, who, visibleMover };
 });
 const rectOf = (page: Page, selector: string) => page.evaluate((sel) => {
   const el = document.querySelector(sel);
@@ -91,10 +97,10 @@ for (const lang of LANGS) {
         await expect(page.locator('[data-testid="kanban-column-pending"], [data-testid="sales-phone-list-pending"]')).toHaveCount(0, { timeout: 8000 });
         await page.waitForTimeout(300);
         const after = await contentHeight(page);
-        const { max: displacedAll, visible: displaced, who } = await maxDisplacement(page);
+        const { max: displacedAll, visible: displaced, who, visibleMover } = await maxDisplacement(page);
         if (displacedAll > 1) console.log(`DEBUG off-screen mover: ${who}`);
         console.log(`MEASURE item1 sales ${lang.code} ${width}px: busyRegions=${busyBefore} (aria-busy total ${pending}) mainHeight ${before.main} -> ${after.main} scrollHeight ${before.scroll} -> ${after.scroll} displacement of content visible in the viewport=${displaced}px (all content incl. off-screen=${displacedAll}px; page grows ${after.scroll - before.scroll}px as the held rows arrive)`);
-        expect(displaced).toBeLessThanOrEqual(1);
+        expect(displaced, `Largest visible move (tag, role, test id, before and after): ${visibleMover}`).toBeLessThanOrEqual(1);
         expect(busyBefore).toBeGreaterThan(0);
       });
 

@@ -140,3 +140,17 @@ describe('ApplyReceiptForm (#1415)', () => {
     expect(screen.queryByText(/0.*outstanding/)).not.toBeInTheDocument();
   });
 });
+
+it('discards an allocation attempt when the form closes unsaved', async () => {
+  const { analyticsClient } = await import('@/src/lib/analytics/client');
+  const { trackJobDone } = await import('@/src/lib/analytics/jobs');
+  const capture = vi.spyOn(analyticsClient, 'capture').mockImplementation(() => {});
+  try {
+    const form = render(<FinanceI18nTestProvider><ApplyReceiptForm receipt={receipt} unapplied={100}
+      invoices={[invoice('one')]} onApply={vi.fn()} onClose={vi.fn()} /></FinanceI18nTestProvider>);
+    form.unmount();
+    trackJobDone('AR-4');
+    expect(capture).toHaveBeenCalledWith('user_job_started', { job_id: 'AR-4' });
+    expect(capture).not.toHaveBeenCalledWith('user_job_done', expect.anything());
+  } finally { capture.mockRestore(); }
+});
