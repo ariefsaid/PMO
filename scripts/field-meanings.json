@@ -587,7 +587,7 @@
       "expect": {
         "owner": "CategoryCard",
         "value": "''",
-        "writer": "(key) => { if (key) setHidden((h) => [...h, key]); }",
+        "writer": "(key) => { if (key) setHidden([...hidden, key]); }",
         "input": "jobRoleOptions",
         "tiers": [
           "manager",
@@ -596,6 +596,9 @@
         ],
         "filter": "jobRoleOptions.filter((o) => o.value !== 'administrator' && !hidden.includes(o.value))",
         "flow": [
+          "stageAccess(ROLE_ORDER.filter((r) => roles.has(r)), nextHidden)",
+          "setAccessDraft(key === baseline ? null : { roles: nextRoles, hidden: nextHidden, baseline })",
+          "onSaveRoles(accessDraft.roles, accessDraft.hidden)",
           "onSaveRoles(ROLE_ORDER.filter((r) => roles.has(r)), hidden)"
         ]
       }

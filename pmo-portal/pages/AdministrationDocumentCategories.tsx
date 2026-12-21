@@ -150,6 +150,7 @@ const CategoryCard: React.FC<{
     const key = JSON.stringify([ROLE_ORDER.filter((r) => nextRoles.includes(r)), [...nextHidden].sort()]);
     setAccessDraft(key === baseline ? null : { roles: nextRoles, hidden: nextHidden, baseline });
   };
+  const setHidden = (nextHidden: string[]) => stageAccess(ROLE_ORDER.filter((r) => roles.has(r)), nextHidden);
   const roleName = useBuiltInRoleName();
   const jobRoleOptions = useJobRoleOptions(t('administration:documentCategories.hideChoose', 'Hide from a job role…'));
   const hideOptions = jobRoleOptions.filter((o) => o.value !== 'administrator' && !hidden.includes(o.value));
@@ -243,10 +244,10 @@ const CategoryCard: React.FC<{
           : <ul className="flex flex-wrap gap-1">{hidden.map((key) => (
             <li key={key} className="inline-flex items-center"><Badge>{roleName(key)}</Badge>{canManage && (
               <Button variant="ghost" size="sm" disabled={busy} aria-label={t('administration:documentCategories.unhide', 'Show it to {{role}} again', { role: roleName(key) })}
-                onClick={() => stageAccess(ROLE_ORDER.filter((r) => roles.has(r)), hidden.filter((k) => k !== key))}>{t('administration:documentCategories.unhideShort', 'Remove')}</Button>)}</li>))}</ul>}
+                onClick={() => setHidden(hidden.filter((k) => k !== key))}>{t('administration:documentCategories.unhideShort', 'Remove')}</Button>)}</li>))}</ul>}
         {canManage && (
           <SelectField disabled={busy} label={t('administration:documentCategories.hideFrom', 'Hide from a job role')} hideLabel value="" options={hideOptions} compact
-            onChange={(key) => { if (key) stageAccess(ROLE_ORDER.filter((r) => roles.has(r)), [...hidden, key]); }} />
+            onChange={(key) => { if (key) setHidden([...hidden, key]); }} />
         )}
       </div>
 
