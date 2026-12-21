@@ -435,11 +435,14 @@ describe('company home loading gates: one read failed', () => {
 });
 
 describe('company home states keep the filled structure', () => {
-  it('a failed dashboard read keeps the margin tile in the figures band (same tiles as loaded)', () => {
+  it('a failed dashboard read keeps Known margin as a figure with Retry in the Project health header', () => {
     h.reads.dashboard = failed;
     renderExec();
-    expect(within(band()).getByText('Known margin')).toBeInTheDocument();
-    expect(within(band()).getAllByText('Could not be loaded')).toHaveLength(2);
+    const margin = screen.getByTestId('health-known-margin');
+    expect(margin).toHaveTextContent('Known margin on billed work');
+    expect(within(margin).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(within(band()).queryByText('Known margin')).not.toBeInTheDocument();
+    expect(within(band()).getAllByText('Could not be loaded')).toHaveLength(1);
   });
 
   it('the failed tile is one line: its message and Retry sit together', () => {

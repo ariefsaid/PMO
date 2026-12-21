@@ -28,6 +28,7 @@ const h = vi.hoisted(() => ({
   needs: {} as Record<string, unknown>,
   role: 'Executive' as 'Executive' | 'Admin' | 'Finance',
   managementViews: false,
+  margin: true,
 }));
 
 vi.mock('@/src/hooks/useWorkInHand', () => ({
@@ -62,7 +63,10 @@ vi.mock('@/src/components/dashboard/restructure/useCompanyFigures', () => ({
         { id: 'p1', name: 'River project', short_name: null, client_name: null, contract_value: 100, currency: 'USD', budget: 1500000, spent: 900000, actual_complete: true, actual_currency: 'USD', budget_currency: 'USD', status: 'Ongoing Project', attention_signals: 1, overdue_items: 2, overdue_tasks: 2, overdue_milestones: 1, overdue_invoices: 0, waiting_approvals: 0, over_budget: false, budget_used_ratio: null },
       ],
     },
-    today: [{ id: 'contract-on-hand', label: 'Contract on hand', value: '$1,000', amounts: [{ currency: 'USD', amount: 1_000 }], href: '/projects' }],
+    today: [
+      { id: 'contract-on-hand', label: 'Contract on hand', value: '$1,000', amounts: [{ currency: 'USD', amount: 1_000 }], href: '/projects' },
+      ...(h.margin ? [{ id: 'billed-margin', label: 'Known margin on billed work', value: '$250', amounts: [{ currency: 'USD', amount: 250 }], href: '/finance' }] : []),
+    ],
     period: [],
     invoicedTrend: [],
     collectedByMonth: [],
@@ -197,6 +201,7 @@ beforeEach(() => {
   h.workOrders = { data: [], isPending: false, isError: false, refetch: vi.fn() };
   h.needs = {};
   h.managementViews = false;
+  h.margin = true;
 });
 
 const classOf = (node: HTMLElement) => node.className;
@@ -292,5 +297,41 @@ describe('polish (AC-7 to AC-10)', () => {
   it('the Billing chart sits beside Left to bill from 1100px', () => {
     renderDashboard('Executive');
     expect(classOf(screen.getByTestId('billing-body'))).toContain('min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]');
+  });
+});
+
+describe('picture gaps (gate items 6 to 8)', () => {
+  it('6: the first row holds no Known margin card and it sits in the Project health header', async () => {
+    renderDashboard('Executive');
+    const health = await screen.findByTestId('project-health', {}, { timeout: 15_000 });
+    const region = screen.getByRole('region', { name: 'Company figures' });
+    expect(within(region).queryByText(/Known margin/)).not.toBeInTheDocument();
+    const figure = within(health).getByTestId('health-known-margin');
+    expect(figure).toHaveTextContent('Known margin');
+    expect(figure).toHaveTextContent('$250');
+    expect(within(figure).getByRole('link')).toHaveAttribute('href', '/finance');
+  });
+
+  it('6: no Known margin figure is drawn when the accounting source gives none', async () => {
+    h.margin = false;
+    renderDashboard('Executive');
+    const health = await screen.findByTestId('project-health', {}, { timeout: 15_000 });
+    expect(within(health).queryByTestId('health-known-margin')).not.toBeInTheDocument();
+  });
+
+  it('7: the Status pill wraps, so no status is clipped', async () => {
+    renderDashboard('Executive');
+    const health = await screen.findByTestId('project-health', {}, { timeout: 15_000 });
+    const pill = within(health).getAllByText('Ongoing').map((node) => node.closest('[title]') ?? node)[0];
+    expect(pill.className).toContain('whitespace-normal');
+    expect(pill.className).not.toContain('whitespace-nowrap');
+    expect(pill.className).toContain('h-auto');
+  });
+
+  it('8: the KPI cards take two columns on a phone', async () => {
+    renderDashboard('Executive');
+    await screen.findByTestId('project-health', {}, { timeout: 15_000 });
+    const region = screen.getByRole('region', { name: 'Company figures' });
+    expect(region.className).toContain('max-[639px]:grid-cols-2');
   });
 });

@@ -30,8 +30,10 @@ export const ProjectHealthTable: React.FC<{
   budgetLinkOnOverBudget?: boolean;
   /** The contract column; the director dashboard hides it where the table sits in two thirds of the page and is narrow. */
   showContract?: boolean;
+  /** A secondary figure beside the title (the director's Known margin). */
+  headerFigure?: React.ReactNode;
   className?: string;
-}> = ({ rows, delivery, total, stateSlot, budgetLinkOnOverBudget = false, showContract = true, className }) => {
+}> = ({ rows, delivery, total, stateSlot, budgetLinkOnOverBudget = false, showContract = true, headerFigure, className }) => {
   const { t } = useTranslation('dashboard');
   const { t: ts } = useTranslation('status');
 
@@ -102,7 +104,7 @@ export const ProjectHealthTable: React.FC<{
         row.contract_value == null ? null : <span className="tabular">{money(row.contract_value, row.currency)}</span>
       ))] : []),
       column('status', t('home.colStatus', 'Status'), 110, (row) => {
-        return <StatusPill record="project" state={row.status} />;
+        return <StatusPill record="project" state={row.status} wrap />;
       }),
     ];
   }, [budgetLinkOnOverBudget, delivery, showContract, t, ts]);
@@ -128,7 +130,7 @@ export const ProjectHealthTable: React.FC<{
               : t('home.healthCount', '{{count}} of {{total}} active projects, worst first', { count: rows.length, total })}
           </CardDescription>
         )}
-        <CardAction><CardLink to="/projects">{t('home.allProjectsBare', 'All projects')}</CardLink></CardAction>
+        <CardAction><span className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">{headerFigure}<CardLink to="/projects">{t('home.allProjectsBare', 'All projects')}</CardLink></span></CardAction>
       </CardHeader>
       {stateSlot ? <div className="px-4 py-2">{stateSlot}</div>
         : rows.length === 0 ? <p className="px-4 py-4 text-muted-foreground">{t('home.noActiveProjects', 'No active projects.')}</p>

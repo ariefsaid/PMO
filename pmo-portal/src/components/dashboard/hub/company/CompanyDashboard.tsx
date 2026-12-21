@@ -467,7 +467,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     </div>
   );
   // Each tile carries its own error, so one failed read never hides the healthy figures beside it.
-  const tilesRow = (tileList: React.ReactNode[]) => <KPIRow panelInset dashboardCount={tileList.length} aria-label={t('dashboard:hub.company.keyFigures', 'Company figures')}>{tileList}</KPIRow>;
+  const tilesRow = (tileList: React.ReactNode[]) => <KPIRow panelInset dashboardCount={tileList.length} className="max-[639px]:grid-cols-2" aria-label={t('dashboard:hub.company.keyFigures', 'Company figures')}>{tileList}</KPIRow>;
 
   if (overview) {
     // The page is the `DashboardPage` template (one 12-column grid, one gutter). Hub order:
@@ -483,14 +483,26 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     // A1: every tile fills in on its own read; there is no band-wide skeleton or band-wide error.
     // Each tile carries a secondary line so their captions end together at the band's foot.
     const marginStatus = figures.figureStatus('billed-margin');
+    // The picture has four cards. Known margin stays on the page as a secondary figure in the Project health header.
+    const marginFigure = !finance && ((marginStatus.pending && marginShownBefore) || marginStatus.error || margin?.amounts) ? (() => {
+      const label = t('hub.company.knownMarginOnBilledWork', 'Known margin on billed work');
+      const value = margin?.amounts ? moneyTileValue(margin.amounts, orgCurrency) : null;
+      return (
+        <span data-testid="health-known-margin" className="text-control text-muted-foreground tabular">
+          {marginStatus.error
+            ? <>{label}: <button type="button" className="font-medium text-primary-text hover:underline" onClick={() => marginStatus.retry?.()}>{t('common:retry', 'Retry')}</button></>
+            : marginStatus.pending || !value ? <>{label}: …</>
+              : <Link to={margin?.href ?? '/finance'} title={helpText['billed-margin']} className="hover:underline">{label}: <span className="font-medium text-foreground" title={value.primaryExact}>{value.primaryValue}</span></Link>}
+        </span>
+      );
+    })() : undefined;
     const bandTiles = [
       moneyTile(todayFigure('contract-on-hand'), { icon: 'doc', tone: 'blue', label: t('hub.company.contractOnHandShort', 'Contract on hand'), sublabel: t('hub.company.excludingTax', 'excl. tax'), linkLabel: t('figures.contractOnHand', 'Contract on hand · excl. tax'), caption: onHandCount === undefined ? '' : t('home.signedContractCount', { count: onHandCount, defaultValue_one: '{{count}} with a signed contract', defaultValue_other: '{{count}} with a signed contract' }), reason: t('home.reasonContract', 'contract values are missing') }),
       moneyTile(invoiced, { icon: 'invoices', tone: 'violet', label: t('home.invoiced', 'Invoiced'), caption: periodLabel, trend: figures.trendInvoicedByMonth && figures.trendInvoicedByMonth.length >= 3 ? figures.trendInvoicedByMonth.map((month) => month.amount) : undefined, trendLabel: t('home.invoicedByMonth', 'Invoiced · last 12 completed months') }),
       moneyTile(collected, { ...collectedOpts, icon: 'payments', tone: 'green', trend: !collectedUnsynced && figures.collectedByMonth && trendMonths.length >= 3 ? trendMonths.map((month) => figures.collectedByMonth?.get(month) ?? 0) : undefined, trendLabel: t('home.collectedByMonth', 'Collected · last 12 completed months') }),
       moneyTile(leftToBill, { icon: 'clock', tone: 'amber', label: t('home.leftToBill', 'Left to bill'), caption: leftToBillNote ?? t('home.onSignedContracts', 'On signed contracts') }),
-      // One label in every state: the figure is always the known amount (AC-1414), so it says so before its read lands.
-      // While loading, the tile is held only if it showed last time, so the band does not settle from five to four.
-      (marginStatus.pending && marginShownBefore) || marginStatus.error || margin?.amounts
+      // Finance keeps its fifth card. One label in every state: the figure is always the known amount (AC-1414).
+      finance && ((marginStatus.pending && marginShownBefore) || marginStatus.error || margin?.amounts)
         ? moneyTile(margin, { icon: 'chart-column', tone: 'blue', label: t('hub.company.knownMarginShort', 'Known margin'), sublabel: t('hub.company.onBilledWork', 'on billed work'), linkLabel: t('hub.company.knownMarginOnBilledWork', 'Known margin on billed work'), caption: t('home.marginCaption', 'Billed revenue less spending') }) : null,
     ].filter((tile) => tile !== null);
     // Each card takes its natural height; for Executive/Admin, Purchasing by stage (the right column's last card)
@@ -511,11 +523,11 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     // Director: the table sits in two thirds of the page, so the contract column shows only where it fits (1440px and wider, or below 1100px).
     const healthClass = finance ? 'min-w-0 min-[900px]:col-span-12' : 'min-w-0';
     const healthCard = wide
-      ? <React.Suspense fallback={<div className={healthClass}>{tableHold}</div>}><ProjectHealthTable className={healthClass} showContract={finance || contractFits} rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} /></React.Suspense>
+      ? <React.Suspense fallback={<div className={healthClass}>{tableHold}</div>}><ProjectHealthTable className={healthClass} showContract={finance || contractFits} rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} headerFigure={marginFigure} /></React.Suspense>
       : (
         <ProjectHealthCard className="min-w-0" rows={healthRows} delivery={healthDelivery.data}
           pending={projectsPending} error={projectsError} retry={figures.dashboardRetry}
-          budgetLinkOnOverBudget={finance} />
+          budgetLinkOnOverBudget={finance} headerFigure={marginFigure} />
       );
     const availableApprovals = needs.availableApprovals ?? needs.approvals;
     const approvalsTotal = availableApprovals?.length ?? 0;

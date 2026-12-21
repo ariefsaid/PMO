@@ -196,14 +196,15 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
       ],
     };
     const { unmount } = renderExec();
-    const margin = tile('Known margin');
+    const margin = screen.getByTestId('health-known-margin');
+    expect(margin).toHaveTextContent('Known margin on billed work');
     expect(margin).toHaveTextContent('$1M');
     expect(margin.querySelector('[title="$1,000,000"]')).not.toBeNull();
     unmount();
 
     h.dash = { ...base, on_hand_realized_margin: null, on_hand_realized_margin_by_currency: [{ currency: 'USD', known_amount: null, known_billed_revenue: null, unknown_projects: 2 }] };
     renderExec();
-    expect(screen.queryByText('Known margin')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('health-known-margin')).not.toBeInTheDocument();
   });
 
   it('AC-RD-SPEND-001: Contract on hand states the contract total only, never a remaining or "left" figure that could hide missing actuals', () => {
