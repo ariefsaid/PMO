@@ -1,4 +1,16 @@
 begin;
+-- 3026 makes set_cost_attribution('timesheet_entry', ...) refuse, while this rollback restores the
+-- legacy save_timesheet_week attribution path that calls it. Reverse 3026 before this rollback.
+do $$
+declare
+  v_oid regprocedure := to_regprocedure('public.set_cost_attribution(text,uuid[],uuid,uuid)');
+begin
+  if to_regprocedure('public.set_timesheet_attribution_guarded(jsonb,uuid,uuid)') is not null
+     or exists (select 1 from pg_proc where oid = v_oid
+                and position('timesheet attribution requires observed values' in prosrc) > 0) then
+    raise exception '3022 rollback refused: migration 3026 is present; roll back 3026 first';
+  end if;
+end $$;
 -- Refuse rollback when restoring the old key would merge or discard entries.
 lock table public.timesheet_entries in access exclusive mode;
 do $$ begin
