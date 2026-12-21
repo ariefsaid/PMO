@@ -41,7 +41,7 @@ const metre = { id: 'u2', code: 'm', name: 'Metre', whole_only: false, archived_
 const item = { id: 'i1', code: 'CEM', name: 'Cement 50kg', unit_id: 'u1', archived_at: null };
 const wh = (id: string, code: string) => ({ id, code, name: `${code} store`, kind: 'site', project_id: null, archived_at: null });
 
-const renderForm = (kind = 'issue', role: Role = 'Engineer', viewingAs: Role = role) => {
+const renderForm = (kind = 'issue', role: Role = 'Engineer', viewingAs: Role = role, aboveLines?: React.ReactNode) => {
   realRole = role; effectiveRole = viewingAs;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -49,7 +49,7 @@ const renderForm = (kind = 'issue', role: Role = 'Engineer', viewingAs: Role = r
       <ToastProvider>
         <MemoryRouter initialEntries={[`/stock/new/${kind}`]}>
           <Routes>
-            <Route path="/stock/new/:kind" element={<StockMovementForm />} />
+            <Route path="/stock/new/:kind" element={<StockMovementForm aboveLines={aboveLines} />} />
             <Route path="/stock/documents" element={<p>stock documents</p>} />
             <Route path="/stock/documents/:documentId" element={<p>document page</p>} />
           </Routes>
@@ -91,6 +91,18 @@ async function fillIssue(qty = '5', search = 'cem', option: RegExp = /CEM - Ceme
 }
 
 describe('StockMovementForm', () => {
+  it('puts a receive-only setting inside the form, above the Lines section, and not on other kinds', async () => {
+    const view = renderForm('receive', 'Engineer', 'Engineer', <span>Receive goods against orders</span>);
+    const setting = await screen.findByText('Receive goods against orders');
+    const form = screen.getByTestId('stock-movement-form');
+    expect(form).toContainElement(setting);
+    const lines = screen.getByText('Lines');
+    expect(Boolean(setting.compareDocumentPosition(lines) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    view.unmount();
+    renderForm('issue', 'Engineer', 'Engineer', <span>Receive goods against orders</span>);
+    await screen.findByTestId('stock-movement-form');
+    expect(screen.queryByText('Receive goods against orders')).not.toBeInTheDocument();
+  });
   it.each(['issue', 'return', 'transfer'])('disables %s posting and links its missing-field reason while preserving draft', async (kind) => {
     renderForm(kind);
     await pickOption(await screen.findByLabelText(kind === 'transfer' ? /^From warehouse/ : /^Warehouse/), /SITE-A/);
