@@ -1,7 +1,7 @@
 -- Conditional writes must reject stale observations and retain existing access gates.
 begin;
 create extension if not exists pgtap;
-select plan(37);
+select plan(41);
 insert into organizations (id, name, default_currency) values
  ('30300000-0000-0000-0000-000000000001','Conditional A','IDR'),
  ('30300000-0000-0000-0000-000000000002','Conditional B','IDR');
@@ -17,10 +17,18 @@ insert into profiles (id, org_id, full_name, email, role, status) values
  ('30300000-0000-0000-0000-000000000013','30300000-0000-0000-0000-000000000002','Other','conditional-other@example.com','Admin','active'),
  ('30300000-0000-0000-0000-000000000014','30300000-0000-0000-0000-000000000001','Inactive','conditional-inactive@example.com','Admin','disabled'),
  ('30300000-0000-0000-0000-000000000015','30300000-0000-0000-0000-000000000001','Finance','conditional-finance@example.com','Finance','active');
+insert into auth.users (id, email) values ('30300000-0000-0000-0000-000000000016','conditional-field@example.com');
+insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
+ ('30300000-0000-0000-0000-000000000016','30300000-0000-0000-0000-000000000001','Field account','conditional-field@example.com','Engineer','active','field_user');
 create function pg_temp.act_as(p_uid uuid) returns void language sql as $$
  select set_config('request.jwt.claims', json_build_object('sub',p_uid,'role','authenticated')::text,true);
 $$;
 set local role authenticated;
+select pg_temp.act_as('30300000-0000-0000-0000-000000000016');
+select throws_ilike($$select public.set_labour_cost_enabled_if_current(false,true)$$,'LIGHT_ACCOUNT%','Field account cannot change the switch');
+select throws_ilike($$select public.create_labour_class_if_absent('direct','Direct')$$,'LIGHT_ACCOUNT%','Field account cannot add a class');
+select throws_ilike($$select public.rename_labour_class_if_current(null,'Direct',null,'New')$$,'LIGHT_ACCOUNT%','Field account cannot rename a class');
+select throws_ilike($$select public.set_labour_class_archived_if_current(null,'Direct',null,true)$$,'LIGHT_ACCOUNT%','Field account cannot archive a class');
 select pg_temp.act_as('30300000-0000-0000-0000-000000000011');
 select throws_ok($$select public.set_labour_cost_enabled_if_current(true,true)$$,'40001','labour settings changed','Absent switch conflicts with expected true');
 select is((select count(*)::int from public.labour_cost_settings),0,'Conflict rolls back placeholder');

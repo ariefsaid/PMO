@@ -9,11 +9,11 @@ do $$
 declare v record; v_oid regprocedure; v_src text;
 begin
   for v in select * from (values
-    ('public.set_labour_cost_enabled_if_current(boolean,boolean)', 'b6a709b5895e2c9f9c0c0d150546a128'),
+    ('public.set_labour_cost_enabled_if_current(boolean,boolean)', 'a60a59a896a82c5d3039c89428780d69'),
     ('public.labour_class_conditional_gate()', '0cada7f8f1e7e4aa0fd5706900afa579'),
-    ('public.create_labour_class_if_absent(text,text)', '7a87e51206cbf9eca0a4aeb5b18ce5c4'),
-    ('public.rename_labour_class_if_current(uuid,text,timestamptz,text)', '633cfd5b410432bf59c043361a0ceb9c'),
-    ('public.set_labour_class_archived_if_current(uuid,text,timestamptz,boolean)', '9678b960c433dcece1968db834ae2f88')) as checks(signature, expected) loop
+    ('public.create_labour_class_if_absent(text,text)', '191bcd8cbf7d0435ea76acc0b8c94851'),
+    ('public.rename_labour_class_if_current(uuid,text,timestamptz,text)', 'c1780cba92da1631bd892ccc9af6ff56'),
+    ('public.set_labour_class_archived_if_current(uuid,text,timestamptz,boolean)', '008d4a881dc7490d693e9b5ae1471a9d')) as checks(signature, expected) loop
     v_oid := to_regprocedure(v.signature);
     if v_oid is null then raise exception '3030 rollback: function missing: %', v.signature; end if;
     select prosrc into v_src from pg_proc where oid = v_oid;
