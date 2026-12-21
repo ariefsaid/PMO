@@ -7,7 +7,7 @@ import {
   type TimesheetWithEntries,
 } from '@/src/lib/db/timesheets';
 import { repositories } from '@/src/lib/repositories';
-import type { EntryDiff } from '@/src/lib/timesheet-edit';
+import type { DeletePrecondition, EntryDiff } from '@/src/lib/timesheet-edit';
 
 /** Cache key for the signed-in user's own timesheet list (same key as useTimesheets). */
 const ownTimesheetsKey = (orgId: string | undefined, userId: string | undefined) =>
@@ -33,7 +33,7 @@ export interface SaveWeekInput {
  */
 export function useTimesheetEntryMutations(): {
   saveWeek: UseMutationResult<string, TimesheetWriteError, SaveWeekInput>;
-  deleteRow: UseMutationResult<void, TimesheetWriteError, { timesheetId: string; weekStartDate: string; entryIds: string[] }>;
+  deleteRow: UseMutationResult<void, TimesheetWriteError, { timesheetId: string; weekStartDate: string; entryIds: string[]; deletePreconditions: DeletePrecondition[] }>;
   isReconciling: boolean;
   retryDeleteRefresh: () => Promise<void>;
   reconciledDelete: { timesheetId: string; entries: TimesheetEntryWithProject[] } | null;
@@ -76,7 +76,7 @@ export function useTimesheetEntryMutations(): {
   };
 
   const invalidateOwn = () => {
-    queryClient.invalidateQueries({ queryKey: ownTimesheetsKey(orgId, userId) });
+    void queryClient.invalidateQueries({ queryKey: ownTimesheetsKey(orgId, userId) });
   };
 
   const saveWeek = useMutation<string, TimesheetWriteError, SaveWeekInput>({
@@ -85,16 +85,16 @@ export function useTimesheetEntryMutations(): {
       // in a single transaction (harden #1). The RPC re-targets the upserts at the resolved sheet
       // id server-side and returns that id so chained callers (auto-save-then-submit, AC-W3-O1)
       // can submit immediately without waiting for the invalidation refetch to settle.
-      repositories.timesheet.saveWeek(currentTimesheetId, weekStartDate, diff.upserts, diff.deletes),
+      repositories.timesheet.saveWeek(currentTimesheetId, weekStartDate, diff.upserts, diff.deletes, diff.deletePreconditions),
     onSuccess: invalidateOwn,
   });
 
-  const deleteRow = useMutation<void, TimesheetWriteError, { timesheetId: string; weekStartDate: string; entryIds: string[] }>({
-    mutationFn: async ({ timesheetId, weekStartDate, entryIds }) => {
+  const deleteRow = useMutation<void, TimesheetWriteError, { timesheetId: string; weekStartDate: string; entryIds: string[]; deletePreconditions: DeletePrecondition[] }>({
+    mutationFn: async ({ timesheetId, weekStartDate, entryIds, deletePreconditions }) => {
       pendingSheet.current = { id: timesheetId, week: weekStartDate, entryIds, failed: false };
       setReconciledDelete(null);
       setIsReconciling(true);
-      await repositories.timesheet.saveWeek(timesheetId, weekStartDate, [], entryIds);
+      await repositories.timesheet.saveWeek(timesheetId, weekStartDate, [], entryIds, deletePreconditions);
     },
     onSettled: async (_data, error) => {
       if (pendingSheet.current) pendingSheet.current.failed = Boolean(error);

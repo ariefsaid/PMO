@@ -9,7 +9,7 @@ import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext'
  * hours on Save (save_timesheet_week 0952), so the week's one Save stays the only write.
  */
 export function TimesheetRowAttribution({ rows, onChange }: {
-  rows: Array<{ projectId: string; project: string; attribution: CostAttribution }>;
+  rows: Array<{ rowId?: string; projectId: string; project: string; attribution: CostAttribution }>;
   onChange: (projectId: string, attribution: CostAttribution) => void;
 }) {
   const { t } = useTranslation('workOrderCost');
@@ -21,10 +21,10 @@ export function TimesheetRowAttribution({ rows, onChange }: {
       <h3 className="mb-2 text-sm font-semibold text-muted-foreground">{t('workOrderCost:timesheetSection', 'Work order and discipline per project')}</h3>
       <ul className="flex flex-col gap-3">
         {rows.map((r) => (
-          <li key={r.projectId} className="flex flex-wrap items-end gap-3">
+          <li key={r.rowId ?? r.projectId} className="flex flex-wrap items-end gap-3">
             <span className="w-full text-sm font-medium text-foreground sm:w-48 sm:pb-2">{r.project}</span>
-            <CostAttributionFields idPrefix={`ts-${r.projectId}`} itemClassName="min-w-48 flex-1 sm:max-w-64" compact preselectSingle enabled={afterFirstData}
-              projectId={r.projectId} value={r.attribution} onChange={(next) => onChange(r.projectId, next)} />
+            <CostAttributionFields idPrefix={`ts-${r.rowId ?? r.projectId}`} itemClassName="min-w-48 flex-1 sm:max-w-64" compact preselectSingle enabled={afterFirstData}
+              projectId={r.projectId} value={r.attribution} onChange={(next) => onChange(r.rowId ?? r.projectId, next)} />
           </li>
         ))}
       </ul>

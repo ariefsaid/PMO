@@ -9,6 +9,7 @@ type Props = {
   total: number;
   dirty: boolean;
   editValid: boolean;
+  duplicateRows?: boolean;
   canSubmit: boolean;
   hasHours: boolean;
   hasEntries: boolean;
@@ -20,7 +21,7 @@ type Props = {
   onSubmit: () => void;
 };
 
-export function TimesheetWeekActions({ mode, total, dirty, editValid, canSubmit, hasHours, hasEntries, saving, submitting, deleting, isReconciling, onSave, onSubmit }: Props) {
+export function TimesheetWeekActions({ mode, total, dirty, editValid, duplicateRows, canSubmit, hasHours, hasEntries, saving, submitting, deleting, isReconciling, onSave, onSubmit }: Props) {
   const { t } = useTranslation(['common', 'timesheets']);
   if (mode === 'mobile') return (
     <MobileActionStrip
@@ -41,7 +42,7 @@ export function TimesheetWeekActions({ mode, total, dirty, editValid, canSubmit,
       testId="timesheets-footer"
       className="px-3.5"
       hint={!editValid
-        ? t('timesheets:footer.fixHoursToSubmit', 'Fix the hours marked in red to submit')
+        ? duplicateRows ? t('timesheets:duplicateRows', 'Choose a different work order or discipline for each row.') : t('timesheets:footer.fixHoursToSubmit', 'Fix the hours marked in red to submit')
         : !canSubmit ? t('timesheets.enterHoursToSubmit', 'Enter hours to submit') : undefined}
     >
       <Button variant="outline" onClick={onSave} disabled={!dirty || !editValid || saving || deleting || isReconciling} loading={saving}>

@@ -9,7 +9,7 @@ import type { EntryDiff } from '@/src/lib/timesheet-edit';
 const dal = vi.hoisted(() => ({
   saveTimesheetWeek:
     vi.fn<
-      (id: string | null, week: string, upserts: unknown[], deletes: string[]) => Promise<string>
+      (id: string | null, week: string, upserts: unknown[], deletes: string[], preconditions?: unknown[]) => Promise<string>
     >(),
   createDraftTimesheet: vi.fn(),
   upsertTimesheetEntries: vi.fn(),
@@ -35,6 +35,7 @@ const diff: EntryDiff = {
     { timesheet_id: 'placeholder', project_id: 'proj-1', entry_date: '2026-06-08', hours: 8, notes: null },
   ],
   deletes: ['entry-old-1'],
+  deletePreconditions: [{ id: 'entry-old-1', project_id: 'proj-1', entry_date: '2026-06-08', original_work_order_id: null, original_discipline_id: null, original_hours: 2, original_notes: null }],
 };
 
 beforeEach(() => {
@@ -58,7 +59,7 @@ describe('useTimesheetEntryMutations.saveWeek (harden #1 — atomic single-RPC s
 
     // One atomic call carrying the resolve-or-create id, the week, the upserts, and the deletes.
     expect(dal.saveTimesheetWeek).toHaveBeenCalledTimes(1);
-    expect(dal.saveTimesheetWeek).toHaveBeenCalledWith(null, '2026-06-08', diff.upserts, diff.deletes);
+    expect(dal.saveTimesheetWeek).toHaveBeenCalledWith(null, '2026-06-08', diff.upserts, diff.deletes, diff.deletePreconditions);
     // The three legacy non-atomic writes MUST NOT be used anymore.
     expect(dal.createDraftTimesheet).not.toHaveBeenCalled();
     expect(dal.upsertTimesheetEntries).not.toHaveBeenCalled();

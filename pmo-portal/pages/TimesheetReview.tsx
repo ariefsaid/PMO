@@ -294,7 +294,7 @@ const ReviewDrawer: React.FC<{ sheet: TimesheetForReview; projectFilterId: strin
   const weekDates = useMemo(() => datesInWeek(localDayFromIso(sheet.week_start_date)), [sheet.week_start_date]);
   const gridDays = useMemo(() => gridDaysForWeek(weekDates), [weekDates]);
   const gridRows = useMemo(
-    () => entriesToGridRows(view.entries, weekDates, t('timesheets:approvalQueue.unknownProject', 'Unknown Project'), { groupByWorkOrder: true }),
+    () => entriesToGridRows(view.entries, weekDates, t('timesheets:approvalQueue.unknownProject', 'Unknown Project'), { groupByAttribution: true }),
     [view.entries, weekDates, t],
   );
   return (

@@ -1,4 +1,5 @@
 {
+  "duplicateRows": "Pilih SPK atau disiplin yang berbeda untuk setiap baris.",
   "weekProjectCount": "{{count}} proyek",
   "weekProjectCount_one": "{{count}} proyek",
   "submitWeek": "Ajukan minggu ini",

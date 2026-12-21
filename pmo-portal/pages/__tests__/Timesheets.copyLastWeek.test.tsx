@@ -19,6 +19,11 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
  *    has no logged time.
  */
 
+vi.mock('@/src/hooks/useOrgToday', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/src/hooks/useOrgToday')>(),
+  orgDayDate: () => new Date(),
+}));
+
 vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'u-self', org_id: 'org-1' }, role: 'Engineer' }),
 }));

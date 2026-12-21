@@ -31,6 +31,9 @@ export interface TimesheetGridRow {
   projectLegalName?: string;
   /** The work order this line is booked to, when it names one (read-only approval views). */
   workOrderLabel?: string;
+  disciplineLabel?: string;
+  workOrderId?: string | null;
+  disciplineId?: string | null;
 }
 
 export interface TimesheetGridProps {
@@ -164,6 +167,8 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
                 <span className="record-id">{r.code}</span>
               </div>
             )}
+            {r.workOrderLabel && <div className="break-words text-control text-muted-foreground">{r.workOrderLabel}</div>}
+            {r.disciplineLabel && <div className="break-words text-control text-muted-foreground">{r.disciplineLabel}</div>}
             {/* AC-W6-IXD-NOTE (B-4): demote the per-row note. Collapse-on-demand —
                 an empty note is a quiet "+ Note" button; existing content renders
                 expanded so content is never hidden. */}
@@ -192,6 +197,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
             </div>
           )}
           {r.workOrderLabel && <div className="break-words text-control text-muted-foreground">{r.workOrderLabel}</div>}
+          {r.disciplineLabel && <div className="break-words text-control text-muted-foreground">{r.disciplineLabel}</div>}
         </div>
       ),
     },
@@ -396,11 +402,12 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                     <span className="record-id">{r.code}</span>
                   </div>
                 )}
-                {!editable && r.workOrderLabel && (
+                {r.workOrderLabel && (
                   <div className="break-words text-control text-muted-foreground">
                     {r.workOrderLabel}
                   </div>
                 )}
+                {r.disciplineLabel && <div className="break-words text-control text-muted-foreground">{r.disciplineLabel}</div>}
               </div>
               {editable && (
                 <Button
