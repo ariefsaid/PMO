@@ -1,9 +1,9 @@
 begin;
 create extension if not exists pgtap;
-select plan(13);
-insert into organizations (id, name, default_currency) values
- ('30270000-0000-0000-0000-000000000001', 'Conditional A', 'IDR'),
- ('30270000-0000-0000-0000-000000000002', 'Conditional B', 'IDR');
+select plan(15);
+insert into organizations (id, name, default_currency, built_in_roles_enabled) values
+ ('30270000-0000-0000-0000-000000000001', 'Conditional A', 'IDR', true),
+ ('30270000-0000-0000-0000-000000000002', 'Conditional B', 'IDR', true);
 insert into auth.users (id, email) values
  ('30270000-0000-0000-0000-000000000011', 'conditional-admin@example.com'),
  ('30270000-0000-0000-0000-000000000012', 'conditional-finance@example.com'),
@@ -12,10 +12,16 @@ insert into profiles (id, org_id, full_name, email, role, status) values
  ('30270000-0000-0000-0000-000000000011', '30270000-0000-0000-0000-000000000001', 'Admin', 'conditional-admin@example.com', 'Admin', 'active'),
  ('30270000-0000-0000-0000-000000000012', '30270000-0000-0000-0000-000000000001', 'Finance', 'conditional-finance@example.com', 'Finance', 'active'),
  ('30270000-0000-0000-0000-000000000021', '30270000-0000-0000-0000-000000000002', 'Admin B', 'conditional-other@example.com', 'Admin', 'active');
+insert into auth.users (id, email) values ('30270000-0000-0000-0000-000000000013', 'conditional-field@example.com');
+insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
+ ('30270000-0000-0000-0000-000000000013', '30270000-0000-0000-0000-000000000001', 'Field', 'conditional-field@example.com', 'Engineer', 'active', 'field_user');
 create function pg_temp.act_as(p_uid uuid) returns void language sql as $$
  select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
 $$;
 set local role authenticated;
+select pg_temp.act_as('30270000-0000-0000-0000-000000000013');
+select throws_ilike($$select set_three_way_match_settings(true, 1, 2)$$, 'LIGHT_ACCOUNT%', 'field account refused by original writer');
+select throws_ilike($$select set_three_way_match_settings_guarded(true, 1, 2, null)$$, 'LIGHT_ACCOUNT%', 'field account refused by guarded writer');
 select pg_temp.act_as('30270000-0000-0000-0000-000000000012');
 select throws_ok($$select set_three_way_match_settings_guarded(true, 1, 2, null)$$, '42501', 'only an Admin sets the three-way match', 'non-admin refused');
 select pg_temp.act_as('30270000-0000-0000-0000-000000000011');

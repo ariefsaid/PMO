@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "set_three_way_match_settings_guarded(boolean,numeric,numeric,jsonb)"
+  ]
+}

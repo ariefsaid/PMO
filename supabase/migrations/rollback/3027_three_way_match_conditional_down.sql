@@ -7,6 +7,7 @@ do $$ begin
 declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid();
         v_old public.org_three_way_match_settings; v_row public.org_three_way_match_settings;
 begin
+  perform public.assert_not_light();
   perform public.assert_is_active_member();
   if public.auth_role() is distinct from 'Admin' then
     raise exception 'only an Admin sets the three-way match' using errcode = '42501';
@@ -44,6 +45,7 @@ declare
   v_qty numeric;
   v_amount numeric;
 begin
+  perform public.assert_not_light();
   perform public.assert_is_active_member();
   if public.auth_role() is distinct from 'Admin' then
     raise exception 'only an Admin sets the three-way match' using errcode = '42501';
@@ -91,6 +93,7 @@ create or replace function public.set_three_way_match_settings(
 declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid();
         v_old public.org_three_way_match_settings; v_row public.org_three_way_match_settings;
 begin
+  perform public.assert_not_light();
   perform public.assert_is_active_member();
   if public.auth_role() is distinct from 'Admin' then
     raise exception 'only an Admin sets the three-way match' using errcode = '42501';

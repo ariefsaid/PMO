@@ -40627,6 +40627,29 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_three_way_match_settings_guarded: {
+        Args: {
+          p_amount_tolerance_pct: number
+          p_enabled: boolean
+          p_expected: Json
+          p_quantity_tolerance_pct: number
+        }
+        Returns: {
+          amount_tolerance_pct: number
+          enabled: boolean
+          enabled_at: string | null
+          org_id: string
+          quantity_tolerance_pct: number
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "org_three_way_match_settings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       set_usage_installed_source: {
         Args: { p_source: string }
         Returns: undefined
