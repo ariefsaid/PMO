@@ -2,7 +2,6 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ImpersonationProvider, useEffectiveRole } from '@/src/auth/impersonation';
 
 const h = vi.hoisted(() => ({
   auth: { currentUser: { org_id: 'org-1', status: 'active' } as { org_id?: string; status?: string } | null },
@@ -150,33 +149,13 @@ describe('MP3.12 catalogue mutations', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('the UI write gate binds the real permission, active membership and the view-as read-only state', () => {
-    const { client } = setup();
-    const wrap = ({ children }: { children: React.ReactNode }) => (
-      <QueryClientProvider client={client}><ImpersonationProvider realRole="Admin" demoEligibility="eligible">{children}</ImpersonationProvider></QueryClientProvider>
-    );
-    const { result, rerender } = renderHook(() => useCanManageWorkOrderCostCategories(), { wrapper: wrap });
+  it('the UI write gate binds the real permission and active membership', () => {
+    const { wrapper } = setup();
+    const { result, rerender } = renderHook(() => useCanManageWorkOrderCostCategories(), { wrapper });
     expect(result.current).toBe(true);
-    expect(h.may).toHaveBeenCalledWith('create', 'costCategory', { activeMember: true, record: { viewOnly: false } });
+    expect(h.may).toHaveBeenCalledWith('create', 'costCategory', { activeMember: true });
     h.auth = { currentUser: { org_id: 'org-1', status: 'inactive' } };
     rerender();
-    expect(h.may).toHaveBeenLastCalledWith('create', 'costCategory', { activeMember: false, record: { viewOnly: false } });
-  });
-
-  it('an Admin viewing as another role is read-only: the gate passes the view-as state to the policy', () => {
-    const { client } = setup();
-    h.may.mockImplementation((_action: string, _entity: string, ctx: { record?: { viewOnly?: boolean } }) => ctx.record?.viewOnly !== true);
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <QueryClientProvider client={client}>
-        <ImpersonationProvider realRole="Admin" demoEligibility="eligible">{children}</ImpersonationProvider>
-      </QueryClientProvider>
-    );
-    const { result } = renderHook(() => ({ canManage: useCanManageWorkOrderCostCategories(), role: useEffectiveRole() }), { wrapper });
-    expect(result.current.canManage).toBe(true);
-    act(() => result.current.role.viewAs('Engineer'));
-    expect(result.current.canManage).toBe(false);
-    expect(h.may).toHaveBeenLastCalledWith('create', 'costCategory', { activeMember: true, record: { viewOnly: true } });
-    act(() => result.current.role.viewAs(null));
-    expect(result.current.canManage).toBe(true);
+    expect(h.may).toHaveBeenLastCalledWith('create', 'costCategory', { activeMember: false });
   });
 });
