@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { FieldError } from '@/src/components/blocks/form';
 import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
@@ -67,7 +66,6 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
   // Facts first: the edit form opens from one action, never as the header's resting state.
   const [editing, setEditing] = useState(false);
   const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
-  const desktop = useIsDesktop(640);
   const editButton = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
   useEffect(() => {
@@ -118,33 +116,20 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
     }
   };
 
-  // Keep the action with its fields on phones, outside the overflow menu.
+  // The primary stays available on phones; cancel and save errors stay with the fields.
   const headerAction = canEdit && editing ? (
-    <span className="flex min-w-0 flex-col items-start gap-2">
-      <span className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="primary"
-          size="sm"
-          data-testid="meeting-header-save"
-          disabled={!headerDirty || update.isPending || !headerDraft.title.trim() || !zonedDatetimeLocalToInstant(headerDraft.occurredAt)}
-          onClick={() => void saveHeader()}
-        >
-          <Icon name="check" />{tMeetingCreate('save', 'Save meeting')}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          data-testid="meeting-header-cancel"
-          onClick={() => { setHeaderDraft(serverDraft); setSaveError(null); setEditing(false); }}
-        >
-          <Icon name="x" />{tMeetingCreate('cancel', 'Cancel')}
-        </Button>
-      </span>
-      <FieldError id="meeting-header-save-error">{saveError}</FieldError>
-    </span>
+    <Button
+      variant="primary"
+      size="sm"
+      data-testid="meeting-header-save"
+      disabled={!headerDirty || update.isPending || !headerDraft.title.trim() || !zonedDatetimeLocalToInstant(headerDraft.occurredAt)}
+      onClick={() => void saveHeader()}
+    >
+      <Icon name="check" />{tMeetingCreate('save', 'Save meeting')}
+    </Button>
   ) : canEdit && !meeting.archived_at ? (
     <Button
-      variant="outline"
+      variant="primary"
       size="sm"
       ref={editButton}
       data-testid="meeting-header-edit"
@@ -168,16 +153,14 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
   ) : undefined;
 
   return (
-    <RecordHeader panelInset
+    <RecordHeader panelInset showAllStats dockPrimaryOnMobile
       name={meeting.title}
       icon={(meeting.title.trim().charAt(0) || '•').toUpperCase()}
       status={meeting.archived_at
         ? <StatusPill variant="neutral">{tMeetings('pill.archived', 'Archived')}</StatusPill>
         : <StatusPill variant="violet">{t('meetingDetail.pill.meeting', 'Meeting')}</StatusPill>}
-      statusBelowMetaOnMobile
       metaFullWidth={canEdit && editing}
-      meta={<>
-        {canEdit && editing ? (
+      meta={canEdit && editing ? (
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField
               id="meeting-header-title"
@@ -194,43 +177,22 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
               type="datetime-local"
               value={headerDraft.occurredAt}
               onChange={(value) => setHeaderDraft((draft) => ({ ...draft, occurredAt: value }))}
-              error={!zonedDatetimeLocalToInstant(headerDraft.occurredAt)
-                ? t('meetingDetail.form.errors.whenInvalid', 'Choose a valid date and a local time that exists.')
-                : undefined}
+              error={!zonedDatetimeLocalToInstant(headerDraft.occurredAt) ? t('meetingDetail.form.errors.whenInvalid', 'Choose a valid date and a local time that exists.') : undefined}
             />
-            <TextField
-              id="meeting-header-location"
-              label={t('meetingDetail.form.location.label', 'Location')}
-              value={headerDraft.location}
-              onChange={(value) => setHeaderDraft((draft) => ({ ...draft, location: value }))}
-            />
-                      <ProjectSearchField
-            id="meeting-header-project"
-            label={t('meetingDetail.form.project.label', 'Project')}
-            value={headerDraft.projectId}
-            selected={headerDraft.projectId === meeting.project_id ? meeting.project : pickedProject}
-            onChange={(projectId, project) => { setPickedProject(project); setHeaderDraft((draft) => ({ ...draft, projectId })); }}
-            noneLabel={t('meetingDetail.form.project.none', 'No project')}
-          />
+            <TextField id="meeting-header-location" label={t('meetingDetail.form.location.label', 'Location')} value={headerDraft.location} onChange={(value) => setHeaderDraft((draft) => ({ ...draft, location: value }))} />
+            <ProjectSearchField id="meeting-header-project" label={t('meetingDetail.form.project.label', 'Project')} value={headerDraft.projectId} selected={headerDraft.projectId === meeting.project_id ? meeting.project : pickedProject} onChange={(projectId, project) => { setPickedProject(project); setHeaderDraft((draft) => ({ ...draft, projectId })); }} noneLabel={t('meetingDetail.form.project.none', 'No project')} />
+            <div className="sm:col-span-2">
+              <Button variant="ghost" size="sm" data-testid="meeting-header-cancel" onClick={() => { setHeaderDraft(serverDraft); setSaveError(null); setEditing(false); }}><Icon name="x" />{tMeetingCreate('cancel', 'Cancel')}</Button>
+              <FieldError id="meeting-header-save-error">{saveError}</FieldError>
+            </div>
           </div>
-        ) : (
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>{formatDay(meeting.occurred_at)}, {formatClockTime(new Date(meeting.occurred_at))}</span>
-            {meeting.location && <span>{meeting.location}</span>}
-            {meeting.project && (
-              <Link
-                to={`/projects/${meeting.project.id}`}
-                className="text-primary-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                title={meeting.project.name}
-              >
-                {projectDisplayName(meeting.project)}
-              </Link>
-            )}
-          </span>
-        )}
-        {!desktop && headerAction && <div className="mt-3">{headerAction}</div>}
-      </>}
-      primaryAction={desktop ? headerAction : undefined}
+      ) : undefined}
+      stats={canEdit && editing ? undefined : [
+        { label: t('meetingDetail.form.when.label', 'When'), value: `${formatDay(meeting.occurred_at)}, ${formatClockTime(new Date(meeting.occurred_at))}` },
+        ...(meeting.location ? [{ label: t('meetingDetail.form.location.label', 'Location'), value: meeting.location }] : []),
+        ...(meeting.project ? [{ label: t('meetingDetail.form.project.label', 'Project'), value: <Link to={`/projects/${meeting.project.id}`} className="text-primary-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" title={meeting.project.name}>{projectDisplayName(meeting.project)}</Link> }] : []),
+      ]}
+      primaryAction={headerAction}
       menuItems={[
         ...(canArchive && !meeting.archived_at ? [{ key: 'archive', testId: 'meeting-archive', label: t('meetingDetail.archive', 'Archive'), onSelect: onArchive }] : []),
         ...(canDelete ? [{ key: 'delete', testId: 'meeting-delete', label: t('meetingDetail.delete', 'Delete'), onSelect: onDelete, danger: true }] : []),

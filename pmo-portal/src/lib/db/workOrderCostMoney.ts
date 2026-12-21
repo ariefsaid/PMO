@@ -86,6 +86,14 @@ export async function listWorkOrderCostLinks(lines: readonly WorkOrderCostLine[]
       for (const row of data ?? []) links[`${source}:${row.id}`] = `/procurement/${encodeURIComponent(row.procurement_id)}/timeline#cost-${encodeURIComponent(row.id)}`;
     }
   }
+  // Asset identities are optional: an unreadable equipment record never blocks the cost ledger.
+  const equipmentIds = lines.filter((line) => line.source === 'equipment_usage').map((line) => line.recordId);
+  for (let i = 0; i < equipmentIds.length; i += CHUNK) {
+    try {
+      const { data, error } = await supabase.from('equipment_usage_entries').select('id, asset_id').in('id', equipmentIds.slice(i, i + CHUNK)).limit(CHUNK);
+      if (!error) for (const row of data ?? []) if (row.asset_id) links[`equipment_usage:${row.id}`] = `/equipment/assets/${encodeURIComponent(row.asset_id)}`;
+    } catch { /* The existing ledger remains available if this optional link cannot be read. */ }
+  }
   return links;
 }
 

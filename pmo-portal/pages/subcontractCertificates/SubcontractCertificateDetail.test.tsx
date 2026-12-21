@@ -142,6 +142,12 @@ describe('subcontract certificate screen', () => {
     expect(refetch).toHaveBeenCalledOnce();
   });
 
+  it('places the return reason before the certificate title', () => {
+    h.view = make('returned', { returned_reason: 'Revise this' });
+    renderPage();
+    expect(screen.getByText('Revise this').compareDocumentPosition(screen.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('renders inside the record template', () => {
     h.view = make('draft');
     renderPage();
@@ -172,24 +178,27 @@ describe('subcontract certificate screen', () => {
     expect(screen.getByRole('menuitem', { name: 'Prepare acceptance' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Cancel certificate' })).toBeInTheDocument();
   });
-  it('AC-SPC-006 submitted: the preparer cannot approve and is told why; a different Finance user can approve or return', () => {
+  it('AC-SPC-006 submitted: the preparer cannot approve and is told why; a different Finance user can approve or return', async () => {
     h.view = make('submitted', { submitted_by: 'u-prep' });
     const first = renderPage();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
     expect(screen.getByText(/needs a different approver/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
     first.unmount();
     h.userId = 'u-other';
     renderPage();
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More certificate actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Return' })).toBeInTheDocument();
   });
-  it('AC-SPC-006 OD-SPC-9: an Executive is an approver (approve and return), never of what they submitted, and cannot bill', () => {
+  it('AC-SPC-006 OD-SPC-9: an Executive is an approver (approve and return), never of what they submitted, and cannot bill', async () => {
     h.view = make('submitted', { submitted_by: 'u-prep' });
     h.realRole = 'Executive';
     h.userId = 'u-exec';
     renderPage();
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More certificate actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Return' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create bill' })).not.toBeInTheDocument();
   });
   it('AC-SPC-019 approved: Finance may create the bill; the bill dialog states the payable', async () => {

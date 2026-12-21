@@ -201,6 +201,8 @@ const ContactDetail: React.FC = () => {
         back={{ label: t('contactDetail.backToContacts', 'Contacts'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
         header={<RecordHeader
         panelInset
+        showAllStats
+        dockPrimaryOnMobile
         name={contact.full_name}
         icon={(contact.full_name.trim().charAt(0) || '•').toUpperCase()}
         status={contact.archived_at
@@ -236,7 +238,6 @@ const ContactDetail: React.FC = () => {
             ) : '—',
           },
         ]}
-        className="max-[480px]:[&>div:last-child]:grid-cols-1! max-[480px]:[&>div:last-child>div]:min-w-0"
         primaryAction={canLog ? (
           <Button
             variant="primary"
@@ -247,19 +248,11 @@ const ContactDetail: React.FC = () => {
           >
             <Icon name="plus" />{t('contactDetail.activity.logAction', 'Log activity')}
           </Button>
+        ) : canEdit ? (
+          <Button variant="primary" size="sm" data-testid="contact-edit" onClick={() => setEditOpen(true)}><Icon name="pencil" />{t('contactDetail.edit', 'Edit')}</Button>
         ) : undefined}
-        actions={canEdit ? (
-          <Button
-            variant="outline"
-            size="sm"
-            data-testid="contact-edit"
-            onClick={() => setEditOpen(true)}
-          >
-            <Icon name="pencil" />{t('contactDetail.edit', 'Edit')}
-          </Button>
-        ) : undefined}
-        actionsAfterPrimary
         menuItems={[
+          ...(canEdit && canLog ? [{ key: 'edit', label: t('contactDetail.edit', 'Edit'), onSelect: () => setEditOpen(true), testId: 'contact-edit' }] : []),
           ...(canArchive ? [{
             key: 'archive',
             label: t('contactDetail.archive', 'Archive'),

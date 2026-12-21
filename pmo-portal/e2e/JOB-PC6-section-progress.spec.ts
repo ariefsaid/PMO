@@ -81,7 +81,8 @@ test('JOB-PC6 planner sections receive the progress recorded by a field administ
     await page.getByTestId('dsr-photo-input').setInputFiles({ name: 'paper-form.png', mimeType: 'image/png', buffer: png });
     const paperPhoto = page.getByTestId('dsr-photos').getByText('paper-form.png', { exact: true });
     await expect(paperPhoto).toBeVisible();
-    await page.getByRole('button', { name: 'Save draft' }).click();
+    await page.getByRole('button', { name: 'Report actions' }).click();
+    await page.getByRole('menuitem', { name: 'Save draft' }).click();
     await expect(visibleToast(page, 'Draft saved')).toBeVisible();
     await page.reload();
     await expect(contractItem).toHaveText(contractItemLabel);

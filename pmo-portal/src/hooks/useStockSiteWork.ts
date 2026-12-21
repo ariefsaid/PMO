@@ -36,3 +36,12 @@ export function useWorkOrderReturnSources(workOrderId: string | undefined, enabl
     enabled: Boolean(orgId) && Boolean(workOrderId) && enabled,
   });
 }
+
+/** Load caller-visible movements only while the item is open. */
+export function useWorkOrderMovements(workOrderId: string, itemId: string, warehouseId: string) {
+  const viewer = useAuth().currentUser;
+  const orgId = viewer?.org_id;
+  return useQuery({ queryKey: ['wo-stock-balance', orgId, 'movements', viewer?.id, workOrderId, itemId, warehouseId],
+    queryFn: () => stockSiteWorkRepository.movements(workOrderId, itemId, warehouseId),
+    enabled: Boolean(orgId && workOrderId && itemId && warehouseId) });
+}

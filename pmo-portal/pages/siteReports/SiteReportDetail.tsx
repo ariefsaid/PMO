@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
+import type { MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
@@ -18,7 +18,6 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
-import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
@@ -168,7 +167,6 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const { t } = useTranslation(['siteReport', 'status', 'waitingList']);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const narrow = useIsNarrow();
   const currentUser = useAuth().currentUser;
   const userId = currentUser?.id ?? null;
   const builtInRoleKey = currentUser?.built_in_role ?? null;
@@ -503,6 +501,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const equipmentHours = lookups.hours.data?.equipment ?? [];
   const lastReturn = [...detail.events].reverse().find((e) => e.action === 'returned');
 
+  const primaryDecision = decisionActions.find((a) => a.key === 'submit' || a.key === 'validate');
   const recordName = detail.workOrder?.label ?? t('detail.title', 'Site report');
   return (
     <RecordShell
@@ -525,21 +524,17 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
             {report.version > 1 && <span>{t('detail.version', { defaultValue: 'Version {{n}}', n: report.version })}</span>}
           </span>
         }
-        stats={seeRevenue ? [
-          { label: t('revenue.day', 'Day revenue'), value: ratesReady ? <span data-testid="dsr-total">{money(lineRevenue.total)}</span> : revenue.isError ? t("common:ui.errorBoundary.title", "Something went wrong") : t("common:ui.listState.loading", "Loading…") },
+        leading={report.status === 'returned' ? <DecisionNotice tone="returned" data-testid="dsr-returned"
+          title={<>{t('status:siteReport.returned', 'Returned')}{lastReturn ? ` · ${formatDay(lastReturn.at)}` : ''}</>}
+          reason={report.returned_reason} /> : undefined}
+        stats={[
+          ...(seeRevenue ? [{ label: t('revenue.day', 'Day revenue'), value: ratesReady ? <span data-testid="dsr-total">{money(lineRevenue.total)}</span> : revenue.isError ? t("common:ui.errorBoundary.title", "Something went wrong") : t("common:ui.listState.loading", "Loading…") }] : []),
           ...(seeWorkOrderRevenue && woRevenue.data !== undefined && detail.workOrder ? [{ label: t('revenue.toDate', 'Validated to date'), value: `${money(woRevenue.data)} / ${money(detail.workOrder.orderValue)}` }] : []),
-        ] : undefined}
-        actions={narrow ? undefined : (
-          <div className="flex flex-wrap gap-2">
-            {decisionActions.map((a) => (
-              <React.Fragment key={a.key}>
-                {/* The reason Validate is off sits beside it, where the eye already is. */}
-                {a.key === 'validate' && a.disabled && <span className="self-center text-sm text-muted-foreground" data-testid="dsr-validate-why">{t('detail.needsPhoto', 'A photo of the paper form is needed to validate')}</span>}
-                <Button variant={a.variant ?? 'primary'} onClick={a.onSelect} loading={a.loading} disabled={a.disabled}><Icon name={decisionIcon(a.key)} />{a.label}</Button>
-              </React.Fragment>
-            ))}
-          </div>
-        )}
+        ]}
+        dockPrimaryOnMobile mobilePrimaryHidden={dialog !== null || confirmDiscard}
+        primaryAction={primaryDecision && <Button variant={primaryDecision.variant ?? 'primary'} onClick={primaryDecision.onSelect} loading={primaryDecision.loading} disabled={primaryDecision.disabled}><Icon name={decisionIcon(primaryDecision.key)} />{primaryDecision.label}</Button>}
+        menuItems={decisionActions.filter((a) => a !== primaryDecision).map((a) => ({ key: a.key, label: a.label, onSelect: a.onSelect, disabled: a.disabled || a.loading }))}
+        menuLabel={t('actions.label', 'Report actions')}
       >
         {waitingLine && <p className="font-medium text-foreground" role="status" data-testid="dsr-waiting-for">{waitingLine}</p>}
         {stockUnavailable ? (
@@ -558,7 +553,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           <Button variant="outline" size="sm" onClick={() => void route.refetch()}>{t('common:ui.listState.retry', 'Retry')}</Button>
         )}
         {editable && !hasPaperForm && <p className="text-foreground" role="status" data-testid="dsr-author-needs-photo">{t('detail.needsPhotoAuthor', 'Add a photo of the paper form before you send. The validator cannot accept the report without it.')}</p>}
-        {narrow && mayValidate && !hasPaperForm && <p className="text-foreground">{t('detail.needsPhoto', 'A photo of the paper form is needed to validate')}</p>}
+        {mayValidate && !hasPaperForm && <p className="text-foreground" data-testid="dsr-validate-why">{t('detail.needsPhoto', 'A photo of the paper form is needed to validate')}</p>}
         {report.superseded_at && <p className="text-foreground">{t('detail.superseded', 'Replaced by a correction')}</p>}
         {report.correction_reason && <p className="text-foreground">{t('detail.correction', { defaultValue: 'Correction: {{reason}}', reason: report.correction_reason })}</p>}
       </RecordHeader>}>
@@ -595,11 +590,6 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
             )}
             {dirty && <Button variant="ghost" size="sm" onClick={() => setConfirmDiscard(true)}>{t('detail.discard', 'Discard changes')}</Button>}
           </div>
-        )}
-        {report.status === 'returned' && (
-          <DecisionNotice tone="returned" data-testid="dsr-returned"
-            title={<>{t('status:siteReport.returned', 'Returned')}{lastReturn ? ` · ${formatDay(lastReturn.at)}` : ''}</>}
-            reason={report.returned_reason} />
         )}
 
         {selectedIds.length > 0 && itemNameRetry.visible && (
@@ -804,8 +794,6 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           </ol>
         </RecordSection>
       </RecordStack>
-
-      {narrow && decisionActions.length > 0 && <MobileDecisionBar actions={decisionActions} label={t('actions.label', 'Report actions')} />}
 
       <ConfirmDialog
         open={confirmDiscard}

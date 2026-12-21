@@ -78,6 +78,16 @@ describe('StockTransferDetail handover photos (F10)', () => {
     expect(screen.getByAltText('Photo of the person receiving')).toBeInTheDocument();
     expect(screen.queryByAltText('Photo of the signed paper')).toBeNull();
   });
+  it('shows the transfer title separately from its number and leads with a recorded recall reason', () => {
+    h.transfer = transfer({ status: 'Cancelled', cancelReason: 'Sent in error' });
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    const heading = within(header).getByRole('heading', { level: 1 });
+    expect(heading).not.toHaveTextContent('TST-1');
+    expect(within(header).getByText('TST-1')).toBeInTheDocument();
+    expect(screen.getByText('Recalled: Sent in error').compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('T3 the transfer renders inside the record shell', async () => {
     h.transfer = transfer({ status: 'Received' });
     renderPage();
@@ -190,16 +200,31 @@ describe('StockTransferDetail receive (AC-TST-024)', () => {
 describe('StockTransferDetail print (#1122 item 7)', () => {
   it('JOB-1122-7 a transfer offers "Print delivery note" when delivery notes are on, and not when they are off', async () => {
     const view = renderPage();
-    expect(await screen.findByRole('link', { name: 'Print delivery note' })).toHaveAttribute('href', '/stock/transfers/t1/print');
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Print delivery note' })).toBeInTheDocument();
     view.unmount();
     h.dn = false;
     renderPage();
-    await screen.findByRole('heading', { name: /TST-1/ });
+    await screen.findByText('TST-1');
     expect(screen.queryByRole('link', { name: 'Print delivery note' })).not.toBeInTheDocument();
   });
 });
 
 describe('StockTransferDetail sender (#1122 item 1)', () => {
+  it('offers print as a direct link and recall only to the sender while sent', async () => {
+    h.transfer = transfer({ sentBy: 'me' });
+    renderPage();
+    expect(screen.getByRole('link', { name: 'Print delivery note' })).toHaveAttribute('href', '/stock/transfers/t1/print');
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Recall' })).toBeInTheDocument();
+  });
+
+  it('does not offer recall to a receiver', async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.queryByRole('menuitem', { name: 'Recall' })).not.toBeInTheDocument();
+  });
+
   it('JOB-1122-1 the sender is not shown the receive form for their own shipment; they are told someone else counts it', async () => {
     h.transfer = transfer({ sentBy: 'me' });
     renderPage();

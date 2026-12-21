@@ -96,6 +96,45 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     h.m = { createPlan: mut(), savePlanLine: mut(), deletePlanLine: mut(), transitionPlan: mut(), requestReplenishment: mut(), transitionReplenishment: mut(), recordCount: mut() };
   });
 
+  it('places the top-up primary and other float decisions in the header', async () => {
+    setViewer('u-cust', 'Finance');
+    h.reps = ok({ rows: [{ ...REP, amount: 1000000 }], truncated: false });
+    h.position = ok({ ...POSITION, gap: 100000 });
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getByRole('button', { name: 'Request top-up' })).toBeVisible();
+    expect(header.getByText('Cash in hand')).toBeVisible();
+    await userEvent.click(header.getByRole('button', { name: 'More actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Request funding' })).toBeVisible();
+    expect(screen.getByRole('menuitem', { name: 'Record count' })).toBeVisible();
+  });
+
+  it('docks the permitted top-up on a phone and keeps count in the menu', async () => {
+    const previous = window.matchMedia;
+    window.matchMedia = ((media: string) => ({ media, matches: false, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() })) as typeof window.matchMedia;
+    try {
+      setViewer('u-cust', 'Finance');
+      h.reps = ok({ rows: [{ ...REP, amount: 1000000 }], truncated: false });
+      renderPage();
+      expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Request top-up' })).toBeVisible();
+      await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: 'More actions' }));
+      expect(await screen.findByRole('menuitem', { name: 'Record count' })).toBeVisible();
+    } finally { window.matchMedia = previous; }
+  });
+
+  it('pauses header decisions and figures when a stale position read fails', () => {
+    setViewer('u-cust', 'Finance');
+    h.position = { data: POSITION, isPending: false, isError: true, refetch: vi.fn() };
+    h.reps = ok({ rows: [], truncated: false });
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.queryByRole('button', { name: 'Request top-up' })).not.toBeInTheDocument();
+    expect(header.queryByText('Cash in hand')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('figure-cash')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Request top-up' })).not.toBeInTheDocument();
+    expect(screen.getByText("Couldn't load the cash position")).toBeVisible();
+  });
+
   it('shows the cash position before loading the purchase suggestions', () => {
     const page = (ready: boolean) => <MemoryRouter initialEntries={['/imprest/f1']}><ToastProvider><Routes>
       <Route path="/imprest/:floatId" element={<AfterFirstDataContext.Provider value={ready}><ImprestFloatDetail /></AfterFirstDataContext.Provider>} />
@@ -187,7 +226,8 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     h.floats = ok({ ...FLOAT, archived_at: '2026-11-01T00:00:00Z' });
     renderPage();
     // The project names the float; the short identifier follows it.
-    expect(screen.getByRole('heading', { name: /^Site Alpha\s*Ref. f1$/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Site Alpha' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('record-header')).getByText('Ref. f1')).toBeVisible();
     expect(screen.getByText('Archived')).toBeInTheDocument();
     expect(screen.queryByText('Active')).not.toBeInTheDocument();
   });

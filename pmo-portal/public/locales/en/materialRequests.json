@@ -1,5 +1,6 @@
 {
   "detail": {
+    "raisedBy": "Raised by",
     "actedBy": "{{who}}, {{date}}",
     "actedFor": "{{who}} for {{for}}, {{date}}",
     "approve": "Approve",

@@ -22,6 +22,8 @@ const money = (v: number, c: string) => formatCurrency(v, c, { precision: 'minor
 const h = vi.hoisted(() => ({
   claim: null as unknown,
   route: null as unknown,
+  routeError: false,
+  retryRoute: vi.fn(),
   lines: null as unknown[] | null,
   outstanding: null as number | null,
   outstandingState: 'ready' as 'ready' | 'loading' | 'error',
@@ -42,7 +44,7 @@ const h = vi.hoisted(() => ({
 vi.mock('@/src/hooks/useExpenseClaims', () => ({
   useExpenseClaim: () => ({ data: h.claim && { ...(h.claim as Record<string, unknown>), float: h.floats.find((f) => f.id === (h.claim as Record<string, unknown>).imprest_float_id) ?? null }, isPending: false, isError: false, refetch: vi.fn() }),
   useExpenseClaimLines: () => (h.lines ? { data: h.lines, isPending: false, isError: false, isSuccess: true } : { data: [], isPending: false, isError: false }),
-  useExpenseClaimRoute: () => ({ data: h.route }),
+  useExpenseClaimRoute: () => ({ data: h.route, isError: h.routeError, refetch: h.retryRoute }),
   useExpenseAdvanceOutstanding: () => ({ data: h.outstanding, isPending: h.outstandingState === 'loading', isError: h.outstandingState === 'error' }),
   useOwnExpenseAdvances: () => { h.choiceReads += 1; return { data: { rows: h.agingRows, truncated: false }, isPending: false, isError: false, refetch: vi.fn() }; },
   useExpenseClaimMutations: () => h.m,
@@ -88,6 +90,8 @@ const as = (userId: string, role: string) => { h.userId = userId; h.realRole = r
 
 beforeEach(() => {
   h.route = null;
+  h.routeError = false;
+  h.retryRoute.mockClear();
   h.lines = null;
   h.outstanding = null;
   h.outstandingState = 'ready';
@@ -359,7 +363,8 @@ describe('ExpenseClaimDetail', () => {
     h.route = { claimId: 'c1', route: 'project', reason: 'within_budget', approvers: [{ id: 'pma', fullName: 'Ayu Approver' }], requestAmount: 300, lineBudget: 500, lineUsed: 0 };
     as('pma', 'Project Manager');
     renderAt();
-    await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Reject' }));
     const dialog = screen.getByRole('alertdialog');
     expect(dialog).toHaveTextContent('Reject EXP-2610060001');
     expect(dialog).toHaveTextContent('Site visit');
@@ -609,7 +614,8 @@ describe('floor: claim record controls', () => {
     as('pma', 'Project Manager');
     renderAt();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Reject' }));
     const dialog = screen.getByRole('alertdialog');
     const reason = within(dialog).getByLabelText(/Reason for rejecting/);
     expect(within(dialog).getByRole('button', { name: 'Reject' })).toBeDisabled();
@@ -764,7 +770,8 @@ describe('AC-UXS-011 Bahasa confirmations restate identity and amount', () => {
 
     h.claim = submitted; h.route = route;
     view = renderAtId();
-    await userEvent.click(screen.getByRole('button', { name: 'Tolak' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tindakan lainnya' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Tolak' }));
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Tolak EXP-2610060001');
     view.unmount();
 
@@ -836,4 +843,52 @@ describe('#3566 Back from a claim followed out of the approvals queue', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: /expenses/i }));
     expect(screen.getByText('expense list')).toBeInTheDocument();
   });
+});
+
+it('places the approver decision in the primary slot and Reject in the record menu', async () => {
+  h.claim = { ...base, status: 'Submitted' };
+  h.route = { claimId: 'c1', route: 'project', reason: 'within_budget', approvers: [{ id: 'pma', fullName: 'Ayu Approver' }], requestAmount: 300, lineBudget: 500, lineUsed: 0 };
+  as('pma', 'Project Manager');
+  renderAt();
+  const header = within(screen.getByTestId('record-header'));
+  expect(header.getByRole('button', { name: 'Approve' })).toBeVisible();
+  expect(header.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
+  await userEvent.click(header.getByRole('button', { name: 'More actions' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Reject' }));
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('Reason for rejecting');
+});
+
+it('places the return reason before the rejected claim identity', () => {
+  h.claim = { ...base, status: 'Rejected', rejection_notes: 'Add receipt', rejected_at: '2026-11-01T10:00:00Z' };
+  as('eng', 'Engineer');
+  renderAt();
+  const header = screen.getByTestId('record-header');
+  const reason = within(header).getByText('Add receipt');
+  const title = within(header).getByRole('heading', { name: 'Site visit' });
+  expect(reason.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it('offers a retry when the expense approval route cannot load', async () => {
+  h.claim = { ...base, status: 'Submitted' };
+  h.routeError = true;
+  as('eng', 'Engineer');
+  renderAt();
+  expect(screen.getByText('The approval route could not be loaded.')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Retry approval route' }));
+  expect(h.retryRoute).toHaveBeenCalledOnce();
+});
+
+it('docks approval and keeps rejection reachable in the phone menu', async () => {
+  const previous = window.matchMedia;
+  window.matchMedia = ((media: string) => ({ media, matches: false, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() })) as typeof window.matchMedia;
+  try {
+    h.claim = { ...base, status: 'Submitted' };
+    h.route = { claimId: 'c1', route: 'project', reason: 'within_budget', approvers: [{ id: 'pma', fullName: 'Ayu Approver' }], requestAmount: 300, lineBudget: 500, lineUsed: 0 };
+    as('pma', 'Project Manager');
+    renderAt();
+    expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Approve' })).toBeVisible();
+    await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Reject' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Reason for rejecting');
+  } finally { window.matchMedia = previous; }
 });

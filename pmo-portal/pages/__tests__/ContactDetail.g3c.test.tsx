@@ -195,19 +195,21 @@ describe('ContactDetail — policy-gated record actions', () => {
     renderPage('Admin');
     const header = screen.getByTestId('record-header');
 
-    expect(within(header).getByRole('button', { name: /^edit$/i })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: /log activity/i })).toBeInTheDocument();
+    expect(within(header).queryByRole('button', { name: /^edit$/i })).not.toBeInTheDocument();
     await userEvent.click(within(header).getByRole('button', { name: /more actions/i }));
+    expect(await screen.findByRole('menuitem', { name: /^edit$/i })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /^archive$/i })).toBeInTheDocument();
   });
 
-  it('B5 Project Manager sees Edit and Log activity but not Archive from the shipped policy', () => {
+  it('B5 Project Manager sees Edit and Log activity but not Archive from the shipped policy', async () => {
     renderPage('Project Manager');
     const header = screen.getByTestId('record-header');
 
-    expect(within(header).getByRole('button', { name: /^edit$/i })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: /log activity/i })).toBeInTheDocument();
-    expect(within(header).queryByRole('button', { name: /more actions/i })).not.toBeInTheDocument();
+    expect(within(header).queryByRole('button', { name: /^edit$/i })).not.toBeInTheDocument();
+    await userEvent.click(within(header).getByRole('button', { name: /more actions/i }));
+    expect(await screen.findByRole('menuitem', { name: /^edit$/i })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /^archive$/i })).not.toBeInTheDocument();
   });
 

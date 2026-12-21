@@ -68,7 +68,12 @@ test('AC-MRI-018: an approver is told and sees the request in the approvals inbo
     await expect(page).toHaveURL(new RegExp(`/material-requests/${saved.data}$`));
     // The router keeps /approvals on screen while the lazy detail route loads: act only once the request's own page is up.
     await expect(page.getByTestId('mrq-chain')).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: 'Approve', exact: true }).click();
+    const header = page.getByTestId('record-header');
+    await header.getByRole('button', { name: 'More actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Send back' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Reject' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await header.getByRole('button', { name: 'Approve', exact: true }).click();
     const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
     await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });

@@ -309,6 +309,9 @@
     "action": "Tindakan"
   },
   "clientMaterial": {
+    "activity": "Aktivitas material klien",
+    "activityItem": "Barang",
+    "showAllActivity": "Tampilkan semua aktivitas",
     "schedule": {
       "retry": "Tugas dibuat, tetapi pengambilan belum tersimpan. Coba lagi atau buka tugas.",
       "viewTask": "Lihat tugas pengambilan",

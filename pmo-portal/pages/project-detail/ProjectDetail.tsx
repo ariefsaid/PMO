@@ -1,6 +1,7 @@
 import { BudgetFirstContentProvider } from './BudgetFirstContent';
 import { useBudgetFirstContent } from './BudgetFirstContentContext';
 import { usePermission } from '@/src/auth/usePermission';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { ProjectStatementCatalogueProvider } from './ProjectStatementCatalogue';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { pickClassification } from '@/src/lib/projectClassification';
@@ -93,7 +94,7 @@ const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudgetFigures
     ),
   ].filter(Boolean);
   return (
-    <section data-testid="project-facts-line" aria-label={t('projectDetail.facts.ariaLabel', 'Project facts')} className="flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-control text-muted-foreground xl:gap-x-2">
+    <section data-testid="project-facts-line" aria-label={t('projectDetail.facts.ariaLabel', 'Project facts')} className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-2 text-control text-muted-foreground sm:flex sm:flex-wrap sm:items-center xl:gap-x-2">
       {facts.map((fact, i) => (
         <React.Fragment key={i}>
           {i > 0 && <span aria-hidden="true" className="max-xl:hidden">·</span>}
@@ -145,6 +146,7 @@ const SalesHistoryDisclosure: React.FC<{ projectId: string; className: string }>
  * A pipeline deal gets the deal banner above the tabs. Activity opens in a drawer from the Overview foot.
  */
 const ProjectDetailBody: React.FC = () => {
+  const showInlineBudget = useIsDesktop(640);
   const { ready: budgetContentReady } = useBudgetFirstContent();
   const may = usePermission();
   const { projectId = '', tab: tabParam } = useParams<{ projectId: string; tab?: string }>();
@@ -308,8 +310,9 @@ const ProjectDetailBody: React.FC = () => {
   const header = (
     <>
       <ProjectDetailHeader project={project} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
-        primaryAction={primaryActionAllowed ? <span className="hidden md:inline-flex"><PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /></span> : undefined}
-        facts={showsOverview && overview.isPending ? undefined : <><ProjectHeaderFacts project={project} showBudgetFigures />{!isPipelineRecord && <ProjectIssuesLink projectId={project.id} />}</>}
+        primaryAction={primaryActionAllowed ? <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /> : undefined}
+        facts={showsOverview && overview.isPending ? undefined : <><ProjectHeaderFacts project={project} showBudgetFigures={showInlineBudget} />{!isPipelineRecord && <ProjectIssuesLink projectId={project.id} />}</>}
+        detailsFacts={!showInlineBudget && !(showsOverview && overview.isPending) ? <ProjectHeaderFacts project={project} showBudgetFigures /> : undefined}
         menuContent={(
           <>
             <React.Suspense fallback={<ListState variant="loading" rows={2} />}><ProjectDetailRail project={project} detailsOnly /></React.Suspense>
@@ -338,7 +341,6 @@ const ProjectDetailBody: React.FC = () => {
           openExternalActivity={activityEntry ? () => setActivityOpen(true) : undefined}
         /></ContractBatchProvider>
       </ProjectStatementCatalogueProvider>
-      {primaryActionAllowed && <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} mobileBar />}
       {editOpen && (
         <React.Suspense fallback={<ListState variant="loading" rows={2} />}>
         <ProjectFormModal

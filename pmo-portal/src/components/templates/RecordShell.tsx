@@ -75,6 +75,8 @@ interface RecordPageShellProps<V extends string> extends RecordShellBaseProps {
   afterHeader?: React.ReactNode;
   /** Content that belongs to the record header band and must precede the section navigation. */
   beforeTabs?: React.ReactNode;
+  /** A control at the end of the section navigation row. */
+  tabsEnd?: React.ReactNode;
   onTabIntent?: (event: React.PointerEvent<HTMLDivElement> | React.FocusEvent<HTMLDivElement>) => void;
 }
 
@@ -169,7 +171,8 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
           onPointerDown={handleIntent}
           onFocusCapture={handleIntent}
         >
-          <div data-testid={props.mobileSelectorTestId}>
+          <div className="flex min-w-0 items-center gap-2">
+          <div className="min-w-0 flex-1" data-testid={props.mobileSelectorTestId}>
             <Tabs
               kind="section"
               items={items}
@@ -180,6 +183,8 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
               cueSurface={headerCard ? 'card' : 'canvas'}
               className={props.tabListClassName}
             />
+          </div>
+          {props.tabsEnd && <div className="shrink-0">{props.tabsEnd}</div>}
           </div>
         </div>
       )}

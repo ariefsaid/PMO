@@ -197,7 +197,7 @@ it('a paid invoice no longer prompts "Ready to send" — per the status rules a 
 
 const mayDownload = ((action: string) => action === 'download_pdf') as never;
 
-it('a paid invoice without a recorded receipt keeps the approved-PDF download while never claiming "Ready to send" (#2345 follow-up)', () => {
+it('a paid invoice without a recorded receipt keeps the approved-PDF download while never claiming "Ready to send" (#2345 follow-up)', async () => {
   const paidTarget = { ...target, status: 'Paid' as const, erp_outstanding_amount: 0, received_date: null };
   render(
     <FinanceI18nTestProvider>
@@ -223,10 +223,11 @@ it('a paid invoice without a recorded receipt keeps the approved-PDF download wh
 
   expect(screen.queryByText('Ready to send')).not.toBeInTheDocument();
   expect(screen.queryByText('Download the PDF and send it to your client yourself.')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Download approved PDF' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  expect(await screen.findByRole('menuitem', { name: 'Download approved PDF' })).toBeVisible();
 });
 
-it('an unpaid invoice keeps the "Ready to send" prompt with its handoff download (#2345 follow-up baseline)', () => {
+it('an unpaid invoice keeps the "Ready to send" prompt with its handoff download (#2345 follow-up baseline)', async () => {
   render(
     <FinanceI18nTestProvider>
       <MemoryRouter>
@@ -251,7 +252,8 @@ it('an unpaid invoice keeps the "Ready to send" prompt with its handoff download
 
   expect(screen.getByText('Ready to send')).toBeInTheDocument();
   expect(screen.getByText('Download the PDF and send it to your client yourself.')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Download approved PDF' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  expect(await screen.findByRole('menuitem', { name: 'Download approved PDF' })).toBeVisible();
 });
 
 it('AC-WORP-004 opens the readable work order named by an invoice', () => {
@@ -609,4 +611,36 @@ it('renders the invoice inside the record template', () => {
   const shell = screen.getByTestId('record-shell');
   expect(shell).toContainElement(screen.getByTestId('record-header'));
   expect(within(shell).queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
+});
+
+it('docks the resolved invoice decision on a phone and keeps PDF download in the header menu', async () => {
+  const previous = window.matchMedia;
+  window.matchMedia = ((media: string) => ({ media, matches: false, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() })) as typeof window.matchMedia;
+  const download = vi.fn();
+  try {
+    render(<FinanceI18nTestProvider><MemoryRouter><SalesInvoiceDetail viewTarget={target} projectName="Northwind Build" isPending={false} isError={false} data={[target]} organizationToday="2026-10-16" onBack={vi.fn()} refetch={vi.fn()}
+      recordPrimaryAction={{ key: 'recordDelivery', label: 'Record delivery', onClick: vi.fn() }} invoiceDisplayLabel={() => 'SI-2026-0001'} may={(() => true) as never} pdfDownload={{ download, inFlightIds: new Set<string>() } as never} dialogs={null} /></MemoryRouter></FinanceI18nTestProvider>);
+    expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Record delivery' })).toBeVisible();
+    const header = within(screen.getByTestId('record-header'));
+    fireEvent.click(header.getByRole('button', { name: /more actions/i }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Download approved PDF' }));
+    expect(download).toHaveBeenCalledWith(target);
+    expect(header.getByText('Customer PO')).toBeVisible();
+  } finally { window.matchMedia = previous; }
+});
+
+it('keeps the pending decision slot and disables a PDF already being prepared', async () => {
+  const download = vi.fn();
+  render(<FinanceI18nTestProvider><MemoryRouter><SalesInvoiceDetail viewTarget={target} isPending={false} isError={false} data={[target]} organizationToday="2026-10-16" onBack={vi.fn()} refetch={vi.fn()}
+    recordPrimaryAction={{ pending: true }} invoiceDisplayLabel={() => 'SI-2026-0001'} may={mayDownload} pdfDownload={{ download, inFlightIds: new Set(['invoice-1']) } as never} dialogs={null} /></MemoryRouter></FinanceI18nTestProvider>);
+  expect(screen.getByTestId('record-action-pending')).toHaveAttribute('aria-busy', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  expect(await screen.findByRole('menuitem', { name: 'Preparing PDF…' })).toHaveAttribute('aria-disabled', 'true');
+  expect(download).not.toHaveBeenCalled();
+});
+
+it('does not offer a PDF when the viewer lacks download permission', () => {
+  render(<FinanceI18nTestProvider><MemoryRouter><SalesInvoiceDetail viewTarget={target} isPending={false} isError={false} data={[target]} organizationToday="2026-10-16" onBack={vi.fn()} refetch={vi.fn()}
+    recordPrimaryAction={null} invoiceDisplayLabel={() => 'SI-2026-0001'} may={(() => false) as never} pdfDownload={{ download: vi.fn(), inFlightIds: new Set<string>() } as never} dialogs={null} /></MemoryRouter></FinanceI18nTestProvider>);
+  expect(within(screen.getByTestId('record-header')).queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
 });

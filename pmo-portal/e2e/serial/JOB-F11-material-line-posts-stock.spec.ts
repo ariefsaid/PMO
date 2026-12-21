@@ -80,7 +80,8 @@ test('JOB-F11 validating a report with a material line of 5 falls site stock by 
 
     // 3. A correction reverses that issue and posts the corrected line of 3 (the stock check above left the report, so open it again).
     await page.goto(reportUrl);
-    await page.getByRole('button', { name: 'Correct' }).click();
+    await page.getByRole('button', { name: 'Report actions' }).click();
+    await page.getByRole('menuitem', { name: 'Correct' }).click();
     const dialog = page.getByRole('dialog', { name: 'Correct this report' });
     await dialog.getByRole('textbox').fill('Recount on site: 3 used, not 5');
     await dialog.getByRole('button', { name: 'Start correction' }).click();

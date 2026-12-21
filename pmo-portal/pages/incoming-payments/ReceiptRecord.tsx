@@ -107,6 +107,8 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
         ariaLabel={t('finance:record.receiptSections', 'Receipt sections')}
         idBase="receipt-record"
         header={<RecordHeader
+        panelInset
+        showAllStats
         icon={null}
         name={title}
         status={status}

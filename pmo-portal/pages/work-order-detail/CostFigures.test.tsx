@@ -1,0 +1,50 @@
+import React from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { rollupProject, type CostAmountLine, type PvaWorkOrder, type PlanLine } from '@/src/lib/workOrderPlanVsActual';
+import { formatTableMoney } from '@/src/lib/format';
+import { PlanVsActualSection } from './PlanVsActualSection';
+
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' } }) }));
+const work: PvaWorkOrder = { id: 'w', woNumber: 'W1', title: 'Work', status: 'Issued', currency: 'IDR', revenue: '0.00', revenueComplete: true };
+const line = (extra: Partial<CostAmountLine> = {}): CostAmountLine => ({ source: 'vendor_bill', recordId: '1', projectId: 'p', workOrderId: 'w', disciplineId: null, occurredOn: null, reference: 'Invoice', currency: 'IDR', amount: '100.00', reason: 'counted', quantity: null, quantityUnit: null, personId: null, ...extra });
+const plan: PlanLine = { id: 'p', workOrderId: 'w', disciplineId: null, kind: 'direct_budget', value: '120.00', note: null };
+function show(w = work, lines = [line()], plans = [plan]) {
+  const workOrders = [w];
+  const query = { data: { workOrders, plans, split: null, rollup: rollupProject({ workOrders, lines, plans, split: null, restricted: false }) }, isPending: false, isError: false, refetch: vi.fn() };
+  return render(<MemoryRouter><PlanVsActualSection workOrderId="w" query={query} disciplines={[]} /></MemoryRouter>);
+}
+describe('cost figures and footer', () => {
+  it('shows six figures with canonical values and explains a real zero', () => {
+    show();
+    const figures = screen.getByTestId('wo-cost-figures');
+    expect(within(figures).getAllByTestId(/^wo-cost-figure-/)).toHaveLength(6);
+    expect(screen.getByTestId('wo-cost-figure-plan')).toHaveTextContent(formatTableMoney('120.00', 'IDR')!.replace(/\s/g, ' '));
+    expect(screen.getByTestId('wo-cost-figure-actual')).toHaveTextContent(formatTableMoney('100.00', 'IDR')!.replace(/\s/g, ' '));
+    expect(screen.getByTestId('wo-cost-figure-difference')).toHaveTextContent(formatTableMoney('20.00', 'IDR')!.replace(/\s/g, ' '));
+    expect(screen.getByTestId('wo-cost-figure-revenue')).toHaveTextContent(formatTableMoney('0.00', 'IDR')!.replace(/\s/g, ' '));
+    expect(screen.getByTestId('wo-cost-figure-revenue')).toHaveTextContent('Billed revenue is zero');
+  });
+  it('names unknown figures once with a working review link, never zero', () => {
+    show({ ...work, revenue: null, revenueComplete: false }, [line({ reason: 'unresolved-direct', amount: null })], []);
+    expect(screen.getByTestId('wo-cost-figure-revenue')).toHaveTextContent('—');
+    expect(screen.getByTestId('wo-cost-figure-revenue')).toHaveTextContent('Unknown');
+    const recovery = screen.getByTestId('wo-cost-figures-recovery');
+    expect(recovery).toHaveTextContent('Billed revenue');
+    expect(recovery).toHaveTextContent('Direct margin');
+    expect(within(recovery).getByRole('link')).toHaveAttribute('href', '#work-order-cost-ledger');
+  });
+  it('keeps commitments excluded, shared cost and foreign currency separate', () => {
+    show(work, [line(), line({ source: 'purchase_order', recordId: 'po', reason: 'commitment', amount: '200.00' }), line({ recordId: 'foreign', currency: 'USD', amount: '25.00' })]);
+    expect(screen.getByTestId('wo-cost-commitments')).toHaveTextContent('Not counted until the supplier bill is recorded');
+    expect(screen.getByTestId('wo-page-pva-allocated')).toBeVisible();
+    expect(screen.getByTestId('wo-page-pva-other-USD')).toHaveTextContent(formatTableMoney('25.00', 'USD')!.replace(/\s/g, ' '));
+  });
+  it('shows failed figures with retry and no fabricated values', () => {
+    const refetch = vi.fn();
+    render(<MemoryRouter><PlanVsActualSection workOrderId="w" query={{ isPending: false, isError: true, refetch }} disciplines={[]} /></MemoryRouter>);
+    expect(screen.getAllByTestId(/^wo-cost-figure-/)).toHaveLength(6);
+    expect(screen.getAllByRole('button', { name: /retry/i }).length).toBeGreaterThan(0);
+  });
+});

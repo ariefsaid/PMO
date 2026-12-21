@@ -148,10 +148,7 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
   const primaryAction = editable
     ? <Button variant="primary" size="sm" onClick={submitAction} loading={m.submit.isPending}><Icon name="arrow-up" />{t('subcontractCertificates:actions.submit', 'Submit')}</Button>
     : mayApprove
-      ? <div className="flex items-center gap-2">
-          {mayReturn && <Button variant="outline" size="sm" onClick={() => { setDialogError(null); setDialog('return'); }}><Icon name="back" />{t('subcontractCertificates:actions.return', 'Return')}</Button>}
-          <Button variant="primary" size="sm" onClick={approveAction} loading={m.approve.isPending}><Icon name="check" />{t('subcontractCertificates:actions.approve', 'Approve')}</Button>
-        </div>
+      ? <Button variant="primary" size="sm" onClick={approveAction} loading={m.approve.isPending}><Icon name="check" />{t('subcontractCertificates:actions.approve', 'Approve')}</Button>
       : mayReturn
         ? <Button variant="outline" size="sm" onClick={() => { setDialogError(null); setDialog('return'); }}><Icon name="back" />{t('subcontractCertificates:actions.return', 'Return')}</Button>
         : mayBill
@@ -162,6 +159,7 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
             : undefined;
   const live = mayPrepare && c.status !== 'cancelled' && c.status !== 'billed';
   const menuItems: RecordMenuItem[] = [
+    ...(mayApprove && mayReturn ? [{ key: 'return', label: t('subcontractCertificates:actions.return', 'Return'), onSelect: () => { setDialogError(null); setDialog('return'); } }] : []),
     ...(live ? [{ key: 'acceptance', label: t('subcontractCertificates:actions.acceptance', 'Prepare acceptance'), onSelect: () => void run(() => m.prepareAcceptance.mutateAsync(c.id), t('subcontractCertificates:toast.acceptance', 'Draft acceptance prepared')) }] : []),
     { key: 'print', label: t('subcontractCertificates:actions.print', 'Print'), onSelect: () => window.print() },
     ...(live ? [{ key: 'cancel', danger: true, label: t('subcontractCertificates:actions.cancel', 'Cancel certificate'), onSelect: () => { setDialogError(null); setDialog('cancel'); } }] : []),
@@ -211,7 +209,8 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
         ariaLabel={t('subcontractCertificates:detail.sections', 'Certificate sections')}
         idBase="subcontract-certificate"
         header={<RecordHeader
-        panelInset
+        panelInset dockPrimaryOnMobile mobilePrimaryHidden={dialog !== null}
+        leading={c.status === 'returned' && c.returned_reason ? <ErrBanner title={t('subcontractCertificates:returned', 'Returned for changes')} sub={c.returned_reason} /> : undefined}
         name={`${vendor} · ${formatMonthYearShort(c.period_start)}`}
         status={<span data-testid="spc-status" data-status={c.status}><StatusPill variant={STATUS_VARIANT[c.status]}>{t(`subcontractCertificates:status.${c.status}`, STATUS_DEFAULT[c.status])}</StatusPill></span>}
         meta={project ? <Link to={`/projects/${project.id}`} className="text-primary-text hover:underline">{project.name}</Link> : undefined}
@@ -231,7 +230,6 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
         </> : null}
       </RecordHeader>}
       >
-      {c.status === 'returned' && c.returned_reason && <ErrBanner title={t('subcontractCertificates:returned', 'Returned for changes')} sub={c.returned_reason} />}
       {c.bill_refusal && <ErrBanner title={t('subcontractCertificates:billRefused', 'The bill was refused')} sub={c.bill_refusal} />}
       <RecordStack>
         <RecordSection flush={d.lines.length > 0} title={t('subcontractCertificates:section.lines', 'Measured work at the agreed rates')}>

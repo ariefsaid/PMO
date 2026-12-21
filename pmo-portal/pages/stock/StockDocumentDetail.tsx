@@ -243,8 +243,13 @@ const StockDocumentDetail: React.FC = () => {
           trail={[{ label: t('tabs.documents'), href: '/stock/documents' }, { label: d.number }]}
           back={{ label: t('tabs.documents'), onBack: () => navigate('/stock/documents') }}
           header={<RecordHeader
-            name={<>{t(`kinds.${d.kind}`)} <span>{d.number}</span></>}
-            meta={<>{formatDay(d.occurred_on)}{d.work_order && <> · <StockWorkOrder order={d.work_order} /></>}</>}
+            panelInset dockPrimaryOnMobile mobilePrimaryHidden={confirmPost || confirmCancel || confirmRelease || (d.status === 'Draft' && mine.isPending && !canPost && !canEdit)}
+            name={t(`kinds.${d.kind}`)}
+            meta={d.number}
+            stats={[
+              { label: t('documents.columns.date'), value: formatDay(d.occurred_on) },
+              ...(d.work_order ? [{ label: t('detail.workOrder'), value: <StockWorkOrder order={d.work_order} /> }] : []),
+            ]}
             status={<StatusPill record="stockDocument" state={d.status === 'Draft' && held ? 'On hold' : d.status} />}
             primaryAction={canPost
               ? <Button variant="primary" size="sm" loading={m.post.isPending} onClick={() => setConfirmPost(true)}><Icon name="check" />{t('detail.post')}</Button>

@@ -23,6 +23,8 @@ vi.mock('@/src/hooks/useWorkOrderPerformance', () => ({
 }));
 
 import { PerformanceIndices } from './PerformanceIndices';
+import { PlanFiguresProvider } from './PlanFiguresProvider';
+import { PlanFiguresStrip } from './PlanFiguresStrip';
 import { AreaHelpProvider } from './AreaHelp';
 import { ProjectPerformance } from '../project-detail/ProjectPerformance';
 
@@ -87,6 +89,23 @@ describe('AC-CSP-018 the panels are off until the organisation turns them on', (
   });
 });
 
+describe('planned work in the shared strip', () => {
+  it('omits the scheduled figure when the read is restricted', () => {
+    h.project.mockReturnValue({ data: undefined, isPending: false, isError: true, error: { code: '42501' }, refetch: vi.fn() });
+    wrap(<PlanFiguresProvider><PlanFiguresStrip /><PerformanceIndices projectId="p" workOrderId="w1" /></PlanFiguresProvider>);
+    expect(screen.queryByTestId('wo-plan-figure-scheduled')).toBeNull();
+  });
+  it('keeps a retryable failed tile when the performance read fails', async () => {
+    const refetch = vi.fn();
+    h.project.mockReturnValue({ data: undefined, isPending: false, isError: true, refetch });
+    wrap(<PlanFiguresProvider><PlanFiguresStrip /><PerformanceIndices projectId="p" workOrderId="w1" /></PlanFiguresProvider>);
+    const tile = await screen.findByTestId('wo-plan-figure-scheduled');
+    expect(tile).toHaveTextContent('Scheduled work value');
+    expect(tile.querySelector('[role="alert"]')).toBeTruthy();
+    expect(screen.getByText("Couldn't load cost and schedule performance")).toBeVisible();
+  });
+});
+
 describe('work-order panel', () => {
   it('does not judge performance before cost or progress is recorded', () => {
     h.project.mockReturnValue(read([row({ ev: '0.00', ac: '0.00', pv: null, startDate: null })]));
@@ -99,6 +118,11 @@ describe('work-order panel', () => {
     wrap(<PerformanceIndices projectId="p" workOrderId="w1" recordedProgress={60} />);
     expect(screen.getByText('Record actual costs or enter a cost plan to see performance.')).toBeTruthy();
     expect(screen.queryByText('Record progress or costs to see performance.')).toBeNull();
+  });
+  it('names scheduled work value and its straight-line basis', () => {
+    wrap(<PerformanceIndices projectId="p" workOrderId="w1" />);
+    expect(screen.getByText('Scheduled work value')).toBeVisible();
+    expect(screen.getByText('Straight line from start to finish')).toBeVisible();
   });
   it('shows both indices, readings in words, as-of date and the basis', () => {
     wrap(<PerformanceIndices projectId="p" workOrderId="w1" />);

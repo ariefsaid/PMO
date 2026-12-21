@@ -569,7 +569,7 @@ describe('SalesInvoices — deep link (#787)', () => {
     expect(screen.queryByText('$0.00')).not.toBeInTheDocument();
   });
 
-  it('UX-053 offers the approved PDF as a manual handoff and keeps delivery separate from receipt', () => {
+  it('UX-053 offers the approved PDF as a manual handoff and keeps delivery separate from receipt', async () => {
     salesInvoicesState.data[0] = {
       ...SEED_INVOICES[0], status: 'Submitted', pmo_native: false, erp_docstatus: 1,
       invoice_date: '2026-10-01', received_date: null,
@@ -577,7 +577,8 @@ describe('SalesInvoices — deep link (#787)', () => {
     renderAt('/sales-invoices/inv-1');
     expect(screen.getByText('Ready to send')).toBeInTheDocument();
     expect(screen.getByText('Download the PDF and send it to your client yourself.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Download approved PDF' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Download approved PDF' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Record delivery' })).toBeInTheDocument();
     expect(screen.queryByText('Sent')).not.toBeInTheDocument();
   });

@@ -1,16 +1,19 @@
 /**
- * Enforcement guard — record pages render advance/decide verbs through RecordActionZone.
+ * Enforcement guard — record pages render advance/decide verbs in a canonical placement.
  *
  * These are the ANTI-REGRESSION tests. Each record page that has an advance/approve
- * action MUST render it inside a `data-testid="record-action-zone"` element. If a
+ * action MUST render it inside the record template's canonical action slot. If a
  * future record forks the verb into an ad-hoc placement, these tests fail.
  *
  * Covered pages:
  *   1. ProcurementDetails — the "Approve" / "Submit for approval" / lifecycle actions. Since the
  *      procurement record restructure (#1404) they live in the RecordHeader actions slot
  *      (`record-header-actions`, the header's canonical placement contract), not RecordActionZone.
- *   2. IncidentDetail — the "Start Investigating" / "Close Incident" advance button
- *   3. DealBand (pre-win) — the "Advance" / "Mark won" / "Mark lost" buttons
+ *   2. IncidentDetail — the "Start Investigating" / "Close Incident" advance button. Since
+ *      the incident record decision alignment it lives in the RecordHeader actions slot
+ *      (`record-header-actions`), not RecordActionZone.
+ *   3. DealBand (pre-win) — the "Advance" / "Mark won" / "Mark lost" buttons, rendered
+ *      through RecordActionZone.
  *
  * ProjectDetail (delivery) has no delivery-advance verb at the record level
  * (delivery progress is tracked via tasks/milestone stepper, not a status button),
@@ -208,14 +211,14 @@ const incidentRecord = {
 
 import IncidentDetail from '../../../../pages/IncidentDetail';
 
-describe('Enforcement: IncidentDetail renders advance verbs through RecordActionZone', () => {
+describe('Enforcement: IncidentDetail renders advance verbs in the canonical RecordHeader actions slot', () => {
   beforeEach(() => {
     incidentState.data = incidentRecord;
     incidentState.isPending = false;
     incidentState.isError = false;
   });
 
-  it('AC-ENFORCE-INC: the incident advance button lives inside data-testid="record-action-zone"', () => {
+  it('AC-ENFORCE-INC: the incident advance button lives inside data-testid="record-header-actions"', () => {
     render(
       <ToastProvider>
         <MemoryRouter initialEntries={['/incidents/i1']}>
@@ -225,9 +228,9 @@ describe('Enforcement: IncidentDetail renders advance verbs through RecordAction
         </MemoryRouter>
       </ToastProvider>,
     );
-    const zone = screen.getByTestId('record-action-zone');
+    const zone = screen.getByTestId('record-header-actions');
     expect(zone).toBeInTheDocument();
-    // The advance action ("Start Investigating") must be inside the zone.
+    // The advance action ("Start Investigating") must be inside the header actions slot.
     const advanceBtn = within(zone).getByTestId('incident-advance');
     expect(advanceBtn).toBeInTheDocument();
   });

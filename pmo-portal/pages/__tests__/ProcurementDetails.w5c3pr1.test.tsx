@@ -398,7 +398,7 @@ describe('AC-IXD-PROC-W5-C3-D17: receipt / vendor-invoice recording stays quiet,
     mockRole = 'Finance';
     detailState.data = { ...vendorInvoicedFixture, invoices: [] };
     renderPage();
-    await userEvent.click(headerActions().getByRole('button', { name: 'Record another document' }));
+    await userEvent.click(headerActions().getByRole('button', { name: 'More procurement actions' }));
     expect(await screen.findByRole('menuitem', { name: 'Supplier invoice' })).toBeInTheDocument();
   });
 

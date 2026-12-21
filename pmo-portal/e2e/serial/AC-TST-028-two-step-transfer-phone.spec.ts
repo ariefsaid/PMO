@@ -54,6 +54,10 @@ test('AC-TST-028 AC-WAIT-076 a keeper sends, the receiver counts short on a phon
   // The Engineer (keeper of the destination) counts 7 of 10; a guest with no account signs on this phone.
   await signIn(page, 'engineer@acme.test');
   await page.goto(`/stock/transfers/${transferId}`);
+  const header = page.getByTestId('record-header');
+  await expect(header.getByRole('heading', { name: 'Stock transfer', exact: true })).toBeVisible();
+  await expect(header.getByText('From warehouse', { exact: true })).toBeVisible();
+  await expect(header.getByText('To warehouse', { exact: true })).toBeVisible();
   const counted = page.getByRole('textbox', { name: /^Counted/ });
   await counted.fill('7');
   await expect(page.getByText(/3 (\S+ )?short: it stays in transit/)).toBeVisible();

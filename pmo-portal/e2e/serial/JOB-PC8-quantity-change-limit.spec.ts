@@ -63,7 +63,9 @@ test('JOB-PC8 a project control manager raises, revises and submits a quantity c
     const requestUrl = page.url();
     await expect(page.getByTestId('qcr-status')).toHaveAttribute('data-status', 'draft');
 
-    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Submit for approval' })).toBeVisible();
+    await page.getByRole('button', { name: 'Request actions' }).click();
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     const line = page.getByTestId('qcr-line').first();
     await line.getByLabel(/^Requested total quantity/).fill('130');
     await page.getByRole('button', { name: 'Save changes' }).click();

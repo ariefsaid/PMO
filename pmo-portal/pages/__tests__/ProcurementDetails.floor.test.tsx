@@ -385,7 +385,7 @@ const renderPage = (id = 'proc-001', tab?: string, query = '', state?: unknown) 
 
 const chooseRecordKind = async (label: string) => {
   const header = screen.getByTestId('record-header');
-  await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+  await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
   await userEvent.click(await screen.findByRole('menuitem', { name: label }));
 };
 const currentRoute = () => screen.getAllByTestId('location-probe').at(-1)!;
