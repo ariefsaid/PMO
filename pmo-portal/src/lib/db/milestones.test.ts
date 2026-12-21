@@ -153,6 +153,14 @@ describe('AC-DEL-017 getProjectsDelivery', () => {
     expect(h.aborts).toEqual([signal]);
   });
 
+  it('keeps the cancellation reason if a delivery page returns an error after navigation', async () => {
+    const controller = new AbortController();
+    h.rpcResult.value = { data: null, error: { message: 'failed fetch' } };
+    const read = getProjectsDeliverySummary(['p1'], controller.signal);
+    controller.abort();
+    await expect(read).rejects.toBe(controller.signal.reason);
+  });
+
   it('AC-S20: an already-cancelled signal sends no page request and rejects with AbortError', async () => {
     const controller = new AbortController();
     controller.abort();

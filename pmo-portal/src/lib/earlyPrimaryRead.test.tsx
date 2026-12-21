@@ -14,7 +14,7 @@ vi.mock('@/src/lib/repositories/timesheets', () => ({ sessionTimesheetReads: { l
 vi.mock('@/src/lib/repositories/expenseClaims', () => ({ sessionExpenseReads: { page: (_client: unknown, filters: unknown, page: number) => reads.expenses(filters, page) } }));
 vi.mock('@/src/lib/repositories/stock', () => ({ sessionStockReads: { onHandPage: (_client: unknown, filters: unknown) => reads.stockPage(filters) } }));
 vi.mock('@/src/lib/repositories/projectMoney', () => ({ sessionProjectMoneyReads: { budgetPositions: (_client: unknown, ids: string[]) => reads.positions(ids) } }));
-vi.mock('@/src/lib/repositories/procurement', () => ({ sessionProcurementReads: { list: (_client: unknown, input: unknown) => reads.procurement(input), headline: () => reads.procurementHeadline() } }));
+vi.mock('@/src/lib/repositories/procurement', () => ({ sessionProcurementReads: { list: (_client: unknown, input: unknown) => reads.procurement(input), headline: (_client: unknown, signal: AbortSignal) => reads.procurementHeadline(signal) } }));
 vi.mock('@/src/lib/repositories/tasks', () => ({ sessionTaskReads: { listByAssignee: (_client: unknown, id: string) => reads.myTasks(id) } }));
 vi.mock('@/src/lib/repositories/dashboard', () => ({ sessionDashboardReads: { executive: () => reads.dashboard() } }));
 vi.mock('@/src/lib/repositories/workOrders', () => ({ sessionWorkOrderReads: { listAll: () => reads.workOrders(), get: (_client: unknown, id: string) => reads.workOrder(id) } }));
@@ -275,8 +275,9 @@ it('starts the permitted procurement list with the screen cache key and skips th
   render(<QueryClientProvider client={client}><Headline /></QueryClientProvider>);
   expect(screen.getByText('8 purchases')).toBeInTheDocument();
   expect(reads.procurementHeadline).toHaveBeenCalledTimes(1);
+  expect(reads.procurementHeadline).toHaveBeenCalledWith(expect.any(AbortSignal));
   prefetchPrimaryRoute(client, '/procurement?status=Paid', identity);
-  await waitFor(() => expect(reads.procurement).toHaveBeenCalledWith({ withRefs: true, withSharedDetails: true }));
+  await waitFor(() => expect(reads.procurement).toHaveBeenCalledWith({ signal: expect.any(AbortSignal), withRefs: true, withSharedDetails: true }));
   expect(client.getQueryData(['procurements', 'org-1', 'shared-list'])).toEqual([{ id: 'p1' }]);
 });
 
@@ -292,7 +293,7 @@ it('waits for both procurement rights and uses the manager scope if neither gran
   expect(reads.procurement).not.toHaveBeenCalled();
   client.setQueryData(['purchase-case-read', 'org-1'], false);
   prefetchPrimaryRoute(client, '/procurement', manager);
-  await waitFor(() => expect(reads.procurement).toHaveBeenCalledWith({ withRefs: true, withSharedDetails: true, scope: { userId: 'user-1' } }));
+  await waitFor(() => expect(reads.procurement).toHaveBeenCalledWith({ signal: expect.any(AbortSignal), withRefs: true, withSharedDetails: true, scope: { userId: 'user-1' } }));
   expect(client.getQueryState(['procurements', 'org-1', 'shared-list', 'scope', 'user-1'])).toBeDefined();
 });
 

@@ -67,6 +67,9 @@ vi.mock('@/src/lib/adapterSeam/dispatchClient', () => ({
 
 import {
   listTasks,
+  listTaskDueRows,
+  listMyTasks,
+  listOpenTasksByWorkOrder,
   listTasksByMeeting,
   getTask,
   createTask,
@@ -93,6 +96,33 @@ beforeEach(() => {
   ext.route = 'pmo';
   ext.dispatch.mockReset();
   ext.dispatch.mockResolvedValue({ externalRecordId: 'cu-1', canonical: { id: 'new', name: 'X', status: 'To Do' } });
+});
+
+it('E01-REQ-09: task paging forwards cancellation to Supabase', async () => {
+  const { signal } = new AbortController();
+  const abortSignal = vi.fn(() => h.builder);
+  h.builder.abortSignal = abortSignal;
+  try {
+    await listTasks('p1', { signal });
+    expect(abortSignal).toHaveBeenCalledWith(signal);
+  } finally {
+    delete h.builder.abortSignal;
+  }
+});
+
+it('E01-REQ-09: an abandoned task view starts no further page or overdue chunk', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const { signal } = controller;
+  for (const read of [
+    () => listOpenTasksByWorkOrder('wo', signal),
+    () => listTasksByMeeting('meeting', signal),
+    () => listMyTasks('u1', undefined, signal),
+    () => listTaskDueRows(['p1'], signal),
+  ]) {
+    await expect(read()).rejects.toMatchObject({ name: 'AbortError' });
+  }
+  expect(h.from).not.toHaveBeenCalled();
 });
 
 describe('task archive writes', () => {

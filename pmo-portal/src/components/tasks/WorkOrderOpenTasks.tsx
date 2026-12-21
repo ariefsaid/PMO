@@ -14,7 +14,7 @@ export const WorkOrderOpenTasks: React.FC<{ projectId: string; workOrderId: stri
   const shared = useContractOrderReads();
   const individual = useQuery({
     queryKey: ['tasks', orgId, 'work-order', workOrderId],
-    queryFn: () => repositories.task.listOpenByWorkOrder(workOrderId),
+    queryFn: ({ signal }: { signal: AbortSignal }) => repositories.task.listOpenByWorkOrder(workOrderId, signal),
     enabled: !shared && Boolean(orgId) && Boolean(workOrderId),
   });
   const { isPending, isError } = shared?.tasks ?? individual;

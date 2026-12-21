@@ -24,7 +24,7 @@ it('three screens asking for the lean purchase list in turn make one read of the
     view.unmount();
   }
   expect(h.list).toHaveBeenCalledTimes(1);
-  expect(h.list).toHaveBeenCalledWith({ lean: true });
+  expect(h.list).toHaveBeenCalledWith({ signal: expect.any(AbortSignal), lean: true });
 });
 
 it('the approvals queue stays a separate, server-filtered read under the same prefix', () => {

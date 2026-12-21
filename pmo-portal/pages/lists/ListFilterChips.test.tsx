@@ -59,3 +59,12 @@ describe('ListFilterChips', () => {
     expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
   });
 });
+
+it('keeps a long selected project readable without pushing the chip menu out of view', () => {
+  const label = 'A long project title for the mechanical and electrical works';
+  render(<ListFilterChips defs={[{ key: 'project', label: 'Project', kind: 'select', options: [{ value: 'p1', label }] }]}
+    values={{ project: 'p1' }} onChange={vi.fn()} />);
+  const button = screen.getByRole('button', { name: label });
+  expect(button.querySelector('[title]')).toHaveAttribute('title', label);
+  expect(button.querySelector('[title]')).toHaveClass('truncate', 'max-w-36');
+});

@@ -8,7 +8,7 @@ export function useWorkOrderChecks(projectId: string, workOrderId: string) {
   return useQuery({
     // Under ['tasks', org, project] so every task write on the project refreshes it.
     queryKey: ['tasks', orgId, projectId, 'work-order-checks', workOrderId],
-    queryFn: async () => (await repositories.task.list(projectId, { workOrderId })).filter((task) => !task.archived_at),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => (await repositories.task.list(projectId, { workOrderId, signal })).filter((task) => !task.archived_at),
     enabled: Boolean(orgId) && Boolean(projectId) && Boolean(workOrderId),
   });
 }

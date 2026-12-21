@@ -198,6 +198,26 @@ describe('ListPage template', () => {
       showing: { shown: 3, total: 16 },
     };
 
+    it('keeps a long two-filter builder scrollable and its controls accessible in the desktop toolbar', async () => {
+      const remove = vi.fn();
+      const longProject = 'A project with a deliberately long name that must remain available';
+      renderPage({
+        ...chrome,
+        toolbarCount: '3 of 16 orders',
+        activeFilterCount: 2,
+        filterBuilder: <div data-slot="filters"><button type="button">Status: Issued</button><button type="button" onClick={remove}>{longProject}</button></div>,
+        groupConfig: { label: 'Group by', value: 'none', onChange: () => {}, options: [{ value: 'none', label: 'None' }] },
+      });
+      const row = screen.getByTestId('list-page-toolbar-row');
+      const project = within(row).getByRole('button', { name: longProject });
+      expect(project.parentElement?.parentElement).toHaveClass('min-w-0', 'overflow-x-auto');
+      expect(within(row).getByRole('searchbox', { name: 'Search orders' })).toBeInTheDocument();
+      expect(within(row).getByRole('combobox', { name: 'Group by' })).toBeInTheDocument();
+      expect(within(row).getByTestId('list-page-count')).toHaveTextContent('3 of 16 orders');
+      await userEvent.click(project);
+      expect(remove).toHaveBeenCalledOnce();
+    });
+
     it('places the count at the right end of the desktop toolbar row, replacing the header and footer count lines', () => {
       renderPage({ ...chrome, toolbarCount: '3 of 16 orders' });
       const row = screen.getByTestId('list-page-toolbar-row');

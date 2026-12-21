@@ -62,6 +62,6 @@ describe("project attention task reads", () => {
   it("starts one shared task read for delivery attention", async () => {
     renderHook(() => useProjectAttention(project, "delivery"), { wrapper: Wrapper });
     await waitFor(() => expect(reads.tasks).toHaveBeenCalledTimes(1));
-    expect(reads.tasks).toHaveBeenCalledWith(project.id);
+    expect(reads.tasks).toHaveBeenCalledWith(project.id, { signal: expect.any(AbortSignal) });
   });
 });

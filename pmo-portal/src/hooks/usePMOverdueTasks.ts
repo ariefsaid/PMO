@@ -9,7 +9,7 @@ export function usePMOverdueTasks(projectIds: string[], projectsLoaded: boolean)
 
   return useQuery({
     queryKey: ['pm-overdue-tasks', orgId, projectIds],
-    queryFn: () => repositories.task.listDueRows(projectIds),
+    queryFn: ({ signal }: { signal: AbortSignal }) => repositories.task.listDueRows(projectIds, signal),
     enabled: Boolean(orgId && projectsLoaded),
   });
 }

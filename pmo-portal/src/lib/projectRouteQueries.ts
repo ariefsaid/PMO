@@ -41,5 +41,5 @@ export const projectBudgetPositionsQuery = (orgId: string | undefined, ids: stri
 
 export const projectTasksQuery = (orgId: string | undefined, projectId: string) => ({
   queryKey: ['tasks', orgId, projectId],
-  queryFn: () => repositories.task.list(projectId),
+  queryFn: ({ signal }: { signal: AbortSignal }) => repositories.task.list(projectId, { signal }),
 });

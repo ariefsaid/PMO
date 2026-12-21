@@ -66,7 +66,12 @@ export interface CompanyDirectoryDetails {
   projects: Array<Pick<Tables<'projects'>, 'id' | 'client_id'>>;
 }
 
-export async function listCompanyDirectoryDetails(companyIds: readonly string[]): Promise<CompanyDirectoryDetails> {
+/**
+ * Contacts and active projects for ONLY the visible directory page (issue #1989). RLS scopes both
+ * reads. The contacts and projects keyset scans run in PARALLEL per id chunk; `signal` reaches both,
+ * so leaving the directory cancels whichever read is still in flight (E01-REQ-09).
+ */
+export async function listCompanyDirectoryDetails(companyIds: readonly string[], signal?: AbortSignal): Promise<CompanyDirectoryDetails> {
   const ids = [...new Set(companyIds)];
   const result: CompanyDirectoryDetails = { contacts: [], projects: [] };
   for (let i = 0; i < ids.length; i += BY_IDS_CHUNK) {
@@ -76,12 +81,12 @@ export async function listCompanyDirectoryDetails(companyIds: readonly string[])
         let query = supabase.from('contacts').select('id,company_id,full_name').in('company_id', chunk).is('archived_at', null).order('id').limit(limit);
         if (after !== null) query = query.gt('id', after);
         return query;
-      }),
+      }, undefined, signal),
       fetchAllRowsByKeyset<CompanyDirectoryDetails['projects'][number]>((after, limit) => {
         let query = supabase.from('projects').select('id,client_id').in('client_id', chunk).in('status', [...ON_HAND_STATUSES, ...INTERNAL_STATUSES] as Tables<'projects'>['status'][]).is('archived_at', null).order('id').limit(limit);
         if (after !== null) query = query.gt('id', after);
         return query;
-      }),
+      }, undefined, signal),
     ]);
     result.contacts.push(...contacts);
     result.projects.push(...projects);
@@ -119,7 +124,7 @@ export async function listCompaniesPage(input: {
   pageSize: number;
   type?: CompanyType;
   search?: string;
-}, client: typeof supabase = supabase): Promise<CompanyDirectoryPage> {
+}, client: typeof supabase = supabase, signal?: AbortSignal): Promise<CompanyDirectoryPage> {
   const from = Math.max(0, input.page - 1) * input.pageSize;
   const term = input.search?.trim();
   const pattern = term ? likeAny(term) : null;
@@ -127,20 +132,22 @@ export async function listCompaniesPage(input: {
     if (input.type) q = q.eq('type', input.type);
     return pattern ? q.or(`name.ilike.${pattern},short_name.ilike.${pattern}`) : q;
   };
-  const { data, error, count } = await filtered(
+  const read = filtered(
     client.from('companies').select(COMPANY_LIST_COLUMNS, { count: 'exact' }).is('archived_at', null),
   )
     .order('name')
     .order('id')
     .range(from, from + input.pageSize - 1);
+  const { data, error, count } = await (signal ? read.abortSignal(signal) : read);
   // An OFFSET past the last page (rows archived since the pager was drawn) is answered 416 /
   // PGRST103: that is an EMPTY page over the real total, so the pager can correct down — not an error.
   if (error?.code === 'PGRST103') {
-    const head = await filtered(
+    const head = filtered(
       client.from('companies').select('id', { count: 'exact', head: true }).is('archived_at', null),
     );
-    if (head.error) throwWrite(head.error);
-    return { rows: [], total: head.count ?? 0 };
+    const headRead = await (signal ? head.abortSignal(signal) : head);
+    if (headRead.error) throwWrite(headRead.error);
+    return { rows: [], total: headRead.count ?? 0 };
   }
   if (error) throwWrite(error);
   if (count === null || count === undefined) {
@@ -153,13 +160,14 @@ export async function listCompaniesPage(input: {
  * The exact number of non-archived companies in the org — the "of Y" behind a filtered
  * "Showing X of Y" on the directory (#1989). A head count: `head: true` sends no body bytes.
  */
-export async function countCompanies(): Promise<number> {
-  const { count, error } = await supabase
+export async function countCompanies(signal?: AbortSignal): Promise<number> {
+  const count = supabase
     .from('companies')
     .select('id', { count: 'exact', head: true })
     .is('archived_at', null);
+  const { count: total, error } = await (signal ? count.abortSignal(signal) : count);
   if (error) throwWrite(error);
-  return count ?? 0;
+  return total ?? 0;
 }
 
 /**
@@ -169,7 +177,7 @@ export async function countCompanies(): Promise<number> {
  * and restores the name-ordered contract in memory over the complete set. The narrow projection
  * keeps the whole-directory picker read at a fraction of the wide row's size.
  */
-export async function listCompanyOptions(): Promise<CompanyOptionRow[]> {
+export async function listCompanyOptions(signal?: AbortSignal): Promise<CompanyOptionRow[]> {
   const rows = await fetchAllRowsByKeyset<CompanyOptionRow>((afterId, limit) => {
     let query = supabase
       .from('companies')
@@ -179,7 +187,7 @@ export async function listCompanyOptions(): Promise<CompanyOptionRow[]> {
       .limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
     return query as unknown as PromiseLike<PageResult<CompanyOptionRow>>;
-  });
+  }, undefined, signal);
   return rows.sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -220,6 +228,7 @@ export async function listClientCompanies(): Promise<CompanyRow[]> {
  */
 export async function listCompanies(
   params?: { type?: CompanyType; search?: string },
+  signal?: AbortSignal,
 ): Promise<CompanyRow[]> {
   // The search is applied SERVER-side inside the keyset read (#1989) so the full-set export
   // matches exactly what the directory's server page shows for the same filter/search.
@@ -233,7 +242,7 @@ export async function listCompanies(
     }
     if (afterId !== null) query = query.gt('id', afterId);
     return query as unknown as PromiseLike<PageResult<CompanyRow>>;
-  });
+  }, undefined, signal);
   return rows.sort((a, b) => a.name.localeCompare(b.name));
 }
 

@@ -67,6 +67,20 @@ describe('paged reads stop when the query is cancelled', () => {
     expect(calls).toBe(0);
   });
 
+  it.each(['success', 'error', 'rejection'])('preserves the cancellation when a late page returns %s', async (outcome) => {
+    const controller = new AbortController();
+    const reason = new DOMException('Left page', 'AbortError');
+    const read = fetchAllPages(async () => {
+      await Promise.resolve();
+      if (outcome === 'rejection') throw new TypeError('Failed to fetch');
+      return outcome === 'error'
+        ? { data: null, error: { message: 'AbortError: Failed to fetch' } }
+        : { data: [1], error: null };
+    }, controller.signal);
+    controller.abort(reason);
+    await expect(read).rejects.toBe(reason);
+  });
+
   it('without a signal, a plain page callback still works', async () => {
     expect(await fetchAllPages(async () => ({ data: [1, 2], error: null }))).toEqual([1, 2]);
   });

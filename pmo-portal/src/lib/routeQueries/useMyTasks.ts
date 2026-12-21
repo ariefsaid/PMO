@@ -5,5 +5,5 @@ export const myTasksQuery = (orgId: string | undefined, userId: string | undefin
   // PostgREST already retries transient GET failures per page. Replaying the
   // entire list delays the manual retry and re-reads every successful page.
   retry: false,
-  queryFn: () => repositories.task.listByAssignee(userId!),
+  queryFn: ({ signal }: { signal: AbortSignal }) => repositories.task.listByAssignee(userId!, signal),
 });
