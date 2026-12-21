@@ -42248,6 +42248,15 @@ export type Database = {
         Args: { p_work_order_id: string }
         Returns: Json
       }
+      work_order_cost_tab_bundle: {
+        Args: {
+          p_as_of?: string
+          p_include_idle?: boolean
+          p_include_performance?: boolean
+          p_project_id: string
+        }
+        Returns: Json
+      }
       work_order_cost_variations: {
         Args: { p_work_order_id: string }
         Returns: {

@@ -44,8 +44,14 @@ export async function setIdleCostScope(scope: IdleCostScope): Promise<void> {
 export async function listProjectIdleCost(projectId: string): Promise<IdleCostRow[]> {
   const { data, error } = await supabase.rpc('work_order_idle_cost', { p_project_id: projectId });
   if (error) throw toAppError(error);
-  return (data ?? []).map((r, i) => {
+  return parseIdleCostRows(data ?? []);
+}
+
+/** The idle section of a cost bundle uses the same validation as the standalone RPC. */
+export function parseIdleCostRows(data: unknown): IdleCostRow[] {
+  return v.arr(data, 'rows').map((value, i) => {
     const p = `rows[${i}]`;
+    const r = v.rec(value, p);
     return {
       workOrderId: v.str(r.work_order_id, `${p}.work_order_id`), reasonId: v.str(r.reason_id, `${p}.reason_id`),
       reasonLabel: v.text(r.reason_label, `${p}.reason_label`), minutes: v.int(r.minutes, `${p}.minutes`, { min: 0 }),

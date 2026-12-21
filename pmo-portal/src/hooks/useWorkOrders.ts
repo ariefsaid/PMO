@@ -121,7 +121,10 @@ export function useWorkOrderMutations(projectId: string) {
 
   const cancel = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) => repositories.workOrder.cancel(id, reason),
-    onSuccess: invalidate,
+    onSuccess: (_result, { id }) => {
+      invalidate();
+      void qc.invalidateQueries({ queryKey: ['record-history', orgId, 'work_order', id] });
+    },
   });
 
   const reopen = useMutation({

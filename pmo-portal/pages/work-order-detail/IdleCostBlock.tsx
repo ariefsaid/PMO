@@ -13,17 +13,17 @@ import { ListState } from '@/src/components/blocks/ListState';
  * order's hourly cost. Rendered only when the read returns rows, so an organisation with either switch off sees nothing.
  * It is a lost-time view of cost already inside the direct cost, never added to it. Cost words only.
  */
-type Props = { projectId: string | undefined; workOrderId: string; testId: string };
+type Props = { projectId: string | undefined; workOrderId: string; testId: string; scope?: { key: readonly unknown[]; read: (projectId: string) => Promise<import('@/src/lib/db/idleCost').IdleCostRow[]>; invalidate: (projectId: string) => Promise<unknown> } };
 /** Loads only with a project and a signed-in session (the read is org-scoped); a bare render shows nothing. */
 export const IdleCostBlock: React.FC<Props> = ({ projectId, ...rest }) => {
   const signedIn = useContext(AuthContext) !== undefined;
   return projectId && signedIn ? <IdleCostRows projectId={projectId} {...rest} /> : null;
 };
 
-const IdleCostRows: React.FC<Props & { projectId: string }> = ({ projectId, workOrderId, testId }) => {
+const IdleCostRows: React.FC<Props & { projectId: string }> = ({ projectId, workOrderId, testId, scope }) => {
   const { t } = useTranslation('workOrderPva');
-  const q = useProjectIdleCost(projectId);
-  if (q.isError) return <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void q.refetch()} />;
+  const q = useProjectIdleCost(projectId, true, scope);
+  if (q.isError) return <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => { if (scope) void scope.invalidate(projectId).then(() => q.refetch()); else void q.refetch(); }} />;
   const rows = (q.data ?? []).filter((r) => r.workOrderId === workOrderId);
   if (rows.length === 0) return null;
   const money = (v: string | null, cur: string) => (v === null ? t('idle.noRate', 'No rate') : formatTableMoney(v, cur) ?? v);

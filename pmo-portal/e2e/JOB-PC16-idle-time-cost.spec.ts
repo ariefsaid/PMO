@@ -17,7 +17,7 @@ test('JOB-PC16 idle time recorded on a validated report becomes cost at the work
   const db = serviceClient('JOB-PC16');
   const must = need('JOB-PC16');
   const org = must('organisation', await db.from('organizations').insert({
-    name: `Idle cost ${crypto.randomUUID()}`, default_currency: 'USD', built_in_roles_enabled: true,
+    name: `Idle cost ${crypto.randomUUID()}`, default_currency: 'USD', built_in_roles_enabled: true, performance_indices_enabled: true,
   }).select('id').single());
   const pcm = await createJobRoleUser(db, org.id, 'project_control_manager');
   const engineer = await createJobRoleUser(db, org.id, 'engineer');
@@ -72,7 +72,12 @@ test('JOB-PC16 idle time recorded on a validated report becomes cost at the work
     await page.getByRole('button', { name: 'Validate' }).click();
     await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'validated', { timeout: 20_000 });
 
-    // The work order's idle cost now shows four hours at that rate, by cause.
+    // Count the direct requests on a fresh opening with both idle and performance enabled.
+    const reads: string[] = [];
+    page.on('request', (request) => {
+      const name = new URL(request.url()).pathname.split('/').at(-1);
+      if (name && ['work_order_cost_tab_bundle', 'work_order_cost_amounts', 'work_order_idle_cost', 'get_work_order_performance'].includes(name)) reads.push(name);
+    });
     await page.goto(`/work-orders/${wo.id}`);
     await openWorkOrderArea(page, 'cost');
     const row = page.getByTestId(`wo-page-pva-idle-${why.id}`);
@@ -80,6 +85,11 @@ test('JOB-PC16 idle time recorded on a validated report becomes cost at the work
     await expect(row).toContainText('Weather');
     await expect(row.locator('td').first()).toHaveText('4');
     await expect(row).toContainText(formatTableMoney('400000', 'USD') ?? 'unformattable');
+    await expect(page.getByTestId('wo-page-performance')).toBeVisible({ timeout: 30_000 });
+    expect(reads.filter((name) => name === 'work_order_cost_tab_bundle')).toHaveLength(1);
+    expect(reads.filter((name) => name === 'work_order_idle_cost')).toHaveLength(0);
+    expect(reads.filter((name) => name === 'get_work_order_performance')).toHaveLength(0);
+    expect(reads.filter((name) => name === 'work_order_cost_amounts')).toHaveLength(0);
   } finally {
     if (photoPath) await db.storage.from('site-report-photos').remove([photoPath]);
     removeJobOrganization(org.id);
