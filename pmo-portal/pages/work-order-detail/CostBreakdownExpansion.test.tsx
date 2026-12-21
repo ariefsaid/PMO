@@ -370,6 +370,19 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     expect(items.find((item) => item.lines[0].recordId === 'one')?.actual).toBeNull();
   });
 
+  it('does not show a partial quantity when a counted line has no quantity', () => {
+    const lines = [
+      amountLine({ source: 'stock_document', recordId: 'm1', reference: 'SD-1 · Steel pipe', quantity: 2, quantityUnit: 'm' }),
+      amountLine({ source: 'stock_document', recordId: 'm2', reference: 'SD-1 · Steel pipe', quantity: null, quantityUnit: 'm' }),
+    ];
+    const props = { hasRecords: true, currency: 'IDR', directPlan: null, directActual: '200.00', rows: [{ id: 'material' as const, plan: null, actual: '200.00' }], lines, labels: {} };
+    render(<I18nextProvider i18n={createI18n('en')}><MemoryRouter><CategoryBreakdown {...props} workOrderId="one" /></MemoryRouter></I18nextProvider>);
+    fireEvent.click(within(screen.getByTestId('wo-category-material')).getByRole('button'));
+    const item = screen.getByTestId('wo-category-item-material-0');
+    expect(item).toHaveTextContent('—');
+    expect(item).not.toHaveTextContent('2 m');
+  });
+
   it('filterCostGroupsByMachine pure helper keeps only matching equipment_usage lines and preserves exact money totals', () => {
     const groups = buildCostView([
       costLine({ recordId: 'a', reference: 'EQ-1 · Loader', quantity: 2 }),

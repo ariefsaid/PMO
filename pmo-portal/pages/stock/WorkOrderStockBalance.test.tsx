@@ -70,6 +70,14 @@ describe('WorkOrderStockBalance', () => {
     expect(screen.getByText(/RET-1/)).toHaveTextContent('siteWork.balance.movementKind.woTransferOut');
     expect(screen.getByText(/ISS-1/)).toHaveTextContent('siteWork.balance.movementKind.woTransferIn');
   });
+  it('shows signed adjustment movements so an increase and a decrease differ', async () => {
+    h.data = [row()]; h.movements = { data: [{ id: 'in', occurredOn: '2026-11-21', kind: 'adjustment', quantity: '3', documentNumber: 'ADJ-1' }, { id: 'out', occurredOn: '2026-11-22', kind: 'adjustment', quantity: '-2', documentNumber: 'ADJ-2' }], isPending: false, isError: false };
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    await userEvent.click(screen.getByRole('button', { name: 'siteWork.balance.activity' }));
+    await userEvent.click(screen.getByRole('button', { name: /Valve.*YARD1/ }));
+    expect(screen.getByText(/ADJ-1/)).toHaveTextContent('+3 pc');
+    expect(screen.getByText(/ADJ-2/)).toHaveTextContent('-2 pc');
+  });
   it('distinguishes unavailable movement details from an empty result', async () => {
     h.data = [row()]; h.movements = { data: undefined, isPending: false, isError: true };
     render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);

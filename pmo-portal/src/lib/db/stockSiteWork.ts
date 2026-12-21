@@ -185,6 +185,71 @@ export async function stockDocumentFileUrl(path: string): Promise<string> {
   return signAttachmentUrl('stock-documents', path, { expiresIn: ATTACHMENT_URL_SECONDS.short });
 }
 
+/**
+ * Canonical posted movement for one document line, matching the stock ledger's sign and kind rules:
+ * receive adds the passed quantity (quantity less rejected), transfer adds at its destination and subtracts at
+ * its source, issue subtracts, return adds, adjustment follows its direction, and count posts only the signed
+ * variance (counted less expected; zero variance posts no ledger row). Work-order transfers are signed from the
+ * work order's side (out subtracts, in adds), as the balance RPC treats them. A line without enough canonical
+ * data is omitted rather than shown as an absolute quantity or invented movement.
+ */
+function movementForLine(
+  doc: { kind: string; warehouse_id: string | null; to_warehouse_id: string | null; wo_transfer_id: string | null },
+  warehouseId: string,
+  line: {
+    quantity: string | number | null;
+    counted_quantity: string | number | null;
+    expected_quantity?: string | number | null;
+    direction?: string | null;
+    qty_rejected?: string | number | null;
+  },
+): { kind: string; quantity: string } | null {
+  const decimal = (value: string | number | null | undefined): string | null => {
+    if (value === null || value === undefined) return null;
+    const text = String(value).trim();
+    return /^-?\d+(?:\.\d+)?$/.test(text) ? text : null;
+  };
+  const zero = (value: string) => /^-?0(?:\.0+)?$/.test(value);
+  const quantity = decimal(line.quantity);
+  const counted = decimal(line.counted_quantity);
+  const expected = decimal(line.expected_quantity);
+  const rejected = decimal(line.qty_rejected) ?? '0';
+  if (doc.kind === 'count') {
+    if (counted === null || expected === null) return null;
+    const delta = subtractDecimal(counted, expected);
+    return zero(delta) ? null : { kind: 'count', quantity: delta };
+  }
+  if (quantity === null) return null;
+  const positive = subtractDecimal(quantity, '0');
+  const negative = subtractDecimal('0', quantity);
+  const workOrderTransfer = doc.wo_transfer_id && doc.kind === 'return' ? 'woTransferOut'
+    : doc.wo_transfer_id && doc.kind === 'issue' ? 'woTransferIn' : null;
+  switch (doc.kind) {
+    case 'receive': {
+      const passed = subtractDecimal(quantity, rejected);
+      return zero(passed) || passed.startsWith('-') ? null : { kind: 'receive', quantity: passed };
+    }
+    case 'transfer':
+      if (doc.warehouse_id === warehouseId) return { kind: 'transfer', quantity: negative };
+      if (doc.to_warehouse_id === warehouseId) return { kind: 'transfer', quantity: positive };
+      return null;
+    case 'issue':
+      return workOrderTransfer === 'woTransferIn' ? { kind: workOrderTransfer, quantity: positive } : { kind: 'issue', quantity: negative };
+    case 'return':
+      return workOrderTransfer === 'woTransferOut' ? { kind: workOrderTransfer, quantity: negative } : { kind: 'return', quantity: positive };
+    case 'adjustment':
+      if (line.direction === 'in') return { kind: 'adjustment', quantity: positive };
+      if (line.direction === 'out') return { kind: 'adjustment', quantity: negative };
+      return null;
+    case 'opening':
+      if (line.direction === 'in') return { kind: 'opening', quantity: positive };
+      if (line.direction === 'out') return { kind: 'opening', quantity: negative };
+      return counted === null || zero(counted) ? null : { kind: 'opening', quantity: subtractDecimal(counted, '0') };
+    default:
+      return null;
+  }
+}
+
 /** Caller-visible document lines; prices are deliberately not read. The balance RPC remains the source of totals. */
 export interface WorkOrderMovement { id: string; occurredOn: string; kind: string; quantity: string; documentNumber: string }
 export async function listWorkOrderMovements(workOrderId: string, itemId: string, warehouseId: string): Promise<WorkOrderMovement[]> {
@@ -196,13 +261,14 @@ export async function listWorkOrderMovements(workOrderId: string, itemId: string
   for (let offset = 0; offset < matching.length; offset += 100) {
     const ids = matching.slice(offset, offset + 100).map((d) => d.id);
     const lines = await fetchAllPages((from, to) => supabase.from('stock_document_lines')
-      .select('id, document_id, quantity, counted_quantity').in('document_id', ids)
+      .select('id, document_id, quantity, counted_quantity, expected_quantity, direction, qty_rejected').in('document_id', ids)
       .eq('item_id', itemId).order('id').range(from, to));
     for (const line of lines) {
       const doc = byId.get(line.document_id);
-      const quantity = line.quantity ?? line.counted_quantity;
-      if (!doc || quantity === null) continue;
-      result.push({ id: line.id, occurredOn: doc.occurred_on, kind: doc.wo_transfer_id && doc.kind === 'return' ? 'woTransferOut' : doc.wo_transfer_id && doc.kind === 'issue' ? 'woTransferIn' : doc.kind, quantity: String(quantity), documentNumber: doc.number });
+      if (!doc) continue;
+      const movement = movementForLine(doc, warehouseId, line);
+      if (!movement) continue;
+      result.push({ id: line.id, occurredOn: doc.occurred_on, kind: movement.kind, quantity: movement.quantity, documentNumber: doc.number });
     }
   }
   return result.sort((a, b) => b.occurredOn.localeCompare(a.occurredOn) || a.id.localeCompare(b.id));

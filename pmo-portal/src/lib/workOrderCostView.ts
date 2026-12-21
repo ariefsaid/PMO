@@ -1,4 +1,5 @@
 import { COST_SOURCES, type CostSource, type WorkOrderCostLine } from '@/src/lib/db/workOrderCosts';
+import { sumDecimal } from '@/src/lib/exactDecimal';
 import { moneyText, moneyUnits, type ExactMoney } from '@/src/lib/projectFinances';
 import { categoryOfSource, type CostAmountLine, type DirectCategory } from '@/src/lib/workOrderPlanVsActual';
 
@@ -172,8 +173,19 @@ export interface CategoryBreakdownItem {
   lines: CostAmountLine[];
 }
 
-function roundQuantity(total: number): number {
-  return Math.round(total * 100) / 100;
+/** Exact decimal sum at the 3-decimal quantity scale; any missing or malformed line keeps the total unknown. */
+function sumQuantity(lines: readonly CostAmountLine[]): number | null {
+  if (lines.length === 0) return null;
+  const values: string[] = [];
+  for (const line of lines) {
+    if (typeof line.quantity !== 'number' || !Number.isFinite(line.quantity)) return null;
+    const text = String(line.quantity);
+    if (!/^-?\d+(?:\.\d+)?$/.test(text)) return null;
+    values.push(text);
+  }
+  const total = Number(sumDecimal(values, 3));
+  if (!Number.isFinite(total)) return null;
+  return total === 0 ? 0 : total;
 }
 
 function compareDatedLines(a: CostAmountLine, b: CostAmountLine): number {
@@ -278,8 +290,7 @@ export function buildCategoryItems(
     }
 
     const quantityBasis = countedLines.length > 0 ? countedLines : sortedLines;
-    const quantities = quantityBasis.map((line) => line.quantity).filter((q): q is number => q != null && Number.isFinite(q));
-    const quantity = quantities.length > 0 ? roundQuantity(quantities.reduce((acc, q) => acc + q, 0)) : null;
+    const quantity = sumQuantity(quantityBasis);
 
     items.push({
       key,

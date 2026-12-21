@@ -87,8 +87,8 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
         const itemRows: PvaRow[] = items.flatMap((item, itemIndex) => {
           const itemKey = `${row.id}:${item.key}`;
           const expanded = openItems.includes(itemKey);
-          const quantity = item.quantity === null ? null : formatQuantityUnit(item.quantity, item.quantityUnit);
-          const itemRow: PvaRow = { key: itemKey, testId: `wo-category-item-${row.id}-${itemIndex}`, head: <button ref={(element) => { itemButtons.current[itemKey] = element; }} type="button" className="min-h-11 pl-4 text-left" aria-expanded={expanded} onClick={() => { if (expanded) setExtraLinesByItem((old) => ({ ...old, [itemKey]: 0 })); toggle(itemKey, setOpenItems); }}>{expanded ? '▾' : '▸'} {item.label ?? t('categories.unnamed', 'Unnamed item')}{quantity && <span className="ml-2 text-muted-foreground">{quantity}</span>}</button>, cells: [null, { text: item.actual === null ? '—' : money(item.actual) }, null, null] };
+          const quantity = item.quantity === null ? '—' : formatQuantityUnit(item.quantity, item.quantityUnit);
+          const itemRow: PvaRow = { key: itemKey, testId: `wo-category-item-${row.id}-${itemIndex}`, head: <button ref={(element) => { itemButtons.current[itemKey] = element; }} type="button" className="min-h-11 pl-4 text-left" aria-expanded={expanded} onClick={() => { if (expanded) setExtraLinesByItem((old) => ({ ...old, [itemKey]: 0 })); toggle(itemKey, setOpenItems); }}>{expanded ? '▾' : '▸'} {item.label ?? t('categories.unnamed', 'Unnamed item')}<span className="ml-2 text-muted-foreground">{quantity}</span></button>, cells: [null, { text: item.actual === null ? '—' : money(item.actual) }, null, null] };
           if (!expanded) return [itemRow];
           const visibleCount = INITIAL_DATED_LINES + (extraLinesByItem[itemKey] ?? 0);
           const remaining = item.lines.length - visibleCount;
