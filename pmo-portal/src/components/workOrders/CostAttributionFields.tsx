@@ -28,9 +28,11 @@ export interface CostAttributionFieldsProps {
   preselectSingle?: boolean;
   /** Delay the picker reads until their enclosing screen is ready. */
   enabled?: boolean;
+  /** Timesheet-only rule: do not offer a project-level clear when an order is required. */
+  requireWorkOrder?: boolean;
 }
 
-export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle, enabled = true }: CostAttributionFieldsProps) {
+export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle, enabled = true, requireWorkOrder = false }: CostAttributionFieldsProps) {
   const { t } = useTranslation('workOrderCost');
   const workOrders = useProjectWorkOrders(projectId ?? '', enabled);
   const disciplines = useCostDisciplines(enabled);
@@ -41,6 +43,13 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
       .map((wo) => ({ value: wo.id, label: wo.wo_number ?? wo.title, sub: wo.wo_number ? wo.title : undefined, searchTerms: [wo.title, wo.client_po_number ?? ''] })),
     [workOrders.data],
   );
+  // Keep the saved assignment visible without adding it to the selectable options.
+  const cancelled = enabled && projectId && !workOrders.isError
+    ? workOrders.data?.find(wo => wo.id === value.workOrderId && wo.status === 'Cancelled')
+    : undefined;
+  const selectedOrder = cancelled
+    ? { value: cancelled.id, label: t('workOrderCost:cancelledOrder', '{{order}} (cancelled)', { order: cancelled.wo_number ?? cancelled.title }) }
+    : workOrderOptions.find(o => o.value === value.workOrderId) ?? null;
   const disciplineOptions: ComboboxOption[] = useMemo(
     () => (disciplines.data ?? []).map((d) => ({ value: d.id, label: d.name, sub: d.code, searchTerms: [d.code] })),
     [disciplines.data],
@@ -85,14 +94,14 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         id={`${idPrefix}-work-order`}
         label={t('workOrderCost:workOrder', 'Work order')}
         value={value.workOrderId}
-        selectedOption={workOrderOptions.find((o) => o.value === value.workOrderId) ?? null}
+        selectedOption={selectedOrder}
         loadOptions={loadWorkOrders}
         statusOverride={workOrders.isLoading && !noProject ? 'loading' : workOrders.isError ? 'error' : undefined}
         onRetry={() => void workOrders.refetch()}
         onChange={(v) => { safeTrack(() => trackJobStarted('CF-PM-2')); onChange({ ...value, workOrderId: v || null }); }}
-        clearable
+        clearable={!requireWorkOrder}
         onClear={() => onChange({ ...value, workOrderId: null })}
-        placeholder={t('workOrderCost:projectLevel', 'Project level')}
+        placeholder={requireWorkOrder ? t('timesheets:chooseWorkOrder', 'Choose a work order') : t('workOrderCost:projectLevel', 'Project level')}
         searchPlaceholder={t('workOrderCost:searchWorkOrders', 'Search work orders…')}
         noun={t('workOrderCost:workOrderNoun', 'work order')}
         nounPlural={t('workOrderCost:workOrderNounPlural', 'work orders')}

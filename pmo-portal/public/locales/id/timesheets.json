@@ -1,4 +1,7 @@
 {
+  "spkRequired": "Pilih SPK. Proyek ini memakai SPK.",
+  "chooseWorkOrder": "Pilih SPK",
+  "spkUnavailable": "Muat SPK sebelum menyimpan minggu ini.",
   "duplicateRows": "Pilih SPK atau disiplin yang berbeda untuk setiap baris.",
   "weekProjectCount": "{{count}} proyek",
   "weekProjectCount_one": "{{count}} proyek",

@@ -1,3 +1,9 @@
+// These fixtures use internal projects with no linked work orders.
+vi.mock('@/pages/timesheets/useTimesheetSpkRequirements', () => ({
+  useTimesheetSpkRequirements: (_user: unknown, rows: Array<{ projectId: string }>) => ({
+    requirements: Object.fromEntries(rows.map((row) => [row.projectId, 'optional'])), missing: [], unavailable: false,
+  }),
+}));
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

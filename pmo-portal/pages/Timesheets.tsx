@@ -39,6 +39,7 @@ import { useTimesheetWeekEditor } from './timesheets/useTimesheetWeekEditor';
 import { TimesheetWeekToolbar } from './timesheets/TimesheetWeekToolbar';
 import { TimesheetWeekActions } from './timesheets/TimesheetWeekActions';
 import { TimesheetRowAttribution } from './timesheets/TimesheetRowAttribution';
+import { useTimesheetSpkRequirements } from './timesheets/useTimesheetSpkRequirements';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { orgDayDate } from '@/src/hooks/useOrgToday';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
@@ -152,6 +153,11 @@ const TimesheetsPage: React.FC = () => {
   const { setCell, setNote, setAttribution, addProject, copyLastWeek, requestDelete, cancelDelete, confirmDeleteRow,
     commitSave, stepWeek, cancelWeekChange, confirmWeekChange, requestSubmit,
     cancelSubmit, commitSubmit } = editor.actions;
+  const spk = useTimesheetSpkRequirements(currentUser, rowAttributions, canEnterTimesheet && editable && afterFirstData);
+  const spkReady = !spk.unavailable && spk.missing.length === 0;
+  const spkMessage = spk.missing.length
+    ? t('timesheets:spkRequired', 'Choose a work order. This project uses work orders.')
+    : spk.unavailable ? t('timesheets:spkUnavailable', 'Load work orders before saving this week.') : undefined;
   const [pickerQuery, setPickerQuery] = useState('');
   const [pickerLimit, setPickerLimit] = useState(100);
   const addProjectOptions = useMemo(() => {
@@ -190,17 +196,18 @@ const TimesheetsPage: React.FC = () => {
   const saveStatusText = {
     reconciling: t('timesheets:reconcile.message', 'Refresh this week before continuing.'),
     saving: t('timesheets:saveState.saving', 'Saving…'),
-    invalid: duplicateRows ? t('timesheets:duplicateRows', 'Choose a different work order or discipline for each row.') : t('timesheets:saveState.invalid', 'Fix the hours marked in red to save'),
+    invalid: spkMessage ?? (duplicateRows ? t('timesheets:duplicateRows', 'Choose a different work order or discipline for each row.') : t('timesheets:saveState.invalid', 'Fix the hours marked in red to save')),
     failed: t('timesheets:saveState.failed', 'Save failed. Your hours are kept: try again.'),
     unsaved: t('uxs28.save.dirty', 'Unsaved changes'),
     saved: t('uxs28.save.saved', 'All changes saved'),
     idle: null,
   }[saveState];
+  const shownSaveStatus = spkMessage ?? saveStatusText;
 
   const actionProps = {
-    total: editTotals.weekly, dirty, editValid, duplicateRows, canSubmit, hasHours: editBufferHasHours,
+    total: editTotals.weekly, dirty, editValid: editValid && spkReady, duplicateRows, canSubmit: canSubmit && spkReady, spkMessage, hasHours: editBufferHasHours,
     hasEntries: currentWeekEntries.length > 0, saving: saveWeek.isPending, submitting: submit.isPending,
-    deleting: deleteRow.isPending, isReconciling, onSave: commitSave, onSubmit: requestSubmit,
+    deleting: deleteRow.isPending, isReconciling, onSave: () => { if (spkReady) commitSave(); }, onSubmit: () => { if (spkReady) requestSubmit(); },
   };
 
   // T1 confirm dialog — shared across the grid-view renders below.
@@ -216,8 +223,9 @@ const TimesheetsPage: React.FC = () => {
         : t('timesheets.submitConfirm.description', "This sends the whole week to your line manager. You can't edit it again until it's returned.")}
       confirmLabel={t('timesheets.submitConfirm.confirmLabel', 'Submit week')}
       loading={submit.isPending || saveWeek.isPending}
+      confirmDisabled={!spkReady}
       onCancel={cancelSubmit}
-      onConfirm={() => void commitSubmit()}
+      onConfirm={() => { if (spkReady) void commitSubmit(); }}
     />
   );
 
@@ -360,7 +368,7 @@ const TimesheetsPage: React.FC = () => {
                 role="status"
                 className="text-control text-muted-foreground md:ml-auto"
               >
-                {saveStatusText}
+                {shownSaveStatus}
               </div>
             )}
           </div>
@@ -466,7 +474,7 @@ const TimesheetsPage: React.FC = () => {
                 onDeleteRow={requestDelete}
                 hideMobileWeekTotal={!isDesktop}
               />
-              <TimesheetRowAttribution rows={rowAttributions} onChange={setAttribution} />
+              <TimesheetRowAttribution rows={rowAttributions} onChange={setAttribution} requirements={spk.requirements} missing={spk.missing} />
             </>
           )
         ) : gridRows.length === 0 ? (

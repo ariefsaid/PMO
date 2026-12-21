@@ -1,3 +1,9 @@
+// These page fixtures use projects without work orders; the hook has its own query-state tests.
+vi.mock('@/pages/timesheets/useTimesheetSpkRequirements', () => ({
+  useTimesheetSpkRequirements: (_user: unknown, rows: Array<{ projectId: string }>) => ({
+    requirements: Object.fromEntries(rows.map((row) => [row.projectId, 'optional'])), missing: [], unavailable: false,
+  }),
+}));
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

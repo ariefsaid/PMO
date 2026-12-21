@@ -181,7 +181,7 @@ select is((select coalesce(jsonb_agg(to_jsonb(a) order by a.category), '[]') fro
 select pg_temp.act_as('25170000-0000-0000-0000-0000000000a4');
 select is(public.set_cost_attribution('timesheet_entry', array['25170000-0000-0000-0000-000000000711']::uuid[],
   '25170000-0000-0000-0000-000000000401', '25170000-0000-0000-0000-000000000501'), 1, 'AC-WCA-008 an Engineer attributes a line of their own draft timesheet');
-select lives_ok($$ update public.timesheet_entries set work_order_id = null where id = '25170000-0000-0000-0000-000000000711' $$, 'FR-WCA-034 owner can directly change an editable line');
+select throws_ok($$ update public.timesheet_entries set work_order_id = null where id = '25170000-0000-0000-0000-000000000711' $$, '23514', null, 'A project with work orders cannot clear the attribution');
 select throws_ok($$ select public.set_cost_attribution('timesheet_entry', array['25170000-0000-0000-0000-000000000712']::uuid[], null, null) $$,
   '42501', 'you cannot change the work order or discipline of this record', 'AC-WCA-008 an Engineer cannot change another person''s timesheet line');
 select is(public.set_cost_attribution('stock_document', array['25170000-0000-0000-0000-000000000811']::uuid[],
@@ -258,7 +258,7 @@ select throws_ok($$ update public.procurements set project_id = '25170000-0000-0
   'AC-WCA-011 a purchase whose records name a work order cannot move project');
 select throws_ok($$ update public.stock_warehouses set project_id = '25170000-0000-0000-0000-0000000000d2' where id = '25170000-0000-0000-0000-000000000802' $$, '23514', 'COST_WO_PROJECT_MOVE: transfers to this warehouse name a work order of its project', 'FR-WCA-020 a warehouse cannot move away from an attributed transfer');
 -- Audit and ACL.
-select is((select count(*)::int from public.audit_events where action = 'cost_attribution.set' and entity_id = '25170000-0000-0000-0000-000000000711'), 2, 'FR-WCA-034 direct changes are audited as well as RPC changes');
+select is((select count(*)::int from public.audit_events where action = 'cost_attribution.set' and entity_id = '25170000-0000-0000-0000-000000000711'), 1, 'FR-WCA-034 successful attribution changes are audited');
 select ok(exists (select 1 from public.audit_events a join public.timesheet_entries e on e.id = a.entity_id where a.action = 'cost_attribution.set' and e.timesheet_id = '25170000-0000-0000-0000-000000000701' and e.entry_date = '2026-11-17'), 'FR-WCA-034 week save audits attribution changes');
 select ok((select count(*) from public.audit_events where action = 'cost_attribution.set'
             and entity_id = '25170000-0000-0000-0000-000000000611') = 1, 'set_cost_attribution writes one audit row per record');

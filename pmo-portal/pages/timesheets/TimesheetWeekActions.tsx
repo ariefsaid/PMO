@@ -10,6 +10,7 @@ type Props = {
   dirty: boolean;
   editValid: boolean;
   duplicateRows?: boolean;
+  spkMessage?: string;
   canSubmit: boolean;
   hasHours: boolean;
   hasEntries: boolean;
@@ -21,7 +22,7 @@ type Props = {
   onSubmit: () => void;
 };
 
-export function TimesheetWeekActions({ mode, total, dirty, editValid, duplicateRows, canSubmit, hasHours, hasEntries, saving, submitting, deleting, isReconciling, onSave, onSubmit }: Props) {
+export function TimesheetWeekActions({ mode, total, dirty, editValid, duplicateRows, spkMessage, canSubmit, hasHours, hasEntries, saving, submitting, deleting, isReconciling, onSave, onSubmit }: Props) {
   const { t } = useTranslation(['common', 'timesheets']);
   if (mode === 'mobile') return (
     <MobileActionStrip
@@ -41,9 +42,9 @@ export function TimesheetWeekActions({ mode, total, dirty, editValid, duplicateR
     <FormFooter
       testId="timesheets-footer"
       className="px-3.5"
-      hint={!editValid
+      hint={spkMessage ?? (!editValid
         ? duplicateRows ? t('timesheets:duplicateRows', 'Choose a different work order or discipline for each row.') : t('timesheets:footer.fixHoursToSubmit', 'Fix the hours marked in red to submit')
-        : !canSubmit ? t('timesheets.enterHoursToSubmit', 'Enter hours to submit') : undefined}
+        : !canSubmit ? t('timesheets.enterHoursToSubmit', 'Enter hours to submit') : undefined)}
     >
       <Button variant="outline" onClick={onSave} disabled={!dirty || !editValid || saving || deleting || isReconciling} loading={saving}>
         <Icon name="check" aria-hidden />{t('timesheets.saveDraft', 'Save draft')}

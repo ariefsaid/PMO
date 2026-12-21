@@ -34,6 +34,15 @@ beforeEach(() => {
 });
 
 describe('AC-WCA-014 CostAttributionFields', () => {
+  it('hides the project-level clear when a timesheet row requires a work order', () => {
+    const { rerender } = render(<CostAttributionFields projectId="p1" value={{ workOrderId: null, disciplineId: null }} onChange={vi.fn()} requireWorkOrder />);
+    expect(screen.getByRole('combobox', { name: 'Work order' })).toHaveTextContent('Choose a work order');
+    expect(screen.queryByText('Project level')).not.toBeInTheDocument();
+    rerender(<CostAttributionFields projectId="p1" value={{ workOrderId: 'wo1', disciplineId: null }} onChange={vi.fn()} requireWorkOrder />);
+    expect(screen.queryByRole('button', { name: /clear work order/i })).not.toBeInTheDocument();
+    rerender(<CostAttributionFields projectId="p1" value={{ workOrderId: 'wo1', disciplineId: null }} onChange={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /clear work order/i })).toBeInTheDocument();
+  });
   it('keeps both pickers visible and disabled while their reads are deferred', () => {
     const onChange = vi.fn();
     h.workOrders.data = [{ id: 'wo1', status: 'Issued', title: 'One' }];
@@ -166,3 +175,16 @@ describe('JOB-TS-WO: the work order is chosen for the person when there is only 
   });
 });
 
+
+it('shows a saved cancelled order but does not offer it as a new assignment', async () => {
+  const onChange = vi.fn();
+  render(<CostAttributionFields projectId="p1" value={{ workOrderId: 'wo3', disciplineId: 'd1' }} onChange={onChange} preselectSingle />);
+  const picker = screen.getByRole('combobox', { name: 'Work order' });
+  expect(picker).toHaveTextContent('WO-003 (cancelled)');
+  await userEvent.click(picker);
+  const replacement = await screen.findByRole('option', { name: /WO-001/ });
+  expect(screen.queryByRole('option', { name: /WO-003/ })).toBeNull();
+  expect(onChange).not.toHaveBeenCalled();
+  await userEvent.click(replacement);
+  expect(onChange).toHaveBeenCalledExactlyOnceWith({ workOrderId: 'wo1', disciplineId: 'd1' });
+});
