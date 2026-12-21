@@ -23,6 +23,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatNumberExact } from '@/src/lib/format';
 
 import { DataTable, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 /** `0.050000` -> `0.05`; the standard is shown as typed, without trailing zeros. */
 const plain = (v: string): string => (v.includes('.') ? v.replace(/0+$/, '').replace(/\.$/, '') : v);
 
@@ -38,13 +39,14 @@ const UsageStandards: React.FC = () => {
   const { toast } = useToast();
   const { values, setFilter, setFilters } = useUrlFilters(['item', 'unit', 'archived', 'page']);
   const page = Math.max(1, Number.parseInt(values.page || '1', 10) || 1);
+  const [pageSize, setPageSize] = usePageSize(USAGE_STANDARDS_PAGE_SIZE);
   const showArchived = values.archived === 'true';
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState<'none' | 'unit'>('none');
   const [form, setForm] = useState<{ row: UsageStandardRow | null } | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<UsageStandardRow | null>(null);
 
-  const list = useUsageStandards({ includeArchived: showArchived, itemId: values.item || undefined, workUnit: values.unit || undefined, page: page - 1 });
+  const list = useUsageStandards({ includeArchived: showArchived, itemId: values.item || undefined, workUnit: values.unit || undefined, page: page - 1, ...(pageSize === USAGE_STANDARDS_PAGE_SIZE ? {} : { pageSize }) });
   const counts = useStandardMatchCounts();
   const items = useStockItems(true);
   const units = useStockUnits(true);
@@ -178,7 +180,7 @@ const UsageStandards: React.FC = () => {
         rowKey={(r) => r.id}
         state={state}
         total={state === undefined ? list.data?.total : undefined}
-        pagination={{ page, pageSize: USAGE_STANDARDS_PAGE_SIZE, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)) }}
+        pagination={{ page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)), onPageSizeChange: setPageSize }}
         onRetry={() => { retry('list', list); retry('items', items); retry('units', units); }}
         emptyTitle={filtered ? t('emptyFiltered', 'No standards match these filters') : t('empty', 'No usage standards yet')}
         emptySub={filtered ? undefined : t('emptySub', 'Add one, for example welding rod per dia-inch welded.')}

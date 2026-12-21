@@ -21,11 +21,11 @@ export function useMaterialRequests(filter: MaterialRequestFilter, enabled = tru
 }
 
 /** One numbered material-request page and exact matching count for the My work list block. */
-export function useMaterialRequestPages(filter: MaterialRequestPageFilter, page = 1, enabled = true) {
+export function useMaterialRequestPages(filter: MaterialRequestPageFilter, page = 1, enabled = true, pageSize?: number) {
   const orgId = useOrgId();
   const rows = useQuery({
-    queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'pages', filter, page],
-    queryFn: () => repo.page(filter, page),
+    queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'pages', filter, page, ...(pageSize ? [pageSize] : [])],
+    queryFn: () => pageSize ? repo.page(filter, page, pageSize) : repo.page(filter, page),
     enabled: enabled && Boolean(orgId),
   });
   const count = useQuery({

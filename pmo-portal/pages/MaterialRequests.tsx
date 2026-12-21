@@ -27,6 +27,7 @@ import { MATERIAL_REQUESTS_LIST_ID, waitingMaterialRequestSearchMatches } from '
 import { ListFilterChips } from './lists/ListFilterChips';
 
 import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 const STATUSES: MaterialRequestStatus[] = ['draft', 'pending', 'approved', 'fulfilled', 'rejected', 'cancelled'];
 type View = 'waiting' | 'all';
 type GroupBy = 'none' | 'status' | 'workOrder' | 'project';
@@ -57,6 +58,7 @@ const MaterialRequestsPage: React.FC = () => {
   const search = values.q ?? '';
   const hasActiveFilters = Boolean(search.trim() || status || workOrderId || neededFrom || neededTo);
   const page = parsePageParam(values.page);
+  const [pageSize, setPageSize] = usePageSize(MATERIAL_REQUEST_PAGE_SIZE);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) =>
     setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
   const setSearch = (next: string) => setFilters({ q: next, page: '' });
@@ -71,7 +73,7 @@ const MaterialRequestsPage: React.FC = () => {
   const waiting = useWaitingForMe(chosenView !== 'all');
   const nothingWaits = !waiting.isPending && !waiting.isError && (waiting.data ?? []).length === 0;
   const view: View = chosenView ?? (nothingWaits ? 'all' : 'waiting');
-  const list = useMaterialRequestPages(filter, page, view === 'all');
+  const list = useMaterialRequestPages(filter, page, view === 'all', pageSize === MATERIAL_REQUEST_PAGE_SIZE ? undefined : pageSize);
   const workOrdersQuery = useAllWorkOrders(view === 'all');
   const projectsQuery = useProjectPickerOptions();
   const workOrderOptions = useMemo(() => (workOrdersQuery.data ?? []).map((workOrder) => ({
@@ -95,15 +97,15 @@ const MaterialRequestsPage: React.FC = () => {
       workOrder: row.header?.workOrder,
     }, search)), [waiting.data, headerById, search]);
   const waitingPageRows = useMemo(() => {
-    const start = (page - 1) * MATERIAL_REQUEST_PAGE_SIZE;
-    return waitingRows.slice(start, start + MATERIAL_REQUEST_PAGE_SIZE);
-  }, [waitingRows, page]);
+    const start = (page - 1) * pageSize;
+    return waitingRows.slice(start, start + pageSize);
+  }, [waitingRows, page, pageSize]);
   const allRows = list.data?.rows ?? [];
   // A search needs the request numbers and work orders. Do not reset a deep link
   // or report zero matches while that batch is incomplete.
   const partialSearch = Boolean(search.trim()) && !detailsReady;
   const waitingCount = !waitingReady || partialSearch ? undefined : waitingRows.length;
-  useClampPage(page, view === 'all' ? list.total : waitingCount, MATERIAL_REQUEST_PAGE_SIZE, setPage);
+  useClampPage(page, view === 'all' ? list.total : waitingCount, pageSize, setPage);
 
   const [groupBy, setGroupBy] = useState<GroupBy>('none');
   const groupOptions = [
@@ -213,7 +215,7 @@ const MaterialRequestsPage: React.FC = () => {
           retrying={headers.isFetching} onRetry={() => void headers.refetch({ cancelRefetch: false })} />}
         {emptyView && <>
           <ListState variant="empty" title={search ? t('list.filteredWaitingEmpty', 'No waiting requests match this search') : t('list.waitingEmpty', 'Nothing is waiting for you')} action={newRequest} />
-          <PaginationFooter total={0} shown={0} pagination={{ page: 1, pageSize: MATERIAL_REQUEST_PAGE_SIZE, onPageChange: setPage }} />
+          <PaginationFooter total={0} shown={0} pagination={{ page: 1, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }} />
         </>}
         {waitingReady && waitingPageRows.length > 0 && <DataTable<WaitingListRow> rows={waitingPageRows} columns={activeColumns as Column<WaitingListRow>[]} rowKey={(row) => `${row.requestId}:${row.stepPosition}`}
           onActivate={(row) => navigate(`/material-requests/${row.requestId}`)}
@@ -229,7 +231,7 @@ const MaterialRequestsPage: React.FC = () => {
               : row.header?.projectId ?? '__no_project__'}
           groupLabel={(key) => groupBy === 'project' ? key === '__no_project__' ? t('list.noProject', 'No project') : projectNames.get(key) ?? key : key}
           groupHeaderSpan total={waitingRows.length} pagination={{
-            page, pageSize: MATERIAL_REQUEST_PAGE_SIZE, onPageChange: setPage,
+            page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize,
             rangeLabel: partialSearch ? (range) => t('ui:listPage.showingLoaded', { ...range, defaultValue: 'Showing {{from}}–{{to}} of {{total}} loaded' }) : undefined,
           }} />}
       </> : <>
@@ -239,7 +241,7 @@ const MaterialRequestsPage: React.FC = () => {
         {list.data && (allRows.length === 0
           ? <>
               <ListState variant="empty" title={hasActiveFilters ? t('list.filteredEmpty', 'No material requests match these filters') : t('list.empty', 'No material requests yet')} action={newRequest} />
-              <PaginationFooter total={list.total ?? 0} shown={0} pagination={{ page, pageSize: MATERIAL_REQUEST_PAGE_SIZE, onPageChange: setPage }} />
+              <PaginationFooter total={list.total ?? 0} shown={0} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }} />
             </>
           : <DataTable<MaterialRequestListRow> rows={allRows} columns={activeColumns as Column<MaterialRequestListRow>[]} rowKey={(row) => row.id}
               onActivate={(row) => navigate(`/material-requests/${row.id}`)}
@@ -252,7 +254,7 @@ const MaterialRequestsPage: React.FC = () => {
                   ? row.workOrder?.title ?? t('list.noWorkOrder', 'No work order')
                   : row.projectId ?? '__no_project__'}
               groupLabel={(key) => groupBy === 'project' ? key === '__no_project__' ? t('list.noProject', 'No project') : projectNames.get(key) ?? key : key}
-              groupHeaderSpan total={list.total ?? allRows.length} pagination={{ page, pageSize: MATERIAL_REQUEST_PAGE_SIZE, onPageChange: setPage }} />)}
+              groupHeaderSpan total={list.total ?? allRows.length} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }} />)}
       </>}
     </ListPage>
   );

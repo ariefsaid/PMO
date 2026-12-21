@@ -33,6 +33,7 @@ import { EXPENSE_CLAIMS_LIST_ID } from './my-work/expenseClaimsList';
 import { ListFilterChips } from './lists/ListFilterChips';
 
 import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 /**
  * Expenses — claims and cash advances (#775, FR-EXP-060..062). Reads are RLS-scoped: an Engineer sees their own,
  * approval rank sees the org's. Filters are server-side; the list pages 200 at a time and reads "Showing x of y" (#843).
@@ -57,13 +58,14 @@ const ExpenseClaims: React.FC = () => {
   // A changed filter is a different result set: it starts again at page 1 (#843).
   const setKind = (next: string) => setFilters({ kind: next, page: '' });
   const page = parsePageParam(values.page);
+  const [pageSize, setPageSize] = usePageSize(EXPENSE_PAGE_SIZE);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) => setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
   const filters = useMemo<ExpenseClaimFilters>(
     () => expensePageFilters({ status, kind, category, search }),
     [status, kind, category, search],
   );
-  const { data, total, isPending, isError, refetch } = useExpenseClaimPages(filters, page);
-  useClampPage(page, total, EXPENSE_PAGE_SIZE, setPage);
+  const { data, total, isPending, isError, refetch } = useExpenseClaimPages(filters, page, ...(pageSize === EXPENSE_PAGE_SIZE ? [] : [pageSize] as const));
+  useClampPage(page, total, pageSize, setPage);
   const listFailed = isError || !data;
   const { create } = useExpenseClaimMutations();
   const [formKind, setFormKind] = useState<ExpenseKind | null>(null);
@@ -233,7 +235,7 @@ const ExpenseClaims: React.FC = () => {
                 </div>
               )}
               total={total}
-              pagination={{ page, pageSize: EXPENSE_PAGE_SIZE, onPageChange: setPage }}
+              pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
             />
           )}
         </>

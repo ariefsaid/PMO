@@ -342,16 +342,17 @@ export async function listMaterialRequests(f: MaterialRequestFilter): Promise<{ 
 export async function listMaterialRequestPage(
   f: MaterialRequestPageFilter,
   page = 1,
+  pageSize = MATERIAL_REQUEST_PAGE_SIZE,
 ): Promise<{ rows: MaterialRequestListRow[]; truncated: boolean }> {
-  const offset = (Math.max(1, page) - 1) * MATERIAL_REQUEST_PAGE_SIZE;
+  const offset = (Math.max(1, page) - 1) * pageSize;
   const columns = `${REQUEST_COLUMNS}, ${WORK_ORDER_DISPLAY_EMBED}${f.search?.trim() ? WORK_ORDER_MATCH_EMBEDS : ''}`;
   let q = withListFilters(supabase.from('material_requests').select(columns), f);
   q = withSearch(q, f.search);
   const { data, error } = await (q.order('created_at', { ascending: false }).order('id', { ascending: false })
-    .range(offset, offset + MATERIAL_REQUEST_PAGE_SIZE) as unknown as DbResult<Array<RequestDbRow & { work_order: MaterialRequestListRow['workOrder'] }>>);
+    .range(offset, offset + pageSize) as unknown as DbResult<Array<RequestDbRow & { work_order: MaterialRequestListRow['workOrder'] }>>);
   if (error) fail(error);
   const all = (data ?? []).map((r) => ({ ...toRow(r), workOrder: r.work_order ?? null }));
-  return { rows: all.slice(0, MATERIAL_REQUEST_PAGE_SIZE), truncated: all.length > MATERIAL_REQUEST_PAGE_SIZE };
+  return { rows: all.slice(0, pageSize), truncated: all.length > pageSize };
 }
 
 /** Exact count for the same filtered result as `listMaterialRequestPage`. */
