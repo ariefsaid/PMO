@@ -12,13 +12,17 @@ export type TaskStatus = Enums<'task_status'>;
 export type TaskPriority = Enums<'task_priority'>;
 export type TaskDependencyRow = Tables<'task_dependencies'>;
 
-/** A task row joined with its assignee profile (name only) and its `depends_on` edges. */
-export type TaskWithRefs = TaskRow & {
+type FullReadOnlyColumns = 'crew_tool_report_id' | 'section_id' | 'source_updated_at';
+
+/** The project tab shares task components with full reads but omits three source fields. */
+export type ProjectTabTask = Omit<TaskRow, FullReadOnlyColumns> & {
   assignee: { id: string; full_name: string } | null;
   task_group?: Pick<Tables<'task_groups'>, 'milestone_id' | 'archived_at'> | null;
   /** The task_dependencies rows where this task depends on another (task_id = this row). */
   dependencies: { depends_on_id: string }[];
 };
+
+export type TaskWithRefs = ProjectTabTask & Partial<Pick<TaskRow, FullReadOnlyColumns>>;
 
 /** The fields a create form supplies. org_id is NEVER among them — RLS stamps it. */
 export interface TaskInput {

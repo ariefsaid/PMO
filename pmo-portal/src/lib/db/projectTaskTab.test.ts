@@ -1,5 +1,5 @@
 import { countedTasks } from '@/src/lib/tasks/taskTree';
-import { expect, it, vi } from 'vitest';
+import { expect, expectTypeOf, it, vi } from 'vitest';
 const h = vi.hoisted(() => {
   const reads = vi.fn();
   const fixture: { rows?: Record<string, unknown>[]; from: number; select: string; bytes: number } = { from: 0, select: '', bytes: 0 };
@@ -66,4 +66,11 @@ it('preserves 5000 synthetic rows and reduces their response', async () => {
   const baseline = rows.map((row) => ({ ...row, assignee: null, dependencies: [], source_issue: null }));
   expect(h.fixture.bytes).toBeLessThan(JSON.stringify(baseline).length);
   h.fixture.rows = undefined;
+});
+
+it('exposes only the selected task columns to project tab consumers', () => {
+  type TabTask = Awaited<ReturnType<typeof listProjectTaskTab>>['tasks'][number];
+  type Missing = 'crew_tool_report_id' | 'section_id' | 'source_updated_at';
+  expectTypeOf<Extract<keyof TabTask, Missing>>().toBeNever();
+  expectTypeOf<TabTask['archived_at']>().toEqualTypeOf<string | null>();
 });

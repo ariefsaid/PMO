@@ -1,12 +1,12 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { toAppError } from '@/src/lib/appError';
 import { PAGE_SCAN_SIZE } from '@/src/lib/pagedRead';
-import type { TaskWithRefs } from './tasks';
+import type { ProjectTabTask } from './tasks';
 import type { TaskGroupRow } from './taskGroups';
 import type { WorkOrderRow } from './workOrders';
 
 export interface ProjectTaskTabRead {
-  tasks: TaskWithRefs[];
+  tasks: ProjectTabTask[];
   groups: TaskGroupRow[];
   orders: Pick<WorkOrderRow, 'id' | 'wo_number' | 'title' | 'status' | 'created_at'>[];
   /** task id -> the issue it was made from (incident_tasks.task_id is unique, so one embedded row at most). */
@@ -37,7 +37,7 @@ export async function listProjectTaskTab(projectId: string): Promise<ProjectTask
     if (from === 0) result.groups = page.groups ?? [];
     for (const { source_issue, ...task } of tasks) {
       if (source_issue?.incident_id) result.sourceIssues.set(task.id, source_issue.incident_id);
-      result.tasks.push({ ...task, assignee: task.assignee ?? null, dependencies: task.dependencies ?? [] } as TaskWithRefs);
+      result.tasks.push({ ...task, assignee: task.assignee ?? null, dependencies: task.dependencies ?? [] });
     }
     result.orders.push(...orders);
     if (tasks.length < PAGE_SCAN_SIZE && orders.length < PAGE_SCAN_SIZE) break;
