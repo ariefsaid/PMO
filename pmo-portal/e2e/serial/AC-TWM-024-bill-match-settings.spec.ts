@@ -59,13 +59,14 @@ test('AC-TWM-024 an Admin switches the match on and fixes a held bill\'s lines i
 
   await login(page, 'admin@acme.test');
   await page.goto('/administration/accounting#org-three-way-match');
-  // Accounting setup carries several sections with their own Save and Saved: scope every step to this one.
   const section = page.getByTestId('org-three-way-match');
   const toggle = section.getByRole('switch', { name: 'Check vendor bills against the order and receipts before payment' });
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await toggle.click();
-  await section.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(section.getByText('Saved', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reset', exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
 
   // A bill recorded after the switch-on is in scope and, with no lines, held.
   const bill = await db.from('procurement_invoices').insert({
