@@ -510,13 +510,13 @@ describe('timesheet-entry: project picker (Task 15)', () => {
     projectsState.data = ongoingProjects;
   });
 
-  it("AC-TSE-006: the picker offers only Active projects not already a row (P present + R non-active excluded, Q offered)", async () => {
+  it("AC-TSE-006: the picker keeps active projects available for another work order and excludes inactive projects", async () => {
     // The Draft sheet already has project pP as a row.
     tsState.data = currentDraftSheet() as unknown as TimesheetWithEntries[];
     tsState.isPending = false; tsState.isError = false;
     renderPage();
     const optionLabels = await optionNames(screen.getByRole('combobox', { name: /add a project/i }));
-    expect(optionLabels).toEqual(['Acme Internal PlatformP003']);
+    expect(optionLabels).toEqual(['Acme Internal PlatformP003', 'Innovate Corp HQ Fit-OutP001']);
   });
 
   it('AC-TSE-005: selecting a project from the picker adds an empty editable row (0×7), clears the picker, and writes nothing', async () => {
@@ -525,10 +525,12 @@ describe('timesheet-entry: project picker (Task 15)', () => {
     renderPage();
     const picker = screen.getByRole('combobox', { name: /add a project/i });
     await pickOption(picker, /Acme Internal Platform/);
-    // The added project's cells now exist as inputs, and the picker resets to its empty prompt (now disabled with no remaining projects).
+    // The added project's cells now exist as inputs, and the picker resets to its empty prompt.
     expect(screen.getByLabelText('Acme Internal Platform, Mon hours')).toBeInTheDocument();
-    expect(picker).toHaveTextContent('No projects to add');
-    expect(picker).toBeDisabled();
+    expect(picker).toHaveTextContent('Select a project…');
+    expect(picker).toBeEnabled();
+    await pickOption(picker, /Acme Internal Platform/);
+    expect(screen.getAllByLabelText('Acme Internal Platform, Mon hours')).toHaveLength(2);
     expect(saveWeekMutate).not.toHaveBeenCalled();
   });
 
