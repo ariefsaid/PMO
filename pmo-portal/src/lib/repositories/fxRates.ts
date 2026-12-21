@@ -17,7 +17,7 @@ async function normalized<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 export const fxRatesRepository: FxRatesRepository = {
-  list: (before, pageSize) => normalized(() => listFxRates(before, pageSize)),
+  list: (before, pageSize) => normalized(() => pageSize ? listFxRates(before, pageSize) : listFxRates(before)),
   existing: (dates) => normalized(() => existingFxRates(dates)),
   onDate: (base, quote, onDate) => normalized(() => fxRateOn(base, quote, onDate)),
   upsert: (rows) => normalized(() => upsertFxRates(rows)),
