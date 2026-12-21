@@ -153,7 +153,7 @@ async function enterHours(labels = { addRow: 'Add row', addRowConfirm: 'Add this
   const user = userEvent.setup();
   await user.click(within(await screen.findByTestId('timesheets-add-project-control')).getByRole('button', { name: labels.addRow }));
   await pickOption(await screen.findByRole('combobox', { name: labels.addProject }), /Acme Internal Platform/);
-  await user.click(within(screen.getByTestId('timesheets-add-row')).getByRole('button', { name: labels.addRowConfirm }));
+  await user.click(within((document.getElementById('timesheets-new-row') as HTMLElement)).getByRole('button', { name: labels.addRowConfirm }));
   await user.type(screen.getByLabelText(labels.monHours), '8');
   return user;
 }

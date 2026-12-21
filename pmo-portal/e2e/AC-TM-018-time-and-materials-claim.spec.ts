@@ -305,7 +305,7 @@ test('AC-TM-018 the engineer submits the rated hours for the week', async ({ pag
   await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(projectName);
   await page.getByRole('listbox').getByRole('option', { name: exactly(projectName) }).first().click();
   await expect(page.getByRole('listbox')).toBeHidden({ timeout: 10_000 });
-  await page.getByTestId('timesheets-add-row').getByRole('button', { name: 'Add this row' }).click();
+  await page.locator('#timesheets-new-row').getByRole('button', { name: 'Add this row' }).click();
   await expect(page.getByTestId(/^tsgrid-(table|mobile)$/).getByText(projectName, { exact: true })).toBeVisible();
   const hours = page.getByRole('textbox', { name: new RegExp(`${projectName}.*Project level.*${workdayLabel} hours`, 'i') });
   await hours.fill(String(HOURS));

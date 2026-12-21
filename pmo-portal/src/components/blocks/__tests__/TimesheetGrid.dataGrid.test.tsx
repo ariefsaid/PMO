@@ -35,19 +35,36 @@ describe('timesheet week on the library data grid (owner ruling 21 Dec)', () => 
     expect(onAddRow).toHaveBeenCalledTimes(1);
   });
 
-  it('puts the draft choices in the cells of a new grid row after the existing rows', () => {
+  it('puts the draft choices in the cells of a new grid row, aligned with every column', () => {
     viewport.desktop = true;
     render(<TimesheetGrid days={days} rows={[row]} editable onAddRow={() => {}} addRowLabel="Add row" draftRow={draft} />);
-    const draftRow = screen.getByRole('row', { name: 'New row' });
-    expect(draftRow).toHaveAttribute('data-testid', 'timesheets-add-row');
+    const draftRow = document.getElementById('timesheets-new-row')!;
+    expect(draftRow.tagName).toBe('TR');
     const cells = within(draftRow).getAllByRole('cell');
+    // project, discipline, seven days, total, actions: one cell per column, no spanning block.
+    expect(cells).toHaveLength(11);
+    expect(cells.every((cell) => !cell.hasAttribute('colspan'))).toBe(true);
     expect(cells[0]).toHaveTextContent('project and SPK choice');
     expect(cells[1]).toHaveTextContent('discipline choice');
-    expect(within(draftRow).getByRole('button', { name: 'Add this row' })).toBeInTheDocument();
+    expect(within(cells[10]).getByRole('button', { name: 'Add this row' })).toBeInTheDocument();
     // The draft replaces the trigger, and it follows the existing row, so the table never moves down.
     expect(screen.queryByTestId('timesheets-add-project-control')).toBeNull();
     const existing = screen.getByText('WO 1').closest('tr')!;
     expect(existing.compareDocumentPosition(draftRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The draft adds nothing to the totals.
+    expect(screen.getByTestId('tsgrid-grand-total')).toHaveTextContent('2');
+  });
+
+  it('puts the new row in the empty line\'s place on an empty week', () => {
+    viewport.desktop = true;
+    render(<TimesheetGrid days={days} rows={[]} editable onAddRow={() => {}} addRowLabel="Add row" draftRow={draft}
+      emptyContent={<div data-testid="timesheets-empty">No rows this week</div>} />);
+    expect(screen.queryByTestId('timesheets-empty')).toBeNull();
+    const table = screen.getByTestId('tsgrid-table').querySelector('table')!;
+    const bodyRows = table.querySelectorAll('tbody tr');
+    expect(bodyRows).toHaveLength(1);
+    expect(bodyRows[0].id).toBe('timesheets-new-row');
+    expect(screen.getByTestId('tsgrid-grand-total')).toHaveTextContent('0');
   });
 
   it('keeps the day columns and zero totals for an empty week with the empty line and add row inside the grid', () => {
@@ -69,9 +86,11 @@ describe('timesheet week on the library data grid (owner ruling 21 Dec)', () => 
     const stack = screen.getByTestId('tsgrid-mobile');
     expect(stack.contains(screen.getByTestId('timesheets-empty'))).toBe(true);
     expect(within(screen.getByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' })).toBeInTheDocument();
-    rerender(<TimesheetGrid days={days} rows={[]} editable onAddRow={() => {}} addRowLabel="Add row" draftRow={draft} />);
+    rerender(<TimesheetGrid days={days} rows={[]} editable onAddRow={() => {}} addRowLabel="Add row" draftRow={draft}
+      emptyContent={<div data-testid="timesheets-empty">No rows this week</div>} />);
+    expect(screen.queryByTestId('timesheets-empty')).toBeNull();
     const group = screen.getByRole('group', { name: 'New row' });
-    expect(group).toHaveAttribute('data-testid', 'timesheets-add-row');
+    expect(group.id).toBe('timesheets-new-row');
     expect(within(group).getByRole('button', { name: 'Add this row' })).toBeInTheDocument();
   });
 });

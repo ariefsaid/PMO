@@ -254,12 +254,17 @@ describe('MP 7.10–7.12 TimesheetsPage, header, tools, and bar rendered regress
     expect(screen.getAllByRole('button', { name: 'Add row' })).toHaveLength(1);
 
     // VD-14: Copy last week shows count "(2)" when 2 rows are available from last week
-    expect(within(screen.getByTestId('timesheets-copy-last-week')).getByRole('button', { name: 'Copy last week (2)' })).toBeEnabled();
+    // The empty week shows the copy once, on its empty line inside the grid.
     expect(within(screen.getByTestId('timesheets-empty-actions')).getByRole('button', { name: 'Copy last week (2)' })).toBeEnabled();
+    expect(screen.getAllByRole('button', { name: /^Copy last week/ })).toHaveLength(1);
 
     // State 2: open Add row picker -> Cancel precedes primary Add row button
     await user.click(screen.getByRole('button', { name: 'Add row' }));
-    const group = screen.getByTestId('timesheets-add-row');
+    const group = (document.getElementById('timesheets-new-row') as HTMLElement);
+    // The new row is a grid row in the empty line's place, not a block between the empty line and the totals.
+    expect(group.tagName).toBe('TR');
+    expect(screen.queryByTestId('timesheets-empty')).not.toBeInTheDocument();
+    expect(within(group).getByRole('combobox', { name: 'Add a project' })).toBeInTheDocument();
     const cancelBtn = within(group).getByRole('button', { name: 'Cancel' });
     const confirmAddBtn = within(group).getByRole('button', { name: 'Add this row' });
     expect(cancelBtn.compareDocumentPosition(confirmAddBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -268,8 +273,8 @@ describe('MP 7.10–7.12 TimesheetsPage, header, tools, and bar rendered regress
     // VD-14: when last week is empty, Copy last week stays visible, disabled with its reason
     mocks.sheets = [];
     renderAt('/timesheets?week=2031-01-06');
-    expect(within(screen.getByTestId('timesheets-copy-last-week')).getByRole('button', { name: 'Copy last week' })).toBeDisabled();
     expect(within(screen.getByTestId('timesheets-empty-actions')).getByRole('button', { name: 'Copy last week' })).toBeDisabled();
+    expect(screen.queryByTestId('timesheets-copy-last-week')).not.toBeInTheDocument();
     expect(screen.getByTestId('timesheets-copy-reason')).toHaveTextContent('Nothing to copy');
   });
 });

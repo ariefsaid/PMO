@@ -34,9 +34,11 @@ export interface CostAttributionFieldsProps {
   requireWorkOrder?: boolean;
   /** Draw one picker only, e.g. each in its own grid cell. The discipline-only picker never changes the work order. */
   only?: 'workOrder' | 'discipline';
+  /** Keep the picker names for assistive technology only, e.g. inside a grid row under its column header. */
+  hideLabels?: boolean;
 }
 
-export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle, preselectSoleWorkOrder, enabled = true, requireWorkOrder = false, only }: CostAttributionFieldsProps) {
+export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle, preselectSoleWorkOrder, enabled = true, requireWorkOrder = false, only, hideLabels }: CostAttributionFieldsProps) {
   const ownsWorkOrder = only !== 'discipline';
   const { t } = useTranslation('workOrderCost');
   const workOrders = useProjectWorkOrders(projectId ?? '', enabled);
@@ -117,6 +119,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         helper={noProject ? t('workOrderCost:needsProject', 'Choose a project to pick one of its work orders.') : undefined}
         disabled={disabled || noProject || !enabled}
         compact={compact}
+        hideLabel={hideLabels}
       />)}
       {only !== 'workOrder' && item(<Combobox searchSurface="discipline-picker" module="workOrders"
         id={`${idPrefix}-discipline`}
@@ -136,6 +139,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         emptyMessage={t('workOrderCost:noDisciplines', 'Your organisation has no disciplines yet. An Admin adds them in Administration, Project setup.')}
         disabled={disabled || !enabled}
         compact={compact}
+        hideLabel={hideLabels}
       />)}
     </>
   );
