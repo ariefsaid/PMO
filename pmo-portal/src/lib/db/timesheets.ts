@@ -217,9 +217,7 @@ export async function upsertTimesheetEntries(entries: EntryUpsert[]): Promise<vo
     }
     group.upserts.push(weekUpsert(entry));
   }
-  // Typegen for the new invoker RPC is applied with the migration on the test box.
-  const client = supabase as unknown as { rpc: (name: string, args: unknown) => PromiseLike<{ data: number | null; error: PostgrestErrorLike | null }> };
-  const { data, error } = await client.rpc('save_timesheet_entries_batch', { p_groups: [...groups.values()] });
+  const { data, error } = await supabase.rpc('save_timesheet_entries_batch', { p_groups: [...groups.values()] });
   if (error) throwWrite(error);
   if (data !== entries.length) throw new AppError('The timesheet entries were not all saved. Reload the week.', '42501');
 }

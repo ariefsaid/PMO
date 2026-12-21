@@ -39852,6 +39852,10 @@ export type Database = {
         Args: { p_document_id: string; p_header: Json; p_lines: Json }
         Returns: undefined
       }
+      save_timesheet_entries_batch: {
+        Args: { p_groups: Json }
+        Returns: number
+      }
       save_timesheet_week: {
         Args: {
           p_delete_ids?: string[]
