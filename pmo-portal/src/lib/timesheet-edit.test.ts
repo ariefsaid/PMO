@@ -116,8 +116,8 @@ describe('diffEntries', () => {
     // Upserts: Mon=6 and Tue=4, both with timesheet_id and the row note, NO org_id.
     expect(diff.upserts).toEqual(
       expect.arrayContaining([
-        { timesheet_id: 'ts1', project_id: 'P', entry_date: '2026-06-01', hours: 6, notes: 'fieldwork' },
-        { timesheet_id: 'ts1', project_id: 'P', entry_date: '2026-06-02', hours: 4, notes: 'fieldwork' },
+        { id: 'se1', timesheet_id: 'ts1', project_id: 'P', entry_date: '2026-06-01', hours: 6, notes: 'fieldwork', work_order_id: null, discipline_id: null, original_work_order_id: null, original_discipline_id: null, original_hours: 8, original_notes: null },
+        { timesheet_id: 'ts1', project_id: 'P', entry_date: '2026-06-02', hours: 4, notes: 'fieldwork', work_order_id: null, discipline_id: null },
       ]),
     );
     expect(diff.upserts).toHaveLength(2);
@@ -138,7 +138,7 @@ describe('diffEntries', () => {
     const rows: EditRow[] = [row('Q', ['', '5'])];
     const diff = diffEntries(rows, WEEK, [], 'ts1');
     expect(diff.upserts).toEqual([
-      { timesheet_id: 'ts1', project_id: 'Q', entry_date: '2026-06-02', hours: 5, notes: null },
+      { timesheet_id: 'ts1', project_id: 'Q', entry_date: '2026-06-02', hours: 5, notes: null, work_order_id: null, discipline_id: null },
     ]);
     expect(diff.deletes).toHaveLength(0);
   });
@@ -152,7 +152,7 @@ describe('diffEntries', () => {
     const diff = diffEntries(rows, WEEK, server, 'ts1');
     // The Mon cell is re-upserted carrying the new note even though hours did not change.
     expect(diff.upserts).toEqual([
-      { timesheet_id: 'ts1', project_id: 'P', entry_date: '2026-06-01', hours: 8, notes: 'new note' },
+      { id: 'se1', timesheet_id: 'ts1', project_id: 'P', entry_date: '2026-06-01', hours: 8, notes: 'new note', work_order_id: null, discipline_id: null, original_work_order_id: null, original_discipline_id: null, original_hours: 8, original_notes: 'old note' },
     ]);
     expect(diff.deletes).toHaveLength(0);
   });
@@ -179,16 +179,16 @@ describe('diffEntries', () => {
 describe('AC-WCA-016 diffEntries carries a row\'s work order and discipline (#2517)', () => {
   const attributed = (r: EditRow, workOrderId: string | null, disciplineId: string | null): EditRow => ({ ...r, attribution: { workOrderId, disciplineId } });
 
-  it('keeps each existing line attribution when only hours change on a mixed row', () => {
+  it('keeps existing attributions in separate rows when hours change', () => {
     const server = [
       { id: 'a', project_id: 'P', entry_date: WEEK[0], hours: 8, work_order_id: 'wo1', discipline_id: null },
       { id: 'b', project_id: 'P', entry_date: WEEK[1], hours: 6, work_order_id: 'wo2', discipline_id: null },
     ];
-    const r = { ...attributed(row('P', ['7', '6']), 'wo1', null), originalAttribution: { workOrderId: 'wo1', disciplineId: null } };
-    expect(diffEntries([r], WEEK, server, 'ts1').upserts).toEqual([
-      expect.objectContaining({ entry_date: WEEK[0], hours: 7 }),
+    const first = { ...attributed(row('P', ['7']), 'wo1', null), originalAttribution: { workOrderId: 'wo1', disciplineId: null } };
+    const second = { ...attributed(row('P', ['', '6']), 'wo2', null), originalAttribution: { workOrderId: 'wo2', disciplineId: null } };
+    expect(diffEntries([first, second], WEEK, server, 'ts1').upserts).toEqual([
+      expect.objectContaining({ id: 'a', entry_date: WEEK[0], hours: 7, work_order_id: 'wo1', original_hours: 8 }),
     ]);
-    expect(diffEntries([r], WEEK, server, 'ts1').upserts[0]).not.toHaveProperty('work_order_id');
   });
 
   it('AC-WCA-016 a new line of an attributed row is saved with its work order and discipline', () => {
@@ -200,16 +200,16 @@ describe('AC-WCA-016 diffEntries carries a row\'s work order and discipline (#25
 
   it('AC-WCA-016 changing only the work order re-saves the row\'s existing lines (hours unchanged)', () => {
     const server = [{ id: 'se1', project_id: 'P', entry_date: '2026-06-01', hours: 8, work_order_id: 'wo1', discipline_id: null }];
-    const diff = diffEntries([attributed(row('P', ['8']), 'wo2', null)], WEEK, server, 'ts1');
+    const diff = diffEntries([{ ...attributed(row('P', ['8']), 'wo2', null), originalAttribution: { workOrderId: 'wo1', disciplineId: null } }], WEEK, server, 'ts1');
     expect(diff.upserts).toEqual([
-      { timesheet_id: 'ts1', project_id: 'P', entry_date: '2026-06-01', hours: 8, notes: null, work_order_id: 'wo2', discipline_id: null },
+      { id: 'se1', timesheet_id: 'ts1', project_id: 'P', entry_date: '2026-06-01', hours: 8, notes: null, work_order_id: 'wo2', discipline_id: null, original_work_order_id: 'wo1', original_discipline_id: null, original_hours: 8, original_notes: null },
     ]);
   });
 
-  it('AC-WCA-016 an unchanged attribution produces no write, and a row without one sends no attribution keys', () => {
+  it('AC-WCA-016 an unchanged attribution produces no write, and a separate project-level row sends null attribution', () => {
     const server = [{ id: 'se1', project_id: 'P', entry_date: '2026-06-01', hours: 8, work_order_id: 'wo1', discipline_id: 'd1' }];
     expect(diffEntries([attributed(row('P', ['8']), 'wo1', 'd1')], WEEK, server, 'ts1').upserts).toEqual([]);
     const plain = diffEntries([row('P', ['6'])], WEEK, server, 'ts1');
-    expect(plain.upserts).toEqual([{ timesheet_id: 'ts1', project_id: 'P', entry_date: '2026-06-01', hours: 6, notes: null }]);
+    expect(plain.upserts).toEqual([{ timesheet_id: 'ts1', project_id: 'P', entry_date: '2026-06-01', hours: 6, notes: null, work_order_id: null, discipline_id: null }]);
   });
 });

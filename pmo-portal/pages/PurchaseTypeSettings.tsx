@@ -1,5 +1,6 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -39,7 +40,7 @@ const TypeRow: React.FC<{ type: PurchaseType | null; canManage: boolean; nextPos
     } catch (err) { setError(refusal(err)); throw err; }
   };
   const pageSave = useSettingsSaveEntry(canManage ? { dirty, invalid: !name.trim(), busy: m.upsert.isPending, save, reset: () => { setName(baseline.name); setNameId(baseline.nameId); setIsRental(baseline.isRental); setError(null); } } : null);
-  useSettingsSaveEntry(type && canManage ? {
+  const activeShared = useSettingsSaveEntry(type && canManage ? {
     dirty: active !== savedActive, busy: m.setActive.isPending,
     save: async () => {
       setError(null);
@@ -53,17 +54,27 @@ const TypeRow: React.FC<{ type: PurchaseType | null; canManage: boolean; nextPos
       {error && <FormErrorStrip>{error}</FormErrorStrip>}
       {type && !active && <p className="text-sm text-muted-foreground">{t('settings.retired', 'Retired')}</p>}
       <div className="grid w-full gap-3 sm:grid-cols-2">
-        <TextField label={t('settings.name', 'Name (English)')} value={name} onChange={setName} disabled={!canManage} wrapperClassName="min-w-0" fullWidth />
-        <TextField label={t('settings.nameId', 'Name in Bahasa Indonesia')} value={nameId} onChange={setNameId} disabled={!canManage} wrapperClassName="min-w-0" fullWidth />
+        <div className="min-w-0">
+          <TextField label={t('settings.name', 'Name (English)')} value={name} onChange={setName} disabled={!canManage} wrapperClassName="min-w-0" fullWidth />
+          <SettingsChangedMark changed={pageSave && name !== baseline.name} />
+        </div>
+        <div className="min-w-0">
+          <TextField label={t('settings.nameId', 'Name in Bahasa Indonesia')} value={nameId} onChange={setNameId} disabled={!canManage} wrapperClassName="min-w-0" fullWidth />
+          <SettingsChangedMark changed={pageSave && nameId !== baseline.nameId} />
+        </div>
       </div>
       <Checkbox checked={isRental} onChange={setIsRental} disabled={!canManage} label={t('settings.isRental', 'This type has a rental period')}>{t('settings.isRental', 'This type has a rental period')}</Checkbox>
+      <SettingsChangedMark changed={pageSave && isRental !== baseline.isRental} />
       {canManage && (
-        <span className="flex min-h-10 flex-wrap items-center gap-2">
-          {!pageSave && <Button variant={type ? 'outline' : 'primary'} size="sm" disabled={!dirty || !name.trim()} loading={m.upsert.isPending} onClick={() => { void save().catch(() => undefined); }}>
-            {type ? t('settings.save', 'Save') : t('settings.add', 'Add type')}
-          </Button>}
-          {type && <Button variant="outline" size="sm" onClick={() => setActive(!active)}>{active ? t('settings.retire', 'Retire') : t('settings.restore', 'Restore')}</Button>}
-        </span>
+        <>
+          <span className="flex min-h-10 flex-wrap items-center gap-2">
+            {!pageSave && <Button variant={type ? 'outline' : 'primary'} size="sm" disabled={!dirty || !name.trim()} loading={m.upsert.isPending} onClick={() => { void save().catch(() => undefined); }}>
+              {type ? t('settings.save', 'Save') : t('settings.add', 'Add type')}
+            </Button>}
+            {type && <Button variant="outline" size="sm" onClick={() => setActive(!active)}>{active ? t('settings.retire', 'Retire') : t('settings.restore', 'Restore')}</Button>}
+          </span>
+          <SettingsChangedMark changed={activeShared && active !== savedActive} />
+        </>
       )}
     </TypeRowFrame>
   );

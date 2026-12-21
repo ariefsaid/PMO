@@ -1,3 +1,4 @@
+import './timesheetInternalProjects';
 /**
  * AC-W2-8-03: "Revise this week" is locked out while reopen is pending (no double-fire).
  */

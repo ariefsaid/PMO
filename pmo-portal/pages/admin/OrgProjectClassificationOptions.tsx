@@ -1,4 +1,5 @@
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import type { ProjectClassificationOptions } from '@/src/lib/db/orgs';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import React, { useState } from 'react';
@@ -50,6 +51,8 @@ export default function OrgProjectClassificationOptions() {
   if (!query.data) return query.isError
     ? <ListState variant="error" title={t('projectClassification.loadError', "Couldn't load classification options")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
     : <ListState variant="loading" rows={2} />;
+  const serviceLinesChanged = pageSave && parseClassificationOptions(values.serviceLines).join('\n') !== query.data.serviceLines.join('\n');
+  const sectorsChanged = pageSave && parseClassificationOptions(values.sectors).join('\n') !== query.data.sectors.join('\n');
   const save = async () => {
     try {
       await mutation.mutateAsync({ serviceLines: parseClassificationOptions(values.serviceLines), sectors: parseClassificationOptions(values.sectors) });
@@ -67,12 +70,12 @@ export default function OrgProjectClassificationOptions() {
     </div>
     <div className="min-w-0 space-y-4">{may('manage', 'orgProjectClassification') ? <>
       <FormGrid>
-        <TextArea id="org-service-lines" label={t('projectClassification.serviceLines', 'Service lines')} value={values.serviceLines}
+        <div className="min-w-0"><TextArea id="org-service-lines" label={t('projectClassification.serviceLines', 'Service lines')} value={values.serviceLines}
           onChange={(serviceLines) => setDraft({ ...values, serviceLines })} disabled={mutation.isPending} rows={6}
-          error={serviceLinesError} helper={t('projectClassification.onePerLine', 'One option per line. Leave empty to offer no options.')} />
-        <TextArea id="org-sectors" label={t('projectClassification.sectors', 'Sectors')} value={values.sectors}
+          error={serviceLinesError} helper={t('projectClassification.onePerLine', 'One option per line. Leave empty to offer no options.')} /><SettingsChangedMark changed={serviceLinesChanged} /></div>
+        <div className="min-w-0"><TextArea id="org-sectors" label={t('projectClassification.sectors', 'Sectors')} value={values.sectors}
           onChange={(sectors) => setDraft({ ...values, sectors })} disabled={mutation.isPending} rows={6}
-          error={sectorsError} helper={t('projectClassification.onePerLine', 'One option per line. Leave empty to offer no options.')} />
+          error={sectorsError} helper={t('projectClassification.onePerLine', 'One option per line. Leave empty to offer no options.')} /><SettingsChangedMark changed={sectorsChanged} /></div>
       </FormGrid>
       {!pageSave && <Button onClick={() => void save()} disabled={mutation.isPending || unchanged || Boolean(serviceLinesError || sectorsError)}>{t('projectClassification.save', 'Save options')}</Button>}
     </> : <>

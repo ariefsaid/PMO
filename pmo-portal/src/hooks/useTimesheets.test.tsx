@@ -62,11 +62,17 @@ describe('useTimesheets', () => {
 // useTimesheetEntryMutations — Task 9 (AC-TSE-016/018, FR-TSE-011/012/016/017)
 // ---------------------------------------------------------------------------
 
+const observed = (id: string, entry_date = '2026-06-08') => ({
+  id, project_id: 'p1', entry_date, original_hours: 4, original_notes: 'On site',
+  original_work_order_id: 'wo1', original_discipline_id: 'd1',
+});
+const rowDeletes = [observed('e1'), observed('e2', '2026-06-09')];
+
 const DIFF: EntryDiff = {
   upserts: [
     { timesheet_id: 'NEW', project_id: 'p1', entry_date: '2026-06-08', hours: 8, notes: null },
   ],
-  deletes: [],
+  deletes: [], deletePreconditions: [],
 };
 
 it('keeps timesheet caches scoped when the signed-in identity changes', async () => {
@@ -102,7 +108,7 @@ describe('useTimesheetEntryMutations.saveWeek', () => {
 
     // One atomic RPC carries the null (create) id, the week, the upserts and the deletes.
     expect(saveTimesheetWeek).toHaveBeenCalledTimes(1);
-    expect(saveTimesheetWeek).toHaveBeenCalledWith(null, '2026-06-08', DIFF.upserts, DIFF.deletes);
+    expect(saveTimesheetWeek).toHaveBeenCalledWith(null, '2026-06-08', DIFF.upserts, DIFF.deletes, DIFF.deletePreconditions);
     // Returns the RPC's resolved sheet id (for chained submit).
     expect(resolved).toBe('ts-new');
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['timesheets', 'org-1', 'u1'] });
@@ -115,7 +121,7 @@ describe('useTimesheetEntryMutations.saveWeek', () => {
 
     const diff = {
       upserts: [{ timesheet_id: 'ts-existing', project_id: 'p1', entry_date: '2026-06-08', hours: 4, notes: null }],
-      deletes: ['del-1'],
+      deletes: ['del-1'], deletePreconditions: [observed('del-1', '2026-06-09')],
     };
     await act(async () => {
       await result.current.saveWeek.mutateAsync({
@@ -125,7 +131,7 @@ describe('useTimesheetEntryMutations.saveWeek', () => {
       });
     });
 
-    expect(saveTimesheetWeek).toHaveBeenCalledWith('ts-existing', '2026-06-08', diff.upserts, diff.deletes);
+    expect(saveTimesheetWeek).toHaveBeenCalledWith('ts-existing', '2026-06-08', diff.upserts, diff.deletes, diff.deletePreconditions);
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['timesheets', 'org-1', 'u1'] });
   });
 
@@ -154,7 +160,7 @@ describe('useTimesheetEntryMutations.deleteRow', () => {
     const { wrapper } = makeWrapper();
     const { result } = renderHook(() => ({ query: useTimesheets(), mutations: useTimesheetEntryMutations() }), { wrapper });
     await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
-    await act(async () => { await expect(result.current.mutations.deleteRow.mutateAsync({ timesheetId: 'ts-existing', weekStartDate: '2026-06-08', entryIds: ['e1'] })).rejects.toThrow('Response lost'); });
+    await act(async () => { await expect(result.current.mutations.deleteRow.mutateAsync({ timesheetId: 'ts-existing', weekStartDate: '2026-06-08', entryIds: ['e1'], deletePreconditions: [observed('e1')] })).rejects.toThrow('Response lost'); });
     expect(result.current.mutations.isReconciling).toBe(true);
     onlineManager.setOnline(true);
     await act(async () => { await result.current.mutations.retryDeleteRefresh(); });
@@ -168,7 +174,7 @@ describe('useTimesheetEntryMutations.deleteRow', () => {
     vi.mocked(listTimesheets).mockRejectedValueOnce(new Error('Offline'));
     const { wrapper } = makeWrapper();
     const { result } = renderHook(() => useTimesheetEntryMutations(), { wrapper });
-    await act(async () => { await expect(result.current.deleteRow.mutateAsync({ timesheetId: 'ts-existing', weekStartDate: '2026-06-08', entryIds: ['e1'] })).rejects.toThrow(); });
+    await act(async () => { await expect(result.current.deleteRow.mutateAsync({ timesheetId: 'ts-existing', weekStartDate: '2026-06-08', entryIds: ['e1'], deletePreconditions: [observed('e1')] })).rejects.toThrow(); });
     let resolveRead!: (value: never) => void;
     vi.mocked(listTimesheets).mockImplementationOnce(() => new Promise((resolve) => { resolveRead = resolve; }));
     let first!: Promise<void>; let second!: Promise<void>;
@@ -183,7 +189,7 @@ describe('useTimesheetEntryMutations.deleteRow', () => {
     const { wrapper, invalidateSpy } = makeWrapper();
     const { result } = renderHook(() => useTimesheetEntryMutations(), { wrapper });
     await act(async () => {
-      await expect(result.current.deleteRow.mutateAsync({ timesheetId: 'ts-existing', weekStartDate: '2026-06-08', entryIds: ['e1', 'e2'] })).rejects.toThrow('Unavailable');
+      await expect(result.current.deleteRow.mutateAsync({ timesheetId: 'ts-existing', weekStartDate: '2026-06-08', entryIds: ['e1', 'e2'], deletePreconditions: rowDeletes })).rejects.toThrow('Unavailable');
     });
     expect(listTimesheets).toHaveBeenCalledWith('u1', { fromWeek: '2026-06-08', toWeek: '2026-06-08' });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['timesheets', 'org-1', 'u1'], refetchType: 'none' });
@@ -195,10 +201,10 @@ describe('useTimesheetEntryMutations.deleteRow', () => {
     const { result } = renderHook(() => useTimesheetEntryMutations(), { wrapper });
 
     await act(async () => {
-      await result.current.deleteRow.mutateAsync({ timesheetId: 'ts-existing', weekStartDate: '2026-06-08', entryIds: ['e1', 'e2'] });
+      await result.current.deleteRow.mutateAsync({ timesheetId: 'ts-existing', weekStartDate: '2026-06-08', entryIds: ['e1', 'e2'], deletePreconditions: rowDeletes });
     });
 
-    expect(saveTimesheetWeek).toHaveBeenCalledWith('ts-existing', '2026-06-08', [], ['e1', 'e2']);
+    expect(saveTimesheetWeek).toHaveBeenCalledWith('ts-existing', '2026-06-08', [], ['e1', 'e2'], rowDeletes);
     expect(deleteTimesheetEntry).not.toHaveBeenCalled();
     expect(listTimesheets).toHaveBeenCalledWith('u1', { fromWeek: '2026-06-08', toWeek: '2026-06-08' });
   });
@@ -246,7 +252,7 @@ describe('useTimesheets windowed read (perf q12)', () => {
     const { wrapper } = makeWrapper();
     const { result } = renderHook(() => ({ q: useTimesheets(true, '2026-03-16'), m: useTimesheetEntryMutations() }), { wrapper });
     await waitFor(() => expect(result.current.q.data?.[0].entries).toHaveLength(2));
-    await act(async () => { await result.current.m.deleteRow.mutateAsync({ timesheetId: 'ts-old', weekStartDate: '2026-03-09', entryIds: ['e1'] }); });
+    await act(async () => { await result.current.m.deleteRow.mutateAsync({ timesheetId: 'ts-old', weekStartDate: '2026-03-09', entryIds: ['e1'], deletePreconditions: [observed('e1', '2026-03-09')] }); });
     expect(listTimesheets).toHaveBeenCalledWith('u1', { fromWeek: '2026-03-09', toWeek: '2026-03-09' });
     await waitFor(() => expect(result.current.q.data?.[0].entries).toHaveLength(1));
   });

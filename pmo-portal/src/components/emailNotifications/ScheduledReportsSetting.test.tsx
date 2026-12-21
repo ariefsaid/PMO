@@ -22,7 +22,7 @@ const sched = vi.hoisted(() => ({ list: vi.fn(), recipientOptions: vi.fn(), save
 const switches = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn() }));
 vi.mock('@/src/lib/repositories/emailNotifications', () => ({ emailNotificationsRepository: email }));
 vi.mock('@/src/lib/repositories/scheduledReports', () => ({ scheduledReportsRepository: sched }));
-vi.mock('@/src/lib/repositories/orgSwitches', () => ({ orgSwitchRepository: switches }));
+vi.mock('@/src/lib/repositories/orgSwitches', () => ({ orgSwitchRepository: switches, orgSwitch: () => ({ manage: 'orgEmailNotifications' }) }));
 
 import { EmailNotificationsSetting } from './EmailNotificationsSetting';
 import { ScheduledReportsSetting } from './ScheduledReportsSetting';
@@ -168,7 +168,7 @@ describe('AC-SCH-011 scheduled reports in the email card', () => {
   });
 });
 
-const renderStandalone = (role: Role, builtInRole: string | null, shared = false, client?: QueryClient) =>
+const renderStandalone = (role: Role, builtInRole: string | null, shared = false, client?: QueryClient, standalone = true) =>
   render(
     <I18nextProvider i18n={i18n('en')}>
       <QueryClientProvider client={client ?? new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
@@ -176,7 +176,7 @@ const renderStandalone = (role: Role, builtInRole: string | null, shared = false
           <ImpersonationProvider realRole={role}>
             <ToastProvider>
               {client ? <MemoryRouter><SettingsSaveProvider administration>
-                <Link to="/administration/users">Users</Link><ScheduledReportsSetting standalone /><SettingsSaveAction />
+                <Link to="/administration/users">Users</Link><ScheduledReportsSetting standalone={standalone} /><SettingsSaveAction />
               </SettingsSaveProvider></MemoryRouter> : shared ? <SettingsSaveProvider><ScheduledReportsSetting standalone /><SettingsSaveAction /></SettingsSaveProvider> : <ScheduledReportsSetting standalone />}
             </ToastProvider>
           </ImpersonationProvider>
@@ -331,4 +331,24 @@ describe('scheduled report section drafts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(sched.save).toHaveBeenCalledWith(expect.objectContaining({ name: 'New report', recipientUserIds: ['u1'] })));
   });
+});
+
+it('stages embedded Integrations report controls in the Administration section', async () => {
+  renderStandalone('Admin', null, true, new QueryClient(), false);
+  const toggle = await screen.findByRole('switch', { name: REPORT.name });
+  fireEvent.click(toggle);
+  expect(toggle).not.toBeChecked();
+  expect(sched.setEnabled).not.toHaveBeenCalled();
+  expect(screen.getByText('Changed')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(toggle).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  expect(screen.queryByRole('button', { name: 'Save report' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+  fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Archive' }));
+  await screen.findByText('Will be archived when you save.');
+  expect(sched.archive).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(sched.archive).toHaveBeenCalledWith('r1'));
 });

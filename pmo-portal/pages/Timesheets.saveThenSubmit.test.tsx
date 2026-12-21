@@ -1,3 +1,11 @@
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [] }) }));
+// These fixtures use internal projects with no linked work orders.
+vi.mock('@/pages/timesheets/useTimesheetSpkRequirements', () => ({
+  useTimesheetSpkRequirements: (_user: unknown, rows: Array<{ projectId: string }>) => ({
+    requirements: Object.fromEntries(rows.map((row) => [row.projectId, 'optional'])), missing: [], unavailable: false,
+  }),
+}));
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -139,13 +147,15 @@ function renderPage() {
 
 async function enterHours() {
   const user = userEvent.setup();
+  await user.click(within(await screen.findByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' }));
   await pickOption(await screen.findByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
+  await user.click(within(screen.getByRole('group', { name: 'Add row' })).getByRole('button', { name: 'Add row' }));
   await user.type(screen.getByLabelText('Acme Internal Platform, Mon hours'), '8');
   return user;
 }
 
 async function confirmSubmit(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: /^Submit week$/i }));
+  await user.click(screen.getByRole('button', { name: /submit .* hours for week/i }));
   const dialog = screen.getByRole('dialog');
   await user.click(within(dialog).getByRole('button', { name: /^Submit week$/i }));
 }
@@ -176,12 +186,14 @@ describe('AC-TM-018: save a new week before submitting it', () => {
     await user.click(within(footer).getByRole('button', { name: /^Save draft$/i }));
     await waitFor(() => expect(repositoryMocks.saveWeek).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(server.waitingReads.length).toBeGreaterThan(0));
+    await user.type(screen.getByLabelText('Acme Internal Platform, Mon hours'), '.5');
     await waitFor(() => expect(within(footer).getByRole('button', { name: /^Save draft$/i })).toBeEnabled());
 
     await confirmSubmit(user);
 
     await waitFor(() => expect(repositoryMocks.submit).toHaveBeenCalledWith('ts-created'));
     expect(repositoryMocks.saveWeek.mock.calls.map(([id]) => id)).toEqual([null, 'ts-created']);
+    expect(repositoryMocks.saveWeek.mock.calls[1][2][0]).toMatchObject({ id: repositoryMocks.saveWeek.mock.calls[0][2][0].id, original_hours: 8, hours: 8.5 });
     expect(repositoryMocks.saveWeek.mock.calls.filter(([id]) => id === null)).toHaveLength(1);
     expect(repositoryMocks.saveWeek.mock.invocationCallOrder[1]).toBeLessThan(
       repositoryMocks.submit.mock.invocationCallOrder[0],
@@ -200,11 +212,13 @@ describe('AC-TM-018: save a new week before submitting it', () => {
     await user.click(saveButton);
     await waitFor(() => expect(repositoryMocks.saveWeek).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(server.waitingReads.length).toBeGreaterThan(0));
+    await user.type(screen.getByLabelText('Acme Internal Platform, Mon hours'), '.5');
     await waitFor(() => expect(saveButton).toBeEnabled());
     await user.click(saveButton);
 
     await waitFor(() => expect(repositoryMocks.saveWeek).toHaveBeenCalledTimes(2));
     expect(repositoryMocks.saveWeek.mock.calls.map(([id]) => id)).toEqual([null, 'ts-created']);
+    expect(repositoryMocks.saveWeek.mock.calls[1][2][0]).toMatchObject({ id: repositoryMocks.saveWeek.mock.calls[0][2][0].id, original_hours: 8, hours: 8.5 });
     expect(repositoryMocks.saveWeek.mock.calls.filter(([id]) => id === null)).toHaveLength(1);
 
     server.releaseReads();
@@ -229,7 +243,7 @@ describe('JOB-TS-SUBMIT: submitting the week says what is sent and to whom', () 
     repositoryMocks.listManagerChoices.mockResolvedValue([{ id: 'm1', full_name: 'Bu Sari', role: 'Project Manager' }]);
     renderPage();
     const user = await enterHours();
-    await user.click(screen.getByRole('button', { name: /^Submit week$/i }));
+    await user.click(screen.getByRole('button', { name: /submit .* hours for week/i }));
     const dialog = screen.getByRole('dialog');
     expect(await within(dialog).findByText(/This sends 8 hours for .* to Bu Sari for approval/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: /^Submit week$/i }));

@@ -65,8 +65,10 @@ describe('OrgTaxDefault — the org-wide pre-selection (OD-TAX-1, migration 0207
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><SettingsSaveProvider><OrgTaxDefault /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider>);
     await waitFor(() => expect(select().value).toBe('exclusive'));
     await userEvent.selectOptions(select(), 'inclusive');
+    expect(screen.getByText('Changed')).toBeVisible();
     expect(setTaxDefault).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByText('Changed')).not.toBeInTheDocument();
     expect(select()).toHaveValue('exclusive');
     await userEvent.selectOptions(select(), 'inclusive');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));

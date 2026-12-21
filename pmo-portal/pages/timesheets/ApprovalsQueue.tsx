@@ -3,6 +3,7 @@ import { useDecisionEvidenceBlocked } from '@/src/components/blocks/decisionBarC
 import { InlinePreviewPanel } from '@/src/components/blocks/InlinePreviewPanel';
 import { WeekHoursTable } from './WeekHoursTable';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
+import { timesheetRowKey } from '@/src/lib/timesheet-edit';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -60,12 +61,13 @@ function buildGrid(sheet: TimesheetAwaitingApproval, t: TFunction): { days: Time
 
   const map = new Map<string, TimesheetGridRow>();
   for (const e of sheet.entries) {
-    const key = `${e.project_id}:${e.work_order_id ?? ''}`;
+    const key = timesheetRowKey(e.project_id, e.work_order_id, e.discipline_id);
     let row = map.get(key);
     if (!row) {
       row = {
         id: key,
         projectId: e.project_id,
+        ...(e.discipline?.name ? { disciplineLabel: e.discipline.name } : {}),
         ...(e.work_order ? { workOrderLabel: [e.work_order.wo_number, e.work_order.title].filter(Boolean).join(' · ') } : {}),
         project: e.project ? projectDisplayName(e.project) : t('timesheets:approvalQueue.unknownProject', 'Unknown Project'),
         projectLegalName: e.project?.name,

@@ -1,5 +1,6 @@
 {
   "workOrder": "Work order",
+  "cancelledOrder": "{{order}} (cancelled)",
   "projectLevel": "Project level",
   "searchWorkOrders": "Search work orders…",
   "workOrderNoun": "work order",

@@ -85,7 +85,7 @@ describe('TimesheetGrid mobile/desktop single-render seam (B-C-1)', () => {
 // ── All 7 days reachable + editable at mobile ─────────────────────────────────
 
 describe('TimesheetGrid mobile: all 7 days editable (A-C-3)', () => {
-  it('AC-S7-001: all 7 day rows render as editable hour inputs at mobile — no clipped/hidden day', () => {
+  it('AC-S7-001: each day selection exposes its editable hour inputs', async () => {
     mockViewport(false);
     const onCellChange = vi.fn();
     render(
@@ -98,7 +98,8 @@ describe('TimesheetGrid mobile: all 7 days editable (A-C-3)', () => {
     );
     // Every day × every project row must have an editable input
     for (const row of rows) {
-      for (const day of days) {
+      for (const [index, day] of days.entries()) {
+        await userEvent.click(screen.getByTestId(`tsgrid-day-${index}`));
         const input = screen.getByLabelText(`${row.project}, ${day.label} hours`);
         expect(input.tagName).toBe('INPUT');
       }
@@ -116,6 +117,7 @@ describe('TimesheetGrid mobile: all 7 days editable (A-C-3)', () => {
         onCellChange={onCellChange}
       />,
     );
+    await userEvent.click(screen.getByTestId('tsgrid-day-2'));
     const wedInput = screen.getByLabelText('Alpha Project, Wed hours');
     await userEvent.type(wedInput, '5');
     expect(onCellChange).toHaveBeenLastCalledWith('r1', 2, '5');
@@ -257,7 +259,7 @@ describe('#design-1115 one weekly total on the phone', () => {
     expect(screen.getByTestId('tsgrid-grand-total')).toHaveTextContent('21');
     rerender(<TimesheetGrid days={days} rows={rows} editable hideMobileWeekTotal />);
     expect(screen.queryByTestId('tsgrid-grand-total')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Row total')).toHaveLength(2);
+    expect(screen.getAllByText(/^This week .* hours$/)).toHaveLength(2);
   });
 
   it('AC-TRW-002 read-only mobile stack renders workOrderLabel when present', () => {

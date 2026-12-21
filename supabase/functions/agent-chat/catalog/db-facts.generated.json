@@ -42162,6 +42162,16 @@
     },
     {
       "schema": "public",
+      "name": "archive_labour_assignment_if_current",
+      "arguments": "p_expected jsonb, p_expected_intervals jsonb",
+      "argumentNames": [
+        "p_expected",
+        "p_expected_intervals"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "archive_labour_class_assignment",
       "arguments": "p_id uuid",
       "argumentNames": [
@@ -42175,6 +42185,16 @@
       "arguments": "p_id uuid",
       "argumentNames": [
         "p_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "archive_labour_rate_if_current",
+      "arguments": "p_expected jsonb, p_expected_intervals jsonb",
+      "argumentNames": [
+        "p_expected",
+        "p_expected_intervals"
       ],
       "execute": true
     },
@@ -42240,6 +42260,15 @@
       "arguments": "p_id uuid",
       "argumentNames": [
         "p_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "archive_task_template_if_unchanged",
+      "arguments": "p_before jsonb",
+      "argumentNames": [
+        "p_before"
       ],
       "execute": true
     },
@@ -42510,6 +42539,13 @@
     {
       "schema": "public",
       "name": "assert_purchase_history_rollback_safe",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "assert_purchase_list_page_3023",
       "arguments": "",
       "argumentNames": null,
       "execute": false
@@ -45305,6 +45341,16 @@
     },
     {
       "schema": "public",
+      "name": "create_labour_class_if_absent",
+      "arguments": "p_code text, p_name text",
+      "argumentNames": [
+        "p_code",
+        "p_name"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "create_native_progress_claim_invoice",
       "arguments": "p_claim uuid",
       "argumentNames": [
@@ -46571,6 +46617,17 @@
     },
     {
       "schema": "public",
+      "name": "end_labour_assignment_if_current",
+      "arguments": "p_expected jsonb, p_end date, p_expected_intervals jsonb",
+      "argumentNames": [
+        "p_expected",
+        "p_end",
+        "p_expected_intervals"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "end_labour_class_assignment",
       "arguments": "p_id uuid, p_end date",
       "argumentNames": [
@@ -46586,6 +46643,17 @@
       "argumentNames": [
         "p_id",
         "p_end"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "end_labour_rate_if_current",
+      "arguments": "p_expected jsonb, p_end date, p_expected_intervals jsonb",
+      "argumentNames": [
+        "p_expected",
+        "p_end",
+        "p_expected_intervals"
       ],
       "execute": true
     },
@@ -48263,7 +48331,9 @@
         "milestones",
         "comment_count",
         "org_default_currency",
-        "org_default_timezone"
+        "org_default_timezone",
+        "survey_figures",
+        "budget_positions"
       ],
       "execute": true
     },
@@ -49680,6 +49750,13 @@
     },
     {
       "schema": "public",
+      "name": "guard_timesheet_direct_mutation",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "guard_tpi_file",
       "arguments": "",
       "argumentNames": null,
@@ -50351,6 +50428,13 @@
     },
     {
       "schema": "public",
+      "name": "labour_class_conditional_gate",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "labour_class_for",
       "arguments": "p_org uuid, p_worker uuid, p_date date",
       "argumentNames": [
@@ -50381,6 +50465,13 @@
         "p_class",
         "p_date"
       ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_conditional_interval_gate",
+      "arguments": "",
+      "argumentNames": null,
       "execute": false
     },
     {
@@ -55819,6 +55910,17 @@
     },
     {
       "schema": "public",
+      "name": "purchase_list_page",
+      "arguments": "p_after_created_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_after_id uuid DEFAULT NULL::uuid, p_filters jsonb DEFAULT '{}'::jsonb",
+      "argumentNames": [
+        "p_after_created_at",
+        "p_after_id",
+        "p_filters"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "purchase_match_on",
       "arguments": "p_procurement_id uuid",
       "argumentNames": [
@@ -57195,6 +57297,18 @@
     },
     {
       "schema": "public",
+      "name": "rename_labour_class_if_current",
+      "arguments": "p_id uuid, p_expected_name text, p_expected_archived_at timestamp with time zone, p_name text",
+      "argumentNames": [
+        "p_id",
+        "p_expected_name",
+        "p_expected_archived_at",
+        "p_name"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "renumber_claim_steps",
       "arguments": "p_claim uuid, p_open_ids uuid[], p_start date",
       "argumentNames": [
@@ -57476,6 +57590,20 @@
     },
     {
       "schema": "public",
+      "name": "require_timesheet_work_order",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "require_timesheet_work_orders_to_submit",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "reserve_credits",
       "arguments": "p_org_id uuid, p_amount numeric, p_run_id uuid",
       "argumentNames": [
@@ -57508,6 +57636,20 @@
         "p_org_id",
         "p_kind",
         "p_actor_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "resolve_expense_account_map_operation",
+      "arguments": "p_org_id uuid, p_actor_id uuid, p_operation_id uuid, p_account_key text, p_expected_account text, p_new_account text",
+      "argumentNames": [
+        "p_org_id",
+        "p_actor_id",
+        "p_operation_id",
+        "p_account_key",
+        "p_expected_account",
+        "p_new_account"
       ],
       "execute": false
     },
@@ -58146,6 +58288,16 @@
     },
     {
       "schema": "public",
+      "name": "save_labour_assignment_if_current",
+      "arguments": "p jsonb, p_expected jsonb",
+      "argumentNames": [
+        "p",
+        "p_expected"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "save_labour_class_assignment",
       "arguments": "p jsonb",
       "argumentNames": [
@@ -58168,6 +58320,16 @@
       "arguments": "p_enabled boolean",
       "argumentNames": [
         "p_enabled"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "save_labour_rate_if_current",
+      "arguments": "p jsonb, p_expected jsonb",
+      "argumentNames": [
+        "p",
+        "p_expected"
       ],
       "execute": true
     },
@@ -58223,6 +58385,15 @@
         "p_document_id",
         "p_header",
         "p_lines"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "save_timesheet_entries_batch",
+      "arguments": "p_groups jsonb",
+      "argumentNames": [
+        "p_groups"
       ],
       "execute": true
     },
@@ -58881,6 +59052,28 @@
     },
     {
       "schema": "public",
+      "name": "set_labour_class_archived_if_current",
+      "arguments": "p_id uuid, p_expected_name text, p_expected_archived_at timestamp with time zone, p_archived boolean",
+      "argumentNames": [
+        "p_id",
+        "p_expected_name",
+        "p_expected_archived_at",
+        "p_archived"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "set_labour_cost_enabled_if_current",
+      "arguments": "p_expected boolean, p_enabled boolean",
+      "argumentNames": [
+        "p_expected",
+        "p_enabled"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "set_leave_settings",
       "arguments": "p_enabled boolean, p_approver_role text",
       "argumentNames": [
@@ -59427,12 +59620,45 @@
     },
     {
       "schema": "public",
+      "name": "set_task_template_if_unchanged",
+      "arguments": "p_before jsonb, p_payload jsonb",
+      "argumentNames": [
+        "p_before",
+        "p_payload"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "set_three_way_match_settings",
       "arguments": "p_enabled boolean, p_quantity_tolerance_pct numeric, p_amount_tolerance_pct numeric",
       "argumentNames": [
         "p_enabled",
         "p_quantity_tolerance_pct",
         "p_amount_tolerance_pct"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "set_three_way_match_settings_guarded",
+      "arguments": "p_enabled boolean, p_quantity_tolerance_pct numeric, p_amount_tolerance_pct numeric, p_expected jsonb",
+      "argumentNames": [
+        "p_enabled",
+        "p_quantity_tolerance_pct",
+        "p_amount_tolerance_pct",
+        "p_expected"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "set_timesheet_attribution_guarded",
+      "arguments": "p_entries jsonb, p_work_order_id uuid, p_discipline_id uuid",
+      "argumentNames": [
+        "p_entries",
+        "p_work_order_id",
+        "p_discipline_id"
       ],
       "execute": true
     },
@@ -61308,6 +61534,15 @@
     },
     {
       "schema": "public",
+      "name": "task_template_assert_unchanged",
+      "arguments": "p_before jsonb",
+      "argumentNames": [
+        "p_before"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "task_template_migrate_checks",
       "arguments": "",
       "argumentNames": null,
@@ -62814,12 +63049,40 @@
     },
     {
       "schema": "public",
+      "name": "write_budget_account_map_if_unchanged",
+      "arguments": "p_category budget_category, p_expected jsonb, p_action text, p_id uuid, p_account text, p_push boolean",
+      "argumentNames": [
+        "p_category",
+        "p_expected",
+        "p_action",
+        "p_id",
+        "p_account",
+        "p_push"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "write_connect_census",
       "arguments": "p_org_id uuid, p_tier text, p_rows jsonb",
       "argumentNames": [
         "p_org_id",
         "p_tier",
         "p_rows"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "write_expense_account_map",
+      "arguments": "p_org_id uuid, p_actor_id uuid, p_operation_id uuid, p_account_key text, p_expected_account text, p_new_account text",
+      "argumentNames": [
+        "p_org_id",
+        "p_actor_id",
+        "p_operation_id",
+        "p_account_key",
+        "p_expected_account",
+        "p_new_account"
       ],
       "execute": false
     },

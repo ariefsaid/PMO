@@ -35,6 +35,7 @@ const PROJECT_NAME = 'Acme Internal Platform';
  *  journey's English assertions describe the en surface; id parity is covered at the component layer. */
 /** The "Add a project" picker is a searchable combobox that keeps showing its prompt, so choose the row and see the list close. */
 async function addProjectFromPicker(page: Page, name: string): Promise<void> {
+  await page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' }).click();
   await page.getByRole('combobox', { name: 'Add a project' }).click();
   await expect(page.getByTestId('combo-loading')).toHaveCount(0, { timeout: 30_000 });
   const listbox = page.getByRole('listbox');
@@ -42,6 +43,7 @@ async function addProjectFromPicker(page: Page, name: string): Promise<void> {
   await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(name);
   await listbox.getByRole('option', { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click();
   await expect(listbox).toBeHidden({ timeout: 10_000 });
+  await page.getByRole('group', { name: 'Add row' }).getByRole('button', { name: 'Add row' }).click();
 }
 
 async function pinEnglishLocale(page: Page) {
@@ -54,7 +56,7 @@ async function stepToEmptyWeek(page: Page, maxWeeks = 26): Promise<void> {
     // Wait for loading to finish.
     await expect(page.getByTestId('timesheets-loading')).not.toBeVisible({ timeout: 15_000 });
 
-    const addProject = page.getByLabel('Add a project');
+    const addProject = page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' });
     const gridRow = page.locator('[data-testid^="tsgrid-row-total-"]').first();
 
     const addVisible = await addProject.isVisible().catch(() => false);
@@ -82,7 +84,9 @@ async function expectSaveToast(page: Page): Promise<void> {
  * avoid stale-reference issues across React re-renders triggered by query refetches.
  */
 async function fillHourCell(page: Page, projectName: string, dayLabel: string, value: string): Promise<void> {
-  const input = page.getByRole('textbox', { name: new RegExp(`${projectName}, ${dayLabel} hours`, 'i') });
+  const dayIndex = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(dayLabel);
+  await page.getByTestId(`tsgrid-day-${dayIndex}`).click();
+  const input = page.getByRole('textbox', { name: new RegExp(`${projectName}.*Project level.*No discipline.*${dayLabel} hours`, 'i') });
   await expect(input).toBeVisible({ timeout: 10_000 });
   await expect(input).toBeEnabled();
   await input.fill(value);
@@ -109,7 +113,7 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   await stepToEmptyWeek(page);
 
   // Verify the "Add a project" picker is present (editable empty state).
-  await expect(page.getByLabel('Add a project')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' })).toBeVisible({ timeout: 10_000 });
 
   // ── Step 3: Add project "Acme Internal Platform" ────────────────────────────
   await addProjectFromPicker(page, 'Acme Internal Platform');
@@ -120,6 +124,16 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   // ── Step 4: Enter hours across two projects ──────────────────────────────────
   await fillHourCell(page, PROJECT_NAME, 'Mon', '8');
   await fillHourCell(page, PROJECT_NAME, 'Tue', '6');
+  await expect(page.getByTestId('tsgrid-daily-total-0')).toHaveText('8');
+  await expect(page.getByTestId('tsgrid-daily-total-1')).toHaveText('6');
+  await page.getByTestId('tsgrid-day-0').click();
+  await expect(page.getByRole('textbox', { name: /Acme Internal Platform.*Project level.*No discipline.*Mon hours/i })).toHaveValue('8');
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const input = page.getByRole('textbox', { name: /Acme Internal Platform.*Project level.*No discipline.*Mon hours/i });
+    expect((await input.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
   await addProjectFromPicker(page, 'Innovate Corp HQ Fit-Out');
   await expect(page.getByTestId('tsgrid-mobile').getByText('Innovate Corp HQ Fit-Out', { exact: true })).toBeVisible({ timeout: 5_000 });
   await fillHourCell(page, 'Innovate Corp HQ Fit-Out', 'Wed', '4');
@@ -180,7 +194,7 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   // ── Step 8: Re-add, complete a two-project week, then Submit ────────────────
   // Wait for the query invalidation + refetch to settle before re-adding.
   // The picker becomes available again once editRows reflects the empty server state.
-  await expect(page.getByLabel('Add a project')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' })).toBeVisible({ timeout: 15_000 });
 
   // Re-add the project.
   await addProjectFromPicker(page, 'Acme Internal Platform');
@@ -193,12 +207,13 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   await expect(liveWeekTotal).toContainText('12 hours this week');
 
   // An invalid draft carries its field error and stays gated from submission.
-  const lastInput = page.getByRole('textbox', { name: /Innovate Corp HQ Fit-Out, Sun hours/i });
+  await page.getByTestId('tsgrid-day-6').click();
+  const lastInput = page.getByRole('textbox', { name: /Innovate Corp HQ Fit-Out.*Project level.*No discipline.*Sun hours/i });
   await lastInput.fill('25');
   await expect(lastInput).toHaveAttribute('aria-invalid', 'true');
   const lastError = page.locator('[role="alert"]').filter({ hasText: '0–24 only' });
   await expect(lastError).toBeVisible();
-  const submitBtn = page.getByRole('button', { name: 'Submit week' });
+  const submitBtn = page.getByTestId('timesheets-mobile-action-strip').getByRole('button', { name: /submit .* hours for week/i });
   await expect(submitBtn).toBeVisible();
   await expect(submitBtn).toBeDisabled(); // Invalid hours remain gated; the error is still visible.
 
@@ -229,13 +244,15 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   await expect(page.getByRole('textbox')).toHaveCount(0, { timeout: 10_000 });
 
   // No "Add project" picker (read-only = no write affordances).
-  await expect(page.getByLabel('Add a project')).not.toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId('timesheets-add-project-control')).toHaveCount(0);
 
   // Completion controls are removed after submission; the saved week remains visible.
   await expect(page.getByRole('button', { name: 'Save draft' })).not.toBeVisible({ timeout: 5_000 });
-  await expect(page.getByRole('button', { name: 'Submit week' })).not.toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId('timesheets-mobile-action-strip')).toHaveCount(0);
   await expect(page.getByTestId('tsgrid-grand-total')).toContainText('12');
   const mobileGrid = page.getByTestId('tsgrid-mobile');
-  await expect(mobileGrid.locator('[aria-label="Acme Internal Platform, Mon hours"]')).toHaveText('8');
-  await expect(mobileGrid.locator('[aria-label="Innovate Corp HQ Fit-Out, Wed hours"]')).toHaveText('4');
+  await page.getByTestId('tsgrid-day-0').click();
+  await expect(mobileGrid.locator('[aria-label^="Acme Internal Platform,"][aria-label$="Mon hours"]')).toHaveText('8');
+  await page.getByTestId('tsgrid-day-2').click();
+  await expect(mobileGrid.locator('[aria-label^="Innovate Corp HQ Fit-Out,"][aria-label$="Wed hours"]')).toHaveText('4');
 });

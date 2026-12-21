@@ -36,6 +36,7 @@ const { retryBudgetPushMock } = vi.hoisted(() => ({ retryBudgetPushMock: vi.fn()
 vi.mock('@/src/lib/db/budgets', () => ({ retryBudgetPush: retryBudgetPushMock }));
 
 import {
+  writeBudgetAccountMapIfUnchanged,
   fetchBudgetComparison,
   fetchBudgetProjection,
   fetchBudgetPushStatus,
@@ -1088,5 +1089,29 @@ describe('#541 budgetProjection writes reject a using-denied 0-row no-op', () =>
     expect(err).toBeInstanceOf(AppError);
     expect((err as AppError).code).toBe('42501');
     expect(mockUpsert).toHaveBeenCalled();
+  });
+});
+
+
+describe('conditional budget map write', () => {
+  it.each([
+    ['create', null, '5200', true],
+    ['rename', 'm1', '5200', null],
+    ['remove', 'm1', null, null],
+    ['push', 'm1', null, null],
+  ] as const)('sends the %s operation and observed empty category', async (action, id, account, push) => {
+    mockRpc.mockResolvedValueOnce({ data: null, error: null });
+    await writeBudgetAccountMapIfUnchanged('Labor', '[]', action, id, account, push);
+    expect(mockRpc).toHaveBeenLastCalledWith('write_budget_account_map_if_unchanged', {
+      p_category: 'Labor', p_expected: [], p_action: action, p_id: id, p_account: account, p_push: push,
+    });
+  });
+
+  it('sends the observed category as json and preserves conflict codes', async () => {
+    mockRpc.mockResolvedValueOnce({ data: null, error: { code: '40001', message: 'changed' } });
+    await expect(writeBudgetAccountMapIfUnchanged('Labor', '[["m1","5100",true]]', 'rename', 'm1', '5200', null)).rejects.toMatchObject({ code: '40001' });
+    expect(mockRpc).toHaveBeenCalledWith('write_budget_account_map_if_unchanged', {
+      p_category: 'Labor', p_expected: [['m1', '5100', true]], p_action: 'rename', p_id: 'm1', p_account: '5200', p_push: null,
+    });
   });
 });

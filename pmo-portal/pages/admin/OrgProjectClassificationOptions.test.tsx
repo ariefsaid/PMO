@@ -34,9 +34,11 @@ it('registers classification drafts with the Administration save bar and resets 
   const { MemoryRouter } = await import('react-router');
   render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider><SettingsSaveProvider administration><OrgProjectClassificationOptions /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
   await userEvent.type(screen.getByLabelText('Service lines'), 'X');
+  expect(screen.getByText('Changed')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
   expect(h.save).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Changed')).not.toBeInTheDocument();
   expect(screen.getByLabelText('Service lines')).toHaveValue('Engineering');
 });
 

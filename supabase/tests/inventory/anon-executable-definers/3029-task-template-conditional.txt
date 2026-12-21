@@ -1,0 +1,5 @@
+# Administration saves an existing template only if the original still matches.
+# Both functions require an active Admin in the template's organisation.
+# The comparison helper is private. The 3029 pgTAP suite covers both entry points.
+set_task_template_if_unchanged
+archive_task_template_if_unchanged

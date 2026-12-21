@@ -187,4 +187,18 @@ describe('shared attendance target drafts', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(h.mutateAsync).toHaveBeenCalledWith(92.25);
   });
+
+  it('marks a staged attendance target and clears the mark on Reset without writing', async () => {
+    h.canManage = true; h.target = 75; h.mutateAsync.mockReset();
+    render(<ToastProvider><SettingsSaveProvider><OrgAttendanceTarget /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>);
+    const field = screen.getByLabelText('Target rate (%)');
+    await userEvent.clear(field);
+    await userEvent.type(field, '90');
+    expect(screen.getByText('Changed')).toBeVisible();
+    expect(h.mutateAsync).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+    expect(field).toHaveValue('75');
+    expect(h.mutateAsync).not.toHaveBeenCalled();
+  });
 });

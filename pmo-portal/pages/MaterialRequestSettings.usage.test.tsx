@@ -36,6 +36,7 @@ describe('AC-MUT-010 usage warning settings are Admin-only', () => {
     h.role = 'Admin';
     const { rerender } = render(<MemoryRouter initialEntries={['/?section=usage-warnings']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
     await userEvent.type(screen.getByLabelText('First warning (% of plan)'), '80');
+    expect(screen.getByText('Changed')).toBeVisible();
     rerender(<MemoryRouter initialEntries={['/?section=usage-warnings']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
     expect(screen.getByLabelText('First warning (% of plan)')).toHaveValue('80');
   });
@@ -47,5 +48,17 @@ describe('AC-MUT-010 usage warning settings are Admin-only', () => {
     expect(screen.getByLabelText('Second warning (% of plan)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
     expect(screen.getByLabelText('Installed material comes from')).toBeInTheDocument();
+  });
+
+  it('marks staged usage warning and installed source choices until Reset', async () => {
+    h.role = 'Admin';
+    render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+    await userEvent.type(screen.getByLabelText('First warning (% of plan)'), '80');
+    await userEvent.selectOptions(screen.getByLabelText('Installed material comes from'), 'stock_issues');
+    expect(screen.getAllByText('Changed')).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('First warning (% of plan)')).toHaveValue('');
+    expect(screen.getByLabelText('Installed material comes from')).toHaveValue('site_reports');
   });
 });

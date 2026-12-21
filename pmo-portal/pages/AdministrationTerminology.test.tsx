@@ -182,3 +182,21 @@ it('clears a saved single-form term after the server fills its plural', async ()
   await waitFor(() => expect(screen.queryByTestId('form-footer')).not.toBeInTheDocument());
   await waitFor(() => expect(within(screen.getByTestId('term-row-workOrder-en')).getByRole('textbox', { name: 'Plural' })).toHaveValue('Ticket'));
 });
+
+it('marks a staged term field and clears the mark on the section Reset without writing', async () => {
+  const { MemoryRouter } = await import('react-router');
+  permissions.write = true;
+  save.mockReset().mockResolvedValue(undefined);
+  vi.mocked(listOrgTerminology).mockReset().mockResolvedValue({ en: { workOrder: { singular: 'Job card', plural: 'Job cards' } } });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><ToastProvider><SettingsSaveProvider administration><SettingsSaveAction /><AdministrationTerminology /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  const row = await screen.findByTestId('term-row-workOrder-en');
+  const singular = within(row).getByRole('textbox', { name: 'Singular' });
+  await waitFor(() => expect(singular).toHaveValue('Job card'));
+  fireEvent.change(singular, { target: { value: 'Job sheet' } });
+  expect(within(row).getByText('Changed')).toBeVisible();
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByTestId('form-footer')).getByRole('button', { name: 'Reset' }));
+  expect(within(row).queryByText('Changed')).not.toBeInTheDocument();
+  expect(singular).toHaveValue('Job card');
+  expect(save).not.toHaveBeenCalled();
+});

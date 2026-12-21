@@ -1,4 +1,5 @@
 import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useState, useEffect } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
@@ -37,6 +38,8 @@ export default function PurchaseOrderSettingsSection() {
   const savedLists = JSON.stringify([query.data?.signatureBlocks, query.data?.authorisedCollectors]);
   const isDirty = baseline !== undefined;
   const changed = isDirty && baseline !== savedLists;
+  const listsChanged = isDirty && (JSON.stringify(signatureBlocks) !== JSON.stringify(query.data?.signatureBlocks ?? [])
+    || JSON.stringify(authorisedCollectors) !== JSON.stringify(query.data?.authorisedCollectors ?? []));
   const busy = useSettingsSaveBusy() || mutations.setSettings.isPending;
   const [error, setError] = useState<string | null>(null);
 
@@ -127,6 +130,7 @@ export default function PurchaseOrderSettingsSection() {
       </p>
 
       <div className="mt-4 max-w-xl space-y-6">
+        <SettingsChangedMark changed={shared && listsChanged} />
         {shared && (isDirty || editing) && (!canManage || query.isError || query.isPending) && <p role="status">{t('administration:purchaseDraftHeld', 'Unsaved changes are held until this setting is available again, or you reset them.')}</p>}
         {query.isError ? (
           <ListState
@@ -189,14 +193,17 @@ export default function PurchaseOrderSettingsSection() {
 
               {canManage && authorisedCollectors.length < MAX_COLLECTORS && (
                 <form onSubmit={handleAddCollector} className="flex items-end gap-2 pt-2">
-                  <TextField
-                    label={t('procurement:poSettings.newCollectorLabel', 'New authorised collector')}
-                    value={newCollector}
-                    onChange={setNewCollector}
-                    maxLength={100}
-                    disabled={busy}
-                    className="flex-1"
-                  />
+                  <div className="min-w-0 flex-1">
+                    <TextField
+                      label={t('procurement:poSettings.newCollectorLabel', 'New authorised collector')}
+                      value={newCollector}
+                      onChange={setNewCollector}
+                      maxLength={100}
+                      disabled={busy}
+                      className="flex-1"
+                    />
+                    <SettingsChangedMark changed={shared && newCollector.trim() !== ''} />
+                  </div>
                   <Button
                     type="submit"
                     variant="outline"
@@ -259,14 +266,17 @@ export default function PurchaseOrderSettingsSection() {
 
               {canManage && signatureBlocks.length < MAX_SIGNATURE_BLOCKS && (
                 <form onSubmit={handleAddBlock} className="flex items-end gap-2 pt-2">
-                  <TextField
-                    label={t('procurement:poSettings.newSignatureBlockLabel', 'New signature block')}
-                    value={newBlock}
-                    onChange={setNewBlock}
-                    maxLength={80}
-                    disabled={busy}
-                    className="flex-1"
-                  />
+                  <div className="min-w-0 flex-1">
+                    <TextField
+                      label={t('procurement:poSettings.newSignatureBlockLabel', 'New signature block')}
+                      value={newBlock}
+                      onChange={setNewBlock}
+                      maxLength={80}
+                      disabled={busy}
+                      className="flex-1"
+                    />
+                    <SettingsChangedMark changed={shared && newBlock.trim() !== ''} />
+                  </div>
                   <Button
                     type="submit"
                     variant="outline"

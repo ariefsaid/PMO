@@ -12,6 +12,7 @@
     "title": "Akhiri {{name}}?"
   },
   "error": {
+    "held": "Perubahan ini belum dikirim. Periksa pengaturan terbaru sebelum mencoba lagi.",
     "invalid": "Aturan ini tidak dapat disimpan",
     "load": "Tidak dapat memuat aturan alokasi biaya",
     "notFound": "Ada yang dirujuk aturan ini tidak ditemukan",

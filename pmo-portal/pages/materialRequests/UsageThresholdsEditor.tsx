@@ -1,4 +1,5 @@
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TextField } from '@/src/components/blocks/fields';
@@ -25,10 +26,12 @@ export const UsageThresholdsEditor: React.FC = () => {
   const [second, setSecond] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const a = first ?? text(thresholds?.pct1);
-  const b = second ?? text(thresholds?.pct2);
+  const savedFirst = text(thresholds?.pct1);
+  const savedSecond = text(thresholds?.pct2);
+  const a = first ?? savedFirst;
+  const b = second ?? savedSecond;
   const parsed = parseUsageThresholds(a, b);
-  const dirty = first !== null || second !== null;
+  const dirty = (first !== null && a !== savedFirst) || (second !== null && b !== savedSecond);
   const save = async () => {
     if (!parsed.ok || unavailable) return;
     setError(null); setSaving(true);
@@ -48,9 +51,11 @@ export const UsageThresholdsEditor: React.FC = () => {
       </>}>
       <SettingRow label={t('usage.first', 'First warning (% of plan)')}>
         <TextField disabled={unavailable || saving} label={t('usage.first', 'First warning (% of plan)')} hideLabel inputMode="decimal" value={a} onChange={setFirst} error={rangeError} />
+        <SettingsChangedMark changed={pageSave && first !== null && a !== savedFirst} />
       </SettingRow>
       <SettingRow label={t('usage.second', 'Second warning (% of plan)')}>
         <TextField disabled={unavailable || saving} label={t('usage.second', 'Second warning (% of plan)')} hideLabel inputMode="decimal" value={b} onChange={setSecond} error={rangeError ?? orderError} />
+        <SettingsChangedMark changed={pageSave && second !== null && b !== savedSecond} />
         {!pageSave && <Button variant="primary" disabled={unavailable || !dirty || !parsed.ok} loading={saving} onClick={() => { void save().catch(() => undefined); }}>{t('usage.save', 'Save warnings')}</Button>}
       </SettingRow>
     </SettingsSection>

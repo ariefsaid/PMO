@@ -1,6 +1,7 @@
 import { toAppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
 import { throwIfAborted } from '@/src/lib/supabase/abortedFetch';
+import type { Database } from '@/src/lib/supabase/database.types';
 import type { ExactMoney } from '@/src/lib/projectFinances';
 
 export interface ProjectListHealth { currency: string | null; budgetCurrency: string | null; atRisk: boolean; overBudget: boolean; hasBudget: boolean; hasBudgetUsed: boolean; hasActual: boolean; hasDelivery: boolean; restricted: boolean }
@@ -121,8 +122,12 @@ export async function getProjectBudgetPositions(ids: string[], signal?: AbortSig
   const { data, error } = await (signal ? call.abortSignal(signal) : call);
   if (error) throw toAppError(error);
 
+  return parseBudgetPositions(data ?? []);
+}
+
+export function parseBudgetPositions(rows: Database['public']['Functions']['project_budget_positions']['Returns']): Record<string, CanonicalBudgetReading> {
   const result: Record<string, CanonicalBudgetReading> = {};
-  for (const row of data ?? []) {
+  for (const row of rows) {
     if (!row.project_id || (row.ledger_basis !== 'erp' && row.ledger_basis !== 'pmo')) continue;
     result[row.project_id] = {
       projectId: row.project_id,

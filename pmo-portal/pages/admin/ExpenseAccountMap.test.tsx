@@ -1,6 +1,7 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -19,6 +20,8 @@ const h = vi.hoisted(() => ({
   ownershipError: false,
   ownershipRefetch: vi.fn(async () => undefined),
   list: vi.fn(async (): Promise<Array<{ accountKey: string; erpAccount: string }>> => []),
+  resolve: vi.fn(),
+  clear: vi.fn(async () => undefined),
   save: vi.fn(async () => undefined),
   toast: vi.fn(),
 }));
@@ -31,7 +34,7 @@ vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwne
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canManage }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: {
   expensePostings: { listAccountMap: h.list },
-  integrations: { saveExpenseAccount: h.save, clearExpenseAccount: vi.fn() },
+  integrations: { saveExpenseAccount: h.save, clearExpenseAccount: h.clear, resolveExpenseAccount: h.resolve },
 } }));
 vi.mock('@/src/components/blocks/Toast', async (original) => {
   const actual = await original<typeof import('@/src/components/blocks/Toast')>();
@@ -60,7 +63,9 @@ beforeEach(async () => {
   h.ownershipPending = false;
   h.ownershipError = false;
   h.list.mockResolvedValue([]);
-  h.save.mockResolvedValue(undefined);
+  h.resolve.mockReset().mockResolvedValue({ status: 'unknown' });
+  h.save.mockClear().mockResolvedValue(undefined);
+  h.clear.mockClear().mockResolvedValue(undefined);
   h.toast.mockClear();
   h.canManage = true;
 });
@@ -218,7 +223,229 @@ describe('expense account readiness (AD-2, S-12)', () => {
     await user.click(await screen.findByRole('button', { name: 'Map Project direct cost' }));
     await user.type(await screen.findByRole('textbox'), '  Project Direct Cost - ABC ');
     await user.click(screen.getByRole('button', { name: /Save account|Simpan akun/ }));
-    await vi.waitFor(() => expect(h.save).toHaveBeenCalledWith({ accountKey: 'project_direct_cost', erpAccount: 'Project Direct Cost - ABC' }));
+    await vi.waitFor(() => expect(h.save).toHaveBeenCalledWith({ operationId: expect.any(String), accountKey: 'project_direct_cost', erpAccount: 'Project Direct Cost - ABC', expectedAccount: null }));
     expect(screen.getAllByTestId('expense-account-row')).toHaveLength(8);
   });
+});
+
+function renderSection() {
+  h.binding = { status: 'active' };
+  h.ownership = [{ externalTier: 'erpnext', domain: 'expenses' }];
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<FinanceI18nTestProvider><MemoryRouter><QueryClientProvider client={client}><ToastProvider>
+    <SettingsSaveProvider administration><ExpenseAccountMap /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter></FinanceI18nTestProvider>);
+  return client;
+}
+
+it('stages mapping and removal and retries only the refused account', async () => {
+  h.list.mockResolvedValue([{ accountKey: 'Meals', erpAccount: 'MEAL' }]);
+  h.clear.mockRejectedValueOnce(new Error('refused'));
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Map Travel' }));
+  await user.type(await screen.findByRole('textbox'), 'TRV');
+  await user.click(screen.getByRole('button', { name: 'Apply account' }));
+  await user.click(screen.getByRole('button', { name: 'Clear Meals' }));
+  await user.click(screen.getByRole('button', { name: 'Clear' }));
+  expect(h.save).not.toHaveBeenCalled();
+  expect(h.clear).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.clear).toHaveBeenCalledWith('Meals', 'MEAL', expect.any(String)));
+  expect(h.save).toHaveBeenCalledWith({ operationId: expect.any(String), accountKey: 'Travel', erpAccount: 'TRV', expectedAccount: null });
+  await user.click(await screen.findByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.clear).toHaveBeenCalledTimes(2));
+  expect(h.save).toHaveBeenCalledTimes(1);
+});
+
+it('blocks a staged clear after the account changes and allows reset', async () => {
+  h.list.mockResolvedValue([{ accountKey: 'Meals', erpAccount: 'MEAL' }]);
+  const client = renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Clear Meals' }));
+  await user.click(screen.getByRole('button', { name: 'Clear' }));
+  expect(h.clear).not.toHaveBeenCalled();
+  client.setQueryData(['expense-account-map'], [{ accountKey: 'Meals', erpAccount: 'NEW' }]);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.getByText('NEW')).toBeVisible();
+  expect(h.clear).not.toHaveBeenCalled();
+});
+
+it.each(['Change', 'Clear'])('protects the mapping seen when the %s dialog opened', async (action) => {
+  h.list.mockResolvedValue([{ accountKey: 'Meals', erpAccount: 'OLD' }]);
+  const client = renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: action + ' Meals' }));
+  if (action === 'Change') await user.type(await screen.findByRole('textbox'), '-edit');
+  client.setQueryData(['expense-account-map'], [{ accountKey: 'Meals', erpAccount: 'NEW' }]);
+  await screen.findByText('NEW');
+  await user.click(screen.getByRole('button', { name: action === 'Change' ? 'Apply account' : 'Clear' }));
+  expect(await screen.findByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.getByText('NEW')).toBeVisible();
+  expect(h.save).not.toHaveBeenCalled();
+  expect(h.clear).not.toHaveBeenCalled();
+});
+
+it('keeps a refused edit and refreshes the account after a concurrent server change', async () => {
+  h.list.mockResolvedValue([{ accountKey: 'Meals', erpAccount: 'OLD' }]);
+  h.save.mockRejectedValueOnce({ code: 'expense-account-changed' });
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Change Meals' }));
+  await user.type(await screen.findByRole('textbox'), '-edit');
+  await user.click(screen.getByRole('button', { name: 'Apply account' }));
+  h.list.mockResolvedValue([{ accountKey: 'Meals', erpAccount: 'OTHER' }]);
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+  expect(h.save).toHaveBeenCalledWith({ operationId: expect.any(String), accountKey: 'Meals', erpAccount: 'OLD-edit', expectedAccount: 'OLD' });
+  expect(screen.getByText('OLD-edit')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.getByText('OTHER')).toBeVisible();
+});
+
+it('checks the exact receipt after a lost clear response and does not repeat a committed write', async () => {
+  h.list.mockResolvedValue([{ accountKey: 'Meals', erpAccount: 'OLD' }]);
+  h.clear.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  h.resolve.mockResolvedValueOnce({ status: 'committed' });
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Clear Meals' }));
+  await user.click(screen.getByRole('button', { name: 'Clear' }));
+  h.list.mockResolvedValue([{ accountKey: 'Meals', erpAccount: 'LATER' }]);
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.resolve).toHaveBeenCalledTimes(1));
+  const { operationId } = h.resolve.mock.calls[0][0];
+  expect(h.clear).toHaveBeenCalledWith('Meals', 'OLD', operationId);
+  expect(h.resolve).toHaveBeenCalledWith({ accountKey: 'Meals', erpAccount: null, expectedAccount: 'OLD', operationId });
+  expect(await screen.findByText('LATER')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
+  expect(h.clear).toHaveBeenCalledTimes(1);
+});
+
+it('uses the same operation when a saved account is retried after an inconclusive lookup', async () => {
+  h.save.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  h.resolve.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Map Travel' }));
+  await user.type(await screen.findByRole('textbox'), 'TRV');
+  await user.click(screen.getByRole('button', { name: 'Apply account' }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText(/Could not confirm/)).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.save).toHaveBeenCalledTimes(2));
+  expect(h.save.mock.calls[0]).toEqual(h.save.mock.calls[1]);
+  expect(h.resolve.mock.calls[0][0].operationId).toMatch(/^[a-f0-9-]{36}$/);
+});
+
+it('checks a late receipt without repeating the write when the map already changed', async () => {
+  h.save.mockRejectedValueOnce({ code: 'INTERNAL_ERROR' });
+  h.resolve.mockResolvedValueOnce({ status: 'unknown' }).mockResolvedValueOnce({ status: 'committed' });
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Map Travel' }));
+  await user.type(await screen.findByRole('textbox'), 'TRV');
+  await user.click(screen.getByRole('button', { name: 'Apply account' }));
+  h.list.mockResolvedValue([{ accountKey: 'Travel', erpAccount: 'TRV' }]);
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText(/The saved account has changed/)).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull());
+  expect(h.save).toHaveBeenCalledTimes(1);
+  expect(h.resolve.mock.calls[1]).toEqual(h.resolve.mock.calls[0]);
+});
+
+it('preserves a version refusal without retrying an older unguarded action', async () => {
+  h.save.mockRejectedValueOnce({ code: 'BAD_REQUEST' });
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Map Travel' }));
+  await user.type(await screen.findByRole('textbox'), 'TRV');
+  await user.click(screen.getByRole('button', { name: 'Apply account' }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText(/Refresh the page/)).toBeVisible();
+  expect(h.resolve).not.toHaveBeenCalled();
+  expect(h.save).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['FORBIDDEN', 'Your access to change expense accounts was refused.'],
+  ['42501', 'Your access to change expense accounts was refused.'],
+  ['feature_off', 'Expense posting is off.'],
+])('reports a direct %s refusal without implying that a save is unconfirmed', async (code, message) => {
+  h.save.mockRejectedValueOnce({ code });
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Map Travel' }));
+  await user.type(await screen.findByRole('textbox'), 'TRV');
+  await user.click(screen.getByRole('button', { name: 'Apply account' }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  const refusal = await screen.findByText((text, element) => element?.getAttribute('role') === 'alert' && text.includes(message));
+  expect(refusal).not.toHaveTextContent(/original request|confirmation/i);
+  expect(screen.getByText('TRV')).toBeVisible();
+  expect(h.resolve).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['FORBIDDEN', 'Your access to change expense accounts was refused.'],
+  ['42501', 'Your access to change expense accounts was refused.'],
+  ['BAD_REQUEST', 'The request was refused'],
+  ['22023', 'The request was refused'],
+  ['feature_off', 'Expense posting is off'],
+  ['CONFIG_REJECTED', "Expense posting isn't ready"],
+])('keeps the original uncertain operation after a %s receipt refusal', async (code, message) => {
+  h.save.mockRejectedValueOnce(new TypeError('offline'));
+  h.resolve.mockRejectedValueOnce({ code });
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Map Travel' }));
+  await user.type(await screen.findByRole('textbox'), 'TRV');
+  await user.click(screen.getByRole('button', { name: 'Apply account' }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText((text, element) => element?.getAttribute('role') === 'alert' && text.includes(message))).toBeVisible();
+  expect(screen.getByText('TRV')).toBeVisible();
+  h.resolve.mockResolvedValueOnce({ status: 'committed' });
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull());
+  expect(h.save).toHaveBeenCalledTimes(1);
+  expect(h.resolve.mock.calls[1]).toEqual(h.resolve.mock.calls[0]);
+});
+
+it('explains a changed mapping with an unknown receipt and only checks the original request', async () => {
+  h.save.mockRejectedValueOnce({ code: 'INTERNAL_ERROR' });
+  h.resolve.mockResolvedValue({ status: 'unknown' });
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Map Travel' }));
+  await user.type(await screen.findByRole('textbox'), 'TRV');
+  await user.click(screen.getByRole('button', { name: 'Apply account' }));
+  h.list.mockResolvedValue([{ accountKey: 'Travel', erpAccount: 'OTHER' }]);
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText(/The saved account has changed/)).toHaveAttribute('role', 'alert');
+  expect(screen.getByText(/The saved account has changed/)).toHaveTextContent('Undo');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.resolve).toHaveBeenCalledTimes(2));
+  expect(h.save).toHaveBeenCalledTimes(1);
+  expect(h.resolve.mock.calls[1]).toEqual(h.resolve.mock.calls[0]);
+  await user.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(screen.getByText('OTHER')).toBeVisible();
+});
+
+it('announces changed and unconfirmed recovery in Indonesian', async () => {
+  const { default: administration } = await import('@/public/locales/id/administration.json');
+  financeTestI18n.addResourceBundle('id', 'administration', administration, true, true);
+  await financeTestI18n.changeLanguage('id');
+  h.save.mockRejectedValueOnce(new TypeError('offline'));
+  h.resolve.mockResolvedValue({ status: 'unknown' });
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: /Travel|Perjalanan/ }));
+  await user.type(await screen.findByRole('textbox'), 'TRV');
+  await user.click(screen.getByRole('button', { name: /Terapkan akun/ }));
+  h.list.mockResolvedValue([{ accountKey: 'Travel', erpAccount: 'OTHER' }]);
+  await user.click(screen.getByRole('button', { name: /Simpan perubahan/ }));
+  expect(await screen.findByText(/Akun tersimpan telah berubah/)).toHaveAttribute('role', 'alert');
+  expect(screen.getByText(/Akun tersimpan telah berubah/)).toHaveTextContent('batalkan edit');
 });

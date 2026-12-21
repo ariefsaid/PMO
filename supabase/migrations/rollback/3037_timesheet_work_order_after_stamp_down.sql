@@ -1,0 +1,5 @@
+-- rollback/3037_timesheet_work_order_after_stamp_down.sql
+alter trigger timesheet_entries_stamp_org_id_1_work_order_required on public.timesheet_entries
+  rename to a0_timesheet_work_order_required;
+alter trigger timesheet_entries_stamp_org_id_2_direct_mutation on public.timesheet_entries
+  rename to a1_timesheet_direct_mutation;

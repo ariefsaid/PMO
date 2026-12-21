@@ -380,12 +380,14 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const atTop = overlay.dialog || overlay.drawerInset !== null;
   // Phone: toasts sit at the top under the header, full width with the page gutters, so they
-  // never cover the bottom action area, the bottom bar or the control that failed.
+  // never cover the bottom action area, the bottom bar or the control that failed. A page that
+  // pins controls under the app header (the timesheet week stepper, VD-12) publishes its own
+  // band bottom as --toast-phone-top-inset; without it the app header height is the fallback.
   const topOffset =
     overlay.drawerInset !== null
       ? `${overlay.drawerInset}px`
       : isPhone
-        ? 'calc(var(--header-h) + env(safe-area-inset-top) + 8px)'
+        ? 'calc(var(--toast-phone-top-inset, var(--header-h)) + env(safe-area-inset-top) + 8px)'
         : 'max(12px, env(safe-area-inset-top))';
   const sideOffset = isPhone ? 'var(--space-page-gutter)' : '1.25rem';
   const bottomOffset = 'calc(1.25rem + var(--mobile-action-bar-height, 0px) + var(--phone-nav-height, 0px))';

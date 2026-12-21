@@ -1,4 +1,5 @@
 import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
 import React, { useContext, useMemo, useRef, useState } from 'react';
@@ -128,6 +129,7 @@ const WarningDays: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const saved = (confirmedDays ?? q.data ?? []).join(', ');
   React.useEffect(() => { if (confirmedDays && q.data && JSON.stringify(confirmedDays) === JSON.stringify(q.data)) setConfirmedDays(null); }, [q.data, confirmedDays]);
   const value = draft ?? saved;
+  const changed = draft !== null && value !== saved;
 
   const parsed = parseWarningDays(value);
   useSettingsSaveEntry(draft !== null && value !== saved ? {
@@ -151,6 +153,7 @@ const WarningDays: React.FC<{ canManage: boolean }> = ({ canManage }) => {
       <SettingsSection title={title} notice={notice}>
         <SettingRow label={t('documentTypes.daysLabel', 'Warn this many days before expiry')}>
           <p className="text-control"><span className="font-semibold">{draft ?? saved}</span></p>
+          <SettingsChangedMark changed={section !== null && changed} />
         </SettingRow>
       </SettingsSection>
     );
@@ -171,6 +174,7 @@ const WarningDays: React.FC<{ canManage: boolean }> = ({ canManage }) => {
         }}>
           <TextField id="document-warning-days" label={t('documentTypes.daysLabel', 'Warn this many days before expiry')} hideLabel value={value}
             onChange={(next) => { setDraft(next); setError(undefined); }} disabled={save.isPending || section?.saving} />
+          <SettingsChangedMark changed={section !== null && changed} />
           {(error || (section && draft !== null && !parsed)) && <FieldError>{error || t('documentTypes.daysInvalid', 'Enter 1 to 5 whole numbers of days, from 1 to 365, separated by commas.')}</FieldError>}
           {!section && <Button type="submit" variant="primary" disabled={save.isPending || value === saved}>{t('documentTypes.daysSave', 'Save warning days')}</Button>}
         </form>

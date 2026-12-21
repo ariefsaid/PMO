@@ -1,4 +1,5 @@
 import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -148,9 +149,9 @@ const NonWorkingDatesCard: React.FC = () => {
       <h2 id="non-working-dates-heading" className="text-group font-semibold tracking-[-0.01em]">{t('nonWorking.title', 'Non-working dates')}</h2>
       <p className="mt-1 max-w-prose text-control text-muted-foreground">{t('nonWorking.helper', 'Dates your organisation does not work, on top of the working days above. A month amount is spread over the other days. Dates you add now do not change targets already entered.')}</p>
       </div><div className="min-w-0"><div className="grid max-w-xl gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
-        <DateField disabled={saving} id="nwd-date" label={t('nonWorking.date', 'Date')} value={date} onChange={setDate} fullWidth
-          error={tried && dateMissing ? t('nonWorking.dateRequired', 'Enter a date.') : undefined} />
-        <TextField disabled={saving} id="nwd-label" label={t('nonWorking.label', 'Label (optional)')} value={label} onChange={setLabel} maxLength={80} />
+        <div className="flex min-w-0 flex-col gap-1"><DateField disabled={saving} id="nwd-date" label={t('nonWorking.date', 'Date')} value={date} onChange={setDate} fullWidth
+          error={tried && dateMissing ? t('nonWorking.dateRequired', 'Enter a date.') : undefined} /><SettingsChangedMark changed={shared && date !== ''} /></div>
+        <div className="flex min-w-0 flex-col gap-1"><TextField disabled={saving} id="nwd-label" label={t('nonWorking.label', 'Label (optional)')} value={label} onChange={setLabel} maxLength={80} /><SettingsChangedMark changed={shared && label !== ''} /></div>
         <Button disabled={saving || (shared && (q.isError || q.isPending))} variant="primary" loading={m.add.isPending} onClick={() => void add()}>{t('nonWorking.add', 'Add date')}</Button>
       </div>
       {shared && editing && !error && <p className="mt-2 text-control text-muted-foreground">{t('nonWorking.stage', 'Add the date to the list or clear both fields before saving.')}</p>}

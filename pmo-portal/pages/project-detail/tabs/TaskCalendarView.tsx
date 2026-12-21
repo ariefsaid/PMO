@@ -1,20 +1,20 @@
 import React, { useCallback, useMemo } from 'react';
 import { WorkCalendar } from '@/src/components/calendar/WorkCalendar';
 import type { MilestoneDate, MilestoneWithProgress } from '@/src/lib/db/milestones';
-import type { TaskPatch, TaskWithRefs } from '@/src/lib/db/tasks';
+import type { TaskPatch, ProjectTabTask } from '@/src/lib/db/tasks';
 import type { WorkTask } from '@/src/lib/calendar/workCalendar';
 
 interface Props {
   projectId: string;
   /** Already filtered by the tab's scope/status/assignee/search controls. */
-  tasks: readonly TaskWithRefs[];
+  tasks: readonly ProjectTabTask[];
   milestones: readonly MilestoneWithProgress[];
   /** The tab's own per-row edit gate (real role + route ownership). */
-  canEditTask: (task: TaskWithRefs) => boolean;
+  canEditTask: (task: ProjectTabTask) => boolean;
   /** The tab's update mutation, so a drop saves exactly like an edit. */
   onMove: (id: string, patch: Pick<TaskPatch, 'start_date' | 'end_date'>) => Promise<unknown>;
   onMoveError: (err: unknown) => void;
-  onOpenTask: (task: TaskWithRefs) => void;
+  onOpenTask: (task: ProjectTabTask) => void;
 }
 
 /** The project tab's Calendar view: the tab's already-loaded tasks + milestones, no extra read. */

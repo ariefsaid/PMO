@@ -1,8 +1,20 @@
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [] }) }));
+// These fixtures use internal projects with no linked work orders.
+vi.mock('@/pages/timesheets/useTimesheetSpkRequirements', () => ({
+  useTimesheetSpkRequirements: (_user: unknown, rows: Array<{ projectId: string }>) => ({
+    requirements: Object.fromEntries(rows.map((row) => [row.projectId, 'optional'])), missing: [], unavailable: false,
+  }),
+}));
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
+import i18next from 'i18next';
+import { I18nextProvider } from 'react-i18next';
+import commonId from '../public/locales/id/common.json';
+import timesheetsId from '../public/locales/id/timesheets.json';
 import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -116,11 +128,11 @@ const authValue = {
   refreshCurrentUser: vi.fn(),
 } as unknown as AuthContextValue;
 
-function renderPage() {
+function renderPage(i18n?: ReturnType<typeof i18next.createInstance>) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } },
   });
-  const result = render(
+  const content = (
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={authValue}>
         <ImpersonationProvider realRole="Project Manager">
@@ -131,20 +143,23 @@ function renderPage() {
           </MemoryRouter>
         </ImpersonationProvider>
       </AuthContext.Provider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const result = render(i18n ? <I18nextProvider i18n={i18n}>{content}</I18nextProvider> : content);
   return result;
 }
 
-async function enterHours() {
+async function enterHours(labels = { addRow: 'Add row', addProject: /add a project/i, monHours: 'Acme Internal Platform, Mon hours' }) {
   const user = userEvent.setup();
-  await pickOption(await screen.findByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
-  await user.type(screen.getByLabelText('Acme Internal Platform, Mon hours'), '8');
+  await user.click(within(await screen.findByTestId('timesheets-add-project-control')).getByRole('button', { name: labels.addRow }));
+  await pickOption(await screen.findByRole('combobox', { name: labels.addProject }), /Acme Internal Platform/);
+  await user.click(within(screen.getByRole('group', { name: labels.addRow })).getByRole('button', { name: labels.addRow }));
+  await user.type(screen.getByLabelText(labels.monHours), '8');
   return user;
 }
 
 async function confirmSubmit(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: /^Submit week$/i }));
+  await user.click(screen.getByRole('button', { name: /submit .* hours for week/i }));
   const dialog = screen.getByRole('dialog');
   await user.click(within(dialog).getByRole('button', { name: /^Submit week$/i }));
 }
@@ -303,5 +318,55 @@ describe('AC-TSF-007/008: each week stands alone and invalid input is not lost s
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(hoursCell().value).toBe('85');
     expect(screen.getByRole('button', { name: /next week/i }).parentElement!.textContent).toBe(rangeBefore);
+  });
+});
+
+describe('F3: stale-week (40001) recovery message matches on page and action bar', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const stubPhoneViewport = () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+  };
+
+  it('shows the stale-week reload prompt on both page status and mobile action strip after a 40001 save refusal', async () => {
+    stubPhoneViewport();
+    emptySheetRepository();
+    repositoryMocks.saveWeek.mockRejectedValueOnce(
+      Object.assign(new Error('timesheet changed elsewhere'), { code: '40001' }),
+    );
+    renderPage();
+    const user = await enterHours();
+    await user.click(within(screen.getByTestId('timesheets-mobile-action-strip')).getByRole('button', { name: /^Save draft$/i }));
+
+    const expected = 'This week changed elsewhere. Reload the page, then review your changes.';
+    await waitFor(() => expect(statusLine()).toHaveTextContent(expected));
+    const strip = screen.getByTestId('timesheets-mobile-action-strip');
+    expect(screen.queryByTestId('timesheets-footer')).not.toBeInTheDocument();
+    expect(within(strip).getByText(expected)).toBeInTheDocument();
+    expect(within(strip).queryByText(/save failed\. your hours are kept/i)).not.toBeInTheDocument();
+    expect(hoursCell().value).toBe('8');
+  });
+
+  it('shows the localized Indonesian stale-week recovery message on both page status and mobile action strip', async () => {
+    stubPhoneViewport();
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng: 'id', resources: { id: { common: commonId, timesheets: timesheetsId } }, defaultNS: 'common' });
+    emptySheetRepository();
+    repositoryMocks.saveWeek.mockRejectedValueOnce(
+      Object.assign(new Error('timesheet changed elsewhere'), { code: '40001' }),
+    );
+    renderPage(i18n);
+    const user = await enterHours({ addRow: timesheetsId.addRow, addProject: /tambahkan proyek/i, monHours: 'Jam Acme Internal Platform, Mon' });
+    const strip = screen.getByTestId('timesheets-mobile-action-strip');
+    await user.click(within(strip).getByRole('button', { name: /^Simpan draf$/i }));
+
+    const expected = timesheetsId.saveState.stale;
+    await waitFor(() => expect(statusLine()).toHaveTextContent(expected));
+    expect(within(strip).getByText(expected)).toBeInTheDocument();
+    expect(within(strip).queryByText(timesheetsId.saveState.failed)).not.toBeInTheDocument();
   });
 });

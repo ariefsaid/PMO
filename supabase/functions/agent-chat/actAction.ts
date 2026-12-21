@@ -9,6 +9,7 @@ import { BASE_ACTION_BY_NAME } from './actionCatalog.ts';
 import { dispatchActionForced } from './confirmedAction.ts';
 import { runStockDraft } from './catalog/customs/stockDraft.ts';
 import { runExpenseClaim } from './catalog/customs/expenseClaim.ts';
+import { prepareTimesheet, validateTimesheetPrepared } from './timesheetPrepared.ts';
 
 type ActInput = { name: string; args: Record<string, unknown> };
 const lookup = (name: string) => CATALOG.actions.find((action) => action.name === name);
@@ -48,6 +49,10 @@ function validatePrepared(input: unknown): { ok: true; value: ActInput } | { ok:
   const record = input as Record<string, unknown>;
   if (Object.keys(record).some((key) => key !== 'name' && key !== 'args') || typeof record.name !== 'string') return { ok: false, error: 'Invalid action request.' };
   const action = lookup(record.name);
+  if (action?.name === 'save_timesheet_week') {
+    const checked = validateTimesheetPrepared(record.args);
+    return checked.ok ? { ok: true, value: { name: action.name, args: checked.value } } : checked;
+  }
   if (!action || action.kind !== 'custom' || !legacyTarget(action.target)) return validate(input);
   const target = existing(action.target);
   if (!target) return { ok: false, error: 'Action unavailable.' };
@@ -78,6 +83,12 @@ export const actAction: AgentAction & { validate: typeof validate; summarize: (i
         return prepared.ok ? { ok: true, value: { name: action.name, args: prepared.value }, summary: prepared.summary } : prepared;
       }
       return { ok: true, value: result.value, summary: target.summarize?.(result.value.args as never) ?? action.summary.en };
+    }
+    if (action.name === 'save_timesheet_week') {
+      const prepared = await prepareTimesheet(result.value.args, ctx);
+      if (!prepared.ok) return prepared;
+      result.value.args = prepared.value;
+      if (prepared.summary) return { ok: true, value: result.value, summary: prepared.summary };
     }
     if (action.name === 'create_task') {
       const route = await tasksMasteredExternally(ctx.supabase, result.value.args.project);

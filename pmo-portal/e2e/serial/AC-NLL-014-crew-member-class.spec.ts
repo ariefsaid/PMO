@@ -47,8 +47,10 @@ test('AC-NLL-014 Finance adds a class rate and gives a crew member with no login
   await rate.getByLabel(/^Applies to/).selectOption('class');
   await rate.getByLabel('Amount').fill('40000');
   await rate.getByLabel(/^From/).fill('2031-02-01');
-  await rate.getByRole('button', { name: 'Save rate' }).click();
+  await rate.getByRole('button', { name: 'Apply change' }).click();
   await expect(rate).toBeHidden();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reset', exact: true })).toBeHidden();
   await expect(section.getByTestId('labour-rates').getByRole('row').filter({ hasText: '2031-02-01' })).toContainText('People with no login in this class');
 
   await section.getByRole('button', { name: 'Assign a class' }).click();
@@ -56,8 +58,10 @@ test('AC-NLL-014 Finance adds a class rate and gives a crew member with no login
   await assign.getByRole('combobox', { name: /Person/ }).click();
   await page.getByRole('option', { name: new RegExp(personName) }).click();
   await assign.getByLabel(/^From/).fill('2031-02-01');
-  await assign.getByRole('button', { name: 'Save' }).click();
+  await assign.getByRole('button', { name: 'Apply change' }).click();
   await expect(assign).toBeHidden();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reset', exact: true })).toBeHidden();
   const row = section.getByTestId('labour-class-assignments').getByRole('row').filter({ hasText: personName });
   await expect(row).toBeVisible();
 
@@ -66,6 +70,8 @@ test('AC-NLL-014 Finance adds a class rate and gives a crew member with no login
   await end.getByLabel(/Last day/).fill('2031-12-31');
   await end.getByRole('button', { name: 'End', exact: true }).click();
   await expect(end).toBeHidden();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reset', exact: true })).toBeHidden();
   await page.reload();
   await expect(page.getByTestId('labour-class-assignments').getByRole('row').filter({ hasText: personName })).not.toContainText('open');
 });

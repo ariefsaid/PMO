@@ -175,7 +175,10 @@ select ok(
                        'vendor_supply_risk_suggestion',
                        -- AMENDED BY 2814 (#3045): the home screen's supplier-balance totals read the linked documents (the view) to total what
                        -- is owed per currency; a stable read that writes nothing and never feeds actuals.
-                       'get_supplier_payables_totals'))
+                       'get_supplier_payables_totals',
+                       -- AMENDED BY 3023: the scoped purchase page reads the linked ERP document view for stage dates and totals; a stable
+                       -- caller-scoped read that writes nothing and never feeds actuals.
+                       'purchase_list_page'))
   and not exists (select 1 from pg_views where schemaname = 'public' and definition ilike '%erp_purchase_documents%'
                     and viewname not in ('erp_purchase_documents_linked','erp_purchase_orphans','erp_purchase_orphans_all')),
   'AC-EPR-006 (re-baselined by AC-PFE-005) ERP purchases never feed actuals; only named link/commitment readers and refresh triggers touch the table');

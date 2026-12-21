@@ -10,6 +10,8 @@ import {
   archiveCostDiscipline,
   type CostDisciplineInput,
   setCostAttribution,
+  setTimesheetAttribution,
+  type ObservedTimesheetAttribution,
   listWorkOrderCostLines,
   groupCostLinesBySource,
   hasAttribution,
@@ -23,7 +25,7 @@ import { listWorkOrderCostMoney, listWorkOrderCostLinks, listWorkOrderTimesheetL
 import { wrap } from './repositoryErrors';
 import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
-export type { AttributionSource, CostAttribution, CostDiscipline, CostDisciplineInput, CostSource, WorkOrderCostLine };
+export type { ObservedTimesheetAttribution, AttributionSource, CostAttribution, CostDiscipline, CostDisciplineInput, CostSource, WorkOrderCostLine };
 export { DISCIPLINE_CODE_MAX, DISCIPLINE_NAME_MAX } from '@/src/lib/db/workOrderCosts';
 export { NO_ATTRIBUTION, hasAttribution, COST_SOURCES } from '@/src/lib/db/workOrderCosts';
 
@@ -50,11 +52,14 @@ export const workOrderCostRepository = {
   archiveDiscipline: (id: string): Promise<void> => wrap(() => archiveCostDiscipline(id)),
   setAttribution: (source: AttributionSource, ids: string[], attribution: CostAttribution): Promise<number> =>
     wrap(() => setCostAttribution(source, ids, attribution)).then((n) => { safeTrack(() => trackJobDone('CF-PM-2')); return n; }),
+  /** The caller must retain the observed rows until the correction succeeds or the user reloads. */
+  setTimesheetAttribution: (observed: ObservedTimesheetAttribution[], attribution: CostAttribution): Promise<number> =>
+    wrap(() => setTimesheetAttribution(observed, attribution)).then((n) => { safeTrack(() => trackJobDone('CF-PM-2')); return n; }),
   /**
    * Called by a form right after it created a record: writes the attribution only when one was picked, so a
    * form whose pickers were left empty makes no extra call.
    */
-  attributeCreated: async (source: CostSource, id: string | null | undefined, attribution: CostAttribution | null | undefined): Promise<void> => {
+  attributeCreated: async (source: Exclude<CostSource, 'timesheet_entry'>, id: string | null | undefined, attribution: CostAttribution | null | undefined): Promise<void> => {
     if (!id || !hasAttribution(attribution)) return;
     await wrap(() => setCostAttribution(source, [id], attribution));
     safeTrack(() => trackJobDone('CF-PM-2'));
@@ -63,7 +68,7 @@ export const workOrderCostRepository = {
    * Same, for a create that resolved to a row (or an id): a refusal becomes AttributionRefusedError carrying the
    * saved record's id, so the form can say "saved, but…" instead of offering a retry that would duplicate it.
    */
-  attributeOrRefuse: async (source: CostSource, created: unknown, attribution: CostAttribution | null | undefined): Promise<void> => {
+  attributeOrRefuse: async (source: Exclude<CostSource, 'timesheet_entry'>, created: unknown, attribution: CostAttribution | null | undefined): Promise<void> => {
     const id = typeof created === 'string' ? created : (created as { id?: unknown } | null | undefined)?.id;
     if (typeof id !== 'string' || !id || !hasAttribution(attribution)) return;
     try { await wrap(() => setCostAttribution(source, [id], attribution)); } catch (err) { throw new AttributionRefusedError(err, id); }

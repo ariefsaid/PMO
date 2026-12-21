@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { SPEC } from '../../../../scripts/posthog/dashboardSpec.mjs';
 
 type Tile = { name: string; query: { source: { kind: string; query?: string; series?: { event: string }[]; breakdownFilter?: { breakdown: string } } } };
-const dashboards = SPEC as { dashboard: string; insights: Tile[] }[];
+type Dashboard = { dashboard: string; description: string; insights: Tile[] };
+const dashboards = SPEC as Dashboard[];
 const jobs = dashboards.find((dashboard) => dashboard.dashboard === '[PMO] User job completion');
 
 describe('user job completion dashboard', () => {
@@ -35,9 +36,42 @@ describe('user job completion dashboard', () => {
     expect(sql).toContain('properties.duration_ms');
     expect(sql).toContain('dateDiff');
     expect(sql).toContain('INTERVAL 30 DAY');
-    expect(sql).toContain('100.0 * cohort_dones / nullIf(starts, 0)');
-    expect(sql).toContain('cohort_dones <= starts');
+    expect(sql).toContain('100.0 * estimated_in_window_dones / nullIf(starts, 0)');
+    expect(sql).toContain('starts > 0');
+    expect(sql).toContain('estimated_in_window_dones <= starts');
+    expect(sql).toContain('timed_dones = dones');
     expect(sql).toContain('estimated_completion_percent');
     expect(sql).not.toContain('job_run');
+  });
+
+  it('rejects missing, empty, non-numeric, negative and non-finite durations instead of coercing them to zero', () => {
+    const sql = jobs?.insights.find((tile) => tile.query.source.kind === 'HogQLQuery')?.query.source.query;
+    const durationText = "toString(coalesce(properties.duration_ms, ''))";
+    const duration = `toFloatOrZero(${durationText})`;
+    expect(sql).toContain(`${durationText} != ''`);
+    expect(sql).toContain(`toString(${duration}) = ${durationText}`);
+    expect(sql).toContain(`${duration} * 0 = 0`);
+    expect(sql).toContain(`${duration} >= 0`);
+    expect(sql).not.toContain("coalesce(properties.duration_ms, '-1')");
+    expect(sql).not.toContain('properties.duration_ms IS NOT NULL');
+    const median = sql?.split('\n').find(line => line.includes('AS median_ms'));
+    expect(median).toContain(`${durationText} != ''`);
+    expect(median).toContain(`${duration} * 0 = 0`);
+  });
+
+  it('excludes events without a non-empty job id and describes the rate without claiming exact pairing', () => {
+    const sql = jobs?.insights.find((tile) => tile.query.source.kind === 'HogQLQuery')?.query.source.query;
+    expect(sql).toContain("coalesce(properties.job_id, '') != ''");
+    expect(sql).not.toContain('properties.job_id IS NOT NULL');
+    expect(jobs?.description).toContain('estimate');
+    expect(jobs?.description).toContain('no attempt identifier');
+    expect(jobs?.description).toContain('does not pair');
+  });
+
+  it('states how a start without a done and a done without a start count in the rate', () => {
+    expect(jobs?.description).toContain('A start with no done event counts as not done');
+    expect(jobs?.description).toContain('still open, abandoned or overwritten');
+    expect(jobs?.description).toContain('its done event may not have arrived');
+    expect(jobs?.description).toContain('A done whose start was not delivered counts as a completion');
   });
 });

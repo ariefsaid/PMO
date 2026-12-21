@@ -161,3 +161,16 @@ it('retries a failed Administration target load', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByLabelText('Availability target (%)')).toBeInTheDocument();
 });
+
+it('marks staged equipment targets and clears the mark on Reset without writing', async () => {
+  h.role = 'Admin'; h.save.mockReset();
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AuthContext.Provider value={auth}><MemoryRouter><ToastProvider><SettingsSaveProvider administration><EquipmentTargetsPanel /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
+  const input = await screen.findByLabelText('Availability target (%)');
+  await userEvent.type(input, '90');
+  expect(screen.getByText('Changed')).toBeVisible();
+  expect(h.save).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+  expect(input).toHaveValue('');
+  expect(h.save).not.toHaveBeenCalled();
+});
