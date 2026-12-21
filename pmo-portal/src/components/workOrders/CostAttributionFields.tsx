@@ -45,6 +45,13 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
       .map((wo) => ({ value: wo.id, label: wo.wo_number ?? wo.title, sub: wo.wo_number ? wo.title : undefined, searchTerms: [wo.title, wo.client_po_number ?? ''] })),
     [workOrders.data],
   );
+  // Keep the saved assignment visible without adding it to the selectable options.
+  const cancelled = enabled && projectId && !workOrders.isError
+    ? workOrders.data?.find(wo => wo.id === value.workOrderId && wo.status === 'Cancelled')
+    : undefined;
+  const selectedOrder = cancelled
+    ? { value: cancelled.id, label: t('workOrderCost:cancelledOrder', '{{order}} (cancelled)', { order: cancelled.wo_number ?? cancelled.title }) }
+    : workOrderOptions.find(o => o.value === value.workOrderId) ?? null;
   const disciplineOptions: ComboboxOption[] = useMemo(
     () => (disciplines.data ?? []).map((d) => ({ value: d.id, label: d.name, sub: d.code, searchTerms: [d.code] })),
     [disciplines.data],
@@ -92,7 +99,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         id={`${idPrefix}-work-order`}
         label={t('workOrderCost:workOrder', 'Work order')}
         value={value.workOrderId}
-        selectedOption={workOrderOptions.find((o) => o.value === value.workOrderId) ?? null}
+        selectedOption={selectedOrder}
         loadOptions={loadWorkOrders}
         statusOverride={workOrders.isLoading && !noProject ? 'loading' : workOrders.isError ? 'error' : undefined}
         onRetry={() => void workOrders.refetch()}

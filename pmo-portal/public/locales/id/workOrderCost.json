@@ -1,5 +1,6 @@
 {
   "workOrder": "$t(common:terms.clientWorkOrder)",
+  "cancelledOrder": "{{order}} (dibatalkan)",
   "projectLevel": "Tingkat proyek",
   "searchWorkOrders": "Cari $t(common:terms.clientWorkOrder)…",
   "workOrderNoun": "$t(common:terms.clientWorkOrder)",

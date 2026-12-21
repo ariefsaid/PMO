@@ -187,3 +187,16 @@ describe('JOB-TS-WO: the work order is chosen for the person when there is only 
   });
 });
 
+
+it('shows the historical cancelled order without offering it as a new assignment', async () => {
+  const onChange = vi.fn();
+  render(<CostAttributionFields projectId="p1" value={{ workOrderId: 'wo3', disciplineId: 'd1' }} onChange={onChange} preselectSingle />);
+  const picker = screen.getByRole('combobox', { name: 'Work order' });
+  expect(picker).toHaveTextContent('WO-003 (cancelled)');
+  await userEvent.click(picker);
+  const replacement = await screen.findByRole('option', { name: /WO-001/ });
+  expect(screen.queryByRole('option', { name: /WO-003/ })).toBeNull();
+  expect(onChange).not.toHaveBeenCalled();
+  await userEvent.click(replacement);
+  expect(onChange).toHaveBeenCalledExactlyOnceWith({ workOrderId: 'wo1', disciplineId: 'd1' });
+});
