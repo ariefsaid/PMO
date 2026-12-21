@@ -66,12 +66,23 @@ test('JOB-A4 administrator adds a new idle reason, project administrator uses it
 
     // 1. Administrator adds a new idle reason in Administration > Projects > Site report lists.
     await adminUser.signIn(page);
-    await page.goto('/administration/projects');
+    await page.goto('/administration/projects#site-report-lists');
     const lists = page.locator('#site-report-lists');
     await expect(lists).toBeVisible({ timeout: 30_000 });
     const idleForm = lists.locator('form').filter({ has: page.getByLabel('New idle reasons entry') });
     await idleForm.getByLabel('New idle reasons entry').fill(reasonLabel);
     await idleForm.getByRole('button', { name: 'Add', exact: true }).click();
+    // Add stages the reason. Only the section Save makes it available to another user.
+    const reasonCount = async () => {
+      const { count, error } = await svc.from('dsr_idle_reasons').select('id', { count: 'exact', head: true })
+        .eq('org_id', ORG_ID).eq('label', reasonLabel);
+      if (error) throw error;
+      return count;
+    };
+    await expect(idleForm.getByLabel('New idle reasons entry')).toHaveValue('');
+    expect(await reasonCount()).toBe(0);
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect.poll(reasonCount, { timeout: 20_000 }).toBe(1);
     await expect(lists.getByText(reasonLabel, { exact: true })).toBeVisible({ timeout: 20_000 });
 
     // 2. Project administrator creates a daily site report, selects the new idle reason, and submits it.
