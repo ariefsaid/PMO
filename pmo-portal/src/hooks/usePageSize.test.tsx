@@ -16,7 +16,7 @@ describe('parsePageSize', () => {
 
 describe('usePageSize', () => {
   const wrap = (initial: string) => ({ children }: { children: React.ReactNode }) => <MemoryRouter initialEntries={[initial]}>{children}</MemoryRouter>;
-  const both = () => ({ size: usePageSize(25), location: useLocation() });
+  const useBoth = () => ({ size: usePageSize(25), location: useLocation() });
 
   it('reads the size from the address and keeps the list default otherwise', () => {
     expect(renderHook(() => usePageSize(50), { wrapper: wrap('/x') }).result.current[0]).toBe(50);
@@ -24,7 +24,7 @@ describe('usePageSize', () => {
   });
 
   it('writes the size, drops the page, and drops the size when it equals the default', () => {
-    const { result } = renderHook(both, { wrapper: wrap('/x?q=a&page=3') });
+    const { result } = renderHook(useBoth, { wrapper: wrap('/x?q=a&page=3') });
     act(() => result.current.size[1](100));
     expect(result.current.size[0]).toBe(100);
     expect(result.current.location.search).toBe('?q=a&pageSize=100');

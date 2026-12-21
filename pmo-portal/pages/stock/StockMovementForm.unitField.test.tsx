@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -57,7 +57,7 @@ beforeEach(() => {
   documents.create.mockResolvedValue('doc-1');
 });
 
-async function fillReceipt(qty: string, cost: string) {
+async function _fillReceipt(qty: string, cost: string) {
   await pickOption(await screen.findByLabelText(/^(Warehouse|Gudang)/), /SITE-A/);
   await userEvent.click(screen.getByRole('combobox', { name: /^(Item|Barang)/ }));
   await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');

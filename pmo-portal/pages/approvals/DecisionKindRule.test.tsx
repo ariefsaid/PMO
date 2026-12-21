@@ -7,7 +7,7 @@ import type { DecisionQueueItem } from './decisionQueueItems';
 const claim = (id: string): DecisionQueueItem => ({
   key: `expense:${id}`, kind: 'expense', kindLabel: 'Expense claims', title: `Site expense ${id}`,
   requester: 'Arnold', code: `EXP-${id}`, projectName: null, amount: 600000, currency: 'IDR',
-  amountLabel: 'Rp 600.000', createdAt: '2026-11-27', createdAtMs: 0, ageDays: 21, urgency: 'normal',
+  amountLabel: 'Rp 600.000', createdAt: '2026-11-27', createdAtMs: 0, ageDays: 21, urgency: 'later',
   href: null, searchValues: [], payload: { kind: 'expense', row: { claim: { id } } } as DecisionQueueItem['payload'],
 });
 
