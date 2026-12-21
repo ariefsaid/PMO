@@ -518,7 +518,8 @@ describe('SalesPipeline All scope and result count', () => {
     expect(screen.getByText('Won project')).toBeInTheDocument();
     expect(screen.queryByText('Open project')).not.toBeInTheDocument();
     expect(screen.queryByText('Lost project')).not.toBeInTheDocument();
-    expect(screen.getByText('1 project')).toBeInTheDocument();
+    expect(screen.getByTestId('pipeline-result-count')).toHaveTextContent(/^1 project$/);
+    expect(screen.getByText('1 project', { selector: 'span[aria-live="polite"]' })).toHaveAttribute('aria-busy', 'false');
   });
 });
 

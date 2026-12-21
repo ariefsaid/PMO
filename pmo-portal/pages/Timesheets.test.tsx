@@ -547,6 +547,8 @@ describe('timesheet-entry: project picker (Task 15)', () => {
     await addProjectByName(/Acme Internal Platform/);
     expect(screen.getByLabelText('Acme Internal Platform, Mon hours')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Add row' })).not.toBeInTheDocument();
+    await addProjectByName(/Acme Internal Platform/);
+    expect(screen.getAllByLabelText('Acme Internal Platform, Mon hours')).toHaveLength(2);
     expect(saveWeekMutate).not.toHaveBeenCalled();
   });
 

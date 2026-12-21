@@ -202,6 +202,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -308,7 +309,12 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     expect(screen.getByText(/don't have access to approvals/i)).toBeInTheDocument();
   });
 
-  it('E06-REQ-03: renders queue rows oldest waiting first, then largest amount on equal age, non-money after money', () => {
+  it.each([
+    { now: '2026-11-25T12:00:00Z', order: ['procurement:p-old-large', 'procurement:p-old-small', 'timesheets:ts-old'] },
+    { now: '2026-11-25T00:11:00Z', order: ['timesheets:ts-old', 'procurement:p-old-large', 'procurement:p-old-small'] },
+  ])('E06-REQ-03: sorts by whole days waiting, then amount with non-money last on ties at $now', ({ now, order }) => {
+    // At noon all three older rows tie. Just after midnight only the timesheet has reached day 15.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) });
     state.role = 'Project Manager';
     state.proc.data = [
       makeProc('p-young-huge', 'Young Huge', '2026-11-24T08:00:00Z', 900000),
@@ -325,9 +331,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     const list = screen.getByTestId('approvals-queue-list');
     const rowButtons = within(list).getAllByRole('button');
     expect(rowButtons.map((btn) => btn.getAttribute('data-queue-key'))).toEqual([
-      'procurement:p-old-large', // oldest day, largest money
-      'procurement:p-old-small', // oldest day, smaller money
-      'timesheets:ts-old', // oldest day, non-money after money
+      ...order,
       'procurement:p-young-huge', // younger day even with larger amount
     ]);
   });

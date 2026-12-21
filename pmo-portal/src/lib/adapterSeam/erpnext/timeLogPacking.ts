@@ -2,7 +2,7 @@
  * erpnext/timeLogPacking.ts (P3b, FR-TSP-062/063/055) — PMO stores `entry_date` + `hours` and NO
  * clock times; ERP's `time_logs[]` needs real datetimes (spike
  * docs/spikes/2026-07-20-erpnext-timesheet-fields.md §1). This synthesizes them DETERMINISTICALLY:
- * per date, ordered by (entry_date, project_id) — a stable TOTAL order, never object-key or hash
+ * per date, ordered by (entry_date, project_id, hours) — a stable TOTAL order, never object-key or hash
  * order — starting at `dayStart`, each row packed sequentially and NON-OVERLAPPING (spike §3: ERP's
  * overlap validator rejects the whole document, within a doc AND across docs, on every save).
  * Determinism is load-bearing: a re-push after a `committed`-state recovery must rebuild a
@@ -68,9 +68,15 @@ function startToSeconds(dayStart: string): number {
  *   an interval extending past it is rejected BEFORE any ERP call.
  */
 export function packTimeLogs(entries: TimesheetEntryInput[], dayStart: string): PackedTimeLog[] {
-  const sorted = [...entries].sort((a, b) =>
-    a.entry_date === b.entry_date ? a.project_id.localeCompare(b.project_id) : a.entry_date.localeCompare(b.entry_date),
-  );
+  // The push payload omits order and discipline IDs. For sibling rows the exact
+  // hours text is the last observable difference, including trailing zeroes.
+  const sorted = [...entries].sort((a, b) => {
+    const byDayAndProject = a.entry_date.localeCompare(b.entry_date) || a.project_id.localeCompare(b.project_id);
+    if (byDayAndProject) return byDayAndProject;
+    const left = String(a.hours);
+    const right = String(b.hours);
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
   const startSeconds = startToSeconds(dayStart);
   const cursor = new Map<string, number>();
   const out: PackedTimeLog[] = [];

@@ -107,8 +107,10 @@ export function useSalesModel() {
     q.isPending ? 'pending' : q.isError ? 'error' : 'ready';
   const wonState = sourceState(wonQ);
   const lostState = sourceState(lostQ);
-  const resultsComplete = (scope !== 'All' && scope !== 'Won' || wonState === 'ready')
-    && (scope !== 'All' && scope !== 'Lost' && scope !== 'Needs attention' || lostState === 'ready');
+  const needsWon = scope === 'All' || scope === 'Won';
+  const needsLost = scope === 'All' || scope === 'Lost' || scope === 'Needs attention';
+  const resultsComplete = (!needsWon || wonState === 'ready') && (!needsLost || lostState === 'ready');
+  const resultsPending = (needsWon && wonState === 'pending') || (needsLost && lostState === 'pending');
   const allResultsComplete = wonState === 'ready' && lostState === 'ready';
   // "Nothing here" still concludes from all three reads having settled.
   const allSettledEmpty = wonState === 'ready' && lostState === 'ready'
@@ -131,7 +133,7 @@ export function useSalesModel() {
 
   return {
     t, isDesktop, navigate, canViewSales, canCreate, orgCurrency,
-    open, lostQ, wonQ, state, wonState, lostState, resultsComplete, allResultsComplete,
+    open, lostQ, wonQ, state, wonState, lostState, resultsComplete, resultsPending, allResultsComplete,
     workingSet, setWorkingSet, search, setSearch, openRecord,
     scope, setScope, scopeLabels, DEAL_SCOPES, view, setView,
     selectedStatus, stageIndex, selectStage,

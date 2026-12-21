@@ -129,3 +129,11 @@ describe('erpnext/timeLogPacking', () => {
     );
   });
 });
+
+it('packs sibling orders and disciplines identically when a retry reads the same day in reverse', () => {
+  const entries = ['3', '1.50', '1.5', '2'].map(hours => ({ project_id: 'p', entry_date: '2026-07-20', hours }));
+  const logs = packTimeLogs(entries, '09:00:00');
+  expect(packTimeLogs([...entries].reverse(), '09:00:00')).toEqual(logs);
+  expect(logs).toHaveLength(4);
+  expect(logs[3].to_time).toBe('2026-07-20 17:00:00');
+});
