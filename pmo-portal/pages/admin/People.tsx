@@ -30,6 +30,7 @@ import { MarkLeftDialog } from './MarkLeftDialog';
 import { PEOPLE_PAGE_SIZE, type PersonListRow, type PeopleListStatus } from '@/src/lib/db/people';
 
 import { DataTable, SearchMini, type Column } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 interface FormValues { name: string; code: string; job_title: string; profile_id: string; manager_id: string }
 
 const initial = (p?: PersonListRow): FormValues => ({ name: p?.name ?? '', code: p?.code ?? '', job_title: p?.job_title ?? '', profile_id: p?.profile_id ?? '', manager_id: p?.manager_id ?? '' });
@@ -136,8 +137,9 @@ const People: React.FC = () => {
   const { values: filters, setFilters } = useUrlFilters(['staff', 'q', 'page']);
   const staffView: PeopleListStatus = filters.staff === 'former' ? 'former' : filters.staff === 'all' ? 'all' : 'active';
   const page = Math.max(1, Number.parseInt(filters.page || '1', 10) || 1);
+  const [pageSize, setPageSize] = usePageSize(PEOPLE_PAGE_SIZE);
   const search = filters.q;
-  const q = usePeoplePage({ status: staffView, page, pageSize: PEOPLE_PAGE_SIZE, search });
+  const q = usePeoplePage({ status: staffView, page, pageSize, search });
   const [editing, setEditing] = useState<PersonListRow | 'new' | null>(null);
   const [leaving, setLeaving] = useState<PersonListRow | null>(null);
   const loadProfiles = useOrgProfilesLoader();
@@ -178,7 +180,7 @@ const People: React.FC = () => {
   // page past the last one — an empty page-N is corrected down instead of shown as an empty register.
   React.useEffect(() => {
     if (!q.data || q.isPlaceholderData || page <= 1) return;
-    const last = Math.max(1, Math.ceil(q.data.total / PEOPLE_PAGE_SIZE));
+    const last = Math.max(1, Math.ceil(q.data.total / pageSize));
     if (page > last) goToPage(last);
     // goToPage is a URL write; it is re-created each render, so key on what decides the outcome.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -192,7 +194,7 @@ const People: React.FC = () => {
   const showPerson = (person: PersonListRow) => {
     void (async () => {
       let target: number;
-      try { target = await locatePersonPage({ id: person.id, code: person.code, pageSize: PEOPLE_PAGE_SIZE }); }
+      try { target = await locatePersonPage({ id: person.id, code: person.code, pageSize }); }
       catch { return; }
       setFilters({ staff: '', q: '', page: target > 1 ? String(target) : '' });
     })();
@@ -269,7 +271,7 @@ const People: React.FC = () => {
             sub={filtering ? t('administration:people.noMatchSub', 'Try a different name or person code.') : undefined}
             action={!filtering && staffView === 'active' && canEdit ? { label: t('administration:people.add', 'Add person'), onClick: () => setEditing('new') } : undefined} />
         : <DataTable<PersonListRow> rows={rows} columns={columns} rowKey={(p) => p.id} tableId="people-register" cardBelow={760}
-            total={q.isPlaceholderData ? undefined : total} pagination={{ page, pageSize: PEOPLE_PAGE_SIZE, onPageChange: goToPage }} />)}
+            total={q.isPlaceholderData ? undefined : total} pagination={{ page, pageSize, onPageChange: goToPage, onPageSizeChange: setPageSize }} />)}
       {editing && <PersonForm person={editing === 'new' ? undefined : editing} profileNames={profileNames} profileStatus={profileStatus} onRetryProfiles={() => setProfileTry((n) => n + 1)} managerMode={managerMode} onCreated={showPerson} onClose={() => setEditing(null)} />}
       <MarkLeftDialog person={leaving} onClose={() => setLeaving(null)} />
     </div>

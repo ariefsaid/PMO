@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { usePageSize } from '@/src/hooks/usePageSize';
 import type { TFunction } from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
 import { useProjects, useClientCompanies, useProjectManagers, useProjectsMilestoneDates } from '@/src/hooks/useProjects';
@@ -213,7 +214,7 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
   const page = pageState.key === filterKey ? pageState.page : 1;
   const setPage = (next: number) => setPageState({ key: filterKey, page: next });
-  const pageSize = 50;
+  const [pageSize, setPageSize] = usePageSize(50);
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const visible = view === 'table' || view === 'cards' ? pageRows : [];
@@ -348,7 +349,7 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
   return { isEngineer, tasksPending, tasksError, refetchTasks, data, isPending, isError, refetch,
     clientCompaniesResult, companiesResult, projectManagersResult, workingSet, setWorkingSet, search, setSearch,
     filter, filterClient, filterEndCustomer, filterPM, view, onViewChange, calendarCursor, onCalendarCursorChange,
-    all, filtered, pageRows, page: currentPage, pageSize, setPage, availability: healthQuery.data, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
+    all, filtered, pageRows, page: currentPage, pageSize, setPageSize: (size: number) => { setPageSize(size); setPage(1); }, setPage, availability: healthQuery.data, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
     isAtRiskActual, isOverBudget, lateDays, health, milestoneDates, datesPending, datesError, refetchDates, filterLabels, customerFilterOptions,
     endCustomerFilterOptions, pmFilterOptions, clientCompanies, projectManagers, budgetImportBatchId, builderCount, filtersActive, hasNonDefaultFilter, clearFilters };
 }

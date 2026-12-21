@@ -27,6 +27,7 @@ import { ContactFormModal } from './contact/ContactFormModal';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
 import { DataTable, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 /** The server page size (#1989): 50, the established Odoo-directory/AdminUsers page size. */
 const PAGE_SIZE = 50;
 
@@ -66,11 +67,12 @@ const Contacts: React.FC = () => {
   // and search applied SERVER-side, plus the exact matching total. The whole contact directory is
   // no longer loaded to filter it in the browser.
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const directory = useContactsPage({
     companyId: !companyFilter || companyFilter === 'All' ? 'All' : companyFilter,
     search,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize,
   });
   const { openRecord } = useListReturn({ list: 'contacts', contentReady: !directory.isPending && !directory.isError && !directory.isPlaceholderData });
   const unfiltered = (!companyFilter || companyFilter === 'All') && !search.trim() && !titleFilter.trim() && !hasEmailFilter;
@@ -114,7 +116,7 @@ const Contacts: React.FC = () => {
   // `page` past the last page — an empty page-N is corrected down instead of shown as truth.
   useEffect(() => {
     if (!directory.data || directory.isPlaceholderData || rawPageRows.length > 0 || serverTotal === 0 || page <= 1) return;
-    setPage(Math.max(1, Math.ceil(serverTotal / PAGE_SIZE)));
+    setPage(Math.max(1, Math.ceil(serverTotal / pageSize)));
   }, [directory.data, directory.isPlaceholderData, rawPageRows.length, serverTotal, page]);
 
   const [formTarget, setFormTarget] = useState<{ contact: ContactRow | null } | null>(null);
@@ -329,9 +331,9 @@ const Contacts: React.FC = () => {
       total={resultKnown && !unfiltered ? directoryTotal : undefined}
       // The pager block under the list (#3478): one footer, padded like every list.
       // #3419: the chips narrow the loaded page, so the range counts the rows left and the pages stay the server's.
-      pagination={{ page, pageSize: PAGE_SIZE,
+      pagination={{ page, pageSize,
         rangeLabel: partialPage ? (range) => t('crm:directoryRangeChecked', { ...range, defaultValue: 'Checked {{from}}–{{to}} of {{total}}' }) : undefined,
-        onPageChange: setPage, pageCount: Math.max(1, Math.ceil(serverTotal / PAGE_SIZE)) }}
+        onPageChange: setPage, onPageSizeChange: (size: number) => { setPageSize(size); setPage(1); }, pageCount: Math.max(1, Math.ceil(serverTotal / pageSize)) }}
       paginationTotal={!resultKnown ? undefined : partialPage ? serverTotal : total}
       paginationShown={partialPage ? rawPageRows.length : pageRows.length}
       filterBuilder={

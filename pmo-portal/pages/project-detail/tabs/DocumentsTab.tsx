@@ -44,6 +44,7 @@ import { documentCategoryLabel } from '@/src/lib/documentCategories';
 import DocumentsDialogs, { transitionActionLabel } from './DocumentsDialogs';
 
 import { DataTable, TableFrame, type DataTableSelection, type SortState } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 /** Rows per register page (the shared list pager's page size). */
 const DOCUMENT_PAGE_SIZE = 50;
 
@@ -89,6 +90,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   const [sourceFilter, setSourceValue] = useState<'upload' | 'onedrive' | ''>('');
   // The register pages 50 a page; the page lives in the address (?page=) like the other lists (#843).
   const page = parsePageParam(searchParams.get('page') ?? '');
+  const [pageSize, setPageSize] = usePageSize(DOCUMENT_PAGE_SIZE);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) => {
     setSearchParams((current) => {
       const params = new URLSearchParams(current);
@@ -141,7 +143,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   const viewParam = searchParams.get('documentsView');
   const rawCategory = Object.entries(categoryLabels).find(([, label]) => label === categoryFilter)?.[0] ?? categoryFilter;
   const { data, isPending, isError, refetch } = useDocumentRegisterPage(projectId, {
-    page, pageSize: DOCUMENT_PAGE_SIZE, search: deferredSearch, category: rawCategory, status: statusFilter,
+    page, pageSize, search: deferredSearch, category: rawCategory, status: statusFilter,
     source: sourceFilter, sortKey: sort.key, sortDirection: sort.dir, grouped: viewParam === 'grouped',
     drawerId: drawerLookupId, categoryLabels, statusLabels: translatedStatuses,
     revisionLabel: t('projectDetail.documents.revLabel', 'Rev'),
@@ -255,7 +257,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   }));
   const pagedRows = all;
   const total = data?.total ?? 0;
-  useClampPage(page, isPending ? undefined : total, DOCUMENT_PAGE_SIZE, setPage);
+  useClampPage(page, isPending ? undefined : total, pageSize, setPage);
 
   // The register and its open preview share one display-triggered verification batch. Include the
   // live drawer row even when filters hide it, and deduplicate it against the visible register.
@@ -679,7 +681,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
             embedded
             rows={pagedRows}
             total={total}
-            pagination={{ page, pageSize: DOCUMENT_PAGE_SIZE, onPageChange: setPage }}
+            pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
             columns={columns}
             rowKey={(d) => d.id}
             selection={documentSelection}

@@ -75,7 +75,7 @@ const Projects: React.FC = () => {
   const model = useProjectListModel(effectiveRole, currentUser, t, canViewMoney);
   const { isEngineer, tasksPending, tasksError, refetchTasks, data, isPending, isError, refetch,
     filter, view, calendarCursor, onCalendarCursorChange,
-    all, filtered, page, pageSize, setPage, availability, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
+    all, filtered, page, pageSize, setPageSize, setPage, availability, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
     isAtRiskActual, isOverBudget, lateDays, health, milestoneDates, datesPending, datesError, refetchDates, filtersActive, clearFilters } = model;
   const projectScopeRead = isEngineer && filter === 'My Projects';
   const riskScopeRead = filter === 'at-risk' && all.length > 0;
@@ -324,7 +324,7 @@ const Projects: React.FC = () => {
       }}
       columnsConfig={view === 'table' ? columnVisibility.columnsConfig : undefined}
       pagination={view === 'cards' && displayFiltered.length > 0 && !secondaryReadUnavailable
-        ? { page: currentPage, pageSize, onPageChange: setPage }
+        ? { page: currentPage, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }
         : undefined}
       paginationTotal={view === 'cards' ? displayFiltered.length : undefined}
       paginationShown={view === 'cards' ? pageRows.length : undefined}
@@ -393,7 +393,7 @@ const Projects: React.FC = () => {
           <DataTable<ProjectWithRefs>
             rows={tableShellLoading ? [] : pageRows}
             total={displayFiltered.length}
-            pagination={{ page: currentPage, pageSize, onPageChange: setPage }}
+            pagination={{ page: currentPage, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
             footerNote={absenceNote && displayFiltered.length > 0 ? <span data-testid="projects-absence-note">{absenceNote}</span> : undefined}
             columns={tableColumns}
             hiddenColumns={columnVisibility.hiddenColumns}

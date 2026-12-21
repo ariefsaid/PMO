@@ -6,6 +6,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
+import { usePageSize } from '@/src/hooks/usePageSize';
 import { LateText } from '@/src/components/blocks/LateText';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { SelectField } from '@/src/components/blocks/fields';
@@ -187,6 +188,7 @@ const MyTasks: React.FC = () => {
   const setQueue = (next: 'open' | 'overdue' | 'completed') => setParams({ queue: next === 'open' ? '' : next, page: '' });
   const search = searchParams.get('q') ?? '';
   const setSearch = (value: string) => setParams({ q: value, page: '' });
+  const [pageSize, setPageSize] = usePageSize(MY_TASKS_PAGE_SIZE);
   const page = parsePageParam(searchParams.get('page') ?? '');
   const setPage = (next: number, options?: { replace?: boolean }) => setSearchParams((current) => {
     const params = new URLSearchParams(current);
@@ -300,7 +302,7 @@ const MyTasks: React.FC = () => {
     .map((task) => [task.work_order_id!, task.work_order_name!] as const)).entries()]
     .map(([value, label]) => ({ value, label }));
   const hasActiveFilters = Boolean(search.trim() || dueBy || workOrderFilter !== 'all' || projectFilter !== 'all' || statusFilter !== 'all' || priorityFilter !== 'all' || queue !== 'open');
-  useClampPage(page, isPending || isError || !tasks ? undefined : visibleTasks.length, MY_TASKS_PAGE_SIZE, setPage);
+  useClampPage(page, isPending || isError || !tasks ? undefined : visibleTasks.length, pageSize, setPage);
   const orderedTasks = React.useMemo(() => [...visibleTasks].sort((a, b) => {
     const urgency = urgencyKey(a, today) - urgencyKey(b, today);
     if (urgency !== 0) return urgency;
@@ -309,8 +311,8 @@ const MyTasks: React.FC = () => {
     if (!b.end_date) return -1;
     return a.end_date.localeCompare(b.end_date);
   }), [visibleTasks, today]);
-  const pageStart = (page - 1) * MY_TASKS_PAGE_SIZE;
-  const pageRows = orderedTasks.slice(pageStart, pageStart + MY_TASKS_PAGE_SIZE);
+  const pageStart = (page - 1) * pageSize;
+  const pageRows = orderedTasks.slice(pageStart, pageStart + pageSize);
   // A deep-linked drawer may open a task outside this page; it still needs its source issue.
   const pageTaskIds = pageRows.map((task) => task.id);
   const sourceTaskIds = openTaskId && !pageTaskIds.includes(openTaskId) ? [...pageTaskIds, openTaskId] : pageTaskIds;
@@ -513,7 +515,7 @@ const MyTasks: React.FC = () => {
         groupHeader={groupHeader}
         groupHeaderSpan
         total={visibleTasks.length}
-        pagination={{ page, pageSize: MY_TASKS_PAGE_SIZE, onPageChange: setPage }}
+        pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
       />}
       <TaskCommentsDrawer task={commentsTask} onClose={() => setCommentsTask(null)} />
       {openTaskId && (
