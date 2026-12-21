@@ -682,6 +682,11 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
                     placeholder="0"
                     data-testid="project-tax-amount"
                   />
+                  {parsedTax?.taxRate === null && (
+                    <p role="status" className="col-span-full text-sm text-muted-foreground">
+                      {t('projects:workOrderRateHint', 'Work orders need a nominal tax rate. Enter 0 for a zero rate. If you leave the rate blank, you must set it on the project before creating a work order.')}
+                    </p>
+                  )}
                   {taxIncomplete && (
                     <p
                       data-testid="project-tax-required-hint"
