@@ -190,6 +190,27 @@ describe('ListPage template', () => {
     expect(screen.getByRole('table').parentElement).toBe(slot);
   });
 
+  describe('searchConfig.inHeader', () => {
+    it('draws the search on the title row on a wide screen and not in the toolbar', () => {
+      renderPage({ searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders', inHeader: true } });
+      const header = screen.getByTestId('list-page-header');
+      expect(within(header).getByRole('searchbox', { name: 'Search orders' })).toBeInTheDocument();
+      expect(screen.getAllByRole('searchbox')).toHaveLength(1);
+      expect(screen.queryByTestId('list-page-toolbar-row')).toBeNull();
+    });
+
+    it('keeps the search in the narrow toolbar, and other lists keep it in the toolbar', () => {
+      renderPage({ searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' } });
+      expect(within(screen.getByTestId('list-page-toolbar-row')).getByRole('searchbox')).toBeInTheDocument();
+      const old = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+      try {
+        renderPage({ searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search narrow', inHeader: true } });
+        expect(within(screen.getByTestId('list-page-mobile-toolbar')).getByRole('searchbox', { name: 'Search narrow' })).toBeInTheDocument();
+      } finally { window.matchMedia = old; }
+    });
+  });
+
   describe('toolbarCount', () => {
     const chrome = {
       searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' },

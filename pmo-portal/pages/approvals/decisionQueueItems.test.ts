@@ -324,28 +324,29 @@ describe('decisionQueueItems — unified mapping, ordering, search, and paginati
     expect(withoutProc.map((i) => i.key)).toEqual(['expense:e1']);
   });
 
-  it('paginates at 5 items per page and clamps out-of-range page numbers cleanly (E06-REQ-04)', () => {
-    expect(DECISION_QUEUE_PAGE_SIZE).toBe(5);
+  it('pages by the given size (25 by default) and clamps out-of-range page numbers cleanly (E06-REQ-04)', () => {
+    expect(DECISION_QUEUE_PAGE_SIZE).toBe(25);
+    expect(paginateDecisionQueueItems(Array.from({ length: 30 }, (_, i) => ({ key: `k${i}` })) as DecisionQueueItem[], 1).items).toHaveLength(25);
     const items = Array.from({ length: 12 }, (_, idx) => ({
       key: `procurement:p-${idx + 1}`,
     })) as DecisionQueueItem[];
 
-    const page1 = paginateDecisionQueueItems(items, 1);
+    const page1 = paginateDecisionQueueItems(items, 1, 5);
     expect(page1).toMatchObject({ page: 1, pageCount: 3, total: 12, from: 1, to: 5 });
     expect(page1.items).toHaveLength(5);
 
-    const page2 = paginateDecisionQueueItems(items, 2);
+    const page2 = paginateDecisionQueueItems(items, 2, 5);
     expect(page2).toMatchObject({ page: 2, pageCount: 3, total: 12, from: 6, to: 10 });
     expect(page2.items.map((i) => i.key)).toEqual(['procurement:p-6', 'procurement:p-7', 'procurement:p-8', 'procurement:p-9', 'procurement:p-10']);
 
-    const page3 = paginateDecisionQueueItems(items, 3);
+    const page3 = paginateDecisionQueueItems(items, 3, 5);
     expect(page3).toMatchObject({ page: 3, pageCount: 3, total: 12, from: 11, to: 12 });
     expect(page3.items).toHaveLength(2);
 
-    const stale = paginateDecisionQueueItems(items, 99);
+    const stale = paginateDecisionQueueItems(items, 99, 5);
     expect(stale).toMatchObject({ page: 3, pageCount: 3, total: 12, from: 11, to: 12 });
 
-    const invalid = paginateDecisionQueueItems(items, 0);
+    const invalid = paginateDecisionQueueItems(items, 0, 5);
     expect(invalid.page).toBe(1);
 
     const empty = paginateDecisionQueueItems([], 2);
