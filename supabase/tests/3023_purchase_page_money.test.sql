@@ -26,11 +26,11 @@ values ('30231000-0000-0000-0000-000000000001',md5('3023-money-Request unknown')
 insert into purchase_orders (org_id,procurement_id,po_number,status,date,amount,currency,external_ref) values
  ('30231000-0000-0000-0000-000000000001',md5('3023-money-Order known')::uuid,'PO-MONEY-1','Issued','2026-01-01',80,'USD','ORDER-REFERENCE'),
  ('30231000-0000-0000-0000-000000000001',md5('3023-money-Unknown invoice with order')::uuid,'PO-MONEY-2','Issued','2026-01-01',70,'USD',null);
-insert into procurement_invoices (id,org_id,procurement_id,vi_number,invoice_date,status,amount,currency,external_ref) values
- ('30231000-0000-0000-0000-000000000101','30231000-0000-0000-0000-000000000001',md5('3023-money-Partial payment')::uuid,'VI-MONEY-1','2026-01-01','Received',100,'USD','INVOICE-REFERENCE'),
- ('30231000-0000-0000-0000-000000000102','30231000-0000-0000-0000-000000000001',md5('3023-money-Unknown invoice with order')::uuid,'VI-MONEY-2','2026-01-01','Received',null,'USD',null),
- ('30231000-0000-0000-0000-000000000103','30231000-0000-0000-0000-000000000001',md5('3023-money-No amount invoice')::uuid,'VI-MONEY-3','2026-01-01','Received',null,'USD',null),
- ('30231000-0000-0000-0000-000000000104','30231000-0000-0000-0000-000000000001',md5('3023-money-Mixed invoice')::uuid,'VI-MONEY-4','2026-01-01','Received',50,'USD',null);
+insert into procurement_invoices (id,org_id,procurement_id,vi_number,invoice_date,status,amount,tax_treatment,tax_amount,currency,external_ref) values
+ ('30231000-0000-0000-0000-000000000101','30231000-0000-0000-0000-000000000001',md5('3023-money-Partial payment')::uuid,'VI-MONEY-1','2026-01-01','Received',100,'exclusive',0,'USD','INVOICE-REFERENCE'),
+ ('30231000-0000-0000-0000-000000000102','30231000-0000-0000-0000-000000000001',md5('3023-money-Unknown invoice with order')::uuid,'VI-MONEY-2','2026-01-01','Received',null,'exclusive',0,'USD',null),
+ ('30231000-0000-0000-0000-000000000103','30231000-0000-0000-0000-000000000001',md5('3023-money-No amount invoice')::uuid,'VI-MONEY-3','2026-01-01','Received',null,'exclusive',0,'USD',null),
+ ('30231000-0000-0000-0000-000000000104','30231000-0000-0000-0000-000000000001',md5('3023-money-Mixed invoice')::uuid,'VI-MONEY-4','2026-01-01','Received',50,'exclusive',0,'USD',null);
 insert into payments (org_id,procurement_id,invoice_id,pay_number,status,date,amount,currency)
 values ('30231000-0000-0000-0000-000000000001',md5('3023-money-Partial payment')::uuid,
  '30231000-0000-0000-0000-000000000101','PAY-MONEY-1','Paid','2026-01-02',40,'USD'),
