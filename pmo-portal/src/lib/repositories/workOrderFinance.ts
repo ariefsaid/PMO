@@ -41,11 +41,11 @@ function isRefused(err: unknown): boolean {
   return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code);
 }
 
-async function load(projectId: string, readBilling: () => Promise<WorkOrderBillingRow[]> = () => listWorkOrderBilling(projectId)): Promise<ProjectPlanVsActual> {
+async function load(projectId: string, readBilling: () => Promise<WorkOrderBillingRow[]> = () => listWorkOrderBilling(projectId), readCost: () => Promise<CostAmountLine[]> = () => listProjectCostAmounts(projectId)): Promise<ProjectPlanVsActual> {
   let unavailableProject = false;
   // The cost read is the access gate for the plan. Once it resolves, the plan does not
   // need to wait for the unrelated work-order, billing, or project-finance reads.
-  const moneyRead = listProjectCostAmounts(projectId).then((lines): CostAmountLine[] | null => lines, (err) => {
+  const moneyRead = readCost().then((lines): CostAmountLine[] | null => lines, (err) => {
     if (isRefused(err)) { unavailableProject = (err as { code?: string }).code === 'P0002'; return null; }
     throw err;
   });
@@ -146,7 +146,7 @@ export const workOrderFinanceRepository = {
     }
   }),
   /** `readBilling` lets the caller supply the project's billing read (the page's cached one), so it is fetched once. */
-  projectPlanVsActual: (projectId: string, readBilling?: () => Promise<WorkOrderBillingRow[]>): Promise<ProjectPlanVsActual> => wrap(() => load(projectId, readBilling)),
+  projectPlanVsActual: (projectId: string, readBilling?: () => Promise<WorkOrderBillingRow[]>, readCost?: () => Promise<CostAmountLine[]>): Promise<ProjectPlanVsActual> => wrap(() => load(projectId, readBilling, readCost)),
   setPlan: (projectId: string, workOrderId: string, changes: readonly PlanChange[]): Promise<void> => wrap(() => setWorkOrderPlan(projectId, workOrderId, changes)),
   setSplit: (projectId: string, split: readonly SplitPercent[]): Promise<number> => wrap(() => setSharedSplit(projectId, split)),
   clearSplit: (projectId: string): Promise<number> => wrap(() => clearSharedSplit(projectId)),

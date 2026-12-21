@@ -92,7 +92,7 @@ export const workOrderCostRepository = {
   /** Per-source money behind the lines (#2518); `null` for a source the caller cannot read. */
   costLinks: (lines: WorkOrderCostLine[]) => wrap(() => listWorkOrderCostLinks(lines)),
   timesheetLabels: (lines: WorkOrderCostLine[]) => wrap(() => listWorkOrderTimesheetLabels(lines)),
-  costMoney: (lines: WorkOrderCostLine[]) => wrap(() => listWorkOrderCostMoney(lines)),
+  costMoney: (lines: WorkOrderCostLine[], readProject?: (projectId: string) => Promise<import('@/src/lib/db/workOrderFinance').CostAmountRow[]>) => wrap(() => listWorkOrderCostMoney(lines, readProject)),
   /** One work order's cost lines, grouped by source — the foundation #2518/#2519/#2523 read. */
   costLinesBySource: async (workOrderId: string) => groupCostLinesBySource(await wrap(() => listWorkOrderCostLines(workOrderId))),
 };

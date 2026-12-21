@@ -8,8 +8,8 @@ import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 /** #2519: one project's plan versus actual per work order and discipline. Keys carry org_id (tenant scope). */
 
-export function useProjectPlanVsActual(projectId: string, enabled = true) {
-  return useQuery(projectPlanVsActualQuery(useAuth().currentUser?.org_id, projectId, enabled));
+export function useProjectPlanVsActual(projectId: string, enabled = true, scope?: Parameters<typeof projectPlanVsActualQuery>[3]) {
+  return useQuery(projectPlanVsActualQuery(useAuth().currentUser?.org_id, projectId, enabled, scope));
 }
 
 /** Refresh every project-money consumer in this organisation. */
