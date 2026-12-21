@@ -17,17 +17,27 @@ export function startupPreload(firstPaintModules: Record<string, readonly string
         // where it is no longer a facade.
         const isStartupApp = (id: string | null | undefined): boolean => !!id?.replaceAll('\\', '/').endsWith('/startupApp.tsx');
         const entry = Object.keys(bundle).find((file) => bundle[file].type === 'chunk' && (isStartupApp(bundle[file].facadeModuleId) || bundle[file].moduleIds?.some(isStartupApp)));
+        const isRoutePreload = (id: string | null | undefined): boolean => !!id?.replaceAll('\\', '/').endsWith('/routePreload.ts');
         const visited = new Set<string>();
         const tags: HtmlTagDescriptor[] = [];
-        const visit = (file: string): void => {
+        const visit = (file: string, followImports: boolean): void => {
           if (visited.has(file) || bundle[file]?.type !== 'chunk') return;
           visited.add(file);
           const href = `${base.endsWith('/') ? base : `${base}/`}${file}`;
           if (!html.includes(`href="${href}"`)) tags.push({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href }, injectTo: 'head' });
           // Dynamic page/chart/panel imports stay deferred; only the app's static graph belongs here.
-          for (const dependency of bundle[file].imports ?? []) visit(dependency);
+          if (followImports) for (const dependency of bundle[file].imports ?? []) visit(dependency, true);
         };
-        if (entry) visit(entry);
+        if (entry) {
+          visit(entry, true);
+          // The entry imports routePreload dynamically. Hint its chunk so the download starts beside
+          // startup without evaluating it or following its lazy page imports.
+          const routePreload = Object.keys(bundle).find((file) => {
+            const chunk = bundle[file];
+            return chunk.type === 'chunk' && (isRoutePreload(chunk.facadeModuleId) || chunk.moduleIds?.some(isRoutePreload));
+          });
+          if (routePreload) visit(routePreload, false);
+        }
         const routeHints: Record<string, string[]> = {};
         if (entry) for (const [route, sources] of Object.entries(firstPaintModules)) {
           const files = new Set<string>();
