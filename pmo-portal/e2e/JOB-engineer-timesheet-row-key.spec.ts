@@ -54,7 +54,20 @@ test('engineer saves and reloads separate work orders for one project and day', 
     await expect(page.getByTestId('tsgrid-daily-total-0')).toHaveText('0');
     await page.getByTestId('timesheets-copy-last-week').getByRole('button').click();
     await expect(page.getByTestId('tsgrid-daily-total-0')).toHaveText('5');
-    await expect(page.getByTestId('tsgrid-grand-total')).toHaveText('5');
+    // Editable phone weeks put the week total in the sticky action bar.
+    const actions = page.getByTestId('timesheets-mobile-action-strip');
+    await expect(actions).toContainText('5 hours this week');
+    await page.getByTestId('tsgrid-day-1').click();
+    const tuesday = page.getByRole('textbox', { name: new RegExp(`${run} project.*${fx.workOrders[1].number}.*Tue hours`) });
+    const secondRow = tuesday.locator('xpath=ancestor::*[starts-with(@data-testid, "tsgrid-row-")]');
+    await expect(secondRow.locator('[data-testid^="tsgrid-row-total-"]')).toContainText('3 hours');
+    await tuesday.fill('2');
+    await expect(secondRow.locator('[data-testid^="tsgrid-row-total-"]')).toContainText('5 hours');
+    await expect(page.getByTestId('tsgrid-daily-total-1')).toHaveText('2');
+    await expect(page.getByTestId('tsgrid-daily-total-0')).toHaveText('5');
+    await expect(actions).toContainText('7 hours this week');
+    await expect(actions.getByRole('button', { name: 'Submit 7 hours for week 3' })).toBeEnabled();
+    await page.getByTestId('tsgrid-day-0').click();
     for (const order of fx.workOrders) {
       const input = page.getByRole('textbox', { name: new RegExp(`${run} project.*${order.number}.*Mon`) });
       await expect(input).toBeVisible();
