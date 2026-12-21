@@ -39545,6 +39545,17 @@ export type Database = {
         Args: { p_actor_id: string; p_kind: string; p_org_id: string }
         Returns: undefined
       }
+      resolve_expense_account_map_operation: {
+        Args: {
+          p_account_key: string
+          p_actor_id: string
+          p_expected_account: string | null
+          p_new_account: string | null
+          p_operation_id: string
+          p_org_id: string
+        }
+        Returns: string
+      }
       resolve_feature_internal: {
         Args: { p_key: string; p_org_id: string }
         Returns: {
@@ -39806,6 +39817,25 @@ export type Database = {
       }
       save_labour_class_assignment: { Args: { p: Json }; Returns: string }
       save_labour_cost_rate: { Args: { p: Json }; Returns: string }
+      save_labour_assignment_if_current: { Args: { p: Json; p_expected: Json }; Returns: string }
+      end_labour_assignment_if_current: { Args: { p_end: string; p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      archive_labour_assignment_if_current: { Args: { p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      save_labour_rate_if_current: { Args: { p: Json; p_expected: Json }; Returns: string }
+      end_labour_rate_if_current: { Args: { p_end: string; p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      archive_labour_rate_if_current: { Args: { p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      create_labour_class_if_absent: { Args: { p_code: string; p_name: string }; Returns: string }
+      rename_labour_class_if_current: {
+        Args: { p_id: string; p_expected_name: string; p_expected_archived_at: string | null; p_name: string }
+        Returns: undefined
+      }
+      set_labour_class_archived_if_current: {
+        Args: { p_id: string; p_expected_name: string; p_expected_archived_at: string | null; p_archived: boolean }
+        Returns: undefined
+      }
+      set_labour_cost_enabled_if_current: {
+        Args: { p_expected: boolean; p_enabled: boolean }
+        Returns: undefined
+      }
       save_labour_cost_settings: {
         Args: { p_enabled: boolean }
         Returns: undefined
@@ -40613,6 +40643,8 @@ export type Database = {
         }
         Returns: string
       }
+      set_task_template_if_unchanged: { Args: { p_before: Json; p_payload: Json }; Returns: string }
+      archive_task_template_if_unchanged: { Args: { p_before: Json }; Returns: undefined }
       set_task_template: {
         Args: { p_id: string; p_payload: Json }
         Returns: string
@@ -40621,6 +40653,29 @@ export type Database = {
         Args: {
           p_amount_tolerance_pct: number
           p_enabled: boolean
+          p_quantity_tolerance_pct: number
+        }
+        Returns: {
+          amount_tolerance_pct: number
+          enabled: boolean
+          enabled_at: string | null
+          org_id: string
+          quantity_tolerance_pct: number
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "org_three_way_match_settings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_three_way_match_settings_guarded: {
+        Args: {
+          p_amount_tolerance_pct: number
+          p_enabled: boolean
+          p_expected: Json
           p_quantity_tolerance_pct: number
         }
         Returns: {
@@ -42421,9 +42476,31 @@ export type Database = {
         Returns: boolean
       }
       wos_archive_blockers: { Args: { p_section_id: string }; Returns: string }
+      write_budget_account_map_if_unchanged: {
+        Args: {
+          p_account: string | null
+          p_action: string
+          p_category: Database["public"]["Enums"]["budget_category"]
+          p_expected: Json
+          p_id: string | null
+          p_push: boolean | null
+        }
+        Returns: undefined
+      }
       write_connect_census: {
         Args: { p_org_id: string; p_rows: Json; p_tier: string }
         Returns: undefined
+      }
+      write_expense_account_map: {
+        Args: {
+          p_account_key: string
+          p_actor_id: string
+          p_expected_account: string | null
+          p_new_account: string | null
+          p_operation_id: string
+          p_org_id: string
+        }
+        Returns: string
       }
       write_stock_erp_mirror: {
         Args: {

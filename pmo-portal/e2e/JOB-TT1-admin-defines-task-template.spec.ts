@@ -40,10 +40,12 @@ test('AC-TTPL-001 an Admin saves a work-order task template and it reopens the s
     // Task 1 is timed from the work order's start: starts that day, takes 2 days.
     await dialog.getByLabel('Dates from').nth(0).selectOption({ label: 'Start date' });
     await dialog.getByLabel('Takes (days)').fill('2');
-    await dialog.getByRole('button', { name: 'Save template' }).click();
+    await dialog.getByRole('button', { name: 'Apply change' }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
 
     const row = page.getByRole('row').filter({ hasText: name });
+    await expect(row).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
     await expect(row).toContainText('Work order', { timeout: 15_000 });
     await expect(row).toContainText('3');
 

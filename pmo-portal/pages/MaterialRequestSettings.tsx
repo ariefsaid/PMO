@@ -1,5 +1,6 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -44,7 +45,8 @@ const ChainEditor: React.FC = () => {
   // roles-that-decide FR-RTD-004/008: a step names a built-in role only while the organisation has built-in roles on.
   const builtInOn = useOrgSwitch('builtInRoles').data === true;
   const jobRoleOptions = useJobRoleOptions(t('settings.jobRoleNone', 'None: anyone with the access level'), APPROVER_TIERS);
-  const steps: ChainStepInput[] = draft ?? (chain.data ?? []).map((s) => ({ role: s.role, jobRole: s.jobRole, label: s.label, onlyOverPlan: s.onlyOverPlan }));
+  const savedSteps = (chain.data ?? []).map((s) => ({ role: s.role, jobRole: s.jobRole, label: s.label, onlyOverPlan: s.onlyOverPlan }));
+  const steps: ChainStepInput[] = draft ?? savedSteps;
   const edit = (i: number, p: Partial<ChainStepInput>) => setDraft(steps.map((s, j) => (j === i ? { ...s, ...p } : s)));
   const move = (i: number, d: -1 | 1) => { const n = [...steps]; const [x] = n.splice(i, 1); n.splice(i + d, 0, x); setDraft(n); };
   const save = async () => {
@@ -63,23 +65,34 @@ const ChainEditor: React.FC = () => {
         {chain.data && steps.length === 0 && <p className="text-muted-foreground">{t('settings.noChain', 'No steps yet. Requests cannot be sent until a chain exists.')}</p>}
       </>}>
       {chain.data && <>
-        {steps.map((s, i) => (
+        {steps.map((s, i) => {
+          const source = savedSteps[i];
+          const added = pageSave && draft !== null && !source;
+          const changed = (key: keyof ChainStepInput) => pageSave && draft !== null && !!source && source[key] !== s[key];
+          return (
           <SettingRow key={i} label={t('settings.stepN', 'Step {{n}}', { n: i + 1 })}>
             <div className="grid w-full gap-3" data-testid="chain-step">
+              {added && <SettingsChangedMark changed />}
               {(builtInOn || s.jobRole) && (
-                <SelectField label={t('settings.jobRole', 'Built-in role that decides')} value={s.jobRole ?? ''} fullWidth disabled={!canManage || !builtInOn}
-                  onChange={(v) => { const base = baseLevelOf(v); edit(i, base ? { jobRole: v, role: base } : { jobRole: null }); }}
-                  options={jobRoleOptions}
-                  helper={!builtInOn
-                    ? t('settings.jobRoleOff', 'Built-in roles are off, so this cannot change. Turn them on in Administration to pick another.')
-                    : t('settings.jobRoleHelp', 'People without a built-in role count when their access level is the one this role is built on.')} />
+                <>
+                  <SelectField label={t('settings.jobRole', 'Built-in role that decides')} value={s.jobRole ?? ''} fullWidth disabled={!canManage || !builtInOn}
+                    onChange={(v) => { const base = baseLevelOf(v); edit(i, base ? { jobRole: v, role: base } : { jobRole: null }); }}
+                    options={jobRoleOptions}
+                    helper={!builtInOn
+                      ? t('settings.jobRoleOff', 'Built-in roles are off, so this cannot change. Turn them on in Administration to pick another.')
+                      : t('settings.jobRoleHelp', 'People without a built-in role count when their access level is the one this role is built on.')} />
+                  <SettingsChangedMark changed={changed('jobRole')} />
+                </>
               )}
               <SelectField label={t('settings.role', 'Role')} value={s.role} onChange={(v) => edit(i, { role: v as Role })} fullWidth disabled={!canManage || !!s.jobRole}
                 options={ROLES.map((r) => ({ value: r, label: labels.role[r] ?? r }))}
                 helper={s.jobRole ? t('settings.roleSetByJobRole', 'Set by the built-in role.') : undefined} />
+              <SettingsChangedMark changed={changed('role')} />
               <TextField label={t('settings.purpose', 'What this step checks')} value={s.label} onChange={(v) => edit(i, { label: v })} disabled={!canManage} fullWidth />
+              <SettingsChangedMark changed={changed('label')} />
               <Checkbox checked={s.onlyOverPlan} disabled={!canManage} onChange={(v) => edit(i, { onlyOverPlan: v })}
                 label={t('settings.onlyOverPlan', 'Only when a line is over plan')}>{t('settings.onlyOverPlan', 'Only when a line is over plan')}</Checkbox>
+              <SettingsChangedMark changed={changed('onlyOverPlan')} />
               {canManage && <span className="flex flex-wrap gap-2">
                 <Button variant="ghost" size="sm" disabled={i === 0} onClick={() => move(i, -1)}>{t('settings.moveUp', 'Move up')}</Button>
                 <Button variant="ghost" size="sm" disabled={i === steps.length - 1} onClick={() => move(i, 1)}>{t('settings.moveDown', 'Move down')}</Button>
@@ -87,7 +100,8 @@ const ChainEditor: React.FC = () => {
               </span>}
             </div>
           </SettingRow>
-        ))}
+          );
+        })}
         <CanWrite entity="approvalChain" action="manage">
           <SettingRow label={t('settings.stepsLabel', 'Steps')}>
             <span className="flex flex-wrap gap-2">
@@ -109,13 +123,15 @@ const CutoffEditor: React.FC = () => {
   const m = useMaterialRequestMutations();
   const [value, setValue] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const shown = value ?? (cutoff.data ? cutoff.data.slice(0, 5) : '');
+  const baseline = cutoff.data ? cutoff.data.slice(0, 5) : '';
+  const shown = value ?? baseline;
+  const changed = value !== null && shown !== baseline;
   const save = async () => {
     setError(null);
     try { await m.setCutoff.mutateAsync(shown ? shown : null); setValue(null); toast(t('settings.cutoffSaved', 'Cut-off saved'), undefined, 'success'); }
     catch (err) { setError(refusal(err)); throw err; }
   };
-  const pageSave = useSettingsSaveEntry({ dirty: value !== null, invalid: cutoff.isError, busy: m.setCutoff.isPending, save, reset: () => { setValue(null); setError(null); } });
+  const pageSave = useSettingsSaveEntry({ dirty: changed, invalid: cutoff.isError, busy: m.setCutoff.isPending, save, reset: () => { setValue(null); setError(null); } });
   return (
     <SettingsSection id="cutoff" title={t('settings.cutoff', 'Daily cut-off')} description={t('settings.cutoffSub', 'A request needed tomorrow must be sent before this time. Leave empty for no cut-off.')}
       notice={<>
@@ -124,6 +140,7 @@ const CutoffEditor: React.FC = () => {
       </>}>
       {!cutoff.isError && <SettingRow label={t('settings.cutoffTime', 'Time')}>
         <TextField label={t('settings.cutoffTime', 'Time')} hideLabel type="time" value={shown} onChange={setValue} />
+        <SettingsChangedMark changed={pageSave && changed} />
         {!pageSave && <Button variant="primary" disabled={value === null} loading={m.setCutoff.isPending} onClick={() => { void save().catch(() => undefined); }}>{t('settings.saveCutoff', 'Save cut-off')}</Button>}
       </SettingRow>}
     </SettingsSection>
@@ -138,14 +155,16 @@ const MinLeadEditor: React.FC = () => {
   const m = useMaterialRequestMutations();
   const [value, setValue] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const shown = value ?? String(lead.data ?? 0);
+  const baseline = String(lead.data ?? 0);
+  const shown = value ?? baseline;
+  const changed = value !== null && shown !== baseline;
   const valid = /^\d+$/.test(shown) && Number(shown) <= 30;
   const save = async () => {
     setError(null);
     try { await m.setMinLead.mutateAsync(Number(shown)); setValue(null); toast(t('settings.minLeadSaved', 'Earliest day saved'), undefined, 'success'); }
     catch (err) { setError(refusal(err)); throw err; }
   };
-  const pageSave = useSettingsSaveEntry({ dirty: value !== null, invalid: lead.isError || !valid, busy: m.setMinLead.isPending, save, reset: () => { setValue(null); setError(null); } });
+  const pageSave = useSettingsSaveEntry({ dirty: changed, invalid: lead.isError || !valid, busy: m.setMinLead.isPending, save, reset: () => { setValue(null); setError(null); } });
   return (
     <SettingsSection id="earliest-day" title={t('settings.minLead', 'Earliest request day')} description={t('settings.minLeadSub', 'How many days ahead a request must be needed. 0 allows a request for today.')}
       notice={<>
@@ -154,6 +173,7 @@ const MinLeadEditor: React.FC = () => {
       </>}>
       {!lead.isError && <SettingRow label={t('settings.minLeadDays', 'Days ahead')}>
         <TextField label={t('settings.minLeadDays', 'Days ahead')} hideLabel type="number" value={shown} onChange={setValue} />
+        <SettingsChangedMark changed={pageSave && changed} />
         {!pageSave && <Button variant="primary" disabled={value === null || !valid} loading={m.setMinLead.isPending} onClick={() => { void save().catch(() => undefined); }}>{t('settings.saveMinLead', 'Save earliest day')}</Button>}
       </SettingRow>}
     </SettingsSection>
@@ -169,7 +189,8 @@ const DeliveryNoteEditor: React.FC = () => {
   const [blocksDraft, setBlocksDraft] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const blocks = blocksDraft ?? (dnQuery.data?.signatureBlocks?.length ? dnQuery.data.signatureBlocks : ['Dispatched by', 'Delivered by', 'Received by']);
+  const savedBlocks = dnQuery.data?.signatureBlocks?.length ? dnQuery.data.signatureBlocks : ['Dispatched by', 'Delivered by', 'Received by'];
+  const blocks = blocksDraft ?? savedBlocks;
 
   const editBlock = (index: number, val: string) => {
     const next = [...blocks];
@@ -186,7 +207,7 @@ const DeliveryNoteEditor: React.FC = () => {
     setBlocksDraft([...blocks, '']);
   };
 
-  const dirty = blocksDraft !== null;
+  const dirty = blocksDraft !== null && (blocks.length !== savedBlocks.length || blocks.some((b, i) => b !== savedBlocks[i]));
   const valid = blocks.length > 0 && blocks.every((b) => b.trim().length > 0);
 
   const save = async () => {
@@ -235,6 +256,7 @@ const DeliveryNoteEditor: React.FC = () => {
                   placeholder={`Block ${idx + 1}`}
                   fullWidth
                 />
+                <SettingsChangedMark changed={pageSave && blocksDraft !== null && block !== savedBlocks[idx]} />
                 <Button
                   variant="ghost"
                   size="sm"
@@ -246,7 +268,7 @@ const DeliveryNoteEditor: React.FC = () => {
                 </Button>
               </div>
             ))}
-            <span className="flex flex-wrap gap-2">
+            <span className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" onClick={addBlock}>
                 {t('settings.addSignatureBlock', 'Add signature block')}
               </Button>
@@ -260,6 +282,7 @@ const DeliveryNoteEditor: React.FC = () => {
                 {t('settings.saveDeliveryNote', 'Save delivery note settings')}
               </Button>}
             </span>
+            <SettingsChangedMark changed={pageSave && blocksDraft !== null && blocks.length !== savedBlocks.length} />
           </div>
         </SettingRow>
       )}
@@ -300,9 +323,9 @@ const StandInEditor: React.FC = () => {
     catch (err) { setError(refusal(err)); throw err; }
   };
   const adding = Boolean(standIn || from || to || delegator !== (currentUser?.id ?? ''));
-  useSettingsSaveEntry(adding ? { dirty: true, invalid: !may_ || !standIn || !from || !to, busy: m.setStandIn.isPending,
+  const addShared = useSettingsSaveEntry(adding ? { dirty: true, invalid: !may_ || !standIn || !from || !to, busy: m.setStandIn.isPending,
     save: add, reset: () => { setDelegator(currentUser?.id ?? ''); setStandIn(''); setFrom(''); setTo(''); setError(null); } } : null);
-  useSettingsSaveEntry(pendingRevokes.length ? { dirty: true, busy: m.revokeStandIn.isPending,
+  const revokeShared = useSettingsSaveEntry(pendingRevokes.length ? { dirty: true, busy: m.revokeStandIn.isPending,
     save: async () => {
       setError(null);
       let failed = false;
@@ -329,6 +352,7 @@ const StandInEditor: React.FC = () => {
               <span>{t('settings.standInRow', '{{standIn}} for {{delegator}}, {{from}} to {{to}}', { standIn: displayName(s.standInId), delegator: displayName(s.delegatorId), from: formatDay(s.startsOn), to: formatDay(s.endsOn) })}</span>
               {may('manage', 'standIn', { record: { delegator_id: s.delegatorId }, currentUserId: currentUser?.id }) &&
                 <Button variant="ghost" size="sm" onClick={() => setPendingRevokes((ids) => ids.includes(s.id) ? ids.filter((id) => id !== s.id) : [...ids, s.id])}>{pendingRevokes.includes(s.id) ? t('settings.restoreStandIn', 'Undo end') : t('settings.revoke', 'End')}</Button>}
+              <SettingsChangedMark changed={revokeShared && pendingRevokes.includes(s.id)} />
             </li>
           ))}
         </ul>
@@ -336,13 +360,16 @@ const StandInEditor: React.FC = () => {
       <SettingRow label={t('settings.addStandIn', 'Add stand-in')}>
         <div className="grid w-full gap-3">
           {error && <FormErrorStrip>{error}</FormErrorStrip>}
-          {isAdmin && <Combobox searchSurface="person-picker" module="material-requests" label={t('settings.delegator', 'Person who is away')} value={delegator || null} selectedOption={people.find((p) => p.value === delegator) ?? null}
-            onChange={setDelegator} loadOptions={() => Promise.resolve(people)} noun="person" />}
+          {isAdmin && <><Combobox searchSurface="person-picker" module="material-requests" label={t('settings.delegator', 'Person who is away')} value={delegator || null} selectedOption={people.find((p) => p.value === delegator) ?? null}
+            onChange={setDelegator} loadOptions={() => Promise.resolve(people)} noun="person" /><SettingsChangedMark changed={addShared && delegator !== (currentUser?.id ?? '')} /></>}
           <Combobox searchSurface="person-picker" module="material-requests" label={t('settings.standInPerson', 'Stand-in')} required value={standIn || null} selectedOption={people.find((p) => p.value === standIn) ?? null}
             onChange={setStandIn} loadOptions={() => Promise.resolve(people.filter((p) => p.value !== delegator))}
             placeholder={t('settings.chooseStandIn', 'Choose a colleague')} noun="person" />
+          <SettingsChangedMark changed={addShared && standIn !== ''} />
           <DateField label={t('settings.from', 'From')} required value={from} onChange={setFrom} fullWidth />
+          <SettingsChangedMark changed={addShared && from !== ''} />
           <DateField label={t('settings.to', 'To')} required value={to} min={from || undefined} onChange={setTo} fullWidth />
+          <SettingsChangedMark changed={addShared && to !== ''} />
         </div>
       </SettingRow>
     </SettingsSection>

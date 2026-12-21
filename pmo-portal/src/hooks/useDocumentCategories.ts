@@ -4,6 +4,7 @@ import { repositories } from '@/src/lib/repositories';
 import type { CategoryRole, DocumentCategory } from '@/src/lib/db/documentCategories';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
 import { viewableCategories } from '@/src/lib/documentCategories';
+import { useAuth } from '@/src/auth/useAuth';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 
 /** Org-scoped key so the cache never bleeds across tenants (defence in depth; RLS is the authority). */
@@ -27,12 +28,19 @@ export function useViewableCategories(keepId?: string) {
 /** The Admin management writes. Every one refreshes the category list; a rename or re-file also refreshes the registers. */
 export function useDocumentCategoryMutations() {
   const qc = useQueryClient();
+  const orgId = useAuth().currentUser?.org_id;
   const refresh = () => Promise.all([
     qc.invalidateQueries({ queryKey: DOCUMENT_CATEGORIES_KEY }),
     qc.invalidateQueries({ queryKey: ['project-documents'] }),
   ]);
   const repo = repositories.documentCategory;
   return {
+    // invalidateQueries can settle before React renders the new error state.
+    // Inspect this organisation's completed read before each subsequent write.
+    currentCategories: () => {
+      const query = qc.getQueryState<DocumentCategory[]>([...DOCUMENT_CATEGORIES_KEY, orgId]);
+      return query?.status === 'success' ? query.data : undefined;
+    },
     create: useMutation({ mutationFn: (v: { name: string; roles: CategoryRole[] }) => repo.create(v.name, v.roles), onSuccess: refresh }),
     rename: useMutation({ mutationFn: (v: { id: string; name: string }) => repo.rename(v.id, v.name), onSuccess: refresh }),
     /** Role access and hidden job roles in one save (both or neither). */

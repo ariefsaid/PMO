@@ -88,6 +88,21 @@ it('blocks saving invalid targets and explains the invalid field', async () => {
   expect(h.targets).not.toHaveBeenCalled();
 });
 
+it('marks staged safety list input and target fields until Reset without writing', async () => {
+  mount(); const user = userEvent.setup();
+  const list = screen.getByTestId('safety-list-check_type');
+  await user.type(within(list).getByLabelText('New fitness check types entry'), 'Draft');
+  expect(within(list).getByText('Changed')).toBeVisible();
+  const worked = screen.getByLabelText('Worked hours');
+  await user.clear(worked); await user.type(worked, '10');
+  expect(screen.getAllByText('Changed')).toHaveLength(2);
+  expect(h.add).not.toHaveBeenCalled();
+  expect(h.targets).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+  expect(worked).toHaveValue('20');
+});
+
 it('holds pending rows and targets when a read fails', async () => {
   const view = mount(); const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Archive Fitness' }));

@@ -1,4 +1,5 @@
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectField } from '@/src/components/blocks/fields';
@@ -42,6 +43,7 @@ export const UsageInstalledSourceEditor: React.FC = () => {
       <SettingRow label={t('usage.installedLabel', 'Installed material comes from')}>
         <SelectField disabled={unavailable || saving} label={t('usage.installedLabel', 'Installed material comes from')} hideLabel fullWidth value={value} onChange={(v) => setEdited(v as UsageInstalledSource)}
           options={[{ value: 'site_reports', label: t('usage.installedSiteReports', 'Validated site reports') }, { value: 'stock_issues', label: t('usage.installedStockIssues', 'Storekeeper issues to the work order (less returns)') }]} />
+        <SettingsChangedMark changed={pageSave && edited !== null && edited !== q.data} />
         {!pageSave && <Button variant="primary" disabled={unavailable || edited === null || edited === q.data} loading={saving} onClick={() => { void save().catch(() => undefined); }}>{t('usage.installedSave', 'Save source')}</Button>}
       </SettingRow>
     </SettingsSection>

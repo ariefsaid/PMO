@@ -92,13 +92,13 @@ describe('orgFeatureRepository and credits', () => {
 describe('orgSettingsRepository', () => {
   itDelegates(orgSettingsRepository as never, { ...orgs, ...spend }, [
     ['getWithholdingAccounts', 'getOrgWithholdingAccounts', []],
-    ['setWithholdingAccounts', 'setOrgWithholdingAccounts', [{ defaultAccount: '2100 - WHT', pph23Account: null, pph42Account: null }]],
+    ['setWithholdingAccounts', 'setOrgWithholdingAccounts', [{ defaultAccount: '2100 - WHT', pph23Account: null, pph42Account: null }, { old: 'A' }]],
     ['getVendorTaxAccounts', 'getOrgVendorTaxAccounts', []],
-    ['setVendorTaxAccounts', 'setOrgVendorTaxAccounts', [{ ppn: 'A' }]],
+    ['setVendorTaxAccounts', 'setOrgVendorTaxAccounts', [{ ppn: 'A' }, { old: 'A' }]],
     ['getDownPaymentItem', 'getOrgDownPaymentItem', []],
     ['getProcurementGates', 'getOrgProcurementGates', []],
     ['setProcurementGates', 'setOrgProcurementGates', [{ requirePo: true }]],
-    ['setDownPaymentItem', 'setOrgDownPaymentItem', ['DP']],
+    ['setDownPaymentItem', 'setOrgDownPaymentItem', ['DP', null]],
     ['getProjectNumberPattern', 'getOrgProjectNumberPattern', []],
     ['getProjectNumberTimezone', 'getOrgProjectNumberTimezone', []],
     ['setProjectNumberPattern', 'setOrgProjectNumberPattern', ['PRJ-{YY}-{NNNN}']],

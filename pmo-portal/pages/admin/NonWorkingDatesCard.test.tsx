@@ -83,6 +83,19 @@ describe('Administration non-working date drafts', () => {
     expect(screen.getByLabelText('Label (optional)')).toHaveValue('');
     expect(s.remove).not.toHaveBeenCalled();
   });
+
+  it('marks typed date fields and clears the marks on Reset without writing', async () => {
+    mount();
+    await userEvent.type(screen.getByLabelText('Date'), '2026-12-24');
+    await userEvent.type(screen.getByLabelText('Label (optional)'), 'Holiday');
+    expect(screen.getAllByText('Changed')).toHaveLength(2);
+    expect(s.add).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Date')).toHaveValue('');
+    expect(screen.getByLabelText('Label (optional)')).toHaveValue('');
+    expect(s.add).not.toHaveBeenCalled();
+  });
   it('preserves a duplicate draft for correction and blocks saving it', async () => {
     s.list = [{ date: '2026-12-24', label: 'Closure', createdAt: '2026-01-01T00:00:00Z' }];
     mount();

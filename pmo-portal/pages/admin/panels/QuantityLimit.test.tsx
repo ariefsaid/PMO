@@ -53,3 +53,16 @@ it('does not offer a write to a restricted role', () => {
  expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
  h.role = 'Admin';
 });
+
+it('marks a staged limit and clears the mark on Reset without writing', async () => {
+ h.role = 'Admin'; h.limit = 3; h.save.mockReset();
+ render(<MemoryRouter><SettingsSaveProvider administration><QuantityLimit /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>);
+ const input = screen.getByLabelText('Limit per work order');
+ await userEvent.clear(input); await userEvent.type(input, '7');
+ expect(screen.getByText('Changed')).toBeVisible();
+ expect(h.save).not.toHaveBeenCalled();
+ await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+ expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+ expect(input).toHaveValue('3');
+ expect(h.save).not.toHaveBeenCalled();
+});

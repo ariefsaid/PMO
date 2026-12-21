@@ -54,16 +54,19 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
   const persisted = (query.data ?? []).filter((row) => !row.archived_at);
   const drafts = useSettingsListDrafts<WorkOrderListEntry, WorkOrderListInput>(persisted, {
     canCreate, canEdit, canArchive, refusals,
-    loading: query.isError || !query.data,
+    loading: query.isError || !query.data, refreshing: query.isFetching, busy: save.isPending || archive.isPending,
+    conflict: t('administration:pageSave.listConflict', 'This entry changed or was removed. Reset the draft and review the current list.'),
+    unavailable: t('administration:pageSave.listUnavailable', 'This change cannot be saved while the list or permission is unavailable.'),
     makeRow: (id, input) => ({ id, archived_at: null, ...input }),
     write: save.mutateAsync,
     archive: archive.mutateAsync,
   });
   const rows = drafts.rows;
-  const addButton = canCreate && <Button disabled={drafts.saving} variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrders:lists.add', 'Add')}</Button>;
+  const addButton = canCreate && <Button disabled={drafts.saving || query.isError || !query.data || query.isFetching} variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrders:lists.add', 'Add')}</Button>;
 
   const runArchive = async () => {
     if (!archiveFor) return;
+    if (!canArchive || query.isError || !query.data || query.isFetching || save.isPending || archive.isPending || drafts.saving) return;
     if (drafts.deferred) {
       drafts.archive(archiveFor);
       setArchiveFor(null);
@@ -85,9 +88,8 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
     </div>
     <div className="min-w-0 space-y-3">
     {rows.length > 0 && addButton}
-    {query.isError ? (
-      <ListState variant="error" title={t('workOrders:lists.loadError', "Couldn't load the list")} onRetry={() => void query.refetch()} />
-    ) : !query.data ? (
+    {query.isError && <ListState variant="error" title={t('workOrders:lists.loadError', "Couldn't load the list")} onRetry={() => void query.refetch()} />}
+    {!query.data && !drafts.changes.size ? (
       <ListState variant="loading" rows={2} />
     ) : rows.length === 0 ? (
       <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -100,7 +102,7 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
           <tr className="text-left text-muted-foreground">
             <th scope="col" className="py-2 pr-4 font-normal">{t('workOrders:lists.code', 'Code')}</th>
             <th scope="col" className="py-2 pr-4 font-normal">{t('workOrders:lists.name', 'Name')}</th>
-            {(canEdit || canArchive) && <th scope="col" className="py-2 font-normal"><span className="sr-only">{t('workOrders:lists.actions', 'Actions')}</span></th>}
+            {(canEdit || canArchive || drafts.changes.size > 0) && <th scope="col" className="py-2 font-normal"><span className="sr-only">{t('workOrders:lists.actions', 'Actions')}</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -110,10 +112,11 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
                 {drafts.changes.has(row.id) && <span className="block text-control text-muted-foreground">
                   {drafts.changes.get(row.id)?.kind === 'archive' ? t('administration:pageSave.pendingArchive', 'Will be archived') : t('administration:pageSave.changed', 'Changed')}
                 </span>}
-                {drafts.changes.get(row.id)?.error && <span role="alert" className="block text-destructive-text">{drafts.changes.get(row.id)?.error}</span>}
+                {drafts.conflict(row.id) && <span role="alert" className="block text-destructive-text">{t('administration:pageSave.listConflict', 'This entry changed or was removed. Reset the draft and review the current list.')}</span>}
+                {!drafts.conflict(row.id) && drafts.changes.get(row.id)?.error && <span role="alert" className="block text-destructive-text">{drafts.changes.get(row.id)?.error}</span>}
               </td>
               <td className="py-2 pr-4">{row.name}{row.description ? <span className="block text-muted-foreground">{row.description}</span> : null}</td>
-              {(canEdit || canArchive) && <td className="py-2 text-right">
+              {(canEdit || canArchive || drafts.changes.size > 0) && <td className="py-2 text-right">
                 <div className="flex justify-end gap-1.5">
                   {drafts.changes.has(row.id) && <Button disabled={drafts.saving} variant="ghost" size="sm" onClick={() => drafts.remove(row.id)}>{t('administration:pageSave.reset', 'Reset')}</Button>}
                   {canEdit && drafts.changes.get(row.id)?.kind !== 'archive' && <Button disabled={drafts.saving} variant="ghost"  size="sm" aria-label={t('workOrders:lists.editLabel', 'Edit {{name}}', { name: row.name })} onClick={() => setForm({ mode: 'edit', row })}>{t('workOrders:lists.edit', 'Edit')}</Button>}
@@ -126,9 +129,12 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
       </Table>
     )}
     </div>
-    {form && <EntryForm kind={kind} target={form} pending={save.isPending} refusals={refusals}
+    {form && <EntryForm kind={kind} target={form} pending={save.isPending || drafts.saving} refusals={refusals}
       onClose={() => setForm(null)}
       onSave={async (input) => {
+        if ((form.mode === 'create' ? !canCreate : !canEdit) || query.isError || !query.data || query.isFetching || save.isPending || archive.isPending || drafts.saving) {
+          throw new Error(t('administration:pageSave.listUnavailable', 'This change cannot be saved while the list or permission is unavailable.'));
+        }
         if (drafts.deferred) {
           drafts.edit(form, input);
           setForm(null);

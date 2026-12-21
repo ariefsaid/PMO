@@ -1,6 +1,7 @@
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { FieldError } from '@/src/components/blocks/form';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -76,6 +77,7 @@ export function useNamedListDrafts(options: {
           ? t('listChange.restore', 'Restore') : item.original ? t('listChange.rename', 'Rename {{name}} to', { name: item.original.name })
           : t('listChange.add', 'Add')}</span>
         <span className="min-w-0 flex-1 break-words">{item.name}</span>
+        <SettingsChangedMark changed />
         <Button type="button" size="sm" variant="ghost" disabled={section?.saving} onClick={() => discard(item.key)}>
           {t('listChange.undo', 'Undo')}
         </Button>

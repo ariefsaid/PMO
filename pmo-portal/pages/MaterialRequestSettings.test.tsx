@@ -132,6 +132,8 @@ describe('material request approval settings', () => {
 
       // Change a block, then save
       await userEvent.type(screen.getAllByRole('textbox', { name: /Signature block 3/i })[0], ' (site)');
+      expect(screen.getByText('Changed')).toBeVisible();
+      expect(h.setDeliveryNoteSettings).not.toHaveBeenCalled();
       const saveBtn = screen.getByRole('button', { name: 'Save' });
       await userEvent.click(saveBtn);
 
@@ -166,5 +168,17 @@ describe('material request approval settings', () => {
       { id: 'u2', full_name: 'Dua', status: 'active' },
     ];
     h.standIns = [{ id: 's1', delegatorId: 'u1', standInId: 'u2', startsOn: '2026-11-20', endsOn: '2026-11-22', revokedAt: null }];
+  });
+
+  it('marks staged request settings and clears the mark on Reset without writing', async () => {
+    h.role = 'Admin';
+    h.cutoff.mockReset().mockResolvedValue(undefined);
+    render(<MemoryRouter initialEntries={['/?section=cutoff']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+    await userEvent.type(screen.getByLabelText('Time'), '16:30');
+    expect(screen.getByText('Changed')).toBeVisible();
+    expect(h.cutoff).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+    expect(h.cutoff).not.toHaveBeenCalled();
   });
 });

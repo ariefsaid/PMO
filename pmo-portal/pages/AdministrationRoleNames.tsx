@@ -1,4 +1,5 @@
 import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -89,6 +90,7 @@ const RoleNameCard: React.FC<{ role: BuiltInRole; current?: Partial<Record<RoleN
             <p className="mb-1 text-control font-medium xl:sr-only">{LOCALE_NAME[locale]}</p>
             <TextField label={t('administration:roleNames.name', 'Name')} hideLabel disabled={!canEdit || busy} value={names[locale]} placeholder={fallback} helper={!names[locale] ? `${t('administration:terminology.default', 'Default')}: ${fallback}` : undefined}
               maxLength={ROLE_NAME_MAX} onChange={(v) => setNames((n) => ({ ...n, [locale]: v }))} fullWidth />
+            <SettingsChangedMark changed={pageSave && names[locale] !== (current?.[locale] ?? '')} />
           </div>
         );
       })}

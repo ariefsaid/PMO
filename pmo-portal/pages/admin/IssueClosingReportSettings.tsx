@@ -16,6 +16,7 @@ import {
   useIssueDepartmentGroupMutations,
 } from '@/src/hooks/useIssueClosingReport';
 import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import type { IssueDepartmentGroup } from '@/src/lib/db/issueClosingReport';
 
 type Group = Pick<IssueDepartmentGroup, 'id' | 'name' | 'issue_types'>;
@@ -183,6 +184,7 @@ export const IssueClosingReportSettings: React.FC = () => {
   };
 
   const settings = settingsQuery.data;
+  const editingBaseline = editingGroup ? groupsQuery.data?.find((group) => group.id === editingGroup.id) : undefined;
 
   return (
     <section id="issue-closing-report-settings" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="issue-closing-report-heading">
@@ -196,17 +198,20 @@ export const IssueClosingReportSettings: React.FC = () => {
       </div>
 
       <fieldset disabled={busy} className="min-w-0 space-y-4"><div className="max-w-sm">
-        {settingsQuery.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void settingsQuery.refetch()} /> : settingsQuery.isPending ? <ListState variant="loading" rows={1} /> : <SelectField
-          id="admin-report-grouping-mode"
-          label={t('issueClosingReport.groupingMode', 'Default grouping')}
-          value={mode ?? settings?.grouping_mode ?? 'type'}
-          onChange={(val) => onGroupingModeChange(val as 'type' | 'department_groups')}
-          options={[
-            { value: 'type', label: t('issueClosingReport.modeType', 'By issue type') },
-            { value: 'department_groups', label: t('issueClosingReport.modeDepartmentGroups', 'By custom department groups') },
-          ]}
-          disabled={updateSettings.isPending}
-        />}
+        {settingsQuery.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void settingsQuery.refetch()} /> : settingsQuery.isPending ? <ListState variant="loading" rows={1} /> : <>
+          <SelectField
+            id="admin-report-grouping-mode"
+            label={t('issueClosingReport.groupingMode', 'Default grouping')}
+            value={mode ?? settings?.grouping_mode ?? 'type'}
+            onChange={(val) => onGroupingModeChange(val as 'type' | 'department_groups')}
+            options={[
+              { value: 'type', label: t('issueClosingReport.modeType', 'By issue type') },
+              { value: 'department_groups', label: t('issueClosingReport.modeDepartmentGroups', 'By custom department groups') },
+            ]}
+            disabled={updateSettings.isPending}
+          />
+          <SettingsChangedMark changed={shared && mode !== undefined} />
+        </>}
       </div>
 
       {/* Department Groups Editor */}
@@ -235,16 +240,22 @@ export const IssueClosingReportSettings: React.FC = () => {
                 {editingGroup?.id === grp.id ? (
                   <form onSubmit={handleUpdateGroup} className="flex-1 space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <TextField
-                        label={t('issueClosingReport.groupName', 'Department name')}
-                        value={editingGroup.name}
-                        onChange={(name) => setEditingGroup({ ...editingGroup, name })}
-                      />
-                      <TextField
-                        label={t('issueClosingReport.issueTypes', 'Issue types (comma-separated)')}
-                        value={editingTypes}
-                        onChange={setEditingTypes}
-                      />
+                      <div className="min-w-0">
+                        <TextField
+                          label={t('issueClosingReport.groupName', 'Department name')}
+                          value={editingGroup.name}
+                          onChange={(name) => setEditingGroup({ ...editingGroup, name })}
+                        />
+                        <SettingsChangedMark changed={shared && editingGroup.name !== (editingBaseline?.name ?? editingGroup.name)} />
+                      </div>
+                      <div className="min-w-0">
+                        <TextField
+                          label={t('issueClosingReport.issueTypes', 'Issue types (comma-separated)')}
+                          value={editingTypes}
+                          onChange={setEditingTypes}
+                        />
+                        <SettingsChangedMark changed={shared && editingTypes !== (editingBaseline?.issue_types.join(', ') ?? editingTypes)} />
+                      </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <Button type="submit" variant="primary" size="sm" disabled={saveGroup.isPending}>
@@ -301,18 +312,24 @@ export const IssueClosingReportSettings: React.FC = () => {
           </h4>
           <form onSubmit={handleAddGroup} className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <TextField
-                label={t('issueClosingReport.groupName', 'Department name')}
-                placeholder={t('issueClosingReport.groupNamePlaceholder', 'e.g. Civil & Earthworks')}
-                value={newName}
-                onChange={setNewName}
-              />
-              <TextField
-                label={t('issueClosingReport.issueTypes', 'Issue types (comma-separated)')}
-                placeholder={t('issueClosingReport.issueTypesPlaceholder', 'e.g. Civil, Excavation, Concrete')}
-                value={newTypes}
-                onChange={setNewTypes}
-              />
+              <div className="min-w-0">
+                <TextField
+                  label={t('issueClosingReport.groupName', 'Department name')}
+                  placeholder={t('issueClosingReport.groupNamePlaceholder', 'e.g. Civil & Earthworks')}
+                  value={newName}
+                  onChange={setNewName}
+                />
+                <SettingsChangedMark changed={shared && newName !== ''} />
+              </div>
+              <div className="min-w-0">
+                <TextField
+                  label={t('issueClosingReport.issueTypes', 'Issue types (comma-separated)')}
+                  placeholder={t('issueClosingReport.issueTypesPlaceholder', 'e.g. Civil, Excavation, Concrete')}
+                  value={newTypes}
+                  onChange={setNewTypes}
+                />
+                <SettingsChangedMark changed={shared && newTypes !== ''} />
+              </div>
             </div>
             <Button type="submit" variant="primary" size="sm" disabled={!newName.trim() || saveGroup.isPending}>
               <Icon name="plus" />

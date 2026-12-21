@@ -1,4 +1,6 @@
 import React from 'react';
+import { MemoryRouter } from 'react-router';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,21 +12,24 @@ const h = vi.hoisted(() => ({
   role: 'Admin' as string,
   users: [{ id: 'u1', full_name: 'Sam', email: 's@example.com', role: 'Engineer' }, { id: 'u2', full_name: 'Pat', email: 'p@example.com', role: 'Finance' }] as Array<{ id: string; full_name: string | null; email: string | null; role: string }>,
   enabled: false,
+  assignments: [{ id: 'a1', workerId: 'w1', workerName: 'Budi', classId: 'c1', effectiveFrom: '2026-10-01', effectiveTo: null as string | null }],
   classes: [{ id: 'c1', code: 'direct', name: 'Direct', archivedAt: null }, { id: 'c2', code: 'guard', name: 'Guard', archivedAt: null }],
   rates: [{ id: 'r1', subjectKind: 'role', personId: null, personName: null, roleKey: 'Engineer' as string | null, classId: 'c1', basis: 'hourly', amount: '50000.00',
     overtimeMultiplier: '1.50', dayHours: '8.00', monthHours: '173.00', effectiveFrom: '2026-11-01', effectiveTo: null }],
-  repo: { setEnabled: vi.fn(), renameClass: vi.fn(), addClass: vi.fn(), archiveClass: vi.fn(), saveRate: vi.fn(), endRate: vi.fn(), archiveRate: vi.fn(),
+  repo: { applyInterval: vi.fn(), applyIfCurrent: vi.fn(), setEnabled: vi.fn(), renameClass: vi.fn(), addClass: vi.fn(), archiveClass: vi.fn(), saveRate: vi.fn(), endRate: vi.fn(), archiveRate: vi.fn(),
     saveAssignment: vi.fn(), endAssignment: vi.fn(), archiveAssignment: vi.fn() },
 }));
 vi.mock('@/src/hooks/useLabourCost', () => ({
-  useLabourCostEnabled: () => ({ data: h.enabled, isError: false, refetch: vi.fn() }),
-  useLabourClasses: () => ({ data: h.enabled ? h.classes : undefined, isError: false, refetch: vi.fn() }),
-  useLabourRates: () => ({ data: h.enabled ? h.rates : undefined, isError: false, refetch: vi.fn() }),
-  useLabourClassAssignments: () => ({ data: [], isError: false, refetch: vi.fn() }),
+  useLabourCostEnabled: () => ({ data: h.enabled, isError: false, refetch: async () => ({ data: h.enabled }) }),
+  useLabourClasses: () => ({ data: h.enabled ? h.classes : undefined, isError: false, refetch: async () => ({ data: h.enabled ? h.classes : undefined }) }),
+  useLabourRates: () => ({ data: h.enabled ? h.rates : undefined, isError: false, refetch: async () => ({ data: h.enabled ? h.rates : undefined }) }),
+  useLabourClassAssignments: () => ({ data: h.assignments, isError: false, refetch: async () => ({ data: h.assignments }) }),
   usePeopleWithoutLogin: () => ({ data: [], isError: false, isPending: false, refetch: vi.fn() }),
   useLabourCostMutations: () => {
     const wrap = (fn: (...a: never[]) => unknown) => ({ isPending: false, mutate: (v: never, o?: { onSuccess?: () => void; onError?: (e: unknown) => void }) => { Promise.resolve(fn(v)).then(() => o?.onSuccess?.(), (e) => o?.onError?.(e)); }, mutateAsync: async (v: never) => fn(v) });
     return {
+      applyInterval: wrap(h.repo.applyInterval),
+      applyIfCurrent: wrap(h.repo.applyIfCurrent),
       setEnabled: wrap(h.repo.setEnabled), addClass: wrap(h.repo.addClass), renameClass: wrap(h.repo.renameClass), archiveClass: wrap(h.repo.archiveClass),
       saveRate: wrap(h.repo.saveRate), endRate: wrap(h.repo.endRate), archiveRate: wrap(h.repo.archiveRate),
       saveAssignment: wrap(h.repo.saveAssignment), endAssignment: wrap(h.repo.endAssignment), archiveAssignment: wrap(h.repo.archiveAssignment),
@@ -195,5 +200,212 @@ describe('AC-LCM-018 labour cost settings', () => {
     await user.click(within(rateRow).getByRole('button', { name: 'Archive' }));
     await user.click(screen.getByRole('button', { name: 'Archive rate' }));
     await waitFor(() => expect(screen.getAllByText(/would change hours already priced/i).length).toBeGreaterThan(0));
+  });
+});
+
+describe('Administration labour cost drafts', () => {
+  const section = () => <MemoryRouter><ToastProvider><SettingsSaveProvider administration>
+    <LabourCostSettings /><SettingsSaveAction />
+  </SettingsSaveProvider></ToastProvider></MemoryRouter>;
+
+  async function addGuardRate(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: 'Add rate' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.selectOptions(dialog.getByLabelText(/^Applies to/), 'class');
+    await user.selectOptions(dialog.getByLabelText(/^Class/), 'c2');
+    await user.type(dialog.getByLabelText(/^Amount/), '40000');
+    await user.type(dialog.getByLabelText(/^From/), '2026-12-01');
+    await user.click(dialog.getByRole('button', { name: 'Apply change' }));
+  }
+
+  it.each([true, false])('blocks a class archive and dependent rate together (archive first %s)', async archiveFirst => {
+    h.enabled = true;
+    const user = userEvent.setup();
+    render(section());
+    const archive = () => user.click(screen.getByRole('button', { name: 'Archive Guard' }));
+    if (archiveFirst) await archive();
+    await addGuardRate(user);
+    if (!archiveFirst) await archive();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    expect(screen.getByText(/Undo the archive/)).toBeVisible();
+    await user.click(screen.getAllByRole('button', { name: 'Undo' })[0]);
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  });
+
+  it('detects an intervening class rate with a different start date', async () => {
+    h.enabled = true;
+    const user = userEvent.setup();
+    const view = render(section());
+    await addGuardRate(user);
+    const original = h.rates;
+    try {
+      h.rates = [...original, { ...original[0], id: 'r2', subjectKind: 'class', roleKey: null, classId: 'c2', effectiveFrom: '2026-11-30' }];
+      view.rerender(section());
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    } finally { h.rates = original; }
+  });
+
+  it('checks the switch and code together when saving a new class', async () => {
+    h.enabled = true;
+    const user = userEvent.setup();
+    render(section());
+    await user.click(screen.getByRole('button', { name: 'Add class' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText(/^Code/), 'crew');
+    await user.type(dialog.getByLabelText(/^Name/), 'Crew');
+    await user.click(dialog.getByRole('button', { name: 'Apply change' }));
+    expect(h.repo.applyIfCurrent).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(h.repo.applyIfCurrent).toHaveBeenCalledWith({ kind: 'create', code: 'crew', name: 'Crew' });
+    expect(h.repo.addClass).not.toHaveBeenCalled();
+  });
+
+  it('keeps a conflicting rename visible and requires undo after a concurrent save', async () => {
+    h.enabled = true;
+    h.repo.applyIfCurrent.mockRejectedValueOnce(Object.assign(new Error('labour class changed'), { code: '40001' }));
+    const user = userEvent.setup();
+    render(section());
+    await user.click(screen.getByRole('button', { name: 'Rename Guard' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText(/Name/), ' A');
+    await user.click(dialog.getByRole('button', { name: 'Apply change' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(h.repo.applyIfCurrent).toHaveBeenCalledWith({ kind: 'rename', before: h.classes[1], name: 'Guard A' });
+    expect(h.repo.renameClass).not.toHaveBeenCalled();
+    await screen.findByText(/This row changed/);
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText(/This row changed/)).toBeNull();
+  });
+
+  it('stages the switch and lets Finance reset or save it', async () => {
+    h.role = 'Finance';
+    const user = userEvent.setup();
+    render(section());
+    const box = screen.getByRole('checkbox');
+    await user.click(box);
+    expect(h.repo.setEnabled).not.toHaveBeenCalled();
+    expect(box).toBeChecked();
+    expect(screen.getAllByText('Changed').length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(box).not.toBeChecked();
+    expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+    await user.click(box);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(h.repo.applyIfCurrent).toHaveBeenCalledWith({ kind: 'switch', before: false, enabled: true }));
+  });
+
+  it('saves classes and rates together and retries only a refused rate', async () => {
+    h.enabled = true;
+    h.repo.applyInterval.mockRejectedValueOnce(Object.assign(new Error('locked'), { code: '23514' }));
+    const user = userEvent.setup();
+    render(section());
+    await user.click(screen.getByRole('button', { name: 'Archive Guard' }));
+    await user.click(within(screen.getByTestId('labour-rates')).getByRole('button', { name: 'Archive' }));
+    await user.click(screen.getByRole('button', { name: 'Archive rate' }));
+    expect(h.repo.archiveClass).not.toHaveBeenCalled();
+    expect(h.repo.archiveRate).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText(/would change hours already priced/i);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(h.repo.applyInterval).toHaveBeenCalledTimes(2));
+    expect(h.repo.applyInterval).toHaveBeenCalledWith({ kind: 'rate', action: 'archive', row: h.rates[0], observed: h.rates });
+    expect(h.repo.archiveRate).not.toHaveBeenCalled();
+    expect(h.repo.applyIfCurrent).toHaveBeenCalledTimes(1);
+    expect(h.repo.applyIfCurrent).toHaveBeenCalledWith({ kind: 'archive', before: h.classes[1], archived: true });
+    expect(h.repo.archiveClass).not.toHaveBeenCalled();
+  });
+
+  it('blocks overlapping staged rate edits before either write', async () => {
+    h.enabled = true;
+    const original = h.rates;
+    h.rates = [original[0], { ...original[0], id: 'r2', effectiveFrom: '2026-12-01' }];
+    try {
+      const user = userEvent.setup();
+      render(section());
+      const rows = within(screen.getByTestId('labour-rates')).getAllByRole('row');
+      await user.click(within(rows[1]).getByRole('button', { name: 'Archive' }));
+      await user.click(screen.getByRole('button', { name: 'Archive rate' }));
+      await user.click(within(rows[2]).getByRole('button', { name: 'Archive' }));
+      await user.click(screen.getByRole('button', { name: 'Archive rate' }));
+      expect(screen.getByText(/These changes overlap/)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+      expect(h.repo.applyInterval).not.toHaveBeenCalled();
+      await user.click(screen.getAllByRole('button', { name: 'Undo' })[0]);
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    } finally { h.rates = original; }
+  });
+
+  it('blocks assignment changes sharing an endpoint, then permits independent work after undo and reopen', async () => {
+    h.enabled = true;
+    const original = h.assignments;
+    h.assignments = [
+      { ...original[0], effectiveTo: '2026-11-30' },
+      { ...original[0], id: 'a2', effectiveFrom: '2026-11-30', effectiveTo: '2026-12-31' },
+      { ...original[0], id: 'a3', workerId: 'w2', workerName: 'Sari', effectiveTo: '2026-12-31' },
+    ];
+    try {
+      const user = userEvent.setup();
+      render(section());
+      const rows = within(screen.getByTestId('labour-class-assignments')).getAllByRole('row');
+      const archive = async (row: HTMLElement) => {
+        await user.click(within(row).getByRole('button', { name: /Archive/ }));
+        await user.click(screen.getByRole('button', { name: 'Archive class' }));
+      };
+      await archive(rows[1]);
+      await archive(rows[2]);
+      expect(screen.getByText(/These changes overlap/)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+      expect(h.repo.applyInterval).not.toHaveBeenCalled();
+      await user.click(screen.getAllByRole('button', { name: 'Undo' })[0]);
+      await archive(rows[3]);
+      await user.click(within(screen.getByTestId('labour-rates')).getByRole('button', { name: 'Archive' }));
+      await user.click(screen.getByRole('button', { name: 'Archive rate' }));
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(h.repo.applyInterval).toHaveBeenCalledTimes(3));
+      expect(h.repo.applyInterval).toHaveBeenCalledWith(expect.objectContaining({ kind: 'rate', action: 'archive' }));
+      expect(h.repo.applyInterval).toHaveBeenCalledWith(expect.objectContaining({ kind: 'assignment', action: 'archive', row: expect.objectContaining({ id: 'a2' }) }));
+      expect(h.repo.applyInterval).toHaveBeenCalledWith(expect.objectContaining({ kind: 'assignment', action: 'archive', row: expect.objectContaining({ id: 'a3' }) }));
+      await archive(rows[1]);
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(h.repo.applyInterval).toHaveBeenCalledTimes(4));
+    } finally { h.assignments = original; }
+  });
+
+  it('stages crew assignment changes before saving the last day', async () => {
+    h.enabled = true;
+    const user = userEvent.setup();
+    render(section());
+    await user.click(screen.getByRole('button', { name: 'End Budi' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Last day/), '2026-11-30');
+    await user.click(within(dialog).getByRole('button', { name: 'End' }));
+    expect(h.repo.endAssignment).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(h.repo.applyInterval).toHaveBeenCalledWith({
+      kind: 'assignment', action: 'end', row: expect.objectContaining({ id: 'a1' }),
+      observed: [expect.objectContaining({ id: 'a1' })], endDate: '2026-11-30',
+    }));
+  });
+
+  it('retains staged class edits when access changes and blocks stale writes', async () => {
+    h.enabled = true;
+    const user = userEvent.setup();
+    const view = render(section());
+    await user.click(screen.getByRole('button', { name: 'Archive Guard' }));
+    h.role = 'Engineer';
+    view.rerender(section());
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    expect(screen.queryByText('Guard')).not.toBeInTheDocument();
+    h.role = 'Admin';
+    const original = h.classes;
+    try {
+      h.classes = original.map(c => ({ ...c, name: c.name + ' updated' }));
+      view.rerender(section());
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+      expect(h.repo.archiveClass).not.toHaveBeenCalled();
+    } finally { h.classes = original; }
   });
 });

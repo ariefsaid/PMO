@@ -1,5 +1,6 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import { SettingsSaveContext, useSettingsSaveDirty, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useContext, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -38,7 +39,9 @@ const CategoryRow: React.FC<{ category: PlanCategory | null; canManage: boolean;
   };
   const nameDirty = category ? name !== category.name || nameId !== (category.nameId ?? '') : !!name.trim() || !!nameId.trim();
   const pageSave = useSettingsSaveEntry(canManage && (category || adminSave) ? { dirty: nameDirty, invalid: !name.trim(), busy: m.upsertCategory.isPending, save, reset: () => { setName(category?.name ?? ''); setNameId(category?.nameId ?? ''); setError(null); } } : null);
-  useSettingsSaveEntry(adminSave && canManage && category ? { dirty: active !== category.active, busy: m.setCategoryActive.isPending, reset: () => { setActive(category.active); setError(null); }, save: async () => { setError(null); try { await m.setCategoryActive.mutateAsync({ id: category.id, active }); } catch (err) { setError(refusal(err)); throw err; } } } : null);
+  const activeShared = useSettingsSaveEntry(adminSave && canManage && category ? { dirty: active !== category.active, busy: m.setCategoryActive.isPending, reset: () => { setActive(category.active); setError(null); }, save: async () => { setError(null); try { await m.setCategoryActive.mutateAsync({ id: category.id, active }); } catch (err) { setError(refusal(err)); throw err; } } } : null);
+  const nameChanged = pageSave && (category ? name !== category.name : !!name.trim());
+  const nameIdChanged = pageSave && (category ? nameId !== (category.nameId ?? '') : !!nameId.trim());
   const toggle = async () => {
     if (!category) return;
     if (adminSave) { setActive(!active); return; }
@@ -49,18 +52,21 @@ const CategoryRow: React.FC<{ category: PlanCategory | null; canManage: boolean;
     <SettingRow label={category ? category.name : t('settings.add', 'Add category')}>
       {error && <FormErrorStrip>{error}</FormErrorStrip>}
       <div className="grid w-full gap-3 sm:grid-cols-2">
-        <TextField label={t('settings.name', 'Name')} value={name} onChange={setName} disabled={!canManage} fullWidth />
-        <TextField label={t('settings.nameId', 'Name in Bahasa Indonesia')} value={nameId} onChange={setNameId} disabled={!canManage} fullWidth />
+        <div className="min-w-0"><TextField label={t('settings.name', 'Name')} value={name} onChange={setName} disabled={!canManage} fullWidth /><SettingsChangedMark changed={nameChanged} /></div>
+        <div className="min-w-0"><TextField label={t('settings.nameId', 'Name in Bahasa Indonesia')} value={nameId} onChange={setNameId} disabled={!canManage} fullWidth /><SettingsChangedMark changed={nameIdChanged} /></div>
       </div>
       {category && !category.active && !canManage && <StatusPill variant="neutral">{t('settings.retired', 'Retired')}</StatusPill>}
       {canManage && (
-        <span className="flex min-h-10 flex-wrap items-center gap-2">
-          {category && !(adminSave ? active : category.active) && <StatusPill variant="neutral">{t('settings.retired', 'Retired')}</StatusPill>}
-          {(!pageSave || (!category && !adminSave)) && <Button variant={category ? 'outline' : 'primary'} size="sm" disabled={!dirty || !name.trim()} loading={m.upsertCategory.isPending} onClick={() => void save()}>
-            {category ? t('settings.save', 'Save') : t('settings.add', 'Add category')}
-          </Button>}
-          {category && <Button variant="ghost" size="sm" onClick={() => void toggle()}>{(adminSave ? active : category.active) ? t('settings.retire', 'Retire') : t('settings.restore', 'Restore')}</Button>}
-        </span>
+        <>
+          <span className="flex min-h-10 flex-wrap items-center gap-2">
+            {category && !(adminSave ? active : category.active) && <StatusPill variant="neutral">{t('settings.retired', 'Retired')}</StatusPill>}
+            {(!pageSave || (!category && !adminSave)) && <Button variant={category ? 'outline' : 'primary'} size="sm" disabled={!dirty || !name.trim()} loading={m.upsertCategory.isPending} onClick={() => void save()}>
+              {category ? t('settings.save', 'Save') : t('settings.add', 'Add category')}
+            </Button>}
+            {category && <Button variant="ghost" size="sm" onClick={() => void toggle()}>{(adminSave ? active : category.active) ? t('settings.retire', 'Retire') : t('settings.restore', 'Restore')}</Button>}
+          </span>
+          {category && <SettingsChangedMark changed={activeShared && active !== category.active} />}
+        </>
       )}
     </SettingRow>
   );
@@ -78,9 +84,15 @@ const SwitchSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const adminSave = useContext(SettingsSaveContext)?.administration === true;
   const [draft, setDraft] = useState<{ enabled?: boolean; step?: ApprovalStep; self?: boolean }>({});
   const [error, setError] = useState<string | null>(null);
-  const enabled = draft.enabled ?? settings.data?.enabled ?? false;
-  const step = draft.step ?? settings.data?.approvalStep ?? 'spend_approvers';
-  const self = draft.self ?? settings.data?.allowSelfApproval ?? false;
+  const savedEnabled = settings.data?.enabled ?? false;
+  const savedStep = settings.data?.approvalStep ?? 'spend_approvers';
+  const savedSelf = settings.data?.allowSelfApproval ?? false;
+  const enabled = draft.enabled ?? savedEnabled;
+  const step = draft.step ?? savedStep;
+  const self = draft.self ?? savedSelf;
+  const changeEnabled = (v: boolean) => setDraft((prev) => { const next = { ...prev }; if (v === savedEnabled) delete next.enabled; else next.enabled = v; return next; });
+  const changeStep = (v: ApprovalStep) => setDraft((prev) => { const next = { ...prev }; if (v === savedStep) delete next.step; else next.step = v; return next; });
+  const changeSelf = (v: boolean) => setDraft((prev) => { const next = { ...prev }; if (v === savedSelf) delete next.self; else next.self = v; return next; });
   const save = async () => {
     setError(null);
     try { await m.setSettings.mutateAsync({ enabled, approvalStep: step, allowSelfApproval: self }); setDraft({}); if (!adminSave) toast(t('settings.saved', 'Plan settings updated'), undefined, 'success'); }
@@ -101,14 +113,14 @@ const SwitchSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
       {!settings.isError && (
         <>
           <SettingRow label={t('settings.enabled', 'The monthly plan is on')}>
-            <Checkbox checked={enabled} onChange={(v) => setDraft({ ...draft, enabled: v })} disabled={!canManage || settings.isPending} label={t('settings.enabled', 'The monthly plan is on')} />
+            <div className="flex flex-col items-start gap-1"><Checkbox checked={enabled} onChange={changeEnabled} disabled={!canManage || settings.isPending} label={t('settings.enabled', 'The monthly plan is on')} /><SettingsChangedMark changed={pageSave && enabled !== savedEnabled} /></div>
           </SettingRow>
           <SettingRow label={t('settings.stepLabel', 'Approval step')}>
-            <div className="w-full max-w-xl"><SelectField label={t('settings.stepLabel', 'Approval step')} hideLabel helper={t(`settings.step.${step}`)} value={step} onChange={(v) => setDraft({ ...draft, step: v as ApprovalStep })} disabled={!canManage || settings.isPending}
-              options={[{ value: 'spend_approvers', label: t('settings.stepShort.spend_approvers', 'Project approvers') }, { value: 'senior_role', label: t('settings.stepShort.senior_role', 'Senior approvers') }]} fullWidth /></div>
+            <div className="w-full max-w-xl"><SelectField label={t('settings.stepLabel', 'Approval step')} hideLabel helper={t(`settings.step.${step}`)} value={step} onChange={(v) => changeStep(v as ApprovalStep)} disabled={!canManage || settings.isPending}
+              options={[{ value: 'spend_approvers', label: t('settings.stepShort.spend_approvers', 'Project approvers') }, { value: 'senior_role', label: t('settings.stepShort.senior_role', 'Senior approvers') }]} fullWidth /><SettingsChangedMark changed={pageSave && step !== savedStep} /></div>
           </SettingRow>
           <SettingRow label={t('settings.selfApproval', 'The author may approve their own plan')}>
-            <Checkbox checked={self} onChange={(v) => setDraft({ ...draft, self: v })} disabled={!canManage || settings.isPending} label={t('settings.selfApproval', 'The author may approve their own plan')} />
+            <div className="flex flex-col items-start gap-1"><Checkbox checked={self} onChange={changeSelf} disabled={!canManage || settings.isPending} label={t('settings.selfApproval', 'The author may approve their own plan')} /><SettingsChangedMark changed={pageSave && self !== savedSelf} /></div>
           </SettingRow>
           {canManage && !pageSave && (
             <SettingRow label={t('settings.save', 'Save')}>

@@ -12,6 +12,7 @@
     "title": "End {{name}}?"
   },
   "error": {
+    "held": "This change was not sent. Check the latest settings before trying again.",
     "invalid": "This rule can't be saved",
     "load": "Couldn't load cost attribution rules",
     "notFound": "Something this rule refers to wasn't found",

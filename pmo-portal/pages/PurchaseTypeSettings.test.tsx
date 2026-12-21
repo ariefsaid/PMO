@@ -120,4 +120,22 @@ describe('purchase type settings (#2697)', () => {
     renderPage();
     expect(screen.queryByTestId('purchase-type-row')).not.toBeInTheDocument();
   });
+
+  it('marks staged type fields and the retire toggle until Reset without writing', async () => {
+    renderPage();
+    const row = screen.getAllByTestId('purchase-type-row')[0];
+    const name = within(row).getByLabelText('Name (English)');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Revised goods');
+    expect(within(row).getByText('Changed')).toBeVisible();
+    await userEvent.click(within(row).getByRole('button', { name: 'Retire' }));
+    expect(within(row).getAllByText('Changed')).toHaveLength(2);
+    expect(h.upsert).not.toHaveBeenCalled();
+    expect(h.setActive).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+    expect(name).toHaveValue('Goods');
+    expect(h.upsert).not.toHaveBeenCalled();
+    expect(h.setActive).not.toHaveBeenCalled();
+  });
 });

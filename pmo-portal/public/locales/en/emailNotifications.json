@@ -1,6 +1,7 @@
 {
   "title": "Email notifications",
   "intro": "Send an email as well as the in-app notification. Every event is off until you turn it on. Each person can opt out in their profile.",
+  "heldChanges": "Your changes are on hold. You can reset them or save when you have edit access again.",
   "loading": "Loading email settings",
   "loadError": "Email settings could not be loaded.",
   "retry": "Try again",

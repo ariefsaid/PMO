@@ -12,6 +12,7 @@ import { useSafetyList, useSafetyMutations } from '@/src/hooks/useSafetyDays';
 import type { SafetyListKind } from '@/src/lib/db/safetyDays';
 import { useSafetyTargets, useSetSafetyTargets } from '@/src/hooks/useSafetyTargets';
 import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { listConflict, saveListItem } from './settingsListConflict';
 import type { SafetyFigureKey, SafetyTargets as Targets } from '@/src/lib/safetyDay';
 
@@ -191,7 +192,7 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
         </ul>
       )}
       <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (shared) { stage({ key: `add-${crypto.randomUUID()}`, type: 'add', label: newLabel }); setNewLabel(''); } else void run(() => m.addItem.mutateAsync({ kind, label: newLabel }), () => setNewLabel('')); }}>
-        <TextField label={t('admin.addLabel', 'New {{list}} entry', { list: title.toLowerCase() })} value={newLabel} onChange={setNewLabel} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1"><TextField label={t('admin.addLabel', 'New {{list}} entry', { list: title.toLowerCase() })} value={newLabel} onChange={setNewLabel} /><SettingsChangedMark changed={shared && newLabel.trim() !== ''} /></div>
         <Button type="submit" variant="primary" disabled={!newLabel.trim() || m.addItem.isPending}>{t('admin.add', 'Add')}</Button>
       </form>
     </fieldset>
@@ -322,10 +323,11 @@ function SafetyTargetsContent({ canManage, onDirtyChange }: { canManage: boolean
         <div className="grid gap-3 md:grid-cols-4">
           {figures.map((figure) => {
             const saved = savedTargets?.[figure.key];
-            return <TextField key={figure.key} label={t(`summary.figure.${figure.key}`, figure.label)} inputMode="decimal"
-              value={draft[figure.key] ?? (saved == null ? '' : String(figure.hours ? saved / 60 : saved))}
+            const savedText = saved == null ? '' : String(figure.hours ? saved / 60 : saved);
+            return <div key={figure.key} className="flex min-w-0 flex-col gap-1"><TextField label={t(`summary.figure.${figure.key}`, figure.label)} inputMode="decimal"
+              value={draft[figure.key] ?? savedText}
               error={(invalid === figure.key || (shared && invalidKey === figure.key)) ? t('targets.invalid', 'Enter non-negative whole counts or hours in whole minutes.') : undefined}
-              onChange={(value) => { setDraft((old) => ({ ...old, [figure.key]: value })); setError(''); setInvalid(null); }} />;
+              onChange={(value) => { setDraft((old) => ({ ...old, [figure.key]: value })); setError(''); setInvalid(null); }} /><SettingsChangedMark changed={shared && draft[figure.key] !== undefined && draft[figure.key] !== savedText} /></div>;
           })}
         </div>
         {error && <FieldError id="safety-target-error">{error}</FieldError>}

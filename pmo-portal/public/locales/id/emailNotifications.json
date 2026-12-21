@@ -1,6 +1,7 @@
 {
   "title": "Notifikasi email",
   "intro": "Kirim email selain notifikasi di dalam aplikasi. Setiap kejadian nonaktif sampai Anda mengaktifkannya. Setiap orang dapat berhenti menerima email di profilnya.",
+  "heldChanges": "Perubahan Anda belum disimpan. Anda dapat mengatur ulang perubahan atau menyimpannya saat memiliki akses edit lagi.",
   "loading": "Memuat pengaturan email",
   "loadError": "Pengaturan email tidak dapat dimuat.",
   "retry": "Coba lagi",

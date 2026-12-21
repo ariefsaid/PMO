@@ -1,0 +1,3 @@
+# Administration checks the saved tolerances before replacing them.
+# Only an active Admin may save. The 3027 suite checks access and conflicts.
+set_three_way_match_settings_guarded

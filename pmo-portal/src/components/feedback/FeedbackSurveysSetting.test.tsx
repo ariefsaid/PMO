@@ -14,6 +14,7 @@ import enCatalogue from '../../../public/locales/en/administration.json';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 
 const state = vi.hoisted(() => ({ features: {} as Record<string, boolean | undefined>, setMock: vi.fn() }));
 
@@ -88,5 +89,30 @@ describe('AC-PHO-101 Admin switch for feedback and surveys', () => {
     expect(screen.getByText('Masukan dan survei')).toBeInTheDocument();
     expect(screen.getByText('Aktif')).toBeInTheDocument();
     expect(screen.getByText(/Tombol Masukan di header/)).toBeInTheDocument();
+  });
+
+  it('marks a staged survey switch and clears the mark on Reset without writing', () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>
+        <ImpersonationProvider realRole="Admin">
+          <MemoryRouter>
+            <ToastProvider>
+              <SettingsSaveProvider administration>
+                <SettingsSaveAction />
+                <FeedbackSurveysSetting />
+              </SettingsSaveProvider>
+            </ToastProvider>
+          </MemoryRouter>
+        </ImpersonationProvider>
+      </QueryClientProvider>,
+    );
+    const sw = screen.getByRole('switch', { name: /feedback and surveys/i });
+    fireEvent.click(sw);
+    expect(state.setMock).not.toHaveBeenCalled();
+    expect(screen.getByText('Changed')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    expect(state.setMock).not.toHaveBeenCalled();
   });
 });

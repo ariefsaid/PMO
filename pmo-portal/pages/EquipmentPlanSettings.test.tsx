@@ -120,3 +120,19 @@ it('Administration holds category additions and retirements until save', async (
   expect(h.setActive).toHaveBeenCalledWith({ id: 'k1', active: false });
   expect(h.upsert).toHaveBeenCalledWith({ id: null, name: 'Scaffolding', nameId: null, position: 3 });
 });
+
+it('marks staged plan fields and category edits until Reset without writing', async () => {
+  h.role = 'Admin'; h.enabled = true; h.approvalStep = 'spend_approvers';
+  h.setSettings.mockReset(); h.upsert.mockReset(); h.setActive.mockReset();
+  render(<MemoryRouter><ToastProvider><SettingsSaveProvider administration><EquipmentPlanSettingsContent /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></MemoryRouter>);
+  await userEvent.selectOptions(screen.getByLabelText('Approval step'), 'senior_role');
+  expect(screen.getByText('Changed')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Retire' }));
+  expect(screen.getAllByText('Changed')).toHaveLength(2);
+  expect(h.setSettings).not.toHaveBeenCalled();
+  expect(h.setActive).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+  expect(h.setSettings).not.toHaveBeenCalled();
+  expect(h.setActive).not.toHaveBeenCalled();
+});

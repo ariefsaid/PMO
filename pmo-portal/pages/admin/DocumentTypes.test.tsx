@@ -378,3 +378,19 @@ it('guards navigation while changes are held', async () => {
   expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
   expect(field).toHaveValue('60');
 });
+
+it('marks a staged warning-days edit and clears the mark on Reset without writing', async () => {
+  h.role = 'Admin'; h.effectiveRole = null; h.builtInRole = null; h.setDays.mockReset();
+  h.types = { data: [type()], isPending: false, isError: false, refetch: vi.fn() };
+  h.days = { data: [30, 14, 7], isError: false, refetch: vi.fn() };
+  const user = userEvent.setup();
+  render(<MemoryRouter><AuthContext.Provider value={{ currentUser: { id: 'u1', org_id: 'org-1' }, role: 'Admin' } as never}><ToastProvider><SettingsSaveProvider administration><DocumentTypes /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></AuthContext.Provider></MemoryRouter>);
+  const field = screen.getByLabelText('Warn this many days before expiry');
+  await user.clear(field); await user.type(field, '60, 30');
+  expect(screen.getByText('Changed')).toBeVisible();
+  expect(h.setDays).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+  expect(field).toHaveValue('30, 14, 7');
+  expect(h.setDays).not.toHaveBeenCalled();
+});

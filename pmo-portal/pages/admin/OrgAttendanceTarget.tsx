@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOptionalOrgId } from '@/src/hooks/useOrgId';
 import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -90,14 +91,17 @@ function AttendanceEditor() {
           className="mt-3 flex flex-wrap items-end gap-2"
           onSubmit={(event) => { event.preventDefault(); if (!shared && query.isSuccess) void run(value); }}
         >
-          <TextField
-            label={t('administration:admin.attendanceTarget.label', 'Target rate (%)')}
-            value={shown}
-            error={(shared ? validation : null) || error || undefined}
-            inputMode="decimal"
-            onChange={(value) => { setDraft(value); setError(null); }}
-            disabled={mutation.isPending || busy}
-          />
+          <div className="flex flex-col items-start gap-1">
+            <TextField
+              label={t('administration:admin.attendanceTarget.label', 'Target rate (%)')}
+              value={shown}
+              error={(shared ? validation : null) || error || undefined}
+              inputMode="decimal"
+              onChange={(value) => { setDraft(value); setError(null); }}
+              disabled={mutation.isPending || busy}
+            />
+            <SettingsChangedMark changed={shared && draft !== null && (!query.isSuccess || value !== saved)} />
+          </div>
           {!shared && <Button type="submit" variant="primary" disabled={mutation.isPending || !query.isSuccess || value === saved}>
             {t('administration:admin.attendanceTarget.save', 'Save target')}
           </Button>}
