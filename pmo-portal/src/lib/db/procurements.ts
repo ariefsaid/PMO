@@ -273,10 +273,14 @@ export async function getProcurementHeadline(client: typeof supabase = supabase,
   // #3617: a late price-visibility answer must not hold the counts. After 3 s the read uses the masked view (same rows, prices hidden).
   const answered = await waitForPriceVisibility(signal, true, HEADLINE_VISIBILITY_WAIT_MS);
   const source = (answered ? priceSource('procurements') : 'procurements_masked') as 'procurements';
+  signal?.throwIfAborted();
+  const total = client.from(source).select('id', { count: 'exact', head: true });
+  const pending = client.from(source).select('id', { count: 'exact', head: true }).eq('status', 'Requested');
   const [all, requested] = await Promise.all([
-    client.from(source).select('id', { count: 'exact', head: true }),
-    client.from(source).select('id', { count: 'exact', head: true }).eq('status', 'Requested'),
+    signal ? total.abortSignal(signal) : total,
+    signal ? pending.abortSignal(signal) : pending,
   ]);
+  signal?.throwIfAborted();
   if (all.error) throw toAppError(all.error);
   if (requested.error) throw toAppError(requested.error);
   if (all.count === null || requested.count === null) throw new Error('Procurement counts unavailable');

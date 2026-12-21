@@ -96,7 +96,7 @@ async function viaErp<T>(procurementId: string, send: () => Promise<T>, native: 
   }
 }
 
-export const sessionProcurementReads = { list: (client: AppSupabaseClient, opts: ProcurementListOptions) => wrap(() => listProcurements(opts, client)), headline: (client: AppSupabaseClient) => wrap(() => getProcurementHeadline(client)) };
+export const sessionProcurementReads = { list: (client: AppSupabaseClient, opts: ProcurementListOptions) => wrap(() => listProcurements(opts, client)), headline: (client: AppSupabaseClient, signal?: AbortSignal) => wrap(() => getProcurementHeadline(client, signal)) };
 
 export const procurementRepository: ProcurementRepository = {
   itemValuesEditable: (id) => wrap(() => procurementItemValuesEditable(id)),
