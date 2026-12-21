@@ -339,6 +339,7 @@ it('stages embedded Integrations report controls in the Administration section',
   fireEvent.click(toggle);
   expect(toggle).not.toBeChecked();
   expect(sched.setEnabled).not.toHaveBeenCalled();
+  expect(screen.getByText('Changed')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
   expect(toggle).toBeChecked();
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }));

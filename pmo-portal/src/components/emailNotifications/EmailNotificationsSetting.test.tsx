@@ -230,6 +230,7 @@ it('holds remaining email changes and allows Reset if access changes during Save
   fireEvent.click(await screen.findByRole('switch', { name: 'Approval requests' }));
   fireEvent.click(screen.getByRole('switch', { name: 'Billing steps' }));
   fireEvent.change(screen.getByLabelText('Email language'), { target: { value: 'id' } });
+  expect(screen.getAllByText('Changed')).toHaveLength(3);
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(repo.setEvent).toHaveBeenCalledTimes(1));
   view.rerender(ui('Finance'));

@@ -1,3 +1,4 @@
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -129,6 +130,7 @@ export const EmailNotificationsSetting: React.FC<{ showScheduled?: boolean }> = 
                     <div className="min-w-0">
                       <span id={titleId} className="text-control font-medium">{title}</span>
                       <p className="text-control text-muted-foreground">{copy[event].description}</p>
+                      <SettingsChangedMark changed={canManage && pageSave && !!draftEvents[event]} />
                     </div>
                     {canManage ? (
                       <Switch
@@ -184,6 +186,7 @@ export const EmailNotificationsSetting: React.FC<{ showScheduled?: boolean }> = 
                   { value: 'id', label: t('languageId', 'Indonesian') },
                 ]}
               />
+              <SettingsChangedMark changed={pageSave && draftLocale !== null} />
             </div>
           ) : null}
           {showScheduled && <ScheduledReportsSetting />}

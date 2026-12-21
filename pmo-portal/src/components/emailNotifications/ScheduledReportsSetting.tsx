@@ -1,3 +1,4 @@
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -178,6 +179,7 @@ export const ScheduledReportsSetting: React.FC<{ standalone?: boolean }> = ({ st
                 </div>
               </SettingRow>
               {shared && editable && pending !== undefined && <>
+                <SettingsChangedMark changed={typeof pending === 'boolean'} />
                 {pending === 'archive' && <p>{t('scheduled.archivePending', 'Will be archived when you save.')}</p>}
                 {failed[r.id] && <p role="alert" className="text-control text-destructive-text">{t('saveError', 'The change was not saved')}</p>}
               </>}
@@ -277,6 +279,7 @@ export const ScheduledReportsSetting: React.FC<{ standalone?: boolean }> = ({ st
                     </>
                   ) : null}
                 </div>
+                <SettingsChangedMark changed={shared && editable && typeof pending === 'boolean'} />
                 {shared && editable && pending === 'archive' && <p>{t('scheduled.archivePending', 'Will be archived when you save.')}</p>}
                 {shared && editable && failed[r.id] && <p role="alert">{t('saveError', 'The change was not saved')}</p>}
               </li>
