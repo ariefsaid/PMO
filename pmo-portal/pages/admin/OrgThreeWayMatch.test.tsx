@@ -205,3 +205,58 @@ it('reloads after a concurrent save and keeps the refused draft until explicit r
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   expect(h.save).toHaveBeenLastCalledWith({ expected: latest, enabled: false, quantityTolerancePct: 9, amountTolerancePct: 2 });
 });
+
+it.each([
+  ['switch tolerance change', { enabled: false, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' }, { enabled: false, quantityTolerancePct: '5.00', amountTolerancePct: '50.00' }, 'switch'],
+  ['switch matching remote toggle', { enabled: false, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' }, { enabled: true, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' }, 'switch'],
+  ['missing row becomes explicit off', null, { enabled: false, quantityTolerancePct: '0.00', amountTolerancePct: '0.00' }, 'switch'],
+  ['enabled changes while editing tolerance', { enabled: false, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' }, { enabled: true, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' }, 'quantity'],
+] as const)('blocks a stale draft after %s and resets to latest', async (_name, initial, latest, edit) => {
+  h.canManage = true;
+  h.save.mockReset();
+  h.settings.mockResolvedValue(initial);
+  const client = new QueryClient();
+  render(<MemoryRouter><QueryClientProvider client={client}>
+    <SettingsSaveProvider administration><OrgThreeWayMatch /><SettingsSaveAction /></SettingsSaveProvider>
+  </QueryClientProvider></MemoryRouter>);
+  const toggle = await screen.findByRole('switch', { name: SWITCH });
+  if (edit === 'switch') await userEvent.click(toggle);
+  else fireEvent.change(screen.getByLabelText('Quantity tolerance (%)'), { target: { value: '10' } });
+  client.setQueryData(['three-way-match-settings', 'o'], latest);
+  expect(await screen.findByText('The match rule changed before you saved. Reset to review the latest settings.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(toggle).toHaveAttribute('aria-checked', String(latest.enabled));
+  expect(screen.getByLabelText('Amount tolerance (%)')).toHaveValue(String(Number(latest.amountTolerancePct)));
+  expect(h.save).not.toHaveBeenCalled();
+});
+
+it('blocks a stale switch in standalone mode and resets to the latest rule', async () => {
+  h.canManage = true;
+  h.save.mockReset();
+  const initial = { enabled: false, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' };
+  h.settings.mockResolvedValue(initial);
+  const client = new QueryClient();
+  render(<QueryClientProvider client={client}><OrgThreeWayMatch /></QueryClientProvider>);
+  const toggle = await screen.findByRole('switch', { name: SWITCH });
+  await userEvent.click(toggle);
+  client.setQueryData(['three-way-match-settings', 'o'], { ...initial, amountTolerancePct: '50.00' });
+  expect(await screen.findByText('The match rule changed before you saved. Reset to review the latest settings.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(toggle).toHaveAttribute('aria-checked', 'false');
+  expect(screen.getByLabelText('Amount tolerance (%)')).toHaveValue('50');
+  expect(h.save).not.toHaveBeenCalled();
+});
+
+it('allows undoing a staged switch before any remote change', async () => {
+  h.canManage = true;
+  h.settings.mockResolvedValue({ enabled: false, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+    <SettingsSaveProvider administration><OrgThreeWayMatch /><SettingsSaveAction /></SettingsSaveProvider>
+  </QueryClientProvider></MemoryRouter>);
+  const toggle = await screen.findByRole('switch', { name: SWITCH });
+  await userEvent.click(toggle);
+  await userEvent.click(toggle);
+  expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
+});
