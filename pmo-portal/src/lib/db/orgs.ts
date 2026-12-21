@@ -48,7 +48,7 @@ export async function getOrgWithholdingAccounts(): Promise<OrgWithholdingAccount
   };
 }
 
-export async function setOrgWithholdingAccounts(input: OrgWithholdingAccounts): Promise<void> {
+export async function setOrgWithholdingAccounts(input: OrgWithholdingAccounts, expected: OrgWithholdingAccounts): Promise<void> {
   const clean = (value: string | null) => value?.trim() || null;
   const patch = {
     tax_prepaid_account: clean(input.defaultAccount),
@@ -59,15 +59,33 @@ export async function setOrgWithholdingAccounts(input: OrgWithholdingAccounts): 
     throw new Error('Tax-prepaid account must be at most 140 characters.');
   }
   const orgId = await getVisibleOrganizationId('You do not have permission to change the tax-prepaid accounts.');
-  // The UPDATE selects the changed row and verifies it landed: PostgREST reports no error when an
-  // UPDATE policy filters the target out, so a silent no-op must be surfaced as a refusal.
-  const { data: changed, error: updateError } = await supabase
-    .from('organizations')
-    .update(patch)
-    .eq('id', orgId)
-    .select('id');
-  if (updateError) throw toAppError(updateError);
-  assertWriteLanded(changed, 'You do not have permission to change the tax-prepaid accounts.');
+  await updateObservedAccounts(orgId, patch, {
+    tax_prepaid_account: expected.defaultAccount,
+    pph23_prepaid_account: expected.pph23Account,
+    pph4_2_prepaid_account: expected.pph42Account,
+  });
+}
+
+type AccountingColumn = 'tax_prepaid_account' | 'pph23_prepaid_account' | 'pph4_2_prepaid_account'
+  | 'input_vat_account' | 'pph23_payable_account' | 'pph4_2_payable_account' | 'down_payment_item';
+
+// Compare every replaced column on the UPDATE itself. A concurrent change or an RLS refusal
+// can both return zero rows, so neither is reported as a successful save.
+type AccountingValues = Partial<Record<AccountingColumn, string | null>>;
+async function updateObservedAccounts(
+  orgId: string, patch: AccountingValues, expected: AccountingValues,
+): Promise<void> {
+  let query = supabase.from('organizations').update(patch).eq('id', orgId);
+  for (const column of Object.keys(patch) as AccountingColumn[]) {
+    const previous = expected[column];
+    if (previous === undefined) throw new Error('Missing observed account');
+    query = previous === null ? query.is(column, null) : query.eq(column, previous);
+  }
+  const { data, error } = await query.select('id');
+  if (error) throw toAppError(error);
+  if (data?.length !== 1) {
+    throw new AppError('The setting changed or you no longer have permission.', 'ACCOUNT_SETTING_CHANGED');
+  }
 }
 
 /**
@@ -274,14 +292,11 @@ export async function getOrgDownPaymentItem(): Promise<string | null> {
 }
 
 /** Admin-only (RLS + column grant, 0250 §1); audited server-side. */
-export async function setOrgDownPaymentItem(item: string | null): Promise<void> {
+export async function setOrgDownPaymentItem(item: string | null, expected: string | null): Promise<void> {
   const value = item?.trim() || null;
   if (value && value.length > 140) throw new Error('The down payment item code must be at most 140 characters.');
   const orgId = await getVisibleOrganizationId('Only an Admin can change the down payment item.');
-  const { data, error } = await supabase.from('organizations').update({ down_payment_item: value })
-    .eq('id', orgId).select('id');
-  if (error) throw toAppError(error);
-  assertWriteLanded(data, 'Only an Admin can change the down payment item.');
+  await updateObservedAccounts(orgId, { down_payment_item: value }, { down_payment_item: expected });
 }
 
 /** #876 slice 2 (DD-VWH-12): the ERPNext accounts a vendor bill's entered VAT and PPh post to (organizations, 0273). */
@@ -304,7 +319,7 @@ export async function getOrgVendorTaxAccounts(): Promise<OrgVendorTaxAccounts> {
 }
 
 /** Admin-only by RLS (the organizations UPDATE policy) + column grants (0273); a non-Admin write reaches no row. */
-export async function setOrgVendorTaxAccounts(input: OrgVendorTaxAccounts): Promise<void> {
+export async function setOrgVendorTaxAccounts(input: OrgVendorTaxAccounts, expected: OrgVendorTaxAccounts): Promise<void> {
   const clean = (value: string | null) => value?.trim() || null;
   const patch = {
     input_vat_account: clean(input.inputVatAccount),
@@ -315,9 +330,11 @@ export async function setOrgVendorTaxAccounts(input: OrgVendorTaxAccounts): Prom
     throw new Error('A tax account name must be at most 140 characters.');
   }
   const orgId = await getVisibleOrganizationId('Only an Admin can change the tax accounts.');
-  const { data: updated, error: updateError } = await supabase.from('organizations').update(patch).eq('id', orgId).select('id');
-  if (updateError) throw toAppError(updateError);
-  assertWriteLanded(updated, 'Only an Admin can change the tax accounts.');
+  await updateObservedAccounts(orgId, patch, {
+    input_vat_account: expected.inputVatAccount,
+    pph23_payable_account: expected.pph23PayableAccount,
+    pph4_2_payable_account: expected.pph42PayableAccount,
+  });
 }
 
 /** FR-PFE-011 — the org's purchase rules (all OFF by default). */

@@ -1,4 +1,19 @@
 {
+  "accountSettingChanged": "Pengaturan atau akses Anda berubah. Periksa nilai terbaru sebelum menyimpan lagi.",
+  "accountSettingChangedRecovery": "Pengaturan atau akses Anda berubah. Perubahan Anda tetap disimpan; muat ulang nilai tersimpan untuk membuangnya.",
+  "expenseMappingRefresh": "Muat ulang halaman dan tinjau akun sebelum mencoba lagi.",
+  "expenseMappingUnknown": "Perubahan belum dapat dikonfirmasi. Coba lagi untuk memeriksa permintaan awal.",
+  "listChange": {
+    "undo": "Urungkan",
+    "stale": "Baris ini berubah. Urungkan perubahan Anda dan periksa nilai terbaru."
+  },
+  "expenseMappingChanged": "Akun ini berubah. Periksa pemetaan terbaru sebelum mencoba lagi.",
+  "accountMappingProposalStale": "Usulan ini tidak lagi sesuai. Batalkan dan tinjau usulan terbaru.",
+  "accountMappingVendorTaxAccessChanged": "Draf Anda tetap disimpan. Anda memerlukan akses Admin untuk melanjutkan, atau gunakan Reset untuk membuangnya.",
+  "budgetMapAccessChanged": "Draf Anda tetap tersimpan. Anda memerlukan akses Admin untuk melanjutkan.",
+  "ruleAccessChanged": "Draf Anda tetap tersimpan. Anda memerlukan akses Keuangan atau Admin untuk melanjutkan.",
+  "applyCostRule": "Terapkan aturan",
+  "applyExpenseAccount": "Terapkan akun",
   "allSettings": {
     "readOnly": "Hanya lihat. Buka pengaturan untuk melihat siapa yang dapat mengubahnya."
   },
@@ -1576,5 +1591,13 @@
     "quantityLimit": "Batas perubahan kuantitas",
     "leavePhone": "Cuti dan check-in telepon",
     "clearance": "Izin ke lokasi"
-  }
+  },
+  "expenseMappingForbiddenDirect": "Akses Anda untuk mengubah akun pengeluaran ditolak. Periksa akses Anda dengan Admin.",
+  "expenseMappingForbidden": "Akses Anda untuk mengubah akun pengeluaran ditolak. Periksa akses Anda dengan Admin; permintaan awal mungkin masih perlu dikonfirmasi.",
+  "expenseMappingFeatureOffDirect": "Posting pengeluaran tidak aktif. Periksa Integrasi.",
+  "expenseMappingFeatureOff": "Posting pengeluaran tidak aktif. Periksa Integrasi; permintaan awal mungkin masih perlu dikonfirmasi.",
+  "expenseMappingConfigUnknown": "Posting pengeluaran belum siap. Periksa koneksi ERPNext di Integrasi; permintaan awal mungkin masih perlu dikonfirmasi.",
+  "expenseMappingChangedUnknown": "Akun tersimpan telah berubah dan permintaan awal masih belum terkonfirmasi. Coba lagi untuk memeriksanya, atau batalkan edit dan periksa nilai terbaru. Memuat ulang halaman akan menghapus permintaan yang tertunda.",
+  "expenseMappingRefreshUnknown": "Permintaan ditolak dan perubahan awal masih belum terkonfirmasi. Periksa akun tersimpan sebelum memuat ulang; memuat ulang akan menghapus permintaan yang tertunda.",
+  "expenseMappingRefusedUnknown": "Pemeriksaan status ditolak, sehingga permintaan awal masih belum terkonfirmasi. Periksa akses Anda dan coba lagi; edit Anda tetap tersimpan."
 }
