@@ -20,6 +20,13 @@ test('site report isolation probe selects only authenticated progress columns', 
     'id,org_id,report_id,position,work_order_line_id,sub_stage,quantity,unit,frozen_at');
 });
 
+test('history probes target the private table and keep its event id for the public projection', () => {
+  const { tables } = readDenominator(DENOMINATOR_PATH);
+  assert.deepEqual(tables.filter(({ table }) => ['record_changes', 'record_changes_store'].includes(table)), [
+    { table: 'record_changes_store', pk: 'id', has_org: true, columns: '*', b_read: 'none', by_id: 'applicable' },
+  ]);
+});
+
 const fixture = () => ({
   tables: [
     { table: 'alpha', has_org: true, pk: 'id' },
@@ -399,6 +406,12 @@ test('PATCH 204 is UNKNOWN and causes exit 4', () => {
 test('no-org rows follow their declared none expectation', () => {
   const r = probeFixture('no-org-leak', {full:true});
   assert.equal(r.status, 1, r.stdout + r.stderr);
+  for (const table of ['record_changes_store', 'record_changes']) {
+    for (const action of ['blind read', 'by-id read', 'update']) {
+      assert.ok(r.stdout.includes(`table ${table} ${action}`), `missing ${table} ${action}`);
+    }
+    assert.ok(r.stdout.includes(`anon table ${table} read`));
+  }
   assert.match(r.stdout + r.stderr, /LEAK.*clickup_webhook_inbox/);
 });
 test('a child row without a visible parent is reported as a cross-org leak', () => {

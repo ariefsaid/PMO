@@ -30154,11 +30154,9 @@
     {
       "schema": "public",
       "name": "record_changes",
-      "kind": "r",
+      "kind": "v",
       "description": null,
-      "primaryKey": [
-        "id"
-      ],
+      "primaryKey": [],
       "columns": [
         {
           "name": "seq",
@@ -30243,6 +30241,101 @@
           "ordinal": 12,
           "description": null,
           "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "record_changes_store",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "seq",
+          "udt_name": "int8",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "entity_type",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "entity_id",
+          "udt_name": "uuid",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "parent_type",
+          "udt_name": "text",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "parent_id",
+          "udt_name": "uuid",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "op",
+          "udt_name": "text",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "actor_id",
+          "udt_name": "uuid",
+          "ordinal": 9,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "changes",
+          "udt_name": "jsonb",
+          "ordinal": 10,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "currency",
+          "udt_name": "text",
+          "ordinal": 11,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 12,
+          "description": null,
+          "select": false
         }
       ]
     },
@@ -56328,6 +56421,13 @@
     {
       "schema": "public",
       "name": "record_change_capture",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "record_changes_write",
       "arguments": "",
       "argumentNames": null,
       "execute": false

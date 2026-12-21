@@ -227,7 +227,7 @@
     {"table":"rate_catalogue_rates","has_org":true,"pk":"id","columns":"*","b_read":"own-org-only","by_id":"applicable"},
     {"table":"rate_catalogue_stage_weights","has_org":true,"pk":"id","columns":"*","b_read":"own-org-only","by_id":"applicable"},
     {"table":"rate_catalogue_variants","has_org":true,"pk":"id","columns":"*","b_read":"own-org-only","by_id":"applicable"},
-    {"table":"record_changes","has_org":true,"pk":"id","columns":"*","b_read":"own-org-only","by_id":"applicable"},
+    {"table":"record_changes_store","has_org":true,"pk":"id","columns":"*","b_read":"none","by_id":"applicable"},
     {"table":"record_history_config","has_org":false,"pk":"entity_type","columns":"*","b_read":"none","by_id":"n/a: no org_id; blind read covers the declared B visibility"},
     {"table":"request_rate_counters","has_org":false,"pk":"bucket_key","columns":"*","b_read":"none","by_id":"n/a: no org_id; blind read covers the declared B visibility"},
     {"table":"revenue_erp_mirror","has_org":true,"pk":"id","columns":"*","b_read":"own-org-only","by_id":"applicable"},
