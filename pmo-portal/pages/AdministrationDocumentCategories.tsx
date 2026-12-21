@@ -657,7 +657,7 @@ const AdministrationDocumentCategories: React.FC = () => {
                   onUndoStatus={() => clearStatus(c.id)}
                   currentCategory={() => m.currentCategories()?.find((item) => item.id === c.id)}
                   onSaveRoles={(roles, keys) => run(() => m.setAccess.mutateAsync({ id: c.id, roles, keys }), t('administration:documentCategories.rolesSaved', 'Saved'))}
-                  onRename={async () => false}
+                  onRename={(name) => run(() => m.rename.mutateAsync({ id: c.id, name }), t('administration:documentCategories.renamed', 'Category renamed'))}
                   onArchive={() => undefined}
                   onRestore={() => {
                     if (administrationSave) {

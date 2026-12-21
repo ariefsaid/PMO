@@ -515,6 +515,26 @@ describe('Administration › Document categories (deferred archive and restore)'
     await user.click(await screen.findByRole('menuitem', { name: /^Restore$/ }));
   };
 
+  it('saves an archived category rename without restoring it', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(catsWithArchived);
+    wrapAdmin();
+    const card = await screen.findByTestId('document-category-c-old');
+    await user.click(within(card).getByRole('button', { name: /More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+    const input = within(card).getByLabelText('Category name');
+    await user.clear(input);
+    await user.type(input, 'Prior agreements');
+    expect(state.rename).not.toHaveBeenCalled();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue([...cats, { ...archivedCat, name: 'Prior agreements' }]);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.rename).toHaveBeenCalledExactlyOnceWith('c-old', 'Prior agreements'));
+    expect(await within(card).findByRole('heading', { name: 'Prior agreements' })).toBeVisible();
+    expect(within(card).getByText('Archived')).toBeVisible();
+    expect(state.restore).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+  });
+
   it('holds both status drafts on read failure and lets Reset discard them', async () => {
     const user = userEvent.setup();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
