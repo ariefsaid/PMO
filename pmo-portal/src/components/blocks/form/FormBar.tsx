@@ -17,13 +17,13 @@ export type FormBarProps = Omit<FormActionsProps, 'className' | 'submitDescribed
 /**
  * The one docked bottom bar of a capture form: a ghost Cancel, the primary that names its
  * result, and the reason the primary is still disabled. It shows from the first paint, before
- * any field is filled (`MobileActionBar` dock="small": fixed above the phone navigation, flowing
- * with the page from `sm`). The submit stays `type="submit"` so a wrapping `<form>` drives it.
+ * any field is filled (`MobileActionBar` dock="form": fixed above the phone navigation, sticky to the
+ * window foot from `sm`). The submit stays `type="submit"` so a wrapping `<form>` drives it.
  */
 export const FormBar: React.FC<FormBarProps> = ({ reason, className, ...actions }) => {
   const reasonId = useId();
   return (
-    <MobileActionBar dock="small" data-testid="form-bar">
+    <MobileActionBar dock="form" data-testid="form-bar">
       <div
         className={cn(
           'flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3',

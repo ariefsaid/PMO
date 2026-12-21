@@ -63,4 +63,16 @@ describe('FormBar', () => {
     expect(bar.className).toContain('fixed');
     expect(bar.textContent).toContain('Pilih gudang dulu');
   });
+
+  it('docks to the window foot on every width: fixed on a phone, sticky with a top border and card ground from sm', () => {
+    renderBar();
+    const cls = screen.getByTestId('form-bar').className;
+    expect(cls).toContain('fixed');
+    expect(cls).toContain('sm:sticky');
+    expect(cls).toContain('sm:bottom-0');
+    expect(cls).toContain('sm:border-t');
+    expect(cls).toContain('bg-card');
+    expect(cls).not.toContain('sm:static');
+    expect(cls).not.toContain('sm:bg-transparent');
+  });
 });

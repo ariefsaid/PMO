@@ -20,7 +20,7 @@ function publishMaxHeight(): void {
  */
 export const MobileActionBar: React.FC<React.HTMLAttributes<HTMLDivElement> & {
   /** Choose the breakpoint and presentation of the shared dock. */
-  dock?: 'medium' | 'small' | 'phone';
+  dock?: 'medium' | 'small' | 'phone' | 'form';
 }> = ({
   dock,
   children,
@@ -68,6 +68,8 @@ export const MobileActionBar: React.FC<React.HTMLAttributes<HTMLDivElement> & {
         dock && 'fixed inset-x-0 bottom-[var(--phone-nav-height)] border-t border-border bg-card p-3',
         dock === 'medium' && 'z-20 md:static md:border-0 md:bg-transparent md:p-0',
         dock === 'small' && 'z-20 sm:static sm:z-auto sm:border-0 sm:bg-transparent sm:p-0',
+        // The form bar stays docked at every width: fixed on a phone, then sticky to the window foot over the card ground.
+        dock === 'form' && 'z-20 sm:sticky sm:bottom-0 sm:border-t sm:p-3',
         dock === 'phone' && 'z-40 shadow-sm sm:hidden',
         className,
       )}
