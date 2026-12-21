@@ -37,7 +37,8 @@
   },
   "queue": {
     "emptyFiltered": "No approvals match your current filter.",
-    "emptyScope": "No items waiting in this kind."
+    "emptyScope": "No items waiting in this kind.",
+    "waitingOnYou": "waiting on your decision"
   },
   "bulk": {
     "selectAll": "Select all eligible items",
@@ -45,7 +46,8 @@
     "label": "Bulk approve",
     "selected": "{{count}} selected",
     "clear": "Clear",
-    "approve": "Approve {{count}} items"
+    "approve": "Approve {{count}} items",
+    "selectedOf": "{{selected}} of {{eligible}} selected"
   },
   "evidence": {
     "requestedBy": "Requested by",

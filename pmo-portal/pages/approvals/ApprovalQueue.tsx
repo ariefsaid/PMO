@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { SelectableTile } from '@/src/components/blocks/SelectableTile';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { Badge } from '@/src/components/blocks/StatusPill';
 import { cn } from '@/src/components/shadcn/cn';
 import { formatNumberWhole } from '@/src/lib/format';
 import { pageWindow } from '@/src/lib/ui/pageWindow';
@@ -56,35 +55,23 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
       data-queue-key={item.key}
       data-queue-kind={item.kind}
     >
-      <div className="min-w-0">
-        <div className="line-clamp-2 break-words text-sm font-medium text-foreground" title={item.title}>
-          {item.title}
-        </div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-control text-muted-foreground">
-          <Badge data-testid="queue-row-kind">{item.kindLabel}</Badge>
-          {item.code && (
-            <span data-testid="queue-row-code" className="record-id">
-              {item.code}
-            </span>
-          )}
-          <span
-            data-testid="queue-row-age"
-            className={
-              overdue
-                ? 'ml-auto text-xs font-medium tabular-nums text-destructive-text'
-                : 'ml-auto text-xs tabular-nums text-muted-foreground'
-            }
-          >
-            {ageText}
-          </span>
-        </div>
-      </div>
-      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-control text-muted-foreground">
-        <span data-testid="queue-row-requester" className="min-w-0 break-words">
-          {metaParts.length > 0 ? metaParts.join(' · ') : '—'}
-        </span>
-        <span data-testid="queue-row-amount" className="ml-auto shrink-0 break-words text-right tabular-nums text-foreground">
+      <div data-testid="queue-row-head" className="flex min-w-0 items-baseline justify-between gap-3">
+        <span className="min-w-0 truncate text-sm font-medium text-foreground" title={item.title}>{item.title}</span>
+        <span data-testid="queue-row-amount" className="shrink-0 text-right text-sm tabular-nums text-foreground">
           {item.amountLabel ?? '—'}
+        </span>
+      </div>
+      <div data-testid="queue-row-meta" className="mt-0.5 flex min-w-0 items-baseline justify-between gap-3 text-xs text-muted-foreground">
+        <span className="min-w-0 truncate" title={[metaParts.join(' · '), item.code, item.kindLabel].filter(Boolean).join(' · ')}>
+          <span data-testid="queue-row-requester">{metaParts.length > 0 ? metaParts.join(' · ') : '—'}</span>
+          {item.code && <>{' · '}<span data-testid="queue-row-code" className="record-id">{item.code}</span></>}
+          {' · '}<span data-testid="queue-row-kind">{item.kindLabel}</span>
+        </span>
+        <span
+          data-testid="queue-row-age"
+          className={overdue ? 'shrink-0 font-medium tabular-nums text-destructive-text' : 'shrink-0 tabular-nums'}
+        >
+          {ageText}
         </span>
       </div>
     </SelectableTile>

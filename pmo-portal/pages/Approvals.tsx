@@ -32,6 +32,7 @@ import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection
 import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
 import { DecisionBulkBar, DecisionSelectionHeader } from './approvals/DecisionBulkBar';
+import { DecisionQueueHeader } from './approvals/DecisionQueueHeader';
 import { DecisionBarFrame, DecisionEvidenceFacts } from './approvals/DecisionEvidence';
 import { formatExactMoney, formatNumberExact } from '@/src/lib/format';
 import { formatExactCents, parseExactCents } from '@/src/lib/exactDecimal';
@@ -1109,22 +1110,21 @@ const ApprovalsPageBody: React.FC = () => {
                         onRetry={retryFailedWaiting}
                         retrying={retryingWaiting}
                       />
+                      {eligibleCount > 0 && <DecisionSelectionHeader eligible={eligibleCount} selected={selectedCount} onSelectAll={selectAllBulk} running={procurementBulk.running || timesheetBulk.running} />}
                     </div>
                   ) : (
-                    /* #2497: the waiting block says what its figure counts, so the number is never a bare "2". */
-                    <QueueSummary tone="waiting" data-testid="approvals-waiting-summary" className="mb-4">
-                      <h2 className="flex min-w-0 items-baseline gap-2 text-base font-semibold text-foreground">
-                        <span data-testid="approvals-waiting-count" className="text-metric font-semibold tabular-nums">
-                          {!activeScope || activeScope === 'all'
-                            ? (allScopePending || decisionWaitingCount === undefined ? '—' : decisionWaitingCount)
-                            : (activeScopePending ? '—' : countFor(activeScope))}
-                        </span>
-                        <span>{t('procurement:approvalQueue.waitingOnYou', 'waiting on your decision')}</span>
-                      </h2>
-                    </QueueSummary>
+                    /* #2497: the queue header says what its figure counts, so the number is never a bare "2". */
+                    <DecisionQueueHeader
+                      count={!activeScope || activeScope === 'all'
+                        ? (allScopePending || decisionWaitingCount === undefined ? undefined : decisionWaitingCount)
+                        : (activeScopePending ? undefined : countFor(activeScope))}
+                      eligible={eligibleCount}
+                      selected={selectedCount}
+                      onSelectAll={selectAllBulk}
+                      showSort={filteredQueueItems.length > 1}
+                      running={procurementBulk.running || timesheetBulk.running}
+                    />
                   )}
-
-                  {eligibleCount > 0 && <DecisionSelectionHeader eligible={eligibleCount} selected={selectedCount} onSelectAll={selectAllBulk} running={procurementBulk.running || timesheetBulk.running} />}
                   {showBulkTimesheets && <TimesheetBulkConfirm controller={timesheetBulk} sheets={timesheetRows} />}
                   {showBulkProcurement && <ProcurementBulkConfirm controller={procurementConfirmController} procurements={procurementRows} />}
                   {timesheetBulk.failedIds.some((id) => timesheetBulk.effectiveSelected.has(id)) && <div role="alert" aria-label={t('timesheets:approvalQueue.bulkFailedLabel', 'These weeks could not be approved')} className="text-control text-destructive">
@@ -1152,12 +1152,7 @@ const ApprovalsPageBody: React.FC = () => {
                     <ListState variant="loading" rows={3} framed="compact" />
                   ) : visibleQueueItems.length > 0 ? (
                     <div>
-                      {filteredQueueItems.length > 1 && (
-                        <p className="mb-2 text-xs text-muted-foreground">
-                          {t('approvalInbox:sortCaption', 'Oldest waiting first, then largest')}
-                        </p>
-                      )}
-                      <div className="space-y-1.5" data-testid="approvals-queue-list">
+                      <div className="mt-2 space-y-1.5" data-testid="approvals-queue-list">
                         {visibleQueueItems.map((item, index) => (
                           <React.Fragment key={item.key}>
                             <DecisionQueueRow
