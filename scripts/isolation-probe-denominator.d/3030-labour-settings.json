@@ -1,0 +1,16 @@
+{
+  "definer_functions": [
+    "archive_labour_assignment_if_current(jsonb,jsonb)",
+    "archive_labour_rate_if_current(jsonb,jsonb)",
+    "create_labour_class_if_absent(text,text)",
+    "end_labour_assignment_if_current(jsonb,date,jsonb)",
+    "end_labour_rate_if_current(jsonb,date,jsonb)",
+    "labour_class_conditional_gate()",
+    "labour_conditional_interval_gate()",
+    "rename_labour_class_if_current(uuid,text,timestamp with time zone,text)",
+    "save_labour_assignment_if_current(jsonb,jsonb)",
+    "save_labour_rate_if_current(jsonb,jsonb)",
+    "set_labour_class_archived_if_current(uuid,text,timestamp with time zone,boolean)",
+    "set_labour_cost_enabled_if_current(boolean,boolean)"
+  ]
+}

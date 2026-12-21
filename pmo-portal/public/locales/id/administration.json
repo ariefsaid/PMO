@@ -22,6 +22,10 @@
   "ruleAccessChanged": "Draf Anda tetap tersimpan. Anda memerlukan akses Keuangan atau Admin untuk melanjutkan.",
   "applyCostRule": "Terapkan aturan",
   "applyExpenseAccount": "Terapkan akun",
+  "labourVerifyFailed": "Perubahan ini tidak dapat diverifikasi. Muat ulang pengaturan sebelum menyimpan.",
+  "labourIntervalOverlap": "Perubahan ini tumpang tindih. Urungkan satu perubahan, simpan perubahan lainnya, lalu buka kembali dan masukkan lagi.",
+  "labourConflict": "Batalkan pengarsipan atau tarif atau penugasan baru untuk kelas tersebut.",
+  "applyLabourChange": "Terapkan perubahan",
   "allSettings": {
     "readOnly": "Hanya lihat. Buka pengaturan untuk melihat siapa yang dapat mengubahnya."
   },

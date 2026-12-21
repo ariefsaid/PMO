@@ -1,0 +1,7 @@
+# Labour settings require active membership and the labour cost role check.
+# Class edits also require the organisation to have labour costs enabled.
+# See 3030_labour_conditional.test.sql.
+set_labour_cost_enabled_if_current
+create_labour_class_if_absent
+rename_labour_class_if_current
+set_labour_class_archived_if_current
