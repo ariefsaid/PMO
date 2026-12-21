@@ -7,6 +7,8 @@ import { Badge } from '@/src/components/blocks/StatusPill';
 import { cn } from '@/src/components/shadcn/cn';
 import { formatNumberWhole } from '@/src/lib/format';
 import { pageWindow } from '@/src/lib/ui/pageWindow';
+import { NativeSelect } from '@/src/components/shadcn/native-select';
+import { PAGE_SIZE_CHOICES } from '@/src/hooks/usePageSize';
 import { weekLabel, type BulkController } from '../timesheets/TimesheetBulkApprove';
 import type { ProcurementBulkController } from './useProcurementBulkApprove';
 import type { DecisionQueueItem } from './decisionQueueItems';
@@ -153,6 +155,10 @@ export interface QueuePaginationProps {
   to: number;
   total: number;
   onPageChange: (page: number) => void;
+  /** The rows-per-page choice. Without a handler the queue keeps its fixed size. */
+  pageSize?: number;
+  defaultPageSize?: number;
+  onPageSizeChange?: (pageSize: number) => void;
 }
 
 export const QueuePagination: React.FC<QueuePaginationProps> = ({
@@ -162,10 +168,15 @@ export const QueuePagination: React.FC<QueuePaginationProps> = ({
   to,
   total,
   onPageChange,
+  pageSize,
+  defaultPageSize,
+  onPageSizeChange,
 }) => {
   const { t } = useTranslation('approvalInbox');
+  const { t: tUi } = useTranslation('ui');
   const navRef = useRef<HTMLElement | null>(null);
-  if (total <= 0 || pageCount <= 1) return null;
+  // One page at the list's own size has nothing to page. A chosen size stays reachable so it can be changed back.
+  if (total <= 0 || (pageCount <= 1 && (pageSize === undefined || pageSize === defaultPageSize))) return null;
 
   const changePage = (nextPage: number, focusActiveAfter = false) => {
     onPageChange(nextPage);
@@ -192,7 +203,15 @@ export const QueuePagination: React.FC<QueuePaginationProps> = ({
           total: formatNumberWhole(total),
         })}
       </p>
-      <nav
+      {onPageSizeChange && pageSize !== undefined && (
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span>{tUi('listPage.rowsPerPage', 'Rows per page')}</span>
+          <NativeSelect size="sm" value={pageSize} aria-label={tUi('listPage.rowsPerPage', 'Rows per page')} onChange={(event) => onPageSizeChange(Number(event.target.value))}>
+            {[...new Set([...PAGE_SIZE_CHOICES, pageSize])].sort((a, b) => a - b).map((size) => <option key={size} value={size}>{size}</option>)}
+          </NativeSelect>
+        </label>
+      )}
+      {pageCount > 1 && <nav
         ref={navRef}
         aria-label={t('pagination.label', 'Queue pages')}
         className="flex flex-wrap items-center gap-1"
@@ -240,7 +259,7 @@ export const QueuePagination: React.FC<QueuePaginationProps> = ({
         >
           {t('pagination.next', 'Next')}
         </Button>
-      </nav>
+      </nav>}
     </div>
   );
 };
