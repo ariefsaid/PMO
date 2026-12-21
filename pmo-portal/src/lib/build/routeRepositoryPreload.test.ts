@@ -38,6 +38,13 @@ describe('route-owned repository loading', () => {
     expect(load.mock.calls.map((call) => call[0])).toEqual([target]);
   });
 
+  it('does not expand the entry import of the route preloader into unrelated repositories', () => {
+    const { root, put, graph } = fixture();
+    put('routePreload.ts', "import './pages/Other'; export const preloadForPath = () => {};");
+    const source = "void import('./routePreload').then(({ preloadForPath }) => preloadForPath());";
+    expect(transformRouteImports(source, path.join(root, 'index.tsx'), graph)).toBeNull();
+  });
+
   it('loads the route table without waiting for unrelated repositories but still warms a page import in App', async () => {
     const { root, put, graph } = fixture();
     put('appRoutes.tsx', "import './App'; import './pages/Other';");
