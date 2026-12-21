@@ -147,6 +147,23 @@ export async function archiveTaskTemplate(id: string): Promise<void> {
   if (error) fail(error);
 }
 
+/** Preserve the observed values, including task order and untrimmed text. */
+function toObservedPayload(before: TaskTemplateDetail) {
+  return { ...before, tasks: before.tasks.map((task) => ({ ...task, owner: { ...task.owner }, timing: task.timing ? { ...task.timing } : null })) };
+}
+
+/** Protected changes require the detail originally shown to the editor. */
+export async function saveTaskTemplateIfUnchanged(before: TaskTemplateDetail, input: TaskTemplateInput): Promise<string> {
+  const { data, error } = await supabase.rpc('set_task_template_if_unchanged', { p_before: toObservedPayload(before), p_payload: toSavePayload(input) });
+  if (error) fail(error);
+  return data as string;
+}
+
+export async function archiveTaskTemplateIfUnchanged(before: TaskTemplateDetail): Promise<void> {
+  const { error } = await supabase.rpc('archive_task_template_if_unchanged', { p_before: toObservedPayload(before) });
+  if (error) fail(error);
+}
+
 /** Create the template's task group on the record (FR-TTPL-010). The server resolves owners and dates. */
 export async function applyTaskTemplate(templateId: string, recordId: string): Promise<ApplyTemplateResult> {
   const { data, error } = await supabase.rpc('apply_task_template', { p_template: templateId, p_record: recordId });

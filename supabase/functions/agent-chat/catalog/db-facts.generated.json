@@ -42152,6 +42152,15 @@
     },
     {
       "schema": "public",
+      "name": "archive_task_template_if_unchanged",
+      "arguments": "p_before jsonb",
+      "argumentNames": [
+        "p_before"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "assemble_tm_claim",
       "arguments": "p_project uuid, p_from date, p_to date, p_work_order uuid DEFAULT NULL::uuid, p_exclude jsonb DEFAULT NULL::jsonb",
       "argumentNames": [
@@ -59327,6 +59336,16 @@
     },
     {
       "schema": "public",
+      "name": "set_task_template_if_unchanged",
+      "arguments": "p_before jsonb, p_payload jsonb",
+      "argumentNames": [
+        "p_before",
+        "p_payload"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "set_three_way_match_settings",
       "arguments": "p_enabled boolean, p_quantity_tolerance_pct numeric, p_amount_tolerance_pct numeric",
       "argumentNames": [
@@ -61203,6 +61222,15 @@
         "p_template",
         "p_record",
         "p_today"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "task_template_assert_unchanged",
+      "arguments": "p_before jsonb",
+      "argumentNames": [
+        "p_before"
       ],
       "execute": false
     },

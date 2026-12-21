@@ -40603,6 +40603,8 @@ export type Database = {
         }
         Returns: string
       }
+      set_task_template_if_unchanged: { Args: { p_before: Json; p_payload: Json }; Returns: string }
+      archive_task_template_if_unchanged: { Args: { p_before: Json }; Returns: undefined }
       set_task_template: {
         Args: { p_id: string; p_payload: Json }
         Returns: string
