@@ -60,8 +60,7 @@ insert into work_order_revenue_plan (org_id, project_id, work_order_id, plan_dat
 -- ── the oracle: each section as the panel's own read returns it ────────────────────────────────────────────────
 -- A table select is the FE's repository read (`eq('project_id')`, `.is('archived_at', null)`) plus the wire projection
 -- its parser consumes; an RPC/view section calls the same object the panel calls. The filters are the READ's, not the
--- bundle's, so a changed filter in the bundle cannot ride along. Since 3040/3042 the plan read selects category_id, so
--- the page can tell a category portion from the direct budget total.
+-- bundle's, so a changed filter in the bundle cannot ride along.
 create function pg_temp.panel_reads(p_project uuid) returns jsonb language sql stable as $$
   select jsonb_build_object(
     'workOrders', (select coalesce(jsonb_agg(jsonb_build_object('id', w.id, 'wo_number', w.wo_number, 'title', w.title,
@@ -72,8 +71,7 @@ create function pg_temp.panel_reads(p_project uuid) returns jsonb language sql s
     'costAmounts', (select coalesce(jsonb_agg(to_jsonb(c) order by c.record_id, c.source), '[]'::jsonb)
       from public.work_order_cost_amounts(p_project) c),
     'planLines', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'work_order_id', x.work_order_id,
-        'section_id', x.section_id, 'discipline_id', x.discipline_id, 'category_id', x.category_id, 'kind', x.kind,
-        'value', x.value::text, 'note', x.note)
+        'section_id', x.section_id, 'discipline_id', x.discipline_id, 'kind', x.kind, 'value', x.value::text, 'note', x.note)
         order by x.id), '[]'::jsonb)
       from public.work_order_plan_lines x where x.project_id = p_project),
     'sharedSplit', (select coalesce(jsonb_agg(jsonb_build_object('work_order_id', s.work_order_id, 'percent', s.percent)

@@ -432,7 +432,7 @@ select is((select count(*)::int from public.work_order_plan_lines
 reset role;
 select set_config('request.jwt.claims', '', true);
 select is(
-  (select (detail->'after'->>'category_id') = (select id::text from cat where label = 'civ')
+  (select (detail->'after'->>'category_id') = (select id from cat where label = 'civ')
           and (detail->'after'->>'value')::numeric = 600
      from public.audit_events
     where action = 'work_order_plan.insert' and entity_id = '30400000-0000-0000-0000-000000000401'
@@ -449,7 +449,7 @@ select is(
 select is(
   (select (detail->'before'->>'value')::numeric = 300 and (detail->'after'->>'value')::numeric = 250
           and (detail->'before'->>'category_id') = (detail->'after'->>'category_id')
-          and (detail->'after'->>'category_id') = (select id::text from cat where label = 'mec')
+          and (detail->'after'->>'category_id') = (select id from cat where label = 'mec')
      from public.audit_events
     where action = 'work_order_plan.update' and entity_id = '30400000-0000-0000-0000-000000000401'
       and detail->>'plan_line_id' = (select id::text from pl where label = 'mec')),
@@ -470,7 +470,7 @@ select is((select value::text from public.work_order_plan_lines where id = (sele
 reset role;
 select set_config('request.jwt.claims', '', true);
 select is(
-  (select (detail->'before'->>'category_id') = (select id::text from cat where label = 'ele')
+  (select (detail->'before'->>'category_id') = (select id from cat where label = 'ele')
      from public.audit_events
     where action = 'work_order_plan.delete' and entity_id = '30400000-0000-0000-0000-000000000401'
       and detail->>'plan_line_id' = (select id::text from pl where label = 'ele')),
