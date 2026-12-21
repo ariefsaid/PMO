@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
+import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { workOrderCostCategoryRepository } from '@/src/lib/repositories/workOrderCostCategories';
@@ -98,5 +99,10 @@ export function useWorkOrderCostCategoryMutations(): WorkOrderCostCategoryMutati
 export function useCanManageWorkOrderCostCategories(): boolean {
   const may = usePermission();
   const { currentUser } = useAuth();
-  return may('create', 'costCategory', { activeMember: currentUser?.status === 'active' });
+  const { realRole, effectiveRole } = useEffectiveRole();
+  return may('create', 'costCategory', {
+    activeMember: currentUser?.status === 'active',
+    // View-as is view-only (ADR-0008): an Admin viewing as another role cannot write.
+    record: { viewOnly: effectiveRole !== realRole },
+  });
 }

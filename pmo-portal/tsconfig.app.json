@@ -154,7 +154,6 @@
     "src/hooks/useExitPresence.ts",
     "src/hooks/usePMOverdueTasks.ts",
     "src/hooks/useSavedListViews.ts",
-    "src/hooks/useWorkOrderCostCategories.ts",
     "src/lib/adapterSeam/applyEngine.ts",
     "src/lib/adapterSeam/captureAdapter.ts",
     "src/lib/adapterSeam/captureHistory.ts",
@@ -359,13 +358,11 @@
     "src/lib/db/openingBalances.concurrent.integration.mjs",
     "src/lib/db/stockPosting.concurrent.integration.mjs",
     "src/lib/db/vendorWithholdingSlips.concurrent.integration.mjs",
-    "src/lib/db/workOrderCostCategories.ts",
     "src/lib/figures/identity.ts",
     "src/lib/import/failedRows.ts",
     "src/lib/invite/inviteHandler.ts",
     "src/lib/m365/graphPkce.ts",
     "src/lib/m365/graphTokenCrypto.ts",
-    "src/lib/repositories/workOrderCostCategories.ts",
     "unit-sequencer.mjs",
     "unit-shard-balance.mjs"
   ]
