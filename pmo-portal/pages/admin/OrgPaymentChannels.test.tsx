@@ -1,6 +1,6 @@
 import { MemoryRouter } from "react-router";
 import { SettingsSaveProvider, SettingsSaveAction } from "@/src/components/admin/SettingsSave";
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -186,7 +186,8 @@ it('keeps the draft and disables section Save until a background read settles', 
   vi.clearAllMocks(); h.canManage = true; h.enabled.mockResolvedValue(true);
   const rows = CHANNELS;
   h.list.mockResolvedValue(rows);
-  const client = new QueryClient();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  h.save.mockResolvedValue(undefined);
   render(<MemoryRouter><QueryClientProvider client={client}><SettingsSaveProvider administration>
     <OrgPaymentChannels /><SettingsSaveAction />
   </SettingsSaveProvider></QueryClientProvider></MemoryRouter>);
@@ -195,14 +196,18 @@ it('keeps the draft and disables section Save until a background read settles', 
   expect(save).toBeEnabled();
   let finish!: () => void;
   h.list.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(rows); }));
-  const refresh = client.invalidateQueries();
+  // Only the list is delayed. Invalidating every query also awaits the unrelated
+  // purchasing module switch, including its retries, before this test can finish.
+  let refresh!: Promise<void>;
+  act(() => {
+    refresh = client.invalidateQueries({ queryKey: ['payment-channels', 'list', 'o'], exact: true });
+  });
   try {
     await waitFor(() => expect(save).toBeDisabled());
     expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
     expect(h.save).not.toHaveBeenCalled();
   } finally {
-    finish();
-    await refresh;
+    await act(async () => { finish(); await refresh; });
   }
   await waitFor(() => expect(save).toBeEnabled());
   await userEvent.click(save);
