@@ -790,3 +790,11 @@ describe('Administration section behavior for each viewer role (#2986)', () => {
     }, 10000,
   );
 });
+
+it('names the Work orders page after an Admin follows its section link', async () => {
+  const user = userEvent.setup();
+  renderShell('/administration/users');
+  const nav = await screen.findByRole('navigation', { name: 'Administration sections' }, { timeout: 5000 });
+  await user.click(within(nav).getByRole('link', { name: 'Work orders' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Work orders' })).toBeVisible();
+});

@@ -1,0 +1,6 @@
+{
+  "definer_functions": [
+    "resolve_expense_account_map_operation(uuid,uuid,uuid,text,text,text)",
+    "write_expense_account_map(uuid,uuid,uuid,text,text,text)"
+  ]
+}

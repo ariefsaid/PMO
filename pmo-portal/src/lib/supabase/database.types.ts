@@ -39800,6 +39800,25 @@ export type Database = {
       }
       save_labour_class_assignment: { Args: { p: Json }; Returns: string }
       save_labour_cost_rate: { Args: { p: Json }; Returns: string }
+      save_labour_assignment_if_current: { Args: { p: Json; p_expected: Json }; Returns: string }
+      end_labour_assignment_if_current: { Args: { p_end: string; p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      archive_labour_assignment_if_current: { Args: { p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      save_labour_rate_if_current: { Args: { p: Json; p_expected: Json }; Returns: string }
+      end_labour_rate_if_current: { Args: { p_end: string; p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      archive_labour_rate_if_current: { Args: { p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      create_labour_class_if_absent: { Args: { p_code: string; p_name: string }; Returns: string }
+      rename_labour_class_if_current: {
+        Args: { p_id: string; p_expected_name: string; p_expected_archived_at: string | null; p_name: string }
+        Returns: undefined
+      }
+      set_labour_class_archived_if_current: {
+        Args: { p_id: string; p_expected_name: string; p_expected_archived_at: string | null; p_archived: boolean }
+        Returns: undefined
+      }
+      set_labour_cost_enabled_if_current: {
+        Args: { p_expected: boolean; p_enabled: boolean }
+        Returns: undefined
+      }
       save_labour_cost_settings: {
         Args: { p_enabled: boolean }
         Returns: undefined
@@ -40603,6 +40622,8 @@ export type Database = {
         }
         Returns: string
       }
+      set_task_template_if_unchanged: { Args: { p_before: Json; p_payload: Json }; Returns: string }
+      archive_task_template_if_unchanged: { Args: { p_before: Json }; Returns: undefined }
       set_task_template: {
         Args: { p_id: string; p_payload: Json }
         Returns: string
@@ -40611,6 +40632,29 @@ export type Database = {
         Args: {
           p_amount_tolerance_pct: number
           p_enabled: boolean
+          p_quantity_tolerance_pct: number
+        }
+        Returns: {
+          amount_tolerance_pct: number
+          enabled: boolean
+          enabled_at: string | null
+          org_id: string
+          quantity_tolerance_pct: number
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "org_three_way_match_settings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_three_way_match_settings_guarded: {
+        Args: {
+          p_amount_tolerance_pct: number
+          p_enabled: boolean
+          p_expected: Json
           p_quantity_tolerance_pct: number
         }
         Returns: {

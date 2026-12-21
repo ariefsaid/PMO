@@ -5,6 +5,13 @@ import type { ExpenseAccountKey } from '@/src/lib/adapterSeam/erpnext/expenseAcc
 // INTEGRATIONS REPOSITORY (Phase 2, task 2.6)
 // ============================================================================
 
+export type ExpenseAccountOperation = {
+  accountKey: ExpenseAccountKey;
+  expectedAccount: string | null;
+  erpAccount: string | null;
+  operationId: string;
+};
+
 /** Integration binding status from external_org_bindings. */
 export type IntegrationStatus = 'active' | 'disconnected';
 
@@ -217,9 +224,10 @@ export interface IntegrationsRepository {
   ensureErpProject(projectId: string): Promise<ErpProjectLink>;
   employErpDomain(domain: string): Promise<{ ok: true }>;
   /** #775 phase B — save one key of the expense account map (validated against ERPNext server-side, FR-EXP-112). */
-  saveExpenseAccount(input: { accountKey: ExpenseAccountKey; erpAccount: string }): Promise<{ ok: true }>;
+  saveExpenseAccount(input: ExpenseAccountOperation & { erpAccount: string }): Promise<{ ok: true }>;
   /** #775 phase B — remove one key of the expense account map. */
-  clearExpenseAccount(accountKey: ExpenseAccountKey): Promise<{ ok: true }>;
+  clearExpenseAccount(accountKey: ExpenseAccountKey, expectedAccount: string, operationId: string): Promise<{ ok: true }>;
+  resolveExpenseAccount(input: ExpenseAccountOperation): Promise<{ status: 'committed' | 'unknown' }>;
   onboardErpParties(): Promise<{ ok: true }>;
   /** Get the binding status for a specific tier. */
   getBinding(orgId: string, tier: ExternalTier): Promise<IntegrationBinding | null>;

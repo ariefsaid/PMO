@@ -119,6 +119,7 @@
     "label": "Source issue"
   },
   "templates": {
+    "apply": "Apply change",
     "countLine": "{{count}} task templates",
     "about": {
       "project": "Project",

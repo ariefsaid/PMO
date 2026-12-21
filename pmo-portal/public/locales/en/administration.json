@@ -1,4 +1,31 @@
 {
+  "purchaseDraftHeld": "Unsaved changes are held until this setting is available again, or you reset them.",
+  "printSettingsConflict": "Purchase order print settings changed. Reset to review the latest values.",
+  "listChange": {
+    "archive": "Archive",
+    "restore": "Restore",
+    "rename": "Rename {{name}} to",
+    "add": "Add",
+    "undo": "Undo",
+    "stale": "This row changed. Undo your edit and check the latest value.",
+    "apply": "Apply name",
+    "cancel": "Cancel"
+  },
+  "accountSettingChanged": "The setting or your access changed. Check the latest value before saving again.",
+  "accountSettingChangedRecovery": "The setting or your access changed. Your edits are kept; reload the saved values to discard them.",
+  "expenseMappingRefresh": "Refresh the page and review the account before trying again.",
+  "expenseMappingUnknown": "Could not confirm the change. Retry to check the original request.",
+  "expenseMappingChanged": "This account changed. Check the latest mapping before trying again.",
+  "accountMappingProposalStale": "This proposal is no longer current. Undo it and review the latest suggestions.",
+  "accountMappingVendorTaxAccessChanged": "Your draft is kept. You need Admin access to continue, or use Reset to discard it.",
+  "budgetMapAccessChanged": "Your draft is kept. You need Admin access to continue.",
+  "ruleAccessChanged": "Your draft is kept. You need Finance or Admin access to continue.",
+  "applyCostRule": "Apply rule",
+  "applyExpenseAccount": "Apply account",
+  "labourVerifyFailed": "Could not verify this change. Retry loading the settings before saving.",
+  "labourIntervalOverlap": "These changes overlap. Undo one change, save the other, then reopen and enter it again.",
+  "labourConflict": "Undo the archive or the new rate or assignment for that class.",
+  "applyLabourChange": "Apply change",
   "allSettings": {
     "readOnly": "View only. Open a setting to see who can change it."
   },
@@ -1178,7 +1205,15 @@
     "saveShort": "Save",
     "moreActions": "More actions for {{name}}",
     "listLabel": "Document categories",
-    "hiddenFromShort": "Hidden from"
+    "hiddenFromShort": "Hidden from",
+    "nameRequired": "Enter a category name",
+    "pendingBadge": "New",
+    "removeDraft": "Remove",
+    "removeDraftLabel": "Remove new category {{name}}",
+    "pendingArchiveBadge": "Pending archive",
+    "pendingRestoreBadge": "Pending restore",
+    "undoArchive": "Undo archive",
+    "undoRestore": "Undo restore"
   },
   "documentTypes": {
     "countLine": "{{count}} document types",
@@ -1359,6 +1394,7 @@
   },
   "clearance": {
     "items": {
+      "draftHeld": "Your checklist draft is kept. Reset it or resume editing when access returns.",
       "errName": "Enter the item name",
       "saved": "Item saved",
       "dupName": "An item with that name already exists",
@@ -1545,6 +1581,8 @@
   },
   "taskTemplatesNav": "Task templates",
   "pageSave": {
+    "listConflict": "This entry changed or was removed. Reset the draft and review the current list.",
+    "listUnavailable": "This change cannot be saved while the list or permission is unavailable.",
     "pendingArchive": "Will be archived",
     "count_one": "{{count}} unsaved change",
     "count_other": "{{count}} unsaved changes",
@@ -1576,5 +1614,13 @@
     "quantityLimit": "Quantity change limit",
     "leavePhone": "Leave and phone check-in",
     "clearance": "Site clearance"
-  }
+  },
+  "expenseMappingForbiddenDirect": "Your access to change expense accounts was refused. Check your access with an Admin.",
+  "expenseMappingForbidden": "Your access to change expense accounts was refused. Check your access with an Admin; the original request may still need confirmation.",
+  "expenseMappingFeatureOffDirect": "Expense posting is off. Check Integrations.",
+  "expenseMappingFeatureOff": "Expense posting is off. Check Integrations; the original request may still need confirmation.",
+  "expenseMappingConfigUnknown": "Expense posting isn't ready. Check the ERPNext connection in Integrations; the original request may still need confirmation.",
+  "expenseMappingChangedUnknown": "The saved account has changed and the original request is still unconfirmed. Retry to check it, or Undo your edit and review the latest value. Refreshing the page discards the pending request.",
+  "expenseMappingRefreshUnknown": "The request was refused and the original change is still unconfirmed. Check the saved account before refreshing; refreshing discards the pending request.",
+  "expenseMappingRefusedUnknown": "The status check was refused, so the original request is still unconfirmed. Check your access and try again; your edit is kept."
 }
