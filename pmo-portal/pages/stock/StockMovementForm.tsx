@@ -79,7 +79,8 @@ const WorkItemSelect: React.FC<{ projectId: string; value: string; onChange: (v:
   );
 };
 
-const StockMovementForm: React.FC = () => {
+/** `aboveLines` is a receive-only setting row shown inside the form, above the Lines section. */
+const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLines }) => {
   const { t } = useTranslation('stock');
   const attributionError = useAttributionErrorText();
   const { kind: kindParam } = useParams<{ kind: string }>();
@@ -377,6 +378,7 @@ const StockMovementForm: React.FC = () => {
           </FormSection>
           </div>
 
+          {kind === 'receive' && aboveLines && <div data-testid="stock-receive-above-lines">{aboveLines}</div>}
           <FormSection legend={t('form.sections.lines')}>
             <div data-testid="stock-lines-region">
             {linesPending && <StockLinesLoading reserve={MOVEMENT_LINES_RESERVE[kind] ?? MOVEMENT_LINES_RESERVE.receive} />}
@@ -511,9 +513,9 @@ const StockMovementForm: React.FC = () => {
 };
 
 /** /stock/new/:kind - adjustment and count have their own Draft-first form (#1512 S4). */
-const StockNewDocument: React.FC = () => {
+const StockNewDocument: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLines }) => {
   const { kind } = useParams<{ kind: string }>();
-  return kind === 'adjustment' || kind === 'count' ? <StockCount /> : <StockMovementForm />;
+  return kind === 'adjustment' || kind === 'count' ? <StockCount /> : <StockMovementForm aboveLines={aboveLines} />;
 };
 
 export default StockNewDocument;
