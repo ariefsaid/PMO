@@ -8,7 +8,7 @@ import { formatNumberWhole } from '@/src/lib/format';
 import { pageWindow } from '@/src/lib/ui/pageWindow';
 import { weekLabel, type BulkController } from '../timesheets/TimesheetBulkApprove';
 import type { ProcurementBulkController } from './useProcurementBulkApprove';
-import type { DecisionQueueItem } from './decisionQueueItems';
+import type { DecisionQueueItem, DecisionQueueKind } from './decisionQueueItems';
 
 export interface DecisionQueueRowProps {
   item: DecisionQueueItem;
@@ -17,6 +17,8 @@ export interface DecisionQueueRowProps {
   emphasizeWait: boolean;
   bulk?: BulkController;
   procurementBulk?: ProcurementBulkController;
+  /** Id of the one rule line above a single-kind view; the row then shows no rule line of its own. */
+  ruleId?: string;
 }
 
 export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
@@ -26,6 +28,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
   emphasizeWait,
   bulk,
   procurementBulk,
+  ruleId: sharedRuleId,
 }) => {
   const { t } = useTranslation();
   const ruleId = React.useId();
@@ -110,8 +113,9 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
     );
   }
 
-  if (item.kind === 'procurement' || item.kind === 'timesheets') return rowButton;
+  if (isBulkKind(item.kind)) return rowButton;
 
+  const describedBy = sharedRuleId ?? ruleId;
   return (
     <div className="flex items-center gap-2">
       <Checkbox
@@ -119,18 +123,28 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
         checked={false}
         onChange={() => undefined}
         label={t('approvalInbox:row.selectItem', 'Select {{title}}', { title: item.title })}
-        describedBy={ruleId}
+        describedBy={describedBy}
       />
       <div className="min-w-0 flex-1">
         {rowButton}
-        <p id={ruleId} className="mt-1 px-3 text-control text-muted-foreground">
-          {item.kind === 'expense'
-            ? t('approvalInbox:row.reviewReceipt', 'Check each claim’s receipt separately.')
-            : t('approvalInbox:row.reviewIndividually', 'Review each item separately.')}
-        </p>
+        {!sharedRuleId && <p id={ruleId} className="mt-1 px-3 text-control text-muted-foreground">{bulkRuleText(item.kind, t)}</p>}
       </div>
     </div>
   );
+};
+
+/** Owner ruling 20 Dec 2026: only purchases and timesheets are decided in bulk. */
+export const isBulkKind = (kind: DecisionQueueKind): boolean => kind === 'procurement' || kind === 'timesheets';
+
+type RuleTranslate = (key: string, fallback: string) => string;
+const bulkRuleText = (kind: DecisionQueueKind, t: RuleTranslate) => kind === 'expense'
+  ? t('approvalInbox:row.reviewReceipt', 'Check each claim’s receipt separately.')
+  : t('approvalInbox:row.reviewIndividually', 'Review each item separately.');
+
+/** The one line that names the rule when the queue shows a single kind that is not decided in bulk. */
+export const DecisionKindRule: React.FC<{ id: string; kind: DecisionQueueKind }> = ({ id, kind }) => {
+  const { t } = useTranslation();
+  return <p id={id} data-testid="decision-kind-rule" className="border-b border-border px-2 py-2 text-control text-muted-foreground">{bulkRuleText(kind, t)}</p>;
 };
 
 export interface QueuePaginationProps {

@@ -926,3 +926,35 @@ it('restores the selected record after opening it from the shared bar', async ()
     expect(screen.getByRole('button', { name: /Site report 6/i })).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+const claimEntry = (id: string, day: string) => ({
+  claim: { id: `ex-${id}`, claim_number: `EXP-${id}`, title: `Site expense ${id}`, amount: 60, currency: 'USD', status: 'Submitted', claimant_id: 'other', created_at: `2026-11-${day}T08:00:00Z`, claimant: { full_name: 'Arnold' }, project: { name: 'Apollo' } },
+  route: { route: 'project', approvers: [{ id: 'me' }] },
+});
+
+describe('Story 6.5 — a kind not decided in bulk shows its rule', () => {
+  it('the expense view names the rule once and every claim box is disabled and described by it', () => {
+    state.role = 'Admin';
+    state.expense.data = [claimEntry('1', '10'), claimEntry('2', '11')];
+    renderApprovals('/approvals?scope=expense');
+    const rule = screen.getByTestId('decision-kind-rule');
+    expect(rule).toHaveTextContent('Check each claim’s receipt separately.');
+    expect(screen.getAllByText('Check each claim’s receipt separately.')).toHaveLength(1);
+    for (const title of ['Site expense 1', 'Site expense 2']) {
+      const box = screen.getByRole('checkbox', { name: `Select ${title}` });
+      expect(box).toHaveAttribute('aria-disabled', 'true');
+      expect(box).toHaveAccessibleDescription('Check each claim’s receipt separately.');
+    }
+    expect(screen.queryByRole('checkbox', { name: 'Select all eligible items' })).toBeNull();
+  });
+
+  it('the all view keeps the rule under the claim row and a live box on the purchase row', () => {
+    state.role = 'Admin';
+    state.proc.data = [makeProc('p1', 'Crane rental', '2026-11-09T08:00:00Z', 900)];
+    state.expense.data = [claimEntry('1', '10')];
+    renderApprovals('/approvals');
+    expect(screen.queryByTestId('decision-kind-rule')).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Select Site expense 1' })).toHaveAccessibleDescription('Check each claim’s receipt separately.');
+    expect(screen.getByRole('checkbox', { name: 'Select Crane rental' })).not.toHaveAttribute('aria-disabled', 'true');
+  });
+});

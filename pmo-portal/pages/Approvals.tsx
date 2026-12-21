@@ -30,7 +30,7 @@ import { PushAttentionSection } from './approvals/PushAttentionSection';
 import { EmployeeLinkConfirmSection } from './approvals/EmployeeLinkConfirmSection';
 import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection';
 import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
-import { DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
+import { DecisionKindRule, DecisionQueueRow, QueuePagination, isBulkKind } from './approvals/ApprovalQueue';
 import { DecisionBulkBar, DecisionSelectionHeader } from './approvals/DecisionBulkBar';
 import { DecisionQueueHeader } from './approvals/DecisionQueueHeader';
 import { DecisionBarFrame, DecisionEvidenceFacts } from './approvals/DecisionEvidence';
@@ -683,6 +683,7 @@ const ApprovalsPageBody: React.FC = () => {
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [decisionBarTarget, setDecisionBarTarget] = useState<HTMLDivElement | null>(null);
+  const kindRuleId = React.useId();
   const pendingRestoreKeyRef = useRef<string | null>(null);
   const pendingFocusKeyRef = useRef<string | null>(null);
 
@@ -904,6 +905,11 @@ const ApprovalsPageBody: React.FC = () => {
     },
   };
 
+  // Story 6.5: a view of one kind not decided in bulk names its rule once, above the rows.
+  const singleKindRule = activeScope && activeScope !== 'all' && visibleQueueItems.length > 0
+    && visibleQueueItems.every((entry) => entry.kind === activeScope) && !isBulkKind(visibleQueueItems[0].kind)
+    ? visibleQueueItems[0].kind
+    : null;
   const showWaitingError = (!activeScope || activeScope === 'all')
     ? hasDecisionWaitingError
     : activeFailedSources.some((source) => source.id !== 'material-headers');
@@ -1152,6 +1158,7 @@ const ApprovalsPageBody: React.FC = () => {
                     <ListState variant="loading" rows={3} framed="compact" />
                   ) : visibleQueueItems.length > 0 ? (
                     <div>
+                      {singleKindRule && <DecisionKindRule id={kindRuleId} kind={singleKindRule} />}
                       <div className="mt-2 space-y-1.5" data-testid="approvals-queue-list">
                         {visibleQueueItems.map((item, index) => (
                           <React.Fragment key={item.key}>
@@ -1162,6 +1169,7 @@ const ApprovalsPageBody: React.FC = () => {
                             emphasizeWait={paginatedQueue.page === 1 && index === 0}
                             bulk={timesheetBulk}
                             procurementBulk={procurementBulk}
+                            ruleId={singleKindRule ? kindRuleId : undefined}
                           />
                             {!isLargeScreen && selectedKey === item.key && previewRegion}
                           </React.Fragment>
