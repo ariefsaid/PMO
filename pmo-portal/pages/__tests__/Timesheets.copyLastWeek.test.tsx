@@ -1,3 +1,14 @@
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [] }) }));
+// Most fixtures use internal projects; this state also exercises the required-SPK gate.
+const spkState = vi.hoisted(() => ({ required: new Set<string>(), unavailable: false }));
+vi.mock('@/pages/timesheets/useTimesheetSpkRequirements', () => ({
+  useTimesheetSpkRequirements: (_user: unknown, rows: Array<{ rowId: string; projectId: string; attribution: { workOrderId: string | null } }>) => ({
+    requirements: Object.fromEntries(rows.map((row) => [row.projectId, spkState.required.has(row.projectId) ? 'required' : 'optional'])),
+    missing: rows.filter((row) => spkState.required.has(row.projectId) && !row.attribution.workOrderId).map((row) => row.rowId),
+    unavailable: rows.length > 0 && spkState.unavailable,
+  }),
+}));
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -18,6 +29,11 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
  *  - disabled with a plain visible reason when the week is not a draft, and when last week
  *    has no logged time.
  */
+
+vi.mock('@/src/hooks/useOrgToday', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/src/hooks/useOrgToday')>(),
+  orgDayDate: () => new Date(),
+}));
 
 vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'u-self', org_id: 'org-1' }, role: 'Engineer' }),
@@ -166,6 +182,8 @@ const renderAtUrl = (url = '/timesheets') =>
 const copyButton = () => screen.getByRole('button', { name: 'Copy last week' });
 
 beforeEach(() => {
+  spkState.required.clear();
+  spkState.unavailable = false;
   sheetSeq = 0;
   entrySeq = 0;
   sheetsState.data = [];
@@ -177,6 +195,30 @@ beforeEach(() => {
 });
 
 describe('Timesheets — Copy last week (draft weeks)', () => {
+  it('adds a searched project through the row picker', async () => {
+    const user = userEvent.setup();
+    renderAtUrl();
+    await user.click(within(screen.getByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' }));
+    const dialog = screen.getByRole('group', { name: 'Add row' });
+    await user.click(within(dialog).getByRole('combobox', { name: 'Add a project' }));
+    await user.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'Windmill');
+    await user.click(await screen.findByRole('option', { name: /Windmill Grid Alpha/ }));
+    expect(within(dialog).getByTestId('cost-attribution-stub')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Add row' }));
+    expect(screen.getByTestId('tsgrid-table')).toHaveTextContent('Windmill Grid Alpha');
+  });
+  it('blocks a required work order and keeps an internal project submittable', () => {
+    const today = currentWeekStr();
+    sheetsState.data = [sheet('Draft', today, [entry('p-solar-1', 'Meridian Solar Phase 1', 'SP-2401', today, 8)])];
+    spkState.required.add('p-solar-1');
+    const view = renderAtUrl();
+    expect(within(screen.getByTestId('timesheets-row-attribution')).getByRole('alert')).toHaveTextContent('Choose a work order. This project uses work orders.');
+    expect(within(screen.getByTestId('timesheets-footer')).getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
+    view.unmount();
+    spkState.required.clear();
+    renderAtUrl();
+    expect(within(screen.getByTestId('timesheets-footer')).getByRole('button', { name: /submit .* hours for week/i })).toBeEnabled();
+  });
   it('copies last week rows into the empty draft week with shifted hours + note, and marks the week dirty (no silent write)', async () => {
     const lastMon = lastWeekStr();
     const lastFri = iso(shiftDays(getWeekStartDate(), -3)); // last week's Friday (Monday + 4)
@@ -223,8 +265,7 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     const actions = screen.getByTestId('timesheets-entry-actions');
     const projectControl = screen.getByTestId('timesheets-add-project-control');
     expect(within(header).getByText('Draft')).toBeInTheDocument();
-    expect(within(projectControl).getByText('Add project')).toBeInTheDocument();
-    expect(within(projectControl).getByRole('combobox', { name: 'Add a project' })).toBeInTheDocument();
+    expect(within(projectControl).getByRole('button', { name: 'Add row' })).toBeInTheDocument();
     expect(projectControl.parentElement).toBe(actions);
     expect(within(actions).getByRole('button', { name: 'Copy last week' })).toBeEnabled();
   });

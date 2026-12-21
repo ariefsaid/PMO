@@ -24,6 +24,7 @@
     "../supabase/functions/adapter-dispatch/moneyOutboxDeps.ts",
     "pages/projects/SelectedInView.tsx",
     "pages/stock/onHandPageDouble.ts",
+    "pages/timesheets/TimesheetRowAttribution.tsx",
     "public/sw.js",
     "src/auth/agentRoles.ts",
     "src/auth/priceVisibility.ts",

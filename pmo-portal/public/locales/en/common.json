@@ -2701,7 +2701,6 @@
       "title": "You don't have access to Timesheets"
     },
     "addAProject": "Add a project",
-    "addProject": "Add project",
     "deleteRow": {
       "confirmLabel": "Delete row",
       "description": "This removes <strong>{{project}}</strong> and all its hours from this week. You can add it back, but the entered hours won’t be restored.",

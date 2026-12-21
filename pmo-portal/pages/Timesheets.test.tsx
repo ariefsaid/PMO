@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { TimesheetWithEntries } from '@/src/lib/db/timesheets';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
@@ -93,11 +94,16 @@ vi.mock('@/src/hooks/useProjects', () => ({
   useProjectPickerOptions: () => projectsState,
 }));
 
+vi.mock('@/src/lib/routeQueries/useWorkOrders', () => ({ projectWorkOrdersQuery: (_user: unknown, id: string) => ({ queryKey: ['test-work-orders', id], queryFn: async () => [], initialData: [], enabled: Boolean(id) }) }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [] }) }));
+
 // These journeys are a PM entering / viewing their own week + the approvals queue; render
 // under a PM real role so the A-6 timesheet-entry gate (Admin·Exec·PM·Engineer) keeps the grid
 // editable and the A-2 approver gate keeps the queue actionable.
-const renderPage = () =>
-  render(
+const renderPage = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
     <ImpersonationProvider realRole="Project Manager">
       <MemoryRouter>
         <ToastProvider>
@@ -105,7 +111,19 @@ const renderPage = () =>
         </ToastProvider>
       </MemoryRouter>
     </ImpersonationProvider>,
+    { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> },
   );
+};
+
+async function openProjectPicker() {
+  await userEvent.click(within(screen.getByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' }));
+  return screen.getByRole('combobox', { name: /add a project/i });
+}
+
+async function addProjectByName(name: RegExp) {
+  await pickOption(await openProjectPicker(), name);
+  await userEvent.click(within(screen.getByRole('group', { name: 'Add row' })).getByRole('button', { name: 'Add row' }));
+}
 
 beforeEach(() => {
   sessionStorage.clear(); // reset the persisted view so each test starts on the grid
@@ -251,7 +269,7 @@ describe('Timesheets returned-for-changes edge state', () => {
     const weekStr = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
 
     const rejectedSheet = [{
-      id: 'ts-rej', user_id: 'u-alice', week_start_date: weekStr, status: 'Rejected',
+      id: 'ts-rej', user_id: 'u-alice', week_start_date: weekStr, status: 'Rejected', rejection_reason: 'Correct the hours',
       submitted_at: null, approved_by: null, approved_at: null, org_id: 'org-1',
       entries: [
         { id: 'er', timesheet_id: 'ts-rej', project_id: 'pr1', entry_date: weekStr, hours: 8,
@@ -262,7 +280,11 @@ describe('Timesheets returned-for-changes edge state', () => {
     tsState.isPending = false;
     tsState.isError = false;
     renderPage();
-    expect(await findPageAnnouncement('status', /Returned/)).toHaveTextContent('Returned');
+    expect(await findPageAnnouncement('status', /Returned/)).toHaveTextContent('Correct the hours');
+    expect(screen.getByRole('button', { name: 'Revise this week' })).toBeInTheDocument();
+    expect(screen.queryByTestId('timesheets-footer')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('timesheets-mobile-action-strip')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Innovate Corp HQ Fit-Out, Project level, No discipline, Mon hours').tagName).toBe('DIV');
     tsState.data = pmSheet as unknown as TimesheetWithEntries[];
   });
 });
@@ -365,7 +387,7 @@ describe('Timesheets submit button', () => {
 
     renderPage();
 
-    const submitBtn = screen.getByRole('button', { name: /submit week/i });
+    const submitBtn = screen.getByRole('button', { name: /submit .* hours for week/i });
     expect(submitBtn).toBeInTheDocument();
     expect(submitBtn).not.toBeDisabled();
 
@@ -407,7 +429,7 @@ describe('Timesheets submit button', () => {
     renderPage();
 
     // Submit button should NOT be present for Submitted status
-    expect(screen.queryByRole('button', { name: /submit week/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /submit .* hours for week/i })).toBeNull();
 
     tsState.data = pmSheet as unknown as TimesheetWithEntries[];
   });
@@ -469,9 +491,7 @@ describe('timesheet-entry: editable gating (Task 14)', () => {
     renderPage();
     // Editable cells are inputs (the Mon hour cell is an INPUT, not a DIV).
     expect(screen.getByLabelText('Innovate Corp HQ Fit-Out, Mon hours').tagName).toBe('INPUT');
-    const addProject = screen.getByRole('combobox', { name: /add a project/i });
-    expect(addProject).toBeInTheDocument();
-    expect(document.getElementById(addProject.getAttribute('aria-labelledby') ?? '')).toHaveClass('sr-only');
+    expect(within(screen.getByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^save draft$/i })).toBeInTheDocument();
   });
 
@@ -479,7 +499,7 @@ describe('timesheet-entry: editable gating (Task 14)', () => {
     tsState.data = []; tsState.isPending = false; tsState.isError = false;
     renderPage();
     // Add-project picker visible (the empty week is editable since sheet == null).
-    expect(screen.getByLabelText(/add a project/i)).toBeInTheDocument();
+    expect(within(screen.getByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' })).toBeInTheDocument();
     // No write on mount.
     expect(saveWeekMutate).not.toHaveBeenCalled();
   });
@@ -489,7 +509,7 @@ describe('timesheet-entry: editable gating (Task 14)', () => {
     tsState.isPending = false; tsState.isError = false;
     renderPage();
     // The hour cell is a static DIV (read-only), not an editable INPUT.
-    expect(screen.getByLabelText('Innovate Corp HQ Fit-Out, Mon hours').tagName).toBe('DIV');
+    expect(screen.getByLabelText('Innovate Corp HQ Fit-Out, Project level, No discipline, Mon hours').tagName).toBe('DIV');
     expect(screen.queryByLabelText(/add a project/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /^save draft$/i })).toBeNull();
   });
@@ -498,7 +518,7 @@ describe('timesheet-entry: editable gating (Task 14)', () => {
     tsState.data = currentDraftSheet('Approved') as unknown as TimesheetWithEntries[];
     tsState.isPending = false; tsState.isError = false;
     renderPage();
-    expect(screen.getByLabelText('Innovate Corp HQ Fit-Out, Mon hours').tagName).toBe('DIV');
+    expect(screen.getByLabelText('Innovate Corp HQ Fit-Out, Project level, No discipline, Mon hours').tagName).toBe('DIV');
     expect(screen.queryByLabelText(/add a project/i)).toBeNull();
   });
 });
@@ -510,25 +530,23 @@ describe('timesheet-entry: project picker (Task 15)', () => {
     projectsState.data = ongoingProjects;
   });
 
-  it("AC-TSE-006: the picker offers only Active projects not already a row (P present + R non-active excluded, Q offered)", async () => {
+  it("AC-TSE-006: the picker offers ongoing projects, including projects already in the week", async () => {
     // The Draft sheet already has project pP as a row.
     tsState.data = currentDraftSheet() as unknown as TimesheetWithEntries[];
     tsState.isPending = false; tsState.isError = false;
     renderPage();
-    const optionLabels = await optionNames(screen.getByRole('combobox', { name: /add a project/i }));
-    expect(optionLabels).toEqual(['Acme Internal PlatformP003']);
+    const optionLabels = await optionNames(await openProjectPicker());
+    expect(optionLabels).toHaveLength(2);
+    expect(optionLabels).toEqual(expect.arrayContaining(['Acme Internal PlatformP003', 'Innovate Corp HQ Fit-OutP001']));
   });
 
   it('AC-TSE-005: selecting a project from the picker adds an empty editable row (0×7), clears the picker, and writes nothing', async () => {
     tsState.data = currentDraftSheet() as unknown as TimesheetWithEntries[];
     tsState.isPending = false; tsState.isError = false;
     renderPage();
-    const picker = screen.getByRole('combobox', { name: /add a project/i });
-    await pickOption(picker, /Acme Internal Platform/);
-    // The added project's cells now exist as inputs, and the picker resets to its empty prompt (now disabled with no remaining projects).
+    await addProjectByName(/Acme Internal Platform/);
     expect(screen.getByLabelText('Acme Internal Platform, Mon hours')).toBeInTheDocument();
-    expect(picker).toHaveTextContent('No projects to add');
-    expect(picker).toBeDisabled();
+    expect(screen.queryByRole('group', { name: 'Add row' })).not.toBeInTheDocument();
     expect(saveWeekMutate).not.toHaveBeenCalled();
   });
 
@@ -537,15 +555,15 @@ describe('timesheet-entry: project picker (Task 15)', () => {
     tsState.isPending = false; tsState.isError = false;
     renderPage();
     const user = userEvent.setup();
-    await user.click(within(screen.getByTestId('timesheets-empty')).getByRole('button', { name: 'Add project' }));
+    await user.click(within(screen.getByTestId('timesheets-empty')).getByRole('button', { name: 'Add row' }));
+    await user.click(screen.getByRole('combobox', { name: /add a project/i }));
     const searchInput = await screen.findByRole('combobox', { name: /^search /i });
     await user.type(searchInput, 'P003');
     await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
     expect(screen.getByRole('option', { name: /Acme Internal Platform/ })).toBeInTheDocument();
     await user.keyboard('{ArrowDown}{Enter}');
+    await user.click(within(screen.getByRole('group', { name: 'Add row' })).getByRole('button', { name: 'Add row' }));
     expect(screen.getByLabelText('Acme Internal Platform, Mon hours')).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: /add a project/i })).toHaveTextContent('Select a project…');
-    await waitFor(() => expect(screen.getByRole('combobox', { name: /add a project/i })).toHaveFocus());
   });
 
   it('keeps eligible projects beyond 100 reachable both by typing and through the visible continuation button', async () => {
@@ -557,7 +575,7 @@ describe('timesheet-entry: project picker (Task 15)', () => {
     tsState.isPending = false; tsState.isError = false;
     renderPage();
     const user = userEvent.setup();
-    const picker = screen.getByRole('combobox', { name: /add a project/i });
+    const picker = await openProjectPicker();
 
     // 1. Reachable through typing across the full eligible set before paging.
     await user.click(picker);
@@ -575,6 +593,7 @@ describe('timesheet-entry: project picker (Task 15)', () => {
     await user.click(await screen.findByRole('button', { name: 'Show more projects' }));
     const tailOption = await screen.findByRole('option', { name: /Project 105/ });
     await user.click(tailOption);
+    await user.click(within(screen.getByRole('group', { name: 'Add row' })).getByRole('button', { name: 'Add row' }));
     expect(screen.getByLabelText('Project 105, Mon hours')).toBeInTheDocument();
   });
 });
@@ -594,7 +613,7 @@ describe('timesheet-entry: Save (Tasks 16–17)', () => {
     );
     renderPage();
     // Add a project, enter 8h Monday.
-    await pickOption(screen.getByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
+    await addProjectByName(/Acme Internal Platform/);
     const mon = screen.getByLabelText('Acme Internal Platform, Mon hours');
     await userEvent.type(mon, '8');
     await userEvent.click(screen.getByRole('button', { name: /^save draft$/i }));
@@ -636,7 +655,7 @@ describe('timesheet-entry: Save (Tasks 16–17)', () => {
   it('AC-TSE-009/010: Save is disabled while a cell is invalid (25) and enabled when all valid', async () => {
     tsState.data = []; tsState.isPending = false; tsState.isError = false;
     renderPage();
-    await pickOption(screen.getByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
+    await addProjectByName(/Acme Internal Platform/);
     const mon = screen.getByLabelText('Acme Internal Platform, Mon hours');
     await userEvent.type(mon, '25');
     expect(screen.getByRole('button', { name: /^save draft$/i })).toBeDisabled();
@@ -649,7 +668,7 @@ describe('timesheet-entry: Save (Tasks 16–17)', () => {
     // The visible weekly total must route through computeTotals (invalid→0): 6.0h, not 31.0h.
     tsState.data = []; tsState.isPending = false; tsState.isError = false;
     renderPage();
-    await pickOption(screen.getByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
+    await addProjectByName(/Acme Internal Platform/);
     const mon = screen.getByLabelText('Acme Internal Platform, Mon hours');
     await userEvent.type(mon, '6');
     const tue = screen.getByLabelText('Acme Internal Platform, Tue hours');
@@ -661,7 +680,7 @@ describe('timesheet-entry: Save (Tasks 16–17)', () => {
   it('AC-TSE-011: blank/0/24 cells leave Save enabled', async () => {
     tsState.data = []; tsState.isPending = false; tsState.isError = false;
     renderPage();
-    await pickOption(screen.getByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
+    await addProjectByName(/Acme Internal Platform/);
     const mon = screen.getByLabelText('Acme Internal Platform, Mon hours');
     await userEvent.type(mon, '24');
     const tue = screen.getByLabelText('Acme Internal Platform, Tue hours');
@@ -676,7 +695,7 @@ describe('timesheet-entry: Save (Tasks 16–17)', () => {
         opts?.onError?.(Object.assign(new Error('rls denied'), { code: '42501' })),
     );
     renderPage();
-    await pickOption(screen.getByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
+    await addProjectByName(/Acme Internal Platform/);
     const mon = screen.getByLabelText('Acme Internal Platform, Mon hours');
     await userEvent.type(mon, '8');
     await userEvent.click(screen.getByRole('button', { name: /^save draft$/i }));
@@ -733,7 +752,7 @@ describe('timesheet-entry: delete row confirm (Task 18)', () => {
   it('AC-TSE-014: deleting an unsaved added row makes no DAL call (removed from edit state only)', async () => {
     tsState.data = []; tsState.isPending = false; tsState.isError = false;
     renderPage();
-    await pickOption(screen.getByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
+    await addProjectByName(/Acme Internal Platform/);
     await userEvent.click(screen.getByRole('button', { name: /delete Acme Internal Platform row/i }));
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /delete row/i }));
     expect(deleteRowMutate).not.toHaveBeenCalled();
@@ -833,7 +852,7 @@ describe('timesheet-entry: re-seed identity (Task 16 regression)', () => {
     const { rerender } = renderPage();
 
     // ── Local edit: add a SECOND project row (pQ = Acme Internal Platform) and type hours.
-    await pickOption(screen.getByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
+    await addProjectByName(/Acme Internal Platform/);
     await userEvent.type(screen.getByLabelText('Acme Internal Platform, Mon hours'), '5');
     expect((screen.getByLabelText('Acme Internal Platform, Mon hours') as HTMLInputElement).value).toBe('5');
 
@@ -885,7 +904,7 @@ describe('timesheet-entry: a11y (Task 20, NFR-TSE-A11Y-001)', () => {
     tsState.isPending = false; tsState.isError = false;
     renderPage();
     expect(screen.getByLabelText('Innovate Corp HQ Fit-Out, Mon hours').tagName).toBe('INPUT');
-    expect(screen.getByLabelText(/add a project/i)).toBeInTheDocument();
+    expect(await openProjectPicker()).toHaveAccessibleName('Add a project');
     await userEvent.click(screen.getByRole('button', { name: /delete .* row/i }));
     const dialog = screen.getByRole('alertdialog');
     expect(dialog).toHaveAccessibleName();
@@ -926,12 +945,12 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     renderPage();
 
     // Add a project and type hours.
-    await pickOption(screen.getByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
+    await addProjectByName(/Acme Internal Platform/);
     const mon = screen.getByLabelText('Acme Internal Platform, Mon hours');
     await userEvent.type(mon, '8');
 
     const footer = screen.getByTestId('timesheets-footer');
-    const submitBtn = within(footer).getByRole('button', { name: /submit week/i });
+    const submitBtn = within(footer).getByRole('button', { name: /submit .* hours for week/i });
     // OD-W3-1: Submit must be ENABLED (buffer has valid hours).
     expect(submitBtn).toBeEnabled();
   });
@@ -943,7 +962,7 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     renderPage();
 
     const footer = screen.getByTestId('timesheets-footer');
-    expect(within(footer).getByRole('button', { name: /submit week/i })).toBeDisabled();
+    expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
   });
 
   it('AC-W3-O1: Submit is DISABLED when the edit buffer has only invalid hours (e.g. 25)', async () => {
@@ -951,12 +970,12 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     tsState.isPending = false; tsState.isError = false;
     renderPage();
 
-    await pickOption(screen.getByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
+    await addProjectByName(/Acme Internal Platform/);
     const mon = screen.getByLabelText('Acme Internal Platform, Mon hours');
     await userEvent.type(mon, '25');
 
     const footer = screen.getByTestId('timesheets-footer');
-    expect(within(footer).getByRole('button', { name: /submit week/i })).toBeDisabled();
+    expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
   });
 
   it('AC-W3-O1: on a fresh (no-prior-Save) week, Submit+confirm calls saveWeek THEN submit (in order)', async () => {
@@ -973,12 +992,12 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
 
     renderPage();
 
-    await pickOption(screen.getByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
+    await addProjectByName(/Acme Internal Platform/);
     const mon = screen.getByLabelText('Acme Internal Platform, Mon hours');
     await userEvent.type(mon, '8');
 
     const footer = screen.getByTestId('timesheets-footer');
-    await userEvent.click(within(footer).getByRole('button', { name: /submit week/i }));
+    await userEvent.click(within(footer).getByRole('button', { name: /submit .* hours for week/i }));
 
     // The confirm dialog opens (consequential action, still needs confirmation).
     const dialog = screen.getByRole('dialog');
@@ -1027,7 +1046,7 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     renderPage();
 
     const footer = screen.getByTestId('timesheets-footer');
-    await userEvent.click(within(footer).getByRole('button', { name: /submit week/i }));
+    await userEvent.click(within(footer).getByRole('button', { name: /submit .* hours for week/i }));
 
     const dialog = screen.getByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: /^Submit week$/i }));
@@ -1054,11 +1073,11 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     );
 
     renderPage();
-    await pickOption(screen.getByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
+    await addProjectByName(/Acme Internal Platform/);
     await userEvent.type(screen.getByLabelText('Acme Internal Platform, Mon hours'), '8');
 
     const footer = screen.getByTestId('timesheets-footer');
-    await userEvent.click(within(footer).getByRole('button', { name: /submit week/i }));
+    await userEvent.click(within(footer).getByRole('button', { name: /submit .* hours for week/i }));
     const dialog = screen.getByRole('dialog');
     const confirmBtn = within(dialog).getByRole('button', { name: /^Submit week$/i });
 
@@ -1089,7 +1108,7 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     renderPage();
     const footer = screen.getByTestId('timesheets-footer');
     // Persisted valid entry → Submit starts enabled.
-    expect(within(footer).getByRole('button', { name: /submit week/i })).toBeEnabled();
+    expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeEnabled();
 
     // Type an invalid value (25) into the persisted Monday cell.
     const mon = screen.getByLabelText('Innovate Corp HQ Fit-Out, Mon hours');
@@ -1097,7 +1116,7 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     await userEvent.type(mon, '25');
 
     // Submit must now be DISABLED — fix the invalid cell first; never silently submit stale data.
-    expect(within(footer).getByRole('button', { name: /submit week/i })).toBeDisabled();
+    expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
   });
 });
 
@@ -1160,7 +1179,7 @@ describe('#596: delete-row race', () => {
     entryMutations.deleteRow.isPending = true;
     renderPage();
     expect(screen.getByRole('button', { name: /^save draft$/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /submit week/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
   });
 
   it('#596b: a failed delete does NOT append a second row for a project the user re-added meanwhile', async () => {
@@ -1176,7 +1195,7 @@ describe('#596: delete-row race', () => {
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /delete row/i }));
     expect(screen.queryByLabelText('Innovate Corp HQ Fit-Out, Mon hours')).toBeNull();
     // User re-adds the same project while the delete is still in flight.
-    await pickOption(screen.getByRole('combobox', { name: /add a project/i }), /Innovate Corp HQ Fit-Out/);
+    await addProjectByName(/Innovate Corp HQ Fit-Out/);
     expect(screen.getAllByLabelText('Innovate Corp HQ Fit-Out, Mon hours')).toHaveLength(1);
     await userEvent.type(screen.getByLabelText('Innovate Corp HQ Fit-Out, Tue hours'), '3');
     // The delete then fails on the server (entry already gone).
@@ -1235,7 +1254,7 @@ describe('S-28: saved / unsaved state and Save (UX-063)', () => {
     renderPage();
     expect(screen.getByRole('button', { name: /^save draft$/i })).toBeDisabled();
     expect(screen.getByTestId('timesheets-save-status')).toHaveTextContent(/all changes saved/i);
-    expect(screen.getByRole('button', { name: /submit week/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /submit .* hours for week/i })).toBeEnabled();
   });
 
   it('UX-063: editing an hour flips to "Unsaved changes" and enables Save; reverting returns to saved', async () => {
@@ -1285,12 +1304,13 @@ describe('S-28: long project names in the add-project picker (RF-061)', () => {
   it('RF-061: the option wraps the full name with its code; the added row carries the full name', async () => {
     tsState.data = []; tsState.isPending = false; tsState.isError = false;
     renderPage();
-    const picker = screen.getByRole('combobox', { name: /add a project/i });
+    const picker = await openProjectPicker();
     await userEvent.click(picker);
     const option = await screen.findByRole('option', { name: /P-777/ });
     expect(option).toHaveTextContent(longName);
     expect(option).toHaveTextContent('P-777');
     await userEvent.click(option);
+    await userEvent.click(within(screen.getByRole('group', { name: 'Add row' })).getByRole('button', { name: 'Add row' }));
     expect(screen.getByLabelText(`${longName}, Mon hours`)).toBeInTheDocument();
   });
 
@@ -1298,11 +1318,12 @@ describe('S-28: long project names in the add-project picker (RF-061)', () => {
     projectsState.data = [{ id: 'pL', name: longName, short_name: 'Regional DC', code: 'P-777', status: 'Ongoing Project' }];
     tsState.data = []; tsState.isPending = false; tsState.isError = false;
     renderPage();
-    const picker = screen.getByRole('combobox', { name: /add a project/i });
+    const picker = await openProjectPicker();
     await userEvent.click(picker);
     const option = await screen.findByRole('option', { name: /Regional DC/ });
     expect(option).toHaveTextContent(`Regional DC${longName} · P-777`);
     await userEvent.click(option);
+    await userEvent.click(within(screen.getByRole('group', { name: 'Add row' })).getByRole('button', { name: 'Add row' }));
     expect(screen.getByLabelText('Regional DC, Mon hours')).toBeInTheDocument();
     expect(screen.getAllByTitle(longName).length).toBeGreaterThan(0);
   });
@@ -1336,7 +1357,7 @@ describe('Week safety', () => {
 
   it('keeps an unsaved empty project row when week navigation is cancelled', async () => {
     renderPage();
-    await pickOption(screen.getByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
+    await addProjectByName(/Acme Internal Platform/);
     await userEvent.click(screen.getByRole('button', { name: /next week/i }));
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /cancel/i }));
     expect(screen.getByLabelText('Acme Internal Platform, Mon hours')).toBeInTheDocument();
@@ -1363,7 +1384,7 @@ describe('Week safety', () => {
     renderPage();
     expect(screen.getByRole('button', { name: /next week/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /^save draft$/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /submit week/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: /retry week refresh/i }));
     expect(entryMutations.retryDeleteRefresh).toHaveBeenCalled();
   });
@@ -1371,14 +1392,16 @@ describe('Week safety', () => {
   it('offers retry when projects cannot be loaded', async () => {
     projectsState.data = undefined; projectsState.isError = true;
     renderPage();
+    await userEvent.click(within(screen.getByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' }));
     expect(screen.queryByText('No projects to add')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /retry projects/i }));
     expect(projectsState.refetch).toHaveBeenCalled();
   });
 
-  it('reports project loading separately from an empty picker', () => {
+  it('reports project loading separately from an empty picker', async () => {
     projectsState.data = undefined; projectsState.isPending = true;
     renderPage();
+    await userEvent.click(within(screen.getByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' }));
     expect(screen.getByText(/loading projects/i)).toBeInTheDocument();
     expect(screen.queryByText('No projects to add')).not.toBeInTheDocument();
   });

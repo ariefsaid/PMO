@@ -31,6 +31,9 @@ export interface TimesheetGridRow {
   projectLegalName?: string;
   /** The work order this line is booked to, when it names one (read-only approval views). */
   workOrderLabel?: string;
+  disciplineLabel?: string;
+  workOrderId?: string | null;
+  disciplineId?: string | null;
 }
 
 export interface TimesheetGridProps {
@@ -63,6 +66,9 @@ export interface TimesheetGridProps {
   onDeleteRow?: (rowId: string) => void;
   /** Omit the phone stack's week-total footer when the page already shows the week total beside its actions. */
   hideMobileWeekTotal?: boolean;
+  renderAttribution?: (rowId: string) => React.ReactNode;
+  renderDiscipline?: (rowId: string) => React.ReactNode;
+  renderIdentity?: (rowId: string) => React.ReactNode;
 }
 
 /**
@@ -73,11 +79,8 @@ export interface TimesheetGridProps {
  * (NFR-TSE-A11Y-001), a per-row note field and a delete control appear, and totals
  * track the edited values live via `computeTotals` (FR-TSE-012/013).
  *
- * S7 — mobile single-render seam: below 768px (`useIsDesktop()` = false) the
- * component renders a day-stacked, per-project card layout so all 7 days are
- * reachable and editable with no horizontal clipping at 390px. Desktop (≥768px)
- * keeps the existing table branch exactly. Only ONE branch is in the DOM at
- * a time — same OD-W4-4 pattern as DataTable.
+ * Below 768px, a day strip selects the one visible cell per row. Desktop keeps
+ * the weekly table. Only one responsive branch is in the DOM at a time.
  */
 export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
   days,
@@ -91,6 +94,9 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
   onNoteChange,
   onDeleteRow,
   hideMobileWeekTotal = false,
+  renderAttribution,
+  renderDiscipline,
+  renderIdentity,
 }) => {
   const { t } = useTranslation();
   const isDesktop = useIsDesktop();
@@ -116,7 +122,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
     ? editTotals.weekly
     : dailyTotals.reduce((a, b) => a + b, 0);
 
-  // S7: single-render seam — mobile day-stacked layout below 768px.
+  // Render only the phone or desktop layout.
   if (!isDesktop) {
     return (
       <MobileTimesheetStack
@@ -129,10 +135,14 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
         invalidCells={invalidCells}
         editTotals={editTotals}
         grandTotal={grandTotal}
+        dailyTotals={dailyTotals}
         hideWeekTotal={hideMobileWeekTotal}
         onCellChange={onCellChange}
         onNoteChange={onNoteChange}
         onDeleteRow={onDeleteRow}
+        renderAttribution={renderAttribution}
+        renderDiscipline={renderDiscipline}
+        renderIdentity={renderIdentity}
       />
     );
   }
@@ -156,6 +166,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
         // The phone card retains its always-visible delete control in the header.
         <div className="flex min-w-0 items-start gap-2">
           <div className="min-w-0 flex-1">
+            {renderIdentity && <span id={`ts-identity-${encodeURIComponent(r.id)}`} className="sr-only">{renderIdentity(r.id)}</span>}
             <div className="break-words text-control font-medium" title={r.projectLegalName ?? r.project}>
               {r.project}
             </div>
@@ -164,6 +175,8 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
                 <span className="record-id">{r.code}</span>
               </div>
             )}
+            {!renderAttribution && r.workOrderLabel && <div className="break-words text-control text-muted-foreground">{r.workOrderLabel}</div>}
+            {renderAttribution?.(r.id)}
             {/* AC-W6-IXD-NOTE (B-4): demote the per-row note. Collapse-on-demand —
                 an empty note is a quiet "+ Note" button; existing content renders
                 expanded so content is never hidden. */}
@@ -195,6 +208,13 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
         </div>
       ),
     },
+    {
+      key: 'discipline',
+      header: t('workOrderCost:discipline', 'Discipline'),
+      kind: 'text',
+      size: 120,
+      cell: (r) => renderDiscipline?.(r.id) ?? (r.disciplineLabel || '—'),
+    },
     ...days.map((d, i): Column<TimesheetGridRow> => ({
       key: `day-${i}`,
       header: (
@@ -219,7 +239,9 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
           const value = raw !== undefined ? raw : h === 0 ? '' : formatNumberExact(h);
           return (
             <div className={tint(d.weekend)} style={{ minHeight: 54 }}>
+              {renderIdentity && <span id={`ts-hours-${encodeURIComponent(r.id)}-${i}`} className="sr-only">{d.label} {t('timesheets:hoursUnit', 'hours')}</span>}
               <TextField
+                aria-labelledby={renderIdentity ? `ts-identity-${encodeURIComponent(r.id)} ts-hours-${encodeURIComponent(r.id)}-${i}` : undefined}
                 label=""
                 hideLabel
                 fullWidth
@@ -250,7 +272,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
         return (
           <div className={tint(d.weekend)} style={{ minHeight: 54 }}>
             <div
-              aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: r.project, day: d.label })}
+              aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: d.label })}
               className={cn(
                 'mx-auto grid h-9 min-w-[44px] place-items-center rounded-md text-control tabular',
                 filled ? 'bg-primary/[0.07] font-semibold text-foreground' : 'text-muted-foreground/45'
@@ -288,7 +310,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
     values: {
       ...Object.fromEntries(dailyTotals.map((total, i) => [
         `day-${i}`,
-        <span key={i} data-testid={`tsgrid-daily-total-${i}`} className="text-sm font-semibold tabular">{total > 0 ? formatNumberExact(total) : '—'}</span>,
+        <span key={i} data-testid={`tsgrid-daily-total-${i}`} className="text-sm font-semibold tabular">{formatNumberExact(total)}</span>,
       ])),
       total: <span data-testid="tsgrid-grand-total" className="text-sm font-bold tabular">{formatNumberExact(grandTotal)}</span>,
     } as Record<string, React.ReactNode>,
@@ -325,13 +347,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
   );
 };
 
-// ─── Mobile day-stacked layout (S7) ──────────────────────────────────────────
-//
-// Below 768px: one card per project row, stacked vertically. Within each card,
-// the 7 day rows are listed vertically with a day-label column + hour input
-// (or static cell) so all days are always visible with no horizontal scroll.
-// The delete button sits in the card header, always reachable.
-// This is the only branch in the DOM at mobile — no aria-hidden needed.
+// Phone layout: one selected day across all rows, with the week totals retained.
 
 interface MobileTimesheetStackProps {
   days: TimesheetDay[];
@@ -343,10 +359,14 @@ interface MobileTimesheetStackProps {
   invalidCells?: Set<string>;
   editTotals: ReturnType<typeof computeTotals> | null;
   grandTotal: number;
+  dailyTotals: number[];
   hideWeekTotal?: boolean;
   onCellChange?: (rowId: string, dayIndex: number, raw: string) => void;
   onNoteChange?: (rowId: string, note: string) => void;
   onDeleteRow?: (rowId: string) => void;
+  renderAttribution?: (rowId: string) => React.ReactNode;
+  renderDiscipline?: (rowId: string) => React.ReactNode;
+  renderIdentity?: (rowId: string) => React.ReactNode;
 }
 
 const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
@@ -359,24 +379,41 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
   invalidCells,
   editTotals,
   grandTotal,
+  dailyTotals,
   hideWeekTotal = false,
   onCellChange,
   onNoteChange,
   onDeleteRow,
+  renderAttribution,
+  renderDiscipline,
+  renderIdentity,
 }) => {
   const { t } = useTranslation();
+  const [selectedDay, setSelectedDay] = React.useState(0);
   return (
     <div data-testid="tsgrid-mobile" className={cn('divide-y divide-border', className)}>
+      <div className="grid grid-cols-7 gap-0.5 px-1 py-2" role="group" aria-label={t('timesheets:dayStrip', 'Select a day')}>
+        {days.map((day, i) => (
+          <button key={i} type="button" data-testid={`tsgrid-day-${i}`} aria-pressed={selectedDay === i}
+            onClick={() => setSelectedDay(i)}
+            className={cn('min-h-11 min-w-0 rounded-md px-0.5 py-1 text-center text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', selectedDay === i ? 'bg-primary text-primary-foreground' : 'text-muted-foreground', day.weekend && selectedDay !== i && 'bg-secondary/60')}>
+            <span className="block truncate">{day.label}</span>
+            <span className="block tabular">{day.dateNum}</span>
+            <span data-testid={`tsgrid-daily-total-${i}`} className="block font-semibold tabular">{formatNumberExact(dailyTotals[i] ?? 0)}</span>
+          </button>
+        ))}
+      </div>
       {rows.map((r, rowIdx) => {
         const rowTotal = editTotals
           ? editTotals.perRow[rowIdx]
           : r.hours.reduce((a, b) => a + b, 0);
 
         return (
-          <div key={r.id} className="px-3.5 py-3">
+          <div key={r.id} data-testid={`tsgrid-row-${r.id}`} className="px-3.5 py-3">
             {/* Card header: project name + code + delete */}
             <div className="mb-2 flex min-w-0 items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
+                {editable && renderIdentity && <span id={`ts-identity-${encodeURIComponent(r.id)}`} className="sr-only">{renderIdentity(r.id)}</span>}
                 {editable ? (
                   // Editable mobile: plain text (no link while editing)
                   <div className="break-words text-control font-medium text-foreground" title={r.projectLegalName ?? r.project}>
@@ -396,11 +433,13 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                     <span className="record-id">{r.code}</span>
                   </div>
                 )}
-                {!editable && r.workOrderLabel && (
+                {!renderAttribution && r.workOrderLabel && (
                   <div className="break-words text-control text-muted-foreground">
                     {r.workOrderLabel}
                   </div>
                 )}
+                {editable && renderAttribution?.(r.id)}
+                {editable && renderDiscipline ? renderDiscipline(r.id) : r.disciplineLabel && <div className="break-words text-control text-muted-foreground">{r.disciplineLabel}</div>}
               </div>
               {editable && (
                 <Button
@@ -416,9 +455,10 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
               )}
             </div>
 
-            {/* Day rows: label + date + input/cell stacked vertically */}
+            {/* The selected day retains the same row and day identity as the weekly grid. */}
             <div className="space-y-1">
               {days.map((day, i) => {
+                if (i !== selectedDay) return null;
                 const h = r.hours[i] ?? 0;
                 const weekend = day.weekend;
                 const invalid = editable && (invalidCells?.has(`${r.id}:${i}`) ?? false);
@@ -449,7 +489,9 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                         <span className="ml-1 font-normal tabular">{day.dateNum}</span>
                       </span>
                       <div className="flex-1">
+                        {renderIdentity && <span id={`ts-hours-${encodeURIComponent(r.id)}-${i}`} className="sr-only">{day.label} {t('timesheets:hoursUnit', 'hours')}</span>}
                         <TextField
+                          aria-labelledby={renderIdentity ? `ts-identity-${encodeURIComponent(r.id)} ts-hours-${encodeURIComponent(r.id)}-${i}` : undefined}
                           label=""
                           hideLabel
                           fullWidth
@@ -460,10 +502,11 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                           inputMode="decimal"
                           autoComplete="off"
                           className={cn(
-                            'touch-target block w-full tabular',
+                            'touch-target min-h-11 block w-full tabular text-base',
                             invalid ? 'border-destructive' : 'border-border',
                           )}
                         />
+                        <span className="text-control text-muted-foreground">{t('timesheets:hoursUnit', 'hours')}</span>
                         {invalid && (
                           <span
                             role="alert"
@@ -502,7 +545,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                       <span className="ml-1 font-normal tabular">{day.dateNum}</span>
                     </span>
                     <div
-                      aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: r.project, day: day.label })}
+                      aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: day.label })}
                       className={cn(
                         'flex h-9 flex-1 items-center rounded-md px-3 text-control tabular',
                         filled
@@ -536,7 +579,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
             >
               <span className="text-control">{t('timesheets.rowTotal', 'Row total')}</span>
               <span className="text-sm text-foreground">
-                {rowTotal > 0 ? formatNumberExact(rowTotal) : '·'}
+                {formatNumberExact(rowTotal)} {t('timesheets:hoursUnit', 'hours')}
               </span>
             </div>
           </div>

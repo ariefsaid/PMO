@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { TimesheetWithEntries } from '@/src/lib/db/timesheets';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
@@ -71,10 +72,15 @@ vi.mock('@/src/hooks/useTimesheetEntries', () => ({
 }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [] }) }));
 
+vi.mock('@/src/lib/routeQueries/useWorkOrders', () => ({ projectWorkOrdersQuery: (_user: unknown, id: string) => ({ queryKey: ['test-work-orders', id], queryFn: async () => [], initialData: [], enabled: Boolean(id) }) }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [] }) }));
+
 // An IC (Engineer) entering hours is the natural journey; render under the Engineer real role
 // so the A-6 entry-gate (Admin·Exec·PM·Engineer) keeps the editable grid + Save/Submit footer.
-const renderPage = () =>
-  render(
+const renderPage = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
     <ImpersonationProvider realRole="Engineer">
       <MemoryRouter>
         <ToastProvider>
@@ -82,7 +88,9 @@ const renderPage = () =>
         </ToastProvider>
       </MemoryRouter>
     </ImpersonationProvider>,
+    { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> },
   );
+};
 
 /** A Draft sheet owned by u-alice for the current week. */
 function draftSheet(entries: unknown[]): TimesheetWithEntries[] {
@@ -113,7 +121,7 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
 
     const footer = screen.getByTestId('timesheets-footer');
     const saveBtn = within(footer).getByRole('button', { name: /^save draft$/i });
-    const submitBtn = within(footer).getByRole('button', { name: /^submit week$/i });
+    const submitBtn = within(footer).getByRole('button', { name: /submit .* hours for week/i });
     expect(saveBtn).toBeInTheDocument();
     expect(submitBtn).toBeInTheDocument();
 
@@ -133,9 +141,9 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
     // The h1 header region must NOT contain a Submit affordance.
     const heading = screen.getByRole('heading', { name: /timesheets/i });
     const headerRegion = heading.closest('div')?.parentElement as HTMLElement;
-    expect(within(headerRegion).queryByRole('button', { name: /submit week/i })).toBeNull();
+    expect(within(headerRegion).queryByRole('button', { name: /submit .* hours for week/i })).toBeNull();
     // Exactly one Submit control overall (it lives only in the footer).
-    expect(screen.getAllByRole('button', { name: /submit week/i })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /submit .* hours for week/i })).toHaveLength(1);
   });
 
   it('AC-IXD-TS-002 + AC-W3-O1: Submit shows from FIRST PAINT but disabled with "Enter hours to submit" on a brand-new empty week', () => {
@@ -147,11 +155,11 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
     renderPage();
 
     const footer = screen.getByTestId('timesheets-footer');
-    const submitBtn = within(footer).getByRole('button', { name: /submit week/i });
+    const submitBtn = within(footer).getByRole('button', { name: /submit .* hours for week/i });
     expect(submitBtn).toBeInTheDocument();
     expect(submitBtn).toBeDisabled();
     // The first click does not submit (disabled affordance, not hidden).
-    expect(within(footer).getByText(/enter hours to submit/i)).toBeInTheDocument();
+    expect(within(footer).getByText(/add a row and enter hours to submit/i)).toBeInTheDocument();
   });
 
   it('AC-IXD-TS-002: Submit is disabled on a Draft week that has NO persisted hours yet', () => {
@@ -161,7 +169,7 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
     renderPage();
 
     const footer = screen.getByTestId('timesheets-footer');
-    expect(within(footer).getByRole('button', { name: /submit week/i })).toBeDisabled();
+    expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
   });
 
   it('AC-IXD-TS-002: Submit becomes ENABLED once the Draft has at least one persisted entry', () => {
@@ -173,7 +181,7 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
     renderPage();
 
     const footer = screen.getByTestId('timesheets-footer');
-    expect(within(footer).getByRole('button', { name: /submit week/i })).toBeEnabled();
+    expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeEnabled();
   });
 
   it('AC-IXD-TS-002: the footer Save is secondary and Submit is the primary action', () => {
@@ -185,7 +193,7 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
     renderPage();
 
     const footer = screen.getByTestId('timesheets-footer');
-    const submitBtn = within(footer).getByRole('button', { name: /submit week/i });
+    const submitBtn = within(footer).getByRole('button', { name: /submit .* hours for week/i });
     // The primary blue One-Blue variant renders bg-primary; the secondary Save does not.
     expect(submitBtn.className).toMatch(/bg-primary/);
     const saveBtn = within(footer).getByRole('button', { name: /^save draft$/i });
@@ -207,7 +215,7 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
     expect(footer.className).toContain('bg-background');
     // Primary first from the right: Save precedes Submit in DOM order.
     const saveBtn = within(footer).getByRole('button', { name: /^save draft$/i });
-    const submitBtn = within(footer).getByRole('button', { name: /submit week/i });
+    const submitBtn = within(footer).getByRole('button', { name: /submit .* hours for week/i });
     expect(saveBtn.compareDocumentPosition(submitBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Outside the clipped card, so the sticky pin engages against the viewport, not the card.
     expect(footer.closest('.overflow-hidden')).toBeNull();
@@ -220,7 +228,7 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
 describe('AC-UXS-023 / UX-063: mobile timesheet completion stays with the week', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('keeps the total and both actions available for a two-project mobile week', () => {
+  it('keeps the total and both actions available for a two-project mobile week', async () => {
     vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({
       matches: false,
       addEventListener: vi.fn(),
@@ -245,8 +253,13 @@ describe('AC-UXS-023 / UX-063: mobile timesheet completion stays with the week',
     expect(strip).toHaveAttribute('data-mobile-action-bar');
     expect(within(strip).getByText('10 hours this week')).toBeInTheDocument();
     expect(within(strip).getByRole('button', { name: 'Save draft' })).toBeDisabled();
-    expect(within(strip).getByRole('button', { name: 'Submit week' })).toBeEnabled();
+    expect(within(strip).getByRole('button', { name: 'Submit 10 hours for week 23' })).toBeEnabled();
     expect(screen.queryByTestId('timesheets-footer')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Alpha Project, Mon hours')).toHaveValue('6');
+    expect(screen.queryByLabelText('Alpha Project, Sun hours')).toBeNull();
+    await userEvent.click(screen.getByTestId('tsgrid-day-6'));
+    expect(within(strip).getByText('10 hours this week')).toBeInTheDocument();
+    expect(within(strip).getByRole('button', { name: 'Submit 10 hours for week 23' })).toBeEnabled();
     expect(screen.getByLabelText('Alpha Project, Sun hours')).toBeInTheDocument();
     expect(screen.getByLabelText('Beta Project, Sun hours')).toBeInTheDocument();
   });

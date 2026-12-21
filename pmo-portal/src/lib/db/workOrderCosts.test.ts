@@ -31,8 +31,38 @@ beforeEach(() => {
 describe('AC-WCA-013 set_cost_attribution', () => {
   it('AC-WCA-013 sends the source, ids and both attribution values — no org_id', async () => {
     h.result.value = { data: 2, error: null };
-    await expect(dal.setCostAttribution('timesheet_entry', ['e1', 'e2'], { workOrderId: 'wo1', disciplineId: 'd1' })).resolves.toBe(2);
-    expect(h.calls.rpc).toEqual([['set_cost_attribution', { p_source: 'timesheet_entry', p_ids: ['e1', 'e2'], p_work_order_id: 'wo1', p_discipline_id: 'd1' }]]);
+    await expect(dal.setCostAttribution('vendor_bill', ['e1', 'e2'], { workOrderId: 'wo1', disciplineId: 'd1' })).resolves.toBe(2);
+    expect(h.calls.rpc).toEqual([['set_cost_attribution', { p_source: 'vendor_bill', p_ids: ['e1', 'e2'], p_work_order_id: 'wo1', p_discipline_id: 'd1' }]]);
+  });
+
+  it('sends the exact observed timesheet rows to the guarded RPC without refreshing them', async () => {
+    const observed = [{ id: 'e1', timesheet_id: 't1', project_id: 'p1', entry_date: '2026-06-01', hours: 3, notes: null, work_order_id: 'w0', discipline_id: null },
+      { id: 'e2', timesheet_id: 't1', project_id: 'p1', entry_date: '2026-06-02', hours: 4, notes: 'observed', work_order_id: null, discipline_id: 'd0' }];
+    h.result.value = { data: 2, error: null };
+    await expect(workOrderCostRepository.setTimesheetAttribution(observed, { workOrderId: 'w1', disciplineId: null })).resolves.toBe(2);
+    expect(h.calls.from).toEqual([]);
+    expect(h.calls.rpc).toEqual([['set_timesheet_attribution_guarded', { p_entries: observed, p_work_order_id: 'w1', p_discipline_id: null }]]);
+  });
+
+  it('sends only the eight observed fields even when given a full entry row', async () => {
+    const observed = { id: 'e1', timesheet_id: 't1', project_id: 'p1', entry_date: '2026-06-01', hours: 3, notes: null, work_order_id: null, discipline_id: null, org_id: 'org' };
+    h.result.value = { data: 1, error: null };
+    await workOrderCostRepository.setTimesheetAttribution([observed], { workOrderId: null, disciplineId: null });
+    expect(h.calls.rpc[0][1]).toMatchObject({ p_entries: [{ id: 'e1', timesheet_id: 't1', project_id: 'p1', entry_date: '2026-06-01', hours: 3, notes: null, work_order_id: null, discipline_id: null }] });
+    expect((h.calls.rpc[0][1] as { p_entries: Array<Record<string, unknown>> }).p_entries[0]).not.toHaveProperty('org_id');
+  });
+
+  it('retains a stale conflict and never retries with a fresh preimage', async () => {
+    h.result.value = { data: null, error: { message: 'timesheet entry changed; reload the week', code: '40001' } };
+    const observed = [{ id: 'e1', timesheet_id: 't1', project_id: 'p1', entry_date: '2026-06-01', hours: 3, notes: null, work_order_id: null, discipline_id: null }];
+    await expect(workOrderCostRepository.setTimesheetAttribution(observed, { workOrderId: null, disciplineId: 'd1' })).rejects.toMatchObject({ code: '40001' });
+    expect(h.calls.rpc).toHaveLength(1);
+    expect(h.calls.from).toEqual([]);
+  });
+
+  it('refuses the legacy timesheet path before sending a request', async () => {
+    await expect(dal.setCostAttribution('timesheet_entry' as never, ['e1'], { workOrderId: null, disciplineId: null })).rejects.toThrow();
+    expect(h.calls.rpc).toEqual([]);
   });
 
   it('AC-WCA-013 a database refusal keeps its code so the form can explain it', async () => {

@@ -82,6 +82,21 @@ describe('planCopyLastWeekRows — appends missing rows with shifted hours', () 
 });
 
 describe('planCopyLastWeekRows — the duplicate guard', () => {
+  it('copies separate work orders and disciplines without replacing an existing key', () => {
+    const source = [
+      entry({ id: 'a', work_order_id: 'wo-1', discipline_id: 'd-1', hours: 2 }),
+      entry({ id: 'b', work_order_id: 'wo-2', discipline_id: 'd-1', hours: 3 }),
+      entry({ id: 'c', work_order_id: 'wo-1', discipline_id: 'd-2', hours: 4 }),
+    ];
+    const existing = row({ attribution: { workOrderId: 'wo-1', disciplineId: 'd-1' }, hours: ['9', '', '', '', '', '', ''] });
+    const plan = planCopyLastWeekRows(source, LAST_WEEK_DATES, [existing], 'Unknown Project');
+    expect(plan.addedCount).toBe(2);
+    expect(plan.rows[0]).toBe(existing);
+    expect(plan.rows.slice(1)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ attribution: { workOrderId: 'wo-2', disciplineId: 'd-1' }, hours: ['3', '', '', '', '', '', ''] }),
+      expect.objectContaining({ attribution: { workOrderId: 'wo-1', disciplineId: 'd-2' }, hours: ['4', '', '', '', '', '', ''] }),
+    ]));
+  });
   it('skips projects already in the buffer and leaves the existing row untouched', () => {
     const source = [
       entry({ id: 'e1', project_id: 'p-1', entry_date: LAST_WEEK_DATES[0], hours: 8 }),
@@ -169,4 +184,14 @@ describe('entriesToGridRows — work-order grouping for review (AC-TRW-001, AC-T
       { id: 'p-1:wo-2', workOrderLabel: 'WO-002 · Piping', hours: [0, 5, 0, 0, 0, 0, 0] },
     ]);
   });
+});
+
+
+it('groups an editable week by project, work order and discipline', () => {
+  const entries = [entry({ id: 'a', work_order_id: 'wo-1', discipline_id: 'd1', hours: 2 }),
+    entry({ id: 'b', work_order_id: 'wo-2', discipline_id: 'd1', hours: 3 }),
+    entry({ id: 'c', work_order_id: 'wo-1', discipline_id: 'd2', hours: 4 })];
+  const rows = entriesToGridRows(entries, datesInWeek(new Date(2026, 9, 19)), 'Unknown', { groupByAttribution: true });
+  expect(rows).toHaveLength(3);
+  expect(rows.map(r => r.hours[0]).sort()).toEqual([2, 3, 4]);
 });

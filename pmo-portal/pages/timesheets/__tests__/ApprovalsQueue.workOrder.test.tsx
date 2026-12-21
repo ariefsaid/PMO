@@ -31,6 +31,21 @@ vi.mock('@/src/hooks/useTimesheetApproval', () => ({
 import { ApprovalsQueue } from '../ApprovalsQueue';
 
 describe('H8 approval grid shows each line’s work order', () => {
+  it('shows separate discipline rows on the same work order', () => {
+    const previous = queue.data;
+    queue.data = [{ id: 's2', status: 'Submitted', week_start_date: '2026-06-02', owner: { full_name: 'Robin' }, entries: [
+      entry({ work_order_id: 'w1', work_order: { wo_number: 'WO-0001', title: 'Slab pour' }, discipline_id: 'd1', discipline: { name: 'Civil' }, hours: 2 }),
+      entry({ work_order_id: 'w1', work_order: { wo_number: 'WO-0001', title: 'Slab pour' }, discipline_id: 'd2', discipline: { name: 'Piping' }, hours: 3 }),
+    ] }];
+    try {
+      render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><ApprovalsQueue /></ToastProvider></ImpersonationProvider></MemoryRouter>);
+      fireEvent.click(screen.getByRole('button', { name: /Show hours for Robin/i }));
+      const panel = document.getElementById('ts-breakdown-s2')!;
+      expect(within(panel).getAllByRole('link', { name: /Open Apollo Station/i })).toHaveLength(2);
+      expect(within(panel).getByText('Civil')).toBeInTheDocument();
+      expect(within(panel).getByText('Piping')).toBeInTheDocument();
+    } finally { queue.data = previous; }
+  });
   it('splits one project into a line per work order and names each', () => {
     render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><ApprovalsQueue /></ToastProvider></ImpersonationProvider></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: /Show hours for Anita Rao/i }));

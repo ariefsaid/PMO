@@ -1,3 +1,11 @@
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [] }) }));
+// These fixtures use internal projects with no linked work orders.
+vi.mock('@/pages/timesheets/useTimesheetSpkRequirements', () => ({
+  useTimesheetSpkRequirements: (_user: unknown, rows: Array<{ projectId: string }>) => ({
+    requirements: Object.fromEntries(rows.map((row) => [row.projectId, 'optional'])), missing: [], unavailable: false,
+  }),
+}));
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -138,13 +146,15 @@ function renderPage() {
 
 async function enterHours() {
   const user = userEvent.setup();
+  await user.click(within(await screen.findByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' }));
   await pickOption(await screen.findByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
+  await user.click(within(screen.getByRole('group', { name: 'Add row' })).getByRole('button', { name: 'Add row' }));
   await user.type(screen.getByLabelText('Acme Internal Platform, Mon hours'), '8');
   return user;
 }
 
 async function confirmSubmit(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: /^Submit week$/i }));
+  await user.click(screen.getByRole('button', { name: /submit .* hours for week/i }));
   const dialog = screen.getByRole('dialog');
   await user.click(within(dialog).getByRole('button', { name: /^Submit week$/i }));
 }

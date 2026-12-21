@@ -1,4 +1,10 @@
 {
+  "dayStrip": "Select a day",
+  "hoursUnit": "hours",
+  "spkRequired": "Choose a work order. This project uses work orders.",
+  "chooseWorkOrder": "Choose a work order",
+  "spkUnavailable": "Load work orders before saving this week.",
+  "duplicateRows": "Choose a different work order or discipline for each row.",
   "weekProjectCount": "{{count}} projects",
   "weekProjectCount_one": "{{count}} project",
   "submitWeek": "Submit week",
@@ -64,9 +70,11 @@
     "toastDetail": "Review the copied hours, then save the week."
   },
   "footer": {
-    "fixHoursToSubmit": "Fix the hours marked in red to submit"
+    "fixHoursToSubmit": "Fix the hours marked in red to submit",
+    "addHoursToSubmit": "Add a row and enter hours to submit"
   },
   "saveState": {
+    "stale": "This week changed elsewhere. Reload the page, then review your changes.",
     "saving": "Saving…",
     "invalid": "Fix the hours marked in red to save",
     "failed": "Save failed. Your hours are kept: try again."
@@ -116,5 +124,13 @@
     "weekTotal": "Week total",
     "noHours": "No hours"
   },
-  "hoursTotal": "{{formatted}} hours"
+  "hoursTotal": "{{formatted}} hours",
+  "addRow": "Add row",
+  "editAttribution": "Edit work order and discipline",
+  "cancelRow": "Cancel",
+  "doneEditing": "Done",
+  "submitHoursWeek": "Submit {{hours}} hours for week {{week}}",
+  "identityProjectLevel": "Project level",
+  "identityMissingWorkOrder": "No work order selected",
+  "identityNoDiscipline": "No discipline"
 }

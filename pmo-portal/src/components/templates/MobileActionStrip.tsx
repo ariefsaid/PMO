@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatNumberExact } from '@/src/lib/format';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -7,6 +7,9 @@ import { MobileActionBar } from './MobileActionBar';
 
 export interface MobileActionStripProps {
   total: number;
+  submitLabel?: string;
+  reason?: string;
+  statusText?: string | null;
   canSave: boolean;
   canSubmit: boolean;
   showSubmitHint?: boolean;
@@ -19,6 +22,9 @@ export interface MobileActionStripProps {
 /** Phone-only timesheet completion controls, kept clear of the device safe area. */
 export const MobileActionStrip: React.FC<MobileActionStripProps> = ({
   total,
+  submitLabel,
+  reason,
+  statusText,
   canSave,
   canSubmit,
   showSubmitHint = false,
@@ -28,6 +34,8 @@ export const MobileActionStrip: React.FC<MobileActionStripProps> = ({
   onSubmit,
 }) => {
   const { t } = useTranslation();
+  const reasonId = useId();
+  const shownReason = reason ?? (showSubmitHint ? t('timesheets.enterHoursToSubmit', 'Enter hours to submit') : undefined);
   const appEnv = (import.meta.env.VITE_APP_ENV ?? '').trim().toLowerCase();
   const hasEnvironmentBadge = appEnv !== '' && appEnv !== 'prod' && appEnv !== 'production';
 
@@ -47,9 +55,9 @@ export const MobileActionStrip: React.FC<MobileActionStripProps> = ({
             hours: formatNumberExact(total),
           })}
         </p>
-        {showSubmitHint && (
-          <p className="text-center text-control text-muted-foreground">
-            {t('timesheets.enterHoursToSubmit', 'Enter hours to submit')}
+        {(shownReason || statusText) && (
+          <p id={shownReason ? reasonId : undefined} className="text-center text-control text-muted-foreground">
+            {shownReason ?? statusText}
           </p>
         )}
         <div className="grid grid-cols-2 gap-2">
@@ -65,13 +73,14 @@ export const MobileActionStrip: React.FC<MobileActionStripProps> = ({
           </Button>
           <Button
             variant="primary"
-            className="touch-target w-full"
+            className="touch-target h-auto min-h-11 w-full min-w-0 whitespace-normal py-2 text-center"
             onClick={onSubmit}
             disabled={!canSubmit || saving || submitting}
             loading={submitting}
+            aria-describedby={shownReason ? reasonId : undefined}
           >
             <Icon name="check" aria-hidden />
-            {t('timesheets.submitWeek', 'Submit week')}
+            {submitLabel ?? t('timesheets.submitWeek', 'Submit week')}
           </Button>
         </div>
       </div>

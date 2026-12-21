@@ -26,11 +26,15 @@ export interface CostAttributionFieldsProps {
   itemClassName?: string;
   /** When the project has exactly one open work order and none is chosen, choose it (a person picking from a list of one is a wasted step). */
   preselectSingle?: boolean;
+  /** New timesheet rows default only when the project has exactly one selectable order. */
+  preselectSoleWorkOrder?: boolean;
   /** Delay the picker reads until their enclosing screen is ready. */
   enabled?: boolean;
+  /** Timesheet-only rule: do not offer a project-level clear when an order is required. */
+  requireWorkOrder?: boolean;
 }
 
-export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle, enabled = true }: CostAttributionFieldsProps) {
+export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle, preselectSoleWorkOrder, enabled = true, requireWorkOrder = false }: CostAttributionFieldsProps) {
   const { t } = useTranslation('workOrderCost');
   const workOrders = useProjectWorkOrders(projectId ?? '', enabled);
   const disciplines = useCostDisciplines(enabled);
@@ -58,15 +62,18 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
   // Only the first load preselects: once the person clears or changes the work order, their choice stands.
   const preselected = useRef<string | null>(null);
   useEffect(() => {
-    if (!enabled || !preselectSingle || !projectId || disabled || workOrders.isLoading) return;
+    if (!enabled || (!preselectSingle && !preselectSoleWorkOrder) || !projectId || disabled || workOrders.isLoading) return;
     if (preselected.current === projectId) return;
-    if (openCandidates.length === 1) {
+    const candidate = preselectSoleWorkOrder
+      ? workOrders.data?.length === 1 && workOrders.data[0].status !== 'Cancelled' ? workOrders.data[0] : undefined
+      : openCandidates.length === 1 ? openCandidates[0] : undefined;
+    if (candidate) {
       preselected.current = projectId;
-      if (!value.workOrderId) onChange({ ...value, workOrderId: openCandidates[0].id });
+      if (!value.workOrderId) onChange({ ...value, workOrderId: candidate.id });
     } else if (workOrders.data) {
       preselected.current = projectId;
     }
-  }, [enabled, preselectSingle, projectId, disabled, workOrders.isLoading, workOrders.data, openCandidates, value, onChange]);
+  }, [enabled, preselectSingle, preselectSoleWorkOrder, projectId, disabled, workOrders.isLoading, workOrders.data, openCandidates, value, onChange]);
 
   // A work order belongs to one project: drop it when the project changes.
   const lastProject = useRef(projectId);
@@ -90,9 +97,9 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         statusOverride={workOrders.isLoading && !noProject ? 'loading' : workOrders.isError ? 'error' : undefined}
         onRetry={() => void workOrders.refetch()}
         onChange={(v) => { safeTrack(() => trackJobStarted('CF-PM-2')); onChange({ ...value, workOrderId: v || null }); }}
-        clearable
+        clearable={!requireWorkOrder}
         onClear={() => onChange({ ...value, workOrderId: null })}
-        placeholder={t('workOrderCost:projectLevel', 'Project level')}
+        placeholder={requireWorkOrder ? t('timesheets:chooseWorkOrder', 'Choose a work order') : t('workOrderCost:projectLevel', 'Project level')}
         searchPlaceholder={t('workOrderCost:searchWorkOrders', 'Search work orders…')}
         noun={t('workOrderCost:workOrderNoun', 'work order')}
         nounPlural={t('workOrderCost:workOrderNounPlural', 'work orders')}
