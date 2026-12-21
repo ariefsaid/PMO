@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getISOWeek } from 'date-fns/getISOWeek';
+import { cn } from '@/src/components/shadcn/cn';
 import { formatNumberExact } from '@/src/lib/format';
 import { MobileActionStrip } from '@/src/components/templates/MobileActionStrip';
 import { FormFooter } from '@/src/components/blocks/form';
@@ -13,6 +14,8 @@ type Props = {
   weekStartDate: Date;
   hasRows: boolean;
   statusText?: string | null;
+  /** The last save of this very buffer failed (Target State 10): the bar turns destructive and offers a retry. */
+  saveFailed?: boolean;
   dirty: boolean;
   editValid: boolean;
   invalidHours?: boolean;
@@ -29,7 +32,7 @@ type Props = {
   onSubmit: () => void;
 };
 
-export function TimesheetWeekActions({ mode, total, weekStartDate, hasRows, statusText, dirty, editValid, invalidHours, duplicateRows, spkMessage, canSubmit, hasHours, hasEntries, saving, submitting, deleting, isReconciling, onSave, onSubmit }: Props) {
+export function TimesheetWeekActions({ mode, total, weekStartDate, hasRows, statusText, saveFailed = false, dirty, editValid, invalidHours, duplicateRows, spkMessage, canSubmit, hasHours, hasEntries, saving, submitting, deleting, isReconciling, onSave, onSubmit }: Props) {
   const { t } = useTranslation(['common', 'timesheets']);
   const reasonId = useId();
   const reason = invalidHours ? t('timesheets:footer.fixHoursToSubmit', 'Fix the hours marked in red to submit')
@@ -45,6 +48,7 @@ export function TimesheetWeekActions({ mode, total, weekStartDate, hasRows, stat
       submitLabel={label}
       reason={reason}
       statusText={statusText}
+      saveFailed={saveFailed}
       canSave={dirty && editValid && !saving && !deleting && !isReconciling}
       canSubmit={canSubmit && !submitting && !deleting && !isReconciling}
       showSubmitHint={!hasHours && !hasEntries}
@@ -56,17 +60,29 @@ export function TimesheetWeekActions({ mode, total, weekStartDate, hasRows, stat
   );
   // Desktop: the shared sticky form footer (R2-c2c) — the ONE place for the week's actions,
   // pinned to the viewport bottom for long weeks. Save is secondary, Submit the primary (rightmost).
+  // VD-06: the save status lives HERE (once — the page no longer repeats it at the top).
   return (
     <FormFooter
       testId="timesheets-footer"
       className="px-3.5"
-      hint={reason ? <span id={reasonId}>{reason}</span> : statusText ?? undefined}
+      hint={<>
+        <span
+          id={reason && reason === statusText ? reasonId : undefined}
+          data-testid="timesheets-save-status"
+          role="status"
+          className={cn('text-control', saveFailed && statusText != null ? 'text-destructive-text' : 'text-muted-foreground')}
+        >
+          {saveFailed && statusText != null && <Icon name="alert" aria-hidden className="mr-1 inline-block size-3.5" />}
+          {statusText ?? ''}
+        </span>
+        {reason != null && reason !== statusText && <span id={reasonId}>{reason}</span>}
+      </>}
     >
       <Button variant="outline" onClick={onSave} disabled={!dirty || !editValid || saving || deleting || isReconciling} loading={saving}>
-        <Icon name="check" aria-hidden />{t('timesheets.saveDraft', 'Save draft')}
+        {t('timesheets.saveDraft', 'Save draft')}
       </Button>
       <Button variant="primary" onClick={onSubmit} disabled={!canSubmit || submitting || deleting || isReconciling} loading={submitting} aria-describedby={reason ? reasonId : undefined}>
-        <Icon name="check" aria-hidden />{label}
+        {label}
       </Button>
     </FormFooter>
   );

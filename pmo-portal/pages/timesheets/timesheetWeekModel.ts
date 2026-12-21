@@ -3,7 +3,7 @@ import type { TimesheetDay, TimesheetGridRow } from '@/src/components/blocks/Tim
 import type { TimesheetEntryWithProject } from '@/src/lib/db/timesheets';
 import { timesheetRowKey, type EditRow } from '@/src/lib/timesheet-edit';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import { formatNumberExact, formatWeekday } from '@/src/lib/format';
+import { formatNumberExact, formatWeekday, formatWeekdayLongDayMonth } from '@/src/lib/format';
 
 /** The local calendar day as `YYYY-MM-DD` (a storage key, never shown to a person). */
 export const dayKey = (d: Date): string =>
@@ -36,8 +36,9 @@ export function entriesToGridRows(
       : byWorkOrder ? `${e.project_id}:${e.work_order_id ?? ''}` : `${e.project_id}`;
     let row = map.get(key);
     if (!row) {
-      const workOrderLabel = (byWorkOrder || options?.groupByAttribution) && e.work_order
-        ? [e.work_order.wo_number, e.work_order.title].filter(Boolean).join(' · ') || null
+      const workOrder = (byWorkOrder || options?.groupByAttribution) ? e.work_order : null;
+      const workOrderLabel = workOrder
+        ? [workOrder.wo_number, workOrder.title].filter(Boolean).join(' · ') || null
         : null;
       row = {
         id: key,
@@ -47,6 +48,8 @@ export function entriesToGridRows(
         projectLegalName: e.project?.name,
         code: e.project?.code ?? null,
         ...(workOrderLabel ? { workOrderLabel } : {}),
+        ...(workOrder?.wo_number ? { workOrderNumber: workOrder.wo_number } : {}),
+        ...(workOrder?.title ? { workOrderTitle: workOrder.title } : {}),
         ...(options?.groupByAttribution && e.discipline?.name ? { disciplineLabel: e.discipline.name } : {}),
         hours: [0, 0, 0, 0, 0, 0, 0],
       };
@@ -63,7 +66,7 @@ export function entriesToGridRows(
 export function gridDaysForWeek(weekDates: Date[]): TimesheetDay[] {
   return weekDates.map((d) => {
     const dow = d.getDay();
-    return { label: formatWeekday(d), dateNum: String(d.getDate()), weekend: dow === 0 || dow === 6 };
+    return { label: formatWeekday(d), dateNum: String(d.getDate()), weekend: dow === 0 || dow === 6, longLabel: formatWeekdayLongDayMonth(d) };
   });
 }
 

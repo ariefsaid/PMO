@@ -1,4 +1,15 @@
 {
+  "dailyTotal": "Daily total (hours)",
+  "totalColumn": "Total (hours)",
+  "projectColumn": "Work order and project",
+  "noDiscipline": "No discipline",
+  "editShort": "Edit",
+  "retrySave": "Retry save",
+  "deleteRowLabel": "Delete",
+  "deleteColumn": "Delete row",
+  "rowWeekTotal": "This week {{hours}} hours",
+  "weekRowCount_other": "Week {{week}} · {{count}} rows",
+  "weekRowCount_one": "Week {{week}} · {{count}} row",
   "dayStrip": "Select a day",
   "hoursUnit": "hours",
   "spkRequired": "Choose a work order. This project uses work orders.",
@@ -62,6 +73,7 @@
     "retry": "Retry projects"
   },
   "copyLastWeek": {
+    "buttonWithCount": "Copy last week ({{count}})",
     "button": "Copy last week",
     "reasonNotDraft": "This week is no longer a draft",
     "reasonEmpty": "Nothing to copy — no time was logged last week",

@@ -1,4 +1,15 @@
 {
+  "dailyTotal": "Total harian (jam)",
+  "totalColumn": "Total (jam)",
+  "projectColumn": "SPK dan proyek",
+  "noDiscipline": "Tanpa disiplin",
+  "editShort": "Ubah",
+  "retrySave": "Coba simpan lagi",
+  "deleteRowLabel": "Hapus",
+  "deleteColumn": "Hapus baris",
+  "rowWeekTotal": "Minggu ini {{hours}} jam",
+  "weekRowCount_other": "Minggu {{week}} · {{count}} baris",
+  "weekRowCount_one": "Minggu {{week}} · {{count}} baris",
   "dayStrip": "Pilih hari",
   "hoursUnit": "jam",
   "spkRequired": "Pilih SPK. Proyek ini memakai SPK.",
@@ -62,6 +73,7 @@
     "retry": "Coba muat proyek lagi"
   },
   "copyLastWeek": {
+    "buttonWithCount": "Salin pekan lalu ({{count}})",
     "button": "Salin pekan lalu",
     "reasonNotDraft": "Pekan ini bukan lagi draf",
     "reasonEmpty": "Tidak ada yang bisa disalin — tidak ada jam tercatat pekan lalu",

@@ -27,7 +27,7 @@ describe('desktop prefilled project work order', () => {
   it('defaults exactly one work order', async () => {
     state.orders = [order('sole')];
     render(app());
-    expect(await screen.findByText('sole · sole title')).toBeInTheDocument();
+    expect(await screen.findByText('sole title')).toBeInTheDocument();
   });
   it.each([{ orders: [] }, { orders: [order('first'), order('second')] }])('does not default zero or multiple orders', async ({ orders }) => {
     state.orders = orders;
@@ -46,7 +46,7 @@ describe('desktop prefilled project work order', () => {
     await userEvent.click(within(row).getByRole('button', { name: 'Clear order' }));
     state.orders = [order('sole')];
     view.rerender(app());
-    await waitFor(() => expect(row).not.toHaveTextContent('sole · sole title'));
+    await waitFor(() => expect(row).not.toHaveTextContent('sole title'));
   });
   it('does not apply a new default after an empty result or after entering hours', async () => {
     state.orders = [];
@@ -54,14 +54,14 @@ describe('desktop prefilled project work order', () => {
     const input = await screen.findByLabelText('Project One, Mon hours');
     state.orders = [order('sole')];
     view.rerender(app());
-    expect(screen.getByTestId('timesheets-row-attribution')).not.toHaveTextContent('sole · sole title');
+    expect(screen.getByTestId('timesheets-row-attribution')).not.toHaveTextContent('sole title');
     view.unmount();
     state.orders = undefined;
     const second = render(app());
     await userEvent.type(await screen.findByLabelText('Project One, Mon hours'), '2');
     state.orders = [order('sole')];
     second.rerender(app());
-    expect(screen.getByTestId('timesheets-row-attribution')).not.toHaveTextContent('sole · sole title');
+    expect(screen.getByTestId('timesheets-row-attribution')).not.toHaveTextContent('sole title');
     expect(input).not.toBeInTheDocument();
   });
 
@@ -85,7 +85,7 @@ describe('desktop prefilled project work order', () => {
     await userEvent.click(within(screen.getByRole('group', { name: 'Add row' })).getByRole('button', { name: 'Add row' }));
     state.orders = [order('sole')];
     view.rerender(app());
-    expect(screen.getByTestId('timesheets-row-attribution')).not.toHaveTextContent('sole · sole title');
+    expect(screen.getByTestId('timesheets-row-attribution')).not.toHaveTextContent('sole title');
   });
 
   it('preserves a manual choice when the draft sheet loads after prefill', async () => {
@@ -96,7 +96,7 @@ describe('desktop prefilled project work order', () => {
     state.orders = [order('sole'), order('manual')];
     state.sheets = [{ id: 'sheet', user_id: 'engineer', week_start_date: '2031-01-06', status: 'Draft', entries: [{ id: 'entry', project_id: 'p2', entry_date: '2031-01-06', hours: 1, project: { name: 'Other project', code: 'P2' } }] }];
     view.rerender(app());
-    expect(await screen.findByText('manual · manual title')).toBeInTheDocument();
+    expect(await screen.findByText('manual title')).toBeInTheDocument();
   });
 
 });

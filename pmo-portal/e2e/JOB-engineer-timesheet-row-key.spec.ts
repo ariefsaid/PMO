@@ -51,7 +51,7 @@ test('engineer saves and reloads separate work orders for one project and day', 
     }
     for (const order of fx.workOrders) await expect(page.getByTestId('timesheets-row-attribution').getByText(order.number)).toBeVisible();
     await page.goto('/timesheets?week=2031-01-13');
-    await expect(page.getByTestId('tsgrid-daily-total-0')).toHaveText('0');
+    await expect(page.getByTestId('tsgrid-daily-total-0')).toHaveText('·');
     await page.getByTestId('timesheets-copy-last-week').getByRole('button').click();
     await expect(page.getByTestId('tsgrid-daily-total-0')).toHaveText('5');
     // Editable phone weeks put the week total in the sticky action bar.

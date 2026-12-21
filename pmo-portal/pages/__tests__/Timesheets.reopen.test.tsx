@@ -1,3 +1,4 @@
+import './timesheetInternalProjects';
 /**
  * AC-W3-B1 — Timesheet: Rejected → Draft rework has no UI (lifecycle rework dead-end fix).
  *

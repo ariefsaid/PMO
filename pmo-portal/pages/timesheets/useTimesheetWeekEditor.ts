@@ -285,7 +285,9 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
       ? { ...row, id: pending.rowId, attribution: { workOrderId: orders[0].id, disciplineId: row.attribution?.disciplineId ?? null } }
       : row));
   };
-  const rowAttributions = editRows.map((r) => ({
+  const rowAttributions = editRows.map((r, i) => ({
+    projectLegalName: editGridRows[i].projectLegalName,
+    code: r.code,
     rowId: editRowId(r),
     projectId: r.project_id,
     project: r.project,

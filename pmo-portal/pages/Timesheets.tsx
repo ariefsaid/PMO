@@ -1,6 +1,7 @@
 import { ReturnedBanner } from '@/src/components/blocks/ReturnedBanner';
 import { projectDisplayName, projectOptionSub } from '@/src/lib/projectDisplayName';
 import React, { useEffect, useMemo, useState } from 'react';
+import { getISOWeek } from 'date-fns/getISOWeek';
 import { formatNumberMax2 } from '@/src/lib/format';
 import { editRowId } from '@/src/lib/timesheet-edit';
 import { useApproverName } from '@/src/hooks/useApproverName';
@@ -14,7 +15,6 @@ import type { CostAttribution } from '@/src/lib/repositories/workOrderCosts';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
-import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useNavigate, useSearchParams } from 'react-router';
 import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
@@ -194,17 +194,23 @@ const TimesheetsPage: React.FC = () => {
   });
 
   // ── Copy last week enablement ───────────────────────────────────────────────
-  // While projects are still loading the reason is deliberately BLANK (transient — the picker's
-  // own "Loading projects…" status already reports it; a second copy would break the unique-status
-  // oracle). A non-draft week with eligible source rows explains why copying is unavailable;
-  // when no rows can be added, the action and its sentence are both absent.
+  // VD-14: the control stays visible beside Add row — with its row count while rows can be
+  // added, disabled with its reason while they cannot (not a draft, nothing logged last week,
+  // or everything already present). While projects load the reason stays blank (transient).
   const copyBusy = deleteRow.isPending || isReconciling || saveWeek.isPending || submit.isPending;
   const copyDisabledReason = projectsPending
     ? null
     : !editable
       ? t('timesheets:copyLastWeek.reasonNotDraft', 'This week is no longer a draft')
-      : null;
+      : copyPlan.addedCount === 0
+        ? copyPlan.lastWeekHasRows
+          ? t('timesheets:copyLastWeek.reasonNothingNew', "Last week's projects are already in this week")
+          : t('timesheets:copyLastWeek.reasonEmpty', 'Nothing to copy — no time was logged last week')
+        : null;
   const copyDisabled = projectsPending || copyDisabledReason !== null || copyBusy;
+  const copyLabel = copyDisabledReason === null && copyPlan.addedCount > 0
+    ? t('timesheets:copyLastWeek.buttonWithCount', 'Copy last week ({{count}})', { count: copyPlan.addedCount })
+    : t('timesheets:copyLastWeek.button', 'Copy last week');
 
   const saveStatusText = {
     reconciling: t('timesheets:reconcile.message', 'Refresh this week before continuing.'),
@@ -218,7 +224,8 @@ const TimesheetsPage: React.FC = () => {
   const shownSaveStatus = spkMessage ?? (staleWeek ? t('timesheets:saveState.stale', 'This week changed elsewhere. Reload the page, then review your changes.') : saveStatusText);
 
   const actionProps = {
-    total: editTotals.weekly, weekStartDate, hasRows: editGridRows.length > 0, statusText: shownSaveStatus, invalidHours: invalidCells.size > 0, dirty, editValid: editValid && spkReady, duplicateRows, canSubmit: canSubmit && spkReady, spkMessage, hasHours: editBufferHasHours,
+    total: editTotals.weekly, weekStartDate, hasRows: editGridRows.length > 0, statusText: shownSaveStatus, saveFailed: saveState === 'failed',
+    invalidHours: invalidCells.size > 0, dirty, editValid: editValid && spkReady, duplicateRows, canSubmit: canSubmit && spkReady, spkMessage, hasHours: editBufferHasHours,
     hasEntries: currentWeekEntries.length > 0, saving: saveWeek.isPending, submitting: submit.isPending,
     deleting: deleteRow.isPending, isReconciling, onSave: () => { if (spkReady) commitSave(); }, onSubmit: () => { if (spkReady) requestSubmit(); },
   };
@@ -257,9 +264,38 @@ const TimesheetsPage: React.FC = () => {
     );
   }
 
+  // fix-waiting item 3: the requester is told who a Submitted week waits for. While the route loads,
+  // and if it fails, the honest generic sentence is shown (never a fabricated name); a failed read
+  // also offers a retry. A known empty configured route says nobody active can decide, without claiming
+  // the week is done. `unavailable` (read raced a status change) shows no route sentence at all.
+  const waitingFor = submittedTimesheetId == null
+    ? null
+    : approvalRoute.isError || (approvalRoute.isPending && !approvalRoute.data)
+      ? waitingForText({ names: [] }, t)
+      : timesheetWaitingForText(approvalRoute.data, t, {
+          lineManager: waitingRoleLabel('roleManager', t),
+          role: (role) => roleLabels.label(role as UserRole),
+        });
+
+  // VD-05: the flat page head reports the week's own facts — status pill, ISO week number and
+  // row count — so two SPK rows of one project are never miscounted as "2 projects".
+  const headerStatus = (currentTimesheet?.status as TimesheetStatus | undefined) ?? null;
+  const headerRowCount = isPending || isError ? undefined : (editable ? editGridRows.length : gridRows.length);
+  const headerWeekNumber = isPending || isError ? undefined : getISOWeek(weekStartDate);
+
   const head = <TimesheetWeekToolbar
-    projectCount={isPending || isError ? undefined : (editable ? editGridRows.length : gridRows.length)}
-    weekRangeLabel={weekRangeLabel} isApprover={isApprover} canReview={canReview} pendingCount={pendingCount}
+    weekRangeLabel={weekRangeLabel} weekNumber={headerWeekNumber} rowCount={headerRowCount}
+    status={isPending || isError ? undefined : (headerStatus ?? TimesheetStatus.Draft)}
+    pushBadge={<PushStateBadge state={ownPushState ?? null} canRetry={false} />}
+    waitingFor={waitingFor ? (
+      <span data-testid="timesheet-waiting-for" className="min-w-0 text-control text-muted-foreground">{waitingFor}</span>
+    ) : null}
+    waitingRetry={approvalRoute.isError && submittedTimesheetId ? (
+      <Button variant="outline" size="sm" onClick={() => void approvalRoute.refetch()}>
+        {t('common:ui.listState.retry', 'Retry')}
+      </Button>
+    ) : null}
+    isApprover={isApprover} canReview={canReview} pendingCount={pendingCount}
     busy={deleteRow.isPending || isReconciling || saveWeek.isPending || submit.isPending}
     stepWeek={stepWeek} pendingWeekDelta={pendingWeekDelta}
     discardHasInvalid={!editValid}
@@ -294,21 +330,6 @@ const TimesheetsPage: React.FC = () => {
   const status = (currentTimesheet?.status as TimesheetStatus | undefined) ?? null;
   const returned = status === TimesheetStatus.Rejected;
 
-  // fix-waiting item 3: the requester is told who a Submitted week waits for. While the route loads,
-  // and if it fails, the honest generic sentence is shown (never a fabricated name); a failed read
-  // also offers a retry. A known empty configured route says nobody active can decide, without claiming
-  // the week is done. `unavailable` (read raced a status change) shows no route sentence at all.
-  const waitingFor = submittedTimesheetId == null
-    ? null
-    : approvalRoute.isError || (approvalRoute.isPending && !approvalRoute.data)
-      ? waitingForText({ names: [] }, t)
-      : timesheetWaitingForText(approvalRoute.data, t, {
-          lineManager: waitingRoleLabel('roleManager', t),
-          role: (role) => roleLabels.label(role as UserRole),
-        });
-
-  // AC-W3-B1: "Revise this week" — single-click routine reversible step (OD-UX-1: no confirm).
-  // Available only to the OWNER of a Rejected sheet; the RPC is the real authority.
   const canRevise = returned && isOwner && !!currentTimesheet?.id;
   const commitReopen = () => {
     if (!currentTimesheet?.id || reopen.isPending) return;
@@ -356,36 +377,7 @@ const TimesheetsPage: React.FC = () => {
 
       <Card clip>
         <div className="border-b border-border px-3.5 py-2.5">
-          <div data-testid="timesheets-entry-header" className="flex min-w-0 flex-wrap items-center gap-2">
-            <StatusPill record="timesheet" state={status ?? TimesheetStatus.Draft} />
-            {/* ⚑ I-16/I-17 (rendered Discover pass, 2026-07-22) — the OWNER'S view of their own ERP
-                push. `timesheet_erp_mirror_select` RLS deliberately grants the sheet's owner this read,
-                and nothing consumed it: the person whose week it is — the one who has to re-do it if
-                the hours never reach payroll costing — was the only one who could not find out. No
-                Retry here: re-driving is the approver's act (`can('push_timesheet', …)`), and this
-                badge is supplementary — a null state renders nothing and never gates the page. */}
-            <PushStateBadge state={ownPushState ?? null} canRetry={false} />
-            {waitingFor && (
-              <span data-testid="timesheet-waiting-for" className="min-w-0 text-control text-muted-foreground">
-                {waitingFor}
-              </span>
-            )}
-            {approvalRoute.isError && submittedTimesheetId && (
-              <Button variant="outline" size="sm" onClick={() => void approvalRoute.refetch()}>
-                {t('common:ui.listState.retry', 'Retry')}
-              </Button>
-            )}
-            {editable && (
-              <div
-                data-testid="timesheets-save-status"
-                role="status"
-                className="text-control text-muted-foreground md:ml-auto"
-              >
-                {shownSaveStatus}
-              </div>
-            )}
-          </div>
-          <div data-testid="timesheets-entry-actions" className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+          <div data-testid="timesheets-entry-actions" className="flex min-w-0 flex-wrap items-center gap-2">
             {editable && (
               <div data-testid="timesheets-add-project-control">
                 <Button variant="outline" onClick={() => setAddOpen(true)}>
@@ -402,12 +394,12 @@ const TimesheetsPage: React.FC = () => {
                         placeholder={pickerOptions.length === 0 ? t('timesheets.picker.none', 'No projects to add') : t('timesheets.picker.select', 'Select a project…')} />
                     )}
                     {chosenProject && <CostAttributionFields key={chosenProject} idPrefix="ts-new" projectId={chosenProject} value={chosenAttribution} onChange={setChosenAttribution} preselectSoleWorkOrder enabled={afterFirstData} requireWorkOrder={addRequirement.requirements[chosenProject] !== 'optional'} />}
-                    <Button disabled={!chosenProject || addRequirement.unavailable} onClick={() => { if (!chosenProject) return; addProject(chosenProject, chosenAttribution); setChosenProject(null); setChosenAttribution({ workOrderId: null, disciplineId: null }); setAddOpen(false); }}>{t('timesheets:addRow', 'Add row')}</Button>
                     <Button variant="ghost" onClick={() => setAddOpen(false)}>{t('timesheets:cancelRow', 'Cancel')}</Button>
+                    <Button disabled={!chosenProject || addRequirement.unavailable} onClick={() => { if (!chosenProject) return; addProject(chosenProject, chosenAttribution); setChosenProject(null); setChosenAttribution({ workOrderId: null, disciplineId: null }); setAddOpen(false); }}>{t('timesheets:addRow', 'Add row')}</Button>
                 </Card>}
               </div>
             )}
-            {canEnterTimesheet && (projectsPending || copyPlan.addedCount > 0) && (
+            {canEnterTimesheet && (
               <div data-testid="timesheets-copy-last-week" className="inline-flex items-center gap-2">
                 <Button
                   variant="outline"
@@ -416,7 +408,7 @@ const TimesheetsPage: React.FC = () => {
                   title={copyDisabledReason ?? undefined}
                 >
                   <Icon name="clipboard-check" aria-hidden />
-                  {t('timesheets:copyLastWeek.button', 'Copy last week')}
+                  {copyLabel}
                 </Button>
                 {copyDisabledReason && (
                   <span data-testid="timesheets-copy-reason" className="text-control text-muted-foreground">
@@ -430,13 +422,13 @@ const TimesheetsPage: React.FC = () => {
 
         {editable ? (
           <>
-            {editGridRows.length === 0 && <ListState testId="timesheets-empty" variant="empty" icon="clock" title={t('timesheets.emptyEdit.title', 'No hours logged this week')} action={{ label: t('timesheets:addRow', 'Add row'), onClick: () => setAddOpen(true) }} />}
             <TimesheetGrid days={gridDays} rows={editGridRows} editable notes={editNotes} rawHours={editRawHours}
               invalidCells={invalidCells} onCellChange={setCell} onNoteChange={setNote} onDeleteRow={requestDelete}
               hideMobileWeekTotal={!isDesktop}
               renderAttribution={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetAttributionSummary row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} missing={spk.missing.includes(rowId)} enabled={afterFirstData} /> : null; }}
               renderDiscipline={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetDisciplineLabel id={row.attribution.disciplineId} enabled={afterFirstData} /> : null; }}
               renderIdentity={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetRowIdentity {...row} enabled={afterFirstData} missing={spk.missing.includes(rowId)} /> : null; }} />
+            {editGridRows.length === 0 && <ListState testId="timesheets-empty" variant="empty" icon="clock" title={t('timesheets.emptyEdit.title', 'No hours logged this week')} />}
           </>
         ) : (
           <>

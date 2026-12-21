@@ -179,7 +179,7 @@ const renderAtUrl = (url = '/timesheets') =>
     </ImpersonationProvider>,
   );
 
-const copyButton = () => screen.getByRole('button', { name: 'Copy last week' });
+const copyButton = () => screen.getByRole('button', { name: /^Copy last week/ });
 
 beforeEach(() => {
   spkState.required.clear();
@@ -249,10 +249,10 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     // …and nothing was written: the copy is buffer state awaiting the explicit Save.
     expect(screen.getByTestId('timesheets-save-status')).toHaveTextContent('Unsaved changes');
     await waitFor(() => expect(screen.getByText('Rows copied from last week')).toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: 'Copy last week' })).not.toBeInTheDocument();
+    expect(copyButton()).toBeDisabled();
   });
 
-  it('keeps the status in the entry header and the project picker together in the action row', () => {
+  it('keeps the status in the page header and the project picker together in the action row', () => {
     const lastMon = lastWeekStr();
     sheetsState.data = [
       sheet('Draft', lastMon, [
@@ -261,13 +261,13 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     ];
     renderAtUrl();
 
-    const header = screen.getByTestId('timesheets-entry-header');
+    const header = screen.getByTestId('page-header');
     const actions = screen.getByTestId('timesheets-entry-actions');
     const projectControl = screen.getByTestId('timesheets-add-project-control');
     expect(within(header).getByText('Draft')).toBeInTheDocument();
     expect(within(projectControl).getByRole('button', { name: 'Add row' })).toBeInTheDocument();
     expect(projectControl.parentElement).toBe(actions);
-    expect(within(actions).getByRole('button', { name: 'Copy last week' })).toBeEnabled();
+    expect(within(actions).getByRole('button', { name: /^Copy last week/ })).toBeEnabled();
   });
 
   it('duplicate guard: a project already present this week stays exactly one row with its own hours; only missing projects are added', async () => {
@@ -315,15 +315,15 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     );
   });
 
-  it('hides the copy action and its reason when last week has no logged time', () => {
+  it('disables the copy action and shows its reason when last week has no logged time', () => {
     sheetsState.data = [];
     renderAtUrl();
 
-    expect(screen.queryByRole('button', { name: 'Copy last week' })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('timesheets-copy-reason')).not.toBeInTheDocument();
+    expect(copyButton()).toBeDisabled();
+    expect(screen.getByTestId('timesheets-copy-reason')).toBeVisible();
   });
 
-  it('hides the copy action and its reason when last week\u2019s projects are all already in this week', () => {
+  it('disables the copy action and shows its reason when last week\u2019s projects are all already in this week', () => {
     const currentWeek = currentWeekStr();
     const lastWeek = lastWeekStr();
     sheetsState.data = [
@@ -336,8 +336,8 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     ];
     renderAtUrl();
 
-    expect(screen.queryByRole('button', { name: 'Copy last week' })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('timesheets-copy-reason')).not.toBeInTheDocument();
+    expect(copyButton()).toBeDisabled();
+    expect(screen.getByTestId('timesheets-copy-reason')).toBeVisible();
   });
 });
 

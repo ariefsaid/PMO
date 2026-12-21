@@ -194,8 +194,8 @@ describe('Timesheets states', () => {
     renderPage();
     expect(screen.getByTestId('timesheets-empty')).toBeInTheDocument();
     expect(screen.getByTestId('timesheets-empty')).toHaveClass('items-center');
-    expect(screen.getByTestId('page-header')).toHaveTextContent('0 projects');
-    expect(screen.getByTestId('page-header').closest('[data-slot="card"]')).not.toBeNull();
+    expect(screen.getByTestId('page-header')).toHaveTextContent('0 rows');
+    expect(screen.getByTestId('page-header').closest('[data-slot="card"]')).toBeNull();
     tsState.data = pmSheet as unknown as TimesheetWithEntries[];
   });
   it('error state with retry (AC-606)', () => {
@@ -552,12 +552,12 @@ describe('timesheet-entry: project picker (Task 15)', () => {
     expect(saveWeekMutate).not.toHaveBeenCalled();
   });
 
-  it('searches eligible projects by name or code, and the empty-state Add project shortcut focuses and opens the picker', async () => {
+  it('searches eligible projects by name or code, and the Add row tool focuses and opens the picker', async () => {
     tsState.data = [];
     tsState.isPending = false; tsState.isError = false;
     renderPage();
     const user = userEvent.setup();
-    await user.click(within(screen.getByTestId('timesheets-empty')).getByRole('button', { name: 'Add row' }));
+    await user.click(within(screen.getByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' }));
     await user.click(screen.getByRole('combobox', { name: /add a project/i }));
     const searchInput = await screen.findByRole('combobox', { name: /^search /i });
     await user.type(searchInput, 'P003');

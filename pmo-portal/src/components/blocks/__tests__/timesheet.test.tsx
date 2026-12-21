@@ -31,7 +31,7 @@ describe('TimesheetGrid', () => {
   it('renders per-cell aria-labels "{project}, {day} hours" so cells are screen-reader addressable', () => {
     render(<TimesheetGrid days={days} rows={rows} />);
     // r1 Mon = 8 hours
-    const cell = screen.getByLabelText('Eastfield Logistics Park, Mon hours');
+    const cell = screen.getByLabelText('Eastfield Logistics Park, Project level, No discipline, Mon hours');
     expect(cell).toHaveTextContent('8');
   });
 
@@ -46,16 +46,16 @@ describe('TimesheetGrid', () => {
   it('empty cells render a centred dot placeholder, filled cells render the number', () => {
     render(<TimesheetGrid days={days} rows={rows} />);
     // r2 Mon = 0 → placeholder, not "0"
-    const empty = screen.getByLabelText('Greystone Hospital MEP, Mon hours');
+    const empty = screen.getByLabelText('Greystone Hospital MEP, Project level, No discipline, Mon hours');
     expect(empty).toHaveTextContent('·');
-    const filled = screen.getByLabelText('Greystone Hospital MEP, Fri hours');
+    const filled = screen.getByLabelText('Greystone Hospital MEP, Project level, No discipline, Fri hours');
     expect(filled).toHaveTextContent('2');
   });
 
   it('exposes the grid as a table with column headers', () => {
     render(<TimesheetGrid days={days} rows={rows} />);
     expect(screen.getByRole('table')).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Project' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Work order and project' })).toBeInTheDocument();
   });
 });
 
@@ -79,7 +79,7 @@ describe('TimesheetGrid (editable mode)', () => {
     render(<TimesheetGrid days={days} rows={rows} />);
     // Read-only path renders the dot placeholder + no editable inputs at all.
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
-    const empty = screen.getByLabelText('Greystone Hospital MEP, Mon hours');
+    const empty = screen.getByLabelText('Greystone Hospital MEP, Project level, No discipline, Mon hours');
     expect(empty).toHaveTextContent('·');
     expect(empty.tagName).toBe('DIV');
   });

@@ -1,6 +1,7 @@
 import React from 'react';
 import { cn } from '@/src/components/shadcn/cn';
 import { Button } from '@/src/components/shadcn/button';
+import { Badge } from '@/src/components/reui/badge';
 import { Icon } from '@/src/components/blocks/Icon';
 import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
 import { computeTotals, type EditRow } from '@/src/lib/timesheet-edit';
@@ -17,6 +18,8 @@ export interface TimesheetDay {
   dateNum: string;
   /** Weekend day → quiet tint. */
   weekend: boolean;
+  /** Long selected-day label for the phone day view, e.g. "Monday, 6 Jan" (VD-11). */
+  longLabel?: string;
 }
 
 export interface TimesheetGridRow {
@@ -31,6 +34,9 @@ export interface TimesheetGridRow {
   projectLegalName?: string;
   /** The work order this line is booked to, when it names one (read-only approval views). */
   workOrderLabel?: string;
+  /** The work order's number and title separately, when known (SPK-leading rows, VD-08). */
+  workOrderNumber?: string;
+  workOrderTitle?: string;
   disciplineLabel?: string;
   workOrderId?: string | null;
   disciplineId?: string | null;
@@ -122,6 +128,10 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
     ? editTotals.weekly
     : dailyTotals.reduce((a, b) => a + b, 0);
 
+  // VD-13: the scroll-fade mask means "there is more to the right" — it paints only while the
+  // scrollport actually overflows (reported by the table's seam hook), never at rest at 1440px.
+  const [overflowing, setOverflowing] = React.useState(false);
+
   // Render only the phone or desktop layout.
   if (!isDesktop) {
     return (
@@ -149,45 +159,53 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
 
   const rowTotals = new Map(rows.map((r, i) => [r.id, editTotals ? editTotals.perRow[i] : r.hours.reduce((a, b) => a + b, 0)]));
 
-  // Weekend tint lives INSIDE the cell (cn does not merge classes, so a column class cannot reliably
-  // override the table's own header/cell backgrounds).
-  const tint = (weekend: boolean | undefined) => cn('-mx-3 -my-2 flex flex-col items-center justify-center whitespace-nowrap px-1', weekend && 'bg-secondary/60');
+  // VD-13: the weekend tint is the CELL surface itself (th, body td and tfoot td share
+  // `colClassName`), not an inset rectangle inside the borders. The `!` keeps the tint over the
+  // header's own `bg-surface-table-head`.
+  const weekendColumn = (weekend: boolean) => (weekend ? 'weekend bg-secondary/60!' : undefined);
+
+  /** VD-07: an assigned discipline is a secondary badge; an unassigned one is muted words, never "—". */
+  const disciplineCell = (label: string | undefined) => label ? (
+    <Badge variant="secondary">{label}</Badge>
+  ) : (
+    <span className="text-control text-muted-foreground">{t('timesheets:noDiscipline', 'No discipline')}</span>
+  );
 
   const columns: Column<TimesheetGridRow>[] = [
     {
       key: 'project',
-      header: t('timesheets.projectColumn', 'Project'),
+      header: t('timesheets:projectColumn', 'Work order and project'),
       kind: 'text',
       stickyLeft: true,
       size: 200,
       minSize: 140,
       cell: (r) => editable ? (
-        // Desktop keeps identity and notes together; deletion has a trailing action column.
-        // The phone card retains its always-visible delete control in the header.
-        <div className="flex min-w-0 items-start gap-2">
-          <div className="min-w-0 flex-1">
-            {renderIdentity && <span id={`ts-identity-${encodeURIComponent(r.id)}`} className="sr-only">{renderIdentity(r.id)}</span>}
-            <div className="break-words text-control font-medium" title={r.projectLegalName ?? r.project}>
-              {r.project}
-            </div>
-            {r.code && (
-              <div className="min-w-0">
-                <span className="record-id">{r.code}</span>
+        // Desktop keeps identity and notes together; deletion has a trailing action column (VD-08).
+        // The phone card retains its always-visible delete control beside the hour input.
+        <div className="min-w-0">
+          {renderIdentity && <span id={`ts-identity-${encodeURIComponent(r.id)}`} className="sr-only">{renderIdentity(r.id)}</span>}
+          {renderAttribution ? renderAttribution(r.id) : (
+            <>
+              <div className="break-words text-control font-medium" title={r.projectLegalName ?? r.project}>
+                {r.project}
               </div>
-            )}
-            {!renderAttribution && r.workOrderLabel && <div className="break-words text-control text-muted-foreground">{r.workOrderLabel}</div>}
-            {renderAttribution?.(r.id)}
-            {/* AC-W6-IXD-NOTE (B-4): demote the per-row note. Collapse-on-demand —
-                an empty note is a quiet "+ Note" button; existing content renders
-                expanded so content is never hidden. */}
-            <NoteCell
-              rowId={r.id}
-              project={r.project}
-              value={notes?.[r.id] ?? ''}
-              onNoteChange={onNoteChange}
-            />
-          </div>
-          <Button type="button" className="touch-target shrink-0" variant="ghost" size="icon" aria-label={t('timesheets.deleteProjectRow', 'Delete {{project}} row', { project: r.project })} onClick={() => onDeleteRow?.(r.id)}><Icon name="x" /></Button>
+              {r.code && (
+                <div className="min-w-0">
+                  <span className="record-id">{r.code}</span>
+                </div>
+              )}
+              {r.workOrderLabel && <div className="break-words text-control text-muted-foreground">{r.workOrderLabel}</div>}
+            </>
+          )}
+          {/* AC-W6-IXD-NOTE (B-4): demote the per-row note. Collapse-on-demand —
+              an empty note is a quiet "+ Note" button; existing content renders
+              expanded so content is never hidden. */}
+          <NoteCell
+            rowId={r.id}
+            project={r.project}
+            value={notes?.[r.id] ?? ''}
+            onNoteChange={onNoteChange}
+          />
         </div>
       ) : (
         // Read-only branch — project name links to /projects/:id when projectId present
@@ -213,12 +231,12 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
       header: t('workOrderCost:discipline', 'Discipline'),
       kind: 'text',
       size: 120,
-      cell: (r) => renderDiscipline?.(r.id) ?? (r.disciplineLabel || '—'),
+      cell: (r) => renderDiscipline?.(r.id) ?? disciplineCell(r.disciplineLabel),
     },
     ...days.map((d, i): Column<TimesheetGridRow> => ({
       key: `day-${i}`,
       header: (
-        <span className={cn('flex flex-col items-center justify-center whitespace-nowrap px-1', d.weekend && 'bg-secondary/60')} style={{ minHeight: 38 }}>
+        <span className="flex flex-col items-center justify-center whitespace-nowrap px-1" style={{ minHeight: 38 }}>
           {d.label}
           <span className="mt-0.5 block text-control font-normal tabular text-muted-foreground">{d.dateNum}</span>
         </span>
@@ -227,8 +245,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
       align: 'center',
       size: 64,
       minSize: 56,
-      // `weekend` is the marker class on header + cells; the visible tint is drawn inside the cell (see `tint`).
-      colClassName: d.weekend ? 'weekend' : undefined,
+      colClassName: weekendColumn(d.weekend),
       cell: (r) => {
         const h = r.hours[i] ?? 0;
         if (editable) {
@@ -238,7 +255,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
           const raw = rawHours?.[r.id]?.[i];
           const value = raw !== undefined ? raw : h === 0 ? '' : formatNumberExact(h);
           return (
-            <div className={tint(d.weekend)} style={{ minHeight: 54 }}>
+            <div className="flex flex-col items-center">
               {renderIdentity && <span id={`ts-hours-${encodeURIComponent(r.id)}-${i}`} className="sr-only">{d.label} {t('timesheets:hoursUnit', 'hours')}</span>}
               <TextField
                 aria-labelledby={renderIdentity ? `ts-identity-${encodeURIComponent(r.id)} ts-hours-${encodeURIComponent(r.id)}-${i}` : undefined}
@@ -259,8 +276,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
               {invalid && (
                 <span
                   role="alert"
-                  style={{ color: 'hsl(0 72% 42%)' }}
-                  className="mt-0.5 block text-center text-control leading-tight"
+                  className="mt-0.5 block text-center text-control leading-tight text-destructive-text"
                 >
                   {t('timesheets.invalidHours', '0–24 only')}
                 </span>
@@ -270,23 +286,21 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
         }
         const filled = h > 0;
         return (
-          <div className={tint(d.weekend)} style={{ minHeight: 54 }}>
-            <div
-              aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: d.label })}
-              className={cn(
-                'mx-auto grid h-9 min-w-[44px] place-items-center rounded-md text-control tabular',
-                filled ? 'bg-primary/[0.07] font-semibold text-foreground' : 'text-muted-foreground/45'
-              )}
-            >
-              {filled ? formatNumberExact(h) : '·'}
-            </div>
+          <div
+            aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: d.label })}
+            className={cn(
+              'mx-auto grid h-9 min-w-[44px] place-items-center rounded-md text-control tabular',
+              filled ? 'bg-primary/[0.07] font-semibold text-foreground' : 'text-muted-foreground/45'
+            )}
+          >
+            {filled ? formatNumberExact(h) : '·'}
           </div>
         );
       },
     })),
     {
       key: 'total',
-      header: t('timesheets.totalColumn', 'Total'),
+      header: t('timesheets:totalColumn', 'Total (hours)'),
       kind: 'number',
       align: 'center',
       size: 68,
@@ -300,13 +314,32 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
         );
       },
     },
+    ...(editable ? [{
+      key: 'delete',
+      header: <span className="sr-only">{t('timesheets:deleteColumn', 'Delete row')}</span>,
+      kind: 'actions' as const,
+      size: 48,
+      minSize: 44,
+      cell: (r: TimesheetGridRow) => (
+        <Button
+          type="button"
+          className="touch-target"
+          variant="ghost"
+          size="icon"
+          aria-label={t('timesheets.deleteProjectRow', 'Delete {{project}} row', { project: r.project })}
+          onClick={() => onDeleteRow?.(r.id)}
+        >
+          <Icon name="x" />
+        </Button>
+      ),
+    }] : []),
   ];
 
 
 
   const totals = [{
     key: 'daily',
-    label: <span className="text-control font-semibold text-muted-foreground">{t('timesheets.dailyTotal', 'Daily total')}</span>,
+    label: <span className="text-control font-semibold text-muted-foreground">{t('timesheets:dailyTotal', 'Daily total (hours)')}</span>,
     values: {
       ...Object.fromEntries(dailyTotals.map((total, i) => [
         `day-${i}`,
@@ -324,7 +357,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
         data-testid="tsgrid-scroll"
         className={cn(
           'overflow-x-auto',
-          '[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent_100%)]',
+          overflowing && '[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent_100%)]',
         )}
       >
         <DataTable
@@ -334,6 +367,8 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
           tableId="timesheet-grid"
           accessibleName={t('timesheets.title', 'Timesheets')}
           totals={totals}
+          sortable={false}
+          onOverflowChange={setOverflowing}
           className="min-w-[760px] rounded-none! border-0!"
         />
       </div>
@@ -390,197 +425,159 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
 }) => {
   const { t } = useTranslation();
   const [selectedDay, setSelectedDay] = React.useState(0);
+  const day = days[selectedDay];
+  // VD-11: the selected day is named once, under the strip, with its total and the unit —
+  // no per-card day prefix repeating it beside every input.
+  const selectedDayLabel = day ? (day.longLabel ?? `${day.label} ${day.dateNum}`) : '';
+  const selectedDayTotal = dailyTotals[selectedDay] ?? 0;
   return (
     <div data-testid="tsgrid-mobile" className={cn('divide-y divide-border', className)}>
       <div className="grid grid-cols-7 gap-0.5 px-1 py-2" role="group" aria-label={t('timesheets:dayStrip', 'Select a day')}>
-        {days.map((day, i) => (
+        {days.map((d, i) => (
+          // VD-01: the selected tile is a card with a foreground border — the page's ONE
+          // primary fill stays the submit button. Zero-hour days read "·", never a bare 0.
           <button key={i} type="button" data-testid={`tsgrid-day-${i}`} aria-pressed={selectedDay === i}
             onClick={() => setSelectedDay(i)}
-            className={cn('min-h-11 min-w-0 rounded-md px-0.5 py-1 text-center text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', selectedDay === i ? 'bg-primary text-primary-foreground' : 'text-muted-foreground', day.weekend && selectedDay !== i && 'bg-secondary/60')}>
-            <span className="block truncate">{day.label}</span>
-            <span className="block tabular">{day.dateNum}</span>
-            <span data-testid={`tsgrid-daily-total-${i}`} className="block font-semibold tabular">{formatNumberExact(dailyTotals[i] ?? 0)}</span>
+            className={cn('min-h-11 min-w-0 rounded-md border px-0.5 py-1 text-center text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', selectedDay === i ? 'border-foreground bg-card font-semibold text-foreground' : 'border-transparent text-muted-foreground', d.weekend && selectedDay !== i && 'bg-secondary/60')}>
+            <span className="block truncate">{d.label}</span>
+            <span className="block tabular">{d.dateNum}</span>
+            <span data-testid={`tsgrid-daily-total-${i}`} className="block font-semibold tabular">{(dailyTotals[i] ?? 0) > 0 ? formatNumberExact(dailyTotals[i] ?? 0) : '·'}</span>
           </button>
         ))}
+      </div>
+      {/* VD-11: selected-day summary below the strip. */}
+      <div data-testid="tsgrid-selected-day-summary" className="px-3.5 py-2 text-control font-semibold text-foreground">
+        {selectedDayLabel} · {formatNumberExact(selectedDayTotal)} {t('timesheets:hoursUnit', 'hours')}
       </div>
       {rows.map((r, rowIdx) => {
         const rowTotal = editTotals
           ? editTotals.perRow[rowIdx]
           : r.hours.reduce((a, b) => a + b, 0);
+        const i = selectedDay;
+        const h = r.hours[i] ?? 0;
+        const invalid = editable && (invalidCells?.has(`${r.id}:${i}`) ?? false);
+        const raw = rawHours?.[r.id]?.[i];
+        const value = raw !== undefined ? raw : h === 0 ? '' : formatNumberExact(h);
 
+        // VD-02: a compact two-column card — attribution, discipline and the week total on the
+        // left; the selected-day hour input (with the unit INSIDE it) and Delete on the right.
         return (
           <div key={r.id} data-testid={`tsgrid-row-${r.id}`} className="px-3.5 py-3">
-            {/* Card header: project name + code + delete */}
-            <div className="mb-2 flex min-w-0 items-start justify-between gap-2">
+            <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 {editable && renderIdentity && <span id={`ts-identity-${encodeURIComponent(r.id)}`} className="sr-only">{renderIdentity(r.id)}</span>}
+                {renderAttribution ? renderAttribution(r.id) : (
+                  <>
+                    {editable ? (
+                      // Editable mobile: plain text (no link while editing)
+                      <div className="break-words text-control font-medium text-foreground" title={r.projectLegalName ?? r.project}>
+                        {r.project}
+                      </div>
+                    ) : (
+                      // Read-only mobile: link to project detail when projectId present (AC-JR-W1-08)
+                      <ProjectNameLink
+                        projectId={r.projectId}
+                        name={r.project}
+                        legalName={r.projectLegalName}
+                        className="break-words text-control font-medium"
+                      />
+                    )}
+                    {r.code && (
+                      <div className="min-w-0">
+                        <span className="record-id">{r.code}</span>
+                      </div>
+                    )}
+                    {r.workOrderLabel && (
+                      <div className="break-words text-control text-muted-foreground">
+                        {r.workOrderLabel}
+                      </div>
+                    )}
+                  </>
+                )}
+                {/* VD-07: discipline inline with the row total — a badge when set, muted words when not. */}
+                <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  {renderDiscipline
+                    ? renderDiscipline(r.id)
+                    : r.disciplineLabel
+                      ? <Badge variant="secondary">{r.disciplineLabel}</Badge>
+                      : <span className="text-control text-muted-foreground">{t('timesheets:noDiscipline', 'No discipline')}</span>}
+                  <span data-testid={`tsgrid-row-total-${r.id}`} className="text-control font-semibold tabular text-foreground">
+                    {t('timesheets:rowWeekTotal', 'This week {{hours}} hours', { hours: formatNumberExact(rowTotal) })}
+                  </span>
+                </div>
+                {/* Row note (editable only) */}
+                {editable && (
+                  <div className="mt-1">
+                    <NoteCell
+                      rowId={r.id}
+                      project={r.project}
+                      value={notes?.[r.id] ?? ''}
+                      onNoteChange={onNoteChange}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="w-28 shrink-0">
+                {/* The selected day retains the same row and day identity as the weekly grid. */}
+                {renderIdentity && <span id={`ts-hours-${encodeURIComponent(r.id)}-${i}`} className="sr-only">{day?.label} {t('timesheets:hoursUnit', 'hours')}</span>}
                 {editable ? (
-                  // Editable mobile: plain text (no link while editing)
-                  <div className="break-words text-control font-medium text-foreground" title={r.projectLegalName ?? r.project}>
-                    {r.project}
+                  <div className="relative">
+                    <TextField
+                      aria-labelledby={renderIdentity ? `ts-identity-${encodeURIComponent(r.id)} ts-hours-${encodeURIComponent(r.id)}-${i}` : undefined}
+                      label=""
+                      hideLabel
+                      fullWidth
+                      aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: r.project, day: day?.label })}
+                      aria-invalid={invalid || undefined}
+                      value={value}
+                      onChange={(next) => onCellChange?.(r.id, i, next)}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      className={cn(
+                        'touch-target h-11 block w-full tabular text-right text-base',
+                        invalid ? 'border-destructive pr-12' : 'border-border pr-12',
+                      )}
+                    />
+                    {/* VD-11: the read-only unit suffix sits inside the input shell, at its trailing end. */}
+                    <span data-testid="tsgrid-input-unit" aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-control text-muted-foreground">
+                      {t('timesheets:hoursUnit', 'hours')}
+                    </span>
                   </div>
                 ) : (
-                  // Read-only mobile: link to project detail when projectId present (AC-JR-W1-08)
-                  <ProjectNameLink
-                    projectId={r.projectId}
-                    name={r.project}
-                    legalName={r.projectLegalName}
-                    className="break-words text-control font-medium"
-                  />
-                )}
-                {r.code && (
-                  <div className="min-w-0">
-                    <span className="record-id">{r.code}</span>
-                  </div>
-                )}
-                {!renderAttribution && r.workOrderLabel && (
-                  <div className="break-words text-control text-muted-foreground">
-                    {r.workOrderLabel}
-                  </div>
-                )}
-                {editable && renderAttribution?.(r.id)}
-                {editable && renderDiscipline ? renderDiscipline(r.id) : r.disciplineLabel && <div className="break-words text-control text-muted-foreground">{r.disciplineLabel}</div>}
-              </div>
-              {editable && (
-                <Button
-                  type="button"
-                  className="touch-target -mt-0.5 shrink-0"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('timesheets.deleteProjectRow', 'Delete {{project}} row', { project: r.project })}
-                  onClick={() => onDeleteRow?.(r.id)}
-                >
-                  <Icon name="x" />
-                </Button>
-              )}
-            </div>
-
-            {/* The selected day retains the same row and day identity as the weekly grid. */}
-            <div className="space-y-1">
-              {days.map((day, i) => {
-                if (i !== selectedDay) return null;
-                const h = r.hours[i] ?? 0;
-                const weekend = day.weekend;
-                const invalid = editable && (invalidCells?.has(`${r.id}:${i}`) ?? false);
-
-                if (editable) {
-                  const raw = rawHours?.[r.id]?.[i];
-                  const value = raw !== undefined ? raw : h === 0 ? '' : formatNumberExact(h);
-                  return (
+                  <div className="relative">
                     <div
-                      key={i}
-                      className={cn(
-                        'flex items-center gap-3 rounded-md px-2 py-1',
-                        weekend && 'bg-secondary/60'
-                      )}
+                      aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: day?.label })}
+                      className="flex h-11 w-full items-center justify-end rounded-md border border-border bg-card px-3 pr-12 text-control tabular text-base"
                     >
-                      {/* Day label — occupies fixed width so inputs align */}
-                      {/* Day label — occupies fixed width so inputs align. Full muted token:
-                          the /70 alpha failed AA on the weekend tint in dark mode (axe
-                          color-contrast, tidy sweep). The weekend reads through the row tint. */}
-                      <span
-                        className={cn(
-                          'w-[52px] shrink-0 break-words text-control font-semibold',
-                          'text-muted-foreground'
-                        )}
-                        aria-hidden="true"
-                      >
-                        {day.label}
-                        <span className="ml-1 font-normal tabular">{day.dateNum}</span>
-                      </span>
-                      <div className="flex-1">
-                        {renderIdentity && <span id={`ts-hours-${encodeURIComponent(r.id)}-${i}`} className="sr-only">{day.label} {t('timesheets:hoursUnit', 'hours')}</span>}
-                        <TextField
-                          aria-labelledby={renderIdentity ? `ts-identity-${encodeURIComponent(r.id)} ts-hours-${encodeURIComponent(r.id)}-${i}` : undefined}
-                          label=""
-                          hideLabel
-                          fullWidth
-                          aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: r.project, day: day.label })}
-                          aria-invalid={invalid || undefined}
-                          value={value}
-                          onChange={(next) => onCellChange?.(r.id, i, next)}
-                          inputMode="decimal"
-                          autoComplete="off"
-                          className={cn(
-                            'touch-target min-h-11 block w-full tabular text-base',
-                            invalid ? 'border-destructive' : 'border-border',
-                          )}
-                        />
-                        <span className="text-control text-muted-foreground">{t('timesheets:hoursUnit', 'hours')}</span>
-                        {invalid && (
-                          <span
-                            role="alert"
-                            style={{ color: 'hsl(0 72% 42%)' }}
-                            className="mt-0.5 block text-control leading-tight"
-                          >
-                            {t('timesheets.invalidHours', '0–24 only')}
-                          </span>
-                        )}
-                      </div>
+                      {h > 0 ? formatNumberExact(h) : <span className="text-muted-foreground/45">·</span>}
                     </div>
-                  );
-                }
-
-                // Read-only mobile cell
-                const filled = h > 0;
-                return (
-                  <div
-                    key={i}
-                    className={cn(
-                      'flex items-center gap-3 rounded-md px-2 py-1',
-                      weekend && 'bg-secondary/60'
-                    )}
-                  >
-                    {/* Day label — occupies fixed width so inputs align. Full muted token:
-                        the /70 alpha failed AA on the weekend tint in dark mode (axe
-                        color-contrast, tidy sweep). The weekend reads through the row tint. */}
-                    <span
-                      className={cn(
-                        'w-[52px] shrink-0 break-words text-control font-semibold',
-                        'text-muted-foreground'
-                      )}
-                      aria-hidden="true"
-                    >
-                      {day.label}
-                      <span className="ml-1 font-normal tabular">{day.dateNum}</span>
+                    <span data-testid="tsgrid-input-unit" aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-control text-muted-foreground">
+                      {t('timesheets:hoursUnit', 'hours')}
                     </span>
-                    <div
-                      aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: day.label })}
-                      className={cn(
-                        'flex h-9 flex-1 items-center rounded-md px-3 text-control tabular',
-                        filled
-                          ? 'bg-primary/[0.07] font-semibold text-foreground'
-                          : 'text-muted-foreground/45'
-                      )}
-                    >
-                      {filled ? formatNumberExact(h) : '·'}
-                    </div>
                   </div>
-                );
-              })}
-            </div>
-
-            {/* Row note (editable only) */}
-            {editable && (
-              <div className="mt-2">
-                <NoteCell
-                  rowId={r.id}
-                  project={r.project}
-                  value={notes?.[r.id] ?? ''}
-                  onNoteChange={onNoteChange}
-                />
+                )}
+                {invalid && (
+                  <span
+                    role="alert"
+                    className="mt-0.5 block text-control leading-tight text-destructive-text"
+                  >
+                    {t('timesheets.invalidHours', '0–24 only')}
+                  </span>
+                )}
+                {editable && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="touch-target mt-1 w-full justify-center text-muted-foreground"
+                    aria-label={t('timesheets.deleteProjectRow', 'Delete {{project}} row', { project: r.project })}
+                    onClick={() => onDeleteRow?.(r.id)}
+                  >
+                    <Icon name="x" aria-hidden />
+                    {t('timesheets:deleteRowLabel', 'Delete')}
+                  </Button>
+                )}
               </div>
-            )}
-
-            {/* Row total */}
-            <div
-              data-testid={`tsgrid-row-total-${r.id}`}
-              className="mt-2 flex items-center justify-end gap-1.5 text-control font-semibold tabular text-muted-foreground"
-            >
-              <span className="text-control">{t('timesheets.rowTotal', 'Row total')}</span>
-              <span className="text-sm text-foreground">
-                {formatNumberExact(rowTotal)} {t('timesheets:hoursUnit', 'hours')}
-              </span>
             </div>
           </div>
         );

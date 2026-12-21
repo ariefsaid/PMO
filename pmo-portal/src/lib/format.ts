@@ -1120,6 +1120,21 @@ export function formatWeekdayDay(d: Date): string {
 }
 
 /**
+ * "Monday, 6 Jan" / "Senin, 14 Des" — the phone timesheet's selected-day summary. The parts are
+ * hand-joined so the shape (long weekday, day, short month) never flips with the locale's own
+ * field order (en-US would otherwise print "Monday, Jan 6").
+ */
+export function formatWeekdayLongDayMonth(d: Date): string {
+  const parts = dateFormatterFor('weekdayLongDayMonth', getDateLocale(), {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+  }).formatToParts(d);
+  const find = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${find('weekday')}, ${find('day')} ${find('month')}`;
+}
+
+/**
  * "14 Jun" — milestone target chips.
  *
  * ⚑ DELIBERATELY still pinned to en-GB while every other formatter went locale-aware. The en-GB tag
