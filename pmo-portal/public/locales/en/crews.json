@@ -194,6 +194,7 @@
     "whoLends": "Only people who manage crews (administrator, executive, project manager) can lend a worker. Ask one of them."
   },
   "leave": {
+    "draftHeld": "Your leave settings draft is kept. Reset it or resume editing when access returns.",
     "ownRequest": "You submitted this leave request. Another user must approve it.",
     "evidenceFailure": "Couldn't load decision evidence",
     "evidenceNotLoaded": "Evidence has not loaded.",
@@ -270,6 +271,7 @@
     "noteLabel": "Note"
   },
   "checkIn": {
+    "draftHeld": "Your check-in approver draft is kept. Reset it or resume editing when access returns.",
     "requestsTitle": "Check-ins waiting for you",
     "outcomeOutside": "Outside the work area",
     "outcomeNotRostered": "Not on the roster today",

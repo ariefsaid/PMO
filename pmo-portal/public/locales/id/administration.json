@@ -1370,6 +1370,7 @@
       "sub": "Admin dapat mengaktifkannya di Modul, pada Orang dan kru."
     },
     "items": {
+      "draftHeld": "Draf daftar periksa Anda tersimpan sementara. Atur ulang atau lanjutkan saat akses kembali tersedia.",
       "errName": "Isi nama butir",
       "saved": "Butir disimpan",
       "dupName": "Butir dengan nama itu sudah ada",
