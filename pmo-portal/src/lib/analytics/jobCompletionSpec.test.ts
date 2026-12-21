@@ -67,4 +67,11 @@ describe('user job completion dashboard', () => {
     expect(jobs?.description).toContain('no attempt identifier');
     expect(jobs?.description).toContain('does not pair');
   });
+
+  it('states how a start without a done and a done without a start count in the rate', () => {
+    expect(jobs?.description).toContain('A start with no done event counts as not done');
+    expect(jobs?.description).toContain('still open, abandoned or overwritten');
+    expect(jobs?.description).toContain('its done event may not have arrived');
+    expect(jobs?.description).toContain('A done whose start was not delivered counts as a completion');
+  });
 });

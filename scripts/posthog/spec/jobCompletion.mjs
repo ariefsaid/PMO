@@ -3,8 +3,8 @@ import { hogql, NS, trend } from '../queryBuilders.mjs';
 const started = { event: 'user_job_started', label: 'Starts' };
 const done = { event: 'user_job_done', label: 'Completions' };
 
-// Producer sends only job_id and duration_ms. No attempt or person identifier exists, so a
-// start cannot be paired with a done event. Counts follow the event timestamp.
+// Producer sends only job_id and duration_ms. No attempt identifier is sent, so a start cannot be
+// paired with a done event. Counts follow the event timestamp.
 const durationText = "toString(coalesce(properties.duration_ms, ''))";
 const duration = `toFloatOrZero(${durationText})`;
 // toFloatOrZero turns empty or non-numeric text into 0; require a non-empty canonical number,
@@ -17,7 +17,7 @@ const inWindow = `${timed} AND ${duration} <= dateDiff('millisecond', now() - IN
 
 export default [{
   dashboard: `${NS} User job completion`,
-  description: 'Counts cover events in the last 30 days. The rate estimates which completions started in that window from elapsed time; no attempt identifier is sent, so it does not pair a start with a done. The median covers completions with a valid duration only. A blank rate means no starts, inconsistent data or an invalid duration.',
+  description: 'Counts cover events in the last 30 days. The rate estimates which completions started in that window from elapsed time; no attempt identifier is sent, so it does not pair a start with a done. A start with no done event counts as not done. Such a start may be still open, abandoned or overwritten, or its done event may not have arrived. A done whose start was not delivered counts as a completion. The median covers completions with a valid duration only. A blank rate means no starts, inconsistent data or an invalid duration.',
   insights: [
     {
       name: `${NS} Starts, completions, completion rate and median time by job`,
