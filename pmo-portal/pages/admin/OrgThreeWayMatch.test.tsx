@@ -1,3 +1,8 @@
+import { useContext } from "react";
+import { SettingsSaveContext } from "@/src/components/admin/settingsSaveContext";
+import { MemoryRouter } from "react-router";
+import { SettingsSaveProvider, SettingsSaveAction } from "@/src/components/admin/SettingsSave";
+import { fireEvent } from "@testing-library/react";
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -6,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /** #2634 (AC-TWM-022): the Admin's three-way match setting in Accounting setup, over 1018's writer. */
 const h = vi.hoisted(() => ({ settings: vi.fn(), save: vi.fn(), held: vi.fn(), canManage: true }));
 vi.mock('@/src/lib/repositories/threeWayMatch', () => ({
-  threeWayMatchRepository: { settings: h.settings, saveSettings: h.save, heldCount: h.held },
+  threeWayMatchRepository: { settings: h.settings, saveSettings: h.save, saveSettingsGuarded: h.save, heldCount: h.held },
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string, entity: string) => h.canManage && action === 'manage' && entity === 'threeWayMatchSettings' }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'o' } }) }));
@@ -31,7 +36,7 @@ describe('OrgThreeWayMatch (AC-TWM-022)', () => {
     expect(h.held).not.toHaveBeenCalled();
   });
 
-  it('an Admin switches it on with tolerances and the screen sends on/off and both tolerances, nothing else', async () => {
+  it('an Admin switches it on with tolerances and the screen sends on/off and both tolerances with the missing-row precondition', async () => {
     h.settings.mockResolvedValue(null);
     h.save.mockResolvedValue({ enabled: true, quantityTolerancePct: '5.00', amountTolerancePct: '2.50' });
     renderIt();
@@ -41,7 +46,7 @@ describe('OrgThreeWayMatch (AC-TWM-022)', () => {
     const amt = screen.getByLabelText('Amount tolerance (%)');
     await userEvent.clear(amt); await userEvent.type(amt, '2.5');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(h.save).toHaveBeenCalledWith({ enabled: true, quantityTolerancePct: 5, amountTolerancePct: 2.5 });
+    expect(h.save).toHaveBeenCalledWith({ expected: null, enabled: true, quantityTolerancePct: 5, amountTolerancePct: 2.5 });
     expect(await screen.findByText('Saved')).toBeInTheDocument();
   });
 
@@ -67,7 +72,7 @@ describe('OrgThreeWayMatch (AC-TWM-022)', () => {
     await userEvent.click(toggle);
     expect(await screen.findByTestId('three-way-match-held-notice')).toHaveTextContent('3 bills are held now. Switching the match off releases their holds.');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(h.save).toHaveBeenCalledWith({ enabled: false, quantityTolerancePct: 5, amountTolerancePct: 2 });
+    expect(h.save).toHaveBeenCalledWith({ expected: { enabled: true, quantityTolerancePct: "5.00", amountTolerancePct: "2.00" }, enabled: false, quantityTolerancePct: 5, amountTolerancePct: 2 });
   });
 
   it('a non-Admin sees the saved values read-only, with no Save and no held-count read', async () => {
@@ -99,4 +104,104 @@ it.each(['pending', 'failed'])('keeps switching off unsavable while the held cou
   await userEvent.click(await screen.findByRole('switch', { name: SWITCH }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
   expect(h.save).not.toHaveBeenCalled();
+});
+
+it('stages the match rule, protects Enter and keeps the held-bill check on the section save', async () => {
+  h.canManage = true;
+  h.settings.mockResolvedValue({ enabled: true, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' });
+  h.held.mockResolvedValue(3);
+  h.save.mockReset().mockResolvedValue({ enabled: false, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+    <SettingsSaveProvider administration><OrgThreeWayMatch /><SettingsSaveAction /></SettingsSaveProvider>
+  </QueryClientProvider></MemoryRouter>);
+  const toggle = await screen.findByRole('switch', { name: SWITCH });
+  await userEvent.click(toggle);
+  expect(await screen.findByTestId('three-way-match-held-notice')).toHaveTextContent('3 bills');
+  fireEvent.submit(toggle.closest('form')!);
+  expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+  expect(h.save).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(toggle).toBeChecked();
+  await userEvent.click(toggle);
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+  expect(h.save).toHaveBeenCalledWith({ expected: { enabled: true, quantityTolerancePct: "5.00", amountTolerancePct: "2.00" }, enabled: false, quantityTolerancePct: 5, amountTolerancePct: 2 });
+});
+
+it('protects an edited tolerance across refresh and resets to the latest saved rule', async () => {
+  h.canManage = true;
+  h.save.mockClear();
+  const client = new QueryClient();
+  const initial = { enabled: false, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' };
+  h.settings.mockResolvedValue(initial);
+  render(<MemoryRouter><QueryClientProvider client={client}>
+    <SettingsSaveProvider administration><OrgThreeWayMatch /><SettingsSaveAction /></SettingsSaveProvider>
+  </QueryClientProvider></MemoryRouter>);
+  const quantity = await screen.findByLabelText('Quantity tolerance (%)');
+  fireEvent.change(quantity, { target: { value: '10' } });
+  client.setQueryData(['three-way-match-settings', 'o'], { ...initial, amountTolerancePct: '3.00' });
+  await waitFor(() => expect(screen.getByLabelText('Amount tolerance (%)')).toHaveValue('3'));
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  client.setQueryData(['three-way-match-settings', 'o'], { ...initial, quantityTolerancePct: '7.00' });
+  expect(await screen.findByText(/saved tolerance changed/i)).toBeVisible();
+  expect(quantity).toHaveValue('10');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(quantity).toHaveValue('7');
+  expect(h.save).not.toHaveBeenCalled();
+});
+
+it('still guards navigation and allows discard after losing edit rights', async () => {
+  h.canManage = true;
+  h.save.mockClear();
+  h.settings.mockResolvedValue({ enabled: false, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' });
+  const client = new QueryClient();
+  const leave = vi.fn();
+  function Navigate() {
+    const section = useContext(SettingsSaveContext)!;
+    return <button onClick={() => section.guard(leave)}>Leave</button>;
+  }
+  const section = () => <MemoryRouter><QueryClientProvider client={client}>
+    <SettingsSaveProvider administration><OrgThreeWayMatch /><SettingsSaveAction /><Navigate /></SettingsSaveProvider>
+  </QueryClientProvider></MemoryRouter>;
+  const { rerender } = render(section());
+  const quantity = await screen.findByLabelText('Quantity tolerance (%)');
+  fireEvent.change(quantity, { target: { value: '10' } });
+  h.canManage = false;
+  rerender(section());
+  expect(quantity).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Leave' }));
+  expect(leave).not.toHaveBeenCalled();
+  await userEvent.click(await screen.findByRole('button', { name: 'Stay on this page' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(quantity).toHaveValue('5');
+  await userEvent.click(screen.getByRole('button', { name: 'Leave' }));
+  expect(leave).toHaveBeenCalledTimes(1);
+  expect(h.save).not.toHaveBeenCalled();
+  h.canManage = true;
+});
+
+it('reloads after a concurrent save and keeps the refused draft until explicit reset', async () => {
+  h.canManage = true;
+  const first = { enabled: false, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' };
+  const latest = { ...first, quantityTolerancePct: '7.00' };
+  h.settings.mockReset().mockResolvedValueOnce(first).mockResolvedValue(latest);
+  h.save.mockReset().mockRejectedValueOnce(Object.assign(new Error('concurrent update'), { code: 'three-way-match-stale' }))
+    .mockResolvedValue({ ...latest, quantityTolerancePct: '9.00' });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+    <SettingsSaveProvider administration><OrgThreeWayMatch /><SettingsSaveAction /></SettingsSaveProvider>
+  </QueryClientProvider></MemoryRouter>);
+  const quantity = await screen.findByLabelText('Quantity tolerance (%)');
+  fireEvent.change(quantity, { target: { value: '10' } });
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.settings).toHaveBeenCalledTimes(2));
+  expect(h.save).toHaveBeenCalledWith({ expected: first, enabled: false, quantityTolerancePct: 10, amountTolerancePct: 2 });
+  expect(quantity).toHaveValue('10');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(quantity).toHaveValue('7');
+  fireEvent.change(quantity, { target: { value: '9' } });
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(h.save).toHaveBeenLastCalledWith({ expected: latest, enabled: false, quantityTolerancePct: 9, amountTolerancePct: 2 });
 });

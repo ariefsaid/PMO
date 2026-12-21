@@ -59357,6 +59357,18 @@
     },
     {
       "schema": "public",
+      "name": "set_three_way_match_settings_guarded",
+      "arguments": "p_enabled boolean, p_quantity_tolerance_pct numeric, p_amount_tolerance_pct numeric, p_expected jsonb",
+      "argumentNames": [
+        "p_enabled",
+        "p_quantity_tolerance_pct",
+        "p_amount_tolerance_pct",
+        "p_expected"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "set_usage_installed_source",
       "arguments": "p_source text",
       "argumentNames": [
