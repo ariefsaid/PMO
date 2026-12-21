@@ -102,19 +102,26 @@ select is(
 -- `timesheets_notify_transition_trg` (0237) is admitted on the same terms: it writes in-app notifications
 -- to same-org approvers / the submitter on a status change and never reads `external_domain_ownership`,
 -- calls an adapter, or touches the outbox.
+-- `a0_timesheet_work_orders_to_submit` (3024) is admitted on the same terms: it refuses submission while
+-- a same-org project with a live work order still has an unattributed entry; it is a local invariant
+-- over timesheets, timesheet_entries and work_orders only.
 -- (`information_schema.triggers` yields one row per event, hence `distinct`.)
 select is(
   (select string_agg(distinct trigger_name, ',' order by trigger_name)
      from information_schema.triggers
     where event_object_schema = 'public' and event_object_table = 'timesheets'),
-  'a1_timesheets_attendance_sod,require_timesheet_rejection_reason_trigger,timesheets_audit_insert,timesheets_notify_transition_trg,timesheets_origination_guard,timesheets_stamp_org_id,timesheets_week_start_bounds,z9_timesheets_attendance_lock',
-  'AC-TSP-004: no ERP-driven trigger on timesheets (org_id stamp + the local week-bounds, origination and audit guards only)');
+  'a0_timesheet_work_orders_to_submit,a1_timesheets_attendance_sod,require_timesheet_rejection_reason_trigger,timesheets_audit_insert,timesheets_notify_transition_trg,timesheets_origination_guard,timesheets_stamp_org_id,timesheets_week_start_bounds,z9_timesheets_attendance_lock',
+  'AC-TSP-004: no ERP-driven trigger on timesheets (org_id stamp + the local week-bounds, origination, audit and work-order guards only)');
+-- `a1_timesheet_direct_mutation` (3025) refuses direct client updates/deletes of entries unless callers
+-- use the guarded week RPC; `timesheet_entries_zz_work_order_required` (3024, renamed in 3037 to fire
+-- after the org stamp) requires an order for new/changed entries where a live project work order exists.
+-- Both are local invariants: neither reads `external_domain_ownership`, calls an adapter or touches the outbox.
 select is(
   (select string_agg(distinct trigger_name, ',' order by trigger_name)
      from information_schema.triggers
     where event_object_schema = 'public' and event_object_table = 'timesheet_entries'),
-  'timesheet_entries_stamp_org_id,timesheet_entries_week_bounds,zz_cost_attribution_audit,zz_cost_attribution_check',
-  'AC-TSP-004: no ERP-driven trigger on timesheet_entries (org_id stamp + the local week-bounds guard only)');
+  'a1_timesheet_direct_mutation,timesheet_entries_stamp_org_id,timesheet_entries_week_bounds,timesheet_entries_zz_work_order_required,zz_cost_attribution_audit,zz_cost_attribution_check',
+  'AC-TSP-004: no ERP-driven trigger on timesheet_entries (org_id stamp + the local week-bounds, direct-mutation and work-order guards only)');
 
 -- ── B) Behavior parity — the shipped assertions re-run under a FLIPPED org ───────────────────────────
 set local role authenticated;

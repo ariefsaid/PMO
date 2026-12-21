@@ -72,7 +72,9 @@ select throws_ok($$select public.rename_labour_class_if_current((select id from 
 select throws_ok($$select public.set_labour_class_archived_if_current((select id from labour_class_id),'Field',null,false)$$,'40001','labour settings changed','Disabled switch blocks restore');
 select pg_temp.act_as('30300000-0000-0000-0000-000000000014');
 select throws_ok($$select public.set_labour_cost_enabled_if_current(false,true)$$,'42501',null,'Inactive member cannot change switch');
-select throws_ok($$select public.create_labour_class_if_absent('inactive_class','Inactive class')$$,'42501',null,'Inactive member cannot create a class');
+select throws_ok($$select public.create_labour_class_if_absent('inactive_class','Inactive class')$$,
+ '42501','your account is not an active member of this organisation, so it cannot write — an offboarded or suspended account is refused even while its session token is still valid',
+ 'Inactive member is refused by the direct canonical active-member guard');
 select pg_temp.act_as('30300000-0000-0000-0000-000000000011');
 select is((select name from public.labour_cost_classes where id=(select id from labour_class_id)),'Field','Rejected writes did not alter class');
 select * from finish();

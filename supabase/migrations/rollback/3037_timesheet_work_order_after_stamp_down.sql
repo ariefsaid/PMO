@@ -1,0 +1,3 @@
+-- rollback/3037_timesheet_work_order_after_stamp_down.sql
+alter trigger timesheet_entries_zz_work_order_required on public.timesheet_entries
+  rename to a0_timesheet_work_order_required;
