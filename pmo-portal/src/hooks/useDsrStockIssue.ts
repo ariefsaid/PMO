@@ -36,6 +36,19 @@ export function useConsumableFlags(enabled: boolean) {
   const qc = useClient();
   return useQuery({ queryKey: key(orgId, 'consumable-flags'), queryFn: dal.listConsumableFlags, enabled: Boolean(orgId) && enabled, retry: false }, qc);
 }
+/** Pre-validation preview facts: read-only and org-scoped; the query runs only while the validation-area preview is shown. */
+export function useDsrStockPreviewFacts(input: { projectId: string; workOrderId: string; itemIds: string[] }, enabled: boolean) {
+  const orgId = useOrg();
+  const qc = useClient();
+  const itemIds = [...new Set(input.itemIds)].sort();
+  return useQuery({
+    queryKey: key(orgId, 'preview-facts', input.projectId, input.workOrderId, itemIds),
+    queryFn: () => dal.getDsrStockPreviewFacts({ projectId: input.projectId, workOrderId: input.workOrderId, itemIds }),
+    enabled: Boolean(orgId) && enabled && Boolean(input.projectId) && Boolean(input.workOrderId),
+    staleTime: 30_000,
+    retry: false,
+  }, qc);
+}
 export function useDsrStockMutations() {
   const qc = useClient();
   const orgId = useOrg();

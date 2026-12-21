@@ -352,6 +352,28 @@
       "failed": "Refused",
       "pending": "Pending"
     },
+    "preview": {
+      "allReady": "All material lines meet the stock rules. They will be issued to stock when this report is validated.",
+      "fix": {
+        "noLocation": "Set the site location on the work order.",
+        "noWorkItem": "Link this material to a contract item (BOQ line) on the report, or add that line to the work order.",
+        "notStocked": "Mark the stock item as consumable in stock settings if it should be issued.",
+        "projectNotOngoing": "Set the project to Ongoing and keep it un-archived.",
+        "short": "Receive or transfer at least {{n}} {{unit}} to {{location}}."
+      },
+      "independence": "Report validation and stock deduction are separate. Validating this report still succeeds; stock is deducted only for lines that meet the stock rules when the report is validated.",
+      "reason": {
+        "noLocation": "no site location on the work order",
+        "noWorkItem": "no linked BOQ line (contract item) for this material",
+        "notStocked": "not tracked in stock because the item is not marked consumable",
+        "projectNotOngoing": "the project is not Ongoing or is archived",
+        "short": "short by {{n}} at {{location}}"
+      },
+      "validationNote_one": "{{count}} material line will not post a stock issue. Validating this report still succeeds; see Stock.",
+      "validationNote_other": "{{count}} material lines will not post a stock issue. Validating this report still succeeds; see Stock.",
+      "warning_one": "{{count}} material line will not post a stock issue when this report is validated",
+      "warning_other": "{{count}} material lines will not post a stock issue when this report is validated"
+    },
     "setLocation": "Set the site location on the work order"
   },
   "title": "Site reports",

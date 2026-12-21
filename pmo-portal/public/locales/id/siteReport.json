@@ -352,6 +352,28 @@
       "failed": "Ditolak",
       "pending": "Menunggu"
     },
+    "preview": {
+      "allReady": "Semua baris material memenuhi aturan stok. Material akan dikeluarkan dari stok saat laporan ini divalidasi.",
+      "fix": {
+        "noLocation": "Atur lokasi lapangan di perintah kerja.",
+        "noWorkItem": "Tautkan material ini ke butir kontrak (baris BOQ) di laporan, atau tambahkan baris itu di perintah kerja.",
+        "notStocked": "Tandai barang stok sebagai bahan habis pakai di pengaturan stok jika memang harus dikeluarkan.",
+        "projectNotOngoing": "Ubah status proyek menjadi Berjalan (Ongoing) dan pastikan tidak diarsipkan.",
+        "short": "Terima atau transfer setidaknya {{n}} {{unit}} ke {{location}}."
+      },
+      "independence": "Validasi laporan dan pengurangan stok adalah dua hal terpisah. Validasi laporan ini tetap berhasil; stok hanya dikurangi untuk baris yang memenuhi aturan stok saat laporan divalidasi.",
+      "reason": {
+        "noLocation": "$t(common:terms.clientWorkOrder) ini belum punya lokasi lapangan",
+        "noWorkItem": "belum ada baris BOQ (butir kontrak) yang ditautkan untuk material ini",
+        "notStocked": "tidak dilacak di stok karena barang belum ditandai bahan habis pakai",
+        "projectNotOngoing": "proyek tidak berstatus Berjalan (Ongoing) atau sudah diarsipkan",
+        "short": "kurang {{n}} di {{location}}"
+      },
+      "validationNote_one": "{{count}} baris material tidak akan membuat pengeluaran stok. Validasi laporan ini tetap berhasil; lihat Stok.",
+      "validationNote_other": "{{count}} baris material tidak akan membuat pengeluaran stok. Validasi laporan ini tetap berhasil; lihat Stok.",
+      "warning_one": "{{count}} baris material tidak akan dikeluarkan dari stok saat laporan ini divalidasi",
+      "warning_other": "{{count}} baris material tidak akan dikeluarkan dari stok saat laporan ini divalidasi"
+    },
     "setLocation": "Atur lokasi lapangan di perintah kerja"
   },
   "title": "Laporan lapangan",

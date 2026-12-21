@@ -49,6 +49,7 @@ const h = vi.hoisted(() => ({
   pmName: 'Rina Wati' as string | null,
   noItems: false,
   stockOn: false,
+  stockFacts: null as unknown,
   searchItems: vi.fn(),
   getItems: vi.fn(),
   allItemsRead: vi.fn(),
@@ -128,7 +129,8 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.qsRevenue }) }));
 vi.mock('@/src/hooks/useDsrStockIssue', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useDsrStockIssue')>(),
-  useDsrStockSettings: () => ({ data: { enabled: h.stockOn } }),
+  useDsrStockSettings: () => ({ data: { enabled: h.stockOn, items: 'all' } }),
+  useDsrStockPreviewFacts: (_input: unknown, enabled: boolean) => ({ data: enabled ? h.stockFacts : undefined }),
 }));
 
 import SiteReportDetail from './SiteReportDetail';
@@ -183,6 +185,7 @@ beforeEach(() => {
   h.getReport.mockReset();
   h.allItemsRead.mockClear();
   h.stockOn = false;
+  h.stockFacts = null;
   h.searchItems.mockReset().mockImplementation(async ({ query }: { query: string }) => ({
     rows: h.noItems ? [] : ITEMS.filter((item) => `${item.item_code} ${item.description}`.toLowerCase().includes(query.toLowerCase())),
     hasMore: false,
@@ -436,6 +439,69 @@ describe('site report record', () => {
     const block = screen.getByTestId('dsr-equipment');
     expect(within(block).getByText('1 day')).toBeInTheDocument();
     expect(within(block).getByText('2 days')).toBeInTheDocument();
+  });
+
+  it('shows material lines that will not post a stock issue in the Stock panel before validation, without blocking Validate', () => {
+    h.stockOn = true;
+    h.userId = 'fin'; h.realRole = 'Finance';
+    h.detail = {
+      ...make('submitted'),
+      progress: [],
+      consumables: [{ id: 'c1', position: 1, stock_item_id: 'si1', quantity: 5, unit: 'pc', work_order_line_id: null }],
+    };
+    h.stockFacts = {
+      project: { status: 'Ongoing Project', archived_at: null },
+      siteLocation: { id: 'wh1', name: 'Site one', archivedAt: null },
+      workOrderLines: [{ id: 'l1', boqItemId: 'b1' }, { id: 'l2', boqItemId: 'b2' }],
+      items: [{ id: 'si1', code: 'ROD', name: 'Welding rod', consumable: true }],
+      onHand: [{ itemId: 'si1', qtyOnHand: '10' }],
+    };
+    renderPage();
+    const stock = screen.getByTestId('dsr-stock');
+    expect(stock.textContent).toContain('no linked BOQ line (contract item)');
+    expect(stock.textContent).toContain('Link this material to a contract item (BOQ line)');
+    expect(stock.textContent).toContain('Report validation and stock deduction are separate');
+    expect(screen.getByTestId('dsr-stock-preview-note').textContent).toContain('1 material line will not post a stock issue');
+    expect(screen.getByTestId('dsr-stock-preview-note').textContent).toContain('Validating this report still succeeds');
+    expect(screen.getByRole('button', { name: 'Validate' })).toBeEnabled();
+    expect(h.m.validate.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('names a project that is not Ongoing as the prerequisite to fix before validation', () => {
+    h.stockOn = true;
+    h.userId = 'fin'; h.realRole = 'Finance';
+    h.detail = {
+      ...make('submitted'),
+      progress: [{ id: 'pl1', position: 1, work_order_line_id: 'l1', sub_stage: null, quantity: 10, unit: 'm' }],
+      consumables: [{ id: 'c1', position: 1, stock_item_id: 'si1', quantity: 5, unit: 'pc', work_order_line_id: null }],
+    };
+    h.stockFacts = {
+      project: { status: 'On Hold', archived_at: null },
+      siteLocation: { id: 'wh1', name: 'Site one', archivedAt: null },
+      workOrderLines: [{ id: 'l1', boqItemId: 'b1' }],
+      items: [{ id: 'si1', code: 'ROD', name: 'Welding rod', consumable: true }],
+      onHand: [{ itemId: 'si1', qtyOnHand: '10' }],
+    };
+    renderPage();
+    expect(screen.getByTestId('dsr-stock').textContent).toContain('the project is not Ongoing or is archived');
+    expect(screen.getByTestId('dsr-stock').textContent).toContain('Set the project to Ongoing');
+  });
+
+  it('does not show the pre-validation stock preview on a draft', () => {
+    h.stockOn = true;
+    h.detail = {
+      ...make('draft'),
+      consumables: [{ id: 'c1', position: 1, stock_item_id: 'si1', quantity: 5, unit: 'pc', work_order_line_id: null }],
+    };
+    h.stockFacts = {
+      project: { status: 'Ongoing Project', archived_at: null },
+      siteLocation: { id: 'wh1', name: 'Site one', archivedAt: null },
+      workOrderLines: [{ id: 'l1', boqItemId: 'b1' }],
+      items: [{ id: 'si1', code: 'ROD', name: 'Welding rod', consumable: true }],
+      onHand: [{ itemId: 'si1', qtyOnHand: '10' }],
+    };
+    renderPage();
+    expect(screen.queryByTestId('dsr-stock')).toBeNull();
   });
 
   it('AC-DSR-005 a validator validates through the RPC', async () => {
