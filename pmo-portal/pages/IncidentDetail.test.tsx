@@ -141,6 +141,14 @@ describe('IncidentDetail', () => {
     expect(details).toHaveTextContent('Regional Site B');
     expect(description).toHaveTextContent('Trip hazard near the scaffold');
   });
+  it('keeps edit and root cause in the action menu beside the transition', async () => {
+    renderPage('Admin');
+    expect(screen.getByTestId('incident-advance')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Record the root cause' })).toBeInTheDocument();
+  });
+
   it('places the permitted next action in the record header', async () => {
     renderPage('Admin');
     const action = within(screen.getByTestId('record-header')).getByTestId('incident-advance');
@@ -219,7 +227,8 @@ describe('IncidentDetail', () => {
 
   it('AC-INC-004: a manager can open the edit modal from the header and save an update', async () => {
     renderPage('Admin');
-    await userEvent.click(screen.getByRole('button', { name: /^edit$/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /^edit$/i }));
     const dialog = await screen.findByRole('dialog', { name: /edit incident/i });
     // The form is pre-filled; change the type then save.
     const typeField = within(dialog).getByLabelText(/^type/i);

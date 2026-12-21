@@ -212,7 +212,9 @@
       "workOrder": "Work order"
     },
     "recordCostsNext": "Record actual costs or enter a cost plan to see performance.",
-    "recordNext": "Record progress or costs to see performance."
+    "recordNext": "Record progress or costs to see performance.",
+    "scheduledWork": "Scheduled work value",
+    "scheduledBasis": "Straight line from start to finish"
   },
   "earnedBilled": {
     "title": "Earned and billed revenue",
@@ -282,6 +284,9 @@
     }
   },
   "categories": {
+    "atPlan": "At plan",
+    "comparableSubtotal": "Comparable categories subtotal",
+    "noComparable": "No comparable categories",
     "title": "Cost by category",
     "category": "Category",
     "status": "Status",
@@ -297,6 +302,48 @@
     "within": "Within plan",
     "empty": "No cost records are shown in this work order’s cost summary. No direct costs are counted in {{currency}}.",
     "openCosts": "Open costs",
-    "emptyWithRecords": "No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency."
+    "emptyWithRecords": "No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency.",
+    "unnamed": "Unnamed item",
+    "openRecord": "Open record",
+    "viewLedger_one": "View {{count}} line in cost ledger",
+    "viewLedger_other": "View {{count}} lines in cost ledger",
+    "showAllCosts": "Show all costs",
+    "moreLines_one": "Show {{count}} more line",
+    "moreLines_other": "Show {{count}} more lines",
+    "moreLinesBatch": "Show {{shown}} more ({{remaining}} left)"
+  },
+  "figures": {
+    "plan": "Cost plan",
+    "actual": "Actual cost",
+    "difference": "Cost difference",
+    "revenue": "Billed revenue",
+    "margin": "Direct margin",
+    "result": "After shared cost",
+    "planBasis": "Direct cost for this work order",
+    "actualBasis": "Recorded direct cost",
+    "overBasis": "Over the direct cost plan",
+    "leftBasis": "Remaining direct cost plan",
+    "zeroRevenue": "Billed revenue is zero",
+    "revenueBasis": "Invoices for this work order",
+    "marginBasis": "Revenue less direct cost",
+    "resultBasis": "Margin less shared cost",
+    "title": "Cost and margin",
+    "unknownList": "Unknown figures: {{figures}}.",
+    "reviewReason": "Review the underlying cost records and plan.",
+    "reviewCosts": "Review cost records",
+    "commitments": "Purchase commitments",
+    "commitmentsReason": "Not counted until the supplier bill is recorded",
+    "zeroPlan": "Direct cost plan is zero",
+    "zeroActual": "Recorded direct cost is zero",
+    "noPlanReason": "No direct cost plan is recorded",
+    "noCostReason": "Direct cost cannot be determined",
+    "currencyReason": "Costs include another currency",
+    "fixPlan": "Enter plan"
+  },
+  "views": {
+    "label": "Cost breakdown view",
+    "category": "By category",
+    "discipline": "By discipline",
+    "noDisciplines": "No discipline costs or plans are recorded."
   }
 }

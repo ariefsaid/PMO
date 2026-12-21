@@ -82,6 +82,8 @@ export const TaskDetailHeader: React.FC<TaskDetailHeaderProps> = ({
   return (
     <RecordHeader
       panelInset
+      showAllStats
+      dockPrimaryOnMobile
       actionsOnTitleRow
       icon={<Icon name="tasks" aria-hidden />}
       name={task.name}

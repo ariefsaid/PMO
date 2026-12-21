@@ -9,7 +9,6 @@ import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordDateActivity } from '@/src/components/blocks/ActivityPanel';
-import { RecordActionZone } from '@/src/components/templates/RecordActionZone';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -18,7 +17,6 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
-import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { usePermission } from '@/src/auth/usePermission';
 import { can } from '@/src/auth/policy';
 import { isLightAccount } from '@/src/auth/lightAccount';
@@ -56,7 +54,6 @@ const IncidentDetail: React.FC = () => {
   const { t: tStatus } = useTranslation('status');
   const { t } = useTranslation('incidents');
   const may = usePermission();
-  const desktop = useIsDesktop(640);
   const { toast } = useToast();
 
   const query = useIncident(incidentId);
@@ -224,6 +221,7 @@ const IncidentDetail: React.FC = () => {
   const knownTab: IncidentTab = tabs.some((item) => item.value === tabParam) ? (tabParam as IncidentTab) : 'overview';
   const goTab = (next: string) => navigate(`/incidents/${incident.id}${next === 'overview' ? '' : `/${next}`}`);
   const showNextAction = Boolean((canTransition || isAssignee) && next);
+  const showRootAction = canEditRootCause && !incident.root_cause && !rootCauseOpen;
 
   return (
     <RecordShell
@@ -243,24 +241,15 @@ const IncidentDetail: React.FC = () => {
             {overdue && <StatusPill variant="lost">{t('overdue', 'Overdue')}</StatusPill>}
           </span>
         }
-        primaryAction={desktop && showNextAction && next ? <RecordActionZone sticky={false}><Button variant="primary" size="sm" data-testid="incident-advance" onClick={() => setTransitionTo(next)}><Icon name="check" />{getTransitionCopy(t, next).menu}</Button></RecordActionZone> : undefined}
+        dockPrimaryOnMobile mobilePrimaryHidden={editOpen || transitionTo !== null}
+        primaryAction={showNextAction && next
+          ? <Button variant="primary" size="sm" data-testid="incident-advance" onClick={() => setTransitionTo(next)}><Icon name="check" />{getTransitionCopy(t, next).menu}</Button>
+          : showRootAction ? <Button variant="primary" size="sm" data-testid="incident-root-cause-add" onClick={() => setRootCauseOpen(true)}><Icon name="plus" />{t('rootCause.add', 'Record the root cause')}</Button> : undefined}
         meta={<span className="tabular">{t('reported', 'Reported {{date}}', { date: formatDay(incident.incident_date) })}</span>}
-        actions={
-          canEdit || (canEditRootCause && !incident.root_cause) ? (
-            <span className="flex items-center gap-2">
-              {canEditRootCause && !incident.root_cause && !rootCauseOpen && (
-                <Button variant={showNextAction ? "outline" : "primary"} size="sm" data-testid="incident-root-cause-add" onClick={() => setRootCauseOpen(true)}>
-                  <Icon name="plus" />{t('rootCause.add', 'Record the root cause')}
-                </Button>
-              )}
-              {canEdit && (
-                <Button variant="outline" size="sm" data-testid="incident-edit" onClick={() => setEditOpen(true)}>
-                  <Icon name="pencil" />{t('action.edit', 'Edit')}
-                </Button>
-              )}
-            </span>
-          ) : undefined
-        }
+        menuItems={[
+          ...(showNextAction && showRootAction ? [{ key: 'root', label: t('rootCause.add', 'Record the root cause'), testId: 'incident-root-cause-add', onSelect: () => setRootCauseOpen(true) }] : []),
+          ...(canEdit ? [{ key: 'edit', label: t('action.edit', 'Edit'), testId: 'incident-edit', onSelect: () => setEditOpen(true) }] : []),
+        ]}
       />}
       items={tabs}
       value={knownTab}
@@ -269,21 +258,6 @@ const IncidentDetail: React.FC = () => {
       idBase="incident-detail"
       beforeTabs={(showNextAction || incident.status !== 'Closed') ? (
         <RecordSection subline={t('recordFrame.next', 'The next step and who can close this issue.')} title={showNextAction ? t('action.next', 'Next action') : t('nextSteps.title', 'What happens next')} className="mb-[var(--space-panel-gap)]">
-      {!desktop && showNextAction && next && (
-        <RecordActionZone>
-          <div className="flex">
-            <Button
-              variant="primary"
-              size="sm"
-              data-testid="incident-advance"
-              onClick={() => setTransitionTo(next)}
-            >
-              {getTransitionCopy(t, next).menu}
-            </Button>
-          </div>
-        </RecordActionZone>
-      )}
-
       {incident.status !== 'Closed' && (
         <div role="status" data-testid="incident-next-steps" className={showNextAction ? 'mt-4 space-y-1 text-control' : 'space-y-1 text-control'}>
           {showNextAction && <div className="font-semibold">{t('nextSteps.title', 'What happens next')}</div>}

@@ -452,3 +452,12 @@ describe('CompanyDetail tab counts answer only known reads (#3546)', () => {
     expect(screen.getByRole('tab', { name: 'Contacts 2' })).toBeInTheDocument();
   });
 });
+
+it('shows four company facts and keeps the remaining details available', () => {
+  detailState.data = { ...company, short_name: 'Cascade', client_number_segment: '123', vendor_code: 'V1', payment_terms_days: 30, address: 'Harbour Road' };
+  renderPage();
+  const header = within(screen.getByTestId('record-header'));
+  expect(header.getByText('30')).toBeVisible();
+  expect(header.getByText(/Harbour Road/)).toBeVisible();
+  expect(header.queryByRole('button', { name: /show details/i })).not.toBeInTheDocument();
+});

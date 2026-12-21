@@ -3,7 +3,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
-import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
+import type { MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
@@ -16,7 +16,6 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
-import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
@@ -77,7 +76,6 @@ const QuantityChangeDetail: React.FC = () => {
 const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: () => void }> = ({ detail, backLabel, onBack }) => {
   const { t } = useTranslation(['quantityChanges', 'status', 'waitingList']);
   const { toast } = useToast();
-  const narrow = useIsNarrow();
   const userId = useAuth().currentUser?.id ?? null;
   const { realRole } = useEffectiveRole();
   const { request, workOrder, lines, events, files, names } = detail;
@@ -176,6 +174,21 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
     ...(mayWithdraw && !editing ? [{ key: 'withdraw', label: t('actions.withdraw', 'Withdraw'), variant: 'outline' as const, onSelect: () => { setDialogError(null); setDialog('withdraw'); } }] : []),
   ];
 
+  const primaryDecision = ['submit', 'approve', 'sent', 'accepted', 'save', 'edit', 'declined', 'return', 'withdraw']
+    .map((key) => decisionActions.find((action) => action.key === key)).find(Boolean);
+  const menuItems = decisionActions.filter((action) => action !== primaryDecision).map((action) => ({
+    key: action.key, label: action.label, onSelect: action.onSelect, disabled: action.disabled,
+  }));
+  const decisionNotice = status === 'returned' ? (
+    <DecisionNotice tone="returned" data-testid="qcr-returned"
+      title={<>{t('detail.returned', 'Returned')}{request.returned_at ? ` · ${formatDay(request.returned_at)}` : ''}</>}
+      reason={request.return_reason} />
+  ) : status === 'withdrawn' ? (
+    <DecisionNotice tone="withdrawn" data-testid="qcr-withdrawn"
+      title={<>{t('detail.withdrawn', 'Withdrawn')}{request.withdrawn_from ? ` · ${t('detail.withdrawnFrom', { defaultValue: 'Withdrawn from {{status}}', status: t(`status:quantityChange.${request.withdrawn_from}`) })}` : ''}</>}
+      reason={request.withdraw_reason} />
+  ) : undefined;
+
   return (
     <div className="max-sm:pb-[var(--mobile-action-bar-height,0px)]">
       <RecordShell
@@ -199,26 +212,16 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
           </span>
         }
         stats={[{ label: t('lines.value', 'Value change'), value: <span data-testid="qcr-total-change">{money(totalChange)}</span> }]}
-        actions={narrow ? undefined : (
-          <div className="flex flex-wrap gap-2">
-            {decisionActions.map((a) => <Button key={a.key} variant={a.variant ?? 'primary'} onClick={a.onSelect} loading={a.loading} disabled={a.disabled}><Icon name={decisionIcon(a.key)} />{a.label}</Button>)}
-          </div>
-        )}
+        leading={decisionNotice}
+        dockPrimaryOnMobile mobilePrimaryHidden={dialog !== null}
+        primaryAction={primaryDecision && <Button variant={primaryDecision.variant ?? 'primary'} onClick={primaryDecision.onSelect} loading={primaryDecision.loading} disabled={primaryDecision.disabled}><Icon name={decisionIcon(primaryDecision.key)} />{primaryDecision.label}</Button>}
+        menuItems={menuItems}
+        menuLabel={t('actions.label', 'Request actions')}
       >
         {request.note && <p className="text-foreground">{request.note}</p>}
       </RecordHeader>}
       >
       <RecordStack>
-        {status === 'returned' && (
-          <DecisionNotice tone="returned" data-testid="qcr-returned"
-            title={<>{t('detail.returned', 'Returned')}{request.returned_at ? ` · ${formatDay(request.returned_at)}` : ''}</>}
-            reason={request.return_reason} />
-        )}
-        {status === 'withdrawn' && (
-          <DecisionNotice tone="withdrawn" data-testid="qcr-withdrawn"
-            title={<>{t('detail.withdrawn', 'Withdrawn')}{request.withdrawn_from ? ` · ${t('detail.withdrawnFrom', { defaultValue: 'Withdrawn from {{status}}', status: t(`status:quantityChange.${request.withdrawn_from}`) })}` : ''}</>}
-            reason={request.withdraw_reason} />
-        )}
         {status === 'client_declined' && <p className="text-foreground" data-testid="qcr-declined">{t('detail.declinedNote', 'The client declined. No quantity changed.')}</p>}
         {status === 'client_accepted' && <p className="text-foreground" data-testid="qcr-accepted">{t('detail.acceptedNote', 'The client accepted. The contract quantities and allocations below now hold the new figures.')}</p>}
 
@@ -311,7 +314,6 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
       </RecordStack>
       </RecordShell>
 
-      {narrow && decisionActions.length > 0 && <MobileDecisionBar actions={decisionActions} label={t('actions.label', 'Request actions')} />}
 
       <ReasonDialog open={dialog === 'return'} kind="return" subject={t('dialog.returnSubject', 'request')} maxLength={500}
         loading={m.returnRequest.isPending} error={dialogError} onCancel={() => setDialog(null)}

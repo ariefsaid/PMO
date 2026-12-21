@@ -4,7 +4,7 @@
  * never offers a second. The database refuses a second one anyway (migration 1070); this is the explanation.
  */
 import React, { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -35,10 +35,13 @@ interface Props {
   defaultName: string;
   /** The record is in an end state: a task cannot be linked to a finished record, so offer nothing new. */
   finished?: boolean;
+  /** Let a host place the same permitted action in its own menu. */
+  renderAction?: (action: { label: string; onSelect: () => void } | null) => React.ReactNode;
 }
 
-const FollowUpTask: React.FC<Props> = ({ type, recordId, projectId = null, defaultName, finished = false }) => {
+const FollowUpTask: React.FC<Props> = ({ type, recordId, projectId = null, defaultName, finished = false, renderAction }) => {
   const { t } = useTranslation('tasks');
+  const navigate = useNavigate();
   const may = usePermission();
   const toast = useOptionalToast()?.toast;
   const qc = useQueryClient();
@@ -76,21 +79,21 @@ const FollowUpTask: React.FC<Props> = ({ type, recordId, projectId = null, defau
     },
   });
 
-  if (!may('create', 'task')) return null;
+  if (!may('create', 'task')) return renderAction?.(null) ?? null;
   if (existing.data) {
+    if (renderAction) return renderAction({ label: t('linkedRecord.followUp.open', 'Open follow-up task'), onSelect: () => navigate(openTaskPath(existing.data!)) });
     return (
       <Link to={openTaskPath(existing.data)} className={buttonClasses('outline', 'sm')}>
         {t('linkedRecord.followUp.open', 'Open follow-up task')}
       </Link>
     );
   }
-  if (finished || existing.isPending) return null;
+  if (finished || existing.isPending) return renderAction?.(null) ?? null;
+  const action = { label: t('linkedRecord.followUp.create', 'Create follow-up task'), onSelect: () => { setName(defaultName); setError(null); setOpen(true); } };
 
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => { setName(defaultName); setError(null); setOpen(true); }}>
-        {t('linkedRecord.followUp.create', 'Create follow-up task')}
-      </Button>
+      {renderAction ? renderAction(action) : <Button size="sm" variant="outline" onClick={action.onSelect}>{action.label}</Button>}
       {open && (
         <EntityFormModal
           open

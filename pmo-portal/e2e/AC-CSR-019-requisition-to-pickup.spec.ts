@@ -5,7 +5,7 @@
  * calculation of AC-CSR-001: 70 / 50 / 20, 30 awaiting) while stock holds the material at zero value.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { signIn, pickComboboxOption, exactly } from './helpers';
+import { signIn, pickComboboxOption, exactly, waitForFonts } from './helpers';
 import { SEED_PROJECT_ID, keeperOf, runSuffix, userClient } from './support/stockFixture';
 import { openWorkOrderArea } from './support/workOrderArea';
 
@@ -66,6 +66,7 @@ test('AC-CSR-019: a keeper raises a requisition, the client reserves, the keeper
   await expect(total().getByTestId('csr-awaiting')).toHaveText('100');
 
   // A Project Manager records the client's reservations (60 and 20) and a release (10).
+  await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, 'pm@acme.test');
   await openSection(page, woId);
   for (const [qty, ref] of [['60', 'CL-RSV-1'], ['20', 'CL-RSV-2']] as const) {
@@ -83,6 +84,10 @@ test('AC-CSR-019: a keeper raises a requisition, the client reserves, the keeper
   await rel.getByRole('button', { name: 'Record release' }).click();
   await expect(rel).toBeHidden({ timeout: 15_000 });
   await expect(total().getByTestId('csr-reserved')).toHaveText('70');
+  const pmBreakdown = page.getByTestId('client-material-breakdown');
+  await pmBreakdown.getByRole('button', { name: 'Client material activity' }).click();
+  await pmBreakdown.getByRole('button', { name: new RegExp(item.name) }).click();
+  await expect(pmBreakdown.getByText(/CL-RSV-1/)).toBeVisible();
 
   // Reserving more than was requested is refused in words.
   await page.getByRole('button', { name: 'Record reservation' }).click();
@@ -94,6 +99,7 @@ test('AC-CSR-019: a keeper raises a requisition, the client reserves, the keeper
   await over.getByRole('button', { name: 'Cancel' }).click();
 
   // The keeper picks up 50 into the site location.
+  await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, 'engineer@acme.test');
   await openSection(page, woId);
   await page.getByRole('button', { name: 'Record pickup' }).click();
@@ -109,6 +115,23 @@ test('AC-CSR-019: a keeper raises a requisition, the client reserves, the keeper
   await expect(total().getByTestId('csr-collected')).toHaveText('50');
   await expect(total().getByTestId('csr-still')).toHaveText('20');
   await expect(total().getByTestId('csr-awaiting')).toHaveText('30');
+
+  // The keeper follows the item from the category to its dated pickup on the phone.
+  const breakdown = page.getByTestId('client-material-breakdown');
+  const breakdownCard = breakdown.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Client material activity', exact: true }) });
+  await expect(breakdownCard.getByRole('definition')).toHaveText(`50 ${unit.code}`);
+  await breakdownCard.getByRole('button', { name: 'Client material activity' }).click();
+  await breakdown.getByRole('button', { name: new RegExp(item.name) }).click();
+  await expect(breakdown.getByText(/Collected 50/)).toContainText('Driver Budi');
+  await waitForFonts(page);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  const stockActivity = page.getByTestId('wo-stock-breakdown');
+  const stockActivityCard = stockActivity.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Stock movement activity', exact: true }) });
+  await expect(stockActivityCard.getByRole('definition')).toHaveText(`50 ${unit.code}`);
+  await stockActivityCard.getByRole('button', { name: 'Stock movement activity' }).click();
+  await stockActivity.getByRole('button', { name: new RegExp(item.name) }).click();
+  await expect(stockActivity.getByText(/Only visible posted documents/)).toBeVisible();
 
   // Stock holds the 50 at the site, at zero value, against this work order.
   const balance = await admin.rpc('get_work_order_stock_balance', { p_work_order_id: woId });

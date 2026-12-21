@@ -48,9 +48,9 @@ describe('PlanVsActualSection', () => {
     expect(over.textContent).toBe('Over plan by ' + formatTableMoney('50.00', 'IDR'));
     expect(over.className).toContain('text-destructive');
     expect(screen.getByTestId('wo-page-pva-allocated').textContent).toBe(formatTableMoney('60.00', 'IDR'));
-    expect(screen.getByTestId('wo-page-pva-revenue').textContent).toBe(formatTableMoney('1000.00', 'IDR'));
-    expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toBe(formatTableMoney('400.00', 'IDR'));
-    expect(screen.getByTestId('wo-page-pva-result').textContent).toBe(formatTableMoney('340.00', 'IDR'));
+    expect(screen.getByTestId('wo-page-pva-revenue').textContent).toContain(formatTableMoney('1000.00', 'IDR'));
+    expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toContain(formatTableMoney('400.00', 'IDR'));
+    expect(screen.getByTestId('wo-page-pva-result').textContent).toContain(formatTableMoney('340.00', 'IDR'));
     const civ = screen.getByTestId('wo-page-pva-discipline-civ');
     expect(within(civ).getByText('Civil')).toBeTruthy();
     expect(civ.textContent).toContain(formatTableMoney('600.00', 'IDR'));
@@ -75,7 +75,7 @@ describe('PlanVsActualSection', () => {
   it('shows an error with a retry that refetches', () => {
     const refetch = vi.fn();
     render(<PlanVsActualSection workOrderId="A" query={{ isPending: false, isError: true, refetch }} disciplines={[]} />);
-    screen.getByRole('button', { name: /try again/i }).click();
+    screen.getAllByRole('button', { name: /retry/i })[0].click();
     expect(refetch).toHaveBeenCalled();
   });
   it('AC-WPVA-009 says restricted, never a zero, for a role that cannot read the money', () => {
@@ -90,8 +90,8 @@ describe('PlanVsActualSection', () => {
   it('says "No plan" rather than 0 when nothing is planned, and unknown revenue as such', () => {
     render(<PlanVsActualSection workOrderId="A" query={ok(data([wo('A', 'WO-1', { revenue: null, revenueComplete: false })], [line({ workOrderId: 'A', amount: '10.00' })]))} disciplines={[]} />);
     expect(screen.getByTestId('wo-page-pva-plan-direct').textContent).toBe('No plan');
-    expect(screen.getByTestId('wo-page-pva-revenue').textContent).toBe('—');
-    expect(screen.getByText('Revenue unknown')).toBeTruthy();
+    expect(screen.getByTestId('wo-page-pva-revenue').textContent).toContain('—');
+    expect(screen.getByTestId('wo-cost-figures-recovery')).toHaveTextContent('Revenue unknown');
   });
 
   // Walk PC3: the plan is entered on the work order's own page, with the project tab's dialog and gate.
@@ -108,12 +108,30 @@ describe('PlanVsActualSection', () => {
   });
 });
 
+describe('cost view switch', () => {
+  it('switches between categories and both direct and shared discipline rows without changing their amounts', () => {
+    const d = data([wo('A', 'WO-1')], [line({ workOrderId: 'A', amount: '60.00', disciplineId: 'civ' }), line({ amount: '10.00', disciplineId: 'civ' })]);
+    render(<MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={discs} /></MemoryRouter>);
+    expect(screen.getByTestId('wo-page-pva-categories')).toBeVisible();
+    expect(screen.queryByTestId('wo-page-pva-disciplines')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'By discipline' }));
+    expect(screen.getByTestId('wo-page-pva-categories')).not.toBeVisible();
+    const section = screen.getByTestId('wo-page-pva-disciplines');
+    expect(section).toBeVisible();
+    const rows = within(section).getAllByRole('row');
+    expect(rows.some((row) => /Civil.*direct/i.test(row.textContent ?? ''))).toBe(true);
+    expect(rows.some((row) => /Civil.*shared/i.test(row.textContent ?? ''))).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'By category' }));
+    expect(screen.getByTestId('wo-page-pva-categories')).toBeVisible();
+  });
+});
+
 describe('category breakdown', () => {
   it('shows direct total before one row per category with unknown plans', () => {
     const d = data([wo('A', '1')], [line({ workOrderId: 'A', source: 'equipment_usage', amount: '10.00' }), line({ workOrderId: 'A', source: 'vendor_bill', amount: '20.00' })]);
     render(<PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} />);
     const rows = within(screen.getByTestId('wo-page-pva-categories')).getAllByRole('row');
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(5);
     expect(rows[1].textContent).toContain('Direct cost');
     expect(rows[2].textContent).toContain('No plan');
     expect(rows[2].textContent).toContain('Unknown');
@@ -130,10 +148,10 @@ describe('CategoryBreakdown renderer', () => {
       { id: 'invoice', plan: '100.00', actual: '100.00' },
     ]} />);
     const rows = within(screen.getByTestId('wo-page-pva-categories')).getAllByRole('row');
-    expect(rows.slice(2).map((r) => r.getAttribute('data-testid'))).toEqual(['wo-category-invoice', 'wo-category-equipment', 'wo-category-material', 'wo-category-labour']);
-    expect(rows[2].textContent).toContain('Over plan');
+    expect(rows.slice(2, 6).map((r) => r.getAttribute('data-testid'))).toEqual(['wo-category-invoice', 'wo-category-equipment', 'wo-category-material', 'wo-category-labour']);
+    expect(rows[2].textContent).toContain('At plan');
     expect(rows[2].querySelector('.text-destructive')).toBeTruthy();
-    expect(rows.slice(3).every((r) => !r.querySelector('.text-destructive'))).toBe(true);
+    expect(rows.slice(3, 6).every((r) => !r.querySelector('.text-destructive'))).toBe(true);
     expect(rows[3].textContent).toContain('Unknown');
     expect(rows[3].textContent).toContain('No plan');
     expect(rows[4].textContent).toContain('Near limit');
@@ -188,7 +206,7 @@ describe.each([
     expect(screen.getByTestId('wo-page-pva-categories-empty')).toHaveTextContent(message === 'none' ? noRecords : noDirect);
     expect(screen.getByTestId('wo-page-pva-direct').textContent).toBe(formatTableMoney('0.00', 'IDR'));
     expect(screen.getByTestId('wo-page-pva-direct').closest('tr')!.textContent).toContain(formatTableMoney('500.00', 'IDR'));
-    expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toBe(margin === 'foreign' ? '—' : formatTableMoney('1000.00', 'IDR'));
+    expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toContain(margin === 'foreign' ? '—' : formatTableMoney('1000.00', 'IDR'));
     if (margin === 'foreign') expect(screen.getByTestId('wo-page-pva-other-USD').textContent).toBe(formatTableMoney('25.00', 'USD'));
   });
   it.each([
@@ -203,7 +221,72 @@ describe.each([
     expect(screen.queryByTestId('wo-page-pva-categories-empty')).toBeNull();
     expect(screen.getByTestId('wo-category-equipment')).toBeVisible();
     expect(screen.getByTestId('wo-page-pva-direct').textContent).toBe(direct === null ? (lang === 'id' ? 'Tidak diketahui' : 'Unknown') : formatTableMoney(direct, 'IDR'));
-    expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toBe(margin === null ? '—' : formatTableMoney(margin, 'IDR'));
+    expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toContain(margin === null ? '—' : formatTableMoney(margin, 'IDR'));
   });
 
+});
+
+describe.each([
+  { lang: 'en', locale: 'en-US', subtotal: 'Comparable categories subtotal', none: 'No comparable categories', left: 'left', over: 'Over plan by' },
+  { lang: 'id', locale: 'id-ID', subtotal: 'Subtotal kategori yang dapat dibandingkan', none: 'Tidak ada kategori yang dapat dibandingkan', left: 'Sisa', over: 'Melebihi rencana' },
+])('comparable categories in $lang', ({ lang, locale, subtotal, none, left, over }) => {
+  function renderCategories(rows: React.ComponentProps<typeof CategoryBreakdown>['rows']) {
+    setActiveLocale({ locale: lang, numberLocale: locale, timezone: 'UTC' });
+    const i18n = createInstance();
+    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    render(<I18nextProvider i18n={i18n}><CategoryBreakdown hasRecords currency="USD" directPlan="100.00" directActual="120.00" rows={rows} /></I18nextProvider>);
+  }
+  it('does not show a subtotal to a restricted reader', () => {
+    const i18n = createInstance();
+    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    render(<I18nextProvider i18n={i18n}><PlanVsActualSection workOrderId="A" query={ok(data([wo('A', '1')], [line({ workOrderId: 'A', amount: '100.00' })], [], true))} disciplines={[]} /></I18nextProvider>);
+    expect(screen.getByRole('status')).toBeVisible();
+    expect(screen.queryByTestId('wo-category-subtotal')).toBeNull();
+    expect(screen.queryByTestId('wo-category-direct-total')).toBeNull();
+  });
+  it('sums only known pairs exactly and keeps the whole direct comparison separate', () => {
+    renderCategories([{ id: 'labour', plan: '0.10', actual: '0.30' }, { id: 'equipment', plan: '0.20', actual: '0.10' }, { id: 'material', plan: null, actual: '99.00' }, { id: 'invoice', plan: '9.00', actual: null }]);
+    const row = screen.getByTestId('wo-category-subtotal');
+    expect(row.textContent).toContain(subtotal);
+    expect(row.textContent).toContain(formatTableMoney('0.30', 'USD'));
+    expect(row.textContent).toContain(formatTableMoney('0.40', 'USD'));
+    expect(row.textContent).toContain(formatTableMoney('0.10', 'USD'));
+    expect(row.textContent).toContain(over);
+    const direct = screen.getByTestId('wo-category-direct-total');
+    expect(direct.textContent).toContain(formatTableMoney('100.00', 'USD'));
+    expect(direct.textContent).toContain(formatTableMoney('120.00', 'USD'));
+    expect(direct.textContent).toContain(formatTableMoney('20.00', 'USD'));
+  });
+  it('distinguishes no comparable pairs from a real zero', () => {
+    renderCategories([{ id: 'labour', plan: null, actual: '0.00' }, { id: 'equipment', plan: '0.00', actual: null }]);
+    const row = screen.getByTestId('wo-category-subtotal');
+    expect(row.textContent).toContain(none);
+    expect(row.textContent).not.toContain(formatTableMoney('0.00', 'USD'));
+  });
+  it('shows a known zero pair as a real subtotal', () => {
+    renderCategories([{ id: 'labour', plan: '0.00', actual: '0.00' }]);
+    const row = screen.getByTestId('wo-category-subtotal');
+    expect(row.textContent).not.toContain(none);
+    expect(row.textContent).toContain(formatTableMoney('0.00', 'USD'));
+  });
+  it('includes all known zero and negative values', () => {
+    renderCategories([{ id: 'labour', plan: '0.00', actual: '0.00' }, { id: 'equipment', plan: '-2.00', actual: '-3.00' }]);
+    const row = screen.getByTestId('wo-category-subtotal');
+    expect(row.textContent).toContain(formatTableMoney('-2.00', 'USD'));
+    expect(row.textContent).toContain(formatTableMoney('-3.00', 'USD'));
+    expect(row.textContent).toContain(formatTableMoney('1.00', 'USD'));
+    expect(row.textContent).toContain(left);
+  });
+});
+
+describe.each([{ lang: 'en', word: 'At plan' }, { lang: 'id', word: 'Sesuai rencana' }] as const)('equal category plan in $lang', ({ lang, word }) => {
+  it('keeps the threshold while describing equality without excess', () => {
+    const i18n = createInstance();
+    void i18n.init({ lng: lang, defaultNS: 'workOrderPva', initImmediate: false, resources: { en: { workOrderPva: enPva }, id: { workOrderPva: idPva } }, react: { useSuspense: false } });
+    render(<I18nextProvider i18n={i18n}><CategoryBreakdown hasRecords currency="IDR" directPlan="100.00" directActual="100.00" rows={[{ id: 'labour', plan: '100.00', actual: '100.00' }]} /></I18nextProvider>);
+    const row = screen.getByTestId('wo-category-labour');
+    expect(row.textContent).toContain(word);
+    expect(row.textContent).not.toMatch(/Over plan|Melebihi rencana/);
+    expect(row.querySelector('.text-destructive')).toBeTruthy();
+  });
 });

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
@@ -69,4 +69,40 @@ describe('AC-RLT-015 create-from-record', () => {
     const { container } = renderIt();
     expect(container).toBeEmptyDOMElement();
   });
+});
+
+it('lets the host place the follow-up in a menu without losing its form', async () => {
+  renderIt({ renderAction: (item) => item ? <button type="button" onClick={item.onSelect}>Menu: {item.label}</button> : null });
+  await userEvent.click(await screen.findByRole('button', { name: 'Menu: Create follow-up task' }));
+  expect(screen.getByLabelText(/What needs following up/)).toHaveValue('EXP-0007');
+});
+
+it('still renders the host without a menu item when task creation is not permitted', () => {
+  h.can.mockReturnValue(false);
+  renderIt({ renderAction: (item) => <div>{item ? item.label : 'No action'}</div> });
+  expect(screen.getByText('No action')).toBeInTheDocument();
+  expect(screen.queryByText('Create follow-up task')).not.toBeInTheDocument();
+});
+
+it('keeps the host header mounted when the follow-up lookup resolves', async () => {
+  let resolveLookup!: (value: null) => void;
+  h.findOpen.mockReturnValue(new Promise<null>((resolve) => { resolveLookup = resolve; }));
+  renderIt({ renderAction: (item) => <div><input aria-label="Header draft" />{item && <button type="button" onClick={item.onSelect}>{item.label}</button>}</div> });
+  const draft = screen.getByRole('textbox', { name: 'Header draft' });
+  await userEvent.type(draft, 'kept');
+  resolveLookup(null);
+  await screen.findByRole('button', { name: 'Create follow-up task' });
+  expect(screen.getByRole('textbox', { name: 'Header draft' })).toBe(draft);
+  expect(draft).toHaveValue('kept');
+});
+
+it('opens the existing task from the host menu action', async () => {
+  h.findOpen.mockResolvedValue({ id: 't9', name: 'Chase', project_id: 'p1' });
+  const Location = () => <output data-testid="follow-up-path">{useLocation().pathname}</output>;
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>
+    <Location />
+    <FollowUpTaskButton type="procurement" recordId="p1" defaultName="Purchase" renderAction={(item) => item ? <button type="button" onClick={item.onSelect}>{item.label}</button> : null} />
+  </MemoryRouter></QueryClientProvider>);
+  await userEvent.click(await screen.findByRole('button', { name: 'Open follow-up task' }));
+  expect(screen.getByTestId('follow-up-path')).toHaveTextContent('/tasks/t9');
 });

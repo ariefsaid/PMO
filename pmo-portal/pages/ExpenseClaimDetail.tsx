@@ -13,6 +13,7 @@ import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { ActivityPanel } from '@/src/components/blocks/ActivityPanel';
 import { ActivityTimeline, ActivityTimelineItem } from '@/src/components/blocks/ActivityTimeline';
 import { useToast } from '@/src/components/blocks/Toast';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { Figure } from '@/src/components/blocks/figures';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -135,6 +136,7 @@ const ExpenseClaimDetail: React.FC = () => {
       label: claim.kind === 'claim' ? t('expenseClaims:actions.cancelClaim', 'Cancel claim') : t('expenses.actions.cancel', 'Cancel'),
     }] : []),
   ];
+  const submitBlockedReason = claim.kind === 'claim' && linesQuery.isSuccess && lineCount === 0 ? t('expenseClaims:actions.submitNeedsLine', 'Add a line first') : undefined;
   const money = (v: number) => formatCurrency(v, claim.currency, { precision: 'minor' });
   // Keep the total visible beside the decision before the reader reaches the lines.
   const stats: PageStat[] = [
@@ -175,13 +177,20 @@ const ExpenseClaimDetail: React.FC = () => {
         onChange={() => {}}
         ariaLabel={t('expenseClaims:detail.sections', 'Expense sections')}
         idBase="expense-claim"
-        header={<RecordHeader
+        header={<ExpenseDecisionBar claim={claim} actions={actions} advanceOutstanding={outstanding}
+          submitBlockedReason={submitBlockedReason} hideReopen={canReopenFromBanner} returnedToastLabel={returnedToastLabel}
+          cancelOpen={cancelOpen} onCancelOpenChange={setCancelOpen}
+          renderHeader={(primary, secondary) => <RecordHeader
         panelInset
+        showAllStats
+        dockPrimaryOnMobile
+        leading={hasReturnDetails ? <ReturnedBanner record="expense" reason={claim.rejection_notes} person={claim.rejecter?.full_name} at={claim.rejected_at}
+          action={canReopenFromBanner ? { label: t('expenses.actions.reopen', 'Edit and resubmit'), onClick: reopenForEditing, disabled: transition.isPending } : undefined} /> : undefined}
+        holder={statusLine || routeQuery.isError || (actions.includes('submit') && submitBlockedReason) ? <>{statusLine && <p data-testid="expense-status-line" className="text-foreground">{statusLine}</p>}{routeQuery.isError && <p role="status">{t('expenseClaims:detail.routeError', 'The approval route could not be loaded.')} <Button variant="ghost" size="sm" onClick={() => void routeQuery.refetch()}>{t('expenseClaims:detail.routeRetry', 'Retry approval route')}</Button></p>}{actions.includes('submit') && submitBlockedReason && <span id={`${claim.id}-submit-reason`}>{submitBlockedReason}</span>}</> : undefined}
+        primaryAction={primary}
         actionsOnTitleRow
         clampNameOnMobile
-        mobileActionsPersistent
         name={claim.title}
-        recordNumber={claim.claim_number}
         status={
           <span data-testid="expense-status" data-status={claim.status}>
             <StatusPill record="expense" state={claim.status} />
@@ -189,6 +198,7 @@ const ExpenseClaimDetail: React.FC = () => {
         }
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {claim.claim_number && <span className="record-id">{claim.claim_number}</span>}
             <span>{expenseKindLabel(claim.kind, t)}</span>
             <span>{claim.claimant?.full_name ?? '—'}</span>
             {claim.project_id ? (
@@ -200,12 +210,8 @@ const ExpenseClaimDetail: React.FC = () => {
           </span>
         }
         stats={stats}
-        actions={<ExpenseDecisionBar claim={claim} actions={actions} advanceOutstanding={outstanding}
-          submitBlockedReason={claim.kind === 'claim' && linesQuery.isSuccess && lineCount === 0 ? t('expenseClaims:actions.submitNeedsLine', 'Add a line first') : undefined} hideReopen={canReopenFromBanner} returnedToastLabel={returnedToastLabel}
-          cancelOpen={cancelOpen} onCancelOpenChange={setCancelOpen} />}
-        menuItems={menuItems.length > 0 ? menuItems : undefined}
+        menuItems={[...menuItems.filter((item) => !item.danger), ...secondary, ...menuItems.filter((item) => item.danger)]}
       >
-        {statusLine && <p data-testid="expense-status-line" className="text-foreground">{statusLine}</p>}
         {claim.advance_id && (
           <p>
             <Link to={`/expenses/${claim.advance_id}`} className="text-primary-text hover:underline">
@@ -227,22 +233,9 @@ const ExpenseClaimDetail: React.FC = () => {
         )}
         <ExpensePostingNote claimId={claim.id} />
         <div><FollowUpTaskButton type="expense_claim" recordId={claim.id} projectId={claim.project_id} defaultName={claim.claim_number ?? claim.title} finished={claim.status === 'Paid' || claim.status === 'Cancelled'} /></div>
-      </RecordHeader>}
+      </RecordHeader>} />}
       >
       <div role="tabpanel" id={tabPanelId('expense-claim', 'overview')} aria-labelledby={tabId('expense-claim', 'overview')}><RecordStack>
-        {hasReturnDetails && (
-          <ReturnedBanner
-            record="expense"
-            reason={claim.rejection_notes}
-            person={claim.rejecter?.full_name}
-            at={claim.rejected_at}
-            action={canReopenFromBanner ? {
-              label: t('expenses.actions.reopen', 'Edit and resubmit'),
-              onClick: reopenForEditing,
-              disabled: transition.isPending,
-            } : undefined}
-          />
-        )}
         {claim.kind === 'claim' && (
           <ExpenseLinesCard claimId={claim.id} lines={linesQuery.data ?? []} isPending={linesQuery.isPending}
             isError={linesQuery.isError} currency={claim.currency} editable={canEdit} />

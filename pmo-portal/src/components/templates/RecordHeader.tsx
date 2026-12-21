@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { RecordMenu, type RecordMenuItem } from './RecordMenu';
 import { cn } from '@/src/lib/ui/cn';
@@ -9,6 +10,7 @@ import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasse
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { menuItemClass, menuItemDanger } from '@/src/lib/ui/menuStyles';
 import { Figure } from '@/src/components/blocks/figures';
+import { MobileActionBar } from './MobileActionBar';
 
 export type { RecordMenuItem };
 
@@ -58,8 +60,20 @@ export interface RecordHeaderProps {
   metaId?: string;
   /** Render the identity line under the whole title row (full width, beneath the actions) instead of under the title only. */
   metaFullWidth?: boolean;
+  /** Control at the end of the holder row. */
+  holderEnd?: React.ReactNode;
+  /** Current holder and next step, above the facts. */
+  holder?: React.ReactNode;
   /** The key-facts row under the title (label + value pairs). */
   stats?: PageStat[];
+  /** Show all facts without a details toggle. */
+  showAllStats?: boolean;
+  /** A decision banner at the top of the card. */
+  leading?: React.ReactNode;
+  /** Move the primary to a fixed phone bar. */
+  dockPrimaryOnMobile?: boolean;
+  /** Keep an asynchronously resolved primary mounted without showing an empty phone bar. */
+  mobilePrimaryHidden?: boolean;
   /** The ONE filled primary action of the record (right side, before the overflow menu). */
   primaryAction?: React.ReactNode;
   /** Every other action, as an overflow menu (Base UI Menu: focus, keyboard, dismissal, positioning). No items, no trigger. */
@@ -121,7 +135,13 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   metaId,
   metaFullWidth = false,
   stats,
+  holder,
+  holderEnd,
+  showAllStats = false,
   primaryAction,
+  leading,
+  dockPrimaryOnMobile = false,
+  mobilePrimaryHidden = false,
   menuItems,
   menuLabel,
   actions,
@@ -148,18 +168,19 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   const [actionsOpen, setActionsOpen] = React.useState(false);
   const desktop = useIsDesktop(640);
   const hasSecondaryStats = Boolean(compactStatsOnMobile && stats?.some((s) => s.secondaryOnMobile));
-  const hasExtraStats = (stats?.length ?? 0) > 3;
-  const zone = actions || primaryAction || hasMenu ? (
+  const hasExtraStats = !showAllStats && (stats?.length ?? 0) > 3;
+  const mobilePrimary = dockPrimaryOnMobile && !desktop && !isDrawer;
+  const zone = actions || (primaryAction && !mobilePrimary) || hasMenu ? (
     <span data-testid="record-header-actions" className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
       {desktop || isDrawer ? <>
         {actionsAfterPrimary ? <>{primaryAction}{actions}</> : <>{actions}{primaryAction}</>}
         {hasMenu && <RecordMenu items={menuItems!} ariaLabel={label} />}
-      </> : <>
+      </> : dockPrimaryOnMobile && !actions ? <>{hasMenu && <RecordMenu items={menuItems!} ariaLabel={label} />}</> : <>
         {mobileActionsPersistent && actions}
-        {(primaryAction || hasMenu || (!mobileActionsPersistent && actions)) && <Popover.Root open={actionsOpen} onOpenChange={setActionsOpen}>
+        {((primaryAction && !mobilePrimary) || hasMenu || (!mobileActionsPersistent && actions)) && <Popover.Root open={actionsOpen} onOpenChange={setActionsOpen}>
         <Popover.Trigger aria-label={label} className={buttonClasses('outline', 'icon')}><span aria-hidden="true">⋯</span></Popover.Trigger>
         <Popover.Portal keepMounted><Popover.Positioner align="end" sideOffset={4} className="z-50"><Popover.Popup aria-label={label} className="flex min-w-48 flex-col gap-2 rounded-lg bg-popover p-2 text-popover-foreground shadow-md ring-1 ring-foreground/10 [&_button]:min-h-11">
-          {actionsAfterPrimary ? <>{primaryAction}{!mobileActionsPersistent && actions}</> : <>{!mobileActionsPersistent && actions}{primaryAction}</>}
+          {actionsAfterPrimary ? <>{!mobilePrimary && primaryAction}{!mobileActionsPersistent && actions}</> : <>{!mobileActionsPersistent && actions}{!mobilePrimary && primaryAction}</>}
           {menuItems?.map((item) => <button key={item.key} type="button" data-testid={item.testId} disabled={item.disabled}
             className={cn(menuItemClass, item.danger && menuItemDanger)}
             onClick={() => { item.onSelect(); setActionsOpen(false); }}>{item.label}</button>)}
@@ -179,6 +200,8 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
         className,
       )}
     >
+      {leading}
+      {mobilePrimary && primaryAction && typeof document !== 'undefined' && createPortal(<MobileActionBar dock="phone" hidden={mobilePrimaryHidden} data-testid="record-mobile-primary" className="[&_button]:min-h-11 [&_button]:w-full [&_a]:min-h-11 [&_a]:w-full">{primaryAction}</MobileActionBar>, document.body)}
       {/* Narrow widths: the record name gets width priority; the action zone can wrap below. */}
       <div className="flex flex-wrap items-start gap-3">
         {icon && (
@@ -215,6 +238,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
         {zone && <div className={cn('flex shrink-0 items-center gap-2', actionsOnTitleRow ? 'ml-auto max-w-full' : cn('w-full', !isDrawer && 'ml-auto sm:w-auto'), !isDrawer && 'max-sm:absolute max-sm:right-4 max-sm:top-3')}>{zone}</div>}
       </div>
       {meta && metaFullWidth && <div id={metaId} className="mt-0.5 text-sm font-normal text-muted-foreground">{meta}</div>}
+      {(holder || holderEnd) && <div className="mt-3 flex items-start justify-between gap-3 text-sm text-muted-foreground"><div className="min-w-0">{holder}</div>{holderEnd && <div className="shrink-0">{holderEnd}</div>}</div>}
       {stats && stats.length > 0 && (
         <>
           <Separator className="mt-3" />
@@ -228,7 +252,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             {stats.map((s, i) => (
               // Each fact spans two rows of the header's grid: every label sits on the first (bottom-aligned, so labels
               // share one baseline even when one wraps), every value starts at the top of the second.
-              <div key={i} hidden={i >= 3 && !extraStatsOpen} className={cn('row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0.5', i >= 3 && !extraStatsOpen && 'hidden', hasSecondaryStats && s.secondaryOnMobile && !mobileStatsOpen && 'max-sm:hidden')}>
+              <div key={i} hidden={hasExtraStats && i >= 3 && !extraStatsOpen} className={cn('row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0.5', hasExtraStats && i >= 3 && !extraStatsOpen && 'hidden', hasSecondaryStats && s.secondaryOnMobile && !mobileStatsOpen && 'max-sm:hidden')}>
                 <div className="self-end text-xs font-medium text-muted-foreground">{s.label}</div>
                 {/* A name reads whole and wraps. */}
                 {s.figure ? (

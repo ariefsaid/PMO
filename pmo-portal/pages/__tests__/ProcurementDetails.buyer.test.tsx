@@ -130,7 +130,7 @@ describe('a Buyer (job role at Engineer access level) on an approved purchase it
 
   it('AC-VBJR-002 a buyer is not offered a purchase request to record, which would only be refused', () => {
     renderAt('/procurement/proc-001/overview');
-    const trigger = screen.queryByRole('button', { name: 'Record another document' });
+    const trigger = screen.queryByRole('button', { name: 'More procurement actions' });
     if (trigger) fireEvent.click(trigger);
     expect(screen.queryByRole('menuitem', { name: 'Purchase request' })).not.toBeInTheDocument();
   });
@@ -176,7 +176,7 @@ it("JOB-PU4 an Approved purchase explains sourcing and offers Request quotations
 
 it("PU4 the Approved record menu offers no Add quotation without a form target", () => {
  renderAt("/procurement/proc-001/quotes");
- const menu = screen.queryByRole("button", { name: "Record another document" });
+ const menu = screen.queryByRole("button", { name: "More procurement actions" });
  if (menu) fireEvent.click(menu);
  expect(screen.queryByRole("menuitem", { name: "Add quotation" })).not.toBeInTheDocument();
 });

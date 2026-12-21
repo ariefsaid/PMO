@@ -85,7 +85,7 @@ const TasksGrid: React.FC<TasksGridProps> = ({
       </div>
       <TableFrame topSeam className="min-w-0">
         <div className="overflow-x-auto border-b px-3">
-          <ViewToggle showZeroCounts value={status} onChange={onStatus} ariaLabel={t('projectDetail.tasks.statusTabs', 'Tasks by status')}
+          <ViewToggle semantics="toggle" showZeroCounts value={status} onChange={onStatus} ariaLabel={t('projectDetail.tasks.statusTabs', 'Tasks by status')}
             options={[
               { value: 'all', label: t('projectDetail.tasks.scopeTab.all', 'All tasks'), count: !countsReady ? undefined : allCount },
               ...TASK_SUMMARY_STATUSES.map((s) => ({ value: s, label: statusLabel('task', s, tStatus), count: !countsReady ? undefined : statusCounts[s] ?? 0, testId: `tasks-tile-${s.toLowerCase().replace(/\s+/g, '-')}` })),
