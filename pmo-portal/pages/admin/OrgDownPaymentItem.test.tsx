@@ -1,6 +1,8 @@
+import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -40,7 +42,7 @@ it('AC-S11-004 an Admin reviews an existing item and its unverified liability co
   expect(screen.getByText(/Its account must post customer advances to a liability/)).toBeInTheDocument();
   expect(h.set).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Save item' }));
-  expect(h.set).toHaveBeenCalledWith('PB-DOWN-PAYMENT');
+  expect(h.set).toHaveBeenCalledWith('PB-DOWN-PAYMENT', null);
 });
 it('AC-PB-011 Finance reads the item but has no writer', async () => {
   h.canManage = false; h.get.mockResolvedValue('PB-DOWN-PAYMENT');
@@ -83,7 +85,7 @@ it('AC-S11-004 retains a saved item absent from the current list until the Admin
   expect(h.set).not.toHaveBeenCalled();
   await user.click(screen.getByRole('option', { name: /PB-DOWN-PAYMENT/ }));
   await user.click(screen.getByRole('button', { name: 'Save item' }));
-  expect(h.set).toHaveBeenCalledWith('PB-DOWN-PAYMENT');
+  expect(h.set).toHaveBeenCalledWith('PB-DOWN-PAYMENT', 'LEGACY-ADVANCE');
 });
 
 it('AC-S11-004 does not request items without an active binding and keeps an existing item available to clear', async () => {
@@ -99,7 +101,7 @@ it('AC-S11-004 does not request items without an active binding and keeps an exi
   expect(h.loadItems).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Clear item' }));
   await user.click(screen.getByRole('button', { name: 'Save item' }));
-  expect(h.set).toHaveBeenCalledWith(null);
+  expect(h.set).toHaveBeenCalledWith(null, 'LEGACY-ADVANCE');
 });
 
 it('AC-S11-004 does not treat an unreadable ERPNext binding as a missing connection', async () => {
@@ -134,4 +136,93 @@ it('AC-S11-004 retains an item draft when the saved setting changes remotely', a
   expect(h.set).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Reload saved values' }));
   expect(screen.getByRole('combobox', { name: 'Down payment item' })).toHaveTextContent('REMOTE-ADVANCE');
+});
+
+function renderAccounting() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider>
+    <MemoryRouter><SettingsSaveProvider administration><OrgDownPaymentItem /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>
+  </ToastProvider></QueryClientProvider>);
+  return client;
+}
+
+it('stages clearing the item, prevents implicit submit and keeps the failed change for retry', async () => {
+  h.get.mockResolvedValue('LEGACY');
+  h.set.mockRejectedValueOnce(new Error('Could not change item'));
+  renderAccounting();
+  const user = userEvent.setup();
+  const field = await screen.findByRole('combobox', { name: 'Down payment item' });
+  await user.click(screen.getByRole('button', { name: 'Clear item' }));
+  expect(screen.queryByRole('button', { name: 'Save item' })).not.toBeInTheDocument();
+  fireEvent.submit(field.closest('form')!);
+  expect(h.set).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Could not change item')).toBeVisible();
+  h.get.mockResolvedValue(null);
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument());
+  expect(h.set.mock.calls).toEqual([[null, 'LEGACY'], [null, 'LEGACY']]);
+});
+
+it('prevents overwriting a refreshed item and resets to the latest value', async () => {
+  h.get.mockResolvedValue('LEGACY');
+  const client = renderAccounting();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Clear item' }));
+  client.setQueryData(['org-down-payment-item', 'fixture-org'], 'REPLACEMENT');
+  expect(await screen.findByText(/The saved item changed/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.getByRole('combobox', { name: 'Down payment item' })).toHaveTextContent('REPLACEMENT');
+  expect(h.set).not.toHaveBeenCalled();
+});
+
+it('refreshes after a conditional refusal and keeps the draft until Reset', async () => {
+  h.get.mockResolvedValue('ORIGINAL');
+  h.set.mockRejectedValueOnce({ code: 'ACCOUNT_SETTING_CHANGED' });
+  renderAccounting();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Clear item' }));
+  h.get.mockResolvedValue('REPLACEMENT');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText(/The saved item changed/)).toBeVisible();
+  expect(h.set).toHaveBeenCalledWith(null, 'ORIGINAL');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.getByRole('combobox', { name: 'Down payment item' })).toHaveTextContent('REPLACEMENT');
+  expect(h.set).toHaveBeenCalledTimes(1);
+});
+
+it('blocks repeated save after ACCOUNT_SETTING_CHANGED even when refresh returns the same value', async () => {
+  h.get.mockResolvedValue('ORIGINAL');
+  h.set.mockRejectedValueOnce({ code: 'ACCOUNT_SETTING_CHANGED' });
+  renderAccounting();
+  const user = userEvent.setup();
+  const field = await screen.findByRole('combobox', { name: 'Down payment item' });
+  await user.click(field);
+  await user.click(await screen.findByRole('option', { name: /PB-DOWN-PAYMENT/ }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText(/The setting or your access changed/)).toBeVisible();
+  expect(screen.queryByText(/The saved item changed/)).not.toBeInTheDocument();
+  expect(field).toHaveTextContent('PB-DOWN-PAYMENT');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(h.set).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(field).toHaveTextContent('ORIGINAL');
+  expect(screen.queryByText(/The setting or your access changed/)).not.toBeInTheDocument();
+});
+
+it('keeps the draft and Reset reachable when refresh fails after ACCOUNT_SETTING_CHANGED', async () => {
+  h.get.mockResolvedValueOnce('ORIGINAL').mockRejectedValueOnce(new Error('Network error'));
+  h.set.mockRejectedValueOnce({ code: 'ACCOUNT_SETTING_CHANGED' });
+  renderSetting();
+  const user = userEvent.setup();
+  const field = await screen.findByRole('combobox', { name: 'Down payment item' });
+  await user.click(field);
+  await user.click(await screen.findByRole('option', { name: /PB-DOWN-PAYMENT/ }));
+  await user.click(screen.getByRole('button', { name: 'Save item' }));
+  expect(await screen.findByText(/The setting or your access changed/)).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Down payment item' })).toHaveTextContent('PB-DOWN-PAYMENT');
+  expect(screen.getByRole('button', { name: 'Save item' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Reload saved values' })).toBeEnabled();
 });
