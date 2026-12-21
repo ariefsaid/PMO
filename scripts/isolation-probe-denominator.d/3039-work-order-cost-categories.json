@@ -11,7 +11,7 @@
   ],
   "definer_functions": [
     "create_work_order_cost_category(text,text)",
-    "rename_work_order_cost_category_if_current(uuid,text,timestamp with time zone,text)",
-    "set_work_order_cost_category_archived_if_current(uuid,text,timestamp with time zone,boolean)"
+    "rename_work_order_cost_category_if_current(uuid,timestamp with time zone,text)",
+    "set_work_order_cost_category_archived_if_current(uuid,timestamp with time zone,boolean)"
   ]
 }

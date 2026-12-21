@@ -309,6 +309,10 @@
       "reason": "internal"
     },
     {
+      "table": "work_order_cost_categories",
+      "reason": "config"
+    },
+    {
       "table": "work_order_cost_lines",
       "reason": "internal"
     },
