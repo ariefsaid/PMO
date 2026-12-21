@@ -12,10 +12,11 @@ function setup() {
   const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   return { client, ...renderHook(() => useTimesheetSpkRequirements(user, [row], true), { wrapper }) };
 }
-it('counts all linked order statuses and rejects a retained cached result after a failed refresh', async () => {
+it('allows cancelled-only orders and rejects a retained cached result after a failed refresh', async () => {
   list.mockResolvedValueOnce([{ id: 'order', status: 'Cancelled' }]).mockRejectedValueOnce(new Error('offline'));
   const { result, client } = setup();
-  await waitFor(() => expect(result.current.missing).toEqual(['row']));
+  await waitFor(() => expect(result.current.requirements.project).toBe('optional'));
+  expect(result.current.missing).toEqual([]);
   expect(result.current.ordersByProject.project).toEqual([{ id: 'order', status: 'Cancelled' }]);
   await client.invalidateQueries({ queryKey: ['work-orders'] });
   await waitFor(() => expect(result.current.unavailable).toBe(true));
@@ -30,12 +31,32 @@ it('treats a confirmed empty project as optional', async () => {
 });
 it('withholds cached orders while a refresh is still in flight', async () => {
   let finish: (value: Array<{ id: string; status: string }>) => void = () => {};
-  list.mockReset().mockResolvedValueOnce([{ id: 'old', status: 'Issued' }]).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+  list.mockReset().mockResolvedValueOnce([{ id: 'old', status: 'Cancelled' }]).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
   const { result, client } = setup();
-  await waitFor(() => expect(result.current.ordersByProject.project).toEqual([{ id: 'old', status: 'Issued' }]));
+  await waitFor(() => expect(result.current.ordersByProject.project).toEqual([{ id: 'old', status: 'Cancelled' }]));
   const refresh = client.invalidateQueries({ queryKey: ['work-orders'] });
   await waitFor(() => expect(result.current.ordersByProject.project).toBeUndefined());
+  expect(result.current.unavailable).toBe(true);
+  expect(result.current.requirements.project).toBe('unknown');
   finish([{ id: 'old', status: 'Issued' }, { id: 'new', status: 'Issued' }]);
   await refresh;
   await waitFor(() => expect(result.current.ordersByProject.project).toHaveLength(2));
+});
+
+it('requires an order when cancelled and usable orders are mixed', async () => {
+  list.mockReset().mockResolvedValue([{ id: 'cancelled', status: 'Cancelled' }, { id: 'usable', status: 'Closed' }]);
+  const { result } = setup();
+  await waitFor(() => expect(result.current.missing).toEqual(['row']));
+  expect(result.current.requirements.project).toBe('required');
+});
+
+it('preserves an existing cancelled assignment', async () => {
+  list.mockReset().mockResolvedValue([{ id: 'old', status: 'Cancelled' }]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const historical = { ...row, attribution: { workOrderId: 'old' } };
+  const { result } = renderHook(() => useTimesheetSpkRequirements(user, [historical], true), { wrapper });
+  await waitFor(() => expect(result.current.requirements.project).toBe('optional'));
+  expect(result.current.missing).toEqual([]);
+  expect(historical.attribution.workOrderId).toBe('old');
 });
