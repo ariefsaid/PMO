@@ -82,7 +82,7 @@
     "toastDetail": "Periksa jam yang disalin, lalu simpan pekan ini."
   },
   "footer": {
-    "fixHoursToSubmit": "Perbaiki jam yang ditandai merah untuk mengajukan",
+    "fixHoursToSubmit": "Perbaiki jam bertanda merah dulu",
     "addHoursToSubmit": "Tambah baris dan isi jam untuk mengirim",
     "chooseSpkFirst_one": "Pilih SPK untuk {{count}} baris dulu",
     "chooseSpkFirst_other": "Pilih SPK untuk {{count}} baris dulu"

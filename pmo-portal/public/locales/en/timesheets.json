@@ -82,7 +82,7 @@
     "toastDetail": "Review the copied hours, then save the week."
   },
   "footer": {
-    "fixHoursToSubmit": "Fix the hours marked in red to submit",
+    "fixHoursToSubmit": "Fix the hours marked in red first",
     "addHoursToSubmit": "Add a row and enter hours to submit",
     "chooseSpkFirst_one": "Choose a work order for {{count}} row first",
     "chooseSpkFirst_other": "Choose a work order for {{count}} rows first"

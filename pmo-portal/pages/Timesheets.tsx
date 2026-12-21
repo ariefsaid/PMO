@@ -434,7 +434,16 @@ const TimesheetsPage: React.FC = () => {
             invalidCells={invalidCells} onCellChange={setCell} onNoteChange={setNote} onDeleteRow={requestDelete}
             hideMobileWeekTotal={!isDesktop}
             onAddRow={() => setAddOpen(true)} addRowLabel={t('timesheets:addRow', 'Add row')} draftRow={draftRow}
-            emptyContent={<ListState testId="timesheets-empty" variant="empty" icon="clock" title={t('timesheets.emptyEdit.title', 'No hours logged this week')} />}
+            emptyContent={<>
+              <ListState testId="timesheets-empty" variant="empty" icon="clock" title={t('timesheets.emptyEdit.title', 'No hours logged this week')} />
+              {/* The approved empty week offers the copy on its own line too: the same action and gate as the toolbar. */}
+              <div data-testid="timesheets-empty-actions" className="flex justify-center pb-3">
+                <Button variant="outline" onClick={copyLastWeek} disabled={copyDisabled} title={copyDisabledReason ?? undefined}>
+                  <Icon name="clipboard-check" aria-hidden />
+                  {copyLabel}
+                </Button>
+              </div>
+            </>}
             renderAttribution={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetAttributionSummary row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} missing={spk.missing.includes(rowId)} enabled={afterFirstData} /> : null; }}
             renderDiscipline={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetDisciplineLabel id={row.attribution.disciplineId} enabled={afterFirstData} /> : null; }}
             renderIdentity={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetRowIdentity {...row} enabled={afterFirstData} missing={spk.missing.includes(rowId)} /> : null; }} />

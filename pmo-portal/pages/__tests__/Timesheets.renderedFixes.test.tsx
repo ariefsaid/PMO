@@ -254,7 +254,8 @@ describe('MP 7.10–7.12 TimesheetsPage, header, tools, and bar rendered regress
     expect(screen.getAllByRole('button', { name: 'Add row' })).toHaveLength(1);
 
     // VD-14: Copy last week shows count "(2)" when 2 rows are available from last week
-    expect(screen.getByRole('button', { name: 'Copy last week (2)' })).toBeEnabled();
+    expect(within(screen.getByTestId('timesheets-copy-last-week')).getByRole('button', { name: 'Copy last week (2)' })).toBeEnabled();
+    expect(within(screen.getByTestId('timesheets-empty-actions')).getByRole('button', { name: 'Copy last week (2)' })).toBeEnabled();
 
     // State 2: open Add row picker -> Cancel precedes primary Add row button
     await user.click(screen.getByRole('button', { name: 'Add row' }));
@@ -267,7 +268,8 @@ describe('MP 7.10–7.12 TimesheetsPage, header, tools, and bar rendered regress
     // VD-14: when last week is empty, Copy last week stays visible, disabled with its reason
     mocks.sheets = [];
     renderAt('/timesheets?week=2031-01-06');
-    expect(screen.getByRole('button', { name: 'Copy last week' })).toBeDisabled();
+    expect(within(screen.getByTestId('timesheets-copy-last-week')).getByRole('button', { name: 'Copy last week' })).toBeDisabled();
+    expect(within(screen.getByTestId('timesheets-empty-actions')).getByRole('button', { name: 'Copy last week' })).toBeDisabled();
     expect(screen.getByTestId('timesheets-copy-reason')).toHaveTextContent('Nothing to copy');
   });
 });

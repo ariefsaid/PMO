@@ -19,6 +19,12 @@ describe('timesheet week actions', () => {
     render(<I18nextProvider i18n={i18n}><TimesheetWeekActions {...base} total={13.5} /></I18nextProvider>);
     expect(screen.getByRole('button', { name: 'Kirim 13,5 jam minggu 51' })).toBeEnabled();
   });
+  it('names the invalid-hours correction in Indonesian as in the approved picture', async () => {
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng: 'id', resources: { id: { common: commonId, timesheets: timesheetsId } }, defaultNS: 'common' });
+    render(<I18nextProvider i18n={i18n}><TimesheetWeekActions {...base} invalidHours editValid={false} canSubmit={false} /></I18nextProvider>);
+    expect(screen.getByRole('button', { name: 'Kirim 38 jam minggu 51' })).toHaveAccessibleDescription('Perbaiki jam bertanda merah dulu');
+  });
   it.each(['desktop', 'mobile'] as const)('names the hours and ISO week on %s', (mode) => {
     render(<TimesheetWeekActions {...base} mode={mode} />);
     const submit = screen.getByRole('button', { name: 'Submit 38 hours for week 51' });
@@ -28,7 +34,7 @@ describe('timesheet week actions', () => {
   });
   it.each(['desktop', 'mobile'] as const)('explains invalid hours on %s and keeps submission disabled', (mode) => {
     render(<TimesheetWeekActions {...base} mode={mode} editValid={false} canSubmit={false} />);
-    expect(screen.getByRole('button', { name: 'Submit 38 hours for week 51' })).toHaveAccessibleDescription('Fix the hours marked in red to submit');
+    expect(screen.getByRole('button', { name: 'Submit 38 hours for week 51' })).toHaveAccessibleDescription('Fix the hours marked in red first');
     expect(screen.getByRole('button', { name: 'Submit 38 hours for week 51' })).toBeDisabled();
   });
   it('names the missing row and honours the work order guard', () => {
@@ -39,7 +45,7 @@ describe('timesheet week actions', () => {
   });
   it('names invalid hours even when an order is also missing', () => {
     render(<TimesheetWeekActions {...base} invalidHours editValid={false} canSubmit={false} spkMessage="Choose a work order." />);
-    expect(screen.getByRole('button', { name: 'Submit 38 hours for week 51' })).toHaveAccessibleDescription('Fix the hours marked in red to submit');
+    expect(screen.getByRole('button', { name: 'Submit 38 hours for week 51' })).toHaveAccessibleDescription('Fix the hours marked in red first');
   });
   it('uses the ISO week across a year boundary', () => {
     render(<TimesheetWeekActions {...base} weekStartDate={new Date(2024, 11, 30)} />);
