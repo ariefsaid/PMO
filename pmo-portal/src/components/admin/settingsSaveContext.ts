@@ -16,6 +16,7 @@ export interface SettingsSaveContextValue {
   register: (id: string, entry: SaveEntry | null) => void;
   saving: boolean;
   error: boolean;
+  dismissError: () => void;
   saveAll: () => Promise<void>;
   resetAll: () => void;
 }

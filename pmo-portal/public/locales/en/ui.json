@@ -62,6 +62,8 @@
     "groupNone": "No group"
   },
   "pageSave": {
+    "interrupted": "Some changes were not saved. Check the current settings before editing again.",
+    "dismiss": "Dismiss",
     "reset": "Reset",
     "save": "Save",
     "failed": "Some changes were not saved. Try again."
