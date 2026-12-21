@@ -130,7 +130,7 @@ export interface OpenBackchargeScope {
 
 export interface SubcontractPoOption { po_id: string; po_number: string | null; title: string; project_id: string | null; vendor_id: string | null; work_order_id: string | null; currency: string }
 
-export interface CertificateFilters { status?: CertificateStatus | ''; offset?: number }
+export interface CertificateFilters { status?: CertificateStatus | ''; offset?: number; pageSize?: number }
 export const CERTIFICATE_PAGE_SIZE = 50;
 
 interface RpcErrorLike { message: string; code?: string; details?: string | null }
@@ -143,15 +143,16 @@ const CERT_COLUMNS = 'id, po_id, procurement_id, project_id, work_order_id, vend
 /** One bounded page (stable order, newest period first); `hasMore` tells the screen to offer the next page. */
 export async function listCertificates(filters: CertificateFilters = {}): Promise<{ rows: CertificateRow[]; hasMore: boolean }> {
   const offset = filters.offset ?? 0;
+  const pageSize = filters.pageSize ?? CERTIFICATE_PAGE_SIZE;
   let query = supabase.from('subcontract_certificates').select(CERT_COLUMNS);
   if (filters.status) query = query.eq('status', filters.status);
   const { data, error } = await query
     .order('period_start', { ascending: false }).order('id', { ascending: false })
-    .range(offset, offset + CERTIFICATE_PAGE_SIZE);
+    .range(offset, offset + pageSize);
   if (error) throwRpc(error);
   // `status` is a text column whose domain the database CHECK owns; the generated type says `string`.
   const rows = (data ?? []).map((r) => ({ ...r, status: r.status as CertificateStatus }));
-  return { rows: rows.slice(0, CERTIFICATE_PAGE_SIZE), hasMore: rows.length > CERTIFICATE_PAGE_SIZE };
+  return { rows: rows.slice(0, pageSize), hasMore: rows.length > pageSize };
 }
 
 export async function getCertificateView(id: string): Promise<CertificateView> {

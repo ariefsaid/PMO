@@ -29,13 +29,14 @@ import { repositories } from '@/src/lib/repositories';
 import { useQuery } from '@tanstack/react-query';
 import { formatCurrencyCents, formatMonthYearShort } from '@/src/lib/format';
 import { useCertificateErrorText } from './useCertificateErrorText';
-import type { CertificateRow, CertificateStatus, RateLineRow, SubcontractPoOption } from '@/src/lib/db/subcontractCertificates';
+import { CERTIFICATE_PAGE_SIZE, type CertificateRow, type CertificateStatus, type RateLineRow, type SubcontractPoOption } from '@/src/lib/db/subcontractCertificates';
 import { STATUSES, monthStart } from './certificateUi';
 import {
   certificateColumns, certificateGroupOf, certificateGroupOptions, certificateViewOptions,
 } from './list/certificateListConfig';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 type View = 'certificates' | 'rates';
 
 const poLabel = (p: SubcontractPoOption) => `${p.po_number ?? p.po_id.slice(0, 8)} · ${p.title}`;
@@ -207,6 +208,8 @@ export interface CertificatesSlice {
   onStatus: (next: CertificateStatus | '') => void;
   offset: number;
   onOffset: (next: number) => void;
+  pageSize: number;
+  onPageSize: (next: number) => void;
   columns: Column<CertificateRow>[];
   vendorName: Map<string, string>;
 }
@@ -214,7 +217,7 @@ export interface CertificatesSlice {
 const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice: CertificatesSlice }> = ({ onNew, canPrepare, slice }) => {
   const navigate = useNavigate();
   const { t } = useTranslation('subcontractCertificates');
-  const { rows, hasMore, isPending, isError, refetch, status, onStatus, offset, onOffset, columns, vendorName } = slice;
+  const { rows, hasMore, isPending, isError, refetch, status, onStatus, offset, onOffset, pageSize, onPageSize, columns, vendorName } = slice;
   // The certificates tab's one description (columns, status pills, group options) — the block's toolbar and
   // this table read the same module (#3284 phase B).
   const userId = useAuth().currentUser?.id ?? null;
@@ -273,8 +276,8 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
           ))}
         </div>
       )}
-      <WindowPaginationFooter page={Math.floor(offset / 50) + 1} pageSize={50} shown={rows.length} hasMore={hasMore}
-        onPageChange={(next) => onOffset((next - 1) * 50)} />
+      <WindowPaginationFooter page={Math.floor(offset / pageSize) + 1} pageSize={pageSize} shown={rows.length} hasMore={hasMore}
+        onPageChange={(next) => onOffset((next - 1) * pageSize)} onPageSizeChange={onPageSize} />
     </ListPage>
   );
 };
@@ -380,9 +383,10 @@ const SubcontractCertificatesPage: React.FC = () => {
   // The certificates read lives at the page so the one Export & import menu and the tab's table
   // share it (#3284 phase B); the tab panel renders it. A status no longer offered falls back to ''.
   const status = (STATUSES as string[]).includes(values.status ?? '') ? (values.status as CertificateStatus) : '';
-  const offset = (parsePageParam(values.page ?? '') - 1) * 50;
-  const setOffset = (next: number) => setFilter('page', next > 0 ? String(Math.floor(next / 50) + 1) : '');
-  const certificatesQuery = useCertificates({ status, offset });
+  const [pageSize, setPageSize] = usePageSize(CERTIFICATE_PAGE_SIZE);
+  const offset = (parsePageParam(values.page ?? '') - 1) * pageSize;
+  const setOffset = (next: number) => setFilter('page', next > 0 ? String(Math.floor(next / pageSize) + 1) : '');
+  const certificatesQuery = useCertificates({ status, offset, ...(pageSize === CERTIFICATE_PAGE_SIZE ? {} : { pageSize }) });
   const vendors = useVendorOptions();
   const vendorName = useMemo(() => new Map((vendors.data ?? []).map((v) => [v.value, v.label])), [vendors.data]);
   const certificateColumnsMemo = useMemo(() => certificateColumns(t, vendorName), [t, vendorName]);
@@ -396,6 +400,8 @@ const SubcontractCertificatesPage: React.FC = () => {
     onStatus: (next) => setFilters({ status: next, page: '' }),
     offset,
     onOffset: setOffset,
+    pageSize,
+    onPageSize: setPageSize,
     columns: certificateColumnsMemo,
     vendorName,
   };

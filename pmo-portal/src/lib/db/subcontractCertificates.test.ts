@@ -188,6 +188,14 @@ describe('certificate lifecycle calls (#2584)', () => {
     expect(h.calls.eq.filter((entry) => (entry as unknown[])[0] === 'status')).toHaveLength(1); // no status filter when unfiltered
   });
 
+  it('listCertificates reads the chosen rows-per-page and its sentinel row', async () => {
+    h.result.queue.push({ data: Array.from({ length: 26 }, (_, i) => ({ id: `c${i}` })), error: null });
+    const page = await listCertificates({ offset: 25, pageSize: 25 });
+    expect(h.calls.range).toContainEqual([25, 50]);
+    expect(page.rows).toHaveLength(25);
+    expect(page.hasMore).toBe(true);
+  });
+
   it('getCertificateView asks the view RPC for the certificate', async () => {
     const view = { certificate: { id: 'c1' }, derived: { lines: [], excluded: [], unrated: [], backcharges: [], gross: 0, backcharge_total: 0, net: 0 } };
     h.result.queue.push({ data: view, error: null });

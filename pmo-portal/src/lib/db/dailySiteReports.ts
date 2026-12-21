@@ -93,7 +93,7 @@ export interface DsrDraftInput {
   consumables: { stockItemId: string; quantity: string; workOrderLineId?: string }[];
 }
 
-export interface DsrListFilter { projectId?: string; workOrderId?: string; crewId?: string; from?: string; to?: string; status?: DsrStatus }
+export interface DsrListFilter { projectId?: string; workOrderId?: string; crewId?: string; from?: string; to?: string; status?: DsrStatus; pageSize?: number }
 export interface DsrRevenueLineRow { line_id: string; rate: number | null; rate_source: string | null; amount: number | null; frozen: boolean }
 export interface DsrQueueRow {
   report_id: string; project_id: string; work_order_id: string; work_order_label: string; work_date: string; author_id: string;
@@ -122,20 +122,21 @@ export async function listReports(filter: DsrListFilter, page = 0): Promise<{ ro
   if (filter.status) q = q.eq('status', filter.status);
   if (filter.from) q = q.gte('work_date', filter.from);
   if (filter.to) q = q.lte('work_date', filter.to);
-  const from = page * DSR_PAGE_SIZE;
+  const size = filter.pageSize ?? DSR_PAGE_SIZE;
+  const from = page * size;
   type Raw = DsrReport & { work_orders: { title: string; wo_number: string | null } | null; author: { full_name: string | null } | null; crew: { name: string } | null };
-  const data = await rows<Raw>(q.order('work_date', { ascending: false }).order('id', { ascending: false }).range(from, from + DSR_PAGE_SIZE));
-  const pageRows = data.slice(0, DSR_PAGE_SIZE);
+  const data = await rows<Raw>(q.order('work_date', { ascending: false }).order('id', { ascending: false }).range(from, from + size));
+  const pageRows = data.slice(0, size);
   const personIds = [...new Set(pageRows.flatMap((r) => r.person_id ? [r.person_id] : []))];
   const people = personIds.length > 0
-    ? await rows<{ id: string; name: string }>(supabase.from('people_directory').select('id, name').in('id', personIds).limit(DSR_PAGE_SIZE))
+    ? await rows<{ id: string; name: string }>(supabase.from('people_directory').select('id, name').in('id', personIds).limit(size))
     : [];
   const personNames = new Map(people.map((p) => [p.id, p.name]));
   const list = pageRows.map(({ work_orders: wo, author, crew, ...r }) => ({
     ...r, work_order_label: wo ? [wo.wo_number, wo.title].filter(Boolean).join(' · ') : '', author_name: author?.full_name ?? null,
     crew_name: crew?.name ?? null, person_name: r.person_id ? personNames.get(r.person_id) ?? null : null,
   }));
-  return { rows: list, hasMore: data.length > DSR_PAGE_SIZE };
+  return { rows: list, hasMore: data.length > size };
 }
 
 /** One head count per status (the list tabs show them); the crew scope follows the list's own filter. */
