@@ -20,6 +20,12 @@ import re
 import sys
 out = Path(sys.argv[1])
 text = Path('scripts/plans-feature-enforcement-rollback.test.sql').read_text()
+# Reverse 3028 inside this test transaction. The view depends on the 2769 money
+# helper, and the earlier policy scripts require record_changes to be a table.
+history_down = Path('supabase/migrations/rollback/3028_work_order_record_history_down.sql').read_text()
+if text.count('\nbegin;\n') != 1:
+    raise SystemExit('expected one opening transaction in the rollback proof')
+text = text.replace('\nbegin;\n', "\nbegin;\nset local app.allow_3028_rollback = 'yes';\n" + history_down + '\n')
 
 # One transaction owns the whole round trip: the file's own begin;/rollback; is what makes a failure
 # leave the database at HEAD (and keeps a red assertion from poisoning the rest of the pgTAP job).
