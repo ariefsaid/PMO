@@ -22,7 +22,7 @@ vi.mock('./src/lib/supabase/client', () => ({
     },
   },
 }));
-vi.mock('./src/lib/db/shellBootstrap', () => ({ readShellBootstrap: state.bootstrap, seedShellQueries: state.seed }));
+vi.mock('./src/lib/db/shellBootstrap', () => ({ readShellBootstrap: state.bootstrap, seedShellQueries: state.seed, earlyShellBootstrap: async () => null, dropEarlyShellBootstrap: () => {} }));
 vi.mock('./src/lib/analytics', () => ({ trackAuthLogoutSucceeded: vi.fn() }));
 vi.mock('./src/lib/i18n/I18nProvider', () => ({ I18nProvider: ({ children }: { children: ReactNode }) => children }));
 function mockAppChunk() { vi.doMock('./startupApp', async () => {
