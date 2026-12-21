@@ -10,11 +10,11 @@ insert into projects (id, org_id, name, status) values ('30250000-0000-0000-0000
 insert into timesheets (id, org_id, user_id, week_start_date, status) values
  ('30250000-0000-0000-0000-000000000701','30250000-0000-0000-0000-000000000001','30250000-0000-0000-0000-0000000000a1','2026-06-01','Draft'),
  ('30250000-0000-0000-0000-000000000702','30250000-0000-0000-0000-000000000001','30250000-0000-0000-0000-0000000000a1','2026-06-08','Draft'),
- ('30250000-0000-0000-0000-000000000704','30250000-0000-0000-0000-000000000001','30250000-0000-0000-0000-0000000000a1','2026-06-16','Draft');
+ ('30250000-0000-0000-0000-000000000704','30250000-0000-0000-0000-000000000001','30250000-0000-0000-0000-0000000000a1','2026-06-22','Draft');
 insert into timesheet_entries (id, org_id, timesheet_id, project_id, entry_date, hours, notes) values
  ('30250000-0000-0000-0000-000000000711','30250000-0000-0000-0000-000000000001','30250000-0000-0000-0000-000000000701','30250000-0000-0000-0000-0000000000d1','2026-06-01',4,'old'),
  ('30250000-0000-0000-0000-000000000712','30250000-0000-0000-0000-000000000001','30250000-0000-0000-0000-000000000702','30250000-0000-0000-0000-0000000000d1','2026-06-08',2,null),
- ('30250000-0000-0000-0000-000000000714','30250000-0000-0000-0000-000000000001','30250000-0000-0000-0000-000000000704','30250000-0000-0000-0000-0000000000d1','2026-06-17',2,null);
+ ('30250000-0000-0000-0000-000000000714','30250000-0000-0000-0000-000000000001','30250000-0000-0000-0000-000000000704','30250000-0000-0000-0000-0000000000d1','2026-06-23',2,null);
 -- Historical approved work remains correctable by the finance-capable path.
 set local session_replication_role = replica;
 insert into cost_disciplines (id,org_id,code,name) values
@@ -54,7 +54,7 @@ select throws_ok($$ select public.save_timesheet_entries_batch('[
  '40001',null,'A stale second sheet aborts the entire guarded batch');
 select is((select hours from timesheet_entries where id='30250000-0000-0000-0000-000000000711'),4::numeric,'A failed batch leaves the first sheet unchanged');
 select lives_ok($$ select public.save_timesheet_entries_batch('[{"timesheet_id":"30250000-0000-0000-0000-000000000704","upserts":[
- {"id":"30250000-0000-0000-0000-000000000714","project_id":"30250000-0000-0000-0000-0000000000d1","entry_date":"2026-06-17","hours":3,"notes":null,"work_order_id":null,"discipline_id":null,"original_work_order_id":null,"original_discipline_id":null,"original_hours":2,"original_notes":null}]}]') $$,
+ {"id":"30250000-0000-0000-0000-000000000714","project_id":"30250000-0000-0000-0000-0000000000d1","entry_date":"2026-06-23","hours":3,"notes":null,"work_order_id":null,"discipline_id":null,"original_work_order_id":null,"original_discipline_id":null,"original_hours":2,"original_notes":null}]}]') $$,
  'The batch uses the stored week, including a historical non-Monday week');
 select is((select hours from timesheet_entries where id='30250000-0000-0000-0000-000000000714'),3::numeric,
  'The non-Monday sheet is updated using its real week');
