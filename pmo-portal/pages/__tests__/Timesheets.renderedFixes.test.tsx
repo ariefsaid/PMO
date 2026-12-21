@@ -258,9 +258,9 @@ describe('MP 7.10–7.12 TimesheetsPage, header, tools, and bar rendered regress
 
     // State 2: open Add row picker -> Cancel precedes primary Add row button
     await user.click(screen.getByRole('button', { name: 'Add row' }));
-    const group = screen.getByRole('group', { name: 'Add row' });
+    const group = screen.getByTestId('timesheets-add-row');
     const cancelBtn = within(group).getByRole('button', { name: 'Cancel' });
-    const confirmAddBtn = within(group).getByRole('button', { name: 'Add row' });
+    const confirmAddBtn = within(group).getByRole('button', { name: 'Add this row' });
     expect(cancelBtn.compareDocumentPosition(confirmAddBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     unmount();
 

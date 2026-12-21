@@ -56,9 +56,9 @@ test('JOB-PC1 a project administrator logs a timesheet line, an equipment use an
     await projectPicker.click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(`${run} project`);
     await page.getByRole('option', { name: exactly(`${run} project`) }).first().click();
-    const addRow = page.getByRole('group', { name: 'Add row' });
+    const addRow = page.getByTestId('timesheets-add-row');
     await expect(addRow.getByRole('combobox', { name: 'Work order' })).toContainText(wo.number, { timeout: 20_000 });
-    await addRow.getByRole('button', { name: 'Add row' }).click();
+    await addRow.getByRole('button', { name: 'Add this row' }).click();
     const monday = page.getByRole('textbox', { name: new RegExp(`${run} project.*${wo.number}.*Mon hours`, 'i') });
     await expect(monday).toBeVisible({ timeout: 15_000 });
     await monday.fill('4');

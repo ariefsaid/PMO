@@ -44,6 +44,7 @@ import { TimesheetWeekActions } from './timesheets/TimesheetWeekActions';
 import { TimesheetRowIdentity } from './timesheets/TimesheetRowIdentity';
 import { TimesheetAttributionSummary, TimesheetDisciplineLabel } from './timesheets/TimesheetAttributionSummary';
 import { useTimesheetSpkRequirements } from './timesheets/useTimesheetSpkRequirements';
+import { spkBarMessage } from './timesheets/timesheetSpkRequirement';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { orgDayDate } from '@/src/hooks/useOrgToday';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
@@ -164,9 +165,8 @@ const TimesheetsPage: React.FC = () => {
     if (pendingPrefill && prefillOrders) editor.actions.resolvePrefillDefault(pendingPrefill.projectId, prefillOrders);
   }, [pendingPrefill, prefillOrders, editor.actions]);
   const spkReady = !spk.unavailable && spk.missing.length === 0;
-  const spkMessage = spk.missing.length
-    ? t('timesheets:spkRequired', 'Choose a work order. This project uses work orders.')
-    : spk.unavailable ? t('timesheets:spkUnavailable', 'Load work orders before saving this week.') : undefined;
+  // The row says why ("Pilih SPK. Proyek ini memakai SPK."); the bar names the next step and how many rows it covers.
+  const spkMessage = spkBarMessage(spk, t);
   const [addOpen, setAddOpen] = useState(false);
   const [chosenProject, setChosenProject] = useState<string | null>(null);
   const [chosenAttribution, setChosenAttribution] = useState<CostAttribution>({ workOrderId: null, disciplineId: null });
@@ -283,6 +283,36 @@ const TimesheetsPage: React.FC = () => {
   const headerRowCount = isPending || isError ? undefined : (editable ? editGridRows.length : gridRows.length);
   const headerWeekNumber = isPending || isError ? undefined : getISOWeek(weekStartDate);
 
+  // Owner ruling 21 Dec 2026: "Add row" opens a new row inside the grid; its project, SPK and
+  // discipline choices sit in that row's cells. No separate card above or beside the table.
+  const closeDraft = () => { setChosenProject(null); setChosenAttribution({ workOrderId: null, disciplineId: null }); setAddOpen(false); };
+  const chosenRequirement = chosenProject ? addRequirement.requirements[chosenProject] : undefined;
+  const draftRow = addOpen ? {
+    label: t('timesheets:newRow', 'New row'),
+    project: (
+      <>
+        {projectsPending ? <span role="status">{t('timesheets:picker.loading', 'Loading projects…')}</span> : projectsError ? (
+          <span role="alert">{t('timesheets:picker.error', 'Could not load projects.')} <Button variant="outline" onClick={() => refetchProjects()}>{t('timesheets:picker.retry', 'Retry projects')}</Button></span>
+        ) : (
+          <Combobox id="ts-add-project" noun="project" label={t('timesheets.addAProject', 'Add a project')}
+            value={chosenProject} onChange={(value) => { setChosenProject(value || null); setChosenAttribution({ workOrderId: null, disciplineId: null }); }}
+            serverSearch={{ options: addProjectOptions.slice(0, pickerLimit), status: 'ready', onQueryChange: (q) => { setPickerQuery(q); setPickerLimit(100); }, onOpenChange: (open) => { if (!open) setPickerLimit(100); }, onRetry: () => void refetchProjects(), hasMore: addProjectOptions.length > pickerLimit, onLoadMore: () => setPickerLimit((n) => n + 100), moreLabel: t('meetingCreate:projectSearch.more', 'Show more projects') }}
+            placeholder={pickerOptions.length === 0 ? t('timesheets.picker.none', 'No projects to add') : t('timesheets.picker.select', 'Select a project…')} />
+        )}
+        {chosenProject && <CostAttributionFields key={chosenProject} only="workOrder" idPrefix="ts-new" projectId={chosenProject} value={chosenAttribution} onChange={setChosenAttribution} preselectSoleWorkOrder enabled={afterFirstData} requireWorkOrder={chosenRequirement !== 'optional'} />}
+      </>
+    ),
+    discipline: chosenProject
+      ? <CostAttributionFields key={chosenProject} only="discipline" idPrefix="ts-new" projectId={chosenProject} value={chosenAttribution} onChange={setChosenAttribution} enabled={afterFirstData} />
+      : null,
+    actions: (
+      <>
+        <Button variant="ghost" onClick={closeDraft}>{t('timesheets:cancelRow', 'Cancel')}</Button>
+        <Button disabled={!chosenProject || addRequirement.unavailable} onClick={() => { if (!chosenProject) return; addProject(chosenProject, chosenAttribution); closeDraft(); }}>{t('timesheets:addRowConfirm', 'Add this row')}</Button>
+      </>
+    ),
+  } : null;
+
   const head = <TimesheetWeekToolbar
     weekRangeLabel={weekRangeLabel} weekNumber={headerWeekNumber} rowCount={headerRowCount}
     status={isPending || isError ? undefined : (headerStatus ?? TimesheetStatus.Draft)}
@@ -378,27 +408,6 @@ const TimesheetsPage: React.FC = () => {
       <Card clip>
         <div className="border-b border-border px-3.5 py-2.5">
           <div data-testid="timesheets-entry-actions" className="flex min-w-0 flex-wrap items-center gap-2">
-            {editable && (
-              <div data-testid="timesheets-add-project-control">
-                <Button variant="outline" onClick={() => setAddOpen(true)}>
-                  <Icon name="plus" aria-hidden /> {t('timesheets:addRow', 'Add row')}
-                </Button>
-                {addOpen && <Card role="group" aria-label={t('timesheets:addRow', 'Add row')} className="mt-2 grid gap-3 p-4">
-                    <h3 className="font-semibold">{t('timesheets:addRow', 'Add row')}</h3>
-                    {projectsPending ? <span role="status">{t('timesheets:picker.loading', 'Loading projects…')}</span> : projectsError ? (
-                      <span role="alert">{t('timesheets:picker.error', 'Could not load projects.')} <Button variant="outline" onClick={() => refetchProjects()}>{t('timesheets:picker.retry', 'Retry projects')}</Button></span>
-                    ) : (
-                      <Combobox id="ts-add-project" noun="project" label={t('timesheets.addAProject', 'Add a project')}
-                        value={chosenProject} onChange={(value) => { setChosenProject(value || null); setChosenAttribution({ workOrderId: null, disciplineId: null }); }}
-                        serverSearch={{ options: addProjectOptions.slice(0, pickerLimit), status: 'ready', onQueryChange: (q) => { setPickerQuery(q); setPickerLimit(100); }, onOpenChange: (open) => { if (!open) setPickerLimit(100); }, onRetry: () => void refetchProjects(), hasMore: addProjectOptions.length > pickerLimit, onLoadMore: () => setPickerLimit((n) => n + 100), moreLabel: t('meetingCreate:projectSearch.more', 'Show more projects') }}
-                        placeholder={pickerOptions.length === 0 ? t('timesheets.picker.none', 'No projects to add') : t('timesheets.picker.select', 'Select a project…')} />
-                    )}
-                    {chosenProject && <CostAttributionFields key={chosenProject} idPrefix="ts-new" projectId={chosenProject} value={chosenAttribution} onChange={setChosenAttribution} preselectSoleWorkOrder enabled={afterFirstData} requireWorkOrder={addRequirement.requirements[chosenProject] !== 'optional'} />}
-                    <Button variant="ghost" onClick={() => setAddOpen(false)}>{t('timesheets:cancelRow', 'Cancel')}</Button>
-                    <Button disabled={!chosenProject || addRequirement.unavailable} onClick={() => { if (!chosenProject) return; addProject(chosenProject, chosenAttribution); setChosenProject(null); setChosenAttribution({ workOrderId: null, disciplineId: null }); setAddOpen(false); }}>{t('timesheets:addRow', 'Add row')}</Button>
-                </Card>}
-              </div>
-            )}
             {canEnterTimesheet && (
               <div data-testid="timesheets-copy-last-week" className="inline-flex items-center gap-2">
                 <Button
@@ -421,20 +430,17 @@ const TimesheetsPage: React.FC = () => {
         </div>
 
         {editable ? (
-          <>
-            <TimesheetGrid days={gridDays} rows={editGridRows} editable notes={editNotes} rawHours={editRawHours}
-              invalidCells={invalidCells} onCellChange={setCell} onNoteChange={setNote} onDeleteRow={requestDelete}
-              hideMobileWeekTotal={!isDesktop}
-              renderAttribution={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetAttributionSummary row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} missing={spk.missing.includes(rowId)} enabled={afterFirstData} /> : null; }}
-              renderDiscipline={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetDisciplineLabel id={row.attribution.disciplineId} enabled={afterFirstData} /> : null; }}
-              renderIdentity={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetRowIdentity {...row} enabled={afterFirstData} missing={spk.missing.includes(rowId)} /> : null; }} />
-            {editGridRows.length === 0 && <ListState testId="timesheets-empty" variant="empty" icon="clock" title={t('timesheets.emptyEdit.title', 'No hours logged this week')} />}
-          </>
+          <TimesheetGrid days={gridDays} rows={editGridRows} editable notes={editNotes} rawHours={editRawHours}
+            invalidCells={invalidCells} onCellChange={setCell} onNoteChange={setNote} onDeleteRow={requestDelete}
+            hideMobileWeekTotal={!isDesktop}
+            onAddRow={() => setAddOpen(true)} addRowLabel={t('timesheets:addRow', 'Add row')} draftRow={draftRow}
+            emptyContent={<ListState testId="timesheets-empty" variant="empty" icon="clock" title={t('timesheets.emptyEdit.title', 'No hours logged this week')} />}
+            renderAttribution={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetAttributionSummary row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} missing={spk.missing.includes(rowId)} enabled={afterFirstData} /> : null; }}
+            renderDiscipline={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetDisciplineLabel id={row.attribution.disciplineId} enabled={afterFirstData} /> : null; }}
+            renderIdentity={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetRowIdentity {...row} enabled={afterFirstData} missing={spk.missing.includes(rowId)} /> : null; }} />
         ) : (
-          <>
-            {gridRows.length === 0 && <div data-testid="timesheets-empty"><ListState variant="empty" icon="clock" title={t('timesheets.empty.title', 'No hours logged this week')} /></div>}
-            <TimesheetGrid days={gridDays} rows={gridRows} />
-          </>
+          <TimesheetGrid days={gridDays} rows={gridRows}
+            emptyContent={<div data-testid="timesheets-empty"><ListState variant="empty" icon="clock" title={t('timesheets.empty.title', 'No hours logged this week')} /></div>} />
         )}
       </Card>
 

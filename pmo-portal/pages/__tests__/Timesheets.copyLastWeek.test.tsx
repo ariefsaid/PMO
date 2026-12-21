@@ -199,12 +199,13 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     const user = userEvent.setup();
     renderAtUrl();
     await user.click(within(screen.getByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' }));
-    const dialog = screen.getByRole('group', { name: 'Add row' });
+    const dialog = screen.getByTestId('timesheets-add-row');
     await user.click(within(dialog).getByRole('combobox', { name: 'Add a project' }));
     await user.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'Windmill');
     await user.click(await screen.findByRole('option', { name: /Windmill Grid Alpha/ }));
-    expect(within(dialog).getByTestId('cost-attribution-stub')).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Add row' }));
+    // The SPK and the discipline choices sit in their own cells of the new row.
+    expect(within(dialog).getAllByTestId('cost-attribution-stub')).toHaveLength(2);
+    await user.click(within(dialog).getByRole('button', { name: 'Add this row' }));
     expect(screen.getByTestId('tsgrid-table')).toHaveTextContent('Windmill Grid Alpha');
   });
   it('blocks a required work order and keeps an internal project submittable', () => {
@@ -252,7 +253,7 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     expect(copyButton()).toBeDisabled();
   });
 
-  it('keeps the status in the page header and the project picker together in the action row', () => {
+  it('keeps the status in the page header, Copy last week in the action row and Add row inside the grid', () => {
     const lastMon = lastWeekStr();
     sheetsState.data = [
       sheet('Draft', lastMon, [
@@ -266,7 +267,9 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     const projectControl = screen.getByTestId('timesheets-add-project-control');
     expect(within(header).getByText('Draft')).toBeInTheDocument();
     expect(within(projectControl).getByRole('button', { name: 'Add row' })).toBeInTheDocument();
-    expect(projectControl.parentElement).toBe(actions);
+    // Owner ruling 21 Dec 2026: the add-row action sits in the grid, not in the action row.
+    expect(within(screen.getByTestId('tsgrid-table')).getByTestId('timesheets-add-project-control')).toBe(projectControl);
+    expect(actions.contains(projectControl)).toBe(false);
     expect(within(actions).getByRole('button', { name: /^Copy last week/ })).toBeEnabled();
   });
 

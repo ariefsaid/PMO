@@ -83,7 +83,9 @@
   },
   "footer": {
     "fixHoursToSubmit": "Perbaiki jam yang ditandai merah untuk mengajukan",
-    "addHoursToSubmit": "Tambah baris dan isi jam untuk mengirim"
+    "addHoursToSubmit": "Tambah baris dan isi jam untuk mengirim",
+    "chooseSpkFirst_one": "Pilih SPK untuk {{count}} baris dulu",
+    "chooseSpkFirst_other": "Pilih SPK untuk {{count}} baris dulu"
   },
   "saveState": {
     "stale": "Minggu ini berubah di tempat lain. Muat ulang halaman, lalu periksa perubahan Anda.",
@@ -144,5 +146,7 @@
   "submitHoursWeek": "Kirim {{hours}} jam minggu {{week}}",
   "identityProjectLevel": "Tingkat proyek",
   "identityMissingWorkOrder": "SPK belum dipilih",
-  "identityNoDiscipline": "Tanpa disiplin"
+  "identityNoDiscipline": "Tanpa disiplin",
+  "newRow": "Baris baru",
+  "addRowConfirm": "Tambahkan baris"
 }

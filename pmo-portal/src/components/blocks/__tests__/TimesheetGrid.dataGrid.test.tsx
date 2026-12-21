@@ -1,0 +1,77 @@
+import React from 'react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { TimesheetGrid } from '../TimesheetGrid';
+
+const viewport = vi.hoisted(() => ({ desktop: true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => viewport.desktop }));
+const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((label, i) => ({ label, dateNum: String(i + 1), weekend: i > 4 }));
+const row = { id: 'one', project: 'Project', code: 'P1', workOrderLabel: 'WO 1', disciplineLabel: 'Civil', hours: [2, 0, 0, 0, 0, 0, 0] };
+const draft = {
+  label: 'New row',
+  project: <span>project and SPK choice</span>,
+  discipline: <span>discipline choice</span>,
+  actions: <button type="button">Add this row</button>,
+};
+
+describe('timesheet week on the library data grid (owner ruling 21 Dec)', () => {
+  it('renders the desktop week as the ReUI data grid at full width', () => {
+    viewport.desktop = true;
+    render(<TimesheetGrid days={days} rows={[row]} editable />);
+    const table = screen.getByTestId('tsgrid-table').querySelector('table');
+    expect(table).toHaveAttribute('data-slot', 'data-grid-table');
+    expect(table!.className).toContain('w-full');
+    expect(screen.getByTestId('tsgrid-table').className).not.toMatch(/max-w-/);
+  });
+
+  it('offers "Add row" as a row inside the grid body', async () => {
+    viewport.desktop = true;
+    const onAddRow = vi.fn();
+    render(<TimesheetGrid days={days} rows={[row]} editable onAddRow={onAddRow} addRowLabel="Add row" />);
+    const trigger = screen.getByTestId('timesheets-add-project-control');
+    expect(trigger.closest('tbody')).not.toBeNull();
+    await userEvent.setup().click(within(trigger).getByRole('button', { name: 'Add row' }));
+    expect(onAddRow).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts the draft choices in the cells of a new grid row after the existing rows', () => {
+    viewport.desktop = true;
+    render(<TimesheetGrid days={days} rows={[row]} editable onAddRow={() => {}} addRowLabel="Add row" draftRow={draft} />);
+    const draftRow = screen.getByRole('row', { name: 'New row' });
+    expect(draftRow).toHaveAttribute('data-testid', 'timesheets-add-row');
+    const cells = within(draftRow).getAllByRole('cell');
+    expect(cells[0]).toHaveTextContent('project and SPK choice');
+    expect(cells[1]).toHaveTextContent('discipline choice');
+    expect(within(draftRow).getByRole('button', { name: 'Add this row' })).toBeInTheDocument();
+    // The draft replaces the trigger, and it follows the existing row, so the table never moves down.
+    expect(screen.queryByTestId('timesheets-add-project-control')).toBeNull();
+    const existing = screen.getByText('WO 1').closest('tr')!;
+    expect(existing.compareDocumentPosition(draftRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps the day columns and zero totals for an empty week with the empty line and add row inside the grid', () => {
+    viewport.desktop = true;
+    render(<TimesheetGrid days={days} rows={[]} editable onAddRow={() => {}} addRowLabel="Add row"
+      emptyContent={<div data-testid="timesheets-empty">No rows this week</div>} />);
+    const table = screen.getByTestId('tsgrid-table').querySelector('table')!;
+    for (const day of days) expect(within(table).getByRole('columnheader', { name: new RegExp(day.label) })).toBeInTheDocument();
+    for (const i of days.keys()) expect(screen.getByTestId(`tsgrid-daily-total-${i}`)).toHaveTextContent('0');
+    expect(screen.getByTestId('tsgrid-grand-total')).toHaveTextContent('0');
+    expect(table.contains(screen.getByTestId('timesheets-empty'))).toBe(true);
+    expect(table.contains(screen.getByTestId('timesheets-add-project-control'))).toBe(true);
+  });
+
+  it('keeps the add row and draft in the phone day view', () => {
+    viewport.desktop = false;
+    const { rerender } = render(<TimesheetGrid days={days} rows={[]} editable onAddRow={() => {}} addRowLabel="Add row"
+      emptyContent={<div data-testid="timesheets-empty">No rows this week</div>} />);
+    const stack = screen.getByTestId('tsgrid-mobile');
+    expect(stack.contains(screen.getByTestId('timesheets-empty'))).toBe(true);
+    expect(within(screen.getByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' })).toBeInTheDocument();
+    rerender(<TimesheetGrid days={days} rows={[]} editable onAddRow={() => {}} addRowLabel="Add row" draftRow={draft} />);
+    const group = screen.getByRole('group', { name: 'New row' });
+    expect(group).toHaveAttribute('data-testid', 'timesheets-add-row');
+    expect(within(group).getByRole('button', { name: 'Add this row' })).toBeInTheDocument();
+  });
+});
