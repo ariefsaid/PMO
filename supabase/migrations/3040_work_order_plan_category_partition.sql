@@ -16,7 +16,7 @@
 --   • The same rule holds for a direct table write. Authenticated keeps UPDATE (value, note) and DELETE on the table
 --     (0997), so a client could otherwise raise a portion, lower the total or delete it without the RPC. A deferrable
 --     constraint trigger re-checks each touched work order after the statement, under a per-work-order advisory lock
---     that the RPC takes too. The RPC defers the trigger to its own end, so one form may move the total and the
+--     that the RPC takes first and the row guard takes before each direct-budget row. The RPC defers the trigger to its own end, so one form may move the total and the
 --     portions in any order, and then checks it at once. Both refuse with WPVA_PLAN_PORTIONS.
 --   • The 0997/1170 row guard covers every writer: a category is on the figure's own organisation, a new figure takes
 --     a live category, and a figure keeps its category, so one archived later stays on the figures that already name it.
@@ -61,6 +61,12 @@ declare
   v_row public.work_order_plan_lines := case when tg_op = 'DELETE' then old else new end;
   v_org uuid; v_project uuid; v_status public.work_order_status;
 begin
+  -- 3040: a direct-budget write takes the work order's partition lock before anything else of this row, the key the
+  -- form RPC takes first and the partition trigger takes again. A writer that comes here first holds it for its whole
+  -- statement, so a form and a direct write on one work order queue in one order.
+  if v_row.kind = 'direct_budget' then
+    perform pg_advisory_xact_lock(hashtextextended(v_row.work_order_id::text, 0));
+  end if;
   select w.org_id, w.project_id, w.status into v_org, v_project, v_status
     from public.work_orders w where w.id = v_row.work_order_id;
   if tg_op = 'UPDATE' and (new.work_order_id is distinct from old.work_order_id or new.project_id is distinct from old.project_id
@@ -122,8 +128,8 @@ end $$;
 -- The form RPC runs as its caller, so its insert needs the new column.
 grant insert (category_id) on public.work_order_plan_lines to authenticated;
 
--- Owner ruling 8 for every writer. After a statement inserts, updates or deletes a whole-order direct-budget figure
--- (the total or a portion), the work order's portions must not exceed its total, and a portion needs a total.
+-- Owner ruling 8 for every writer. After a statement inserts, updates or deletes a direct-budget figure, the work
+-- order's portions must not exceed its total, and a portion needs a total.
 -- A definer, so the check sees every figure of the work order whatever the writer's row access. The advisory lock is
 -- the one set_work_order_plan takes: two writers of the same work order check one after the other, and each check reads
 -- the other's committed figures. Deferrable: the form RPC defers it to its own end, then checks it at once.
@@ -134,7 +140,10 @@ declare
   v_total numeric;
   v_portions numeric;
 begin
-  if v_row.kind <> 'direct_budget' or v_row.section_id is not null or v_row.discipline_id is not null then
+  -- Every direct-budget write is checked, not only whole-order rows: a figure may move between sections
+  -- (UPDATE (section_id), 1170), so the total moved into a section leaves its portions without a total. The kind and
+  -- the work order of a figure never change (the row guard), so the old and the new row name the same work order.
+  if v_row.kind <> 'direct_budget' then
     return null;
   end if;
   perform pg_advisory_xact_lock(hashtextextended(v_row.work_order_id::text, 0));
@@ -196,7 +205,7 @@ begin
                  or (x ? 'note' and jsonb_typeof(x->'note') not in ('string', 'null'))
                  or (x ? 'section_id' and jsonb_typeof(x->'section_id') not in ('string', 'null'))
                  or jsonb_typeof(x->'value') not in ('string', 'null'))
-     or (select count(*) <> count(distinct (x->>'kind', nullif(x->>'section_id', ''), nullif(x->>'category_id', '')))
+     or (select count(*) <> count(distinct (x->>'kind', lower(nullif(x->>'section_id', '')), lower(nullif(x->>'category_id', ''))))
            from jsonb_array_elements(p_changes) x) then
     raise exception 'invalid plan changes' using errcode = '22023';
   end if;

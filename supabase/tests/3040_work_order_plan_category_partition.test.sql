@@ -105,6 +105,15 @@ select ok(
              and t.tgtype & 28 = 28),
   'a deferrable constraint trigger checks the partition after every insert, update and delete');
 select ok(
+  exists (select 1 from pg_trigger t
+           where t.tgrelid = 'public.work_order_plan_lines'::regclass and t.tgname = 'work_order_plan_lines_partition'
+             and t.tgenabled = 'O' and t.tgtype & 1 = 1),
+  'the partition trigger is enabled and runs for each row');
+select ok(
+  (select r.rolbypassrls or r.rolsuper from pg_proc p join pg_roles r on r.oid = p.proowner
+    where p.oid = to_regprocedure('public.check_work_order_plan_partition()')),
+  'the partition check runs as an owner that bypasses row access, so it sees every figure of the work order');
+select ok(
   not has_function_privilege('authenticated', 'public.check_work_order_plan_partition()', 'EXECUTE')
     and not has_function_privilege('anon', 'public.check_work_order_plan_partition()', 'EXECUTE'),
   'the partition check is never client-callable');
@@ -511,6 +520,12 @@ select lives_ok($dw7$
   update public.work_order_plan_lines set value = value
    where work_order_id = '30400000-0000-0000-0000-000000000401' and kind = 'direct_budget' $dw7$,
   'a statement touching the total, a portion and a discipline figure at once is checked on its result');
+select is((select string_agg(coalesce(category_id::text, discipline_id::text, 'total') || '=' || value::text, ', '
+                             order by category_id nulls first, discipline_id nulls first)
+             from public.work_order_plan_lines
+            where work_order_id = '30400000-0000-0000-0000-000000000401' and kind = 'direct_budget'),
+  'total=600, 30400000-0000-0000-0000-000000000501=40, ' || (select id::text from cat where label = 'civ') || '=600.00',
+  'the checked statement kept every figure: total 600, the CIV portion 600, the discipline figure 40');
 
 -- The form checks once every change is applied, whatever their order: the trigger waits for the end of the form.
 select is(public.set_work_order_plan('30400000-0000-0000-0000-0000000000d1', '30400000-0000-0000-0000-000000000401',
@@ -525,6 +540,47 @@ select throws_ok($dw8$
   update public.work_order_plan_lines set value = 501 where id = (select id from pl where label = 'civ') $dw8$,
   '23514', 'WPVA_PLAN_PORTIONS: the category portions exceed the direct budget; lower them first',
   'after a form, a direct write is checked straight away again (the form does not leave the check deferred)');
+
+-- A figure may move between sections (1170 grants UPDATE (section_id)). Moving the total into a section takes it away
+-- from its portions, so it is refused like a delete.
+select throws_ok($dw11$
+  update public.work_order_plan_lines set section_id = (select id from sec where label = 's')
+   where id = (select id from pl where label = 'total') $dw11$,
+  '23514', 'WPVA_PLAN_PORTIONS: the category portions exceed the direct budget; lower them first',
+  'a direct move of the total into a section while portions exist is refused');
+select is((select section_id from public.work_order_plan_lines where id = (select id from pl where label = 'total')), null::uuid,
+  'the refused move leaves the total without a section');
+
+-- A client may defer the check inside its own transaction. It still runs when the client sets it immediate again
+-- (and at commit, which this one-transaction file cannot reach).
+select lives_ok($dw12$
+  do $d$ begin
+    set constraints public.work_order_plan_lines_partition deferred;
+    update public.work_order_plan_lines set value = 900 where id = (select id from pl where label = 'civ');
+    update public.work_order_plan_lines set value = 400 where id = (select id from pl where label = 'civ');
+    set constraints public.work_order_plan_lines_partition immediate;
+  end $d$ $dw12$,
+  'a client that defers the check may pass through a breach it repairs before the check runs');
+select throws_ok($dw13$
+  do $d$ begin
+    set constraints public.work_order_plan_lines_partition deferred;
+    update public.work_order_plan_lines set value = 900 where id = (select id from pl where label = 'civ');
+    set constraints public.work_order_plan_lines_partition immediate;
+  end $d$ $dw13$,
+  '23514', 'WPVA_PLAN_PORTIONS: the category portions exceed the direct budget; lower them first',
+  'a client that defers the check and leaves a breach is refused when the check runs');
+select is((select value from public.work_order_plan_lines where id = (select id from pl where label = 'civ')), 400::numeric,
+  'the refused deferred breach wrote nothing');
+
+-- A portion needs a total: a work order without a direct budget takes no portion.
+select pg_temp.act_as('30400000-0000-0000-0000-0000000000b1');
+select throws_ok($dw14$
+  insert into public.work_order_plan_lines (project_id, work_order_id, category_id, kind, value)
+  values ('30400000-0000-0000-0000-0000000000d9', '30400000-0000-0000-0000-000000000409', (select id from cat where label = 'b_civ'),
+          'direct_budget', 0) $dw14$,
+  '23514', 'WPVA_PLAN_PORTIONS: the category portions exceed the direct budget; lower them first',
+  'a direct insert of a portion on a work order with no total is refused, even a portion of zero');
+select pg_temp.act_as('30400000-0000-0000-0000-0000000000a2');
 
 -- A cancelled work order: a direct update and a direct delete stay frozen.
 select throws_ok($dw9$

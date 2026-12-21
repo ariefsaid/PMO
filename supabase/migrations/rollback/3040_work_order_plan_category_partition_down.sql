@@ -3,6 +3,8 @@
 -- category portion somebody saved, refuse when an entry point was replaced after 3040, and let the
 -- column drop fail closed while anything else still depends on it. Audit events stay untouched.
 -- Roll back 3042 first: its readers name the category column, and a dropped column would break them at run time.
+-- One transaction, so the table lock below holds until the column is gone.
+begin;
 do $$ begin
   if current_setting('app.allow_3040_rollback', true) is distinct from 'yes' then
     raise exception 'Set app.allow_3040_rollback to yes after retiring work-order plan category clients';
@@ -10,6 +12,10 @@ do $$ begin
 end $$;
 do $$
 begin
+  -- Hold off every writer until the rollback commits, so no portion lands after this check.
+  if to_regclass('public.work_order_plan_lines') is not null then
+    lock table public.work_order_plan_lines in share row exclusive mode;
+  end if;
   if to_regclass('public.work_order_plan_lines') is not null
      and exists (select 1 from public.work_order_plan_lines where category_id is not null) then
     raise exception '3040 rollback refused: work_order_plan_lines carries category portions; remove them before rollback';
@@ -33,10 +39,10 @@ do $$
 declare v record; v_oid regprocedure; v_src text;
 begin
   for v in select * from (values
-    ('public.check_work_order_plan_line()', '158d38edf0fdce93119c1148ddbc523d'),
+    ('public.check_work_order_plan_line()', '56c30a721ebd8e74091bbeb03de5791c'),
     ('public.audit_work_order_plan_line()', 'c29df8fc5b2425364d2b16fa7e9dc55d'),
-    ('public.set_work_order_plan(uuid,uuid,jsonb)', 'ac1d132f7945e17ee14d364463894497'),
-    ('public.check_work_order_plan_partition()', 'cc682e81751ba4fe0cc57113ab3ed355')) as checks(signature, expected) loop
+    ('public.set_work_order_plan(uuid,uuid,jsonb)', 'f6e1a042ead9b6dafd3b46dad9ccabd3'),
+    ('public.check_work_order_plan_partition()', 'c3a0007e82db817651b8d85a1d876430')) as checks(signature, expected) loop
     v_oid := to_regprocedure(v.signature);
     if v_oid is null then raise exception '3040 rollback: function missing: %', v.signature; end if;
     select prosrc into v_src from pg_proc where oid = v_oid;
@@ -176,3 +182,4 @@ begin
   execute 'alter table public.work_order_plan_lines drop constraint if exists work_order_plan_lines_category_whole_direct_check';
   execute 'alter table public.work_order_plan_lines drop column category_id';
 end $reverse$;
+commit;
