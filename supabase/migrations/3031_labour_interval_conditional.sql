@@ -26,8 +26,8 @@ declare v_org uuid; v_class uuid; v_from date; v_to date; v_observed jsonb; v_ex
   v_kind text; v_subject text;
 begin
   -- Reject unauthorized callers before taking a broad table lock.
-  perform public.labour_cost_gate();
   perform public.assert_not_light();
+  perform public.labour_cost_gate();
   perform public.assert_is_active_member();
   lock table public.labour_cost_rates in share row exclusive mode;
   v_org := public.labour_conditional_interval_gate();
@@ -67,8 +67,8 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_org uuid; v_id uuid; v_observed jsonb; v_intervals jsonb; v_expected_intervals jsonb; v_until date; v_row public.labour_cost_rates%rowtype;
 begin
   -- Reject unauthorized callers before taking a broad table lock.
-  perform public.labour_cost_gate();
   perform public.assert_not_light();
+  perform public.labour_cost_gate();
   perform public.assert_is_active_member();
   lock table public.labour_cost_rates in share row exclusive mode;
   v_org := public.labour_conditional_interval_gate();
@@ -98,8 +98,8 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_org uuid; v_id uuid; v_observed jsonb; v_intervals jsonb; v_expected_intervals jsonb; v_until date; v_row public.labour_cost_rates%rowtype;
 begin
   -- Reject unauthorized callers before taking a broad table lock.
-  perform public.labour_cost_gate();
   perform public.assert_not_light();
+  perform public.labour_cost_gate();
   perform public.assert_is_active_member();
   lock table public.labour_cost_rates in share row exclusive mode;
   v_org := public.labour_conditional_interval_gate();
@@ -130,8 +130,8 @@ declare v_org uuid; v_class uuid; v_from date; v_to date; v_observed jsonb; v_ex
   v_worker uuid;
 begin
   -- Reject unauthorized callers before taking a broad table lock.
-  perform public.labour_cost_gate();
   perform public.assert_not_light();
+  perform public.labour_cost_gate();
   perform public.assert_is_active_member();
   lock table public.labour_class_assignments in share row exclusive mode;
   v_org := public.labour_conditional_interval_gate();
@@ -168,8 +168,8 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_org uuid; v_id uuid; v_observed jsonb; v_intervals jsonb; v_expected_intervals jsonb; v_until date; v_row public.labour_class_assignments%rowtype;
 begin
   -- Reject unauthorized callers before taking a broad table lock.
-  perform public.labour_cost_gate();
   perform public.assert_not_light();
+  perform public.labour_cost_gate();
   perform public.assert_is_active_member();
   lock table public.labour_class_assignments in share row exclusive mode;
   v_org := public.labour_conditional_interval_gate();
@@ -199,8 +199,8 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_org uuid; v_id uuid; v_observed jsonb; v_intervals jsonb; v_expected_intervals jsonb; v_until date; v_row public.labour_class_assignments%rowtype;
 begin
   -- Reject unauthorized callers before taking a broad table lock.
-  perform public.labour_cost_gate();
   perform public.assert_not_light();
+  perform public.labour_cost_gate();
   perform public.assert_is_active_member();
   lock table public.labour_class_assignments in share row exclusive mode;
   v_org := public.labour_conditional_interval_gate();

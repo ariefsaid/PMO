@@ -1,7 +1,7 @@
 -- Conditional interval writes compare complete observations under locks; no database run is implied.
 begin;
 create extension if not exists pgtap;
-select plan(21);
+select plan(41);
 insert into organizations (id,name,default_currency) values
  ('30310000-0000-0000-0000-000000000001','Interval A','IDR'),
  ('30310000-0000-0000-0000-000000000002','Interval B','IDR');
@@ -15,10 +15,52 @@ insert into profiles (id,org_id,full_name,email,role,status) values
  ('30310000-0000-0000-0000-000000000013','30310000-0000-0000-0000-000000000002','Other','interval-other@example.com','Admin','active');
 insert into people (id,org_id,kind,code,name) values
  ('30310000-0000-0000-0000-000000000021','30310000-0000-0000-0000-000000000001','own','I1','Worker');
+insert into auth.users (id,email) values
+ ('30310000-0000-0000-0000-000000000014','interval-field@example.com'),
+ ('30310000-0000-0000-0000-000000000015','interval-disabled@example.com');
+insert into profiles (id,org_id,full_name,email,role,status,built_in_role) values
+ ('30310000-0000-0000-0000-000000000014','30310000-0000-0000-0000-000000000001','Field','interval-field@example.com','Engineer','active','field_user'),
+ ('30310000-0000-0000-0000-000000000015','30310000-0000-0000-0000-000000000001','Disabled','interval-disabled@example.com','Admin','disabled',null);
 create function pg_temp.act_as(p_uid uuid) returns void language sql as $$
  select set_config('request.jwt.claims',json_build_object('sub',p_uid,'role','authenticated')::text,true)
 $$;
+select ok(not has_function_privilege('authenticated','public.labour_conditional_interval_gate()','EXECUTE'),
+ 'Only the interval writers can call the internal gate on behalf of a member');
+select ok(not has_function_privilege('anon','public.labour_conditional_interval_gate()','EXECUTE'),
+ 'Anonymous calls cannot use the interval gate');
+select ok(not has_function_privilege('anon','public.save_labour_rate_if_current(jsonb, jsonb)','EXECUTE'), 'Anonymous calls cannot use save_labour_rate_if_current');
+select ok(not has_function_privilege('anon','public.end_labour_rate_if_current(jsonb, date, jsonb)','EXECUTE'), 'Anonymous calls cannot use end_labour_rate_if_current');
+select ok(not has_function_privilege('anon','public.archive_labour_rate_if_current(jsonb, jsonb)','EXECUTE'), 'Anonymous calls cannot use archive_labour_rate_if_current');
+select ok(not has_function_privilege('anon','public.save_labour_assignment_if_current(jsonb, jsonb)','EXECUTE'), 'Anonymous calls cannot use save_labour_assignment_if_current');
+select ok(not has_function_privilege('anon','public.end_labour_assignment_if_current(jsonb, date, jsonb)','EXECUTE'), 'Anonymous calls cannot use end_labour_assignment_if_current');
+select ok(not has_function_privilege('anon','public.archive_labour_assignment_if_current(jsonb, jsonb)','EXECUTE'), 'Anonymous calls cannot use archive_labour_assignment_if_current');
 set local role authenticated;
+select pg_temp.act_as('30310000-0000-0000-0000-000000000014');
+select throws_ilike($$select public.save_labour_rate_if_current(null,null)$$,
+ 'LIGHT_ACCOUNT%', 'Field account is refused before save_labour_rate_if_current reads any data');
+select throws_ilike($$select public.end_labour_rate_if_current(null,null,null)$$,
+ 'LIGHT_ACCOUNT%', 'Field account is refused before end_labour_rate_if_current reads any data');
+select throws_ilike($$select public.archive_labour_rate_if_current(null,null)$$,
+ 'LIGHT_ACCOUNT%', 'Field account is refused before archive_labour_rate_if_current reads any data');
+select throws_ilike($$select public.save_labour_assignment_if_current(null,null)$$,
+ 'LIGHT_ACCOUNT%', 'Field account is refused before save_labour_assignment_if_current reads any data');
+select throws_ilike($$select public.end_labour_assignment_if_current(null,null,null)$$,
+ 'LIGHT_ACCOUNT%', 'Field account is refused before end_labour_assignment_if_current reads any data');
+select throws_ilike($$select public.archive_labour_assignment_if_current(null,null)$$,
+ 'LIGHT_ACCOUNT%', 'Field account is refused before archive_labour_assignment_if_current reads any data');
+select pg_temp.act_as('30310000-0000-0000-0000-000000000015');
+select throws_ok($$select public.save_labour_rate_if_current(null,null)$$,
+ '42501',null,'Disabled member cannot use save_labour_rate_if_current');
+select throws_ok($$select public.end_labour_rate_if_current(null,null,null)$$,
+ '42501',null,'Disabled member cannot use end_labour_rate_if_current');
+select throws_ok($$select public.archive_labour_rate_if_current(null,null)$$,
+ '42501',null,'Disabled member cannot use archive_labour_rate_if_current');
+select throws_ok($$select public.save_labour_assignment_if_current(null,null)$$,
+ '42501',null,'Disabled member cannot use save_labour_assignment_if_current');
+select throws_ok($$select public.end_labour_assignment_if_current(null,null,null)$$,
+ '42501',null,'Disabled member cannot use end_labour_assignment_if_current');
+select throws_ok($$select public.archive_labour_assignment_if_current(null,null)$$,
+ '42501',null,'Disabled member cannot use archive_labour_assignment_if_current');
 select pg_temp.act_as('30310000-0000-0000-0000-000000000011');
 select public.save_labour_cost_settings(true);
 create temp table cls as select id from public.labour_cost_classes where code='direct';

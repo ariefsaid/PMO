@@ -1,0 +1,8 @@
+# Active Admin and Finance members can update observed labour intervals.
+# See 3031_labour_interval_conditional.test.sql.
+archive_labour_assignment_if_current
+archive_labour_rate_if_current
+end_labour_assignment_if_current
+end_labour_rate_if_current
+save_labour_assignment_if_current
+save_labour_rate_if_current
