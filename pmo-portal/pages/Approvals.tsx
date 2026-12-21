@@ -1072,6 +1072,7 @@ const ApprovalsPageBody: React.FC = () => {
           placeholder: t('approvalInbox:search.placeholder', 'Search approvals…'),
           value: search,
           onChange: setSearch,
+          inHeader: true,
         } : undefined}
         className="[&_[data-slot=card]_[data-slot=card]]:rounded-none [&_[data-slot=card]_[data-slot=card]]:border-0 [&_[data-slot=card]_[data-slot=card]]:shadow-none [&_[data-slot=card]_[data-slot=card]]:ring-0 [&_[data-slot=card]_[data-slot=card]]:px-0 [&_[data-slot=card]_[data-slot=card]>div:first-child]:px-0 [&_[data-slot=card]_[data-slot=card]_:is(p,li)]:px-0"
       >

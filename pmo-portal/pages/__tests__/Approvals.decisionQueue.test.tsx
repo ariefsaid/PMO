@@ -336,22 +336,22 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     ]);
   });
 
-  it('E06-REQ-04: paginates 5 per page, persists ?page=2 across reload, resets on scope/search, and clamps stale ?page=99', async () => {
+  it('E06-REQ-04: paginates 25 per page, persists ?page=2 across reload, resets on scope/search, and clamps stale ?page=99', async () => {
     state.role = 'Project Manager';
-    state.proc.data = Array.from({ length: 7 }, (_, i) =>
-      makeProc(`p${i + 1}`, `Order ${i + 1}`, `2026-11-${String(10 + i).padStart(2, '0')}T08:00:00Z`, 1000 * (i + 1)),
+    state.proc.data = Array.from({ length: 27 }, (_, i) =>
+      makeProc(`p${i + 1}`, `Order ${i + 1}`, new Date(Date.UTC(2026, 10, 10 + i, 8)).toISOString(), 1000 * (i + 1)),
     );
 
     const view = renderApprovals('/approvals?scope=procurement', 1440);
-    expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 1 to 5 of 7');
-    expect(within(screen.getByTestId('approvals-queue-list')).getAllByRole('button')).toHaveLength(5);
+    expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 1 to 25 of 27');
+    expect(within(screen.getByTestId('approvals-queue-list')).getAllByRole('button')).toHaveLength(25);
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
 
     // Click numbered Page 2 button -> URL becomes ?scope=procurement&page=2 and Next disables on last page
     await userEvent.click(screen.getByRole('button', { name: 'Page 2' }));
     expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
-    expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 6 to 7 of 7');
+    expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 26 to 27 of 27');
     expect(within(screen.getByTestId('approvals-queue-list')).getAllByRole('button')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
@@ -360,7 +360,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     // Click Previous -> returns to page 1 and removes ?page=
     await userEvent.click(screen.getByRole('button', { name: 'Previous' }));
     expect(screen.getByTestId('dq-location')).not.toHaveTextContent('page=');
-    expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 1 to 5 of 7');
+    expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 1 to 25 of 27');
 
     // Click Next back to page 2, then click Page 1 directly
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
@@ -373,20 +373,20 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search approvals' }), 'Order 1');
     expect(screen.getByTestId('dq-location')).not.toHaveTextContent('page=2');
-    expect(within(screen.getByTestId('approvals-queue-list')).getAllByRole('button')).toHaveLength(1);
+    expect(within(screen.getByTestId('approvals-queue-list')).getAllByRole('button')).toHaveLength(11);
 
     view.unmount();
 
     // Reload directly at ?scope=procurement&page=2
     const reloaded = renderApprovals('/approvals?scope=procurement&page=2', 1440);
-    expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 6 to 7 of 7');
-    expect(screen.getByRole('button', { name: /Order 6/ })).toBeInTheDocument();
+    expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 26 to 27 of 27');
+    expect(screen.getByRole('button', { name: /Order 26/ })).toBeInTheDocument();
     reloaded.unmount();
 
     // Stale ?page=99 clamps to ?page=2 once settled
     renderApprovals('/approvals?scope=procurement&page=99', 1440);
     await waitFor(() => expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2'));
-    expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 6 to 7 of 7');
+    expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 26 to 27 of 27');
   });
 
   it('E06-REQ-20: renders the four non-decision sections below the queue with existing actions intact', () => {
@@ -484,12 +484,12 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
 
     // Settle with 7 items -> stays on page 2
     state.proc.isError = false;
-    state.proc.data = Array.from({ length: 7 }, (_, i) =>
-      makeProc(`p${i + 1}`, `Order ${i + 1}`, `2026-11-${String(10 + i).padStart(2, '0')}T08:00:00Z`, 1000 * (i + 1)),
+    state.proc.data = Array.from({ length: 27 }, (_, i) =>
+      makeProc(`p${i + 1}`, `Order ${i + 1}`, new Date(Date.UTC(2026, 10, 10 + i, 8)).toISOString(), 1000 * (i + 1)),
     );
     view.rerender(tree());
     expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
-    expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 6 to 7 of 7');
+    expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 26 to 27 of 27');
 
     // Switching kind chip resets page back to 1
     await userEvent.click(within(screen.getByRole('group', { name: 'Approvals scope' })).getByRole('button', { name: /Timesheets/i }));
@@ -614,8 +614,8 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
 
   it('restores cross-page procurement selection on Back without racing back to page 1 row 0', async () => {
     state.role = 'Project Manager';
-    state.proc.data = Array.from({ length: 7 }, (_, i) =>
-      makeProc(`p${i + 1}`, `Order ${i + 1}`, `2026-11-${String(10 + i).padStart(2, '0')}T08:00:00Z`, 1000 * (i + 1)),
+    state.proc.data = Array.from({ length: 27 }, (_, i) =>
+      makeProc(`p${i + 1}`, `Order ${i + 1}`, new Date(Date.UTC(2026, 10, 10 + i, 8)).toISOString(), 1000 * (i + 1)),
     );
     const RecordStub = () => {
       const go = useNavigate();
@@ -641,19 +641,19 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
 
     // Go to page 2, select Order 7, open it, then go Back
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await userEvent.click(screen.getByRole('button', { name: /Order 7/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Order 27/ }));
     await userEvent.click(screen.getByRole('link', { name: 'Open procurement' }));
     await userEvent.click(screen.getByRole('button', { name: 'Return to approvals' }));
 
     await waitFor(() => {
       expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
-      expect(screen.getByRole('button', { name: /Order 7/ })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: /Order 27/ })).toHaveAttribute('aria-pressed', 'true');
     });
   });
 
   it('restores non-procurement selection and page on Back navigation from preview record links', async () => {
     state.role = 'Admin';
-    state.expense.data = Array.from({ length: 6 }, (_, i) => ({
+    state.expense.data = Array.from({ length: 26 }, (_, i) => ({
       claim: {
         id: `ex-${i + 1}`,
         claim_number: `EXP-0${i + 1}`,
@@ -662,7 +662,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
         currency: 'USD',
         status: 'Submitted',
         claimant_id: 'other',
-        created_at: `2026-11-${String(10 + i).padStart(2, '0')}T08:00:00Z`,
+        created_at: new Date(Date.UTC(2026, 10, 10 + i, 8)).toISOString(),
         claimant: { full_name: 'Sari Dewi' },
         project: { name: 'Apollo' },
       },
@@ -690,16 +690,16 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
       </QueryClientProvider>,
     );
 
-    // Go to page 2 (EXP-06), follow the record link, then return via Back
+    // Go to page 2 (EXP-026), follow the record link, then return via Back
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await userEvent.click(screen.getByRole('button', { name: /Expense claim 6/ }));
-    await userEvent.click(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: 'EXP-06' }));
+    await userEvent.click(screen.getByRole('button', { name: /Expense claim 26/ }));
+    await userEvent.click(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: 'EXP-026' }));
     await userEvent.click(screen.getByRole('button', { name: 'Return from expense' }));
 
     await waitFor(() => {
       expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
-      expect(screen.getByRole('button', { name: /Expense claim 6/ })).toHaveAttribute('aria-pressed', 'true');
-      expect(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: 'EXP-06' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Expense claim 26/ })).toHaveAttribute('aria-pressed', 'true');
+      expect(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: 'EXP-026' })).toBeInTheDocument();
     });
   });
 
@@ -760,13 +760,13 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
 
   it('holds ?page=2 and loading state while material headers or invoice projects or dynamic urlScope are pending during search, and surfaces material header errors', async () => {
     state.role = 'Admin';
-    state.material.data = Array.from({ length: 6 }, (_, i) => ({
+    state.material.data = Array.from({ length: 26 }, (_, i) => ({
       requestId: `m${i + 1}`,
       stepPosition: 1,
       role: 'Admin',
       label: 'Site review',
       actingFor: null,
-      submittedAt: `2026-11-${String(10 + i).padStart(2, '0')}T08:00:00Z`,
+      submittedAt: new Date(Date.UTC(2026, 10, 10 + i, 8)).toISOString(),
     }));
     state.materialHeadersPending = true;
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -794,7 +794,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     view.rerender(tree());
     await waitFor(() => {
       expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
-      expect(screen.getByRole('button', { name: /MR-m6/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /MR-m26/ })).toBeInTheDocument();
     });
 
     // If material headers fail, an error banner with retry appears without hiding settled rows
@@ -909,7 +909,7 @@ it('shows the leave source failure once in the shared bar', async () => {
 });
 
 it('restores the selected record after opening it from the shared bar', async () => {
-  state.database.data = Array.from({ length: 6 }, (_, i) => ({ kind: 'daily_report', recordId: `d${i + 1}`, projectId: null, title: `Site report ${i + 1}`, createdAt: `2026-11-${String(10 + i).padStart(2, '0')}T08:00:00Z` }));
+  state.database.data = Array.from({ length: 26 }, (_, i) => ({ kind: 'daily_report', recordId: `d${i + 1}`, projectId: null, title: `Site report ${i + 1}`, createdAt: new Date(Date.UTC(2026, 10, 10 + i, 8)).toISOString() }));
   const RecordStub = () => { const go = useNavigate(); return <button onClick={() => go(-1)}>Return to queue</button>; };
   stubViewport(1440);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -918,12 +918,12 @@ it('restores the selected record after opening it from the shared bar', async ()
     <Route path="/site-reports/:id" element={<RecordStub />} />
   </Routes></ToastProvider></ImpersonationProvider></MemoryRouter></QueryClientProvider>);
   await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-  await userEvent.click(screen.getByRole('button', { name: /Site report 6/i }));
+  await userEvent.click(screen.getByRole('button', { name: /Site report 26/i }));
   await userEvent.click(within(screen.getByTestId('decision-bar')).getByRole('link', { name: /open record/i }));
   await userEvent.click(screen.getByRole('button', { name: 'Return to queue' }));
   await waitFor(() => {
     expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
-    expect(screen.getByRole('button', { name: /Site report 6/i })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Site report 26/i })).toHaveAttribute('aria-pressed', 'true');
   });
 });
 

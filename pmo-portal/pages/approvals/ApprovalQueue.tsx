@@ -206,7 +206,7 @@ export const QueuePagination: React.FC<QueuePaginationProps> = ({
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>{tUi('listPage.rowsPerPage', 'Rows per page')}</span>
           <NativeSelect size="sm" value={pageSize} aria-label={tUi('listPage.rowsPerPage', 'Rows per page')} onChange={(event) => onPageSizeChange(Number(event.target.value))}>
-            {[...new Set([...PAGE_SIZE_CHOICES, pageSize])].sort((a, b) => a - b).map((size) => <option key={size} value={size}>{size}</option>)}
+            {PAGE_SIZE_CHOICES.map((size) => <option key={size} value={size}>{size}</option>)}
           </NativeSelect>
         </label>
       )}

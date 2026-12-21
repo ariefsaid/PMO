@@ -47,6 +47,8 @@ export interface ListSearchConfig {
   searchSurface?: string;
   module?: string;
   resultCount?: number;
+  /** On a wide screen, draw the field at the right of the title row instead of in the toolbar. Narrow screens keep it in the toolbar. */
+  inHeader?: boolean;
 }
 
 export interface ListViewPreset<V extends string = string> {
@@ -416,13 +418,31 @@ export const ListPage: React.FC<ListPageProps> = ({
     />
   ) : null;
 
+  const renderSearchField = (containerClassName: string) =>
+    searchConfig ? (
+      <SearchMini
+        placeholder={searchConfig.placeholder ?? searchConfig.ariaLabel}
+        aria-label={searchConfig.ariaLabel}
+        disabled={searchConfig.pending}
+        aria-busy={searchConfig.pending ? 'true' : undefined}
+        value={searchConfig.value}
+        onChange={(e) => searchConfig.onChange(e.target.value)}
+        searchSurface={searchConfig.searchSurface}
+        module={searchConfig.module}
+        resultCount={resultsPending ? undefined : searchConfig.resultCount}
+        containerClassName={containerClassName}
+      />
+    ) : null;
+
   // On a wide screen the layout switch rides the toolbar row's far end; the title band keeps the page actions.
   const hasDesktopHeaderControls = Boolean(headerSecondaryActions || exportImportMenu || embeddedExportToHeader);
   // The wrapper stays whether or not the controls exist yet: when the Export & import menu appears
   // (after the first read), the primary action must keep its place in the tree, or a click that is
   // already under way lands on a button that has just been replaced.
-  const headerAction = isAssembled && isWideAssembled && (hasDesktopHeaderControls || primaryAction) ? (
+  const searchInHeader = Boolean(searchConfig?.inHeader && isWideAssembled && !hideHeader);
+  const headerAction = isAssembled && isWideAssembled && (hasDesktopHeaderControls || primaryAction || searchInHeader) ? (
     <span className="flex flex-wrap items-center gap-2">
+      {searchInHeader && renderSearchField('w-64 shrink-0')}
       {hasDesktopHeaderControls && (
         <span data-testid="list-page-header-controls" className="flex flex-wrap items-center gap-2">
           {headerSecondaryActions}
@@ -439,26 +459,10 @@ export const ListPage: React.FC<ListPageProps> = ({
   // --- Assembled toolbar (desktop & narrow) ---
   const localExport = hideHeader && parentExportTarget ? undefined : exportImport;
   const hasAssembledToolbar = Boolean(
-    searchConfig || viewsConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || toolbarCount != null
+    (searchConfig && !searchInHeader) || viewsConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || toolbarCount != null
     || (isWideAssembled && (layoutSwitch || (hideHeader && !parentExportTarget && exportImportMenu)))
     || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || localExport || embeddedExportToOptions)),
   );
-
-  const renderSearchField = (containerClassName: string) =>
-    searchConfig ? (
-      <SearchMini
-        placeholder={searchConfig.placeholder ?? searchConfig.ariaLabel}
-        aria-label={searchConfig.ariaLabel}
-        disabled={searchConfig.pending}
-        aria-busy={searchConfig.pending ? 'true' : undefined}
-        value={searchConfig.value}
-        onChange={(e) => searchConfig.onChange(e.target.value)}
-        searchSurface={searchConfig.searchSurface}
-        module={searchConfig.module}
-        resultCount={resultsPending ? undefined : searchConfig.resultCount}
-        containerClassName={containerClassName}
-      />
-    ) : null;
 
   const renderViewPills = (compact = false) => {
     if (!viewsConfig) return null;
@@ -632,7 +636,7 @@ export const ListPage: React.FC<ListPageProps> = ({
     }
 
     const hasControls = Boolean(
-      viewsConfig || searchConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || layoutSwitch || toolbarCount != null || (hideHeader && !parentExportTarget && exportImportMenu),
+      viewsConfig || (searchConfig && !searchInHeader) || filterBuilder || filterBuilderPending || showGroup || showColumns || layoutSwitch || toolbarCount != null || (hideHeader && !parentExportTarget && exportImportMenu),
     );
     return (
       <div data-testid="list-page-toolbar">
@@ -640,7 +644,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           <Toolbar flat className={desktopToolbarClassName}>
             <div data-testid={desktopToolbarTestId} className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2 [&_[data-slot=button]]:h-8 [&_[data-slot=native-select]]:h-8">
               {viewsConfig && (viewsOwnRow ? <div className="basis-full">{renderViewPills()}</div> : renderViewPills())}
-              {renderSearchField(busyToolbar ? 'w-40 shrink-0' : 'w-56 shrink-0')}
+              {!searchInHeader && renderSearchField(busyToolbar ? 'w-40 shrink-0' : 'w-56 shrink-0')}
               {/* Floor at the slot's own fit-content width (the widest control inside, e.g. a longer
                   locale's `+ Tambah filter` button): flex-basis 0 with a `min-w-0` floor let the row
                   shrink the slot under the Group select instead of wrapping it (#1202). The row is
