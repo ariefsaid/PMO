@@ -16,10 +16,10 @@ export function preloadProjectActivity(client: QueryClient, orgId: string, proje
 }
 
 /** Navigation uses the hooks' query factories and resolved real-role policy. */
-export function preloadProjectHeader(client: QueryClient, orgId: string, projectId: string, access?: ProjectOverviewAccess): void {
+export function preloadProjectHeader(client: QueryClient, orgId: string, projectId: string, access?: ProjectOverviewAccess, includePosition = true): void {
   if (!orgId || !projectId || !access?.realRole || !isPriceVisibilityResolved()) return;
   void client.prefetchQuery(projectQuery(orgId, projectId));
-  if (access.may("view", "salesInvoice")) {
+  if (includePosition && access.may("view", "salesInvoice")) {
     void client.prefetchQuery(projectBudgetPositionsQuery(orgId, [projectId]));
   }
 }
@@ -33,9 +33,6 @@ export function preloadProjectOverview(client: QueryClient, orgId: string, proje
   void client.prefetchQuery(projectQuery(orgId, projectId));
   if (!isPriceVisibilityResolved()) return;
   void client.prefetchQuery(projectOverviewQuery(client, orgId, projectId, projectOverviewFlags(access)));
-  if (access.may('view', 'salesInvoice')) {
-    void client.prefetchQuery(projectBudgetPositionsQuery(orgId, [projectId]));
-  }
 }
 
 export function preloadTask(client: QueryClient, orgId: string, id: string): void {

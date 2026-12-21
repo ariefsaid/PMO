@@ -275,13 +275,13 @@ export function parseProjectBilling(data: unknown): ProjectBillingFacts | null {
 /**
  * Adds the certified (surveyed) and quality-ready quantities to each allocation, read under the caller's own access. Where nobody may read
  * survey records the view is empty and every allocation keeps its facts, so the claim ceiling falls back to accepted/ordered. Both reads
- * of the billing facts (this endpoint and the Overview read-model, which seeds the same query) go through it.
+ * of the billing facts apply the same mapping, with the Overview read-model supplying its rows directly.
  */
 export async function withSurveyFigures(facts: ProjectBillingFacts | null): Promise<ProjectBillingFacts | null> {
   if (!facts) return facts;
   const workOrderIds = [...new Set(facts.contractLines.flatMap((line) => line.allocations.map((a) => a.workOrderId)))];
   if (workOrderIds.length === 0) return facts;
-  const byLine = new Map<string, { certified_quantity: number | null; quality_ready_quantity: number | null }>();
+  const byLine = new Map<string, SurveyFigure>();
   for (let i = 0; i < workOrderIds.length; i += BY_IDS_CHUNK) {
     const ids = workOrderIds.slice(i, i + BY_IDS_CHUNK);
     const certified = await fetchAllPages((from, to) => supabase.from('survey_certified_lines')
@@ -289,6 +289,13 @@ export async function withSurveyFigures(facts: ProjectBillingFacts | null): Prom
       .order('work_order_id').order('boq_item_id').order('org_id').range(from, to));
     for (const row of certified) byLine.set(`${row.work_order_id}:${row.boq_item_id}`, row);
   }
+  return applySurveyFigures(facts, [...byLine.values()]);
+}
+
+type SurveyFigure = { work_order_id: string | null; boq_item_id: string | null; certified_quantity: number | null; quality_ready_quantity: number | null };
+export function applySurveyFigures(facts: ProjectBillingFacts | null, rows: SurveyFigure[]): ProjectBillingFacts | null {
+  if (!facts) return facts;
+  const byLine = new Map(rows.map((row) => [`${row.work_order_id}:${row.boq_item_id}`, row]));
   return {
     ...facts,
     contractLines: facts.contractLines.map((line) => ({
