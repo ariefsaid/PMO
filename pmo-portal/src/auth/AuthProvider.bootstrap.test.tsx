@@ -159,6 +159,52 @@ describe('F4a: the read the entry code started', () => {
     expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe(false);
   });
 
+  it('clears early labels when the profile fallback has an empty error message', async () => {
+    state.rpc.mockResolvedValueOnce({ data: BOOT, error: null })
+      .mockResolvedValueOnce({ data: null, error: { message: 'offline' } });
+    state.from.mockReturnValue({ select: () => ({ eq: () => ({
+      single: async () => ({ data: null, error: { code: 'PGRST116', message: '' } }),
+    }) }) });
+    startEarlyShellBootstrap();
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await screen.findByText('|not_provisioned');
+    expect(seeded(['org-terminology', ORG])).toBe('NOT SEEDED');
+    expect(seeded(['org-stage-names', ORG])).toBe('NOT SEEDED');
+  });
+
+  it('rejects a thrown profile fallback and ignores early labels arriving afterwards', async () => {
+    let finishEarly!: (value: unknown) => void;
+    state.rpc.mockImplementationOnce(() => new Promise((resolve) => { finishEarly = resolve; }))
+      .mockResolvedValueOnce({ data: null, error: { message: 'offline' } });
+    state.from.mockReturnValue({ select: () => ({ eq: () => ({
+      single: async () => { throw new Error('offline'); },
+    }) }) });
+    startEarlyShellBootstrap();
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await screen.findByText('|load_error');
+    await act(async () => finishEarly({ data: BOOT, error: null }));
+    expect(seeded(['org-terminology', ORG])).toBe('NOT SEEDED');
+    expect(seeded(['org-stage-names', ORG])).toBe('NOT SEEDED');
+  });
+
+  it('drops pending labels and the fresh answer after unmount', async () => {
+    let finishEarly!: (value: unknown) => void;
+    let finishFresh!: (value: unknown) => void;
+    state.rpc.mockImplementationOnce(() => new Promise((resolve) => { finishEarly = resolve; }))
+      .mockImplementationOnce(() => new Promise((resolve) => { finishFresh = resolve; }));
+    startEarlyShellBootstrap();
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
+    const { unmount } = render(<AuthProvider><Probe /></AuthProvider>);
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(2));
+    unmount();
+    await act(async () => finishEarly({ data: BOOT, error: null }));
+    await act(async () => finishFresh({ data: BOOT, error: null }));
+    expect(seeded(['org-terminology', ORG])).toBe('NOT SEEDED');
+    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe('NOT SEEDED');
+  });
+
   it('keeps authorisation and prices unavailable while the fresh read is pending', async () => {
     let finishFresh: (value: unknown) => void = () => {};
     state.rpc.mockImplementationOnce(() => Promise.resolve({ data: { ...BOOT, may_see_prices: true }, error: null }))

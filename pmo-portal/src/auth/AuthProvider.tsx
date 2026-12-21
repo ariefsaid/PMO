@@ -48,7 +48,7 @@ async function loadProfile(userId: string): Promise<ProfileResult> {
     // localised (see RequireAuth's ProfileErrorPage). "TypeError: Failed to fetch" is not a sentence
     // a user can act on, and it used to be rendered verbatim in both locales.
     if (errorKind === 'load_error') console.error('[auth] profile read failed', error);
-    return { profile: null, error: error.message, errorKind };
+    return { profile: null, error: error.message || 'Profile unavailable', errorKind };
   }
   return { profile: data, error: null, errorKind: null };
 }
@@ -101,7 +101,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const reconcileEarlyLabels = useCallback((result: ProfileResult) => {
     const org = earlyLabelsOrgRef.current;
     if (!org) return;
-    const sameOrg = !result.error && result.profile.org_id === org;
+    const sameOrg = result.error === null && result.profile.org_id === org;
     if (!sameOrg || !result.boot?.terminology) queryClient.removeQueries({ queryKey: ['org-terminology', org], exact: true });
     if (!sameOrg || !result.boot?.stage_names) queryClient.removeQueries({ queryKey: ['org-stage-names', org], exact: true });
     earlyLabelsOrgRef.current = null;
@@ -152,7 +152,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const isCurrent = () => active && gen === profileGenRef.current && identityRef.current === userId && sessionRef.current?.user.id === userId;
         const earlyRead = !profileLoadedRef.current ? startEarlyRouteRead(path, s.access_token, userId, isCurrent) : undefined;
         const publish = (result: ProfileResult) => {
-          if (result.error) {
+          if (result.error !== null) {
             setCurrentUser(null);
             setProfileError(result.error);
             setProfileErrorKind(result.errorKind);
@@ -180,8 +180,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             // The fresh read supplies labels when the optional response cannot be decoded.
           });
         }
-        const result = await loadProfile(userId);
-        awaitingProfile = false;
+        let result: ProfileResult;
+        try {
+          result = await loadProfile(userId);
+        } catch {
+          result = { profile: null, error: 'Profile unavailable', errorKind: 'load_error' };
+        } finally {
+          awaitingProfile = false;
+        }
         if (!isCurrent()) return;
         reconcileEarlyLabels(result);
         publish(result);
@@ -319,7 +325,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { error: 'Profile refresh was superseded' };
       }
       reconcileEarlyLabels(result);
-      if (result.error) {
+      if (result.error !== null) {
         if (profileError !== null || !profileLoadedRef.current) {
           setProfileError(result.error);
           setProfileErrorKind(result.errorKind);
