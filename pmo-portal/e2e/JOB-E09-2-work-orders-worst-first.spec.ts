@@ -107,7 +107,7 @@ async function checkColumns(page: import('@playwright/test').Page) {
   expect(await scroller.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   await expect(page.getByRole('columnheader', { name: 'Budget', exact: true })).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: 'Order value', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: /columns/i }).click();
+  await page.getByTestId('work-orders-toolbar-row').getByRole('button', { name: /columns/i }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Budget', exact: true }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Order value', exact: true }).click();
   await page.keyboard.press('Escape');
