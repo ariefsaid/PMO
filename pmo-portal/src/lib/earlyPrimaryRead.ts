@@ -96,6 +96,11 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     if (!features || !(features.display.procurement ?? FEATURE_ENV_DEFAULT.procurement)
       || !can('view', 'procurement', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })
       || (url.searchParams.get('tab') === 'orphans' && ['Admin', 'Finance'].includes(identity.profileRole))) return;
+    // The Project Manager list resolves scope and rights together in the first page.
+    if (identity.profileRole === 'Project Manager') {
+      prefetch(client, identity, { queryKey: ['procurements', identity.orgId, 'scoped-first', identity.userId], queryFn: () => import('./repositories/procurement').then(({ sessionProcurementReads }) => sessionProcurementReads.scopedPage(sessionClient())) });
+      return;
+    }
     const fullQuery = client.getQueryState(procurementsKey(identity.orgId, true, true));
     if (canShowProcurementHeadline(identity.profileRole, url.search) && !fullQuery?.data && fullQuery?.fetchStatus !== 'fetching') {
       prefetch(client, identity, { queryKey: procurementHeadlineKey(identity.orgId), queryFn: () => import('./repositories/procurement').then(({ sessionProcurementReads }) => sessionProcurementReads.headline(sessionClient())) });

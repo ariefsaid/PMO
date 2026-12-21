@@ -46,6 +46,9 @@ const erpState = { data: [] as unknown[], isPending: false, isError: false, refe
 const fkState = { data: [] as { value: string; label: string }[], refetch: vi.fn() };
 
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => procState, useProjectProcurements: () => procState }));
+vi.mock('@/src/hooks/useScopedPurchaseList', () => ({ useScopedPurchaseList: () => ({
+  ...procState, first: procState.isPending || procState.isError ? undefined : { rows: procState.data, total: procState.data.length, mayOrder: false, mayReadAllCases: false, totals: [] },
+}) }));
 vi.mock('@/src/hooks/useErpPurchases', () => ({
   useErpPurchases: () => erpState,
   useErpOrphans: () => erpState,

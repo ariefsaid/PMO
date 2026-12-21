@@ -68,6 +68,7 @@ import { wrap } from './repositoryErrors';
 import type { AppSupabaseClient } from '@/src/lib/supabase/clientType';
 import { dispatchCreate } from './repositoryDispatch';
 import type { ProcurementFileRepository, ProcurementListOptions, ProcurementRepository } from './contracts/procurement';
+import { getPurchaseScopedPage, readRemainingPurchasePages } from '@/src/lib/db/purchaseScopedPage';
 
 /**
  * ECA-4 (FR-ECA-030, OQ-ECA-1 "finish in PMO only"): once procurement is employed, a receipt, bill or payment goes to
@@ -96,9 +97,11 @@ async function viaErp<T>(procurementId: string, send: () => Promise<T>, native: 
   }
 }
 
-export const sessionProcurementReads = { list: (client: AppSupabaseClient, opts: ProcurementListOptions) => wrap(() => listProcurements(opts, client)), headline: (client: AppSupabaseClient) => wrap(() => getProcurementHeadline(client)) };
+export const sessionProcurementReads = { list: (client: AppSupabaseClient, opts: ProcurementListOptions) => wrap(() => listProcurements(opts, client)), headline: (client: AppSupabaseClient) => wrap(() => getProcurementHeadline(client)), scopedPage: (client: AppSupabaseClient) => wrap(() => getPurchaseScopedPage({}, client)) };
 
 export const procurementRepository: ProcurementRepository = {
+  scopedPage: (input) => wrap(() => getPurchaseScopedPage(input)),
+  scopedRemainder: (first, filters) => wrap(() => readRemainingPurchasePages(first, filters)),
   itemValuesEditable: (id) => wrap(() => procurementItemValuesEditable(id)),
   // Options are forwarded only when supplied, so a bare call keeps its exact zero-arg DAL shape.
   list: ((opts?: ProcurementListOptions) => wrap(() => (opts ? listProcurements(opts) : listProcurements()))) as ProcurementRepository['list'],
