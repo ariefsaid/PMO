@@ -4,12 +4,13 @@ const loaded = vi.hoisted(() => [] as string[]);
 vi.mock('@/src/lib/lazyWithPreload', () => ({ lazyWithPreload: () => ({ preload: async () => ({}) }) }));
 vi.mock('@/src/lib/db/financeHub', () => { loaded.push('financeHubFigures'); return {}; });
 vi.mock('@/src/lib/repositories/revenue', () => { loaded.push('revenue'); return {}; });
+vi.mock('@/src/lib/repositories/tasks', () => { loaded.push('tasks'); return {}; });
 vi.mock('@/src/lib/repositories/projects', () => { loaded.push('projects'); return {}; });
 vi.mock('@/src/lib/repositories/workOrders', () => { loaded.push('workOrders'); return {}; });
 
 import { preloadForPath, preloadsForPath, namespacesForPath } from './routePreload';
 import * as i18n from '@/src/lib/i18n';
-import { BudgetTab, OverviewContent } from './pages/project-detail/lazyProjectChunks';
+import { BudgetTab, OverviewContent, TasksTab } from './pages/project-detail/lazyProjectChunks';
 
 it('preloads the overview only for its own route, while Budget starts its own tab', () => {
   expect(preloadsForPath('/projects/p1/overview')).toContain(OverviewContent);
@@ -45,4 +46,14 @@ it('starts the project task catalogue with the route rather than waiting for tas
 
 it('/finance loads the financeHub translation file with the route chunk', () => {
   expect(namespacesForPath('/finance')).toContain('financeHub');
+});
+
+it.each(['/projects/p1', '/projects/p1/overview', '/projects/p1/budget', '/projects/p1/tasks', '/projects/p1/activity'])('starts the tasks script on project route %s', (path) => {
+  expect(preloadsForPath(path)).toContain(TasksTab);
+});
+
+it('starts the tasks repository with the project repository on a task route', async () => {
+  preloadForPath('/projects/p1/tasks');
+  await vi.waitFor(() => expect(loaded).toContain('tasks'));
+  expect(loaded).toContain('projects');
 });

@@ -12,7 +12,7 @@ import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native
 import { TaskPushBadge } from '@/src/components/tasks/TaskPushBadge';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
-import type { TaskWithRefs, TaskStatus } from '@/src/lib/db/tasks';
+import type { ProjectTabTask, TaskStatus } from '@/src/lib/db/tasks';
 import { STATUSES } from './taskViewModel';
 
 /** The dot beside each status word (the word always rides along: colour is never the only signal). */
@@ -30,11 +30,11 @@ export const TaskStatusBadge: React.FC<{ status: TaskStatus }> = ({ status }) =>
 };
 
 interface TaskStatusCellProps {
-  task: TaskWithRefs;
+  task: ProjectTabTask;
   editable: boolean;
   disabled: boolean;
   pendingPush: PendingPushState;
-  onChange: (task: TaskWithRefs, status: TaskStatus) => void;
+  onChange: (task: ProjectTabTask, status: TaskStatus) => void;
 }
 
 export const TaskStatusCell: React.FC<TaskStatusCellProps> = ({ task, editable, disabled, pendingPush, onChange }) => {

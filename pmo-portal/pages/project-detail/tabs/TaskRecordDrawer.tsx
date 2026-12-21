@@ -5,31 +5,31 @@ import { Drawer } from '@/src/components/templates/Drawer';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
-import type { TaskWithRefs } from '@/src/lib/db/tasks';
+import type { ProjectTabTask } from '@/src/lib/db/tasks';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import { TaskRecordBody } from '@/src/components/tasks/TaskRecordBody';
 
 import { MenuButton } from '@/src/components/templates/table';
 interface TaskRecordDrawerProps {
-  task: TaskWithRefs | null;
-  allTasks: TaskWithRefs[];
+  task: ProjectTabTask | null;
+  allTasks: ProjectTabTask[];
   projectId?: string;
   canEdit: boolean;
   canArchive: boolean;
   canDelete: boolean;
   externallyOwned: boolean;
   pendingPush: PendingPushState;
-  openEdit: (task: TaskWithRefs) => void;
-  onArchive: (task: TaskWithRefs) => void;
-  onDelete: (task: TaskWithRefs) => void;
-  openTask: (task: TaskWithRefs) => void;
+  openEdit: (task: ProjectTabTask) => void;
+  onArchive: (task: ProjectTabTask) => void;
+  onDelete: (task: ProjectTabTask) => void;
+  openTask: (task: ProjectTabTask) => void;
   onClose: () => void;
   nestedOpen: boolean;
   sourceIssueId?: string | null;
   /** #2531: proof-of-completion affordances; the panel supports both required and optional attachments. */
   /** #2587: clear the record link; present only when `can('link', 'task')` holds for this task. */
-  onUnlink?: (task: TaskWithRefs) => Promise<void> | void;
-  proof?: { canAttach: boolean; canSetStatus: boolean; onMarkDone: (task: TaskWithRefs) => Promise<void> | void };
+  onUnlink?: (task: ProjectTabTask) => Promise<void> | void;
+  proof?: { canAttach: boolean; canSetStatus: boolean; onMarkDone: (task: ProjectTabTask) => Promise<void> | void };
 }
 
 /** Task record inspection drawer (#3281 shares body via TaskRecordBody and links Open full page to /tasks/:id). */

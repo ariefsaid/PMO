@@ -21,9 +21,9 @@ import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-
 import { Checkbox } from '@/src/components/shadcn/checkbox';
 import { Button } from '@/src/components/shadcn/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/src/components/shadcn/dropdown-menu';
-import type { TaskWithRefs } from '@/src/lib/db/tasks';
+import type { ProjectTabTask } from '@/src/lib/db/tasks';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
-import type { TaskGroupRow, WithTaskGroup } from '@/src/lib/db/taskGroups';
+import type { TaskGroupRow } from '@/src/lib/db/taskGroups';
 import { completionPct, formatDay, formatDayRange } from '@/src/lib/format';
 import { countedTasks, type TaskRollup } from '@/src/lib/tasks/taskTree';
 import { daysLate, outlineRows, shownStatus } from './taskViewModel';
@@ -37,7 +37,7 @@ export interface TaskRowMenuItem { label: string; onClick: () => void; danger?: 
 export interface TaskSelection {
   selectedIds: ReadonlySet<string>;
   onChange: (ids: Set<string>) => void;
-  rowLabel?: (task: TaskWithRefs) => string;
+  rowLabel?: (task: ProjectTabTask) => string;
 }
 export interface TaskSort { key: string; dir: 'asc' | 'desc' }
 
@@ -49,18 +49,18 @@ interface MilestoneGroupedListProps {
   groupMode?: 'phase' | 'workOrder';
   /** Work order id -> label, in display order (the section order of the work-order grouping). */
   workOrderLabels?: ReadonlyMap<string, string>;
-  tasks: TaskWithRefs[];
-  sourceTasks: TaskWithRefs[];
+  tasks: ProjectTabTask[];
+  sourceTasks: ProjectTabTask[];
   /** Roll-up of every task with a live child, over the whole project. */
   rollups?: Map<string, TaskRollup>;
   today: string;
   buildColumns: (tree: TaskTreeView) => TaskColumn[];
   canCreate: boolean;
-  rowMenu: (task: TaskWithRefs) => TaskRowMenuItem[];
+  rowMenu: (task: ProjectTabTask) => TaskRowMenuItem[];
   hashTaskId: string | null;
   selection: TaskSelection;
   onAddTask: (target: { milestoneId: string | null; taskGroupId: string | null }) => void;
-  onActivate: (task: TaskWithRefs) => void;
+  onActivate: (task: ProjectTabTask) => void;
   /** #3278: the column chooser and the sort, applied to this list's one grid. */
   hiddenColumns?: ReadonlySet<string>;
   sort?: TaskSort;
@@ -71,7 +71,7 @@ const EMPTY_ROLLUPS = new Map<string, TaskRollup>();
 const EMPTY_GROUPS: TaskGroupRow[] = [];
 const EMPTY_LABELS: ReadonlyMap<string, string> = new Map();
 const EMPTY_HIDDEN: ReadonlySet<string> = new Set();
-const groupOf = (task: TaskWithRefs) => (task as TaskWithRefs & WithTaskGroup).task_group_id ?? null;
+const groupOf = (task: ProjectTabTask) => task.task_group_id ?? null;
 
 interface Section {
   id: string;
@@ -82,14 +82,14 @@ interface Section {
   workOrderId?: string;
   /** A group listed under its phase. */
   nested: boolean;
-  roots: TaskWithRefs[];
-  openRoots: TaskWithRefs[];
-  doneRoots: TaskWithRefs[];
+  roots: ProjectTabTask[];
+  openRoots: ProjectTabTask[];
+  doneRoots: ProjectTabTask[];
   completed: boolean;
 }
 
-type GridRow = { kind: 'section'; id: string; section: Section } | { kind: 'task'; id: string; task: TaskWithRefs };
-type ListRow = Extract<GridRow, { kind: 'section' }> | TaskWithRefs;
+type GridRow = { kind: 'section'; id: string; section: Section } | { kind: 'task'; id: string; task: ProjectTabTask };
+type ListRow = Extract<GridRow, { kind: 'section' }> | ProjectTabTask;
 const isSectionRow = (row: ListRow): row is Extract<GridRow, { kind: 'section' }> => 'section' in row;
 
 /** Keep the table model as well as the DOM bounded to the scroll window. */
@@ -180,7 +180,7 @@ function useIsPhone(): boolean {
 }
 
 /** Blank values sort last in both directions; otherwise numbers numerically and text naturally. */
-function sortRoots(roots: TaskWithRefs[], column: TaskColumn | undefined, dir: 'asc' | 'desc'): TaskWithRefs[] {
+function sortRoots(roots: ProjectTabTask[], column: TaskColumn | undefined, dir: 'asc' | 'desc'): ProjectTabTask[] {
   if (!column?.sortValue) return roots;
   const sign = dir === 'desc' ? -1 : 1;
   const blank = (v: unknown) => v == null || v === '';
@@ -214,13 +214,13 @@ interface GridLive {
   taskIds: string[];
   selectedIds: ReadonlySet<string>;
   onSelect: (ids: Set<string>) => void;
-  rowLabel?: (task: TaskWithRefs) => string;
-  rowMenu: (task: TaskWithRefs) => TaskRowMenuItem[];
+  rowLabel?: (task: ProjectTabTask) => string;
+  rowMenu: (task: ProjectTabTask) => TaskRowMenuItem[];
   cellsByKey: ReadonlyMap<string, TaskColumn['cell']>;
   /** On a phone: the cells of the other columns, drawn on a second line under the name. */
   phoneDetail: TaskColumn['cell'][];
   /** Where a task's name starts inside its cell on a phone (its tree level), so the second line lines up under it. */
-  phoneIndent: (task: TaskWithRefs) => number;
+  phoneIndent: (task: ProjectTabTask) => number;
   selectAllLabel: string;
   rowActionsLabel: string;
 }
@@ -323,9 +323,9 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
 
   const byWorkOrder = groupMode === 'workOrder';
   /** The section a task belongs to: its top task's group, else its top task's phase, else Ungrouped. */
-  const sectionKeyIn = useCallback((list: TaskWithRefs[]) => {
+  const sectionKeyIn = useCallback((list: ProjectTabTask[]) => {
     const byId = new Map(list.map((x) => [x.id, x]));
-    return (task: TaskWithRefs): string => {
+    return (task: ProjectTabTask): string => {
       let root = task;
       const seen = new Set<string>();
       while (root.parent_task_id && byId.has(root.parent_task_id) && !seen.has(root.id)) {
@@ -344,7 +344,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
   const keyOf = useMemo(() => sectionKeyIn(tasks), [sectionKeyIn, tasks]);
   const sourceKeyOf = useMemo(() => sectionKeyIn(sourceTasks), [sectionKeyIn, sourceTasks]);
   const sourceBySection = useMemo(() => {
-    const map = new Map<string, TaskWithRefs[]>();
+    const map = new Map<string, ProjectTabTask[]>();
     for (const task of sourceTasks) {
       const key = sourceKeyOf(task);
       const group = map.get(key);
@@ -367,7 +367,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
   }, [byWorkOrder, sourceTasks, taskGroups.length]);
 
   const sections = useMemo(() => {
-    const rootsBy = new Map<string, TaskWithRefs[]>();
+    const rootsBy = new Map<string, ProjectTabTask[]>();
     for (const root of outline.roots) {
       const key = keyOf(root);
       const group = rootsBy.get(key);

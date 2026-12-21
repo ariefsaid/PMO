@@ -5,7 +5,7 @@
  * local-zone or DST drift between what is stored and what is dragged. The gantt's `end` is
  * exclusive, a task's `end_date` is inclusive, hence the one-day shift in each direction.
  */
-import type { TaskPatch, TaskWithRefs } from '@/src/lib/db/tasks';
+import type { TaskPatch, ProjectTabTask } from '@/src/lib/db/tasks';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
 import type { GanttEvent, GanttResource } from '@/src/components/reui/gantt/gantt-types';
 import { buildRollups, type TaskRollup } from '@/src/lib/tasks/taskTree';
@@ -13,7 +13,7 @@ import { buildRollups, type TaskRollup } from '@/src/lib/tasks/taskTree';
 export const DAY_MS = 86_400_000;
 
 export interface GanttTaskData {
-  task: TaskWithRefs | null;
+  task: ProjectTabTask | null;
 }
 
 export interface ReuiGanttModel {
@@ -52,22 +52,22 @@ const toDay = (d: Date): string => d.toISOString().slice(0, 10);
  * leaf) are listed in the footer, never plotted.
  */
 export function buildReuiGanttModel(
-  tasks: TaskWithRefs[],
+  tasks: ProjectTabTask[],
   milestones: MilestoneWithProgress[],
   labels: { ungrouped: string; milestoneTarget: string; dependsOn: (names: string[]) => string },
-  canReschedule: (task: TaskWithRefs) => boolean = () => false,
-  opts: { allTasks?: TaskWithRefs[]; taskGroups?: { id: string; name: string; milestone_id: string | null }[] } = {},
+  canReschedule: (task: ProjectTabTask) => boolean = () => false,
+  opts: { allTasks?: ProjectTabTask[]; taskGroups?: { id: string; name: string; milestone_id: string | null }[] } = {},
 ): ReuiGanttModel {
   const visible = tasks.filter((t) => t.archived_at == null);
   const rollups = buildRollups(opts.allTasks ?? tasks);
   const present = new Set(visible.map((t) => t.id));
-  const kids = new Map<string, TaskWithRefs[]>();
-  const roots: TaskWithRefs[] = [];
+  const kids = new Map<string, ProjectTabTask[]>();
+  const roots: ProjectTabTask[] = [];
   for (const t of visible) {
     if (t.parent_task_id && present.has(t.parent_task_id)) kids.set(t.parent_task_id, [...(kids.get(t.parent_task_id) ?? []), t]);
     else roots.push(t);
   }
-  const isLeaf = (t: TaskWithRefs) => !kids.has(t.id) && !rollups.has(t.id);
+  const isLeaf = (t: ProjectTabTask) => !kids.has(t.id) && !rollups.has(t.id);
   const dated = visible.filter((t) => isLeaf(t) && (t.start_date || t.end_date));
   const drawn = new Map(dated.map((t) => [t.id, t.name]));
   const undated: { id: string; name: string }[] = [];
@@ -117,7 +117,7 @@ export function buildReuiGanttModel(
   });
 
   // One row per task: a dated leaf, or a parent with at least one plotted row under it.
-  const node = (t: TaskWithRefs, seen: Set<string>): GanttResource | null => {
+  const node = (t: ProjectTabTask, seen: Set<string>): GanttResource | null => {
     if (seen.has(t.id)) return null; // defensive: a cycle in old data
     seen.add(t.id);
     if (kids.has(t.id)) {
@@ -135,8 +135,8 @@ export function buildReuiGanttModel(
   const groupIds = new Set(groups.map((g) => g.id));
   const sorted = [...milestones].sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
   const milestoneIds = new Set(sorted.map((m) => m.id));
-  const placeOf = (t: TaskWithRefs): string => {
-    const g = (t as TaskWithRefs & { task_group_id?: string | null }).task_group_id;
+  const placeOf = (t: ProjectTabTask): string => {
+    const g = t.task_group_id;
     if (g && groupIds.has(g)) return `group:${g}`;
     return t.milestone_id && milestoneIds.has(t.milestone_id) ? `milestone:${t.milestone_id}` : 'milestone:none';
   };
@@ -198,7 +198,7 @@ export function buildReuiGanttModel(
  * The columns to save for a dropped/resized bar, or null when nothing changed.
  * A one-sided task stays one-sided (its only date moves); `end_date` never precedes `start_date`.
  */
-export function taskPatchFromRange(task: TaskWithRefs, start: Date, end: Date): TaskPatch | null {
+export function taskPatchFromRange(task: ProjectTabTask, start: Date, end: Date): TaskPatch | null {
   const newStart = toDay(start);
   if (!task.start_date || !task.end_date) {
     const key = task.start_date ? 'start_date' : 'end_date';

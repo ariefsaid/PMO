@@ -17,7 +17,7 @@ import { RollupDates, RollupProgress } from './TaskRollupCells';
 import type { TaskRollup } from '@/src/lib/tasks/taskTree';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import { IDLE_PENDING_PUSH } from '@/src/lib/adapterSeam/pendingPush';
-import type { TaskWithRefs, TaskStatus } from '@/src/lib/db/tasks';
+import type { ProjectTabTask, TaskStatus } from '@/src/lib/db/tasks';
 import { formatDay } from '@/src/lib/format';
 import { STATUSES, daysLate } from './taskViewModel';
 import { TaskStatusCell } from './TaskStatusCell';
@@ -40,10 +40,10 @@ export interface TaskColumn {
   key: string;
   header: string;
   label: string;
-  cell: (task: TaskWithRefs) => React.ReactNode;
+  cell: (task: ProjectTabTask) => React.ReactNode;
   kind?: 'primary';
   sortKey?: string;
-  sortValue?: (task: TaskWithRefs) => string | number | null | undefined;
+  sortValue?: (task: ProjectTabTask) => string | number | null | undefined;
   /** Preferred width in px; the primary column fills what is left. */
   size?: number;
 }
@@ -56,10 +56,10 @@ export interface TaskColumnDeps {
   /** JOB-F17: the issue each task was made from (one page read), for the link back inside the task's anchor. */
   sourceIssues: ReadonlyMap<string, string>;
   /** The row's open action (the drawer); the name cell draws its own open control for the keyboard. */
-  onOpenTask: (task: TaskWithRefs) => void;
-  canSetStatus: (task: TaskWithRefs) => boolean;
+  onOpenTask: (task: ProjectTabTask) => void;
+  canSetStatus: (task: ProjectTabTask) => boolean;
   statusBusy: boolean;
-  onStatusChange: (task: TaskWithRefs, status: TaskStatus) => void;
+  onStatusChange: (task: ProjectTabTask, status: TaskStatus) => void;
   pendingPushByTask: Record<string, PendingPushState>;
 }
 
