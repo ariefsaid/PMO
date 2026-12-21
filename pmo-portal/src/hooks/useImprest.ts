@@ -18,12 +18,12 @@ export function useImprestFloats() {
   return useQuery({ queryKey: ['imprest-floats', orgId], queryFn: () => repositories.imprest.listFloats(), enabled: Boolean(orgId) });
 }
 /** One numbered page of the Site cash list (#843), plus the server count for "Showing 1 to 50 of 205". The previous page stays on screen while the next loads. */
-export function useImprestFloatPages(page = 1, filters: ImprestFloatFilters = {}) {
+export function useImprestFloatPages(page = 1, filters: ImprestFloatFilters = {}, pageSize?: number) {
   const orgId = useOrgId();
   const hasFilters = Object.keys(filters).length > 0;
   const pages = useQuery({
-    queryKey: ['imprest-floats', orgId, 'pages', filters, page],
-    queryFn: () => hasFilters ? repositories.imprest.listFloats(page, filters) : repositories.imprest.listFloats(page),
+    queryKey: pageSize ? ['imprest-floats', orgId, 'pages', filters, page, pageSize] : ['imprest-floats', orgId, 'pages', filters, page],
+    queryFn: () => pageSize ? repositories.imprest.listFloats(page, filters, pageSize) : hasFilters ? repositories.imprest.listFloats(page, filters) : repositories.imprest.listFloats(page),
     placeholderData: keepPreviousData,
     enabled: Boolean(orgId),
   });

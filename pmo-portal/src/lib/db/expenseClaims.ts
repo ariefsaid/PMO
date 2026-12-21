@@ -150,15 +150,16 @@ export async function listExpenseClaimsPage(
   filters: ExpenseClaimFilters = {},
   page = 1,
   client: typeof supabase = supabase,
+  pageSize = EXPENSE_PAGE_SIZE,
 ): Promise<{ rows: ExpenseClaimListRow[]; truncated: boolean }> {
-  const offset = (Math.max(1, page) - 1) * EXPENSE_PAGE_SIZE;
+  const offset = (Math.max(1, page) - 1) * pageSize;
   const { data, error } = await applyFilters(client.from('expense_claims').select(LIST_COLUMNS), filters)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
-    .range(offset, offset + EXPENSE_PAGE_SIZE);
+    .range(offset, offset + pageSize);
   if (error) throwWrite(error);
   const rows = (data ?? []) as unknown as ExpenseClaimListRow[];
-  return { rows: rows.slice(0, EXPENSE_PAGE_SIZE), truncated: rows.length > EXPENSE_PAGE_SIZE };
+  return { rows: rows.slice(0, pageSize), truncated: rows.length > pageSize };
 }
 
 /** Exact count for the same filters as the list — the "of y" in "Showing x of y" (#843). A head count: no rows. */

@@ -69,7 +69,7 @@ export interface QcrDetail {
   events: QcrEvent[];
   files: QcrFile[];
 }
-export interface QcrListFilter { projectId?: string; workOrderId?: string; status?: RequestStatus }
+export interface QcrListFilter { projectId?: string; workOrderId?: string; status?: RequestStatus; pageSize?: number }
 export interface OverContractRow {
   boq_item_id: string; item_code: string; description: string; unit: string; rate: number; earning_basis: 'unit_rate' | 'lump_sum';
   contract_quantity: number; progress_quantity: number; progress_source: ProgressSource | null; forecast_quantity: number | null;
@@ -112,13 +112,14 @@ export async function listRequests(filter: QcrListFilter, page = 0): Promise<{ r
   if (filter.projectId) scoped = scoped.eq('project_id', filter.projectId);
   if (filter.workOrderId) scoped = scoped.eq('work_order_id', filter.workOrderId);
   if (filter.status) scoped = scoped.eq('status', filter.status);
-  const from = page * QCR_PAGE_SIZE;
-  const { data, error } = await scoped.order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, from + QCR_PAGE_SIZE);
+  const size = filter.pageSize ?? QCR_PAGE_SIZE;
+  const from = page * size;
+  const { data, error } = await scoped.order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, from + size);
   if (error) fail(error);
-  const list = (data ?? []).slice(0, QCR_PAGE_SIZE).map(({ work_orders: wo, author, quantity_change_request_lines: lc, ...r }) => ({
+  const list = (data ?? []).slice(0, size).map(({ work_orders: wo, author, quantity_change_request_lines: lc, ...r }) => ({
     ...toRequest(r), work_order_label: woLabel(wo), author_name: author?.full_name ?? null, line_count: lc?.[0]?.count ?? 0,
   }));
-  return { rows: list, hasMore: (data ?? []).length > QCR_PAGE_SIZE };
+  return { rows: list, hasMore: (data ?? []).length > size };
 }
 
 export async function getRequest(id: string): Promise<QcrDetail | null> {

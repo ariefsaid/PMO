@@ -61,6 +61,7 @@ import { MaterialRequestApprovalSection } from './approvals/MaterialRequestAppro
 import { ROW_RETURN_MAX_AGE_MS, useRowReturn, useRowReturnState } from '@/src/hooks/useRowReturn';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { ProcurementApprovalPreview } from './approvals/ProcurementApprovalRow';
+import { usePageSize } from '@/src/hooks/usePageSize';
 import { pendingProcurementApprovals, type ApprovalPopulationEntry, type ApprovalScope } from '@/src/lib/selectors/approvals';
 import { useExpenseClaimsAwaitingDecision } from '@/src/hooks/useExpenseClaims';
 import { claimsAwaitingViewer } from '@/src/lib/expenses/expenseRules';
@@ -229,6 +230,7 @@ const ApprovalsPageBody: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.get('q') ?? '';
   const urlPage = parsePageParam(searchParams.get('page') ?? '');
+  const [pageSize, setPageSize] = usePageSize(DECISION_QUEUE_PAGE_SIZE);
   const isLargeScreen = useIsLargeScreen();
   const [materialHeadersState, setMaterialHeadersState] = useState<MaterialHeadersState>(() => ({
     idsKey: '',
@@ -671,13 +673,13 @@ const ApprovalsPageBody: React.FC = () => {
   useClampPage(
     urlPage,
     activeScopePending || urlScopePending || activeFailedSources.length > 0 ? undefined : filteredQueueItems.length,
-    DECISION_QUEUE_PAGE_SIZE,
+    pageSize,
     setPage,
   );
 
   const paginatedQueue = useMemo(
-    () => paginateDecisionQueueItems(filteredQueueItems, urlPage, DECISION_QUEUE_PAGE_SIZE),
-    [filteredQueueItems, urlPage],
+    () => paginateDecisionQueueItems(filteredQueueItems, urlPage, pageSize),
+    [filteredQueueItems, urlPage, pageSize],
   );
   const visibleQueueItems = paginatedQueue.items;
 
@@ -726,7 +728,7 @@ const ApprovalsPageBody: React.FC = () => {
     const idx = filteredQueueItems.findIndex((item) => item.key === saved.queueKey);
     if (idx < 0) return;
     pendingRestoreKeyRef.current = saved.queueKey;
-    const targetPage = Math.floor(idx / DECISION_QUEUE_PAGE_SIZE) + 1;
+    const targetPage = Math.floor(idx / pageSize) + 1;
     if (targetPage !== urlPage) {
       pendingFocusKeyRef.current = saved.queueKey;
       setPage(targetPage, { replace: true });
@@ -769,7 +771,7 @@ const ApprovalsPageBody: React.FC = () => {
       const idx = filteredQueueItems.findIndex((item) => item.key === detail);
       if (idx >= 0) {
         pendingRestoreKeyRef.current = detail;
-        const targetPage = Math.floor(idx / DECISION_QUEUE_PAGE_SIZE) + 1;
+        const targetPage = Math.floor(idx / pageSize) + 1;
         if (targetPage !== urlPage) {
           pendingFocusKeyRef.current = detail;
           setPage(targetPage, { replace: true });
@@ -973,7 +975,7 @@ const ApprovalsPageBody: React.FC = () => {
   };
 
   const advanceAfterDecision = (item: DecisionQueueItem) => {
-    const next = nextDecisionItem(filteredQueueItems.map((entry) => entry.key), item.key, DECISION_QUEUE_PAGE_SIZE);
+    const next = nextDecisionItem(filteredQueueItems.map((entry) => entry.key), item.key, pageSize);
     if (!next) { setSelectedKey(null); return; }
     pendingRestoreKeyRef.current = next.key;
     setSelectedKey(next.key);
@@ -1187,6 +1189,9 @@ const ApprovalsPageBody: React.FC = () => {
                           from={paginatedQueue.from}
                           to={paginatedQueue.to}
                           total={paginatedQueue.total}
+                          pageSize={pageSize}
+                          defaultPageSize={DECISION_QUEUE_PAGE_SIZE}
+                          onPageSizeChange={setPageSize}
                           onPageChange={(nextPage) => {
                             setPage(nextPage);
                             document.querySelector('[data-testid="approvals-queue-region"]')?.scrollIntoView?.({

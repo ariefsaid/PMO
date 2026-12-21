@@ -30,6 +30,7 @@ import { ListFilterChips } from './lists/ListFilterChips';
 import { IMPREST_FLOATS_LIST_ID } from './my-work/imprestFloatsList';
 
 import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 type FloatListRow = ImprestFloatListRow & { position?: ImprestPosition | null };
 type Figure = 'cash_book' | 'advances_out' | 'receipts_waiting' | 'gap' | 'count';
 
@@ -152,6 +153,7 @@ const ImprestFloatsPage: React.FC = () => {
   const custodianId = values.custodian;
   const setSearch = (value: string) => setFilters({ q: value, page: '' });
   const page = parsePageParam(values.page);
+  const [pageSize, setPageSize] = usePageSize(FLOAT_PAGE_SIZE);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) => setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
   const projectsQuery = useProjectPickerOptions();
   const projectOptions = useMemo(() => (projectsQuery.data ?? []).map((project) => ({ value: project.id, label: projectDisplayName(project) })), [projectsQuery.data]);
@@ -164,8 +166,8 @@ const ImprestFloatsPage: React.FC = () => {
     ...(projectId ? { projectId } : {}),
     ...(custodianId ? { custodianId } : {}),
   }), [search, projectId, custodianId]);
-  const { data, total, isPending, isError, refetch } = useImprestFloatPages(page, filters);
-  useClampPage(page, total, FLOAT_PAGE_SIZE, setPage);
+  const { data, total, isPending, isError, refetch } = useImprestFloatPages(page, filters, pageSize === FLOAT_PAGE_SIZE ? undefined : pageSize);
+  useClampPage(page, total, pageSize, setPage);
   const listFailed = isError || !data;
   const [establishOpen, setEstablishOpen] = useState(false);
   const may = usePermission();
@@ -299,7 +301,7 @@ const ImprestFloatsPage: React.FC = () => {
               groupHeaderSpan
               defaultSort={{ key: 'created_at', dir: 'desc' }}
               total={total}
-              pagination={{ page, pageSize: FLOAT_PAGE_SIZE, onPageChange: setPage }} />
+              pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }} />
           )}
         </>
       )}

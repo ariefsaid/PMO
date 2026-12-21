@@ -30,6 +30,7 @@ import {
 } from './list/incidentListConfig';
 
 import { DataTable, type RowMenuItem } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 /**
  * `/incidents` on the assembled list block (#3278, #3284 phase B): the block draws the header, the search, the
  * view pills, the chips, the Group control, the Columns chooser, "Showing n of N" and the pager; this module
@@ -82,6 +83,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
   const search = values.q;
   const overdueOnly = values.due === 'overdue';
   const page = Math.max(1, Number.parseInt(values.page || '1', 10) || 1);
+  const [pageSize, setPageSize] = usePageSize(INCIDENTS_PAGE_SIZE);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) =>
     setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
 
@@ -90,7 +92,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
   const isScoped = Boolean(scope?.projectId || scope?.workOrderId);
   const { list, allTotal } = useIncidentsPage({
     page,
-    pageSize: INCIDENTS_PAGE_SIZE,
+    pageSize,
     status: statusFilter || undefined,
     search: search.trim() || undefined,
     overdue: overdueOnly || undefined,
@@ -108,7 +110,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
   }, [allTotal, isPlaceholderData, onCountChange]);
   const rows = data?.rows;
   const total = data?.total ?? 0;
-  const lastPage = Math.max(1, Math.ceil(total / INCIDENTS_PAGE_SIZE));
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
   // Deleting the last row of the last page leaves an empty page behind: step back (a correction,
   // not a choice — it replaces so Back keeps the page the user actually came from). setPage's
   // identity changes every render by design (URL-backed filter setters are render-local); the
@@ -366,7 +368,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
           rowHref={(i) => `/incidents/${i.id}`}
           rowLabel={(i) => t('openRow', 'Open {{type}}', { type: i.type })}
           rowMenu={canRowWrite ? rowMenuOrNone : undefined}
-          pagination={{ page, pageSize: INCIDENTS_PAGE_SIZE, onPageChange: setPage }}
+          pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
           total={total}
           state={(rows ?? []).length === 0 ? 'empty' : undefined}
           emptyTitle={t('empty.noMatchTitle', 'No incidents match your filters')}

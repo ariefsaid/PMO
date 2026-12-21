@@ -32,6 +32,12 @@ describe('usePageSize', () => {
     expect(result.current.location.search).toBe('?q=a');
   });
 
+  it('drops every page key it is given, such as a cursor trail', () => {
+    const { result } = renderHook(() => usePageSize(50, { pageKey: ['fxCursor', 'page'] }), { wrapper: wrap('/x?fxCursor=a&fxCursor=b&page=3') });
+    act(() => result.current[1](25));
+    expect(result.current[0]).toBe(25);
+  });
+
   it('works without a router as local state', () => {
     const { result } = renderHook(() => usePageSize(25));
     act(() => result.current[1](50));
