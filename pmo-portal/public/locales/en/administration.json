@@ -1178,7 +1178,15 @@
     "saveShort": "Save",
     "moreActions": "More actions for {{name}}",
     "listLabel": "Document categories",
-    "hiddenFromShort": "Hidden from"
+    "hiddenFromShort": "Hidden from",
+    "nameRequired": "Enter a category name",
+    "pendingBadge": "New",
+    "removeDraft": "Remove",
+    "removeDraftLabel": "Remove new category {{name}}",
+    "pendingArchiveBadge": "Pending archive",
+    "pendingRestoreBadge": "Pending restore",
+    "undoArchive": "Undo archive",
+    "undoRestore": "Undo restore"
   },
   "documentTypes": {
     "countLine": "{{count}} document types",
