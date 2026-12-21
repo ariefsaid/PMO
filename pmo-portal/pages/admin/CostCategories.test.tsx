@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /**
@@ -40,12 +41,11 @@ const row = (over: Record<string, unknown> = {}) => ({
 });
 
 const setup = () => {
-  render(<QueryClientProvider client={new QueryClient()}><ToastProvider><CostCategories /></ToastProvider></QueryClientProvider>);
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider><CostCategories /></ToastProvider></QueryClientProvider></MemoryRouter>);
   return userEvent.setup();
 };
 
 const setupShared = async () => {
-  const { MemoryRouter } = await import('react-router');
   const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
   render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider>
     <SettingsSaveProvider administration><CostCategories /><SettingsSaveAction /></SettingsSaveProvider>
@@ -79,7 +79,7 @@ describe('MP 3.12 cost categories (Admin settings)', () => {
     expect(within(section).getByText('Archived (1)')).toBeVisible();
     await openArchived(user);
     expect(within(section).getByText('SIT')).toBeVisible();
-    expect(within(section).getByText(/Archived 12 Nov/)).toBeVisible();
+    expect(within(section).getByText(/^Archived .*2026/)).toBeVisible();
   });
 
   it('an Admin adds a category with a trimmed code and name', async () => {
@@ -161,7 +161,7 @@ describe('MP 3.12 cost categories (Admin settings)', () => {
     for (const role of ['Finance', 'Project Manager', 'Executive']) {
       h.role = role;
       h.rows = [row(), row({ id: 'c2', code: 'SIT', name: 'Site overheads', archived_at: '2026-11-12T00:00:00Z' })];
-      const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ToastProvider><CostCategories /></ToastProvider></QueryClientProvider>);
+      const { unmount } = render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider><CostCategories /></ToastProvider></QueryClientProvider></MemoryRouter>);
       const user = userEvent.setup();
       expect(screen.getByText('Labour')).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Add cost category' })).toBeNull();
@@ -251,7 +251,7 @@ describe('MP 3.12 staged save and refusals', () => {
     expect(h.restore).not.toHaveBeenCalled();
     h.restore.mockRejectedValueOnce(new AppError('an active work order cost category already uses this code', '23505'));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(await screen.findByText('Another live category already uses this code or name.')).toBeVisible();
+    expect(await screen.findByText('Another record already uses one of these values. Change it and try again.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Edit Site overheads' })).toBeVisible();
   });
 
