@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import type { Tables } from '@/src/lib/supabase/database.types';
 
 /**
  * Work orders on the cost side (#2517, migrations 0950 + 0951, ADR-0104).
@@ -11,7 +12,7 @@ import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
  * the org's, live) — this module only carries the request:
  *
  *   • `listCostDisciplines` — the org's live discipline list (the picker).
- *   • `setCostAttribution` — the ONE write path (`set_cost_attribution`), run after the source record exists.
+ *   • `setCostAttribution` and `setTimesheetAttribution` — the source-specific write paths, run after the source record exists.
  *     It never changes a status, an approval or a money figure.
  *   • `listWorkOrderCostLines` — the ONE read seam (`work_order_cost_lines`, security_invoker: each source's
  *     own RLS decides what the caller sees).
@@ -36,7 +37,11 @@ export type CostSource =
  * What `set_cost_attribution` accepts: the cost sources plus a purchase line (migration 1880). A line is a work-order-only
  * attribution (it takes no discipline) and is not a cost-lines source: the document list stays per record.
  */
-export type AttributionSource = CostSource | 'procurement_item';
+export type AttributionSource = Exclude<CostSource, 'timesheet_entry'> | 'procurement_item';
+
+/** The values shown to the user when deciding the correction, including nullable fields. */
+export type ObservedTimesheetAttribution = Pick<Tables<'timesheet_entries'>,
+  'id' | 'timesheet_id' | 'project_id' | 'entry_date' | 'hours' | 'notes' | 'work_order_id' | 'discipline_id'>;
 
 export const COST_SOURCES: readonly CostSource[] = [
   'purchase_request',
@@ -137,9 +142,23 @@ export function archiveCostDiscipline(id: string): Promise<void> {
  * not found) so `classifyMutationError` can map it.
  */
 export async function setCostAttribution(source: AttributionSource, ids: string[], attribution: CostAttribution): Promise<number> {
+  if ((source as string) === 'timesheet_entry') throw new AppError('Timesheet attribution requires observed values', '22023');
   const { data, error } = await supabase.rpc('set_cost_attribution', {
     p_source: source,
     p_ids: ids,
+    p_work_order_id: nullableArg(attribution.workOrderId),
+    p_discipline_id: nullableArg(attribution.disciplineId),
+  });
+  if (error) throw toAppError(error);
+  return Number(data ?? 0);
+}
+
+/** Compare against the rows observed by the user; never fetch a replacement snapshot or retry a conflict. */
+export async function setTimesheetAttribution(observed: ObservedTimesheetAttribution[], attribution: CostAttribution): Promise<number> {
+  const entries = observed.map(({ id, timesheet_id, project_id, entry_date, hours, notes, work_order_id, discipline_id }) =>
+    ({ id, timesheet_id, project_id, entry_date, hours, notes, work_order_id, discipline_id }));
+  const { data, error } = await supabase.rpc('set_timesheet_attribution_guarded', {
+    p_entries: entries,
     p_work_order_id: nullableArg(attribution.workOrderId),
     p_discipline_id: nullableArg(attribution.disciplineId),
   });

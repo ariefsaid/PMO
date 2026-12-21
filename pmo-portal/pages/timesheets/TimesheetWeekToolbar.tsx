@@ -1,17 +1,28 @@
 import { sectionLinkClass } from '@/src/components/blocks/Tabs';
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@/src/components/templates/PageHeader';
-import { Card } from '@/src/components/blocks/Card';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 import { Toolbar } from '@/src/components/templates/table';
 type Props = {
   weekRangeLabel: string;
-  projectCount?: number;
+  /** ISO week number of the shown week, for the flat header's `Week <w> · <n> rows` line. */
+  weekNumber?: number;
+  /** Row count of the shown week; undefined while the week is still loading or failed. */
+  rowCount?: number;
+  /** The sheet's status for the inline pill (`Draft` when the week has no sheet yet). */
+  status?: string | null;
+  /** The owner's ERP push badge node (rendered inline beside the pill). */
+  pushBadge?: React.ReactNode;
+  /** Who a Submitted week waits for (already-localized node carrying its own testid). */
+  waitingFor?: React.ReactNode;
+  /** Retry control for a failed approval-route read. */
+  waitingRetry?: React.ReactNode;
   isApprover: boolean;
   /** Read-only review doorway for the HR Officer job role (2042 / 1124d-rolescreens). */
   canReview?: boolean;
@@ -26,9 +37,35 @@ type Props = {
   onConfirmDiscard: () => void;
 };
 
-export function TimesheetWeekToolbar({ weekRangeLabel, projectCount, isApprover, canReview = false, pendingCount, busy, stepWeek, pendingWeekDelta, discardHasInvalid, onCancelDiscard, onConfirmDiscard }: Props) {
+export function TimesheetWeekToolbar({ weekRangeLabel, weekNumber, rowCount, status, pushBadge, waitingFor, waitingRetry, isApprover, canReview = false, pendingCount, busy, stepWeek, pendingWeekDelta, discardHasInvalid, onCancelDiscard, onConfirmDiscard }: Props) {
   const { t } = useTranslation(['common', 'timesheets']);
   const showSwitcher = isApprover || canReview;
+  const headerRef = useRef<HTMLDivElement>(null);
+  // VD-12: publish this header band's viewport bottom so phone toasts sit BELOW the week
+  // stepper (the toast host reads --toast-phone-top-inset, falling back to the app header).
+  useLayoutEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const update = () => {
+      document.documentElement.style.setProperty('--toast-phone-top-inset', `${Math.ceil(el.getBoundingClientRect().bottom + 8)}px`);
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update);
+      return () => {
+        window.removeEventListener('resize', update);
+        document.documentElement.style.removeProperty('--toast-phone-top-inset');
+      };
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    window.addEventListener('resize', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+      document.documentElement.style.removeProperty('--toast-phone-top-inset');
+    };
+  }, []);
   // ── Page head + toolbar (shared by both views) ──────────────────────────────
   const stepper = (
         <span className="ml-auto inline-flex items-center gap-0.5">
@@ -49,15 +86,32 @@ export function TimesheetWeekToolbar({ weekRangeLabel, projectCount, isApprover,
   );
   return (
     <>
-      <Card className="mb-4">
-      <PageHeader framed countAsLine className="border-b" title={t('timesheets.title', 'Timesheets')}
-        count={projectCount === undefined ? undefined : t('timesheets:weekProjectCount', { count: projectCount, defaultValue: '{{count}} projects' })} />
-
-      {showSwitcher ? (
-      <Toolbar flat className="border-b-0">
+      {/* VD-05: the page head sits flat on the canvas — title, inline status pill, week number
+          and row count on one band, with the week stepper right-aligned on the same band. */}
+      <div ref={headerRef}>
+        <PageHeader
+          title={t('timesheets.title', 'Timesheets')}
+          titleAddon={
+            <span data-testid="timesheets-entry-header" className="inline-flex min-w-0 flex-wrap items-center gap-2">
+              {status != null && <StatusPill record="timesheet" state={status} />}
+              {pushBadge}
+            </span>
+          }
+          subtitleLine={<>
+            {weekNumber != null && rowCount != null && (
+              <span className="tabular-nums">{t('timesheets:weekRowCount', 'Week {{week}} · {{count}} rows', { week: weekNumber, count: rowCount })}</span>
+            )}
+            {waitingFor}
+            {waitingRetry}
+          </>}
+          action={stepper}
+        />
+      </div>
+      {showSwitcher && (
+      <Toolbar flat className="mb-3">
         {/* CW-6: the approvals queue has ONE home at /approvals. Approvers get a cross-link
-            there (scoped to timesheets) instead of an in-page queue tab — so this page no longer
-            competes as a second approvals surface. HR Officers get a read-only Review timesheets doorway. */}
+            there (scoped to timesheets) instead of an in-page queue tab — so this page no
+            longer competes as a second approvals surface. HR Officers get a read-only Review timesheets doorway. */}
         <nav
           aria-label={t('uxs28.nav.label', 'Timesheet views')}
           className="inline-flex items-center gap-0.5"
@@ -90,10 +144,8 @@ export function TimesheetWeekToolbar({ weekRangeLabel, projectCount, isApprover,
             </Link>
           )}
         </nav>
-        {stepper}
       </Toolbar>
-      ) : <div className="flex justify-end px-3 py-2">{stepper}</div>}
-      </Card>
+      )}
       {pendingWeekDelta !== null && (
         <ConfirmDialog
           open tone="destructive"

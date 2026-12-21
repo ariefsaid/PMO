@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "set_timesheet_attribution_guarded(jsonb,uuid,uuid)"
+  ]
+}

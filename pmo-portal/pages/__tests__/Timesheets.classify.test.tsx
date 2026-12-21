@@ -1,3 +1,6 @@
+vi.mock('@/src/lib/routeQueries/useWorkOrders', () => ({ projectWorkOrdersQuery: (_user: unknown, id: string) => ({ queryKey: ['test-work-orders', id], queryFn: async () => [], initialData: [], enabled: Boolean(id) }) }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [] }) }));
 /**
  * AC-W2-8-02: Timesheet submit + reopen onError routes through classifyMutationError
  * (toast headline = classified string, not raw err.message).
@@ -7,6 +10,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { TimesheetWithEntries } from '@/src/lib/db/timesheets';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
@@ -95,6 +99,7 @@ const renderPage = () =>
         </ToastProvider>
       </ImpersonationProvider>
     </MemoryRouter>,
+    { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider> },
   );
 
 describe('Timesheets error classification (W2-8)', () => {
@@ -109,16 +114,14 @@ describe('Timesheets error classification (W2-8)', () => {
     renderPage();
 
     // Click "Submit week" — opens confirm dialog
-    const submitBtn = await screen.findByRole('button', { name: /submit week/i });
+    const submitBtn = await screen.findByRole('button', { name: /submit .* hours for week/i });
     await user.click(submitBtn);
 
     // Confirm dialog — confirm
     await waitFor(() => {
       expect(screen.getByText(/submit this week for approval/i)).toBeInTheDocument();
     });
-    // Multiple "Submit week" buttons — get all and click the confirm one
-    const allSubmitBtns = screen.getAllByRole('button', { name: /submit week/i });
-    await user.click(allSubmitBtns[allSubmitBtns.length - 1]);
+    await user.click(screen.getByRole('button', { name: /^submit week$/i }));
 
     // The toast headline must be classified (42501 → "You don't have permission to do that.")
     expect(await findToastAnnouncement('alert', /you don't have permission to do that/i)).toBeInTheDocument();

@@ -49,17 +49,21 @@ test('JOB-PC1 a project administrator logs a timesheet line, an equipment use an
     // 1. A timesheet line naming the work order.
     await page.goto('/timesheets');
     await expect(page.getByTestId('timesheets-loading')).not.toBeVisible({ timeout: 30_000 });
-    // The picker always reads as empty after a pick (it adds a row), so it is opened and chosen from directly.
+    // Open the row form and choose the project before confirming the row.
+    await page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' }).click();
     const projectPicker = page.getByRole('combobox', { name: 'Add a project' });
     await expect(projectPicker).toBeVisible({ timeout: 30_000 });
     await projectPicker.click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(`${run} project`);
     await page.getByRole('option', { name: exactly(`${run} project`) }).first().click();
-    const monday = page.getByRole('textbox', { name: new RegExp(`${run} project, Mon hours`, 'i') });
+    const addRow = page.getByRole('group', { name: 'Add row' });
+    await expect(addRow.getByRole('combobox', { name: 'Work order' })).toContainText(wo.number, { timeout: 20_000 });
+    await addRow.getByRole('button', { name: 'Add row' }).click();
+    const monday = page.getByRole('textbox', { name: new RegExp(`${run} project.*${wo.number}.*Mon hours`, 'i') });
     await expect(monday).toBeVisible({ timeout: 15_000 });
     await monday.fill('4');
     // The project's only issued work order is already chosen on the row: the chip names it, nothing to pick.
-    await expect(page.getByTestId('timesheets-row-attribution').getByRole('combobox', { name: /^work order$/i })).toContainText(new RegExp(wo.number), { timeout: 20_000 });
+    await expect(page.getByTestId('timesheets-row-attribution')).toContainText(new RegExp(wo.number), { timeout: 20_000 });
     await page.getByRole('button', { name: /save draft/i }).first().click();
     await expect(page.getByTestId('timesheets-save-status')).toHaveText('All changes saved', { timeout: 20_000 });
 

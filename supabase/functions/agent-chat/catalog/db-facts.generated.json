@@ -49687,6 +49687,13 @@
     },
     {
       "schema": "public",
+      "name": "guard_timesheet_direct_mutation",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "guard_tpi_file",
       "arguments": "",
       "argumentNames": null,
@@ -57494,6 +57501,20 @@
     },
     {
       "schema": "public",
+      "name": "require_timesheet_work_order",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "require_timesheet_work_orders_to_submit",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "reserve_credits",
       "arguments": "p_org_id uuid, p_amount numeric, p_run_id uuid",
       "argumentNames": [
@@ -58241,6 +58262,15 @@
         "p_document_id",
         "p_header",
         "p_lines"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "save_timesheet_entries_batch",
+      "arguments": "p_groups jsonb",
+      "argumentNames": [
+        "p_groups"
       ],
       "execute": true
     },
@@ -59451,6 +59481,17 @@
         "p_enabled",
         "p_quantity_tolerance_pct",
         "p_amount_tolerance_pct"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "set_timesheet_attribution_guarded",
+      "arguments": "p_entries jsonb, p_work_order_id uuid, p_discipline_id uuid",
+      "argumentNames": [
+        "p_entries",
+        "p_work_order_id",
+        "p_discipline_id"
       ],
       "execute": true
     },

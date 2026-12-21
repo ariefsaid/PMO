@@ -52,9 +52,9 @@ select throws_ok(
 
 -- AC-TSE-022: A CAN still update hours on A's own Draft entry (no over-restrict).
 select lives_ok(
-  $$ update timesheet_entries set hours = 6
-       where id = '00460000-0000-0000-0000-0000000000ea' $$,
-  'AC-TSE-022: A can still update hours on A''s own Draft entry (no over-restrict)');
+  $$ select public.save_timesheet_week('00460000-0000-0000-0000-000000000a01','2026-06-01',
+   '[{"id":"00460000-0000-0000-0000-0000000000ea","project_id":"00460000-0000-0000-0000-000000000010","entry_date":"2026-06-01","hours":6,"notes":null,"work_order_id":null,"discipline_id":null,"original_work_order_id":null,"original_discipline_id":null,"original_hours":8,"original_notes":null}]') $$,
+  'AC-TSE-022: A can update hours on A''s own Draft entry with a preimage');
 
 reset role;
 select * from finish();

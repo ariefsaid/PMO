@@ -67,8 +67,8 @@ insert into clearance_items (id, org_id, name, is_required) values
 -- a submitted timesheet with one identifiable entry
 insert into timesheets (id, org_id, user_id, week_start_date, status) values
   ('20480000-0000-0000-0000-0000000000e1', '20480000-0000-0000-0000-00000000000a', '20480000-0000-0000-0000-0000000000b2', '2026-11-16', 'Submitted');
-insert into timesheet_entries (org_id, timesheet_id, project_id, entry_date, hours) values
-  ('20480000-0000-0000-0000-00000000000a', '20480000-0000-0000-0000-0000000000e1', '20480000-0000-0000-0000-0000000000c1', '2026-11-17', 7.25);
+insert into timesheet_entries (org_id, timesheet_id, project_id, entry_date, hours, work_order_id) values
+  ('20480000-0000-0000-0000-00000000000a', '20480000-0000-0000-0000-0000000000e1', '20480000-0000-0000-0000-0000000000c1', '2026-11-17', 7.25, '20480000-0000-0000-0000-000000000031');
 -- a client requisition line, for the reservation and release calls
 insert into boq_items (id, org_id, project_id, item_code, description, unit, quantity, rate) values
   ('20480000-0000-0000-0000-000000000f01', '20480000-0000-0000-0000-00000000000a', '20480000-0000-0000-0000-0000000000c1', 'B1', 'Slab', 'm3', 10, 1000);

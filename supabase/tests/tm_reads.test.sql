@@ -109,8 +109,11 @@ $$;
 -- Engineer 2 (no rate assignment) has an Approved week on project 1: those hours are unrated in the preview.
 insert into timesheets (id, org_id, user_id, week_start_date, status, approved_by, approved_at, submitted_at) values
   ('15140000-0000-0000-0000-0000000000dc', '15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000b7', '2026-10-26', 'Approved', '15140000-0000-0000-0000-0000000000b1', now(), now());
+-- Seed historical rows that predate the work-order requirement.
+set local session_replication_role = replica;
 insert into timesheet_entries (org_id, timesheet_id, project_id, entry_date, hours) values
   ('15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000dc', '15140000-0000-0000-0000-0000000000c1', '2026-10-27', 4);
+set local session_replication_role = origin;
 
 create function pg_temp.req(p_sub text, p_path text, p_method text default 'POST') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_sub, 'role', 'authenticated', 'client_id', 'pmo-cli')::text, true),

@@ -112,6 +112,17 @@ create temp table wpva_snap (label text primary key, v numeric);
 grant all on wpva_snap to authenticated;
 
 -- ── AC-WPVA-012 (before): the project's counted total, before any work order is named ─────────────────
+-- Test-only fixture adapter supplies the observed row to the guarded RPC.
+create function pg_temp.attribute_timesheet(p_source text, p_ids uuid[], p_work_order uuid, p_discipline uuid)
+returns integer language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_entries jsonb;
+begin
+  select jsonb_agg(jsonb_build_object('id',e.id,'timesheet_id',e.timesheet_id,
+    'project_id',e.project_id,'entry_date',e.entry_date,'hours',e.hours,'notes',e.notes,
+    'work_order_id',e.work_order_id,'discipline_id',e.discipline_id)) into v_entries
+  from public.timesheet_entries e where e.id = any(p_ids);
+  return public.set_timesheet_attribution_guarded(v_entries,p_work_order,p_discipline);
+end $$;
 set local role authenticated;
 select pg_temp.act_as('25190000-0000-0000-0000-0000000000a2');
 insert into wpva_snap select 'total_before', sum(amount::numeric)
@@ -131,7 +142,7 @@ select is(public.set_cost_attribution('purchase_order', array['25190000-0000-000
   '25190000-0000-0000-0000-000000000401', null), 1, 'fixture: the PO names WO-A');
 select is(public.set_cost_attribution('vendor_bill', array['25190000-0000-0000-0000-000000000623', '25190000-0000-0000-0000-000000000626']::uuid[],
   '25190000-0000-0000-0000-000000000402', null), 2, 'fixture: VI-B1 and the stocked bill name WO-B');
-select is(public.set_cost_attribution('timesheet_entry', array['25190000-0000-0000-0000-000000000711']::uuid[],
+select is(pg_temp.attribute_timesheet('timesheet_entry', array['25190000-0000-0000-0000-000000000711']::uuid[],
   '25190000-0000-0000-0000-000000000401', null), 1, 'fixture: the timesheet line names WO-A');
 
 select is(

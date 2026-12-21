@@ -1,17 +1,20 @@
 import { ReturnedBanner } from '@/src/components/blocks/ReturnedBanner';
 import { projectDisplayName, projectOptionSub } from '@/src/lib/projectDisplayName';
 import React, { useEffect, useMemo, useState } from 'react';
+import { getISOWeek } from 'date-fns/getISOWeek';
 import { formatNumberMax2 } from '@/src/lib/format';
+import { editRowId } from '@/src/lib/timesheet-edit';
 import { useApproverName } from '@/src/hooks/useApproverName';
 import { TimesheetGrid } from '@/src/components/blocks/TimesheetGrid';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { Card } from '@/src/components/blocks/Card';
 import { Combobox } from '@/src/components/blocks/fields';
+import { CostAttributionFields } from '@/src/components/workOrders/CostAttributionFields';
+import type { CostAttribution } from '@/src/lib/repositories/workOrderCosts';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
-import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useNavigate, useSearchParams } from 'react-router';
 import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
@@ -38,7 +41,9 @@ import { dayKey, weekStart, datesInWeek, entriesToGridRows, gridDaysForWeek } fr
 import { useTimesheetWeekEditor } from './timesheets/useTimesheetWeekEditor';
 import { TimesheetWeekToolbar } from './timesheets/TimesheetWeekToolbar';
 import { TimesheetWeekActions } from './timesheets/TimesheetWeekActions';
-import { TimesheetRowAttribution } from './timesheets/TimesheetRowAttribution';
+import { TimesheetRowIdentity } from './timesheets/TimesheetRowIdentity';
+import { TimesheetAttributionSummary, TimesheetDisciplineLabel } from './timesheets/TimesheetAttributionSummary';
+import { useTimesheetSpkRequirements } from './timesheets/useTimesheetSpkRequirements';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { orgDayDate } from '@/src/hooks/useOrgToday';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
@@ -125,7 +130,7 @@ const TimesheetsPage: React.FC = () => {
     : null;
   const approvalRoute = useTimesheetApprovalRoute(submittedTimesheetId);
 
-  const gridRows = useMemo(() => entriesToGridRows(currentWeekEntries, weekDates, t('timesheets.unknownProject', 'Unknown Project')), [currentWeekEntries, weekDates, t]);
+  const gridRows = useMemo(() => entriesToGridRows(currentWeekEntries, weekDates, t('timesheets.unknownProject', 'Unknown Project'), { groupByAttribution: true }), [currentWeekEntries, weekDates, t]);
   const gridDays = useMemo(() => gridDaysForWeek(weekDates), [weekDates]);
 
   // ── timesheet-entry: editable-state machine (FR-TSE-001/002/003) ───────────
@@ -146,12 +151,26 @@ const TimesheetsPage: React.FC = () => {
     allProjects, signedInUserId, currentDate, setCurrentDate, lastWeekEntries, entryMutations, submit, approverName,
   });
   useEffect(() => { if (editor.view.confirmSubmit) setWantsApprover(true); }, [editor.view.confirmSubmit]);
-  const { pickerOptions, invalidCells, editValid, editTotals, editGridRows, editNotes, rowAttributions,
+  const { pickerOptions, invalidCells, editValid, duplicateRows, editTotals, editGridRows, editNotes, rowAttributions,
     editRawHours, rowToDelete, dirty, hasUnsavedBuffer, pendingWeekDelta, weekRangeLabel,
-    isOwner, editBufferHasHours, canSubmit, confirmSubmit, saveState, copyPlan } = editor.view;
+    isOwner, editBufferHasHours, canSubmit, confirmSubmit, saveState, staleWeek, copyPlan } = editor.view;
   const { setCell, setNote, setAttribution, addProject, copyLastWeek, requestDelete, cancelDelete, confirmDeleteRow,
     commitSave, stepWeek, cancelWeekChange, confirmWeekChange, requestSubmit,
     cancelSubmit, commitSubmit } = editor.actions;
+  const spk = useTimesheetSpkRequirements(currentUser, rowAttributions, canEnterTimesheet && editable && afterFirstData);
+  const pendingPrefill = editor.view.prefillDefault;
+  const prefillOrders = pendingPrefill ? spk.ordersByProject?.[pendingPrefill.projectId] : undefined;
+  useEffect(() => {
+    if (pendingPrefill && prefillOrders) editor.actions.resolvePrefillDefault(pendingPrefill.projectId, prefillOrders);
+  }, [pendingPrefill, prefillOrders, editor.actions]);
+  const spkReady = !spk.unavailable && spk.missing.length === 0;
+  const spkMessage = spk.missing.length
+    ? t('timesheets:spkRequired', 'Choose a work order. This project uses work orders.')
+    : spk.unavailable ? t('timesheets:spkUnavailable', 'Load work orders before saving this week.') : undefined;
+  const [addOpen, setAddOpen] = useState(false);
+  const [chosenProject, setChosenProject] = useState<string | null>(null);
+  const [chosenAttribution, setChosenAttribution] = useState<CostAttribution>({ workOrderId: null, disciplineId: null });
+  const addRequirement = useTimesheetSpkRequirements(currentUser, chosenProject ? [{ projectId: chosenProject, attribution: chosenAttribution }] : [], canEnterTimesheet && editable && afterFirstData);
   const [pickerQuery, setPickerQuery] = useState('');
   const [pickerLimit, setPickerLimit] = useState(100);
   const addProjectOptions = useMemo(() => {
@@ -175,32 +194,40 @@ const TimesheetsPage: React.FC = () => {
   });
 
   // ── Copy last week enablement ───────────────────────────────────────────────
-  // While projects are still loading the reason is deliberately BLANK (transient — the picker's
-  // own "Loading projects…" status already reports it; a second copy would break the unique-status
-  // oracle). A non-draft week with eligible source rows explains why copying is unavailable;
-  // when no rows can be added, the action and its sentence are both absent.
+  // VD-14: the control stays visible beside Add row — with its row count while rows can be
+  // added, disabled with its reason while they cannot (not a draft, nothing logged last week,
+  // or everything already present). While projects load the reason stays blank (transient).
   const copyBusy = deleteRow.isPending || isReconciling || saveWeek.isPending || submit.isPending;
   const copyDisabledReason = projectsPending
     ? null
     : !editable
       ? t('timesheets:copyLastWeek.reasonNotDraft', 'This week is no longer a draft')
-      : null;
+      : copyPlan.addedCount === 0
+        ? copyPlan.lastWeekHasRows
+          ? t('timesheets:copyLastWeek.reasonNothingNew', "Last week's projects are already in this week")
+          : t('timesheets:copyLastWeek.reasonEmpty', 'Nothing to copy — no time was logged last week')
+        : null;
   const copyDisabled = projectsPending || copyDisabledReason !== null || copyBusy;
+  const copyLabel = copyDisabledReason === null && copyPlan.addedCount > 0
+    ? t('timesheets:copyLastWeek.buttonWithCount', 'Copy last week ({{count}})', { count: copyPlan.addedCount })
+    : t('timesheets:copyLastWeek.button', 'Copy last week');
 
   const saveStatusText = {
     reconciling: t('timesheets:reconcile.message', 'Refresh this week before continuing.'),
     saving: t('timesheets:saveState.saving', 'Saving…'),
-    invalid: t('timesheets:saveState.invalid', 'Fix the hours marked in red to save'),
+    invalid: spkMessage ?? (duplicateRows ? t('timesheets:duplicateRows', 'Choose a different work order or discipline for each row.') : t('timesheets:saveState.invalid', 'Fix the hours marked in red to save')),
     failed: t('timesheets:saveState.failed', 'Save failed. Your hours are kept: try again.'),
     unsaved: t('uxs28.save.dirty', 'Unsaved changes'),
     saved: t('uxs28.save.saved', 'All changes saved'),
     idle: null,
   }[saveState];
+  const shownSaveStatus = spkMessage ?? (staleWeek ? t('timesheets:saveState.stale', 'This week changed elsewhere. Reload the page, then review your changes.') : saveStatusText);
 
   const actionProps = {
-    total: editTotals.weekly, dirty, editValid, canSubmit, hasHours: editBufferHasHours,
+    total: editTotals.weekly, weekStartDate, hasRows: editGridRows.length > 0, statusText: shownSaveStatus, saveFailed: saveState === 'failed',
+    invalidHours: invalidCells.size > 0, dirty, editValid: editValid && spkReady, duplicateRows, canSubmit: canSubmit && spkReady, spkMessage, hasHours: editBufferHasHours,
     hasEntries: currentWeekEntries.length > 0, saving: saveWeek.isPending, submitting: submit.isPending,
-    deleting: deleteRow.isPending, isReconciling, onSave: commitSave, onSubmit: requestSubmit,
+    deleting: deleteRow.isPending, isReconciling, onSave: () => { if (spkReady) commitSave(); }, onSubmit: () => { if (spkReady) requestSubmit(); },
   };
 
   // T1 confirm dialog — shared across the grid-view renders below.
@@ -216,8 +243,9 @@ const TimesheetsPage: React.FC = () => {
         : t('timesheets.submitConfirm.description', "This sends the whole week to your line manager. You can't edit it again until it's returned.")}
       confirmLabel={t('timesheets.submitConfirm.confirmLabel', 'Submit week')}
       loading={submit.isPending || saveWeek.isPending}
+      confirmDisabled={!spkReady}
       onCancel={cancelSubmit}
-      onConfirm={() => void commitSubmit()}
+      onConfirm={() => { if (spkReady) void commitSubmit(); }}
     />
   );
 
@@ -236,9 +264,38 @@ const TimesheetsPage: React.FC = () => {
     );
   }
 
+  // fix-waiting item 3: the requester is told who a Submitted week waits for. While the route loads,
+  // and if it fails, the honest generic sentence is shown (never a fabricated name); a failed read
+  // also offers a retry. A known empty configured route says nobody active can decide, without claiming
+  // the week is done. `unavailable` (read raced a status change) shows no route sentence at all.
+  const waitingFor = submittedTimesheetId == null
+    ? null
+    : approvalRoute.isError || (approvalRoute.isPending && !approvalRoute.data)
+      ? waitingForText({ names: [] }, t)
+      : timesheetWaitingForText(approvalRoute.data, t, {
+          lineManager: waitingRoleLabel('roleManager', t),
+          role: (role) => roleLabels.label(role as UserRole),
+        });
+
+  // VD-05: the flat page head reports the week's own facts — status pill, ISO week number and
+  // row count — so two SPK rows of one project are never miscounted as "2 projects".
+  const headerStatus = (currentTimesheet?.status as TimesheetStatus | undefined) ?? null;
+  const headerRowCount = isPending || isError ? undefined : (editable ? editGridRows.length : gridRows.length);
+  const headerWeekNumber = isPending || isError ? undefined : getISOWeek(weekStartDate);
+
   const head = <TimesheetWeekToolbar
-    projectCount={isPending || isError ? undefined : (editable ? editGridRows.length : gridRows.length)}
-    weekRangeLabel={weekRangeLabel} isApprover={isApprover} canReview={canReview} pendingCount={pendingCount}
+    weekRangeLabel={weekRangeLabel} weekNumber={headerWeekNumber} rowCount={headerRowCount}
+    status={isPending || isError ? undefined : (headerStatus ?? TimesheetStatus.Draft)}
+    pushBadge={<PushStateBadge state={ownPushState ?? null} canRetry={false} />}
+    waitingFor={waitingFor ? (
+      <span data-testid="timesheet-waiting-for" className="min-w-0 text-control text-muted-foreground">{waitingFor}</span>
+    ) : null}
+    waitingRetry={approvalRoute.isError && submittedTimesheetId ? (
+      <Button variant="outline" size="sm" onClick={() => void approvalRoute.refetch()}>
+        {t('common:ui.listState.retry', 'Retry')}
+      </Button>
+    ) : null}
+    isApprover={isApprover} canReview={canReview} pendingCount={pendingCount}
     busy={deleteRow.isPending || isReconciling || saveWeek.isPending || submit.isPending}
     stepWeek={stepWeek} pendingWeekDelta={pendingWeekDelta}
     discardHasInvalid={!editValid}
@@ -273,21 +330,6 @@ const TimesheetsPage: React.FC = () => {
   const status = (currentTimesheet?.status as TimesheetStatus | undefined) ?? null;
   const returned = status === TimesheetStatus.Rejected;
 
-  // fix-waiting item 3: the requester is told who a Submitted week waits for. While the route loads,
-  // and if it fails, the honest generic sentence is shown (never a fabricated name); a failed read
-  // also offers a retry. A known empty configured route says nobody active can decide, without claiming
-  // the week is done. `unavailable` (read raced a status change) shows no route sentence at all.
-  const waitingFor = submittedTimesheetId == null
-    ? null
-    : approvalRoute.isError || (approvalRoute.isPending && !approvalRoute.data)
-      ? waitingForText({ names: [] }, t)
-      : timesheetWaitingForText(approvalRoute.data, t, {
-          lineManager: waitingRoleLabel('roleManager', t),
-          role: (role) => roleLabels.label(role as UserRole),
-        });
-
-  // AC-W3-B1: "Revise this week" — single-click routine reversible step (OD-UX-1: no confirm).
-  // Available only to the OWNER of a Rejected sheet; the RPC is the real authority.
   const canRevise = returned && isOwner && !!currentTimesheet?.id;
   const commitReopen = () => {
     if (!currentTimesheet?.id || reopen.isPending) return;
@@ -335,91 +377,29 @@ const TimesheetsPage: React.FC = () => {
 
       <Card clip>
         <div className="border-b border-border px-3.5 py-2.5">
-          <div data-testid="timesheets-entry-header" className="flex min-w-0 flex-wrap items-center gap-2">
-            <StatusPill record="timesheet" state={status ?? TimesheetStatus.Draft} />
-            {/* ⚑ I-16/I-17 (rendered Discover pass, 2026-07-22) — the OWNER'S view of their own ERP
-                push. `timesheet_erp_mirror_select` RLS deliberately grants the sheet's owner this read,
-                and nothing consumed it: the person whose week it is — the one who has to re-do it if
-                the hours never reach payroll costing — was the only one who could not find out. No
-                Retry here: re-driving is the approver's act (`can('push_timesheet', …)`), and this
-                badge is supplementary — a null state renders nothing and never gates the page. */}
-            <PushStateBadge state={ownPushState ?? null} canRetry={false} />
-            {waitingFor && (
-              <span data-testid="timesheet-waiting-for" className="min-w-0 text-control text-muted-foreground">
-                {waitingFor}
-              </span>
-            )}
-            {approvalRoute.isError && submittedTimesheetId && (
-              <Button variant="outline" size="sm" onClick={() => void approvalRoute.refetch()}>
-                {t('common:ui.listState.retry', 'Retry')}
-              </Button>
-            )}
+          <div data-testid="timesheets-entry-actions" className="flex min-w-0 flex-wrap items-center gap-2">
             {editable && (
-              <div
-                data-testid="timesheets-save-status"
-                role="status"
-                className="text-control text-muted-foreground md:ml-auto"
-              >
-                {saveStatusText}
+              <div data-testid="timesheets-add-project-control">
+                <Button variant="outline" onClick={() => setAddOpen(true)}>
+                  <Icon name="plus" aria-hidden /> {t('timesheets:addRow', 'Add row')}
+                </Button>
+                {addOpen && <Card role="group" aria-label={t('timesheets:addRow', 'Add row')} className="mt-2 grid gap-3 p-4">
+                    <h3 className="font-semibold">{t('timesheets:addRow', 'Add row')}</h3>
+                    {projectsPending ? <span role="status">{t('timesheets:picker.loading', 'Loading projects…')}</span> : projectsError ? (
+                      <span role="alert">{t('timesheets:picker.error', 'Could not load projects.')} <Button variant="outline" onClick={() => refetchProjects()}>{t('timesheets:picker.retry', 'Retry projects')}</Button></span>
+                    ) : (
+                      <Combobox id="ts-add-project" noun="project" label={t('timesheets.addAProject', 'Add a project')}
+                        value={chosenProject} onChange={(value) => { setChosenProject(value || null); setChosenAttribution({ workOrderId: null, disciplineId: null }); }}
+                        serverSearch={{ options: addProjectOptions.slice(0, pickerLimit), status: 'ready', onQueryChange: (q) => { setPickerQuery(q); setPickerLimit(100); }, onOpenChange: (open) => { if (!open) setPickerLimit(100); }, onRetry: () => void refetchProjects(), hasMore: addProjectOptions.length > pickerLimit, onLoadMore: () => setPickerLimit((n) => n + 100), moreLabel: t('meetingCreate:projectSearch.more', 'Show more projects') }}
+                        placeholder={pickerOptions.length === 0 ? t('timesheets.picker.none', 'No projects to add') : t('timesheets.picker.select', 'Select a project…')} />
+                    )}
+                    {chosenProject && <CostAttributionFields key={chosenProject} idPrefix="ts-new" projectId={chosenProject} value={chosenAttribution} onChange={setChosenAttribution} preselectSoleWorkOrder enabled={afterFirstData} requireWorkOrder={addRequirement.requirements[chosenProject] !== 'optional'} />}
+                    <Button variant="ghost" onClick={() => setAddOpen(false)}>{t('timesheets:cancelRow', 'Cancel')}</Button>
+                    <Button disabled={!chosenProject || addRequirement.unavailable} onClick={() => { if (!chosenProject) return; addProject(chosenProject, chosenAttribution); setChosenProject(null); setChosenAttribution({ workOrderId: null, disciplineId: null }); setAddOpen(false); }}>{t('timesheets:addRow', 'Add row')}</Button>
+                </Card>}
               </div>
             )}
-          </div>
-          <div data-testid="timesheets-entry-actions" className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
-            {editable && (
-              <div
-                data-testid="timesheets-add-project-control"
-                className="flex w-full min-w-0 flex-nowrap items-center gap-1.5 text-control font-medium text-muted-foreground sm:inline-flex sm:w-auto"
-              >
-                <Icon name="plus" aria-hidden />
-                <span>{t('timesheets.addProject', 'Add project')}</span>
-                <div className="min-w-0 flex-1 sm:w-48">
-                  {projectsPending ? (
-                    <span role="status">{t('timesheets:picker.loading', 'Loading projects…')}</span>
-                  ) : projectsError ? (
-                    <span role="alert">
-                      {t('timesheets:picker.error', 'Could not load projects.')}
-                      <Button variant="outline" onClick={() => refetchProjects()}>
-                        {t('timesheets:picker.retry', 'Retry projects')}
-                      </Button>
-                    </span>
-                  ) : (
-                    <Combobox
-                      id="ts-add-project"
-                      hideLabel
-                      noun="project"
-                      label={t('timesheets.addAProject', 'Add a project')}
-                      value={null}
-                      onChange={(value) => {
-                        if (value) addProject(value);
-                      }}
-                      disabled={pickerOptions.length === 0}
-                      serverSearch={{
-                        options: addProjectOptions.slice(0, pickerLimit),
-                        status: 'ready',
-                        onQueryChange: (q) => {
-                          setPickerQuery(q);
-                          setPickerLimit(100);
-                        },
-                        onOpenChange: (open) => {
-                          if (!open) setPickerLimit(100);
-                        },
-                        onRetry: () => void refetchProjects(),
-                        hasMore: addProjectOptions.length > pickerLimit,
-                        onLoadMore: () => setPickerLimit((n) => n + 100),
-                        moreLabel: t('meetingCreate:projectSearch.more', 'Show more projects'),
-                      }}
-                      placeholder={
-                        pickerOptions.length === 0
-                          ? t('timesheets.picker.none', 'No projects to add')
-                          : t('timesheets.picker.select', 'Select a project…')
-                      }
-                      className="w-full min-w-0"
-                    />
-                  )}
-                </div>
-              </div>
-            )}
-            {canEnterTimesheet && (projectsPending || copyPlan.addedCount > 0) && (
+            {canEnterTimesheet && (
               <div data-testid="timesheets-copy-last-week" className="inline-flex items-center gap-2">
                 <Button
                   variant="outline"
@@ -428,7 +408,7 @@ const TimesheetsPage: React.FC = () => {
                   title={copyDisabledReason ?? undefined}
                 >
                   <Icon name="clipboard-check" aria-hidden />
-                  {t('timesheets:copyLastWeek.button', 'Copy last week')}
+                  {copyLabel}
                 </Button>
                 {copyDisabledReason && (
                   <span data-testid="timesheets-copy-reason" className="text-control text-muted-foreground">
@@ -441,44 +421,20 @@ const TimesheetsPage: React.FC = () => {
         </div>
 
         {editable ? (
-          editGridRows.length === 0 ? (
-            <ListState testId="timesheets-empty" variant="empty" icon="clock"
-              title={t('timesheets.emptyEdit.title', 'No hours logged this week')}
-              action={!projectsPending && !projectsError && pickerOptions.length > 0 ? {
-                label: t('timesheets.addProject', 'Add project'),
-                onClick: () => {
-                  const picker = document.getElementById('ts-add-project');
-                  picker?.focus();
-                  if (picker?.getAttribute('aria-expanded') !== 'true') picker?.click();
-                },
-              } : undefined} />
-          ) : (
-            <>
-              <TimesheetGrid
-                days={gridDays}
-                rows={editGridRows}
-                editable
-                notes={editNotes}
-                rawHours={editRawHours}
-                invalidCells={invalidCells}
-                onCellChange={setCell}
-                onNoteChange={setNote}
-                onDeleteRow={requestDelete}
-                hideMobileWeekTotal={!isDesktop}
-              />
-              <TimesheetRowAttribution rows={rowAttributions} onChange={setAttribution} />
-            </>
-          )
-        ) : gridRows.length === 0 ? (
-          <div data-testid="timesheets-empty">
-            <ListState
-              variant="empty"
-              icon="clock"
-              title={t('timesheets.empty.title', 'No hours logged this week')}
-            />
-          </div>
+          <>
+            <TimesheetGrid days={gridDays} rows={editGridRows} editable notes={editNotes} rawHours={editRawHours}
+              invalidCells={invalidCells} onCellChange={setCell} onNoteChange={setNote} onDeleteRow={requestDelete}
+              hideMobileWeekTotal={!isDesktop}
+              renderAttribution={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetAttributionSummary row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} missing={spk.missing.includes(rowId)} enabled={afterFirstData} /> : null; }}
+              renderDiscipline={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetDisciplineLabel id={row.attribution.disciplineId} enabled={afterFirstData} /> : null; }}
+              renderIdentity={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetRowIdentity {...row} enabled={afterFirstData} missing={spk.missing.includes(rowId)} /> : null; }} />
+            {editGridRows.length === 0 && <ListState testId="timesheets-empty" variant="empty" icon="clock" title={t('timesheets.emptyEdit.title', 'No hours logged this week')} />}
+          </>
         ) : (
-          <TimesheetGrid days={gridDays} rows={gridRows} />
+          <>
+            {gridRows.length === 0 && <div data-testid="timesheets-empty"><ListState variant="empty" icon="clock" title={t('timesheets.empty.title', 'No hours logged this week')} /></div>}
+            <TimesheetGrid days={gridDays} rows={gridRows} />
+          </>
         )}
       </Card>
 
@@ -515,12 +471,16 @@ const TimesheetsPage: React.FC = () => {
           tone="destructive"
           title={t('timesheets.deleteRow.title', 'Delete this project row?')}
           description={
+            <>
             <Trans
               i18nKey="timesheets.deleteRow.description"
               defaults="This removes <strong>{{project}}</strong> and all its hours from this week. You can add it back, but the entered hours won’t be restored."
               values={{ project: rowToDelete.project }}
               components={{ strong: <strong /> }}
             />
+            <br />
+            <TimesheetRowIdentity project={rowToDelete.project} projectId={rowToDelete.project_id} attribution={rowToDelete.attribution ?? { workOrderId: null, disciplineId: null }} enabled={afterFirstData} missing={spk.missing.includes(editRowId(rowToDelete))} />
+            </>
           }
           confirmLabel={t('timesheets.deleteRow.confirmLabel', 'Delete row')}
           loading={deleteRow.isPending}

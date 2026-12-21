@@ -1,3 +1,6 @@
+vi.mock('@/pages/timesheets/useTimesheetSpkRequirements', () => ({ useTimesheetSpkRequirements: (_user: unknown, rows: Array<{ projectId: string }>) => ({ requirements: Object.fromEntries(rows.map((row) => [row.projectId, 'optional'])), missing: [], unavailable: false }) }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [] }) }));
 import { afterEach, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,6 +9,7 @@ import { MemoryRouter } from 'react-router';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import Timesheets from './Timesheets';
+import { orgDayDate } from '@/src/hooks/useOrgToday';
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), submit: vi.fn(), offline: false, deleted: false }));
 vi.mock('@/src/lib/db/timesheets', () => ({
@@ -25,7 +29,7 @@ vi.mock('@/src/hooks/useTimesheetApproval', () => ({
 afterEach(() => { onlineManager.setOnline(true); vi.restoreAllMocks(); });
 
 it.each([true, false])('reconciles an uncertain deletion before submitting (committed: %s)', async (committed) => {
-  const now = new Date();
+  const now = orgDayDate();
   now.setDate(now.getDate() - ((now.getDay() + 6) % 7));
   const week = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const next = new Date(now); next.setDate(next.getDate() + 1);
@@ -55,7 +59,7 @@ it.each([true, false])('reconciles an uncertain deletion before submitting (comm
   await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /delete row/i }));
   const retry = await screen.findByRole('button', { name: /retry week refresh/i });
   expect(screen.getByRole('button', { name: /next week/i })).toBeDisabled();
-  expect(screen.getByRole('button', { name: /submit week/i })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
   expect(mocks.submit).not.toHaveBeenCalled();
   mocks.offline = false; onlineManager.setOnline(true);
   await user.click(retry);
@@ -68,7 +72,7 @@ it.each([true, false])('reconciles an uncertain deletion before submitting (comm
     expect(screen.getByLabelText('First project, Wed hours')).toHaveValue('4');
   }
   expect(screen.getByLabelText('Other project, Mon hours')).toHaveValue('3');
-  await user.click(screen.getByRole('button', { name: /submit week/i }));
+  await user.click(screen.getByRole('button', { name: /submit .* hours for week/i }));
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /submit week/i }));
   await waitFor(() => expect(mocks.submit).toHaveBeenCalledOnce());
   expect(mocks.save).toHaveBeenCalledTimes(2);
@@ -83,7 +87,7 @@ it.each([true, false])('reconciles an uncertain deletion before submitting (comm
 });
 
 it.each([false, true])('shows refresh status until deletion is reconciled (committed: %s)', async (committed) => {
-  const now = new Date();
+  const now = orgDayDate();
   now.setDate(now.getDate() - ((now.getDay() + 6) % 7));
   const date = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const week = date(now);

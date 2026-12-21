@@ -1,4 +1,21 @@
 {
+  "dailyTotal": "Total harian (jam)",
+  "totalColumn": "Total (jam)",
+  "projectColumn": "SPK dan proyek",
+  "noDiscipline": "Tanpa disiplin",
+  "editShort": "Ubah",
+  "retrySave": "Coba simpan lagi",
+  "deleteRowLabel": "Hapus",
+  "deleteColumn": "Hapus baris",
+  "rowWeekTotal": "Minggu ini {{hours}} jam",
+  "weekRowCount_other": "Minggu {{week}} · {{count}} baris",
+  "weekRowCount_one": "Minggu {{week}} · {{count}} baris",
+  "dayStrip": "Pilih hari",
+  "hoursUnit": "jam",
+  "spkRequired": "Pilih SPK. Proyek ini memakai SPK.",
+  "chooseWorkOrder": "Pilih SPK",
+  "spkUnavailable": "Muat SPK sebelum menyimpan minggu ini.",
+  "duplicateRows": "Pilih SPK atau disiplin yang berbeda untuk setiap baris.",
   "weekProjectCount": "{{count}} proyek",
   "weekProjectCount_one": "{{count}} proyek",
   "submitWeek": "Ajukan minggu ini",
@@ -56,6 +73,7 @@
     "retry": "Coba muat proyek lagi"
   },
   "copyLastWeek": {
+    "buttonWithCount": "Salin pekan lalu ({{count}})",
     "button": "Salin pekan lalu",
     "reasonNotDraft": "Pekan ini bukan lagi draf",
     "reasonEmpty": "Tidak ada yang bisa disalin — tidak ada jam tercatat pekan lalu",
@@ -64,9 +82,11 @@
     "toastDetail": "Periksa jam yang disalin, lalu simpan pekan ini."
   },
   "footer": {
-    "fixHoursToSubmit": "Perbaiki jam yang ditandai merah untuk mengajukan"
+    "fixHoursToSubmit": "Perbaiki jam yang ditandai merah untuk mengajukan",
+    "addHoursToSubmit": "Tambah baris dan isi jam untuk mengirim"
   },
   "saveState": {
+    "stale": "Minggu ini berubah di tempat lain. Muat ulang halaman, lalu periksa perubahan Anda.",
     "saving": "Menyimpan…",
     "invalid": "Perbaiki jam yang ditandai merah agar bisa disimpan",
     "failed": "Gagal menyimpan. Jam Anda tetap ada: coba lagi."
@@ -116,5 +136,13 @@
     "weekTotal": "Total minggu",
     "noHours": "Tanpa jam"
   },
-  "hoursTotal": "{{formatted}} jam"
+  "hoursTotal": "{{formatted}} jam",
+  "addRow": "Tambah baris",
+  "editAttribution": "Ubah SPK dan disiplin",
+  "cancelRow": "Batal",
+  "doneEditing": "Selesai",
+  "submitHoursWeek": "Kirim {{hours}} jam minggu {{week}}",
+  "identityProjectLevel": "Tingkat proyek",
+  "identityMissingWorkOrder": "SPK belum dipilih",
+  "identityNoDiscipline": "Tanpa disiplin"
 }

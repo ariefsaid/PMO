@@ -84,7 +84,7 @@ describe('AC-HTR-002 listTimesheetsForReview DAL', () => {
     expect(h.calls[0].eqs).toEqual([['review_match.project_id', 'p-alpha'], ['user_id', 'u-1']]);
     expect(h.selects[0]).toContain('review_match:timesheet_entries!inner()');
     expect(h.selects[0]).not.toContain('timesheet_entries(*)');
-    expect(h.selects[0]).toContain('entries:timesheet_entries(id,project_id,work_order_id,entry_date,hours,');
+    expect(h.selects[0]).toContain('entries:timesheet_entries(id,project_id,work_order_id,discipline_id,entry_date,hours,');
     expect(h.calls[0].eqs.some(([k]) => k === 'org_id')).toBe(false);
     expect(h.calls[0].gtes).toEqual([['week_start_date', '2026-11-10']]);
     expect(h.calls[0].ltes).toEqual([['week_start_date', '2026-11-22']]);

@@ -36,7 +36,7 @@ export interface TimesheetRepository {
   listForReview(filters?: TimesheetReviewFilters): Promise<TimesheetForReview[]>;
   createDraft(weekStartDate: string, userId: string): Promise<TimesheetRow>;
   upsertEntries(entries: EntryUpsert[]): Promise<void>;
-  deleteEntry(id: string): Promise<void>;
+  deleteEntry(entry: string | import('@/src/lib/db/timesheets').TimesheetEntryDelete): Promise<void>;
   submit(id: string): Promise<void>;
   approve(id: string, notes?: string): Promise<void>;
   reject(id: string, notes?: string): Promise<void>;

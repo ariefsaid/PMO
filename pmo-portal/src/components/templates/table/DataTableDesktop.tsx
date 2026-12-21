@@ -949,7 +949,7 @@ export function DataTableDesktop<Row>({
         {totals && totals.length > 0 && <tfoot>
           {totals.map((total) => <tr key={total.key} className="h-[var(--table-row-min-height)] border-t-[1.5px] border-border bg-secondary font-semibold tabular">
             {selection && <td />}
-            {columns.map((column, index) => <td key={column.key} className={cn('px-[var(--table-cell-inset)] py-2 align-middle', column.stickyLeft && 'sticky left-0 z-[1] bg-secondary', columnAlignmentClass(column), numericColumnClass(column))}>
+            {columns.map((column, index) => <td key={column.key} className={cn('px-[var(--table-cell-inset)] py-2 align-middle', column.stickyLeft && 'sticky left-0 z-[1] bg-secondary', columnAlignmentClass(column), numericColumnClass(column), column.colClassName)}>
               {total.values?.[column.key] ?? (index === 0 ? total.label : null)}
             </td>)}
             {rowMenu && <td className={cn(ROW_MENU_STICKY_CLASS, 'bg-secondary')} />}
