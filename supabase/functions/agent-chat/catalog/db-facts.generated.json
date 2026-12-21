@@ -40238,6 +40238,13 @@
           "ordinal": 13,
           "description": null,
           "select": true
+        },
+        {
+          "name": "category_id",
+          "udt_name": "uuid",
+          "ordinal": 14,
+          "description": null,
+          "select": true
         }
       ]
     },

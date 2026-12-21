@@ -105,10 +105,12 @@ select is(
     where org_id in ('30390000-0000-0000-0000-00000000000a', '30390000-0000-0000-0000-00000000000b')),
   0,
   'no starter categories are seeded automatically');
+-- 3039 itself adds no plan-line column; the category_id column the schema now carries is 3040's, nullable
+-- so every pre-3040 figure keeps NULL.
 select ok(
-  not exists (select 1 from information_schema.columns
-               where table_schema = 'public' and table_name = 'work_order_plan_lines' and column_name = 'category_id'),
-  'existing plan lines gain no category column');
+  (select is_nullable from information_schema.columns
+    where table_schema = 'public' and table_name = 'work_order_plan_lines' and column_name = 'category_id') = 'YES',
+  'the plan-line category column (added by 3040) is nullable: 3039 adds none of its own');
 select is(
   (select count(*)::int from pg_enum e join pg_type t on t.oid = e.enumtypid
     where t.typnamespace = 'public'::regnamespace and t.typname = 'budget_category'),

@@ -60,7 +60,8 @@ export async function listWorkOrderCostCategories(): Promise<WorkOrderCostCatego
       .select(CATEGORY_COLUMNS)
       .order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
-    return q.limit(limit) as unknown as PromiseLike<{ data: WorkOrderCostCategory[] | null; error: { message: string; code?: string } | null }>;
+    const { data, error } = await q.limit(limit);
+    return { data, error };
   });
   return rows
     .map(requireRow)
