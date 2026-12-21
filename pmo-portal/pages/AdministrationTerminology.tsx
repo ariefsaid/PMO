@@ -1,6 +1,7 @@
 import { safeTrack } from '@/src/lib/analytics';
 import { createJobAttempt } from '@/src/lib/analytics/jobs';
 import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { usePermission } from '@/src/auth/usePermission';
 import { useTranslation } from 'react-i18next';
@@ -137,6 +138,8 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
         <div className="grid w-full min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:gap-1">
           {TERM_LOCALES.map((locale) => {
             const shipped = shippedTerm(locale, termKey);
+            const singularChanged = pageSave && drafts[locale].singular !== (current?.[locale]?.singular ?? '');
+            const pluralChanged = pageSave && drafts[locale].plural !== (current?.[locale]?.plural ?? '');
             return (
               <div key={locale} className="min-w-0 space-y-2" data-testid={`term-row-${termKey}-${locale}`}>
                 <p className="text-control font-medium md:hidden">{LOCALE_NAME[locale]}</p>
@@ -144,10 +147,12 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
                   <div className="min-w-0">
                     <TextField label={t('administration:terminology.singular', 'Singular')} className="md:px-1" disabled={!canEdit || busy} value={drafts[locale].singular}
                       placeholder={shipped.singular} title={drafts[locale].singular || shipped.singular} maxLength={60} onChange={(v) => edit(locale, 'singular', v)} fullWidth />
+                    <SettingsChangedMark changed={singularChanged} />
                   </div>
                   <div className="min-w-0">
                     <TextField label={t('administration:terminology.plural', 'Plural')} className="md:px-1" disabled={!canEdit || busy} value={drafts[locale].plural}
                       placeholder={shipped.plural} title={drafts[locale].plural || shipped.plural} maxLength={60} onChange={(v) => edit(locale, 'plural', v)} fullWidth />
+                    <SettingsChangedMark changed={pluralChanged} />
                   </div>
                 </div>
               </div>

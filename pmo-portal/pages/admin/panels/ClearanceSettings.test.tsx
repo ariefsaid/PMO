@@ -4,11 +4,12 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
-const h = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), allowed: true, itemsPending: false, itemsError: false, refetch: vi.fn() }));
+const h = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), allowed: true, itemsPending: false, itemsError: false, refetch: vi.fn(),
+  items: [] as Array<{ id: string; name: string; is_required: boolean; sort_order: number; document_type_id: string | null; target_days: number | null }> }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: true, isPending: false, isError: false }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.allowed }));
 vi.mock('@/src/hooks/useClearance', () => ({
-  useClearanceItems: () => ({ data: [], isPending: h.itemsPending, isError: h.itemsError, refetch: h.refetch }),
+  useClearanceItems: () => ({ data: h.items, isPending: h.itemsPending, isError: h.itemsError, refetch: h.refetch }),
   useClearanceItemMutations: () => ({ create: { mutateAsync: h.create }, update: { mutateAsync: h.update } }),
 }));
 vi.mock('@/src/hooks/useDocumentExpiry', () => ({ useDocumentTypes: () => ({ data: [] }) }));
@@ -21,6 +22,7 @@ beforeEach(() => {
   h.allowed = true;
   h.itemsPending = false;
   h.itemsError = false;
+  h.items = [];
 });
 
 function deferred() {
@@ -128,4 +130,18 @@ it('preserves a held checklist draft when permission is lost before save and all
  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
  expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+});
+
+it('marks an edited checklist item and clears the mark on Reset without writing', async () => {
+ h.items = [{ id: 'i1', name: 'Induction', is_required: true, sort_order: 1, document_type_id: null, target_days: 7 }];
+ render(<MemoryRouter><SettingsSaveProvider administration><ClearanceSettings /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>);
+ const name = screen.getAllByLabelText('Item name')[0];
+ await userEvent.clear(name);
+ await userEvent.type(name, 'Site induction');
+ expect(screen.getByText('Changed')).toBeVisible();
+ expect(h.update).not.toHaveBeenCalled();
+ await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+ expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+ expect(name).toHaveValue('Induction');
+ expect(h.update).not.toHaveBeenCalled();
 });

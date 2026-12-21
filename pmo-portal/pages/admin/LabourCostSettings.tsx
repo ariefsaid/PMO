@@ -1,4 +1,5 @@
 import { Table } from '@/src/components/shadcn/table';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -88,14 +89,14 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
         {!canManage && showReadOnlyNotice && <p className="text-muted-foreground">{t('labourCost.adminOnly', 'Only an Admin or Finance can change labour cost settings.')}</p>}
       </>}>
       {!enabledQ.isError && enabledQ.data !== undefined && <SettingRow label={t('labourCost.switchRow', 'Labour cost in money')}>
-        <Checkbox checked={canManage ? drafts.get('enabled')?.nextEnabled ?? enabled : enabled} disabled={!canManage || saving || m.setEnabled.isPending || drafts.size > Number(switchDraft)}
+        <div className="flex flex-col items-start gap-1"><Checkbox checked={canManage ? drafts.get('enabled')?.nextEnabled ?? enabled : enabled} disabled={!canManage || saving || m.setEnabled.isPending || drafts.size > Number(switchDraft)}
           label={t('labourCost.switch', 'Cost approved hours in money')}
           onChange={(v) => {
             if (!shared) m.setEnabled.mutate(v, { onError: fail });
             else if (switchDraft) draft.remove('enabled');
             else stage('enabled', { nextEnabled: v, label: t('labourCost.switchRow', 'Labour cost in money'),
               current: state => state.enabled === enabled, write: () => m.applyIfCurrent.mutateAsync({ kind: 'switch', before: enabled, enabled: v }) });
-          }}>{t('labourCost.switch', 'Cost approved hours in money')}</Checkbox>
+          }}>{t('labourCost.switch', 'Cost approved hours in money')}</Checkbox><SettingsChangedMark changed={shared && switchDraft} /></div>
       </SettingRow>}
     </SettingsSection>
 
@@ -104,6 +105,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
       {draft.conflict && <li role="alert">{t('labourConflict', 'Undo the archive or the new rate or assignment for that class.')}</li>}
       {draft.pending.map(([key, change]) => <li key={key} className="flex flex-wrap items-center gap-2">
         <span>{change.label}</span>
+        <SettingsChangedMark changed={shared} />
         {!change.current(source)
           ? <span role="alert">{t('listChange.stale', 'This row changed. Undo your edit and check the latest value.')}</span>
           : change.error && <span role="alert">{change.error}</span>}

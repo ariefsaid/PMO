@@ -12,6 +12,7 @@ import { useOrgTaxDefaultQuery, ORG_TAX_DEFAULT_KEY } from '@/src/hooks/useOrgTa
 import { useTaxTreatmentOptions } from '@/src/hooks/useTaxTreatmentOptions';
 import type { TaxTreatment } from '@/src/lib/db/procurementLifecycle';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 
 /**
  * Administration › Tax treatment default (`OD-TAX-1` / #548, migration 0207).
@@ -97,16 +98,19 @@ const OrgTaxDefault: React.FC = () => {
         ) : current === undefined ? (
           <ListState variant="loading" rows={1} testId="org-tax-default-loading" />
         ) : canManage ? (
-          <SelectField
-            id="org-tax-default-select"
-            label={t('admin.taxDefault.label', 'Default tax treatment')}
-            hideLabel
-            value={draft ?? current}
-            onChange={onChange}
-            options={taxOptions.options}
-            disabled={mutation.isPending}
-            data-testid="org-tax-default-select"
-          />
+          <>
+            <SelectField
+              id="org-tax-default-select"
+              label={t('admin.taxDefault.label', 'Default tax treatment')}
+              hideLabel
+              value={draft ?? current}
+              onChange={onChange}
+              options={taxOptions.options}
+              disabled={mutation.isPending}
+              data-testid="org-tax-default-select"
+            />
+            <SettingsChangedMark changed={pageSave && draft !== null && draft !== current} />
+          </>
         ) : (
           // read-only-distinction: a role that cannot change this sees the VALUE, never a dead
           // control. It is org configuration every member's forms already read.

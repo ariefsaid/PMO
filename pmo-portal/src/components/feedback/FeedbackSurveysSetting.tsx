@@ -1,4 +1,5 @@
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -38,7 +39,10 @@ export const FeedbackSurveysSetting: React.FC = () => {
       <div className="flex items-center justify-between gap-3">
         <span className="text-control font-medium">{label}</span>
         {canAct('manage', 'orgFeedback') ? (
-          <Switch checked={draft ?? on} onChange={(next) => pageSave ? setDraft(next) : mutation.mutate(next)} label={label} disabled={mutation.isPending} />
+          <div className="flex flex-col items-end gap-1">
+            <Switch checked={draft ?? on} onChange={(next) => pageSave ? setDraft(next) : mutation.mutate(next)} label={label} disabled={mutation.isPending} />
+            <SettingsChangedMark changed={pageSave && draft !== null && draft !== on} />
+          </div>
         ) : (
           <StatusPill variant={on ? 'won' : 'neutral'}>{on ? t('feedbackSurveys.on', 'On') : t('feedbackSurveys.off', 'Off')}</StatusPill>
         )}

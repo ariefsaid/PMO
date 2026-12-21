@@ -1,5 +1,6 @@
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { toDraft, type RuleFormValues } from './costAttributionDraft';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
 import React, { useLayoutEffect, useRef, useState } from 'react';
@@ -201,6 +202,7 @@ const CostAttribution: React.FC = () => {
         {[...changes].map(([key, change]) => (
           <li key={key} className="flex flex-wrap items-center gap-2 text-control">
             <span>{'values' in change ? change.values.name : t('costAttribution:list.end', 'End {{name}}', { name: change.rule.name })}</span>
+            <SettingsChangedMark changed={shared} />
             {stale(change) ? <span role="alert">{t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.')}</span>
               : change.error && <span role="alert">{change.error}</span>}
             {'values' in change && <Button variant="ghost" size="sm" disabled={saving || stale(change)}

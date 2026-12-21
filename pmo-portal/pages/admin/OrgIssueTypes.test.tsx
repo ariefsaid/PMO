@@ -83,6 +83,7 @@ async function renderShared() {
 it('stages an Enter addition and restores archived rows on reset without writes', async () => {
   const user = await renderShared();
   await user.type(screen.getByLabelText('New issue type'), 'Mechanical{Enter}');
+  expect(screen.getByText('Changed')).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Restore Old type' }));
   expect(h.add).not.toHaveBeenCalled();
   expect(h.setArchived).not.toHaveBeenCalled();

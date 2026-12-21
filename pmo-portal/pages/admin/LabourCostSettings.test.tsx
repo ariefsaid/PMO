@@ -286,8 +286,10 @@ describe('Administration labour cost drafts', () => {
     await user.click(box);
     expect(h.repo.setEnabled).not.toHaveBeenCalled();
     expect(box).toBeChecked();
+    expect(screen.getAllByText('Changed').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Reset' }));
     expect(box).not.toBeChecked();
+    expect(screen.queryByText('Changed')).not.toBeInTheDocument();
     await user.click(box);
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(h.repo.applyIfCurrent).toHaveBeenCalledWith({ kind: 'switch', before: false, enabled: true }));

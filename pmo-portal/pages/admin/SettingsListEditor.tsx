@@ -8,6 +8,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { listConflict, saveListItem } from './settingsListConflict';
 import { useAuth } from '@/src/auth/useAuth';
 
@@ -51,7 +52,7 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
   };
   const { toast } = useToast();
   const [newLabel, setNewLabel] = useState('');
-  const [editing, setEditing] = useState<{ id: string; label: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; label: string; original: string } | null>(null);
   const [error, setError] = useState<string>();
   const shared = useContext(SettingsSaveContext) !== null;
   const busy = useSettingsSaveBusy();
@@ -190,7 +191,8 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
                     void run(() => update({ key: item.id, type: 'rename', id: item.id, label: editing.label }), () => setEditing(null));
                   }
                 }}>
-                  <TextField label={labels.renameFor(item.label)} hideLabel value={editing.label} onChange={(v) => setEditing({ id: item.id, label: v })} />
+                  <TextField label={labels.renameFor(item.label)} hideLabel value={editing.label} onChange={(v) => setEditing({ id: item.id, label: v, original: editing.original })} />
+                  <SettingsChangedMark changed={shared && editing.label !== editing.original} />
                   <Button type="submit" variant="primary" disabled={!editing.label.trim() || m.updateItem.isPending}>{labels.save}</Button>
                   <Button type="button" variant="outline" onClick={() => setEditing(null)}>{labels.cancel}</Button>
                 </form>
@@ -200,7 +202,7 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
                     {item.label}{item.archived_at ? ` · ${labels.archived}` : ''}
                   </span>
                   <span className="flex gap-2">
-                    <Button variant="outline" size="sm" aria-label={`${labels.rename} ${item.label}`} onClick={() => setEditing({ id: item.id, label: item.label })}>{labels.rename}</Button>
+                    <Button variant="outline" size="sm" aria-label={`${labels.rename} ${item.label}`} onClick={() => setEditing({ id: item.id, label: item.label, original: item.label })}>{labels.rename}</Button>
                     <Button variant="outline" size="sm" disabled={m.updateItem.isPending}
                       aria-label={`${item.archived_at ? labels.restore : labels.archive} ${item.label}`}
                       onClick={() => shared ? stage({ key: `archive-${item.id}`, type: 'archive', id: item.id, archived: !item.archived_at }) : void run(() => update({ key: item.id, type: 'archive', id: item.id, archived: !item.archived_at }))}>
@@ -209,15 +211,18 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
                   </span>
                 </>
               )}
+              <SettingsChangedMark changed={changes.some((change) => change.type !== 'add' && change.id === item.id)} />
               {changes.filter((change) => change.type !== 'add' && change.id === item.id && change.error).map((change) => <FieldError key={change.key} id={`srl-${kind}-${change.key}`}>{change.error}</FieldError>)}
             </li>
           ))}
           {additions.map((change) => <li key={change.key} className="flex flex-wrap items-center gap-2 py-2">
             {editing?.id === change.key ? <form className="flex flex-1 items-end gap-2" onSubmit={(e) => { e.preventDefault(); stage({ ...change, label: editing.label, error: undefined }); setEditing(null); }}>
-              <TextField label={labels.renameFor(change.label)} hideLabel value={editing.label} onChange={(label) => setEditing({ id: change.key, label })} />
+              <TextField label={labels.renameFor(change.label)} hideLabel value={editing.label} onChange={(label) => setEditing({ id: change.key, label, original: change.label })} />
+              <SettingsChangedMark changed={shared && editing.label !== change.label} />
               <Button type="submit" variant="primary" disabled={!editing.label.trim()}>{labels.save}</Button>
               <Button type="button" variant="outline" onClick={() => setEditing(null)}>{labels.cancel}</Button>
-            </form> : <>{change.label}{changes.some((item) => item.key === change.key) && <><Button variant="outline" size="sm" aria-label={`${labels.rename} ${change.label}`} onClick={() => setEditing({ id: change.key, label: change.label })}>{labels.rename}</Button><Button variant="outline" size="sm" onClick={() => setChanges((old) => old.filter((item) => item.key !== change.key))}>{labels.cancel}</Button></>}</>}
+            </form> : <>{change.label}{changes.some((item) => item.key === change.key) && <><Button variant="outline" size="sm" aria-label={`${labels.rename} ${change.label}`} onClick={() => setEditing({ id: change.key, label: change.label, original: change.label })}>{labels.rename}</Button><Button variant="outline" size="sm" onClick={() => setChanges((old) => old.filter((item) => item.key !== change.key))}>{labels.cancel}</Button></>}</>}
+            <SettingsChangedMark changed={changes.some((item) => item.key === change.key)} />
             {change.error && <FieldError id={`srl-${kind}-${change.key}`}>{change.error}</FieldError>}
           </li>)}
         </ul>
@@ -231,7 +236,10 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
           void run(() => m.add.mutateAsync(newLabel), () => setNewLabel(''));
         }
       }}>
-        <TextField label={addLabel} value={newLabel} onChange={setNewLabel} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <TextField label={addLabel} value={newLabel} onChange={setNewLabel} />
+          <SettingsChangedMark changed={shared && newLabel.trim() !== ''} />
+        </div>
         <Button type="submit" variant="primary" disabled={!newLabel.trim() || m.add.isPending}>{labels.add}</Button>
       </form>
     </fieldset>

@@ -1,5 +1,6 @@
 import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
 import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
@@ -112,6 +113,7 @@ function PendingTemplate({ change, allowed, blocked, remove, undo, edit }: {
   return <div className="flex flex-wrap items-center gap-2 py-2 text-control">
     {input ? <Button variant="ghost" size="sm" disabled={saving || stale} onClick={edit}>{input.name}</Button>
       : <span>{t('templates.archive', 'Archive')} · {before?.name}</span>}
+    <SettingsChangedMark changed />
     {stale ? <span role="alert">{t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.')}</span>
       : error && <span role="alert">{error}</span>}
     <Button variant="ghost" size="sm" disabled={saving} onClick={undo}>{t('administration:listChange.undo', 'Undo')}</Button>

@@ -201,3 +201,18 @@ it('retries only the failed archived leave type without replaying the succeeded 
  expect(h.archive).toHaveBeenCalledTimes(3);
  expect(h.archive.mock.calls[2][0]).toBe('a');
 });
+
+it('marks staged leave and phone fields and clears the marks on Reset without writing', async () => {
+ const user = userEvent.setup();
+ render(<Harness />);
+ await user.type(screen.getByLabelText('New type'), 'Medical');
+ expect(screen.getByText('Changed')).toBeVisible();
+ await user.selectOptions(screen.getByRole('combobox', { name: 'Who decides outside-area check-ins' }), 'administrator');
+ expect(screen.getAllByText('Changed')).toHaveLength(2);
+ expect(h.create).not.toHaveBeenCalled();
+ expect(h.role).not.toHaveBeenCalled();
+ await user.click(screen.getByRole('button', { name: 'Reset' }));
+ expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+ expect(h.create).not.toHaveBeenCalled();
+ expect(h.role).not.toHaveBeenCalled();
+});

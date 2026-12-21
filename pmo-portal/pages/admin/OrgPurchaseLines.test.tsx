@@ -105,6 +105,7 @@ it('defers category additions and retirements and resets unfinished edits', asyn
   await userEvent.click(screen.getByRole('button', { name: 'Retire' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Retire category' }));
   await userEvent.type(screen.getByLabelText('Category name'), 'Beta{Enter}');
+  expect(screen.getAllByText('Changed').length).toBeGreaterThan(0);
   expect(h.archive).not.toHaveBeenCalled();
   expect(h.save).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));

@@ -1,5 +1,6 @@
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -157,7 +158,7 @@ const CategoryCard: React.FC<{
     if (!canManage || !accessDraft || !current || accessKey(current) !== accessDraft.baseline || !await onSaveRoles(accessDraft.roles, accessDraft.hidden)) throw new Error('Category was not saved');
     setAccessDraft(null);
   } } : null);
-  useSettingsSaveEntry(canManage || nameDirty ? { dirty: nameDirty, invalid: !canManage || unavailable || nameConflict || name.trim() === '', busy: entryBusy, reset: () => { setNameDraft(null); setRenaming(false); }, save: async () => {
+  const nameShared = useSettingsSaveEntry(canManage || nameDirty ? { dirty: nameDirty, invalid: !canManage || unavailable || nameConflict || name.trim() === '', busy: entryBusy, reset: () => { setNameDraft(null); setRenaming(false); }, save: async () => {
     const current = currentCategory();
     if (!canManage || !nameDraft || !current || current.name !== nameDraft.baseline || !await onRename(nameDraft.value)) throw new Error('Category was not renamed');
     setNameDraft(null); setRenaming(false);
@@ -191,6 +192,7 @@ const CategoryCard: React.FC<{
               onChange={(value) => setNameDraft({ value, baseline: nameDraft?.baseline ?? category.name })}
               fullWidth
             />
+            <SettingsChangedMark changed={nameShared && nameDirty} />
             <div className="flex flex-wrap gap-2">
               {!pageSave && <Button
                 variant="primary"
@@ -222,6 +224,7 @@ const CategoryCard: React.FC<{
         )}
         {(!canManage && (dirty || nameDirty)) && <p role="status" className="text-control text-muted-foreground">{t('administration:pageSave.draftHeld', 'Your unsaved change is kept. Reset it or resume editing when access returns.')}</p>}
         {canManage && (accessConflict || nameConflict) && <p role="status" className="text-control text-muted-foreground">{t('administration:pageSave.remoteChanged', 'The saved setting changed. Your edit is kept; reset to load the saved value.')}</p>}
+        <SettingsChangedMark changed={pageSave && dirty} />
       </div>
 
       <RoleBoxes

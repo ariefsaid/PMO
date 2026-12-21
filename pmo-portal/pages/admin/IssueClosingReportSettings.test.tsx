@@ -105,6 +105,18 @@ describe('IssueClosingReportSettings (AC-CTR-006, AC-CTR-007)', () => {
     expect(screen.queryByText('Site')).toBeNull();
   });
 
+  it('marks a staged grouping and new group fields until Reset without writing', async () => {
+    const user = await shared();
+    await user.selectOptions(screen.getByLabelText('Default grouping'), 'department_groups');
+    await user.type(screen.getByLabelText('Department name'), 'Site');
+    expect(screen.getAllByText('Changed')).toHaveLength(2);
+    expect(updateSettingsMutation.mutateAsync).not.toHaveBeenCalled();
+    expect(saveGroupMutation.mutateAsync).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+    expect(updateSettingsMutation.mutateAsync).not.toHaveBeenCalled();
+  });
+
   it('keeps a failed department draft and never deletes before its replacement succeeds', async () => {
     const user = await shared();
     saveGroupMutation.mutateAsync.mockRejectedValueOnce(new Error('Group failed'));

@@ -174,6 +174,18 @@ describe('AC-DCV-020 Administration › Document categories', () => {
     expect(container.querySelector('[data-settings-section]')).not.toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Document categories' })).toBeInTheDocument();
   });
+
+  it('marks a staged access change and clears the mark on Reset without writing', async () => {
+    const user = userEvent.setup();
+    wrap();
+    const card = await screen.findByTestId('document-category-c-inv');
+    await user.click(within(card).getByRole('checkbox', { name: /Finance/ }));
+    expect(within(card).getByText('Changed')).toBeVisible();
+    expect(state.setAccess).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(within(card).queryByText('Changed')).not.toBeInTheDocument();
+    expect(state.setAccess).not.toHaveBeenCalled();
+  });
 });
 
 describe('Administration › Document categories (deferred creation)', () => {
@@ -215,6 +227,23 @@ describe('Administration › Document categories (deferred creation)', () => {
     await act(async () => { await client.invalidateQueries(); });
     expect(within(card).getByRole('checkbox', { name: /Finance/ })).not.toBeChecked();
     expect(within(card).getByLabelText('Category name')).toHaveValue('Bills');
+  });
+
+  it('marks a staged category rename and clears the mark on Reset without writing', async () => {
+    const user = userEvent.setup();
+    wrapAdmin();
+    const card = await screen.findByTestId('document-category-c-inv');
+    await user.click(within(card).getByRole('button', { name: /More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Rename$/ }));
+    const input = within(card).getByLabelText('Category name');
+    await user.clear(input);
+    await user.type(input, 'Bills');
+    expect(within(card).getByText('Changed')).toBeVisible();
+    expect(state.rename).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(within(card).queryByText('Changed')).not.toBeInTheDocument();
+    expect(within(card).getByRole('heading', { name: 'Invoice' })).toBeVisible();
+    expect(state.rename).not.toHaveBeenCalled();
   });
 
   it('holds dirty access and rename edits on permission loss and restores them', async () => {

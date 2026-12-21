@@ -266,10 +266,12 @@ it('blocks a staged edit when a newer version arrives and resets without writing
   await userEvent.type(within(dialog).getByLabelText(/Rule name/), ' revised');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Apply rule' }));
   expect(screen.getByText('Engineer payroll revised')).toBeVisible();
+  expect(screen.getByText('Changed')).toBeVisible();
   client.setQueryData(['cost-attribution-rules'], [{ ...payroll, version: 3 }]);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
   await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
   expect(screen.queryByText('Engineer payroll revised')).toBeNull();
+  expect(screen.queryByText('Changed')).not.toBeInTheDocument();
   expect(h.save).not.toHaveBeenCalled();
 });
 

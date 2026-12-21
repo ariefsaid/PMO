@@ -92,6 +92,7 @@ it('stages channel changes and retries only the failed restoration', async () =>
     <SettingsSaveProvider administration><OrgPaymentChannels /><SettingsSaveAction /></SettingsSaveProvider>
   </QueryClientProvider></MemoryRouter>);
   await userEvent.type(await screen.findByLabelText('Channel name'), 'Wire{Enter}');
+  expect(screen.getByText('Changed')).toBeVisible();
   expect(h.save).not.toHaveBeenCalled();
   expect(screen.getByText('Wire')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Rename Bank transfer' }));

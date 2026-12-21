@@ -140,6 +140,7 @@ describe('Task templates in the Administration save bar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect(screen.queryByText(/Discard/)).toBeNull();
     await stage('First');
+    expect(screen.getByText('Changed')).toBeVisible();
     await stage('Second');
     expect(h.save).not.toHaveBeenCalled();
     h.may.mockReturnValue(false);

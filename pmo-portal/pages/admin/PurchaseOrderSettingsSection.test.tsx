@@ -2,7 +2,7 @@ import { MemoryRouter } from "react-router";
 import { SettingsSaveProvider, SettingsSaveAction } from "@/src/components/admin/SettingsSave";
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -224,4 +224,22 @@ it('shows saved print lists and holds drafts when permission is lost', async () 
   expect(screen.getByText(/unsaved changes are held/i)).toBeVisible();
   expect(screen.queryByText('Draft block')).not.toBeInTheDocument();
   expect(screen.getByText('Prepared by')).toBeVisible();
+});
+
+it('marks a typed collector and staged list changes until Reset without writing', async () => {
+  h.canManage = true; h.getSettings.mockResolvedValue(DEFAULT_SETTINGS); h.setSettings.mockReset();
+  const client = new QueryClient();
+  render(<MemoryRouter><QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider administration>
+    <PurchaseOrderSettingsSection /><SettingsSaveAction />
+  </SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  const input = await screen.findByLabelText(/new authorised collector/i);
+  await userEvent.type(input, 'Dewi');
+  expect(screen.getByText('Changed')).toBeVisible();
+  await userEvent.type(input, '{Enter}');
+  await userEvent.click(within(screen.getAllByRole('list')[0]).getByRole('button', { name: /remove collector: Budi Santoso/i }));
+  expect(screen.getAllByText('Changed').length).toBeGreaterThan(0);
+  expect(h.setSettings).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+  expect(h.setSettings).not.toHaveBeenCalled();
 });
