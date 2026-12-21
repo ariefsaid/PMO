@@ -13,7 +13,7 @@ export const decisionStandingKey = (orgId: string | undefined, userId: string | 
 /** Without a query client (a bare render) the database-listed kinds are inert and request nothing; the client never changes within a mount. */
 const INERT = { data: undefined as WaitingDecisionRow[] | undefined, isPending: false, isError: false, refetch: () => undefined as unknown };
 function useLiveDatabaseWaiting(orgId: string | undefined, userId: string | undefined, enabled: boolean) {
-  const queryFn = useInboxQueryFn(listWaitingDecisions, waitingDecisionsOf);
+  const queryFn = useInboxQueryFn((context) => listWaitingDecisions(context?.signal), waitingDecisionsOf);
   return useQuery({ queryKey: waitingDecisionsKey(orgId, userId), queryFn, enabled });
 }
 export function useDatabaseWaiting(orgId: string | undefined, userId: string | undefined, enabled: boolean) {

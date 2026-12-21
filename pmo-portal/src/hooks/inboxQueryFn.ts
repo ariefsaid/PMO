@@ -16,13 +16,13 @@ export const InboxContext = createContext<InboxReader | null>(null);
  * While the inbox request is in flight the kind's own read starts at once, and the first answer wins (E02-REQ-01): one slow
  * inbox never holds a list. If both fail, the list shows its own read's error.
  */
-export function useInboxQueryFn<T>(own: () => Promise<T>, pick: (inbox: ApprovalsInboxRaw) => T, polled = false): (context?: { queryKey: readonly unknown[] }) => Promise<T> {
+export function useInboxQueryFn<T>(own: (context?: { signal?: AbortSignal }) => Promise<T>, pick: (inbox: ApprovalsInboxRaw) => T, polled = false): (context?: { queryKey: readonly unknown[]; signal?: AbortSignal }) => Promise<T> {
   const reader = useContext(InboxContext);
-  if (!reader) return () => own();
+  if (!reader) return (context) => own(context);
   return async (context) => {
     const shared = reader(context?.queryKey ?? [], polled);
-    if (!(shared instanceof Promise)) return shared ? pick(shared) : own();
-    const mine = own();
+    if (!(shared instanceof Promise)) return shared ? pick(shared) : own(context);
+    const mine = own(context);
     return Promise.any([mine, shared.then((inbox) => (inbox ? pick(inbox) : mine))]).catch((e: AggregateError) => { throw e.errors[0]; });
   };
 }

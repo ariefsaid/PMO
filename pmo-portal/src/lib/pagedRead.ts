@@ -69,7 +69,20 @@ type Abortable<R> = PromiseLike<R> & { abortSignal?: (signal: AbortSignal) => Pr
 function send<R>(make: () => PromiseLike<R>, signal?: AbortSignal): PromiseLike<R> {
   if (signal?.aborted) throw signal.reason ?? new DOMException('The operation was aborted', 'AbortError');
   const req = make() as Abortable<R>;
-  return signal && typeof req.abortSignal === 'function' ? req.abortSignal(signal) : req;
+  if (!signal) return req;
+  const request = typeof req.abortSignal === 'function' ? req.abortSignal(signal) : req;
+  // PostgREST can return an error object on cancellation. Check before the caller
+  // maps that to an app error, including when the final page is short.
+  return Promise.resolve(request).then(
+    (response) => {
+      signal.throwIfAborted();
+      return response;
+    },
+    (error: unknown) => {
+      signal.throwIfAborted();
+      throw error;
+    },
+  );
 }
 
 export interface PagedReadError {
