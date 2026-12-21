@@ -563,17 +563,12 @@ export async function listBudgetCategoryAccountMap(): Promise<CategoryAccountMap
   return [...rows].sort(byCategoryThenAccountThenId).map(toMapRow);
 }
 
-/** Conditional budget-map writes require generated types to include migration 3034. */
+/** Apply the edit only if the category still matches the reviewed account mapping. */
 export async function writeBudgetAccountMapIfUnchanged(
   category: BudgetCategory, expected: string, action: 'create' | 'rename' | 'remove' | 'push',
   id: string | null, account: string | null, push: boolean | null,
 ): Promise<void> {
-  // Remove this narrow adapter when database.types.ts is regenerated from migration 3034.
-  const client = supabase as unknown as { rpc(name: 'write_budget_account_map_if_unchanged', args: {
-    p_category: BudgetCategory; p_expected: unknown; p_action: string;
-    p_id: string | null; p_account: string | null; p_push: boolean | null;
-  }): PromiseLike<{ error: { message: string; code: string } | null }> };
-  const { error } = await client.rpc('write_budget_account_map_if_unchanged', {
+  const { error } = await supabase.rpc('write_budget_account_map_if_unchanged', {
     p_category: category, p_expected: JSON.parse(expected), p_action: action,
     p_id: id, p_account: account, p_push: push,
   });

@@ -45,7 +45,11 @@ async function choose(page: Page, label: string, option: string) {
   await page.getByRole('option').filter({ hasText: option }).click();
 }
 async function stageMaterial(page: Page, account: string) {
-  const row = page.getByRole('row').filter({ hasText: 'Materials' });
+  // The embedded map switches to cards when the panel is narrower than 760px.
+  const map = page.locator('#budget-account-map');
+  const row = map.getByRole('row').or(map.getByRole('listitem'))
+    .filter({ has: page.getByText('Materials', { exact: true }) });
+  await expect(row).toBeVisible();
   const options = row.locator('details');
   if (await options.getAttribute('open') === null) await row.getByLabel('Account options').click();
   const edit = row.getByRole('button', { name: /^Edit / });
@@ -135,7 +139,7 @@ test('Finance cannot open accounting setup to edit budget mappings and triggers 
     await page.goto('/administration/accounting#budget-account-map');
     // Current policy (navRegistry.ts canEnterAdministrationSection) limits /administration/accounting
     // to Admin, Executive, and Operator; Finance receives AccessDenied and BudgetAccountMap does not mount.
-    await expect(page.getByRole('alert')).toContainText("Administration is an Admin, Executive, or platform Operator area. You don't have access.");
+    await expect(page.getByRole('alert').getByRole('region', { name: 'Accounting setup' })).toContainText("Administration is an Admin, Executive, or platform Operator area. You don't have access.");
     await expect(page.locator('#budget-account-map')).toHaveCount(0);
     await expect(page.getByText(expenseA)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);

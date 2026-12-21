@@ -39539,6 +39539,17 @@ export type Database = {
         Args: { p_actor_id: string; p_kind: string; p_org_id: string }
         Returns: undefined
       }
+      resolve_expense_account_map_operation: {
+        Args: {
+          p_account_key: string
+          p_actor_id: string
+          p_expected_account: string | null
+          p_new_account: string | null
+          p_operation_id: string
+          p_org_id: string
+        }
+        Returns: string
+      }
       resolve_feature_internal: {
         Args: { p_key: string; p_org_id: string }
         Returns: {
@@ -42451,9 +42462,31 @@ export type Database = {
         Returns: boolean
       }
       wos_archive_blockers: { Args: { p_section_id: string }; Returns: string }
+      write_budget_account_map_if_unchanged: {
+        Args: {
+          p_account: string | null
+          p_action: string
+          p_category: Database["public"]["Enums"]["budget_category"]
+          p_expected: Json
+          p_id: string | null
+          p_push: boolean | null
+        }
+        Returns: undefined
+      }
       write_connect_census: {
         Args: { p_org_id: string; p_rows: Json; p_tier: string }
         Returns: undefined
+      }
+      write_expense_account_map: {
+        Args: {
+          p_account_key: string
+          p_actor_id: string
+          p_expected_account: string | null
+          p_new_account: string | null
+          p_operation_id: string
+          p_org_id: string
+        }
+        Returns: string
       }
       write_stock_erp_mirror: {
         Args: {

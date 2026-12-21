@@ -1,7 +1,7 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -293,3 +293,52 @@ it('keeps an open rule draft across permission loss without allowing a preview o
   expect(h.save).not.toHaveBeenCalled();
   expect(h.preview).not.toHaveBeenCalled();
 });
+
+it.each(['permission loss', 'version change', 'unmount', 'permission refusal', 'refresh in progress'] as const)(
+  'stops queued cost rule writes on %s during an earlier save', async (reason) => {
+    const other = { ...payroll, id: 'r2v2', rule_key: 'rk2', name: 'Site payroll' };
+    h.list.mockResolvedValue([payroll, other]);
+    let finish!: () => void;
+    h.end.mockImplementationOnce(() => new Promise<void>((resolve, reject) => {
+      finish = () => reason === 'permission refusal'
+        ? reject(Object.assign(new Error('permission denied'), { code: '42501' }))
+        : resolve();
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const section = () => <FinanceI18nTestProvider><MemoryRouter><QueryClientProvider client={client}>
+      <ToastProvider><SettingsSaveProvider administration><CostAttribution /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>
+    </QueryClientProvider></MemoryRouter></FinanceI18nTestProvider>;
+    const view = render(section());
+    for (const rule of [payroll, other]) {
+      await userEvent.click(await screen.findByRole('button', { name: 'End ' + rule.name }));
+      await userEvent.click(await screen.findByRole('button', { name: 'End rule' }));
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(h.end).toHaveBeenCalledTimes(1);
+    const queryKey = ['cost-attribution-rules'];
+    if (reason === 'permission loss') {
+      h.canManage = false;
+      view.rerender(section());
+    } else if (reason === 'version change') {
+      h.list.mockResolvedValue([payroll, { ...other, version: 3 }]);
+      client.setQueryData(queryKey, [payroll, { ...other, version: 3 }]);
+    } else if (reason === 'unmount') {
+      view.unmount();
+    } else if (reason === 'refresh in progress') {
+      h.list.mockImplementationOnce(() => new Promise(() => {}));
+      void client.invalidateQueries({ queryKey });
+    }
+    await act(async () => { finish(); });
+    expect(h.end).toHaveBeenCalledTimes(1);
+    if (reason === 'unmount') return;
+    if (reason === 'permission loss') {
+      h.canManage = true;
+      view.rerender(section());
+    }
+    expect(await screen.findByText('End Site payroll')).toBeVisible();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByText('End Site payroll')).toBeNull();
+    expect(h.end).toHaveBeenCalledTimes(1);
+  },
+);
