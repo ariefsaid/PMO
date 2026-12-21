@@ -31117,6 +31117,44 @@ export type Database = {
         }
         Relationships: []
       }
+      work_order_cost_categories: {
+        Row: {
+          archived_at: string | null
+          code: string
+          created_at: string
+          id: string
+          name: string
+          org_id: string
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          code: string
+          created_at?: string
+          id?: string
+          name: string
+          org_id?: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          code?: string
+          created_at?: string
+          id?: string
+          name?: string
+          org_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_order_cost_categories_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       work_order_cost_lines: {
         Row: {
           discipline_id: string | null
@@ -33527,6 +33565,24 @@ export type Database = {
           p_secret_value: string
         }
         Returns: string
+      }
+      create_work_order_cost_category: {
+        Args: { p_code: string; p_name: string }
+        Returns: {
+          archived_at: string | null
+          code: string
+          created_at: string
+          id: string
+          name: string
+          org_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "work_order_cost_categories"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       crew_can_manage: { Args: never; Returns: boolean }
       crew_start_punctuality: {
@@ -39389,6 +39445,28 @@ export type Database = {
         Args: { p_id: string; p_name: string }
         Returns: undefined
       }
+      rename_work_order_cost_category_if_current: {
+        Args: {
+          p_expected_updated_at: string
+          p_id: string
+          p_name: string
+        }
+        Returns: {
+          archived_at: string | null
+          code: string
+          created_at: string
+          id: string
+          name: string
+          org_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "work_order_cost_categories"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       renumber_claim_steps: {
         Args: { p_claim: string; p_open_ids: string[]; p_start: string }
         Returns: undefined
@@ -40801,6 +40879,28 @@ export type Database = {
           p_work_order: string
         }
         Returns: undefined
+      }
+      set_work_order_cost_category_archived_if_current: {
+        Args: {
+          p_archived: boolean
+          p_expected_updated_at: string
+          p_id: string
+        }
+        Returns: {
+          archived_at: string | null
+          code: string
+          created_at: string
+          id: string
+          name: string
+          org_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "work_order_cost_categories"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       set_work_order_issue_threshold: {
         Args: { p_threshold_pct: number }
