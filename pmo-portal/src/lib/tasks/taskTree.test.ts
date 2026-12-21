@@ -38,7 +38,7 @@ describe('OD-INT-9 subtask tree helpers', () => {
       ...over,
     }) as unknown as TaskWithRefs;
 
-  const ids = (nodes: { task: TaskWithRefs }[]) => nodes.map((n) => n.task.id);
+  const ids = (nodes: { task: Pick<TaskWithRefs, 'id'> }[]) => nodes.map((n) => n.task.id);
   const depths = (nodes: { depth: number }[]) => nodes.map((n) => n.depth);
 
   it('AC-SUB-TREE-001: flat list (no parents) keeps input order, all depth 0', () => {

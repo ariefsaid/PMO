@@ -24,7 +24,7 @@ import { classifyExternalError } from '@/src/lib/adapterSeam/pendingPush';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { useTaskRouteState } from '@/src/hooks/useOwnershipCacheSync';
 import { IDLE_PENDING_PUSH, type PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
-import { recordLinkOf, type TaskWithRefs, type TaskStatus, type TaskPatch } from '@/src/lib/db/tasks';
+import { recordLinkOf, type ProjectTabTask, type TaskStatus, type TaskPatch } from '@/src/lib/db/tasks';
 import ProjectGantt from '../ProjectGantt';
 
 // The ReUI calendar is ~100 KB; only the Calendar view pays for it.
@@ -102,7 +102,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const { toast } = useToast();
   const { data, isPending, isError, isFetched, isFetching, refetch, related } = useTasks(projectId, { tab: true });
   const afterFirstData = useAfterFirstData();
-  const [formTarget, setFormTarget] = useState<{ task: TaskWithRefs | null; defaultMilestoneId?: string | null; defaultTaskGroupId?: string | null; addSubtask?: boolean } | null>(null);
+  const [formTarget, setFormTarget] = useState<{ task: ProjectTabTask | null; defaultMilestoneId?: string | null; defaultTaskGroupId?: string | null; addSubtask?: boolean } | null>(null);
   useEffect(() => {
     if (isPending || isError || data == null) onCountChange?.(null);
     else onCountChange?.(workOrderId ? data.filter((task) => task.work_order_id === workOrderId).length : data.length);
@@ -180,7 +180,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // updater form still sees the fresh params at call time.
   const setSearchParamsRef = useRef(setSearchParams);
   useEffect(() => { setSearchParamsRef.current = setSearchParams; }, [setSearchParams]);
-  const openTask = useCallback((task: TaskWithRefs) => {
+  const openTask = useCallback((task: ProjectTabTask) => {
     setSearchParamsRef.current((current) => {
       const next = new URLSearchParams(current);
       next.set('open', task.id);
@@ -195,9 +195,9 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // defaultMilestoneId / defaultTaskGroupId — pre-populated when clicking "Add task" within a section;
   // addSubtask opens the task's form with one subtask row ready (#2807).
   const [fromTemplate, setFromTemplate] = useState(false);
-  const [moveTarget, setMoveTarget] = useState<TaskWithRefs | null>(null);
+  const [moveTarget, setMoveTarget] = useState<ProjectTabTask | null>(null);
   const [newGrouping, setNewGrouping] = useState<'group' | 'phase' | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<TaskWithRefs | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ProjectTabTask | null>(null);
   const [bulkStatus, setBulkStatus] = useState<TaskStatus | ''>('');
   const [bulkAssignee, setBulkAssignee] = useState('');
   const [bulkDueDate, setBulkDueDate] = useState('');
@@ -231,14 +231,14 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const routeKnown = route !== 'unknown';
   const canCreate = routeKnown && may('create', 'task');
   const externallyOwned = route === 'external';
-  const canEditTask = useCallback((task: TaskWithRefs): boolean =>
+  const canEditTask = useCallback((task: ProjectTabTask): boolean =>
     routeKnown && may('edit', 'task', {
       currentUserId,
       record: { created_by: task.created_by, assignee_id: task.assignee_id, externallyOwned },
     }), [currentUserId, externallyOwned, may, routeKnown]);
   const canDelete = routeKnown && may('delete', 'task');
   // #2587 FR-RLT-004: clearing a record link follows the same per-row scope the database enforces.
-  const canLinkTask = useCallback((task: TaskWithRefs): boolean =>
+  const canLinkTask = useCallback((task: ProjectTabTask): boolean =>
     routeKnown && may('link', 'task', {
       currentUserId,
       record: { created_by: task.created_by, assignee_id: task.assignee_id, externallyOwned },
@@ -300,7 +300,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const selectedTask = selectedTaskId ? all.find((task) => task.id === selectedTaskId) ?? null : null;
 
   /** May the current viewer set THIS task's status? Managers: any; Engineer: own only. */
-  const canSetStatus = useCallback((t: TaskWithRefs): boolean =>
+  const canSetStatus = useCallback((t: ProjectTabTask): boolean =>
     routeKnown && may('edit', 'taskStatus', { currentUserId, record: { assignee_id: t.assignee_id } }),
   [currentUserId, may, routeKnown]);
   useEffect(() => {
@@ -343,7 +343,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
 
   // ── Mutations ───────────────────────────────────────────────────────────
   // Resolves true when the write landed, false when it was skipped or failed (the board drop rolls back on false).
-  const onStatusChange = useCallback(async (task: TaskWithRefs, status: TaskStatus): Promise<boolean> => {
+  const onStatusChange = useCallback(async (task: ProjectTabTask, status: TaskStatus): Promise<boolean> => {
     if (status === task.status || !canSetStatus(task)) return false;
     try {
       await updateStatusAsync({ id: task.id, status });
@@ -364,13 +364,13 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   }, [canSetStatus, classifyWriteError, t, toast, updateStatusAsync]);
   // The columns' write seam (#2104): a stable identity so the memoised tables keep theirs.
   const onRowStatusChange = useCallback(
-    (row: TaskWithRefs, status: TaskStatus) => void onStatusChange(row, status),
+    (row: ProjectTabTask, status: TaskStatus) => void onStatusChange(row, status),
     [onStatusChange],
   );
 
   // Timeline drag / edge-resize (#1980): same gate as editing the task, same classifier as every
   // other task write. Resolves false on failure so the bar snaps back.
-  const onReschedule = useCallback(async (task: TaskWithRefs, patch: TaskPatch): Promise<boolean> => {
+  const onReschedule = useCallback(async (task: ProjectTabTask, patch: TaskPatch): Promise<boolean> => {
     if (!canEditTask(task)) return false;
     try {
       await updateAsync({ id: task.id, patch });
@@ -382,7 +382,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     }
   }, [canEditTask, classifyWriteError, toast, updateAsync]);
 
-  const onUnlink = useCallback(async (task: TaskWithRefs) => {
+  const onUnlink = useCallback(async (task: ProjectTabTask) => {
     if (!canLinkTask(task)) return;
     try {
       await updateAsync({ id: task.id, patch: { procurement_id: null, expense_claim_id: null, material_request_id: null } });
@@ -392,7 +392,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     }
   }, [canLinkTask, classifyWriteError, toast, updateAsync]);
 
-  const onArchive = useCallback(async (task: TaskWithRefs) => {
+  const onArchive = useCallback(async (task: ProjectTabTask) => {
     if (!canArchive || externallyOwned) return;
     try {
       await archiveAsync({ id: task.id, archived: task.archived_at == null });
@@ -466,7 +466,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     }
   };
 
-  // The task row stays TaskWithRefs end to end; hierarchy is only reflected in the primary cell.
+  // The task row stays ProjectTabTask end to end; hierarchy is only reflected in the primary cell.
   // #2104: every entry is a stable callback or a primitive, so the column factory keeps its identity
   // across unrelated re-renders and the memoised tables bail out.
   // JOB-F17: the source-issue read is one per page; the Map itself is the read's cached result, so its
@@ -487,7 +487,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   }), [sourceIssueMap, openTask, canSetStatus, onRowStatusChange, pendingPushByTask, today, updateStatus.isPending]);
   const buildColumns = useProjectTaskColumns(taskColumnDeps);
 
-  const rowMenu = useCallback((task: TaskWithRefs): TaskRowMenuItem[] => {
+  const rowMenu = useCallback((task: ProjectTabTask): TaskRowMenuItem[] => {
     const items: TaskRowMenuItem[] = [{
       label: t('comments.open', 'Comments'),
       onClick: () => openTask(task),
@@ -535,16 +535,16 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   );
 
   /** Saves the subtask rows typed in the form under `parent` (a new or an existing task), in one request. */
-  const saveSubtasks = useCallback(async (root: TaskInput | null, parent: TaskWithRefs | null, drafts: SubtaskDraft[]) => {
+  const saveSubtasks = useCallback(async (root: TaskInput | null, parent: ProjectTabTask | null, drafts: SubtaskDraft[]) => {
     const place = parent
-      ? { project_id: projectId, milestone_id: parent.milestone_id ?? null, task_group_id: canStructure ? (parent as TaskWithRefs & { task_group_id?: string | null }).task_group_id ?? null : null }
+      ? { project_id: projectId, milestone_id: parent.milestone_id ?? null, task_group_id: canStructure ? parent.task_group_id ?? null : null }
       : { project_id: projectId, milestone_id: root?.milestone_id ?? null, task_group_id: canStructure ? root?.task_group_id ?? null : null };
     await createTree.mutateAsync([root, parent?.id ?? null, drafts, place]);
   }, [canStructure, createTree, projectId]);
 
   const [moveRecovery, setMoveRecovery] = useState<{ taskId: string; parent: string | null; place: string | null; patch: Partial<TaskInput>; failed: string[]; moved: number } | null>(null);
   /** Retain acknowledged writes so retry never repeats an already moved row. */
-  const onMove = useCallback(async (task: TaskWithRefs, parentTaskId: string | null, place: string | null) => {
+  const onMove = useCallback(async (task: ProjectTabTask, parentTaskId: string | null, place: string | null) => {
     const placed = place === null ? null : placePatch(place);
     if (placed && !canStructure) delete placed.task_group_id; // a group write is a structure edit (database-enforced)
     let recovery = moveRecovery;
