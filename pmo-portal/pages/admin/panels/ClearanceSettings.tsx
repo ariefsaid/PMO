@@ -1,4 +1,4 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { usePermission } from '@/src/auth/usePermission';
@@ -34,10 +34,20 @@ function ClearanceItemsSettings() {
  const [serial, setSerial] = useState(0);
  const [archiving, setArchiving] = useState<ClearanceItemRow | null>(null);
  const dirty = Object.keys(drafts).length > 0 || name.trim() !== '';
- const invalid = !!name.trim() || Object.values(drafts).some((d) => !d.archived && (!d.item.name.trim() || parseTargetDays(d.target) === undefined));
- useSettingsSaveEntry({ dirty: canManage && dirty, count: Object.keys(drafts).length + (name.trim() ? 1 : 0), invalid, reset: () => { setDrafts({}); setName(''); }, save: async () => {
+ const ready = !q.isPending && !q.isError;
+ const invalid = !canManage || !ready || !!name.trim() || Object.values(drafts).some((d) => !d.archived && (!d.item.name.trim() || parseTargetDays(d.target) === undefined));
+ const latestRef = useRef({ canManage, ready });
+ useLayoutEffect(() => {
+   latestRef.current = { canManage, ready };
+ });
+ useSettingsSaveEntry({ dirty, count: Object.keys(drafts).length + (name.trim() ? 1 : 0), invalid, reset: () => { setDrafts({}); setName(''); }, save: async () => {
    let failed = false;
+   let stopped = false;
    for (const [id, draft] of Object.entries(drafts)) {
+     if (!latestRef.current.canManage || !latestRef.current.ready) {
+       stopped = true;
+       break;
+     }
      const { item, fresh, archived, target } = draft;
      try {
        if (fresh) await create.mutateAsync({ name: item.name, is_required: item.is_required, sort_order: item.sort_order, document_type_id: item.document_type_id, target_days: parseTargetDays(target) });
@@ -45,12 +55,13 @@ function ClearanceItemsSettings() {
        setDrafts((old) => { const next = { ...old }; delete next[id]; return next; });
      } catch { failed = true; setDrafts((old) => ({ ...old, [id]: { ...old[id], error: true } })); }
    }
-   if (failed) throw new Error('Checklist save failed');
+   if (stopped || failed) throw new Error('Checklist save failed');
  }});
  const edit = (item: ClearanceItemRow, patch: Partial<Draft>) => setDrafts((old) => ({ ...old, [item.id]: { ...(old[item.id] ?? { item, target: item.target_days == null ? '' : String(item.target_days) }), ...patch } }));
  const items = [...(q.data ?? []), ...Object.values(drafts).filter((d) => d.fresh).map((d) => d.item)];
  return <SettingsSection title={t('clearance.items.heading', 'Checklist items')}>
  {!canManage && <SettingsReadOnlyNotice>{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
+ {!canManage && dirty && <p role="status">{t('clearance.items.draftHeld', 'Your checklist draft is kept. Reset it or resume editing when access returns.')}</p>}
  {q.isPending ? <ListState variant="loading" rows={3} /> : q.isError ? <ListState variant="error" title={t('clearance.items.loadError', 'Couldn’t load the checklist items')} onRetry={() => void q.refetch()} /> : <>
  {items.map((original) => { const d = drafts[original.id]; const item = d?.item ?? original; if (d?.archived) return <div key={item.id}>{item.name} — {t('clearance.items.archive', 'Archive')} <Button variant="ghost" disabled={saving} onClick={() => setDrafts((old) => { const next = { ...old }; delete next[item.id]; return next; })}>{t('pageSave.reset', 'Reset')}</Button>{d.error && <p role="alert">{t('pageSave.failed', 'Some changes were not saved. Try again.')}</p>}</div>;
  return <div key={item.id} className="space-y-2 p-4"><TextField label={t('clearance.items.name', 'Item name')} value={item.name} disabled={!canManage || saving} onChange={(v) => edit(item, { item: { ...item, name: v } })} />

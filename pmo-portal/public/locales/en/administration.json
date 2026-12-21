@@ -1359,6 +1359,7 @@
   },
   "clearance": {
     "items": {
+      "draftHeld": "Your checklist draft is kept. Reset it or resume editing when access returns.",
       "errName": "Enter the item name",
       "saved": "Item saved",
       "dupName": "An item with that name already exists",
@@ -1545,6 +1546,8 @@
   },
   "taskTemplatesNav": "Task templates",
   "pageSave": {
+    "listConflict": "This entry changed or was removed. Reset the draft and review the current list.",
+    "listUnavailable": "This change cannot be saved while the list or permission is unavailable.",
     "pendingArchive": "Will be archived",
     "count_one": "{{count}} unsaved change",
     "count_other": "{{count}} unsaved changes",
