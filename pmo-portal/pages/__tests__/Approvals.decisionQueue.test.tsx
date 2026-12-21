@@ -958,3 +958,51 @@ describe('Story 6.5 — a kind not decided in bulk shows its rule', () => {
     expect(screen.getByRole('checkbox', { name: 'Select Crane rental' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 });
+
+const week = (id: string, userId: string, owner: string) => ({
+  id, user_id: userId, week_start_date: '2026-11-09', status: 'Submitted',
+  owner: { full_name: owner }, entries: [{ id: `${id}-e`, hours: 8, project: { name: 'Apollo' } }],
+});
+
+describe('Story 6.6 — timesheet and expense review use the same decision parts', () => {
+  it('a timesheet week is ticked in the shared select column and approved from the shared bulk bar', async () => {
+    state.ts.data = [week('ts-1', 'u2', 'Dewi Worker'), week('ts-2', 'u3', 'Budi Worker')];
+    renderApprovals('/approvals?scope=timesheets');
+    await userEvent.click(screen.getByRole('checkbox', { name: /Dewi Worker/ }));
+    const bar = screen.getByTestId('decision-bar');
+    const bulk = within(bar).getByRole('group', { name: 'Bulk approve' });
+    expect(bulk).toHaveTextContent('1 selected');
+    expect(within(bulk).getByRole('button', { name: /Approve 1 item/ })).toBeEnabled();
+    expect(within(bulk).getByRole('button', { name: 'Clear' })).toBeEnabled();
+  });
+
+  it('an open timesheet week keeps Return and Approve in the shared decision bar', async () => {
+    state.ts.data = [week('ts-1', 'u2', 'Dewi Worker')];
+    renderApprovals('/approvals?scope=timesheets');
+    await userEvent.click(screen.getByRole('button', { name: /Dewi Worker/ }));
+    const bar = screen.getByTestId('decision-bar');
+    expect(within(bar).getByRole('button', { name: /^return$/i })).toBeEnabled();
+    expect(within(bar).getByRole('button', { name: /^approve$/i })).toBeEnabled();
+  });
+
+  it('an open expense claim keeps Reject and Approve in the shared decision bar, and Reject asks for a reason', async () => {
+    state.role = 'Admin';
+    state.expense.data = [claimEntry('7', '12')];
+    renderApprovals('/approvals?scope=expense');
+    await userEvent.click(screen.getByRole('button', { name: /Site expense 7/ }));
+    const bar = screen.getByTestId('decision-bar');
+    expect(within(bar).getByRole('button', { name: /^approve$/i })).toBeInTheDocument();
+    await userEvent.click(within(bar).getByRole('button', { name: /^reject$/i }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(/reason/i);
+  });
+
+  it('keeps the approved history and correction section under the queue for a timesheet approver', () => {
+    state.ts.data = [week('ts-1', 'u2', 'Dewi Worker')];
+    state.reopenable.data = [{
+      id: 'ts-reopen-1', user_id: 'u-other', week_start_date: '2026-11-01', status: 'Approved',
+      owner: { full_name: 'History Owner' }, entries: [], mirror: null, pushCommandState: null,
+    }];
+    renderApprovals('/approvals?scope=timesheets');
+    expect(screen.getByRole('region', { name: /can be re-opened for correction/i })).toHaveTextContent('History Owner');
+  });
+});
