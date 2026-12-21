@@ -45,6 +45,7 @@
   "table": {
     "selectRow": "Select {{row}}",
     "selectAllRows": "Select all rows",
+    "sortBy": "Sort by {{name}}",
     "emptyDefault": "Nothing here yet"
   },
   "groupBy": {

@@ -102,7 +102,7 @@ export const CardHead = React.forwardRef<HTMLHeadingElement, CardHeadProps>(({
         {subline != null && <p className="mt-0.5 text-xs font-normal text-muted-foreground">{subline}</p>}
       </div>
       {actions != null && actions !== false && (
-        <div className="ml-auto flex shrink-0 items-center gap-1.5">{actions}</div>
+        <div className="ml-auto flex min-w-0 max-w-full shrink-0 items-center gap-1.5">{actions}</div>
       )}
     </div>
   );
