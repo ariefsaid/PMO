@@ -73,3 +73,15 @@ describe('AllSettings (AC-OSM-033)', () => {
     expect(screen.getByRole('heading', { name: 'Pembelian' })).toBeInTheDocument();
   });
 });
+
+it('links the stock issue rule and equipment settings to the section save bar', () => {
+  h.canView = true;
+  view();
+  for (const [name, path] of [
+    ['Site reports post stock', '/administration/stock-transfers'],
+    ['Monthly equipment plan', '/administration/equipment-plan'],
+    ['Equipment targets', '/administration/equipment-targets'],
+  ]) {
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', path);
+  }
+});
