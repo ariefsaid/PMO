@@ -45,6 +45,7 @@ create function public.set_task_template_if_unchanged(p_before jsonb, p_payload 
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_id uuid;
 begin
+  perform public.assert_not_light();
   v_id := public.task_template_assert_unchanged(p_before);
   return public.set_task_template(v_id, p_payload);
 end $$;
@@ -55,6 +56,7 @@ create function public.archive_task_template_if_unchanged(p_before jsonb) return
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_id uuid;
 begin
+  perform public.assert_not_light();
   v_id := public.task_template_assert_unchanged(p_before);
   perform public.archive_task_template(v_id);
 end $$;
