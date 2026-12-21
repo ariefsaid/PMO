@@ -23,6 +23,7 @@ export function buildPayload(a: CatalogAction, args: Record<string, unknown>, cl
       out[mapping.param] = Object.fromEntries(fields.filter((arg) => args[arg.name] !== undefined).map((arg) => [arg.param ?? arg.name, args[arg.name]]));
     }
   }
+  if (a.name === 'save_timesheet_week' && out.p_timesheet_id === undefined) out.p_timesheet_id = null;
   if (a.clientRequestParam) out[a.clientRequestParam] = clientRequestId;
   return { ...out, ...a.fixed };
 }
