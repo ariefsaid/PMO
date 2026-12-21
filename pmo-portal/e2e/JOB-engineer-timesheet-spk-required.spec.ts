@@ -22,7 +22,7 @@ test('engineer cannot send a missing SPK and can submit project-level time with 
   let orderIds: string[] = [];
   try {
     ok('manager', await admin.from('profiles').update({ manager_id: PM_ID }).eq('id', engineer.id));
-    const external = await projectWithWorkOrders(admin, `${run}-site`, ['First', 'Second']);
+    const external = await projectWithWorkOrders(admin, `${run}-site`, ['First', 'Second', 'Retired']);
     projectIds.push(external.projectId);
     orderIds = external.workOrders.map((order) => order.id);
     const internal = await projectWithWorkOrders(admin, `${run}-internal`, []);
@@ -32,8 +32,8 @@ test('engineer cannot send a missing SPK and can submit project-level time with 
     const cancelledIds = cancelled.workOrders.map((order) => order.id);
     orderIds.push(...cancelledIds);
     const updated = need('cancel fixture orders', await admin.from('work_orders')
-      .update({ status: 'Cancelled', cancelled_at: new Date().toISOString() }).in('id', cancelledIds).select('id'));
-    expect(updated).toHaveLength(2);
+      .update({ status: 'Cancelled', cancelled_at: new Date().toISOString() }).in('id', [...cancelledIds, external.workOrders[2].id]).select('id'));
+    expect(updated).toHaveLength(3);
     await engineer.signIn(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/timesheets?week=2031-01-06');
