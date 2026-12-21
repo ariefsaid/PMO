@@ -1,4 +1,4 @@
-import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -53,16 +53,38 @@ export const EmailNotificationsSetting: React.FC<{ showScheduled?: boolean }> = 
 
   const [draftEvents, setDraftEvents] = React.useState<Partial<Record<EmailEvent, { event: EmailEvent; enabled: boolean; extraRoles: string[] }>>>({});
   const [draftLocale, setDraftLocale] = React.useState<EmailLocale | null>(null);
-  const pageSave = useSettingsSaveEntry(canManage ? {
-    dirty: Object.keys(draftEvents).length > 0 || draftLocale !== null,
+  const saving = useSettingsSaveBusy();
+  const count = Object.keys(draftEvents).length + Number(draftLocale !== null);
+  const access = React.useRef(false);
+  React.useLayoutEffect(() => {
+    access.current = canManage;
+    return () => { access.current = false; };
+  }, [canManage]);
+  const requireReady = () => {
+    // A mutation awaits invalidation. Read the cache before React renders the refresh.
+    const current = qc.getQueryState(KEY);
+    if (!access.current || current?.status !== 'success' || !current.data ||
+        current.fetchStatus !== 'idle' || current.isInvalidated) {
+      throw new Error('Email settings unavailable');
+    }
+  };
+  const pageSave = useSettingsSaveEntry(canManage || count > 0 ? {
+    dirty: count > 0,
+    count,
+    invalid: !canManage || !query.isSuccess || !query.data || query.fetchStatus !== 'idle',
     busy: eventMutation.isPending || localeMutation.isPending,
     reset: () => { setDraftEvents({}); setDraftLocale(null); },
     save: async () => {
       for (const [event, draft] of Object.entries(draftEvents)) {
+        requireReady();
         await eventMutation.mutateAsync(draft);
         setDraftEvents((all) => { const next = { ...all }; delete next[event as EmailEvent]; return next; });
       }
-      if (draftLocale !== null) { await localeMutation.mutateAsync(draftLocale); setDraftLocale(null); }
+      if (draftLocale !== null) {
+        requireReady();
+        await localeMutation.mutateAsync(draftLocale);
+        setDraftLocale(null);
+      }
     },
   } : null);
   const changeEvent = (v: { event: EmailEvent; enabled: boolean; extraRoles: string[] }) => {
@@ -82,6 +104,11 @@ export const EmailNotificationsSetting: React.FC<{ showScheduled?: boolean }> = 
       <p className="mt-1 text-control text-muted-foreground">
         {t('intro', 'Send an email as well as the in-app notification. Every event is off until you turn it on. Each person can opt out in their profile.')}
       </p>
+      {!canManage && count > 0 && (
+        <p role="status" className="mt-3 text-control text-muted-foreground">
+          {t('heldChanges', 'Your changes are on hold. You can reset them or save when you have edit access again.')}
+        </p>
+      )}
       {query.isPending ? (
         <p role="status" className="mt-3 text-control text-muted-foreground">{t('loading', 'Loading email settings')}</p>
       ) : query.isError || !query.data ? (
@@ -93,7 +120,7 @@ export const EmailNotificationsSetting: React.FC<{ showScheduled?: boolean }> = 
         <>
           <ul className="mt-3 divide-y divide-border">
             {EMAIL_EVENTS.map((event) => {
-              const s = draftEvents[event] ?? query.data.events.find((e: EmailEventSetting) => e.event === event)!;
+              const s = (canManage ? draftEvents[event] : undefined) ?? query.data.events.find((e: EmailEventSetting) => e.event === event)!;
               const titleId = `email-event-${event}`;
               const title = copy[event].title;
               return (
@@ -107,7 +134,7 @@ export const EmailNotificationsSetting: React.FC<{ showScheduled?: boolean }> = 
                       <Switch
                         checked={s.enabled}
                         labelledBy={titleId}
-                        disabled={eventMutation.isPending}
+                        disabled={saving || eventMutation.isPending}
                         onChange={(next) => changeEvent({ event, enabled: next, extraRoles: s.extraRoles })}
                       />
                     ) : (
@@ -127,7 +154,7 @@ export const EmailNotificationsSetting: React.FC<{ showScheduled?: boolean }> = 
                                 checked={checked}
                                 labelledBy={id}
                                 label={role}
-                                disabled={eventMutation.isPending}
+                                disabled={saving || eventMutation.isPending}
                                 onChange={(next) =>
                                   changeEvent({
                                     event, enabled: true,
@@ -150,7 +177,7 @@ export const EmailNotificationsSetting: React.FC<{ showScheduled?: boolean }> = 
               <SelectField
                 label={t('language', 'Email language')}
                 value={draftLocale ?? query.data.locale}
-                disabled={localeMutation.isPending}
+                disabled={saving || localeMutation.isPending}
                 onChange={(value) => pageSave ? setDraftLocale(value === query.data.locale ? null : value as EmailLocale) : localeMutation.mutate(value as EmailLocale)}
                 options={[
                   { value: 'en', label: t('languageEn', 'English') },

@@ -209,3 +209,49 @@ it('opens the dedicated email panel and saves its event through the Administrati
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(repo.setEvent).toHaveBeenCalledWith('approval_request', true, []));
 });
+
+it('holds remaining email changes and allows Reset if access changes during Save', async () => {
+  const { MemoryRouter } = await import('react-router');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const ui = (role: 'Admin' | 'Finance') => (
+    <I18nextProvider i18n={i18n('en')}>
+      <QueryClientProvider client={client}>
+        <ImpersonationProvider realRole={role}><ToastProvider><MemoryRouter>
+          <SettingsSaveProvider administration>
+            <SettingsSaveAction /><EmailNotificationsSetting showScheduled={false} />
+          </SettingsSaveProvider>
+        </MemoryRouter></ToastProvider></ImpersonationProvider>
+      </QueryClientProvider>
+    </I18nextProvider>
+  );
+  let finish!: () => void;
+  repo.setEvent.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
+  const view = render(ui('Admin'));
+  fireEvent.click(await screen.findByRole('switch', { name: 'Approval requests' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Billing steps' }));
+  fireEvent.change(screen.getByLabelText('Email language'), { target: { value: 'id' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(repo.setEvent).toHaveBeenCalledTimes(1));
+  view.rerender(ui('Finance'));
+  finish();
+  await waitFor(() => expect(client.isMutating()).toBe(0));
+  expect(repo.setEvent).toHaveBeenCalledTimes(1);
+  expect(repo.setLocale).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  view.rerender(ui('Admin'));
+  expect(screen.getByRole('switch', { name: 'Billing steps' })).toHaveAttribute('aria-checked', 'false');
+  expect(screen.getByLabelText('Email language')).toHaveValue('en');
+});
+
+it('stops the email queue when the first write succeeds but its settings refresh fails', async () => {
+  const { MemoryRouter } = await import('react-router');
+  repo.getSettings.mockResolvedValueOnce(DEFAULTS).mockRejectedValue(new Error('Unavailable'));
+  renderUi(<MemoryRouter><SettingsSaveProvider administration><SettingsSaveAction /><EmailNotificationsSetting showScheduled={false} /></SettingsSaveProvider></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('switch', { name: 'Approval requests' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Billing steps' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await screen.findByText('Email settings could not be loaded.');
+  expect(repo.setEvent).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+});
