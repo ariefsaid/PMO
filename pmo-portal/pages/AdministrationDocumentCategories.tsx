@@ -1,6 +1,6 @@
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -124,31 +124,44 @@ const CategoryCard: React.FC<{
   unavailable: boolean;
   pendingStatus?: PendingStatusChange;
   onUndoStatus?: () => void;
+  currentCategory: () => DocumentCategory | undefined;
   onSaveRoles: (roles: CategoryRole[], hiddenJobRoles: string[]) => Promise<boolean>;
   onRename: (name: string) => Promise<boolean>;
   onArchive: () => void;
   onRestore: () => void;
   onMove: (delta: -1 | 1) => void;
-}> = ({ category, canManage, isFirst, isLast, busy, entryBusy, unavailable, pendingStatus, onUndoStatus, onSaveRoles, onRename, onArchive, onRestore, onMove }) => {
+}> = ({ category, canManage, isFirst, isLast, busy, entryBusy, unavailable, pendingStatus, onUndoStatus, currentCategory, onSaveRoles, onRename, onArchive, onRestore, onMove }) => {
   const { t } = useTranslation();
   const display = categoryDisplay((key, fallback) => t(key, fallback), category);
-  const saved = useMemo(() => new Set(category.roles), [category.roles]);
-  const [roles, setRoles] = useState<Set<CategoryRole>>(() => new Set(saved));
-  const [name, setName] = useState(category.name);
+  const accessKey = (c: DocumentCategory) => JSON.stringify([ROLE_ORDER.filter((r) => c.roles.includes(r)), [...(c.hidden_job_roles ?? [])].sort()]);
+  const [accessDraft, setAccessDraft] = useState<{ roles: CategoryRole[]; hidden: string[]; baseline: string } | null>(null);
+  const [nameDraft, setNameDraft] = useState<{ value: string; baseline: string } | null>(null);
   const [renaming, setRenaming] = useState(false);
-  useEffect(() => { setRoles(new Set(saved)); }, [saved]);
-  useEffect(() => { setName(category.name); }, [category.name]);
-  // Job roles hidden from the category whatever their access level (2047); the Administrator is never hidden.
-  const [hidden, setHidden] = useState<string[]>(category.hidden_job_roles ?? []);
-  useEffect(() => { setHidden(category.hidden_job_roles ?? []); }, [category.hidden_job_roles]);
+  const roles = canManage && accessDraft ? new Set(accessDraft.roles) : new Set(category.roles);
+  const hidden = canManage && accessDraft ? accessDraft.hidden : (category.hidden_job_roles ?? []);
+  const name = nameDraft?.value ?? category.name;
+  const dirty = accessDraft !== null;
+  const nameDirty = nameDraft !== null && nameDraft.value.trim() !== nameDraft.baseline;
+  const accessConflict = dirty && accessKey(category) !== accessDraft.baseline;
+  const nameConflict = nameDirty && category.name !== nameDraft.baseline;
+  const stageAccess = (nextRoles: CategoryRole[], nextHidden: string[]) => {
+    const baseline = accessDraft?.baseline ?? accessKey(category);
+    const key = JSON.stringify([ROLE_ORDER.filter((r) => nextRoles.includes(r)), [...nextHidden].sort()]);
+    setAccessDraft(key === baseline ? null : { roles: nextRoles, hidden: nextHidden, baseline });
+  };
   const roleName = useBuiltInRoleName();
   const jobRoleOptions = useJobRoleOptions(t('administration:documentCategories.hideChoose', 'Hide from a job role…'));
   const hideOptions = jobRoleOptions.filter((o) => o.value !== 'administrator' && !hidden.includes(o.value));
-
-  const hiddenDirty = hidden.join() !== (category.hidden_job_roles ?? []).join();
-  const dirty = ROLE_ORDER.some((r) => roles.has(r) !== saved.has(r)) || hiddenDirty;
-  const pageSave = useSettingsSaveEntry(canManage ? { dirty, invalid: unavailable, busy: entryBusy, reset: () => { setRoles(new Set(saved)); setHidden(category.hidden_job_roles ?? []); }, save: async () => { if (!await onSaveRoles(ROLE_ORDER.filter((r) => roles.has(r)), hidden)) throw new Error('Category was not saved'); } } : null);
-  useSettingsSaveEntry(canManage ? { dirty: renaming && name.trim() !== category.name, invalid: unavailable || name.trim() === '', busy: entryBusy, reset: () => { setName(category.name); setRenaming(false); }, save: async () => { if (!await onRename(name)) throw new Error('Category was not renamed'); setRenaming(false); } } : null);
+  const pageSave = useSettingsSaveEntry(canManage || dirty ? { dirty, invalid: !canManage || unavailable || accessConflict, busy: entryBusy, reset: () => setAccessDraft(null), save: async () => {
+    const current = currentCategory();
+    if (!canManage || !accessDraft || !current || accessKey(current) !== accessDraft.baseline || !await onSaveRoles(accessDraft.roles, accessDraft.hidden)) throw new Error('Category was not saved');
+    setAccessDraft(null);
+  } } : null);
+  useSettingsSaveEntry(canManage || nameDirty ? { dirty: nameDirty, invalid: !canManage || unavailable || nameConflict || name.trim() === '', busy: entryBusy, reset: () => { setNameDraft(null); setRenaming(false); }, save: async () => {
+    const current = currentCategory();
+    if (!canManage || !nameDraft || !current || current.name !== nameDraft.baseline || !await onRename(nameDraft.value)) throw new Error('Category was not renamed');
+    setNameDraft(null); setRenaming(false);
+  } } : null);
   const archived = category.archived_at !== null;
   const menuItems = canManage ? [
     ...(!category.is_system && !renaming ? [{ label: t('administration:documentCategories.rename', 'Rename'), onClick: () => setRenaming(true), disabled: busy }] : []),
@@ -167,7 +180,7 @@ const CategoryCard: React.FC<{
   return (
     <div role="listitem" className={`space-y-3 border-b border-border px-4 py-3 last:border-b-0 xl:space-y-0 ${CATEGORY_GRID}`} data-testid={`document-category-${category.id}`}>
       <div className="min-w-0 xl:pt-1.5">
-        {renaming ? (
+        {renaming && canManage ? (
           <div className="flex min-w-0 flex-col gap-2">
             <TextField
               label={t('administration:documentCategories.name', 'Category name')}
@@ -175,18 +188,18 @@ const CategoryCard: React.FC<{
               value={name}
               maxLength={120}
               disabled={busy || !canManage}
-              onChange={setName}
+              onChange={(value) => setNameDraft({ value, baseline: nameDraft?.baseline ?? category.name })}
               fullWidth
             />
             <div className="flex flex-wrap gap-2">
               {!pageSave && <Button
                 variant="primary"
-                disabled={busy || name.trim() === '' || name.trim() === category.name}
-                onClick={() => { onRename(name); setRenaming(false); }}
+                disabled={busy || nameConflict || name.trim() === '' || name.trim() === category.name}
+                onClick={() => { void onRename(name).then((ok) => { if (ok) { setNameDraft(null); setRenaming(false); } }); }}
               >
                 {t('administration:documentCategories.saveName', 'Save name')}
               </Button>}
-              <Button variant="outline" disabled={busy} onClick={() => { setName(category.name); setRenaming(false); }}>
+              <Button variant="outline" disabled={busy} onClick={() => { setNameDraft(null); setRenaming(false); }}>
                 {t('administration:documentCategories.cancel', 'Cancel')}
               </Button>
             </div>
@@ -207,6 +220,8 @@ const CategoryCard: React.FC<{
             {pendingStatus.error.headline}{pendingStatus.error.detail ? ` — ${pendingStatus.error.detail}` : ''}
           </p>
         )}
+        {(!canManage && (dirty || nameDirty)) && <p role="status" className="text-control text-muted-foreground">{t('administration:pageSave.draftHeld', 'Your unsaved change is kept. Reset it or resume editing when access returns.')}</p>}
+        {canManage && (accessConflict || nameConflict) && <p role="status" className="text-control text-muted-foreground">{t('administration:pageSave.remoteChanged', 'The saved setting changed. Your edit is kept; reset to load the saved value.')}</p>}
       </div>
 
       <RoleBoxes
@@ -215,7 +230,7 @@ const CategoryCard: React.FC<{
         legend={t('administration:documentCategories.viewers', 'Who can see documents in this category')}
         roles={roles}
         disabled={!canManage || busy}
-        onToggle={(role, next) => setRoles((prev) => { const s = new Set(prev); if (next) s.add(role); else s.delete(role); return s; })}
+        onToggle={(role, next) => { const nextRoles = new Set(roles); if (next) nextRoles.add(role); else nextRoles.delete(role); stageAccess(ROLE_ORDER.filter((r) => nextRoles.has(r)), hidden); }}
       />
 
       <div className="min-w-0 space-y-2">
@@ -225,16 +240,16 @@ const CategoryCard: React.FC<{
           : <ul className="flex flex-wrap gap-1">{hidden.map((key) => (
             <li key={key} className="inline-flex items-center"><Badge>{roleName(key)}</Badge>{canManage && (
               <Button variant="ghost" size="sm" disabled={busy} aria-label={t('administration:documentCategories.unhide', 'Show it to {{role}} again', { role: roleName(key) })}
-                onClick={() => setHidden((h) => h.filter((k) => k !== key))}>{t('administration:documentCategories.unhideShort', 'Remove')}</Button>)}</li>))}</ul>}
+                onClick={() => stageAccess(ROLE_ORDER.filter((r) => roles.has(r)), hidden.filter((k) => k !== key))}>{t('administration:documentCategories.unhideShort', 'Remove')}</Button>)}</li>))}</ul>}
         {canManage && (
           <SelectField disabled={busy} label={t('administration:documentCategories.hideFrom', 'Hide from a job role')} hideLabel value="" options={hideOptions} compact
-            onChange={(key) => { if (key) setHidden((h) => [...h, key]); }} />
+            onChange={(key) => { if (key) stageAccess(ROLE_ORDER.filter((r) => roles.has(r)), [...hidden, key]); }} />
         )}
       </div>
 
       {canManage ? (
         <div className="flex items-center gap-2 xl:justify-end">
-          {!pageSave && <Button variant={dirty ? 'primary' : 'outline'} disabled={!dirty || busy} onClick={() => onSaveRoles(ROLE_ORDER.filter((r) => roles.has(r)), hidden)}
+          {!pageSave && <Button variant={dirty ? 'primary' : 'outline'} disabled={!dirty || busy || accessConflict} onClick={() => { void onSaveRoles(ROLE_ORDER.filter((r) => roles.has(r)), hidden).then((ok) => { if (ok) setAccessDraft(null); }); }}
             aria-label={t('administration:documentCategories.saveRoles', 'Save who can see it')}>
             {t('administration:documentCategories.saveShort', 'Save')}
           </Button>}
@@ -575,6 +590,7 @@ const AdministrationDocumentCategories: React.FC = () => {
                 busy={busy} entryBusy={entryBusy} unavailable={unavailable}
                 pendingStatus={administrationSave ? pendingStatusById.get(c.id) : undefined}
                 onUndoStatus={() => clearStatus(c.id)}
+                currentCategory={() => m.currentCategories()?.find((item) => item.id === c.id)}
                 onSaveRoles={(roles, keys) => run(() => m.setAccess.mutateAsync({ id: c.id, roles, keys }), t('administration:documentCategories.rolesSaved', 'Saved'))}
                 onRename={(name) => run(() => m.rename.mutateAsync({ id: c.id, name }), t('administration:documentCategories.renamed', 'Category renamed'))}
                 onArchive={() => setArchiveTarget(c)}
@@ -639,6 +655,7 @@ const AdministrationDocumentCategories: React.FC = () => {
                   busy={busy} entryBusy={entryBusy} unavailable={unavailable}
                   pendingStatus={administrationSave ? pendingStatusById.get(c.id) : undefined}
                   onUndoStatus={() => clearStatus(c.id)}
+                  currentCategory={() => m.currentCategories()?.find((item) => item.id === c.id)}
                   onSaveRoles={(roles, keys) => run(() => m.setAccess.mutateAsync({ id: c.id, roles, keys }), t('administration:documentCategories.rolesSaved', 'Saved'))}
                   onRename={async () => false}
                   onArchive={() => undefined}

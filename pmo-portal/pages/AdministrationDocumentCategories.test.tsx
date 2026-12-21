@@ -201,6 +201,98 @@ describe('Administration › Document categories (deferred creation)', () => {
     await user.click(screen.getByRole('button', { name: /Create category/i }));
   };
 
+  it('retains role and rename drafts through an equal-value refresh', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, structuralSharing: false } } });
+    wrapAdmin(client);
+    const card = await screen.findByTestId('document-category-c-inv');
+    await user.click(within(card).getByRole('checkbox', { name: /Finance/ }));
+    await user.click(within(card).getByRole('button', { name: /More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Rename$/ }));
+    await user.clear(within(card).getByLabelText('Category name'));
+    await user.type(within(card).getByLabelText('Category name'), 'Bills');
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(cats.map(c => ({ ...c, roles: [...c.roles], hidden_job_roles: [...(c.hidden_job_roles ?? [])] })));
+    await act(async () => { await client.invalidateQueries(); });
+    expect(within(card).getByRole('checkbox', { name: /Finance/ })).not.toBeChecked();
+    expect(within(card).getByLabelText('Category name')).toHaveValue('Bills');
+  });
+
+  it('holds dirty access and rename edits on permission loss and restores them', async () => {
+    const user = userEvent.setup();
+    const view = wrapAdmin();
+    const card = await screen.findByTestId('document-category-c-inv');
+    await user.click(within(card).getByRole('checkbox', { name: /Finance/ }));
+    await user.click(within(card).getByRole('button', { name: /More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Rename$/ }));
+    await user.clear(within(card).getByLabelText('Category name'));
+    await user.type(within(card).getByLabelText('Category name'), 'Bills');
+    state.canManage = false;
+    view.rerenderAdmin(view);
+    expect(within(card).getByRole('checkbox', { name: /Finance/ })).toBeChecked();
+    expect(within(card).getByText('Invoice')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
+    state.canManage = true;
+    view.rerenderAdmin(view);
+    expect(within(card).getByRole('checkbox', { name: /Finance/ })).not.toBeChecked();
+    expect(within(card).getByLabelText('Category name')).toHaveValue('Bills');
+  });
+
+  it('holds hidden-job-role edits on permission loss and allows local Reset', async () => {
+    const user = userEvent.setup();
+    const view = wrapAdmin();
+    const card = await screen.findByTestId('document-category-c-inv');
+    await user.selectOptions(within(card).getByLabelText('Hide from a job role'), 'engineer');
+    expect(within(card).getByRole('button', { name: /Show it to Engineer again/ })).toBeInTheDocument();
+    state.canManage = false;
+    view.rerenderAdmin(view);
+    expect(within(card).getByText('None')).toBeInTheDocument();
+    expect(within(card).getByText(/unsaved change is kept/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    state.canManage = true;
+    view.rerenderAdmin(view);
+    expect(within(card).queryByRole('button', { name: /Show it to Engineer again/ })).not.toBeInTheDocument();
+    expect(state.setAccess).not.toHaveBeenCalled();
+  });
+
+  it('blocks conflicting remote access and rename changes until Reset', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    wrapAdmin(client);
+    const card = await screen.findByTestId('document-category-c-inv');
+    await user.click(within(card).getByRole('checkbox', { name: /Finance/ }));
+    await user.click(within(card).getByRole('button', { name: /More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Rename$/ }));
+    await user.clear(within(card).getByLabelText('Category name'));
+    await user.type(within(card).getByLabelText('Category name'), 'Bills');
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue([cats[0], { ...cats[1], name: 'Remote', roles: ['Engineer', 'Admin'] }]);
+    await act(async () => { await client.invalidateQueries(); });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+    expect(within(card).getByLabelText('Category name')).toHaveValue('Bills');
+    expect(within(card).getByText(/saved setting changed/i)).toBeInTheDocument();
+    expect(state.setAccess).not.toHaveBeenCalled();
+    expect(state.rename).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(within(card).getByText('Remote')).toBeInTheDocument();
+    expect(within(card).getByRole('checkbox', { name: /Engineer/ })).toBeChecked();
+  });
+
+  it('keeps a failed role draft after a sibling create refresh and does not replay the create', async () => {
+    const user = userEvent.setup();
+    state.setAccess.mockRejectedValueOnce(new Error('Failed'));
+    wrapAdmin();
+    const card = await screen.findByTestId('document-category-c-inv');
+    await user.click(within(card).getByRole('checkbox', { name: /Finance/ }));
+    await stageNewCategory(user, 'Sibling');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
+    expect(within(card).getByRole('checkbox', { name: /Finance/ })).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.setAccess).toHaveBeenCalledTimes(2));
+    expect(state.create).toHaveBeenCalledTimes(1);
+  });
+
   it('defers new category creation until shared section Save', async () => {
     const user = userEvent.setup();
     wrapAdmin();
