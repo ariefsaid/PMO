@@ -66,7 +66,7 @@ export interface DailyTargetTotal {
 }
 export interface ProjectDailyTarget { asOf: string; rows: DailyTargetRow[]; totals: DailyTargetTotal[] }
 
-export interface NonWorkingDate { date: string; label: string | null }
+export interface NonWorkingDate { date: string; label: string | null; createdAt: string }
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : Number(v)) || 0;
 const str = (v: unknown): string => twoDecimals(v) ?? '0.00';

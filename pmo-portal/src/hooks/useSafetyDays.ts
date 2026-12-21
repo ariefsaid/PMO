@@ -1,3 +1,4 @@
+import type { ListPreimage, ListPatch } from '@/src/lib/db/conditionalListWrite';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
@@ -45,8 +46,10 @@ export function useSafetyMutations() {
   const onSuccess = () => qc.invalidateQueries({ queryKey: safetyKeys.root(orgId) });
   return {
     addItem: useMutation({ mutationFn: (v: { kind: SafetyListKind; label: string }) => repo().addItem(v.kind, v.label), onSuccess }),
-    renameItem: useMutation({ mutationFn: (v: { id: string; label: string }) => repo().renameItem(v.id, v.label), onSuccess }),
-    archiveItem: useMutation({ mutationFn: (v: { id: string; archived: boolean }) => repo().setItemArchived(v.id, v.archived), onSuccess }),
+    updateItem: useMutation({
+      mutationFn: ({ expected, patch }: { expected: ListPreimage; patch: ListPatch }) => repo().conditionalUpdateListItem(expected, patch),
+      onSettled: onSuccess,
+    }),
     createDay: useMutation({ mutationFn: (v: { workOrderId: string; workDate: string }) => repo().createDay(v.workOrderId, v.workDate), onSuccess }),
     saveFitness: useMutation({ mutationFn: (v: { dayId: string } & Parameters<ReturnType<typeof repo>['saveFitness']>[1]) => { const { dayId, ...row } = v; return repo().saveFitness(dayId, row); }, onSuccess }),
     updateFitness: useMutation({ mutationFn: (v: { id: string; result: 'fit' | 'not_fit' | 'not_checked'; note?: string | null }) => repo().updateFitness(v.id, { result: v.result, note: v.note }), onSuccess }),

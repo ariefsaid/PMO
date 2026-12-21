@@ -1,3 +1,4 @@
+import type { ListPreimage, ListPatch } from '@/src/lib/db/conditionalListWrite';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
@@ -22,7 +23,9 @@ export function useSiteReportListMutations(kind: DsrListKind) {
   const repo = () => repositories.dailySiteReport;
   return {
     add: useMutation({ mutationFn: (label: string) => repo().addListItem(kind, label), onSuccess }),
-    rename: useMutation({ mutationFn: (v: { id: string; label: string }) => repo().renameListItem(kind, v.id, v.label), onSuccess }),
-    archive: useMutation({ mutationFn: (v: { id: string; archived: boolean }) => repo().setListItemArchived(kind, v.id, v.archived), onSuccess }),
+    updateItem: useMutation({
+      mutationFn: ({ expected, patch }: { expected: ListPreimage; patch: ListPatch }) => repo().conditionalUpdateListItem(kind, expected, patch),
+      onSettled: onSuccess,
+    }),
   };
 }

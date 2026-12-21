@@ -1,3 +1,4 @@
+import type { ListPreimage, ListPatch } from '@/src/lib/db/conditionalListWrite';
 import type {
   DsrContractItem, DsrWorkOrderChoice, DsrDraftInput, DsrListAdminOption, DsrListFilter, DsrListKind, DsrListOption, DsrPersonOption, DsrReportHours, DsrPhoto,
   DsrQueueRow, DsrReport, DsrReportDetail, DsrReportListRow, DsrRevenueLineRow, DsrStatus,
@@ -14,6 +15,7 @@ export interface DailySiteReportRepository {
   listWeatherConditions(): Promise<DsrListOption[]>;
   listListItems(kind: DsrListKind): Promise<DsrListAdminOption[]>;
   addListItem(kind: DsrListKind, label: string): Promise<void>;
+  conditionalUpdateListItem(kind: DsrListKind, expected: ListPreimage, patch: ListPatch): Promise<ListPreimage>;
   renameListItem(kind: DsrListKind, id: string, label: string): Promise<void>;
   setListItemArchived(kind: DsrListKind, id: string, archived: boolean): Promise<void>;
   searchWorkOrders(input: { projectId: string; query: string; offset: number }): Promise<{ rows: DsrWorkOrderChoice[]; hasMore: boolean }>;

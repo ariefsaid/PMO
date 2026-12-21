@@ -390,6 +390,7 @@
   "WDT_LABEL": "A label is at most 80 characters.",
   "WDT_OFF": "The revenue plan is not switched on for this organisation.",
   "WDT_ROLE": "You cannot see revenue on this project.",
+  "WDT_STALE": "This non-working date changed. Reset your changes and try again.",
   "WOS_ALLOCATION_CAP": "Above the work-order plan",
   "WOS_ALLOCATION_CAP_detail": "The planned quantities would add up to {{total}} against a work-order plan of {{plan}}.",
   "WOS_ARCHIVE_BLOCKED": "Can't archive yet",
