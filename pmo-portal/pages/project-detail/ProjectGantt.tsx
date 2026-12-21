@@ -30,32 +30,32 @@ import { TooltipProvider } from '@/src/components/shadcn/tooltip';
 import { buildReuiGanttModel, taskPatchFromRange, type GanttTaskData } from '@/src/lib/gantt/reuiModel';
 import { getDateFnsLocale } from '@/src/lib/locale/dateFnsLocale';
 import { formatDay, formatDayRangeShort } from '@/src/lib/format';
-import type { TaskPatch, TaskWithRefs } from '@/src/lib/db/tasks';
+import type { TaskPatch, ProjectTabTask } from '@/src/lib/db/tasks';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
 
 import { type RowMenuItem } from '@/src/components/templates/table';
 // ── Props ─────────────────────────────────────────────────────────────────────
 
 interface ProjectGanttProps {
-  tasks: TaskWithRefs[];
+  tasks: ProjectTabTask[];
   /** #2807: the project's whole task list (parents' roll-ups never follow a filter). Defaults to `tasks`. */
-  allTasks?: TaskWithRefs[];
+  allTasks?: ProjectTabTask[];
   /** #2807: active task groups; a group linked to a phase nests under it. */
   taskGroups?: { id: string; name: string; milestone_id: string | null }[];
   milestones: MilestoneWithProgress[];
   /** Click / Enter / Space on a bar or a tree row. When omitted, bars and rows stay inert. */
-  onActivateTask?: (task: TaskWithRefs) => void;
+  onActivateTask?: (task: ProjectTabTask) => void;
   /** Optional per-task actions, offered on right-click of a bar or a row. */
-  rowMenu?: (task: TaskWithRefs) => RowMenuItem[];
+  rowMenu?: (task: ProjectTabTask) => RowMenuItem[];
   /**
    * Mobile fallback (defect D1): below the `sm` (640px) breakpoint the timeline is replaced by a
    * notice pointing at List/Board. Required: an inert switch button is a defect, not a mode.
    */
   onSwitchView: (view: 'list' | 'board') => void;
   /** May the viewer move this task's dates? Same gate as editing the task. Omit = read-only. */
-  canReschedule?: (task: TaskWithRefs) => boolean;
+  canReschedule?: (task: ProjectTabTask) => boolean;
   /** Saves the new dates. Resolves false when the write failed (the bar then snaps back). */
-  onReschedule?: (task: TaskWithRefs, patch: TaskPatch) => Promise<boolean>;
+  onReschedule?: (task: ProjectTabTask, patch: TaskPatch) => Promise<boolean>;
 }
 
 interface Override {
@@ -277,7 +277,7 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
   );
 
   const menuItems = useCallback(
-    (task: TaskWithRefs | undefined) =>
+    (task: ProjectTabTask | undefined) =>
       task && rowMenu
         ? rowMenu(task).map((item) => (
             <ContextMenuItem

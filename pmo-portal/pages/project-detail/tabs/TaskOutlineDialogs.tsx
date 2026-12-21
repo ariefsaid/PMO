@@ -14,8 +14,8 @@ import { useMilestoneMutations } from '@/src/hooks/useMilestones';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import MilestoneFormModal from '../MilestoneFormModal';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
-import type { TaskGroupRow, WithTaskGroup } from '@/src/lib/db/taskGroups';
-import type { TaskWithRefs } from '@/src/lib/db/tasks';
+import type { TaskGroupRow } from '@/src/lib/db/taskGroups';
+import type { ProjectTabTask } from '@/src/lib/db/tasks';
 import { collectDescendants } from '@/src/lib/tasks/taskTree';
 
 // The page's own `onError` toasts and owns the single save_failed event; this keeps the reason on screen too.
@@ -66,15 +66,15 @@ export function TaskGroupFormModal({ milestones, onClose, onCreate, onError }: {
   </EntityFormModal>;
 }
 
-const groupOf = (task: TaskWithRefs) => (task as TaskWithRefs & WithTaskGroup).task_group_id ?? null;
+const groupOf = (task: ProjectTabTask) => task.task_group_id ?? null;
 
 /** One place value for the group picker: `m:<phase>`, `g:<group>` or '' (ungrouped). */
-const placeOf = (task: TaskWithRefs) => groupOf(task) ? `g:${groupOf(task)}` : task.milestone_id ? `m:${task.milestone_id}` : '';
+const placeOf = (task: ProjectTabTask) => groupOf(task) ? `g:${groupOf(task)}` : task.milestone_id ? `m:${task.milestone_id}` : '';
 
 export function MoveTaskDialog({ task, allTasks, milestones, taskGroups, canGroup, recovery, onClose, onMove, onError }: {
   recovery?: { parent: string | null; place: string | null };
-  task: TaskWithRefs;
-  allTasks: TaskWithRefs[];
+  task: ProjectTabTask;
+  allTasks: ProjectTabTask[];
   milestones: MilestoneWithProgress[];
   taskGroups: TaskGroupRow[];
   /** Groups are a structure edit (managers, database-enforced); others may only change the parent task. */
