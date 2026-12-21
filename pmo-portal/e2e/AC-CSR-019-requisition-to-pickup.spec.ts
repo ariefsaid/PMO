@@ -118,16 +118,18 @@ test('AC-CSR-019: a keeper raises a requisition, the client reserves, the keeper
 
   // The keeper follows the item from the category to its dated pickup on the phone.
   const breakdown = page.getByTestId('client-material-breakdown');
-  await expect(breakdown.getByRole('row', { name: /Client material activity/ })).toContainText('50');
-  await breakdown.getByRole('button', { name: 'Client material activity' }).click();
+  const breakdownCard = breakdown.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Client material activity', exact: true }) });
+  await expect(breakdownCard.getByRole('definition')).toHaveText(`50 ${unit.code}`);
+  await breakdownCard.getByRole('button', { name: 'Client material activity' }).click();
   await breakdown.getByRole('button', { name: new RegExp(item.name) }).click();
   await expect(breakdown.getByText(/Collected 50/)).toContainText('Driver Budi');
   await waitForFonts(page);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   const stockActivity = page.getByTestId('wo-stock-breakdown');
-  await expect(stockActivity.getByRole('row', { name: /Stock movement activity/ })).toContainText('50');
-  await stockActivity.getByRole('button', { name: 'Stock movement activity' }).click();
+  const stockActivityCard = stockActivity.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Stock movement activity', exact: true }) });
+  await expect(stockActivityCard.getByRole('definition')).toHaveText(`50 ${unit.code}`);
+  await stockActivityCard.getByRole('button', { name: 'Stock movement activity' }).click();
   await stockActivity.getByRole('button', { name: new RegExp(item.name) }).click();
   await expect(stockActivity.getByText(/Only visible posted documents/)).toBeVisible();
 
