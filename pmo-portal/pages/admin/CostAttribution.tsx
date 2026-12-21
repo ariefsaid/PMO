@@ -80,13 +80,17 @@ const CostAttribution: React.FC = () => {
     reset: () => setChanges(new Map()),
     save: async () => {
       let failed = false;
+      let stopped = false;
+      const held = t('costAttribution:error.held', 'This change was not sent. Check the latest settings before trying again.');
       for (const [key, change] of changes) {
         // A refresh may have updated the cache before React renders the next version.
         const current = qc.getQueryState<CostAttributionRule[]>(QUERY_KEY);
-        if (!writable.current || current?.status !== 'success' || current.fetchStatus !== 'idle'
+        if (stopped || !writable.current || current?.status !== 'success' || !current.data || current.fetchStatus !== 'idle'
           || current.isInvalidated || (change.rule && current.data?.find(row => row.rule_key === key)?.version !== change.rule.version)) {
           failed = true;
-          break;
+          stopped = true;
+          stage(key, { ...change, error: held });
+          continue;
         }
         try {
           if ('endDate' in change) {
@@ -99,7 +103,7 @@ const CostAttribution: React.FC = () => {
           failed = true;
           const { headline, detail } = toError(err, change.rule ? 'update' : 'create');
           stage(key, { ...change, error: detail || headline });
-          if (toAppError(err).code === '42501') break;
+          if (toAppError(err).code === '42501') stopped = true;
         }
       }
       await reload();

@@ -335,7 +335,11 @@ it.each(['permission loss', 'version change', 'unmount', 'permission refusal', '
       h.canManage = true;
       view.rerender(section());
     }
-    expect(await screen.findByText('End Site payroll')).toBeVisible();
+    const held = await screen.findByText('End Site payroll');
+    expect(held).toBeVisible();
+    await waitFor(() => expect(held.closest('li')).toHaveTextContent(
+      reason === 'version change' ? 'This row changed' : 'This change was not sent',
+    ));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect(screen.queryByText('End Site payroll')).toBeNull();
