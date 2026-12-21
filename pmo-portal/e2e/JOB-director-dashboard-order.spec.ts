@@ -3,13 +3,31 @@ import { test, expect, type Page } from '@playwright/test';
 import { openAppPath, signIn, waitForFonts } from './helpers';
 import { overrideProfile } from './support/profile-override';
 
-/** Top of an element on the page, so the tests compare what a person sees, not source order. */
-const box = async (page: Page, testId: string) => {
-  const region = await page.getByTestId(testId).first().boundingBox();
-  expect(region, `${testId} is on the page`).not.toBeNull();
-  return region!;
+type Rect = { x: number; y: number; width: number; height: number };
+const FIGURES = '[aria-label="Company figures"]';
+
+/**
+ * One synchronous snapshot of every named block's page rectangle, repeated until two snapshots agree.
+ * Blocks load at different times (the queue after the health table), so boxes read one by one would mix layouts.
+ */
+const layout = async (page: Page, selectors: string[]) => {
+  await expect(page.getByTestId('waits-on-you').first()).toBeVisible({ timeout: 20_000 });
+  const read = () => page.evaluate((list) => Object.fromEntries(list.map((selector) => {
+    const element = document.querySelector(selector);
+    if (!element) return [selector, null];
+    const rect = element.getBoundingClientRect();
+    return [selector, { x: rect.x + window.scrollX, y: rect.y + window.scrollY, width: rect.width, height: rect.height }];
+  })), selectors) as Promise<Record<string, Rect | null>>;
+  let previous = JSON.stringify(await read());
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await page.waitForTimeout(500);
+    const current = await read();
+    if (JSON.stringify(current) === previous && selectors.every((selector) => current[selector] !== null)) return current as Record<string, Rect>;
+    previous = JSON.stringify(current);
+  }
+  throw new Error(`The layout of ${selectors.join(', ')} did not settle`);
 };
-const figures = (page: Page) => page.getByRole('region', { name: 'Company figures' });
+const byId = (id: string) => `[data-testid="${id}"]`;
 
 for (const email of ['exec@acme.test', 'admin@acme.test']) {
   test.describe(`director dashboard order as ${email}`, () => {
@@ -19,13 +37,14 @@ for (const email of ['exec@acme.test', 'admin@acme.test']) {
       await signIn(page, email);
       await openAppPath(page, '/');
       await waitForFonts(page);
-      await expect(figures(page)).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Company figures' })).toBeVisible();
       await expect(page.getByTestId('project-health')).toBeVisible();
 
-      const kpi = (await figures(page).boundingBox())!;
-      const health = await box(page, 'project-health');
-      const waits = await box(page, 'waits-on-you');
-      const billing = await box(page, 'billing');
+      const blocks = await layout(page, [FIGURES, byId('project-health'), byId('waits-on-you'), byId('billing')]);
+      const kpi = blocks[FIGURES];
+      const health = blocks[byId('project-health')];
+      const waits = blocks[byId('waits-on-you')];
+      const billing = blocks[byId('billing')];
       // The tiles sit first and end near y 325.
       expect(kpi.y + kpi.height).toBeGreaterThan(290);
       expect(kpi.y + kpi.height).toBeLessThan(360);
@@ -45,9 +64,10 @@ for (const email of ['exec@acme.test', 'admin@acme.test']) {
       await openAppPath(page, '/');
       await waitForFonts(page);
       await expect(page.getByTestId('project-health')).toBeVisible();
-      const waits = await box(page, 'waits-on-you');
-      const health = await box(page, 'project-health');
-      const kpi = (await figures(page).boundingBox())!;
+      const blocks = await layout(page, [FIGURES, byId('project-health'), byId('waits-on-you')]);
+      const waits = blocks[byId('waits-on-you')];
+      const health = blocks[byId('project-health')];
+      const kpi = blocks[FIGURES];
       expect(waits.y).toBeLessThan(health.y);
       expect(health.y).toBeLessThan(kpi.y);
       // No sideways page scroll at the phone width.
@@ -61,12 +81,19 @@ for (const email of ['exec@acme.test', 'admin@acme.test']) {
       await openAppPath(page, '/');
       await waitForFonts(page);
       const queue = page.getByTestId('waits-on-you');
-      await expect(queue).toBeVisible();
+      await expect(queue).toBeVisible({ timeout: 20_000 });
+      // The queue fills in as its reads land and the first link changes with it: take the link once its address stops changing.
       const row = queue.getByRole('link').first();
-      const href = await row.getAttribute('href');
+      let href = await row.getAttribute('href');
+      await expect(async () => {
+        const before = href;
+        await page.waitForTimeout(750);
+        href = await row.getAttribute('href');
+        expect(href).toBe(before);
+      }).toPass({ timeout: 20_000 });
       expect(href).toMatch(/^\//);
       await row.click();
-      await expect(page).toHaveURL(new RegExp(href!.split('?')[0]));
+      await expect(page).toHaveURL(new RegExp(`^https?://[^/]+${href!.split('?')[0]}`));
     });
   });
 }
@@ -78,9 +105,10 @@ test('Finance keeps its dashboard order: waits, project health, then the figures
   await openAppPath(page, '/');
   await waitForFonts(page);
   await expect(page.getByTestId('project-health')).toBeVisible();
-  const waits = await box(page, 'waits-on-you');
-  const health = await box(page, 'project-health');
-  const kpi = (await figures(page).boundingBox())!;
+  const blocks = await layout(page, [FIGURES, byId('project-health'), byId('waits-on-you')]);
+  const waits = blocks[byId('waits-on-you')];
+  const health = blocks[byId('project-health')];
+  const kpi = blocks[FIGURES];
   expect(waits.y).toBeLessThan(health.y);
   expect(health.y).toBeLessThan(kpi.y);
   // Project health keeps its own full-width row: waits sits above it, not beside it.
