@@ -44,6 +44,60 @@ export interface CostAmountLine {
   personId: string | null;
   /** #2670: the labour class of a priced timesheet line or attendance day (null/absent for every other line). */
   labourClassId?: string | null;
+  /** MP3.12: trusted org-owned work-order cost category UUID from the read; null/absent means unclassified. */
+  categoryId?: string | null;
+}
+
+/** Stable identity for a cost line in explicit trusted category associations. */
+export function costLineKey(line: Pick<CostAmountLine, 'source' | 'recordId' | 'workOrderId' | 'disciplineId' | 'occurredOn' | 'reference' | 'labourClassId'>): string {
+  return JSON.stringify([line.source, line.recordId, line.workOrderId, line.disciplineId, line.labourClassId ?? null, line.occurredOn, line.reference]);
+}
+
+/** One organisation-owned work-order cost category from the authoritative grouped read. */
+export interface WorkOrderCategoryGroup {
+  /** Stable organisation category UUID (never a source type or display name). */
+  categoryId: string;
+  /** Display name in the organisation's own vocabulary. */
+  name: string;
+  /** Known direct plan allocated to this category, exact scale-two money in the work order currency; null = unknown/no plan. */
+  plan: ExactMoney | null;
+  /** Known direct actual for this category, exact scale-two money in the work order currency; null = unknown. */
+  actual: ExactMoney | null;
+}
+
+/** Authoritative per-work-order grouped classification supplied by the project single read. */
+export interface WorkOrderCategoryGrouping {
+  workOrderId: string;
+  /** The grouping applies only when this equals the work order's currency. */
+  currency: string;
+  /** Known categories in read order: planned-only, actual-only and both are allowed. */
+  categories: readonly WorkOrderCategoryGroup[];
+  /** Trusted line-to-category associations keyed by `costLineKey`, when lines do not carry `categoryId`. */
+  lineAssociations?: Readonly<Record<string, string | null>>;
+  /** Explicit known unclassified direct actual for the work order currency; omitted = sum of unassociated direct lines. */
+  unclassifiedActual?: ExactMoney | null;
+}
+
+export const UNCLASSIFIED_CATEGORY_ID = 'unclassified';
+
+/** One breakdown row: legacy source category, organisation category UUID, or the unclassified actuals row. */
+export interface CategoryBreakdownRow {
+  id: string;
+  /** Organisation display name for configured categories; absent falls back to legacy source labels. */
+  name?: string | null;
+  /** Known direct plan (category rows only) or null when no plan is known. */
+  plan: ExactMoney | null;
+  /** Known direct actual or null when unknown. */
+  actual: ExactMoney | null;
+  /** Defaults to legacy `source` for existing source-keyed callers. */
+  kind?: 'source' | 'category' | 'unclassified';
+}
+
+export interface WorkOrderCategoryBreakdown {
+  /** Configured category rows, followed by unclassified actuals when present. */
+  rows: CategoryBreakdownRow[];
+  /** Normalised effective category UUID (or null) keyed by `costLineKey` for every work order line. */
+  lineCategoryIds: Readonly<Record<string, string | null>>;
 }
 
 /** #2670: priced labour of one work order for one class, in the work order's currency. */
@@ -188,6 +242,8 @@ export interface WorkOrderFigures {
   direct: ExactMoney | null;
   directBySource: Partial<Record<FinanceCostSource, ExactMoney>>;
   directByCategory: Partial<Record<DirectCategory, ExactMoney | null>>;
+  /** Configured classification breakdown; null when no grouping was supplied for this work order or the read is restricted. */
+  categoryBreakdown: WorkOrderCategoryBreakdown | null;
   otherCurrency: Array<{ currency: string; amount: ExactMoney | null }>;
   allocated: ExactMoney | null;
   disciplines: DisciplineFigures[];
@@ -232,6 +288,8 @@ export interface RollupInput {
   restricted: boolean;
   /** Existing project billing buckets, including revenue not assigned to a work order. */
   projectRevenue?: ReadonlyArray<{ currency: string; work_revenue: ExactMoney | null; missing_work: number }> | null;
+  /** MP3.12: optional authoritative per-work-order grouped classification from the project single read. */
+  categoryGroups?: readonly WorkOrderCategoryGrouping[] | null;
 }
 
 const text = (c: bigint | null): ExactMoney | null => (c === null ? null : moneyText(c));
@@ -308,7 +366,7 @@ export function rollupProject(input: RollupInput): ProjectRollup {
       workOrders: workOrders.map((w) => {
         const woLines = lines.filter((l) => l.workOrderId === w.id);
         return {
-          workOrderId: w.id, currency: w.currency, direct: null, directBySource: {}, directByCategory: {}, otherCurrency: [], allocated: null,
+          workOrderId: w.id, currency: w.currency, direct: null, directBySource: {}, directByCategory: {}, categoryBreakdown: null, otherCurrency: [], allocated: null,
           disciplines: [], revenue: w.revenue, directMargin: RESTRICTED, result: RESTRICTED, ...hourFigures(woLines),
           plan: planFor(w.id), lines: woLines,
         };
@@ -402,6 +460,41 @@ export function rollupProject(input: RollupInput): ProjectRollup {
       directByCategory[category] = text(sumOrNull(own.filter((l) => categoryOf(l.source) === category).map(cents)));
     }
 
+    // MP3.12: authoritative grouped classification, when supplied for this work order and currency.
+    const grouping = Array.isArray(input.categoryGroups) ? input.categoryGroups.find((g) => g.workOrderId === w.id) : undefined;
+    let categoryBreakdown: WorkOrderCategoryBreakdown | null = null;
+    if (grouping) {
+      const categories = grouping.currency === w.currency ? grouping.categories : [];
+      const knownIds = new Set(categories.map((c) => c.categoryId));
+      const lineCategoryIds: Record<string, string | null> = {};
+      for (const l of woLines) {
+        const key = costLineKey(l);
+        const raw = l.categoryId !== undefined ? l.categoryId : grouping.lineAssociations?.[key] ?? null;
+        lineCategoryIds[key] = raw !== null && knownIds.has(raw) ? raw : null;
+      }
+      const exact = (value: ExactMoney | null | undefined): ExactMoney | null => {
+        const units = value === null || value === undefined ? null : moneyUnits(value);
+        return units === null ? null : moneyText(units);
+      };
+      const rows: CategoryBreakdownRow[] = categories.map((c) => ({
+        id: c.categoryId, name: c.name, plan: exact(c.plan), actual: exact(c.actual), kind: 'category' as const,
+      }));
+      let hasUnclassified = false;
+      let unclassified: ExactMoney | null = null;
+      if (grouping.unclassifiedActual !== undefined) {
+        hasUnclassified = true;
+        unclassified = exact(grouping.unclassifiedActual);
+      } else {
+        const unclassifiedLines = own.filter((l) => lineCategoryIds[costLineKey(l)] === null);
+        if (unclassifiedLines.length > 0) {
+          hasUnclassified = true;
+          unclassified = text(sumOrNull(unclassifiedLines.map(cents)));
+        }
+      }
+      if (hasUnclassified) rows.push({ id: UNCLASSIFIED_CATEGORY_ID, name: null, plan: null, actual: unclassified, kind: 'unclassified' });
+      categoryBreakdown = { rows, lineCategoryIds };
+    }
+
     const otherCurrency = [...new Set(others.map((l) => l.currency ?? '?'))].sort().map((currency) => ({
       currency, amount: text(sumOrNull(others.filter((l) => (l.currency ?? '?') === currency).map(cents))),
     }));
@@ -451,7 +544,7 @@ export function rollupProject(input: RollupInput): ProjectRollup {
     const result = marginOf(w.currency, w.revenue, w.revenueComplete, d === null || a === null ? null : d + a, comparable);
 
     return {
-      workOrderId: w.id, currency: w.currency, direct: text(d), directBySource, directByCategory, otherCurrency, allocated: text(a),
+      workOrderId: w.id, currency: w.currency, direct: text(d), directBySource, directByCategory, categoryBreakdown, otherCurrency, allocated: text(a),
       disciplines, revenue: w.revenue, directMargin, result, ...hourFigures(woLines), plan: planFor(w.id), lines: woLines,
       ...(labour.length > 0 ? { labour } : {}),
     };
@@ -529,4 +622,17 @@ export function categoryDifference(plan: ExactMoney | null, actual: ExactMoney |
 export function sortCategoryRows<T extends { plan: ExactMoney | null; actual: ExactMoney | null }>(rows: readonly T[]): T[] {
   const rank: Record<CategoryStatus, number> = { over: 0, 'no-plan': 1, near: 2, within: 3, unknown: 4 };
   return [...rows].sort((a, b) => rank[categoryStatus(a.plan, a.actual)] - rank[categoryStatus(b.plan, b.actual)]);
+}
+
+
+/** Effective category id for a drilldown line, using the breakdown's normalised map when present. */
+export function lineCategoryId(
+  line: Pick<CostAmountLine, 'source' | 'recordId' | 'workOrderId' | 'disciplineId' | 'occurredOn' | 'reference' | 'labourClassId' | 'categoryId'>,
+  lineCategoryIds?: Readonly<Record<string, string | null>>,
+): string | null {
+  if (lineCategoryIds) {
+    const key = costLineKey(line);
+    if (Object.prototype.hasOwnProperty.call(lineCategoryIds, key)) return lineCategoryIds[key] ?? null;
+  }
+  return line.categoryId ?? null;
 }

@@ -1,7 +1,7 @@
 import { COST_SOURCES, type CostSource, type WorkOrderCostLine } from '@/src/lib/db/workOrderCosts';
 import { sumDecimal } from '@/src/lib/exactDecimal';
 import { moneyText, moneyUnits, type ExactMoney } from '@/src/lib/projectFinances';
-import { categoryOfSource, type CostAmountLine, type DirectCategory } from '@/src/lib/workOrderPlanVsActual';
+import { categoryOfSource, lineCategoryId, UNCLASSIFIED_CATEGORY_ID, type CategoryBreakdownRow, type CostAmountLine, type DirectCategory } from '@/src/lib/workOrderPlanVsActual';
 
 /**
  * The Costs section's view model (#2518, AC-WORP-006/007): the #2517 cost lines grouped by source, then discipline.
@@ -203,22 +203,37 @@ function compareDatedLines(a: CostAmountLine, b: CostAmountLine): number {
  * without altering eligibility or money calculations, keeps distinct quantity units separate, and
  * retains excluded/context lines without adding them to counted actuals.
  */
+const SOURCE_CATEGORIES: readonly DirectCategory[] = ['labour', 'equipment', 'material', 'invoice', 'claims', 'other'];
+const isSourceCategory = (id: string): id is DirectCategory => (SOURCE_CATEGORIES as readonly string[]).includes(id);
+
+type CategoryTarget = { kind: 'source'; id: DirectCategory } | { kind: 'category'; id: string } | { kind: 'unclassified' };
+
+function categoryTarget(category: DirectCategory | CategoryBreakdownRow): CategoryTarget {
+  if (typeof category === 'string') return { kind: 'source', id: category };
+  if (category.kind === 'unclassified' || category.id === UNCLASSIFIED_CATEGORY_ID) return { kind: 'unclassified' };
+  if ((category.kind === 'source' || category.kind === undefined) && isSourceCategory(category.id)) return { kind: 'source', id: category.id };
+  return { kind: 'category', id: category.id };
+}
+
 export function buildCategoryItems(
-  category: DirectCategory,
+  category: DirectCategory | CategoryBreakdownRow,
   lines: readonly CostAmountLine[],
   currency: string,
   labels: Record<string, { person: string; weekStart: string }> = {},
   ledgerGroups: readonly SourceGroup[] = [],
   links: Record<string, string> = {},
+  lineCategoryIds?: Readonly<Record<string, string | null>>,
 ): CategoryBreakdownItem[] {
   // Ledger rows are caller-visible under their source RLS. Money rows can omit a reference.
   const ledgerById = new Map(ledgerGroups.flatMap((group) => group.lines.map((line) => [`${line.source}:${line.recordId}`, line] as const)));
-  const relevant = lines.filter(
-    (line) =>
-      categoryOfSource(line.source) === category
-      && line.reason !== 'other-revenue'
-      && (line.currency === null || line.currency === currency),
-  );
+  const target = categoryTarget(category);
+  const relevant = lines.filter((line) => {
+    if (line.reason === 'other-revenue') return false;
+    if (!(line.currency === null || line.currency === currency)) return false;
+    if (target.kind === 'source') return categoryOfSource(line.source) === target.id;
+    const assigned = lineCategoryId(line, lineCategoryIds);
+    return target.kind === 'unclassified' ? assigned === null : assigned === target.id;
+  });
   if (relevant.length === 0) return [];
 
   const buckets = new Map<string, {
