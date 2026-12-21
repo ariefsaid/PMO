@@ -14,7 +14,7 @@ async function addProject(page: Page, name: string) {
   await page.getByRole('group', { name: 'Add row' }).getByRole('button', { name: 'Add row' }).click();
 }
 
-test('engineer cannot send a missing SPK and can submit time for an internal project', async ({ page }) => {
+test('engineer cannot send a missing SPK and can submit project-level time with no orders or only cancelled orders', async ({ page }) => {
   const admin = serviceClient('timesheet SPK requirement');
   const run = runId('spk-required');
   const engineer = await roleJobUser(admin, 'engineer', run);
@@ -23,9 +23,17 @@ test('engineer cannot send a missing SPK and can submit time for an internal pro
   try {
     ok('manager', await admin.from('profiles').update({ manager_id: PM_ID }).eq('id', engineer.id));
     const external = await projectWithWorkOrders(admin, `${run}-site`, ['First', 'Second']);
-    const internal = await projectWithWorkOrders(admin, `${run}-internal`, []);
-    projectIds.push(external.projectId, internal.projectId);
+    projectIds.push(external.projectId);
     orderIds = external.workOrders.map((order) => order.id);
+    const internal = await projectWithWorkOrders(admin, `${run}-internal`, []);
+    projectIds.push(internal.projectId);
+    const cancelled = await projectWithWorkOrders(admin, `${run}-cancelled`, ['Old one', 'Old two']);
+    projectIds.push(cancelled.projectId);
+    const cancelledIds = cancelled.workOrders.map((order) => order.id);
+    orderIds.push(...cancelledIds);
+    const updated = need('cancel fixture orders', await admin.from('work_orders')
+      .update({ status: 'Cancelled', cancelled_at: new Date().toISOString() }).in('id', cancelledIds).select('id'));
+    expect(updated).toHaveLength(2);
     await engineer.signIn(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/timesheets?week=2031-01-06');
@@ -46,8 +54,10 @@ test('engineer cannot send a missing SPK and can submit time for an internal pro
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete row' }).click();
     await addProject(page, `${run}-internal`);
     await page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run}-internal project.*Project level.*Mon`) }).fill('3');
+    await addProject(page, `${run}-cancelled`);
+    await page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run}-cancelled project.*Project level.*Mon`) }).fill('2');
     const submit = page.getByTestId('timesheets-footer').getByRole('button', { name: /submit .* hours for week/i });
-    await expect(submit).toHaveText('Submit 3 hours for week 2');
+    await expect(submit).toHaveText('Submit 5 hours for week 2');
     await expect(submit).toBeEnabled();
     await submit.click();
     await page.getByRole('dialog').getByRole('button', { name: 'Submit week' }).click();
@@ -56,7 +66,11 @@ test('engineer cannot send a missing SPK and can submit time for an internal pro
     const sheet = need('submitted sheet', await admin.from('timesheets').select('id,status').eq('user_id', engineer.id).eq('week_start_date', '2031-01-06').single());
     expect(sheet.status).toBe('Submitted');
     const rows = need('submitted entries', await admin.from('timesheet_entries').select('project_id,work_order_id,hours').eq('timesheet_id', sheet.id));
-    expect(rows).toEqual([{ project_id: internal.projectId, work_order_id: null, hours: 3 }]);
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(expect.arrayContaining([
+      { project_id: internal.projectId, work_order_id: null, hours: 3 },
+      { project_id: cancelled.projectId, work_order_id: null, hours: 2 },
+    ]));
     ok('return fixture', await admin.from('timesheets').update({ status: 'Rejected', rejection_reason: 'Please correct the hours', rejected_by: PM_ID, rejected_at: '2031-01-07T12:00:00Z' }).eq('id', sheet.id));
     await page.reload();
     await expect(page.getByRole('status').filter({ hasText: 'Please correct the hours' })).toBeVisible();
