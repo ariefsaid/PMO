@@ -105,7 +105,7 @@ grant execute on function public.create_work_order_cost_category(text, text) to 
 
 -- Rename if the caller observed the current updated_at version.
 create function public.rename_work_order_cost_category_if_current(
-  p_id uuid, p_expected_updated_at timestamptz, p_name text
+  p_id uuid, p_expected_updated_at timestamp with time zone, p_name text
 )
 returns public.work_order_cost_categories
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -160,12 +160,12 @@ begin
     jsonb_build_object('code', v_row.code, 'from_name', v_old_name, 'to_name', v_row.name));
   return v_row;
 end $$;
-revoke all on function public.rename_work_order_cost_category_if_current(uuid, timestamptz, text) from public, anon;
-grant execute on function public.rename_work_order_cost_category_if_current(uuid, timestamptz, text) to authenticated;
+revoke all on function public.rename_work_order_cost_category_if_current(uuid, timestamp with time zone, text) from public, anon;
+grant execute on function public.rename_work_order_cost_category_if_current(uuid, timestamp with time zone, text) to authenticated;
 
 -- Archive or restore if the caller observed the current updated_at version.
 create function public.set_work_order_cost_category_archived_if_current(
-  p_id uuid, p_expected_updated_at timestamptz, p_archived boolean
+  p_id uuid, p_expected_updated_at timestamp with time zone, p_archived boolean
 )
 returns public.work_order_cost_categories
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -234,5 +234,5 @@ begin
   end if;
   return v_row;
 end $$;
-revoke all on function public.set_work_order_cost_category_archived_if_current(uuid, timestamptz, boolean) from public, anon;
-grant execute on function public.set_work_order_cost_category_archived_if_current(uuid, timestamptz, boolean) to authenticated;
+revoke all on function public.set_work_order_cost_category_archived_if_current(uuid, timestamp with time zone, boolean) from public, anon;
+grant execute on function public.set_work_order_cost_category_archived_if_current(uuid, timestamp with time zone, boolean) to authenticated;

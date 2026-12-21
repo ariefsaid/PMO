@@ -74,6 +74,18 @@ select ok(
   and to_regprocedure('public.set_work_order_cost_category_archived_if_current(uuid,timestamptz,boolean)') is not null,
   'the three Admin catalogue RPCs exist with their typed signatures');
 select is(
+  (select pronargs from pg_proc
+    where oid = to_regprocedure('public.rename_work_order_cost_category_if_current(uuid,timestamptz,text)')),
+  3::smallint, 'the rename RPC takes exactly three arguments');
+select is(
+  (select pronargs from pg_proc
+    where oid = to_regprocedure('public.set_work_order_cost_category_archived_if_current(uuid,timestamptz,boolean)')),
+  3::smallint, 'the archive RPC takes exactly three arguments');
+select ok(
+  to_regprocedure('public.rename_work_order_cost_category_if_current(uuid,text,timestamptz,text)') is null
+  and to_regprocedure('public.set_work_order_cost_category_archived_if_current(uuid,text,timestamptz,boolean)') is null,
+  'no four-argument overload shadows the canonical timestamp RPC signatures');
+select is(
   (select count(*)::int from pg_proc
     where pronamespace = 'public'::regnamespace and prosecdef
       and proname in ('create_work_order_cost_category', 'rename_work_order_cost_category_if_current',
@@ -262,7 +274,8 @@ select throws_ok($q$ select * from public.rename_work_order_cost_category_if_cur
   (select updated_at from wc where label = 'civ'), 'Missing') $q$,
   'P0002', 'work order cost category not found', 'a missing category id is reported as not found');
 
-insert into wc_prev (label, ver) select 'civ', updated_at from wc where label = 'civ';
+insert into wc_prev (label, ver) select 'civ', updated_at from wc where label = 'civ'
+  on conflict (label) do update set ver = excluded.ver;
 update wc w
    set name = r.name, updated_at = r.updated_at, archived_at = r.archived_at
   from (select * from public.rename_work_order_cost_category_if_current(
@@ -274,6 +287,14 @@ select is((select name from wc where label = 'civ'), 'Civil Works Renamed', 'the
 select is((select code from wc where label = 'civ'), 'CIV', 'the rename keeps the stable code');
 select ok((select updated_at from wc where label = 'civ') > (select ver from wc_prev where label = 'civ'),
   'the successful rename advances the updated_at version even inside one transaction');
+select is(
+  (select updated_at from public.rename_work_order_cost_category_if_current(
+     (select id from wc where label = 'civ'),
+     (select updated_at from wc where label = 'civ'),
+     'Civil Works Renamed')),
+  (select updated_at from public.work_order_cost_categories
+    where id = (select id from wc where label = 'civ')),
+  'a rename to the current name is a no-op with the same version');
 
 select throws_ok($q$ select * from public.set_work_order_cost_category_archived_if_current(
   (select id from wc where label = 'civ'), (select ver from wc_prev where label = 'civ'), true) $q$,
@@ -282,7 +303,8 @@ select throws_ok($q$ select * from public.set_work_order_cost_category_archived_
   (select id from wc where label = 'civ'), (select updated_at from wc where label = 'civ'), null) $q$,
   '22023', 'archived state is required', 'an archive without its target state is refused');
 
-insert into wc_prev (label, ver) select 'civ', updated_at from wc where label = 'civ';
+insert into wc_prev (label, ver) select 'civ', updated_at from wc where label = 'civ'
+  on conflict (label) do update set ver = excluded.ver;
 update wc w
    set archived_at = r.archived_at, updated_at = r.updated_at, name = r.name, code = r.code
   from (select * from public.set_work_order_cost_category_archived_if_current(
@@ -293,12 +315,40 @@ select ok((select archived_at is not null from wc where label = 'civ'), 'the cur
 select ok((select updated_at from wc where label = 'civ') > (select ver from wc_prev where label = 'civ'),
   'the archive advances the updated_at version');
 select is((select code from wc where label = 'civ'), 'CIV', 'the archive preserves the historical code');
+select throws_ok($q$ select * from public.set_work_order_cost_category_archived_if_current(
+  (select id from wc where label = 'civ'),
+  (select ver from wc_prev where label = 'civ'), false) $q$,
+  '40001', 'work order cost category changed',
+  'a stale restore version from before the archive is refused');
+select is((select archived_at is not null from public.work_order_cost_categories
+            where id = (select id from wc where label = 'civ')), true,
+  'the stale restore leaves the category archived');
+select is(
+  (select updated_at from public.set_work_order_cost_category_archived_if_current(
+     (select id from wc where label = 'civ'),
+     (select updated_at from wc where label = 'civ'), true)),
+  (select updated_at from public.work_order_cost_categories
+    where id = (select id from wc where label = 'civ')),
+  'archiving an already archived category is a no-op with the same version');
 
 select pg_temp.act_as('30390000-0000-0000-0000-0000000000a3');
 select is((select count(*)::int from public.work_order_cost_categories
             where id = (select id from wc where label = 'civ') and archived_at is not null), 1,
   'an active member still reads an archived historical category');
+select pg_temp.act_as('30390000-0000-0000-0000-0000000000a4');
+select throws_ok($q$ select * from public.set_work_order_cost_category_archived_if_current(
+  (select id from wc where label = 'civ'),
+  (select updated_at from wc where label = 'civ'), false) $q$,
+  '42501', null, 'an inactive Admin cannot restore a category');
+select pg_temp.act_as('30390000-0000-0000-0000-0000000000a5');
+select throws_ilike($q$ select * from public.set_work_order_cost_category_archived_if_current(
+  (select id from wc where label = 'civ'),
+  (select updated_at from wc where label = 'civ'), false) $q$,
+  'LIGHT_ACCOUNT%', 'a light account cannot restore a category');
 select pg_temp.act_as('30390000-0000-0000-0000-0000000000a1');
+select is((select archived_at is not null from public.work_order_cost_categories
+            where id = (select id from wc where label = 'civ')), true,
+  'the refused restores leave the category archived');
 
 select throws_ok($q$ delete from public.work_order_cost_categories
   where id = (select id from wc where label = 'civ') $q$,
@@ -346,7 +396,8 @@ update wc w
           (select updated_at from wc where label = 'repl_name'), true)) r
  where w.label = 'repl_name';
 
-insert into wc_prev (label, ver) select 'civ', updated_at from wc where label = 'civ';
+insert into wc_prev (label, ver) select 'civ', updated_at from wc where label = 'civ'
+  on conflict (label) do update set ver = excluded.ver;
 update wc w
    set archived_at = r.archived_at, updated_at = r.updated_at, name = r.name, code = r.code
   from (select * from public.set_work_order_cost_category_archived_if_current(
@@ -358,6 +409,13 @@ select ok((select updated_at from wc where label = 'civ') > (select ver from wc_
   'the restore advances the updated_at version');
 select is((select code from wc where label = 'civ'), 'CIV', 'the restore keeps the original stable code');
 select is((select name from wc where label = 'civ'), 'Civil Works Renamed', 'the restore keeps the current name');
+select is(
+  (select updated_at from public.set_work_order_cost_category_archived_if_current(
+     (select id from wc where label = 'civ'),
+     (select updated_at from wc where label = 'civ'), false)),
+  (select updated_at from public.work_order_cost_categories
+    where id = (select id from wc where label = 'civ')),
+  'restoring an already live category is a no-op with the same version');
 
 -- rename conflict with another active name
 insert into wc (label, id, org_id, code, name, archived_at, updated_at)
@@ -406,6 +464,44 @@ select throws_ok($q$ update public.work_order_cost_categories
 select is((select code from public.work_order_cost_categories
             where id = (select id from wc where label = 'civ')), 'CIV',
   'the stable code survived the refused identity change');
+select throws_ok($q$ update public.work_order_cost_categories
+  set id = '30390000-0000-0000-0000-000000000098'::uuid
+  where id = (select id from wc where label = 'civ') $q$,
+  '42501', 'work order cost category identity is immutable',
+  'the stable id cannot be rewritten even by a trusted writer');
+select throws_ok($q$ update public.work_order_cost_categories
+  set org_id = '30390000-0000-0000-0000-00000000000b'::uuid
+  where id = (select id from wc where label = 'civ') $q$,
+  '42501', 'work order cost category identity is immutable',
+  'the owning organisation cannot be rewritten even by a trusted writer');
+select ok(
+  (select id = (select id from wc where label = 'civ')
+      and org_id = '30390000-0000-0000-0000-00000000000a'::uuid
+     from public.work_order_cost_categories where id = (select id from wc where label = 'civ')),
+  'the stable id and owning organisation survived the refused identity changes');
+
+-- an audit failure rolls back the category write
+create function pg_temp.reject_3039_audit() returns trigger language plpgsql as $$ begin
+  if new.action like 'work_order_cost_category.%' then raise exception 'forced audit failure'; end if;
+  return new;
+end $$;
+create trigger reject_3039_audit before insert on public.audit_events for each row execute function pg_temp.reject_3039_audit();
+set local role authenticated;
+select pg_temp.act_as('30390000-0000-0000-0000-0000000000a1');
+select throws_ok($q$ select * from public.create_work_order_cost_category('AUDIT', 'Audit failure') $q$,
+  'P0001', 'forced audit failure', 'an audit failure rolls back a category insert');
+select throws_ok($q$ select * from public.rename_work_order_cost_category_if_current(
+  (select id from wc where label = 'civ'),
+  (select updated_at from wc where label = 'civ'), 'Audit rename') $q$,
+  'P0001', 'forced audit failure', 'an audit failure rolls back a category rename');
+reset role;
+select set_config('request.jwt.claims', '', true);
+select is((select count(*)::int from public.work_order_cost_categories
+            where org_id = '30390000-0000-0000-0000-00000000000a' and code = 'AUDIT'), 0,
+  'the failed audit left no category row behind');
+select is((select name from public.work_order_cost_categories
+            where id = (select id from wc where label = 'civ')), 'Civil Works Renamed',
+  'the failed audit left the category name unchanged');
 
 select * from finish();
 rollback;
