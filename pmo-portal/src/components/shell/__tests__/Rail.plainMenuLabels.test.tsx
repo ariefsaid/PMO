@@ -225,6 +225,32 @@ describe('Story 12.5 — Plain Indonesian menu labels and org_terminology overri
     expect(screen.getByRole('link', { name: 'Expenses' })).toHaveAttribute('href', '/expenses');
   });
 
+  it('E12-REQ-16: distinct singular and plural English overrides follow the shipped menu wording number while Indonesian overrides still apply', () => {
+    setOrgTerms(rowsToOrgTerms([
+      { term_key: 'materialRequest', locale: 'en', singular: 'Material order', plural: 'Material orders' },
+      { term_key: 'materialRequest', locale: 'id', singular: 'Pesanan material', plural: 'Pesanan material' },
+      { term_key: 'imprest', locale: 'en', singular: 'Field float', plural: 'Field floats' },
+      { term_key: 'imprest', locale: 'id', singular: 'Dana lapangan', plural: 'Dana lapangan' },
+    ]));
+    const enI18n = createTerminologyI18n('en');
+    const enView = renderRail('Project Manager', enI18n);
+
+    // "Material requests" is plural, so the English menu takes the plural override.
+    expect(screen.getByRole('link', { name: 'Material orders' })).toHaveAttribute('href', '/material-requests');
+    expect(screen.queryByRole('link', { name: 'Material order' })).not.toBeInTheDocument();
+    // "Site cash" is both singular and plural in the registry, so the singular override wins.
+    expect(screen.getByRole('link', { name: 'Field float' })).toHaveAttribute('href', '/imprest');
+    expect(screen.queryByRole('link', { name: 'Field floats' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Expenses' })).toHaveAttribute('href', '/expenses');
+    enView.unmount();
+
+    const idI18n = createTerminologyI18n('id');
+    renderRail('Project Manager', idI18n);
+    expect(screen.getByRole('link', { name: 'Pesanan material' })).toHaveAttribute('href', '/material-requests');
+    expect(screen.getByRole('link', { name: 'Dana lapangan' })).toHaveAttribute('href', '/imprest');
+    expect(screen.getByRole('link', { name: 'Biaya' })).toHaveAttribute('href', '/expenses');
+  });
+
   it('preserves English menu labels and the restricted Engineer gate on /imprest', () => {
     const enI18n = createTerminologyI18n('en');
     const { unmount } = renderRail('Project Manager', enI18n);

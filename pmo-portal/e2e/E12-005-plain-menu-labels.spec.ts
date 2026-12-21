@@ -235,10 +235,13 @@ test.describe('story 12.5 — plain menu labels, active navigation and terminolo
       await expect(page.getByRole('button', { name: 'Ajukan uang muka karyawan', exact: true })).toBeVisible();
 
       // 3. English overrides saved through the same editor also reach the menu with their destinations.
+      // The shipped "Material requests" wording is plural, so the English link uses the plural override;
+      // "Site cash" maps to the singular/same form and shows "Field float".
       ok('pin English manager profile', await db.from('profiles').update({ locale: 'en', number_locale: 'en-US' }).eq('id', manager.id));
       await page.goto('/');
       const enNav = page.getByRole('navigation', { name: 'Primary navigation' });
-      await expect(enNav.getByRole('link', { name: 'Material order', exact: true })).toHaveAttribute('href', '/material-requests');
+      await expect(enNav.getByRole('link', { name: 'Material orders', exact: true })).toHaveAttribute('href', '/material-requests');
+      await expect(enNav.getByRole('link', { name: 'Material order', exact: true })).toHaveCount(0);
       await expect(enNav.getByRole('link', { name: 'Field float', exact: true })).toHaveAttribute('href', '/imprest');
       await expect(enNav.getByRole('link', { name: 'Expenses', exact: true })).toHaveAttribute('href', '/expenses');
 
