@@ -5,9 +5,10 @@ import { toRow, type ExternalDomainOwnershipRow } from './externalDomainOwnershi
 import { toFxContext } from './fxRates';
 import { mapMilestoneRows, type MilestoneRpcRow, type MilestoneWithProgress } from './milestones';
 import { parseCommittedSpend, type ProjectCommittedSpend } from './procurements';
-import { parseProjectBilling, withSurveyFigures, type BoqItemRow } from './progressBilling';
+import { parseProjectBilling, applySurveyFigures, type BoqItemRow } from './progressBilling';
 import type { ProjectBillingFacts } from '@/src/lib/progressBilling';
 import { parseProjectFinances } from './revenue';
+import { parseBudgetPositions } from './projectMoney';
 import type { ProjectFinances } from '@/src/lib/projectFinances';
 
 /** What the caller asks the server to include; each flag only skips work the page already skips. */
@@ -20,6 +21,7 @@ export interface ProjectOverviewFlags {
 /** A section is `undefined` when it was not requested. `budgetVersions: null` = server said "too big, read it yourself". */
 export interface ProjectOverviewRead {
   finances?: ProjectFinances;
+  budgetPositions?: ReturnType<typeof parseBudgetPositions>;
   billing?: ProjectBillingFacts | null;
   boqItems?: BoqItemRow[];
   budgetVersions?: BudgetVersionWithItems[] | null;
@@ -57,7 +59,8 @@ export async function getProjectOverviewRead(projectId: string, flags: ProjectOv
   };
   if (flags.money) {
     out.finances = parseProjectFinances(row.finances, projectId);
-    out.billing = await withSurveyFigures(parseProjectBilling(row.billing));
+    out.billing = applySurveyFigures(parseProjectBilling(row.billing), array(row.survey_figures, 'survey figures') as Parameters<typeof applySurveyFigures>[1]);
+    out.budgetPositions = parseBudgetPositions(array(row.budget_positions, 'budget positions') as Parameters<typeof parseBudgetPositions>[0]);
     out.boqItems = array(row.boq_items, 'BoQ') as BoqItemRow[];
   }
   if (flags.budget) {
