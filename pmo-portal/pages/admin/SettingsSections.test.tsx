@@ -19,6 +19,7 @@ vi.mock('./AccountingStatus', () => ({ default: () => <p>AccountingStatus</p> })
 const accountingModules = vi.hoisted(() => ({ budgetLoaded: false }));
 vi.mock('./BudgetAccountMap', () => { accountingModules.budgetLoaded = true; return { default: () => <p>BudgetAccountMap</p> }; });
 vi.mock('./CostDisciplines', () => ({ default: () => <p>CostDisciplines</p> }));
+vi.mock('./CostCategories', () => ({ default: () => <p>CostCategories</p> }));
 vi.mock('./DailyReportValidateRoles', () => ({ default: () => <p>DailyReportValidateRoles</p> }));
 vi.mock('./ExpenseAccountMap', () => ({ default: () => <p>ExpenseAccountMap</p> }));
 vi.mock('./IssueClosingReportSettings', () => ({ default: () => <p>IssueClosingReportSettings</p> }));
