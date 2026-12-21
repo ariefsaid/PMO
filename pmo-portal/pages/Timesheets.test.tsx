@@ -389,7 +389,7 @@ describe('Timesheets submit button', () => {
 
     const submitBtn = screen.getByRole('button', { name: /submit .* hours for week/i });
     expect(submitBtn).toBeInTheDocument();
-    expect(submitBtn).not.toBeDisabled();
+    await waitFor(() => expect(submitBtn).not.toBeDisabled());
 
     await userEvent.click(submitBtn);
     // Owner rule: the first click must NOT submit.
@@ -1108,7 +1108,7 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     renderPage();
     const footer = screen.getByTestId('timesheets-footer');
     // Persisted valid entry → Submit starts enabled.
-    expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeEnabled();
+    await waitFor(() => expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeEnabled());
 
     // Type an invalid value (25) into the persisted Monday cell.
     const mon = screen.getByLabelText('Innovate Corp HQ Fit-Out, Mon hours');
@@ -1248,12 +1248,12 @@ describe('S-28: saved / unsaved state and Save (UX-063)', () => {
     expect(screen.getByTestId('timesheets-save-status')).toBeEmptyDOMElement();
   });
 
-  it('UX-063: an unchanged saved week shows "All changes saved" and a disabled Save; Submit stays enabled', () => {
+  it('UX-063: an unchanged saved week shows "All changes saved" and a disabled Save; Submit stays enabled', async () => {
     tsState.data = currentDraftSheet() as unknown as TimesheetWithEntries[];
     tsState.isPending = false; tsState.isError = false;
     renderPage();
     expect(screen.getByRole('button', { name: /^save draft$/i })).toBeDisabled();
-    expect(screen.getByTestId('timesheets-save-status')).toHaveTextContent(/all changes saved/i);
+    await waitFor(() => expect(screen.getByTestId('timesheets-save-status')).toHaveTextContent(/all changes saved/i));
     expect(screen.getByRole('button', { name: /submit .* hours for week/i })).toBeEnabled();
   });
 

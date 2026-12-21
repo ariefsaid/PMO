@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -172,7 +172,7 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
     expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
   });
 
-  it('AC-IXD-TS-002: Submit becomes ENABLED once the Draft has at least one persisted entry', () => {
+  it('AC-IXD-TS-002: Submit becomes ENABLED once the Draft has at least one persisted entry', async () => {
     tsState.data = draftSheet([
       { id: 'e1', timesheet_id: 'ts-draft', project_id: 'pr1', entry_date: currentWeekStartStr(), hours: 8,
         notes: null, project: { name: 'Alpha Project', code: 'A001' } },
@@ -181,7 +181,7 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
     renderPage();
 
     const footer = screen.getByTestId('timesheets-footer');
-    expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeEnabled();
+    await waitFor(() => expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeEnabled());
   });
 
   it('AC-IXD-TS-002: the footer Save is secondary and Submit is the primary action', () => {
@@ -253,7 +253,7 @@ describe('AC-UXS-023 / UX-063: mobile timesheet completion stays with the week',
     expect(strip).toHaveAttribute('data-mobile-action-bar');
     expect(within(strip).getByText('10 hours this week')).toBeInTheDocument();
     expect(within(strip).getByRole('button', { name: 'Save draft' })).toBeDisabled();
-    expect(within(strip).getByRole('button', { name: 'Submit 10 hours for week 23' })).toBeEnabled();
+    await waitFor(() => expect(within(strip).getByRole('button', { name: 'Submit 10 hours for week 23' })).toBeEnabled());
     expect(screen.queryByTestId('timesheets-footer')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Alpha Project, Mon hours')).toHaveValue('6');
     expect(screen.queryByLabelText('Alpha Project, Sun hours')).toBeNull();
