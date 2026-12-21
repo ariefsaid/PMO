@@ -907,6 +907,7 @@
     "noSpendingRecorded": "Belum ada pengeluaran tercatat",
     "budgetOf": "anggaran {{amount}}",
     "spentOfBudget": "{{spent}} terpakai dari anggaran {{budget}}",
+    "spentOfBudgetShort": "{{spent}} dari {{budget}}",
     "contractShort": "Kontrak {{amount}}",
     "nothingOverdue": "Tidak ada yang lewat tenggat",
     "toPayOldest_one": "{{count}} untuk dibayar · terlama {{days}} hari",

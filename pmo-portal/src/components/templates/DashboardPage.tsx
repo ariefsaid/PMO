@@ -27,6 +27,8 @@ export interface DashboardPageProps {
   children?: React.ReactNode;
   /** The figure strip's ref (lets a screen start its reads when the strip comes near). */
   tilesRef?: React.Ref<HTMLElement>;
+  /** Extra classes for the wrapper of the child row with this key (for a phone order that differs from the source order). */
+  rowClasses?: Record<string, string>;
   testId?: string;
 }
 
@@ -69,7 +71,7 @@ function stripClass(count: number): string {
  * The screen passes the figures, the chart and the lists; it never sets a column or a breakpoint.
  */
 export const DashboardPage: React.FC<DashboardPageProps> = ({
-  header, summary, figuresLabel, tiles, figureBand, figureBandAfterOnPhone, main, aside, asideFirst, children, tilesRef, testId,
+  header, summary, figuresLabel, tiles, figureBand, figureBandAfterOnPhone, main, aside, asideFirst, children, tilesRef, rowClasses, testId,
 }) => {
   const shown = React.Children.toArray(tiles);
   const rows = React.Children.toArray(children);
@@ -89,7 +91,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         {main != null && <div className={cn('min-w-0 min-[1100px]:[&>*]:h-full min-[1100px]:[&>*>[data-card-surface]]:h-full', aside != null ? 'min-[1100px]:col-span-8' : 'min-[1100px]:col-span-12', asideFirst && aside != null && 'max-[1099px]:order-2')}>{main}</div>}
         {aside != null && <div className={cn('min-w-0 min-[1100px]:[&>*]:h-full', main != null ? 'min-[1100px]:col-span-4' : 'min-[1100px]:col-span-12', asideFirst && 'max-[1099px]:order-first')}>{aside}</div>}
         {rows.map((row, index) => (
-          <div key={React.isValidElement(row) && row.key != null ? row.key : index} className={cn('min-w-0 min-[1100px]:col-span-12', asideFirst && aside != null && 'max-[1099px]:order-3', figureBandAfterOnPhone && 'max-sm:order-first')}>{row}</div>
+          <div key={React.isValidElement(row) && row.key != null ? row.key : index} className={cn('min-w-0 min-[1100px]:col-span-12', asideFirst && aside != null && 'max-[1099px]:order-3', figureBandAfterOnPhone && 'max-sm:order-first', React.isValidElement(row) && row.key != null && rowClasses?.[String(row.key).replace(/^\.\$/, '')])}>{row}</div>
         ))}
       </div>
     </div>

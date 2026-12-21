@@ -29,7 +29,7 @@ async function precedesInDom(page: Page, first: string, second: string) {
 }
 
 test.describe('story 11.1 — the director dashboard order', () => {
-  test('the director reads what waits, then what is off track, then the figures, and a waiting row opens its fix', async ({ page }) => {
+  test('the director reads the figures, then health beside what waits, and a waiting row opens its fix', async ({ page }) => {
     await pinEnglishLocale(page);
     await signIn(page, 'exec@acme.test');
     await openAppPath(page, '/');
@@ -41,9 +41,10 @@ test.describe('story 11.1 — the director dashboard order', () => {
     await expect(waits).toBeVisible({ timeout: 20_000 });
     await expect(waits.getByRole('listitem').first()).toBeVisible({ timeout: 20_000 });
 
-    // Order: what waits, then project health, then the company figures (E11-REQ-01).
-    expect(await precedesInDom(page, '[data-testid="waits-on-you"]', '[data-testid="project-health"]')).toBe(true);
-    expect(await precedesInDom(page, '[data-testid="project-health"]', '[aria-label="Company figures"]')).toBe(true);
+    // Order (E11-REQ-01, amended 21 Dec 2026): the figures first, then project health beside what waits, on one row.
+    expect(await precedesInDom(page, '[aria-label="Company figures"]', '[data-testid="project-health"]')).toBe(true);
+    expect(await precedesInDom(page, '[data-testid="project-health"]', '[data-testid="waits-on-you"]')).toBe(true);
+    expect(await precedesInDom(page, '[data-testid="waits-on-you"]', '[data-testid="billing"]')).toBe(true);
 
     // E11-REQ-02: follow a waiting row to its fix. Decisions come first: the first approval item
     // links to the record it decides; with no decision waiting, the first follow-up row does.
@@ -76,8 +77,12 @@ test.describe('story 11.1 — the director dashboard order', () => {
 
     const waits = page.getByTestId('waits-on-you');
     await expect(waits).toBeVisible({ timeout: 20_000 });
-    // The phone stacks the groups the same way: waits first, then health, then the figures.
-    expect(await precedesInDom(page, '[data-testid="waits-on-you"]', '[data-testid="project-health"]')).toBe(true);
-    expect(await precedesInDom(page, '[data-testid="project-health"]', '[aria-label="Company figures"]')).toBe(true);
+    // The phone keeps waits first, then health, then the figures (they move above the figures by order, not source).
+    const top = (selector: string) => page.locator(selector).first().evaluate((element) => element.getBoundingClientRect().top);
+    const waitsTop = await top('[data-testid="waits-on-you"]');
+    const healthTop = await top('[data-testid="project-health"]');
+    const figuresTop = await top('[aria-label="Company figures"]');
+    expect(waitsTop).toBeLessThan(healthTop);
+    expect(healthTop).toBeLessThan(figuresTop);
   });
 });
