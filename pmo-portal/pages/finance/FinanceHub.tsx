@@ -275,13 +275,14 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
       {firstContentPainted && deferredAccounting}
 </>}
     >
+        {/* Key figure cards first, above the fold (epic-ux-hub-order story 11.3), then what waits for Finance. */}
+        <div data-first-content={figures.isPending ? 'pending' : 'ready'}>{tiles}</div>
         <div data-testid="finance-hub-first-row">
           <div className="min-w-0 space-y-[var(--space-panel-gap)]">
             {waitingForYou}
             {attention}
           </div>
         </div>
-        <div data-first-content={figures.isPending ? 'pending' : 'ready'}>{tiles}</div>
         <div className="min-w-0 space-y-[var(--space-panel-gap)]">
             {hasRevenue && firstContentPainted ? <React.Suspense fallback={<FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} />}>
               <FinanceRevenueTrend today={finance.today} enabled />
