@@ -201,7 +201,7 @@ beforeEach(() => {
 });
 
 describe('director dashboard order (E11-REQ-01, overview layout)', () => {
-  it('shows Menunggu Anda, project health, the figures, then the cards, then the list links', async () => {
+  it('shows the figures, project health beside Menunggu Anda, then the cards, then the list links', async () => {
     h.managementViews = true;
     h.needs = { items: [followUp], approvals: [approval(1)], availableApprovals: [approval(1)] };
     renderDashboard('Executive');
@@ -210,9 +210,9 @@ describe('director dashboard order (E11-REQ-01, overview layout)', () => {
     const portfolio = await screen.findByTestId('project-portfolio-table');
 
     inOrder(
-      () => screen.getByTestId('waits-on-you'),
-      () => health,
       () => screen.getByRole('region', { name: 'Company figures' }),
+      () => health,
+      () => screen.getByTestId('waits-on-you'),
       () => screen.getByTestId('billing'),
       () => screen.getByTestId('finances'),
       () => screen.getByRole('heading', { level: 2, name: 'Purchasing by stage' }),
@@ -231,9 +231,9 @@ describe('director dashboard order (E11-REQ-01, overview layout)', () => {
     h.needs = { items: [followUp], approvals: [approval(1)], availableApprovals: [approval(1)] };
     renderDashboard('Admin');
     inOrder(
-      () => screen.getByTestId('waits-on-you'),
-      () => screen.getByTestId('project-health'),
       () => screen.getByRole('region', { name: 'Company figures' }),
+      () => screen.getByTestId('project-health'),
+      () => screen.getByTestId('waits-on-you'),
       () => screen.getByTestId('billing'),
     );
   });

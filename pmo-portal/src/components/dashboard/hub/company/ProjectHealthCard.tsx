@@ -75,7 +75,8 @@ export const ProjectHealthCard: React.FC<{
                       ? t('home.noActiveBudget', 'No active budget')
                       : bullet.spent === null
                         ? `${t('home.noSpendingRecorded', 'No spending recorded')} · ${t('home.budgetOf', '{{amount}} budget', { amount: money(row.budget as number, currency) })}`
-                        : t('home.spentOfBudget', '{{spent}} spent of {{budget}} budget', { spent: money(row.spent as number, currency), budget: money(row.budget as number, currency) });
+                        : t('home.spentOfBudgetShort', '{{spent}} of {{budget}}', { spent: money(row.spent as number, currency), budget: money(row.budget as number, currency) });
+                    const context = bullet && bullet.spent !== null ? t('home.spentOfBudget', '{{spent}} spent of {{budget}} budget', { spent: money(row.spent as number, currency), budget: money(row.budget as number, currency) }) : undefined;
                     const name = projectDisplayName(row);
                     return (
                       <li key={row.id}>
@@ -100,7 +101,7 @@ export const ProjectHealthCard: React.FC<{
                               ))}
                           </span>
                           <span className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 text-control tabular">
-                            <span className={cn(bullet?.spent == null ? 'text-muted-foreground' : 'text-foreground')}>{budgetWords}{bullet ? delivered : ''}</span>
+                            <span title={context} className={cn(bullet?.spent == null ? 'text-muted-foreground' : 'text-foreground')}>{budgetWords}{bullet ? delivered : ''}</span>
                             {row.contract_value != null && <span className="text-muted-foreground">{t('home.contractShort', 'Contract {{amount}}', { amount: money(row.contract_value, row.currency) })}</span>}
                           </span>
                           <BulletBar bullet={bullet} />

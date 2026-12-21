@@ -166,7 +166,7 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     // The project is one table row: its facts sit in the row's cells, the contract under the Contract column.
     const health = within((await screen.findByTestId('project-health')));
     const row = health.getByRole('row', { name: /River project/ });
-    expect(row).toHaveTextContent('$900K spent of $1.5M budget · 51% delivered');
+    expect(row).toHaveTextContent('$900K of $1.5M · 51% delivered');
     expect(health.getByRole('columnheader', { name: 'Contract' })).toBeInTheDocument();
     expect(within(row).getByText('$2M')).toBeInTheDocument();
     // Spent 60% of budget with 51% delivered: spending is ahead of delivery.
