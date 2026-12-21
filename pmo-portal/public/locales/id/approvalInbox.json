@@ -37,7 +37,8 @@
   },
   "queue": {
     "emptyFiltered": "Tidak ada persetujuan yang cocok dengan filter saat ini.",
-    "emptyScope": "Tidak ada item menunggu pada jenis ini."
+    "emptyScope": "Tidak ada item menunggu pada jenis ini.",
+    "waitingOnYou": "menunggu keputusan Anda"
   },
   "bulk": {
     "selectAll": "Pilih semua item yang dapat disetujui",
@@ -45,6 +46,15 @@
     "label": "Setujui massal",
     "selected": "{{count}} dipilih",
     "clear": "Kosongkan",
-    "approve": "Setujui {{count}} item"
+    "approve": "Setujui {{count}} item",
+    "selectedOf": "{{selected}} dari {{eligible}} dipilih",
+    "independent": "Tiap item diputuskan sendiri. Yang gagal tidak menahan yang lain."
+  },
+  "evidence": {
+    "requestedBy": "Diajukan oleh",
+    "amount": "Jumlah",
+    "waiting": "Menunggu",
+    "since": "sejak {{date}}",
+    "factsLabel": "Fakta keputusan"
   }
 }

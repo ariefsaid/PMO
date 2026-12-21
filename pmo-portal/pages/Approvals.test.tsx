@@ -381,8 +381,8 @@ describe('Approvals page data', () => {
     renderPage();
     const preview = screen.getByRole('region', { name: /Approval preview/i });
     expect(within(preview).getByText('Dave Engineer')).toBeInTheDocument();
-    // Week of 2026-06-01 → "Week of 1 Jun" (formatted, TZ-safe).
-    expect(within(preview).getByText(/1 Jun/)).toBeInTheDocument();
+    // Week of 2026-06-01 → "Week of 1 Jun" (formatted, TZ-safe). The facts line also names the waiting-since day.
+    expect(within(preview).getAllByText(/1 Jun/).length).toBeGreaterThan(0);
   });
 
   it('renders summed hours per sheet', () => {

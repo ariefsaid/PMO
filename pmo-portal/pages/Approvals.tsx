@@ -5,7 +5,6 @@ import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasse
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Card } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -31,8 +30,10 @@ import { PushAttentionSection } from './approvals/PushAttentionSection';
 import { EmployeeLinkConfirmSection } from './approvals/EmployeeLinkConfirmSection';
 import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection';
 import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
-import { DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
+import { DecisionKindRule, DecisionQueueRow, QueuePagination, isBulkKind } from './approvals/ApprovalQueue';
 import { DecisionBulkBar, DecisionSelectionHeader } from './approvals/DecisionBulkBar';
+import { DecisionQueueHeader } from './approvals/DecisionQueueHeader';
+import { DecisionBarFrame, DecisionEvidenceFacts } from './approvals/DecisionEvidence';
 import { formatExactMoney, formatNumberExact } from '@/src/lib/format';
 import { formatExactCents, parseExactCents } from '@/src/lib/exactDecimal';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -682,6 +683,7 @@ const ApprovalsPageBody: React.FC = () => {
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [decisionBarTarget, setDecisionBarTarget] = useState<HTMLDivElement | null>(null);
+  const kindRuleId = React.useId();
   const pendingRestoreKeyRef = useRef<string | null>(null);
   const pendingFocusKeyRef = useRef<string | null>(null);
 
@@ -903,6 +905,11 @@ const ApprovalsPageBody: React.FC = () => {
     },
   };
 
+  // Story 6.5: a view of one kind not decided in bulk names its rule once, above the rows.
+  const singleKindRule = activeScope && activeScope !== 'all' && visibleQueueItems.length > 0
+    && visibleQueueItems.every((entry) => entry.kind === activeScope) && !isBulkKind(visibleQueueItems[0].kind)
+    ? visibleQueueItems[0].kind
+    : null;
   const showWaitingError = (!activeScope || activeScope === 'all')
     ? hasDecisionWaitingError
     : activeFailedSources.some((source) => source.id !== 'material-headers');
@@ -982,6 +989,7 @@ const ApprovalsPageBody: React.FC = () => {
             key={item.key}
             row={item.payload.row}
             surface="panel"
+            factsShown
             onDecided={() => advanceAfterDecision(item)}
             onOpenRecord={(e) => remember(e, item.key, 'open', item.key)}
           />
@@ -1022,9 +1030,7 @@ const ApprovalsPageBody: React.FC = () => {
     <Card variant="bare" role="region" aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
       id="approvals-preview" data-return-row={selectedItem?.key} data-testid="approvals-preview-region"
       onClickCapture={handlePreviewClickCapture} className="min-w-0 max-lg:px-4 max-lg:pb-4">
-      {selectedItem && <p data-testid="decision-evidence-age" className="text-control text-muted-foreground">
-        {selectedItem.ageDays === null ? '—' : selectedItem.ageDays === 0 ? t('approvalInbox:row.today', 'Today') : t('approvalInbox:row.waitingDays', { count: selectedItem.ageDays, defaultValue_one: '{{count}} day', defaultValue_other: '{{count}} days' })}
-      </p>}
+      {selectedItem && <DecisionEvidenceFacts item={selectedItem} />}
       {sourceEvidenceFailed && selectedItem && !['invoice', 'leave'].includes(selectedItem.kind) && (
         <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', "Couldn't load decision evidence")} onRetry={retryFailedWaiting} />
       )}
@@ -1110,22 +1116,21 @@ const ApprovalsPageBody: React.FC = () => {
                         onRetry={retryFailedWaiting}
                         retrying={retryingWaiting}
                       />
+                      {eligibleCount > 0 && <DecisionSelectionHeader eligible={eligibleCount} selected={selectedCount} onSelectAll={selectAllBulk} running={procurementBulk.running || timesheetBulk.running} />}
                     </div>
                   ) : (
-                    /* #2497: the waiting block says what its figure counts, so the number is never a bare "2". */
-                    <QueueSummary tone="waiting" data-testid="approvals-waiting-summary" className="mb-4">
-                      <h2 className="flex min-w-0 items-baseline gap-2 text-base font-semibold text-foreground">
-                        <span data-testid="approvals-waiting-count" className="text-metric font-semibold tabular-nums">
-                          {!activeScope || activeScope === 'all'
-                            ? (allScopePending || decisionWaitingCount === undefined ? '—' : decisionWaitingCount)
-                            : (activeScopePending ? '—' : countFor(activeScope))}
-                        </span>
-                        <span>{t('procurement:approvalQueue.waitingOnYou', 'waiting on your decision')}</span>
-                      </h2>
-                    </QueueSummary>
+                    /* #2497: the queue header says what its figure counts, so the number is never a bare "2". */
+                    <DecisionQueueHeader
+                      count={!activeScope || activeScope === 'all'
+                        ? (allScopePending || decisionWaitingCount === undefined ? undefined : decisionWaitingCount)
+                        : (activeScopePending ? undefined : countFor(activeScope))}
+                      eligible={eligibleCount}
+                      selected={selectedCount}
+                      onSelectAll={selectAllBulk}
+                      showSort={filteredQueueItems.length > 1}
+                      running={procurementBulk.running || timesheetBulk.running}
+                    />
                   )}
-
-                  {eligibleCount > 0 && <DecisionSelectionHeader eligible={eligibleCount} selected={selectedCount} onSelectAll={selectAllBulk} running={procurementBulk.running || timesheetBulk.running} />}
                   {showBulkTimesheets && <TimesheetBulkConfirm controller={timesheetBulk} sheets={timesheetRows} />}
                   {showBulkProcurement && <ProcurementBulkConfirm controller={procurementConfirmController} procurements={procurementRows} />}
                   {timesheetBulk.failedIds.some((id) => timesheetBulk.effectiveSelected.has(id)) && <div role="alert" aria-label={t('timesheets:approvalQueue.bulkFailedLabel', 'These weeks could not be approved')} className="text-control text-destructive">
@@ -1153,12 +1158,8 @@ const ApprovalsPageBody: React.FC = () => {
                     <ListState variant="loading" rows={3} framed="compact" />
                   ) : visibleQueueItems.length > 0 ? (
                     <div>
-                      {filteredQueueItems.length > 1 && (
-                        <p className="mb-2 text-xs text-muted-foreground">
-                          {t('approvalInbox:sortCaption', 'Oldest waiting first, then largest')}
-                        </p>
-                      )}
-                      <div className="space-y-1.5" data-testid="approvals-queue-list">
+                      {singleKindRule && <DecisionKindRule id={kindRuleId} kind={singleKindRule} />}
+                      <div className="mt-2 space-y-1.5" data-testid="approvals-queue-list">
                         {visibleQueueItems.map((item, index) => (
                           <React.Fragment key={item.key}>
                             <DecisionQueueRow
@@ -1168,6 +1169,7 @@ const ApprovalsPageBody: React.FC = () => {
                             emphasizeWait={paginatedQueue.page === 1 && index === 0}
                             bulk={timesheetBulk}
                             procurementBulk={procurementBulk}
+                            ruleId={singleKindRule ? kindRuleId : undefined}
                           />
                             {!isLargeScreen && selectedKey === item.key && previewRegion}
                           </React.Fragment>
@@ -1205,13 +1207,13 @@ const ApprovalsPageBody: React.FC = () => {
                 </Card>
 
                 {isLargeScreen && previewRegion}
-                <MobileActionBar data-testid="decision-bar" role="region" aria-label={t('approvalInbox:decisionBar', 'Decision bar')}
-                  className={`${selectedItem || selectedCount ? '' : 'hidden'} lg:col-span-2 flex min-w-0 items-center gap-3 border-t border-border bg-background p-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--phone-nav-height)] max-lg:z-30`}>
-                  {!selectedCount && selectedItem && <span className="text-control text-muted-foreground max-lg:hidden">{t('procurement:approvalRow.decisionFor', 'Decision for {{title}}', { title: selectedItem.title })}</span>}
-                  {!selectedCount && sourceEvidenceFailed && <span role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}
-                  {selectedCount > 0 && <DecisionBulkBar count={selectedCount} amounts={bulkAmounts} onApprove={startBulk} onClear={clearBulk} running={procurementBulk.running || timesheetBulk.running} />}
-                  <div ref={setDecisionBarTarget} className={selectedCount > 0 ? 'hidden' : 'flex min-w-0 flex-1 justify-end'} />
-                </MobileActionBar>
+                <DecisionBarFrame
+                  visible={Boolean(selectedItem || selectedCount)}
+                  title={selectedItem?.title ?? null}
+                  evidenceFailed={sourceEvidenceFailed}
+                  bulk={selectedCount > 0 ? <DecisionBulkBar count={selectedCount} amounts={bulkAmounts} onApprove={startBulk} onClear={clearBulk} running={procurementBulk.running || timesheetBulk.running} /> : null}
+                  targetRef={setDecisionBarTarget}
+                />
               </div>
               </DecisionBarProvider>
             )}
