@@ -83,7 +83,7 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
           {/* Rule 13 (one-type): embedded, the client column is the row's one medium name, so the
               number (or the draft stand-in) renders as the record-id role — regular, muted —
               matching the phone card. Only the non-embedded primary cell keeps the medium ink. */}
-          {embedded ? <span className={draftLabel ? 'min-w-0 truncate record-id' : 'whitespace-nowrap record-id'}>{draftLabel ?? number ?? '—'}</span> : <Link
+          {embedded ? <span className="min-w-0 whitespace-normal break-all record-id">{draftLabel ?? number ?? '—'}</span> : <Link
             to={`/sales-invoices/${encodeURIComponent(inv.id)}${location.search}`}
             state={{ recordContext: { listPath: `${location.pathname}${location.search}${location.hash}` } }}
             className={draftLabel ? 'truncate text-control font-semibold text-foreground underline-offset-2 hover:underline focus-visible:underline' : 'truncate record-id font-semibold text-foreground underline-offset-2 hover:underline focus-visible:underline'}
@@ -137,7 +137,7 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
       // Embedded (the receivables list): the desktop table's coloured pill needs its own 8px vertical
       // inset, or the label sits flush against the tint (impeccable cramped-padding). The shared pill
       // keeps DESIGN.md's 20px spec elsewhere; the desktop row has room for the taller chip.
-      const pill = <StatusPill className={embedded ? 'max-w-full py-2' : undefined} variant={embedded || receiptAwaitingOdoo ? status.variant : statusVariantOf('salesInvoice', mappedState)}>{embedded || receiptAwaitingOdoo ? status.label : legacyLabel}</StatusPill>;
+      const pill = <StatusPill wrap={embedded} className={embedded ? 'max-w-full py-2' : undefined} variant={embedded || receiptAwaitingOdoo ? status.variant : statusVariantOf('salesInvoice', mappedState)}>{embedded || receiptAwaitingOdoo ? status.label : legacyLabel}</StatusPill>;
       // The invoice keeps its own status; Odoo's word is added only while something is unsettled (a settled invoice is the normal case).
       if (!status.odooOutcome || status.odooOutcome.cls === 'confirmed') return pill;
       return <span className="flex min-w-0 flex-col items-start gap-1">{pill}<OdooOutcome outcome={status.odooOutcome} unreachable={status.odooOffline} compact /></span>;
@@ -253,7 +253,7 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
       const manager = inv.project_id ? projectsById.get(inv.project_id)?.pm?.full_name?.trim() : null;
       const managerLabel = projectManagerNameOf(inv);
       return <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="min-w-0 break-words font-medium">{inv.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')}</span>
+        <span className="min-w-0 whitespace-normal break-words font-medium">{inv.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')}</span>
         <span className="block overflow-hidden text-ellipsis whitespace-nowrap text-control text-muted-foreground" title={project ?? undefined}>{project ?? '—'}</span>
         <span className="flex min-w-0 items-center gap-1 text-control text-muted-foreground">
           <span className="shrink-0"><Avatar name={manager} size="xs" decorative /></span>
