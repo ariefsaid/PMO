@@ -42,7 +42,7 @@ test('a project manager reads the contract lock explanation on a phone', async (
   const run = runId('JOB86LOCK');
   pm = await roleJobUser(db, 'project_manager', run);
   companyId = need('client', await db.from('companies').insert({ org_id: ORG_ID, name: `${run} client`, type: 'Client' }).select('id').single()).id as string;
-  projectId = need('project', await db.from('projects').insert({ org_id: ORG_ID, name: `${run} project`, client_id: companyId, project_manager_id: pm.id, status: 'Ongoing Project', currency: 'USD', contract_value: 5000000 }).select('id').single()).id as string;
+  projectId = need('project', await db.from('projects').insert({ org_id: ORG_ID, name: `${run} project`, client_id: companyId, project_manager_id: pm.id, status: 'Ongoing Project', currency: 'USD', contract_value: 5000000, tax_treatment: 'exclusive', tax_amount: 0 }).select('id').single()).id as string;
   await page.setViewportSize({ width: 390, height: 844 });
   await pm.signIn(page);
   await page.goto(`/projects/${projectId}`);
