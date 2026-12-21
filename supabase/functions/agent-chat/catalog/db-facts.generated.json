@@ -48331,7 +48331,9 @@
         "milestones",
         "comment_count",
         "org_default_currency",
-        "org_default_timezone"
+        "org_default_timezone",
+        "survey_figures",
+        "budget_positions"
       ],
       "execute": true
     },
