@@ -86,6 +86,8 @@ export interface KPITileProps {
   vs?: string;
   /** Comparison shown beside the figure, coloured by direction. */
   delta?: KPIDelta;
+  /** The approved dashboard card: the trend sits beside the value and the caption has no rule above it, so the card stays near 140px. */
+  compact?: boolean;
   /** Historical values and supporting facts, when supplied by the caller. */
   trend?: number[];
   trendLabel?: string;
@@ -206,6 +208,7 @@ export function KPITile({
   delta,
   trend,
   trendLabel,
+  compact = false,
   facts,
   tint = false,
   progress,
@@ -300,12 +303,12 @@ export function KPITile({
     const min = Math.min(...trend);
     const range = Math.max(...trend) - min || 1;
     const points = trend.map((v, i) => `${(i / (trend.length - 1)) * 100},${18 - ((v - min) / range) * 16}`).join(' ');
-    return <svg role={trendLabel ? 'img' : undefined} aria-label={trendLabel} aria-hidden={trendLabel ? undefined : true} viewBox="0 0 100 20" preserveAspectRatio="none" className="h-6 w-full text-primary"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
+    return <svg role={trendLabel ? 'img' : undefined} aria-label={trendLabel} aria-hidden={trendLabel ? undefined : true} viewBox="0 0 100 20" preserveAspectRatio="none" className={cn('h-6 text-primary', compact ? 'w-16 flex-none' : 'w-full')}><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
   })() : null;
   const valueLine = row === 'band'
     ? <><div data-band-value-line tabIndex={0} className="flex min-w-0 items-baseline gap-x-2 overflow-x-auto whitespace-nowrap max-sm:flex-col max-sm:items-start max-sm:gap-y-0.5">{figure}{!stackCaptions && captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}{!stackCaptions && footerContent}</div>{stackCaptions && captionLine}{stackCaptions && footerContent && <div className="min-w-0">{footerContent}</div>}</>
-    : <div data-kpi-figure className="flex flex-1 flex-col gap-2">{figure}{trendLine}{progressLine}</div>;
-  const footer = row !== 'band' && ((caption && !error) || (facts && facts.length > 0) || footerContent) && <div data-kpi-footer className="grid grid-cols-2 gap-2 border-t border-border pt-2 text-label text-muted-foreground">
+    : <div data-kpi-figure className="flex flex-1 flex-col gap-2">{compact && trendLine ? <div className="flex items-end justify-between gap-2">{figure}{trendLine}</div> : <>{figure}{trendLine}</>}{progressLine}</div>;
+  const footer = row !== 'band' && ((caption && !error) || (facts && facts.length > 0) || footerContent) && <div data-kpi-footer className={cn('grid grid-cols-2 gap-2 text-label text-muted-foreground', !compact && 'border-t border-border pt-2')}>
     {facts?.map((fact, index) => <div key={index}>{fact.label}{fact.label && ' '}<span className="font-medium text-foreground">{fact.value}</span></div>)}
     {caption && !error && <div className={facts?.length ? undefined : 'col-span-2'}><Caption wrap note={captionNote} action={kept && !inScope ? hiddenLink : undefined}>{caption}</Caption></div>}
     {footerContent && <div className="col-span-2">{footerContent}</div>}
