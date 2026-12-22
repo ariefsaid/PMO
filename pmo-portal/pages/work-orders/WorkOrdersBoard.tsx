@@ -14,7 +14,7 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { NativeSelect } from '@/src/components/shadcn/native-select';
 import { cn } from '@/src/lib/ui/cn';
-import { Drawer, DrawerTotals } from '@/src/components/templates/Drawer';
+import { Drawer } from '@/src/components/templates/Drawer';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -560,7 +560,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       phoneSummaryAfterList={!projectId}
       headerActionBesideOnPhone={!projectId}
       phoneListControls={!projectId ? <>
-        <MobileToolbarDisclosure label={t('ui:filters', 'Filters')} icon="funnel" className="relative shrink-0 [&>[role=region]]:absolute! [&>[role=region]]:left-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:w-[min(20rem,calc(100vw-2rem))]" panelClassName="mt-1 shadow-md">
+        <MobileToolbarDisclosure label={t('ui:filters', 'Filters')} icon="funnel" hideChevron className="relative shrink-0 [&>[role=region]]:absolute! [&>[role=region]]:left-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:w-[min(20rem,calc(100vw-2rem))]" panelClassName="mt-1 shadow-md">
           <React.Suspense fallback={<span role="status">{ts('common:ui.listState.loading', 'Loading…')}</span>}>
             <ListFilterChips defs={filterDefs} values={filterValues} onChange={(next) => setFilters({ status: next.status === ALL_STATUS_OPTION ? '' : next.status ?? '', project: next.project ?? '', discipline: next.discipline ?? '', wo: next.wo ?? '', page: '' })} />
           </React.Suspense>
@@ -694,6 +694,18 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       />
       {!projectId && selectedOrder && (
         <Drawer open title={selectedOrder.title} subtitle={selectedOrder.wo_number} onClose={() => setSelectedOrderId(null)}
+          width="lg"
+          headerContent={<div className="flex min-w-0 flex-1 items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="break-words text-section font-semibold text-popover-foreground">{selectedOrder.title}</h2>
+              {selectedOrder.wo_number && <p className="mt-1 text-control text-muted-foreground">{selectedOrder.wo_number}</p>}
+            </div>
+            <Link className={buttonClasses('outline')} to={`/work-orders/${selectedOrder.id}`}
+              onClick={(event) => {
+                // Back can restore the mounted list, including an open modal.
+                if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setSelectedOrderId(null);
+              }}><Icon name="arrow-up" aria-hidden className="size-3.5 rotate-45" />{t('all.openFullPage', 'Open full page')}</Link>
+          </div>}
           footer={selectedPosition >= 0 ? (
             <div className="flex items-center justify-between gap-2 text-control text-muted-foreground">
               <span data-testid="work-orders-drawer-position" className="tabular-nums">
@@ -710,14 +722,17 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
                 </Button>
               </span>
             </div>
-          ) : undefined}
-          headerActions={<Link className={buttonClasses('outline')} to={`/work-orders/${selectedOrder.id}`}
-            onClick={(event) => {
-              // Back can restore the mounted list, including an open modal.
-              if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setSelectedOrderId(null);
-            }}>{t('all.openFullPage', 'Open full page')}</Link>}>
-          <DrawerTotals rows={columns.filter((column) => ['project', 'status', 'progress', 'cost', 'costBasis', 'budget', 'value', 'billed', 'missing', 'end'].includes(column.key))
-            .map((column) => ({ label: column.header, value: column.cell(selectedOrder) }))} />
+          ) : undefined}>
+          <dl data-testid="work-orders-drawer-facts" className="grid grid-cols-2 gap-x-6 gap-y-4 text-control">
+            {['project', 'status', 'progress', 'cost', 'costBasis', 'billed', 'missing', 'end', 'budget', 'value']
+              .flatMap((key) => columns.filter((column) => column.key === key))
+              .map((column) => (
+                <div key={column.key} className={cn('min-w-0', column.key === 'project' && 'col-span-2')}>
+                  <dt className="text-label text-muted-foreground">{column.header}</dt>
+                  <dd className="mt-0.5 tabular-nums">{column.key === 'project' ? (selectedOrder.project_name ?? '—') : column.cell(selectedOrder)}</dd>
+                </div>
+              ))}
+          </dl>
         </Drawer>
       )}
       {/* A figure with no strip cell of its own keeps the single line of recovery; a failed cell carries its own Retry. */}
