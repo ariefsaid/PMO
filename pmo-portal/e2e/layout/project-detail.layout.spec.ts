@@ -101,7 +101,6 @@ async function aboveFold(page: Page, target: Locator) {
 // width: below md it scrolls sideways inside [data-testid="mobile-project-area-select"]. Only the
 // check that the selected label sits wholly inside the strip is limited to md and wider.
 const NARROW_AREA_NAV = 768;
-const PHONE_HEADER_FIRST = new Set<ProjectTab>(['budget', 'procurement', 'orders', 'tasks']);
 /** The project and list reads have answered: no request in flight, so the first record is a render away
  *  and the 5 s check below measures geometry, not how long a loaded runner takes to boot and read. */
 const readsSettled = (page: Page) => page.waitForLoadState('networkidle');
@@ -257,10 +256,6 @@ async function checkTabWork(
     await arrivesOnScreen(page, contractHeading);
     await arrivesOnScreen(page, contractSummary);
     await expect(work).toBeVisible();
-  } else if (narrowAreaNav(page) && PHONE_HEADER_FIRST.has(tab)) {
-    // The approved phone header (21 Dec 2026) shows the holder, History and every fact before the tabs, so on arrival
-    // the area's tabs are in view and its first record is a short scroll below.
-    await expect(work).toBeVisible();
   } else {
     await arrivesOnScreen(page, work);
   }
@@ -292,8 +287,7 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
   await page.locator('main').evaluate((el) => { el.scrollTop = 0; });
   await aboveFold(page, await areaNav(page));
   await aboveFold(page, initialPanel.getByRole('heading', { name: 'Tasks', exact: true }));
-  // On a phone the approved header leaves room for the tabs and the Tasks title; the first task is a short scroll below.
-  if (!narrowAreaNav(page)) await arrivesOnScreen(page, primaryTask);
+  await arrivesOnScreen(page, primaryTask);
   // #1402 recomposition: retain the former exact Done-task target through its explicit disclosure.
   await initialPanel.getByRole('button', { name: '2 done', exact: true }).click();
   const completedTask = initialPanel.getByRole('button', { name: 'Open task ENG — Detail Design Package', exact: true });
@@ -342,10 +336,8 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
     await aboveFold(page, await areaNav(page));
     // #1402 recomposition: Money position is the current primary-work target on phone and desktop.
     const moneyPosition = panel.getByRole('region', { name: 'Money position', exact: true });
-    for (const target of [moneyPosition.getByRole('heading', { name: 'Money position', exact: true }), moneyPosition.getByTestId('contract-value-amount')]) {
-      if (narrowAreaNav(page)) await expect(target).toBeVisible();
-      else await arrivesOnScreen(page, target);
-    }
+    await arrivesOnScreen(page, moneyPosition.getByRole('heading', { name: 'Money position', exact: true }));
+    await arrivesOnScreen(page, moneyPosition.getByTestId('contract-value-amount'));
     await panel.getByRole('region', { name: 'Phase timeline', exact: true }).getByRole('button', { name: 'Update phases', exact: true }).click();
     await panel.getByRole('button', { name: 'Edit progress for Engineering Design', exact: true }).click();
     if (viewport.width === 1440) {
