@@ -333,6 +333,14 @@ describe('WorkOrderDetail', () => {
     expect(within(header).getByText('Not yet known')).toBeVisible();
   });
 
+  it('shows 0% with its caption when contract lines are allocated and none is accepted yet', async () => {
+    h.basts = q([]);
+    await renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByTestId('wo-complete')).toHaveTextContent('0%');
+    expect(within(header).getByText('No progress accepted yet')).toBeVisible();
+  });
+
   it('does not show stale progress when a source fails', async () => {
     h.basts = q([], { isError: true });
     await renderPage();

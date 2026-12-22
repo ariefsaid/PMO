@@ -2986,6 +2986,7 @@
     "invoiceRecordTitle": "Invoice {{number}}",
     "invoiceRecordNotFound": "Invoice tidak ditemukan",
     "invoiceRecordNotFoundBody": "Invoice ini tidak lagi tersedia.",
+    "receivablesName": "Piutang",
     "backToInvoices": "Kembali ke Piutang",
     "draftInvoiceForProject": "Draf invoice · {{project}}",
     "draftInvoice": "Draf invoice",
