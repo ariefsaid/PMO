@@ -287,6 +287,11 @@
     "save": "Save",
     "cancel": "Cancel"
   },
+  "holder": {
+    "nextOpen": "the person in charge starts looking into it.",
+    "nextInvestigating": "the person in charge fixes it and closes it.",
+    "nobody": "Nobody is in charge yet."
+  },
   "nextSteps": {
     "title": "What happens next",
     "inCharge": "Person in charge: {{name}}.",

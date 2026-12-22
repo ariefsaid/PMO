@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordDateActivity } from '@/src/components/blocks/ActivityPanel';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -221,6 +222,22 @@ const IncidentDetail: React.FC = () => {
   const knownTab: IncidentTab = tabs.some((item) => item.value === tabParam) ? (tabParam as IncidentTab) : 'overview';
   const goTab = (next: string) => navigate(`/incidents/${incident.id}${next === 'overview' ? '' : `/${next}`}`);
   const showNextAction = Boolean((canTransition || isAssignee) && next);
+  // Held line: the person in charge holds an open issue. A closed issue is held by no one.
+  const assigneeLoading = Boolean(incident.assignee_id) && assigneeOptions === undefined;
+  let holderProps: RecordHolderLineProps = {};
+  if (incident.status !== 'Closed') {
+    const nextStep = incident.action
+      ? `${incident.action}.`
+      : incident.status === 'Open' ? t('holder.nextOpen', 'the person in charge starts looking into it.') : t('holder.nextInvestigating', 'the person in charge fixes it and closes it.');
+    holderProps = assigneeLoading ? { state: 'loading' }
+      : {
+        holder: assigneeName ?? undefined,
+        unavailable: assigneeName ? undefined : t('holder.nobody', 'Nobody is in charge yet.'),
+        next: nextStep,
+        // Who can close comes from the policy, never from a fixed list.
+        whoCanAct: showNextAction ? undefined : closerRoles,
+      };
+  }
   const showRootAction = canEditRootCause && !incident.root_cause && !rootCauseOpen;
 
   return (
@@ -246,6 +263,14 @@ const IncidentDetail: React.FC = () => {
           ? <Button variant="primary" size="sm" data-testid="incident-advance" onClick={() => setTransitionTo(next)}><Icon name="check" />{getTransitionCopy(t, next).menu}</Button>
           : showRootAction ? <Button variant="primary" size="sm" data-testid="incident-root-cause-add" onClick={() => setRootCauseOpen(true)}><Icon name="plus" />{t('rootCause.add', 'Record the root cause')}</Button> : undefined}
         meta={<span className="tabular">{t('reported', 'Reported {{date}}', { date: formatDay(incident.incident_date) })}</span>}
+        holder={<RecordHolderLine {...holderProps} />}
+        showAllStats
+        stats={[
+          { label: t('form.project', 'Project'), value: incident.project_id ? <ProjectNameLink projectId={incident.project_id} name={linkedProjectName} /> : '—' },
+          { label: t('col.location', 'Location'), value: incident.location || '—' },
+          { label: t('form.assignee', 'Person in charge'), value: assigneeName ?? '—' },
+          { label: t('form.due', 'Fix by'), value: incident.due_at ? formatDay(incident.due_at) : '—' },
+        ]}
         menuItems={[
           ...(showNextAction && showRootAction ? [{ key: 'root', label: t('rootCause.add', 'Record the root cause'), testId: 'incident-root-cause-add', onSelect: () => setRootCauseOpen(true) }] : []),
           ...(canEdit ? [{ key: 'edit', label: t('action.edit', 'Edit'), testId: 'incident-edit', onSelect: () => setEditOpen(true) }] : []),
@@ -304,19 +329,6 @@ const IncidentDetail: React.FC = () => {
             <Field label={t('col.date', 'Date')} value={formatDay(incident.incident_date)} />
             <Field label={t('col.severity', 'Severity')} value={severityLabel(t, incident.severity)} />
             <Field label={t('col.status', 'Status')} value={statusLabel('incident', incident.status, tStatus)} />
-            <Field label={t('col.location', 'Location')} value={incident.location || '—'} />
-            <Field
-              label={t('form.project', 'Project')}
-              value={
-                incident.project_id ? (
-                  <ProjectNameLink projectId={incident.project_id} name={linkedProjectName} />
-                ) : (
-                  '—'
-                )
-              }
-            />
-            <Field label={t('form.assignee', 'Person in charge')} value={assigneeName ?? '—'} />
-            <Field label={t('form.due', 'Fix by')} value={incident.due_at ? formatDay(incident.due_at) : '—'} />
             <Field label={t('form.workOrder', 'Work order')} value={workOrderValue} />
             <Field label={t('form.action', 'What must be done')} value={incident.action || '—'} />
             {incident.closed_at && <Field label={t('detail.closedOn', 'Closed on')} value={formatDay(incident.closed_at)} />}
