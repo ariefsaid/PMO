@@ -35,7 +35,8 @@ export const FigureScope: React.FC<{ children: React.ReactNode }> = ({ children 
 };
 
 /** Several reasons in one line read as sentences: each but the last ends with a full stop. */
-const joinReasons = (reasons: string[]) => reasons.map((r, i) => i < reasons.length - 1 && !/[.!?]$/.test(r) ? `${r}.` : r).join(' ');
+const upperFirst = (r: string) => r.charAt(0).toLocaleUpperCase() + r.slice(1);
+const joinReasons = (reasons: string[]) => reasons.map(upperFirst).map((r, i) => i < reasons.length - 1 && !/[.!?]$/.test(r) ? `${r}.` : r).join(' ');
 
 /** "3 figures hidden: accounting is not connected · Set up". Renders nothing when every figure has a value. */
 const FigureHiddenLineCore: React.FC<{

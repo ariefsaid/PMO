@@ -129,8 +129,11 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
 
   const owed = moneyTileProps(finance.position.receivablesCount === 0 ? { [home]: 0 } : receivableValues, home);
   const toPay = moneyTileProps(finance.position.payables.length === 0 ? { [home]: 0 } : finance.position.payablesTotals, home);
+  // Billed ahead (every shown currency negative): same rule as Reports. Name it and show the positive amount.
+  const billedAhead = Object.keys(unbilled).length > 0 && Object.values(unbilled).every((cents) => cents < 0);
   const toInvoice = pack ? moneyTileProps(
-    Object.keys(unbilled).length === 0 && pack.invoicedBasisRows === pack.contractRows ? { [home]: 0 } : unbilled,
+    Object.keys(unbilled).length === 0 && pack.invoicedBasisRows === pack.contractRows ? { [home]: 0 }
+      : billedAhead ? Object.fromEntries(Object.entries(unbilled).map(([currency, cents]) => [currency, -cents])) : unbilled,
     home,
   ) : null;
   const profit = statement?.currency && net !== null && !statementUnavailable ? moneyTileProps({ [statement.currency]: Math.round(net * 100) }, statement.currency) : null;
@@ -168,7 +171,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
       />}
       {hasRevenue && <KPITile keepWhenUnknown
         icon="clock" tone="amber" to="/finance/reports" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.reports', 'Reports') })}
-        label={t('financeHub:hub.doneNotYetBilled', 'Done, not yet billed')} caption={pack?.asAt ? t('financeHub:hub.through', 'through {{month}}', { month: formatMonthYearShort(pack.asAt) }) : undefined}
+        label={billedAhead ? t('financeHub:managementPack.figures.billedAhead', 'Billed ahead') : t('financeHub:hub.doneNotYetBilled', 'Done, not yet billed')} caption={pack?.asAt ? t('financeHub:hub.through', 'through {{month}}', { month: formatMonthYearShort(pack.asAt) }) : undefined}
         value={toInvoice?.primaryValue ?? null} exactValue={toInvoice?.primaryExact} facts={toInvoice?.footerFacts}
         unavailableReason={!toInvoice || toInvoice.unknown ? t('financeHub:hub.reportsUnknown', 'report figures are not available') : undefined}
         hiddenLink={{ to: '/finance/reports', label: t('financeHub:hub.openReports', 'Open reports') }}
@@ -201,9 +204,10 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
           ) : (
             <>
               <ul className="divide-y divide-border">{<ApprovalItems entries={waiting.entries} limit={5} />}</ul>
-              <Link to="/approvals" className="mt-2 inline-block text-control font-medium text-primary-text hover:underline">
+              {/* The list itself ends in "Open all N approvals" once it passes five rows: one link, not two. */}
+              {waiting.entries.length <= 5 && <Link to="/approvals" className="mt-2 inline-block text-control font-medium text-primary-text hover:underline">
                 {t('financeHub:hub.waitingAll', { count: waiting.entries.length, defaultValue_one: 'All {{count}} approval', defaultValue_other: 'All {{count}} approvals' })}
-              </Link>
+              </Link>}
             </>
           )}
       </CardPad>
