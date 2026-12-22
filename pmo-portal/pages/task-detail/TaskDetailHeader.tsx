@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
@@ -9,6 +9,7 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import type { TaskWithRefs } from '@/src/lib/db/tasks';
 import { formatDay } from '@/src/lib/format';
+import { RecordHistoryDrawer } from '@/src/components/history/RecordHistoryLink';
 import { TaskPushBadge } from '@/src/components/tasks/TaskPushBadge';
 
 export interface TaskDetailHeaderProps {
@@ -89,9 +90,10 @@ export const TaskDetailHeader: React.FC<TaskDetailHeaderProps> = ({
       : { unavailable: t('projectDetail.tasks.holder.nobody', 'Nobody is assigned yet.'), next: t('projectDetail.tasks.holder.nextAssign', 'assign the task.') };
   }
 
+  const [historyOpen, setHistoryOpen] = useState(false);
   return (
     <RecordHeader
-      holder={<RecordHolderLine {...holderProps} />}
+      holder={<RecordHolderLine {...holderProps} onHistory={() => setHistoryOpen(true)} />}
       panelInset
       showAllStats
       dockPrimaryOnMobile
@@ -113,6 +115,7 @@ export const TaskDetailHeader: React.FC<TaskDetailHeaderProps> = ({
       menuLabel={t('projectDetail.tasks.action.moreLabel', 'More actions')}
     >
       {externallyOwned && <TaskPushBadge state={pendingPush} />}
+      {historyOpen && <RecordHistoryDrawer entityType="task" entityId={task.id} onClose={() => setHistoryOpen(false)} />}
     </RecordHeader>
   );
 };

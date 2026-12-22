@@ -8,7 +8,7 @@
   "budgetCategoryCount_other": "{{count}} kategori anggaran",
   "invoice": {
     "holder": {
-      "none": "Tidak ada pemegang.",
+      "none": "Tidak dipegang siapa pun.",
       "nextPayment": "tunggu pembayaran."
     },
     "waiting": {

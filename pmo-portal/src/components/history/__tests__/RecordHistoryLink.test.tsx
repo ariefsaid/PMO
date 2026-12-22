@@ -13,3 +13,11 @@ describe('RecordHistoryLink', () => {
     expect(await screen.findByText('History of company c1')).toBeInTheDocument();
   });
 });
+
+describe('RecordHistoryDrawer', () => {
+  it('opens the history for a held line without its own button', async () => {
+    const { RecordHistoryDrawer } = await import('../RecordHistoryLink');
+    render(<RecordHistoryDrawer entityType="task" entityId="t1" onClose={() => {}} />);
+    expect(await screen.findByText('History of task t1')).toBeInTheDocument();
+  });
+});
