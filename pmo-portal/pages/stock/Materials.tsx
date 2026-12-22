@@ -37,6 +37,7 @@ import {
   type RowMenuItem,
   type SortState,
 } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 const PAGE_SIZE = 50;
 type QualityView = 'all' | 'qc';
 /** DataTable sort key → the server's order column (#3278: sort is part of the block). */
@@ -66,6 +67,7 @@ const Materials: React.FC = () => {
 
   const { values: filters, setFilters } = useUrlFilters(['q', 'page', 'archived', 'category', 'qc', 'heat', 'group']);
   const page = Math.max(1, Number(filters.page) || 1);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const includeArchived = filters.archived === 'true';
   const categoryId = filters.category;
   const view: QualityView = filters.qc === 'qc' ? 'qc' : 'all';
@@ -78,7 +80,7 @@ const Materials: React.FC = () => {
 
   const items = useStockItemsPage({
     search: filters.q, categoryId: categoryId || undefined, needsQualityCheck: view === 'qc', needsHeatNumber,
-    includeArchived, sortKey, sortDir: sort?.dir, page, pageSize: PAGE_SIZE,
+    includeArchived, sortKey, sortDir: sort?.dir, page, pageSize,
   });
   const units = useStockUnits(true);
   const ownership = useSyncExternalStore(subscribeOwnershipCache, () => isOwnershipCacheSynced() ? routeDomainWrite('inventory') : 'unknown');
@@ -230,7 +232,7 @@ const Materials: React.FC = () => {
       count={items.data ? total : undefined}
       countLine={items.data ? t('materialList.count', { count: total, defaultValue_one: '{{count}} material', defaultValue_other: '{{count}} materials' }) : undefined}
       // The pager block under the list (#3478): one footer, padded like every list.
-      pagination={{ page, pageSize: PAGE_SIZE, onPageChange: (next) => setFilters({ page: String(next) }, { replace: true }) }}
+      pagination={{ page, pageSize, onPageChange: (next) => setFilters({ page: String(next) }, { replace: true }), onPageSizeChange: setPageSize }}
       paginationTotal={total}
       paginationShown={rows.length}
       primaryAction={canCreate && tagsReady && (

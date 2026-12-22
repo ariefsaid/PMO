@@ -12,7 +12,7 @@ export { useSubcontractPoById, useSubcontractPoSearch } from './useSubcontractPo
 const ROOT = 'subcontract-certificates';
 
 export function useCertificates(filters: CertificateFilters) {
-  return useOrgQuery([ROOT, 'list', filters.status ?? '', filters.offset ?? 0], () => repositories.subcontractCertificates.list(filters));
+  return useOrgQuery([ROOT, 'list', filters.status ?? '', filters.offset ?? 0, ...(filters.pageSize ? [filters.pageSize] : [])], () => repositories.subcontractCertificates.list(filters));
 }
 
 export function useCertificateView(id: string | undefined) {

@@ -15,7 +15,7 @@ import { invoiceGross, invoiceNumber } from '@/src/lib/revenue/nativeInvoice';
 import { matchesApprovalSearch } from './approvalSearch';
 
 /** Number of decision rows per page in the unified Approvals queue. */
-export const DECISION_QUEUE_PAGE_SIZE = 5;
+export const DECISION_QUEUE_PAGE_SIZE = 25;
 
 /** All waiting kinds that belong in the unified decision queue (medical releases remain a lower section). */
 export type DecisionQueueKind = Exclude<WaitingKind, 'medical_release'>;

@@ -3,13 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { SelectableTile } from '@/src/components/blocks/SelectableTile';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { Badge } from '@/src/components/blocks/StatusPill';
 import { cn } from '@/src/components/shadcn/cn';
 import { formatNumberWhole } from '@/src/lib/format';
 import { pageWindow } from '@/src/lib/ui/pageWindow';
+import { NativeSelect } from '@/src/components/shadcn/native-select';
+import { PAGE_SIZE_CHOICES } from '@/src/hooks/usePageSize';
 import { weekLabel, type BulkController } from '../timesheets/TimesheetBulkApprove';
 import type { ProcurementBulkController } from './useProcurementBulkApprove';
-import type { DecisionQueueItem } from './decisionQueueItems';
+import type { DecisionQueueItem, DecisionQueueKind } from './decisionQueueItems';
+import { isBulkKind } from './isBulkKind';
 
 export interface DecisionQueueRowProps {
   item: DecisionQueueItem;
@@ -18,6 +20,8 @@ export interface DecisionQueueRowProps {
   emphasizeWait: boolean;
   bulk?: BulkController;
   procurementBulk?: ProcurementBulkController;
+  /** Id of the one rule line above a single-kind view; the row then shows no rule line of its own. */
+  ruleId?: string;
 }
 
 export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
@@ -27,6 +31,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
   emphasizeWait,
   bulk,
   procurementBulk,
+  ruleId: sharedRuleId,
 }) => {
   const { t } = useTranslation();
   const ruleId = React.useId();
@@ -56,35 +61,23 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
       data-queue-key={item.key}
       data-queue-kind={item.kind}
     >
-      <div className="min-w-0">
-        <div className="line-clamp-2 break-words text-sm font-medium text-foreground" title={item.title}>
-          {item.title}
-        </div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-control text-muted-foreground">
-          <Badge data-testid="queue-row-kind">{item.kindLabel}</Badge>
-          {item.code && (
-            <span data-testid="queue-row-code" className="record-id">
-              {item.code}
-            </span>
-          )}
-          <span
-            data-testid="queue-row-age"
-            className={
-              overdue
-                ? 'ml-auto text-xs font-medium tabular-nums text-destructive-text'
-                : 'ml-auto text-xs tabular-nums text-muted-foreground'
-            }
-          >
-            {ageText}
-          </span>
-        </div>
-      </div>
-      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-control text-muted-foreground">
-        <span data-testid="queue-row-requester" className="min-w-0 break-words">
-          {metaParts.length > 0 ? metaParts.join(' · ') : '—'}
-        </span>
-        <span data-testid="queue-row-amount" className="ml-auto shrink-0 break-words text-right tabular-nums text-foreground">
+      <div data-testid="queue-row-head" className="flex min-w-0 items-baseline justify-between gap-3">
+        <span className="line-clamp-2 min-w-0 break-words text-sm font-medium text-foreground" title={item.title}>{item.title}</span>
+        <span data-testid="queue-row-amount" className="shrink-0 text-right text-sm tabular-nums text-foreground">
           {item.amountLabel ?? '—'}
+        </span>
+      </div>
+      <div data-testid="queue-row-meta" className="mt-0.5 flex min-w-0 items-baseline justify-between gap-3 text-xs text-muted-foreground">
+        <span className="min-w-0 truncate" title={[metaParts.join(' · '), item.code, item.kindLabel].filter(Boolean).join(' · ')}>
+          <span data-testid="queue-row-requester">{metaParts.length > 0 ? metaParts.join(' · ') : '—'}</span>
+          {item.code && <>{' · '}<span data-testid="queue-row-code" className="record-id">{item.code}</span></>}
+          {' · '}<span data-testid="queue-row-kind">{item.kindLabel}</span>
+        </span>
+        <span
+          data-testid="queue-row-age"
+          className={overdue ? 'shrink-0 font-medium tabular-nums text-destructive-text' : 'shrink-0 tabular-nums'}
+        >
+          {ageText}
         </span>
       </div>
     </SelectableTile>
@@ -123,8 +116,9 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
     );
   }
 
-  if (item.kind === 'procurement' || item.kind === 'timesheets') return rowButton;
+  if (isBulkKind(item.kind)) return rowButton;
 
+  const describedBy = sharedRuleId ?? ruleId;
   return (
     <div className="flex items-center gap-2">
       <Checkbox
@@ -132,18 +126,25 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
         checked={false}
         onChange={() => undefined}
         label={t('approvalInbox:row.selectItem', 'Select {{title}}', { title: item.title })}
-        describedBy={ruleId}
+        describedBy={describedBy}
       />
       <div className="min-w-0 flex-1">
         {rowButton}
-        <p id={ruleId} className="mt-1 px-3 text-control text-muted-foreground">
-          {item.kind === 'expense'
-            ? t('approvalInbox:row.reviewReceipt', 'Check each claim’s receipt separately.')
-            : t('approvalInbox:row.reviewIndividually', 'Review each item separately.')}
-        </p>
+        {!sharedRuleId && <p id={ruleId} className="mt-1 px-3 text-control text-muted-foreground">{bulkRuleText(item.kind, t)}</p>}
       </div>
     </div>
   );
+};
+
+type RuleTranslate = (key: string, fallback: string) => string;
+const bulkRuleText = (kind: DecisionQueueKind, t: RuleTranslate) => kind === 'expense'
+  ? t('approvalInbox:row.reviewReceipt', 'Check each claim’s receipt separately.')
+  : t('approvalInbox:row.reviewIndividually', 'Review each item separately.');
+
+/** The one line that names the rule when the queue shows a single kind that is not decided in bulk. */
+export const DecisionKindRule: React.FC<{ id: string; kind: DecisionQueueKind }> = ({ id, kind }) => {
+  const { t } = useTranslation();
+  return <p id={id} data-testid="decision-kind-rule" className="border-b border-border px-2 py-2 text-control text-muted-foreground">{bulkRuleText(kind, t)}</p>;
 };
 
 export interface QueuePaginationProps {
@@ -153,6 +154,10 @@ export interface QueuePaginationProps {
   to: number;
   total: number;
   onPageChange: (page: number) => void;
+  /** The rows-per-page choice. Without a handler the queue keeps its fixed size. */
+  pageSize?: number;
+  defaultPageSize?: number;
+  onPageSizeChange?: (pageSize: number) => void;
 }
 
 export const QueuePagination: React.FC<QueuePaginationProps> = ({
@@ -162,10 +167,15 @@ export const QueuePagination: React.FC<QueuePaginationProps> = ({
   to,
   total,
   onPageChange,
+  pageSize,
+  defaultPageSize,
+  onPageSizeChange,
 }) => {
   const { t } = useTranslation('approvalInbox');
+  const { t: tUi } = useTranslation('ui');
   const navRef = useRef<HTMLElement | null>(null);
-  if (total <= 0 || pageCount <= 1) return null;
+  // One page at the list's own size has nothing to page. A chosen size stays reachable so it can be changed back.
+  if (total <= 0 || (pageCount <= 1 && (pageSize === undefined || pageSize === defaultPageSize))) return null;
 
   const changePage = (nextPage: number, focusActiveAfter = false) => {
     onPageChange(nextPage);
@@ -192,7 +202,15 @@ export const QueuePagination: React.FC<QueuePaginationProps> = ({
           total: formatNumberWhole(total),
         })}
       </p>
-      <nav
+      {onPageSizeChange && pageSize !== undefined && (
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span>{tUi('listPage.rowsPerPage', 'Rows per page')}</span>
+          <NativeSelect size="sm" value={pageSize} aria-label={tUi('listPage.rowsPerPage', 'Rows per page')} onChange={(event) => onPageSizeChange(Number(event.target.value))}>
+            {PAGE_SIZE_CHOICES.map((size) => <option key={size} value={size}>{size}</option>)}
+          </NativeSelect>
+        </label>
+      )}
+      {pageCount > 1 && <nav
         ref={navRef}
         aria-label={t('pagination.label', 'Queue pages')}
         className="flex flex-wrap items-center gap-1"
@@ -240,7 +258,7 @@ export const QueuePagination: React.FC<QueuePaginationProps> = ({
         >
           {t('pagination.next', 'Next')}
         </Button>
-      </nav>
+      </nav>}
     </div>
   );
 };

@@ -10,7 +10,7 @@ const base = {
 describe('#design-1115 the week footer says why Submit is off', () => {
   it('names the red hours when a typed value is out of range', () => {
     render(<TimesheetWeekActions {...base} editValid={false} canSubmit={false} />);
-    expect(screen.getByText('Fix the hours marked in red to submit')).toBeInTheDocument();
+    expect(screen.getByText('Fix the hours marked in red first')).toBeInTheDocument();
     expect(screen.queryByText('Enter hours to submit')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Submit 16 hours for week 51' })).toBeDisabled();
   });

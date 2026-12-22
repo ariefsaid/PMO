@@ -385,7 +385,8 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     const user = userEvent.setup();
     renderAs('Project Manager', '/approvals?scope=procurement');
     await user.click(screen.getByRole('checkbox', { name: 'Select Steel beams' }));
-    expect(screen.getByText(/1 selected/)).toBeVisible();
+    // The queue header also reads "1 of N selected", so read the count from the bulk bar.
+    expect(within(screen.getByRole('group', { name: 'Bulk approve' })).getByText(/1 selected/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.getByRole('checkbox', { name: 'Select Steel beams' })).not.toBeChecked();
   });

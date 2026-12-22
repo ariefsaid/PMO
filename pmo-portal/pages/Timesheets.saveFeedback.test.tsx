@@ -149,11 +149,11 @@ function renderPage(i18n?: ReturnType<typeof i18next.createInstance>) {
   return result;
 }
 
-async function enterHours(labels = { addRow: 'Add row', addProject: /add a project/i, monHours: 'Acme Internal Platform, Mon hours' }) {
+async function enterHours(labels = { addRow: 'Add row', addRowConfirm: 'Add this row', addProject: /add a project/i, monHours: 'Acme Internal Platform, Mon hours' }) {
   const user = userEvent.setup();
   await user.click(within(await screen.findByTestId('timesheets-add-project-control')).getByRole('button', { name: labels.addRow }));
   await pickOption(await screen.findByRole('combobox', { name: labels.addProject }), /Acme Internal Platform/);
-  await user.click(within(screen.getByRole('group', { name: labels.addRow })).getByRole('button', { name: labels.addRow }));
+  await user.click(within((document.getElementById('timesheets-new-row') as HTMLElement)).getByRole('button', { name: labels.addRowConfirm }));
   await user.type(screen.getByLabelText(labels.monHours), '8');
   return user;
 }
@@ -360,7 +360,7 @@ describe('F3: stale-week (40001) recovery message matches on page and action bar
       Object.assign(new Error('timesheet changed elsewhere'), { code: '40001' }),
     );
     renderPage(i18n);
-    const user = await enterHours({ addRow: timesheetsId.addRow, addProject: /tambahkan proyek/i, monHours: 'Jam Acme Internal Platform, Mon' });
+    const user = await enterHours({ addRow: timesheetsId.addRow, addRowConfirm: timesheetsId.addRowConfirm, addProject: /tambahkan proyek/i, monHours: 'Jam Acme Internal Platform, Mon' });
     const strip = screen.getByTestId('timesheets-mobile-action-strip');
     await user.click(within(strip).getByRole('button', { name: /^Simpan draf$/i }));
 

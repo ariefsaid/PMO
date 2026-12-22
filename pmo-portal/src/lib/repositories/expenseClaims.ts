@@ -24,7 +24,7 @@ import { wrap } from './repositoryErrors';
 import type { supabase } from '@/src/lib/supabase/client';
 import type { ExpenseClaimRepository } from './contracts/expenses';
 
-export const sessionExpenseReads = { page: (client: typeof supabase, filters: Parameters<typeof listExpenseClaimsPage>[0], page: number) => wrap(() => listExpenseClaimsPage(filters, page, client)) };
+export const sessionExpenseReads = { page: (client: typeof supabase, filters: Parameters<typeof listExpenseClaimsPage>[0], page: number, pageSize?: number) => wrap(() => listExpenseClaimsPage(filters, page, client, pageSize)) };
 
 /** The claimant's own unsettled-advance reads that carry each advance's float (claim form). */
 export const ownAdvanceReads = {
@@ -34,7 +34,7 @@ export const ownAdvanceReads = {
 
 export const expenseClaimRepository: ExpenseClaimRepository = {
   list: (filters) => wrap(() => listExpenseClaims(filters)),
-  page: (filters, page) => wrap(() => listExpenseClaimsPage(filters, page)),
+  page: (filters, page, pageSize) => wrap(() => pageSize ? listExpenseClaimsPage(filters, page, undefined, pageSize) : listExpenseClaimsPage(filters, page)),
   listAll: (filters) => wrap(() => listAllExpenseClaimRows(filters)),
   count: (filters) => wrap(() => countExpenseClaims(filters)),
   get: (id) => wrap(() => getExpenseClaim(id)),

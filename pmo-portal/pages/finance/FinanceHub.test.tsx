@@ -390,8 +390,8 @@ describe('Finance hub', () => {
     const waiting = screen.getByTestId('finance-hub-waiting');
     expect(waiting.compareDocumentPosition(attention) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(left).toContainElement(attention);
-    expect(firstRow.compareDocumentPosition(screen.getByRole('region', { name: 'Finance areas' })) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    expect(screen.getByRole('region', { name: 'Finance areas' }).compareDocumentPosition(trend) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(screen.getByRole('region', { name: 'Finance areas' }).compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(firstRow.compareDocumentPosition(trend) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(ageing.parentElement).toBe(trend.parentElement);
     expect(attention).toHaveClass('gap-0');
     expect(within(trend).getByText('Invoiced, excl. tax')).toBeInTheDocument();

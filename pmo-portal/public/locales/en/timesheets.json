@@ -82,8 +82,10 @@
     "toastDetail": "Review the copied hours, then save the week."
   },
   "footer": {
-    "fixHoursToSubmit": "Fix the hours marked in red to submit",
-    "addHoursToSubmit": "Add a row and enter hours to submit"
+    "fixHoursToSubmit": "Fix the hours marked in red first",
+    "addHoursToSubmit": "Add a row and enter hours to submit",
+    "chooseSpkFirst_one": "Choose a work order for {{count}} row first",
+    "chooseSpkFirst_other": "Choose a work order for {{count}} rows first"
   },
   "saveState": {
     "stale": "This week changed elsewhere. Reload the page, then review your changes.",
@@ -144,5 +146,7 @@
   "submitHoursWeek": "Submit {{hours}} hours for week {{week}}",
   "identityProjectLevel": "Project level",
   "identityMissingWorkOrder": "No work order selected",
-  "identityNoDiscipline": "No discipline"
+  "identityNoDiscipline": "No discipline",
+  "newRow": "New row",
+  "addRowConfirm": "Add this row"
 }

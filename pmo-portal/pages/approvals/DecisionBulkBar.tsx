@@ -19,7 +19,10 @@ export function DecisionBulkBar({ count, amounts, onApprove, onClear, running }:
   count: number; amounts: string[]; onApprove: () => void; onClear: () => void; running: boolean;
 }) {
   const { t } = useTranslation('approvalInbox');
-  return <SelectionActionBar label={t('bulk.label', 'Bulk approve')} summary={<>{t('bulk.selected', '{{count}} selected', { count })}{amounts.map((amount, index) => <span key={index} className="ml-2 inline-block">{amount}</span>)}</>}>
+  return <SelectionActionBar label={t('bulk.label', 'Bulk approve')} summary={<>
+    <span className="block">{t('bulk.selected', '{{count}} selected', { count })}{amounts.map((amount, index) => <span key={index} className="ml-2 inline-block">{amount}</span>)}</span>
+    <span className="block text-xs font-normal text-muted-foreground">{t('bulk.independent', 'Each item is decided on its own. A failed item does not hold the others.')}</span>
+  </>}>
     <Button variant="outline" size="sm" disabled={running} onClick={onClear}>{t('bulk.clear', 'Clear')}</Button>
     <Button variant="primary" size="sm" disabled={running} loading={running} onClick={onApprove}>{t('bulk.approve', 'Approve {{count}} items', { count })}</Button>
   </SelectionActionBar>;

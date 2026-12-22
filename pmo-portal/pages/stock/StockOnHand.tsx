@@ -36,6 +36,7 @@ import { withUnreservedFigures } from '@/src/lib/reservedFigures';
 import type { FreeReservedRow } from '@/src/lib/repositories/stockReservations';
 
 import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 const NEW_KINDS = ['receive', 'transfer', 'issue', 'return', 'count', 'adjustment'] as const;
 
 /**
@@ -83,7 +84,7 @@ const StockOnHand: React.FC = () => {
   const below = useBelowReorder(belowOnly);
   // The default list is one server page with the whole filtered set's summary (2879). The below-level view merges the worklist
   // into the balances in the browser, so it keeps reading every balance.
-  const pageSize = 25;
+  const [pageSize, setPageSize] = usePageSize(25);
   const paged = useStockOnHandPage({
     ...(warehouseId ? { warehouseId } : {}), ...(includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}),
     ...(tag ? { tag } : {}), page: requestedPage, pageSize,
@@ -131,7 +132,7 @@ const StockOnHand: React.FC = () => {
   const total = pagedData ? pagedData.total : rows.length;
   const allTotal = pagedData ? pagedData.allTotal : allRows.length;
   const page = pagedData ? pagedData.page : Math.min(requestedPage, Math.max(1, Math.ceil(rows.length / pageSize)));
-  const pageRows = useMemo(() => (pagedData ? pagedData.rows : rows.slice((page - 1) * pageSize, page * pageSize)), [pagedData, rows, page]);
+  const pageRows = useMemo(() => (pagedData ? pagedData.rows : rows.slice((page - 1) * pageSize, page * pageSize)), [pagedData, rows, page, pageSize]);
   const figureOf = useMemo(() => (figures.data ? withUnreservedFigures(figures.data, pageRows) : new Map<string, FreeReservedRow>()), [figures.data, pageRows]);
   const tagNames = useMemo(() => [...(pagedData ? pagedData.tags : new Set(allRows.flatMap((r) => (r.tagName ? [r.tagName] : []))))].sort((a, b) => a.localeCompare(b)), [pagedData, allRows]);
   // Cost columns follow the DATA, not the role: if the server omitted them they are absent, never a fabricated 0.
@@ -283,7 +284,7 @@ const StockOnHand: React.FC = () => {
       columnsConfig={columnVisibility.columnsConfig}
       exportImport={{ content: <ExportButton rows={pageRows} columns={columns} entity={t('onHand.title')} /> }}
       showing={resultsKnown ? { shown: total, total: allTotal } : undefined}
-      pagination={state === 'empty' ? { page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)) } : undefined}
+      pagination={state === 'empty' ? { page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)), onPageSizeChange: setPageSize } : undefined}
       paginationTotal={state === 'empty' ? total : undefined}
       paginationShown={state === 'empty' ? 0 : undefined}
       summary={state === undefined ? {
@@ -349,7 +350,7 @@ const StockOnHand: React.FC = () => {
           groupBy={group === 'none' ? undefined : (r) => r.warehouseName}
           groupHeaderSpan
           total={total}
-          pagination={{ page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)) }}
+          pagination={{ page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)), onPageSizeChange: setPageSize }}
           onOverflowChange={setOverflowing}
           columns={columns}
           onActivate={(r) => navigate(`/stock/ledger?item=${r.itemId}`)}

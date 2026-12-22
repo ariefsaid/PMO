@@ -17,8 +17,15 @@ describe('ProjectHealthCard (the phone list of Project health)', () => {
     const row = within(screen.getByTestId('project-health')).getByRole('link', { name: /River project/ });
     expect(row).toHaveAttribute('href', '/projects/p1');
     expect(row).toHaveTextContent('1 phase late');
-    expect(row).toHaveTextContent('$900K spent of $1.5M budget · 51% delivered');
+    expect(row).toHaveTextContent('$900K of $1.5M · 51% delivered');
     expect(row).toHaveTextContent('Contract $2M');
     expect(within(row).getByTestId('health-bullet')).toHaveAttribute('data-tone', 'ahead');
+  });
+
+  it('the head actions (margin figure and All projects link) stay inside the card inset: they may shrink and wrap', () => {
+    render(<MemoryRouter><ProjectHealthCard rows={[project()]} delivery={{ p1: 51 }} pending={false} error={false} retry={() => {}} headerFigure={<span>Known margin on billed work: $3.46M</span>} /></MemoryRouter>);
+    const actions = screen.getByRole('link', { name: 'All projects' }).parentElement!.parentElement!;
+    expect(actions.className).toContain('max-w-full');
+    expect(actions.className).toContain('min-w-0');
   });
 });

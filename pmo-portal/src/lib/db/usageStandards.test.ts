@@ -32,6 +32,12 @@ describe('usage standards DAL (#2577)', () => {
     expect(r).toEqual({ rows: [{ id: 's1', itemId: 'i1', workUnit: 'dia-inch', boqCodePrefix: 'WLD', qtyPerUnit: '0.050000', marginPct: '10.00', archivedAt: null }], total: 61 });
   });
 
+  it('a chosen rows-per-page drives the server range', async () => {
+    h.queue.push({ data: [], error: null, count: 300 });
+    await listUsageStandards({ includeArchived: false, page: 1, pageSize: 100 });
+    expect(h.calls.range).toEqual([[100, 199]]);
+  });
+
   it('FR-CUS-004 filters by item and work unit, escaping LIKE wildcards, and can include archived rows', async () => {
     h.queue.push({ data: [], error: null, count: 0 });
     await listUsageStandards({ includeArchived: true, itemId: 'i1', workUnit: ' 50%_x ', page: 0 });

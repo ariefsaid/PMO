@@ -36,6 +36,13 @@ describe('OrgModules (#2746)', () => {
     expect(screen.getByText(/Revenue per discipline, the revenue plan, idle time as cost/)).toBeInTheDocument();
   });
 
+  it('leaves no empty band above the first row where the hidden title sits', () => {
+    const { container } = render(<OrgModules />);
+    const header = container.querySelector('[data-slot="settings-header"]')!;
+    expect(header.className).toContain('sr-only');
+    expect(header.className).not.toContain('border-b');
+  });
+
   it('an Admin turning a module off sends that module once', async () => {
     render(<OrgModules />);
     await userEvent.click(screen.getByRole('switch', { name: 'Site day' }));

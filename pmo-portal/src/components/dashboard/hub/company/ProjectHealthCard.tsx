@@ -38,8 +38,10 @@ export const ProjectHealthCard: React.FC<{
   error: boolean;
   retry: () => void;
   budgetLinkOnOverBudget?: boolean;
+  /** A secondary figure beside the title (the director's Known margin). */
+  headerFigure?: React.ReactNode;
   className?: string;
-}> = ({ rows, delivery, pending, error, retry, budgetLinkOnOverBudget = false, className }) => {
+}> = ({ rows, delivery, pending, error, retry, budgetLinkOnOverBudget = false, headerFigure, className }) => {
   const { t, i18n } = useTranslation('dashboard');
   const { t: ts } = useTranslation('status');
   const phoneRow = i18n.language?.toLowerCase().startsWith('id') ? PHONE_ROW_LONG : PHONE_ROW;
@@ -48,7 +50,7 @@ export const ProjectHealthCard: React.FC<{
   const allLabel = t('home.allProjectsBare', 'All projects');
   return (
     <Card data-testid="project-health" className={cn('flex flex-col', className)}>
-      <CardHead level={2} actions={<CardLink to="/projects">{allLabel}</CardLink>}>{t('home.projectHealth', 'Project health')}</CardHead>
+      <CardHead level={2} actions={<span className="flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-1">{headerFigure}<CardLink to="/projects">{allLabel}</CardLink></span>}>{t('home.projectHealth', 'Project health')}</CardHead>
       <div className="flex-1 px-[var(--panel-inset)] pb-2">
         {pending ? <ListState variant="loading" shape="rows" rows={5} className={phoneRow} />
           : error ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} onRetry={retry} quiet />
@@ -75,7 +77,8 @@ export const ProjectHealthCard: React.FC<{
                       ? t('home.noActiveBudget', 'No active budget')
                       : bullet.spent === null
                         ? `${t('home.noSpendingRecorded', 'No spending recorded')} · ${t('home.budgetOf', '{{amount}} budget', { amount: money(row.budget as number, currency) })}`
-                        : t('home.spentOfBudget', '{{spent}} spent of {{budget}} budget', { spent: money(row.spent as number, currency), budget: money(row.budget as number, currency) });
+                        : t('home.spentOfBudgetShort', '{{spent}} of {{budget}}', { spent: money(row.spent as number, currency), budget: money(row.budget as number, currency) });
+                    const context = bullet && bullet.spent !== null ? t('home.spentOfBudget', '{{spent}} spent of {{budget}} budget', { spent: money(row.spent as number, currency), budget: money(row.budget as number, currency) }) : undefined;
                     const name = projectDisplayName(row);
                     return (
                       <li key={row.id}>
@@ -100,7 +103,7 @@ export const ProjectHealthCard: React.FC<{
                               ))}
                           </span>
                           <span className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 text-control tabular">
-                            <span className={cn(bullet?.spent == null ? 'text-muted-foreground' : 'text-foreground')}>{budgetWords}{bullet ? delivered : ''}</span>
+                            <span title={context} className={cn(bullet?.spent == null ? 'text-muted-foreground' : 'text-foreground')}>{budgetWords}{bullet ? delivered : ''}</span>
                             {row.contract_value != null && <span className="text-muted-foreground">{t('home.contractShort', 'Contract {{amount}}', { amount: money(row.contract_value, row.currency) })}</span>}
                           </span>
                           <BulletBar bullet={bullet} />

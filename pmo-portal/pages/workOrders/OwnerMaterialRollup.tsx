@@ -12,6 +12,7 @@ import { useWorkOrderProjectChoices } from '@/src/hooks/useWorkOrderProjectChoic
 import { MATERIAL_PAGE_SIZE, type MaterialRollupRow } from '@/src/lib/repositories/ownerMaterial';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { isDenied, locationLabel, pct } from '@/src/lib/ownerMaterialFormat';
+import { usePageSize } from '@/src/hooks/usePageSize';
 
 /**
  * The Materials view of Work Orders (#3010): one row per work order of a project with the server's stage percentages
@@ -27,10 +28,11 @@ export const OwnerMaterialRollup: React.FC<{ sectionNavigation?: React.ReactNode
   // The project in the address, else the only one the reader can see; with several and none chosen, the reader is asked.
   const projectId = (choices.data ?? []).find((p) => p.value === params.get('project'))?.value ?? (choices.data?.length === 1 ? choices.data[0].value : undefined);
   const page = parsePageParam(params.get('mpage') ?? '');
+  const [pageSize, setPageSize] = usePageSize(MATERIAL_PAGE_SIZE, { sizeKey: 'mpageSize', pageKey: 'mpage' });
   const edit = (fn: (n: URLSearchParams) => void, options?: { replace: boolean }) => setParams((c) => { const n = new URLSearchParams(c); fn(n); return n; }, options);
   const setPage = (next: number, options?: { replace: boolean }) => edit((n) => { if (next > 1) n.set('mpage', String(next)); else n.delete('mpage'); }, options);
-  const q = useMaterialRollup(projectId, page);
-  useClampPage(page, q.data?.total, MATERIAL_PAGE_SIZE, setPage);
+  const q = useMaterialRollup(projectId, page, ...(pageSize === MATERIAL_PAGE_SIZE ? [] : [pageSize] as const));
+  useClampPage(page, q.data?.total, pageSize, setPage);
   // The rollup carries one number per work order; people know an order by the owner's number, so both are read for the page.
   const numbers = useOrderNumbers((q.data?.rows ?? []).map((r) => r.workOrderId));
   const names = (r: MaterialRollupRow): OrderNames => orderNames(r, numbers.data?.find((n) => n.workOrderId === r.workOrderId));
@@ -126,7 +128,7 @@ export const OwnerMaterialRollup: React.FC<{ sectionNavigation?: React.ReactNode
         tableId="owner-material-rollup"
         accessibleName={t('rollup.tableLabel', 'Material progress by work order')}
       />
-      <PaginationFooter pagination={{ page, pageSize: MATERIAL_PAGE_SIZE, onPageChange: (p) => setPage(p) }} total={q.data.total} shown={q.data.rows.length} />
+      <PaginationFooter pagination={{ page, pageSize, onPageChange: (p) => setPage(p), onPageSizeChange: setPageSize }} total={q.data.total} shown={q.data.rows.length} />
     </>
   );
 

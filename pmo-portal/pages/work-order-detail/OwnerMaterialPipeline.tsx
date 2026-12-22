@@ -15,6 +15,7 @@ import { MATERIAL_PAGE_SIZE, type MaterialLine } from '@/src/lib/repositories/ow
 import { formatDay } from '@/src/lib/format';
 import { categoryLabel, isDenied, locationLabel, pct, qty } from '@/src/lib/ownerMaterialFormat';
 import { useSubmitError } from './clientMaterialText';
+import { usePageSize } from '@/src/hooks/usePageSize';
 
 interface Props { workOrderId: string }
 
@@ -36,9 +37,10 @@ export const OwnerMaterialPipeline: React.FC<Props> = ({ workOrderId }) => {
   const requested = params.get('section');
   const sectionId = live.find((s) => s.sectionId === requested)?.sectionId ?? live[0]?.sectionId ?? null;
   const page = parsePageParam(params.get('mpage') ?? '');
+  const [pageSize, setPageSize] = usePageSize(MATERIAL_PAGE_SIZE, { sizeKey: 'mpageSize', pageKey: 'mpage' });
   const setPage = (next: number, options?: { replace: boolean }) => setParams((c) => { const n = new URLSearchParams(c); if (next > 1) n.set('mpage', String(next)); else n.delete('mpage'); return n; }, options);
-  const lines = useMaterialLines(workOrderId, sectionId, page);
-  useClampPage(page, lines.data?.total, MATERIAL_PAGE_SIZE, setPage);
+  const lines = useMaterialLines(workOrderId, sectionId, page, ...(pageSize === MATERIAL_PAGE_SIZE ? [] : [pageSize] as const));
+  useClampPage(page, lines.data?.total, pageSize, setPage);
   const config = useMaterialConfig();
 
   const title = t('title', 'Material stages');
@@ -79,7 +81,7 @@ export const OwnerMaterialPipeline: React.FC<Props> = ({ workOrderId }) => {
       <div className={lines.data?.rows.length ? 'px-[var(--panel-inset)]' : undefined}>{head}</div>
       <Skipped count={section.skippedSourceRows} codes={section.skippedReasonCodes} />
       {body}
-      {lines.data && lines.data.total > 0 && <PaginationFooter pagination={{ page, pageSize: MATERIAL_PAGE_SIZE, onPageChange: (p) => setPage(p) }} total={lines.data.total} shown={lines.data.rows.length} />}
+      {lines.data && lines.data.total > 0 && <PaginationFooter pagination={{ page, pageSize, onPageChange: (p) => setPage(p), onPageSizeChange: setPageSize }} total={lines.data.total} shown={lines.data.rows.length} />}
     </RecordSection>
   );
 };

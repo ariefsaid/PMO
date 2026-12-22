@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTable, type ColumnDef, type ExpandedState, type SortingState, type Updater } from '@tanstack/react-table';
-import { ChevronRightIcon } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, HashIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
 import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
@@ -30,6 +30,8 @@ export interface QueueColumn<Row> {
   /** The row's main figure reads in bold. */
   strong?: boolean;
   sortKey?: string;
+  /** A second sort offered in this header (the invoice code shown under the client name). */
+  alsoSortBy?: { key: string; label: string };
 }
 export interface QueueGroup<Row> { key: string; label: string; tone: 'amber' | 'violet' | 'green' | 'grey'; rows: Row[]; summary?: React.ReactNode }
 export interface QueueAction { label: string; onClick: () => void }
@@ -73,14 +75,30 @@ const STEP = '__next-step';
 const MENU = '__row-menu';
 
 /** The customer and its project context share the compact two-line row. */
-export function QueueClientCell({ name, project, manager }: { name: string; project: string | null; manager: string }) {
+export function QueueClientCell({ name, project, manager, code }: { name: string; project: string | null; manager: string; /** The invoice code, a muted second line. */ code?: React.ReactNode }) {
   const projectShort = project?.startsWith(`${name} `) ? project.slice(name.length).replace(/^[\s—–-]+/, '') : project;
   const context = [projectShort, manager].filter(Boolean).join(' · ');
   return (
-    <span className="flex min-w-0 max-w-[14rem] flex-col">
-      <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium text-foreground" title={name}>{name}</span>
-      {context && <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-normal text-muted-foreground" title={context}>{context}</span>}
+    <span className="flex min-w-0 max-w-[16rem] flex-col">
+      <span className="min-w-0 whitespace-normal break-words font-medium text-foreground" title={name}>{name}</span>
+      {code != null && <span data-testid="queue-invoice-code" className="min-w-0 whitespace-normal break-all font-normal text-muted-foreground">{code}</span>}
+      {context && <span className="min-w-0 whitespace-normal break-words font-normal text-muted-foreground" title={context}>{context}</span>}
     </span>
+  );
+}
+
+/** The second sort of a merged header: a small icon button in the header ("Sort by Invoice") sorts by the code under the name, and a second press flips the direction. */
+function AlsoSort({ spec, sort, onSortChange }: { spec: { key: string; label: string }; sort?: { key: string; dir: 'asc' | 'desc' }; onSortChange: (next: { key: string; dir: 'asc' | 'desc' } | undefined) => void }) {
+  const { t } = useTranslation();
+  const active = sort?.key === spec.key;
+  const Direction = !active ? HashIcon : sort!.dir === 'asc' ? ArrowUpIcon : ArrowDownIcon;
+  const name = `${t('projects:table.sortBy', 'Sort by {{name}}', { name: spec.label })}${active ? (sort!.dir === 'asc' ? ' ▲' : ' ▼') : ''}`;
+  return (
+    <button type="button" data-testid={`sort-by-${spec.key}`} aria-pressed={active} aria-label={name} title={name}
+      onClick={(event) => { event.stopPropagation(); onSortChange({ key: spec.key, dir: active && sort!.dir === 'asc' ? 'desc' : 'asc' }); }}
+      className={cn('inline-flex size-6 items-center justify-center rounded-sm hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', active ? 'text-foreground' : 'text-muted-foreground')}>
+      <Direction aria-hidden className="size-3.5" />
+    </button>
   );
 }
 
@@ -194,7 +212,9 @@ export function InvoiceQueueGrid<Row>({
         header: ({ column }) => (col.headerNote
           // The note sits under the name, so a narrow money column keeps both whole.
           ? <span className="flex flex-col items-end leading-tight"><DataGridColumnHeader column={column} title={title} />{col.headerNote}</span>
-          : <DataGridColumnHeader column={column} title={title} />),
+          : col.alsoSortBy
+            ? <span className="flex items-center gap-2"><DataGridColumnHeader column={column} title={title} /><AlsoSort spec={col.alsoSortBy} sort={sort} onSortChange={onSortChange} /></span>
+            : <DataGridColumnHeader column={column} title={title} />),
         cell: ({ row }) => {
           const datum = row.original;
           if (datum.kind === 'group') {
@@ -265,7 +285,7 @@ export function InvoiceQueueGrid<Row>({
       },
     });
     return defs;
-  }, [columns, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, rowId, groupToneById, nextStep, nextStepHeader, rowMenu, t, columnSizes]);
+  }, [columns, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, rowId, groupToneById, nextStep, nextStepHeader, rowMenu, t, columnSizes, sort, onSortChange]);
 
   const table = useTable<DataGridFeatures, Datum<Row>>({
     features: dataGridFeatures,

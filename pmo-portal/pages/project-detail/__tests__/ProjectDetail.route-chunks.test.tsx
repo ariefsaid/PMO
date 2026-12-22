@@ -302,9 +302,14 @@ describe('ProjectDetail route panel loading', () => {
     routeChunkState.realOverview = true;
     const oldObserver = globalThis.IntersectionObserver;
     const callbacks: IntersectionObserverCallback[] = [];
+    // A slot registers its observer after its first paint, and on a loaded runner that is later than the money block's title.
+    // So once the slots are "near", an observer registered afterwards is told at once, never missed.
+    let near = false;
+    const nearEntry = [{ isIntersecting: true } as IntersectionObserverEntry];
     globalThis.IntersectionObserver = class {
-      constructor(cb: IntersectionObserverCallback) { callbacks.push(cb); }
-      observe() {}
+      private readonly cb: IntersectionObserverCallback;
+      constructor(cb: IntersectionObserverCallback) { this.cb = cb; callbacks.push(cb); }
+      observe() { if (near) act(() => this.cb(nearEntry, this as unknown as IntersectionObserver)); }
       disconnect() {}
       unobserve() {}
       takeRecords() { return []; }
@@ -317,7 +322,8 @@ describe('ProjectDetail route panel loading', () => {
       </ToastProvider></MemoryRouter></ImpersonationProvider>);
       expect(await screen.findByText('Money position')).toBeInTheDocument();
       expect(routeChunkState.milestoneRenders).toBe(0);
-      act(() => callbacks.forEach((cb) => cb([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)));
+      near = true;
+      act(() => callbacks.forEach((cb) => cb(nearEntry, {} as IntersectionObserver)));
       // The block's code loads only now. On a loaded CI runner that import passed the 1 s default (PR #3611 run, #3524).
       expect(await screen.findAllByText('Billing milestones ready', undefined, { timeout: 5_000 })).not.toHaveLength(0);
     } finally { globalThis.IntersectionObserver = oldObserver; routeChunkState.realOverview = false; }

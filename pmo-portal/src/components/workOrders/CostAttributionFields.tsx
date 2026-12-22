@@ -32,9 +32,14 @@ export interface CostAttributionFieldsProps {
   enabled?: boolean;
   /** Timesheet-only rule: do not offer a project-level clear when an order is required. */
   requireWorkOrder?: boolean;
+  /** Draw one picker only, e.g. each in its own grid cell. The discipline-only picker never changes the work order. */
+  only?: 'workOrder' | 'discipline';
+  /** Keep the picker names for assistive technology only, e.g. inside a grid row under its column header. */
+  hideLabels?: boolean;
 }
 
-export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle, preselectSoleWorkOrder, enabled = true, requireWorkOrder = false }: CostAttributionFieldsProps) {
+export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle, preselectSoleWorkOrder, enabled = true, requireWorkOrder = false, only, hideLabels }: CostAttributionFieldsProps) {
+  const ownsWorkOrder = only !== 'discipline';
   const { t } = useTranslation('workOrderCost');
   const workOrders = useProjectWorkOrders(projectId ?? '', enabled);
   const disciplines = useCostDisciplines(enabled);
@@ -69,7 +74,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
   // Only the first load preselects: once the person clears or changes the work order, their choice stands.
   const preselected = useRef<string | null>(null);
   useEffect(() => {
-    if (!enabled || (!preselectSingle && !preselectSoleWorkOrder) || !projectId || disabled || workOrders.isLoading) return;
+    if (!ownsWorkOrder || !enabled || (!preselectSingle && !preselectSoleWorkOrder) || !projectId || disabled || workOrders.isLoading) return;
     if (preselected.current === projectId) return;
     const candidate = preselectSoleWorkOrder
       ? workOrders.data?.length === 1 && workOrders.data[0].status !== 'Cancelled' ? workOrders.data[0] : undefined
@@ -80,22 +85,22 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
     } else if (workOrders.data) {
       preselected.current = projectId;
     }
-  }, [enabled, preselectSingle, preselectSoleWorkOrder, projectId, disabled, workOrders.isLoading, workOrders.data, openCandidates, value, onChange]);
+  }, [ownsWorkOrder, enabled, preselectSingle, preselectSoleWorkOrder, projectId, disabled, workOrders.isLoading, workOrders.data, openCandidates, value, onChange]);
 
   // A work order belongs to one project: drop it when the project changes.
   const lastProject = useRef(projectId);
   useEffect(() => {
     if (lastProject.current !== projectId) {
       lastProject.current = projectId;
-      if (value.workOrderId) onChange({ ...value, workOrderId: null });
+      if (ownsWorkOrder && value.workOrderId) onChange({ ...value, workOrderId: null });
     }
-  }, [projectId, value, onChange]);
+  }, [ownsWorkOrder, projectId, value, onChange]);
 
   const noProject = !projectId;
   const item = (node: React.ReactNode) => (itemClassName ? <div className={itemClassName}>{node}</div> : node);
   return (
     <>
-      {item(<Combobox searchSurface="work-order-picker" module="workOrders"
+      {only !== 'discipline' && item(<Combobox searchSurface="work-order-picker" module="workOrders"
         id={`${idPrefix}-work-order`}
         label={t('workOrderCost:workOrder', 'Work order')}
         value={value.workOrderId}
@@ -114,8 +119,9 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         helper={noProject ? t('workOrderCost:needsProject', 'Choose a project to pick one of its work orders.') : undefined}
         disabled={disabled || noProject || !enabled}
         compact={compact}
+        hideLabel={hideLabels}
       />)}
-      {item(<Combobox searchSurface="discipline-picker" module="workOrders"
+      {only !== 'workOrder' && item(<Combobox searchSurface="discipline-picker" module="workOrders"
         id={`${idPrefix}-discipline`}
         label={t('workOrderCost:discipline', 'Discipline')}
         value={value.disciplineId}
@@ -133,6 +139,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         emptyMessage={t('workOrderCost:noDisciplines', 'Your organisation has no disciplines yet. An Admin adds them in Administration, Project setup.')}
         disabled={disabled || !enabled}
         compact={compact}
+        hideLabel={hideLabels}
       />)}
     </>
   );

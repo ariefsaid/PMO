@@ -1,3 +1,5 @@
+import type { TFunction } from 'i18next';
+
 export type WorkOrderRequirement = 'required' | 'optional' | 'unknown';
 
 /** Missing or failed evidence never permits a save or submission. */
@@ -13,4 +15,16 @@ export function validateTimesheetSpk(
     if (requirement === 'required' && !row.attribution.workOrderId) missing.push(row.rowId ?? row.projectId);
   }
   return { missing, unavailable };
+}
+
+/** The form bar's next step for missing SPKs: names how many rows need one ("Pilih SPK untuk 1 baris dulu"). */
+export function spkBarMessage(state: { missing: string[]; unavailable: boolean }, t: TFunction): string | undefined {
+  if (state.missing.length) {
+    return t('timesheets:footer.chooseSpkFirst', {
+      count: state.missing.length,
+      defaultValue_one: 'Choose a work order for {{count}} row first',
+      defaultValue_other: 'Choose a work order for {{count}} rows first',
+    });
+  }
+  return state.unavailable ? t('timesheets:spkUnavailable', { defaultValue: 'Load work orders before saving this week.' }) : undefined;
 }

@@ -817,8 +817,9 @@ describe('company home — Overview layout (the default: one page, charts carry 
     const waits = screen.getByTestId('waits-on-you');
     expect(waits).toHaveTextContent('Nothing waits on you.');
     const health = screen.getByRole('heading', { name: 'Project health' });
-    expect(waits.compareDocumentPosition(health) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(health.compareDocumentPosition(figures()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Approved layout (21 Dec 2026): the figure cards, then Project health beside Waits on you (a phone moves waits first).
+    expect(figures().compareDocumentPosition(health) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(health.compareDocumentPosition(waits) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     for (const name of ['Finances', 'Sales']) expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     expect(within(figures()).getByText('Left to bill')).toBeInTheDocument();
     expect(tile('Left to bill')).toHaveTextContent('$250K');

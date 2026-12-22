@@ -28,8 +28,12 @@ export const ProjectHealthTable: React.FC<{
   total?: number;
   stateSlot?: React.ReactNode;
   budgetLinkOnOverBudget?: boolean;
+  /** The contract column; the director dashboard hides it where the table sits in two thirds of the page and is narrow. */
+  showContract?: boolean;
+  /** A secondary figure beside the title (the director's Known margin). */
+  headerFigure?: React.ReactNode;
   className?: string;
-}> = ({ rows, delivery, total, stateSlot, budgetLinkOnOverBudget = false, className }) => {
+}> = ({ rows, delivery, total, stateSlot, budgetLinkOnOverBudget = false, showContract = true, headerFigure, className }) => {
   const { t } = useTranslation('dashboard');
   const { t: ts } = useTranslation('status');
 
@@ -41,7 +45,7 @@ export const ProjectHealthTable: React.FC<{
       cell: ({ row }) => cell(row.original, row.index),
     });
     return [
-      column('project', t('home.colProject', 'Project'), 240, (row) => {
+      column('project', t('home.colProject', 'Project'), 170, (row) => {
         const name = projectDisplayName(row);
         const href = budgetLinkOnOverBudget && overBudget(row) ? `/projects/${row.id}/budget` : `/projects/${row.id}`;
         return (
@@ -51,7 +55,7 @@ export const ProjectHealthTable: React.FC<{
           </span>
         );
       }, true),
-      column('needs', t('home.healthColNeeds', 'Needs attention'), 230, (row, rowIndex) => {
+      column('needs', t('home.healthColNeeds', 'Needs attention'), 190, (row, rowIndex) => {
         const tasks = overdueTaskCount(row);
         const wrong = [
           tasks ? { key: 'tasks', red: true, text: t('home.mobileTasksOverdue', { count: tasks, defaultValue_one: '{{count}} task overdue', defaultValue_other: '{{count}} tasks overdue' }) } : null,
@@ -77,7 +81,7 @@ export const ProjectHealthTable: React.FC<{
           </span>
         );
       }),
-      column('budget', t('home.healthColBudget', 'Budget and delivery'), 300, (row) => {
+      column('budget', t('home.healthColBudget', 'Budget and delivery'), 200, (row) => {
         const deliveredPct = delivery?.[row.id] ?? null;
         const bullet = bulletFor(row, deliveredPct);
         const currency = row.budget_currency ?? row.currency;
@@ -86,22 +90,24 @@ export const ProjectHealthTable: React.FC<{
           ? t('home.noActiveBudget', 'No active budget')
           : bullet.spent === null
             ? `${t('home.noSpendingRecorded', 'No spending recorded')} · ${t('home.budgetOf', '{{amount}} budget', { amount: money(row.budget as number, currency) })}`
-            : t('home.spentOfBudget', '{{spent}} spent of {{budget}} budget', { spent: money(row.spent as number, currency), budget: money(row.budget as number, currency) });
+            : t('home.spentOfBudgetShort', '{{spent}} of {{budget}}', { spent: money(row.spent as number, currency), budget: money(row.budget as number, currency) });
+        // The amounts read in full on the row; hover adds the words (spent of budget), never the only copy.
+        const context = bullet && bullet.spent !== null ? t('home.spentOfBudget', '{{spent}} spent of {{budget}} budget', { spent: money(row.spent as number, currency), budget: money(row.budget as number, currency) }) : undefined;
         return (
           <span className="grid gap-1.5">
-            <span className={bullet?.spent == null ? 'tabular text-muted-foreground' : 'tabular'}>{words}{bullet ? delivered : ''}</span>
+            <span title={context} className={bullet?.spent == null ? 'tabular text-muted-foreground' : 'tabular'}>{words}{bullet ? delivered : ''}</span>
             <BulletBar bullet={bullet} />
           </span>
         );
       }),
-      column('contract', t('home.healthColContract', 'Contract'), 110, (row) => (
+      ...(showContract ? [column('contract', t('home.healthColContract', 'Contract'), 90, (row) => (
         row.contract_value == null ? null : <span className="tabular">{money(row.contract_value, row.currency)}</span>
-      )),
-      column('status', t('home.colStatus', 'Status'), 200, (row) => {
-        return <StatusPill record="project" state={row.status} />;
+      ))] : []),
+      column('status', t('home.colStatus', 'Status'), 150, (row) => {
+        return <StatusPill record="project" state={row.status} wrap className="min-w-0 max-w-full whitespace-normal" />;
       }),
     ];
-  }, [budgetLinkOnOverBudget, delivery, t, ts]);
+  }, [budgetLinkOnOverBudget, delivery, showContract, t, ts]);
 
   const table = useTable<DataGridFeatures, AttentionProject>({
     features: dataGridFeatures,
@@ -124,7 +130,7 @@ export const ProjectHealthTable: React.FC<{
               : t('home.healthCount', '{{count}} of {{total}} active projects, worst first', { count: rows.length, total })}
           </CardDescription>
         )}
-        <CardAction><CardLink to="/projects">{t('home.allProjectsBare', 'All projects')}</CardLink></CardAction>
+        <CardAction><span className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">{headerFigure}<CardLink to="/projects">{t('home.allProjectsBare', 'All projects')}</CardLink></span></CardAction>
       </CardHeader>
       {stateSlot ? <div className="px-4 py-2">{stateSlot}</div>
         : rows.length === 0 ? <p className="px-4 py-4 text-muted-foreground">{t('home.noActiveProjects', 'No active projects.')}</p>

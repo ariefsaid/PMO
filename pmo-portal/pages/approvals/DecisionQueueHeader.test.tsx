@@ -1,0 +1,51 @@
+import React from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+import { DecisionQueueHeader } from './DecisionQueueHeader';
+import { DecisionQueueRow } from './ApprovalQueue';
+import type { DecisionQueueItem } from './decisionQueueItems';
+
+it('puts the waiting count, select all and the sort order in one queue header line', () => {
+  const selectAll = vi.fn();
+  render(<DecisionQueueHeader count={37} eligible={5} selected={0} onSelectAll={selectAll} showSort />);
+  const header = screen.getByTestId('approvals-waiting-summary');
+  expect(within(header).getByRole('heading', { name: /37 waiting on your decision/i })).toBeInTheDocument();
+  expect(within(header).getByTestId('approvals-waiting-count')).toHaveTextContent('37');
+  expect(header).toHaveTextContent('Oldest waiting first, then largest');
+  expect(within(header).getByText('5 eligible')).toBeInTheDocument();
+  fireEvent.click(within(header).getByRole('checkbox', { name: 'Select all eligible items' }));
+  expect(selectAll).toHaveBeenCalledOnce();
+});
+
+it('shows the mixed box and how many of the eligible items are ticked', () => {
+  render(<DecisionQueueHeader count={37} eligible={5} selected={2} onSelectAll={vi.fn()} showSort />);
+  const header = screen.getByTestId('approvals-waiting-summary');
+  expect(within(header).getByRole('checkbox')).toHaveAttribute('aria-checked', 'mixed');
+  expect(header).toHaveTextContent('2 of 5 selected');
+  expect(header).not.toHaveTextContent('5 eligible');
+});
+
+it('omits select all when no row can be decided in bulk and shows a dash while the count loads', () => {
+  render(<DecisionQueueHeader count={undefined} eligible={0} selected={0} onSelectAll={vi.fn()} showSort={false} />);
+  const header = screen.getByTestId('approvals-waiting-summary');
+  expect(within(header).queryByRole('checkbox')).toBeNull();
+  expect(within(header).getByTestId('approvals-waiting-count')).toHaveTextContent('—');
+  expect(header).not.toHaveTextContent('Oldest waiting first');
+});
+
+const row: DecisionQueueItem = {
+  key: 'procurement:p25', kind: 'procurement', kindLabel: 'Procurement cases', title: 'P25 Rental crane Dec',
+  requester: 'Agung', code: 'PR-2611270024', projectName: null, amount: 90000000, currency: 'IDR',
+  amountLabel: 'Rp 90.000.000', createdAt: '2026-11-27', createdAtMs: 0, ageDays: 21, urgency: 'overdue',
+  href: null, searchValues: [], payload: { kind: 'procurement', row: { id: 'p25' } } as DecisionQueueItem['payload'],
+};
+
+it('shows a row as title and amount on one line, then requester, code, kind and age on the next', () => {
+  render(<DecisionQueueRow item={row} selected={false} onSelect={vi.fn()} emphasizeWait={false} />);
+  const first = screen.getByTestId('queue-row-head');
+  expect(first).toHaveTextContent('P25 Rental crane Dec');
+  expect(within(first).getByTestId('queue-row-amount')).toHaveTextContent('Rp 90.000.000');
+  const meta = screen.getByTestId('queue-row-meta');
+  expect(meta).toHaveTextContent('Agung · PR-2611270024 · Procurement cases');
+  expect(within(meta).getByTestId('queue-row-age')).toHaveTextContent('21 days');
+});

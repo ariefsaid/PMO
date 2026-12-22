@@ -6,11 +6,11 @@ import { ownerMaterialRepository as repo } from '@/src/lib/repositories/ownerMat
 /** Owner-supplied material (#3010). Keys carry org_id; one root so a save invalidates the stage table and the rollup together. */
 const ROOT = 'owner-material';
 
-export function useMaterialLines(workOrderId: string | undefined, sectionId: string | null, page: number) {
-  return useOrgQuery([ROOT, 'lines', workOrderId, sectionId, page], () => repo.lines(workOrderId as string, sectionId, page), { enabled: Boolean(workOrderId && sectionId), staleness: 'live' });
+export function useMaterialLines(workOrderId: string | undefined, sectionId: string | null, page: number, pageSize?: number) {
+  return useOrgQuery([ROOT, 'lines', workOrderId, sectionId, page, ...(pageSize ? [pageSize] : [])], () => pageSize ? repo.lines(workOrderId as string, sectionId, page, pageSize) : repo.lines(workOrderId as string, sectionId, page), { enabled: Boolean(workOrderId && sectionId), staleness: 'live' });
 }
-export function useMaterialRollup(projectId: string | undefined, page: number) {
-  return useOrgQuery([ROOT, 'rollup', projectId, page], () => repo.rollup(projectId as string, page), { enabled: Boolean(projectId), staleness: 'live' });
+export function useMaterialRollup(projectId: string | undefined, page: number, pageSize?: number) {
+  return useOrgQuery([ROOT, 'rollup', projectId, page, ...(pageSize ? [pageSize] : [])], () => pageSize ? repo.rollup(projectId as string, page, pageSize) : repo.rollup(projectId as string, page), { enabled: Boolean(projectId), staleness: 'live' });
 }
 /** The owner's order number and ours for the work orders on one rollup page. */
 export function useOrderNumbers(ids: string[]) {

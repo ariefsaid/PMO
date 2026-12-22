@@ -907,6 +907,7 @@
     "noSpendingRecorded": "No spending recorded",
     "budgetOf": "{{amount}} budget",
     "spentOfBudget": "{{spent}} spent of {{budget}} budget",
+    "spentOfBudgetShort": "{{spent}} of {{budget}}",
     "contractShort": "Contract {{amount}}",
     "nothingOverdue": "Nothing overdue",
     "toPayOldest_one": "{{count}} to pay · oldest {{days}} days",

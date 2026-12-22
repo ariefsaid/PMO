@@ -37,6 +37,7 @@ import { RaiseQuantityChangeDialog } from './RaiseQuantityChangeDialog';
 
 import { DataTable } from '@/src/components/templates/table';
 import { normalizeDecimal } from '@/src/lib/stockFormat';
+import { usePageSize } from '@/src/hooks/usePageSize';
 /**
  * `/quantity-changes` (#2578) on the assembled list block (#3278, #3284 phase B): the block draws the header,
  * the view pills, the chips, the Group control, the Columns chooser, the Export & import menu and "Showing n
@@ -52,6 +53,7 @@ const QuantityChanges: React.FC = () => {
   const status = (QCR_STATUSES as string[]).includes(params.get('status') ?? '') ? (params.get('status') as RequestStatus) : undefined;
   const projectId = params.get('project') ?? '';
   const page = Math.max(0, Number(params.get('page') ?? '0') || 0);
+  const [pageSize, setPageSize] = usePageSize(QCR_PAGE_SIZE);
   const [raiseOpen, setRaiseOpen] = useState(false);
   const [forecastFor, setForecastFor] = useState<OverContractRow | null>(null);
   const [groupMode, setGroupMode] = useState('none');
@@ -64,7 +66,7 @@ const QuantityChanges: React.FC = () => {
     const pm = (projects.data ?? []).find((p) => p.id === projectId)?.project_manager_id ?? null;
     return can('request', 'quantityChange', { realRole, currentUserId: userId, record: { project_manager_id: pm } });
   })();
-  const filter = useMemo(() => ({ ...(status ? { status } : {}), ...(projectId ? { projectId } : {}) }), [status, projectId]);
+  const filter = useMemo(() => ({ ...(status ? { status } : {}), ...(projectId ? { projectId } : {}), ...(pageSize === QCR_PAGE_SIZE ? {} : { pageSize }) }), [status, projectId, pageSize]);
   const list = useQuantityChangeRequests(filter, page);
   const over = useOverContract(projectId || undefined, true);
   // The list's one description (columns, view pills, chip fields, group options) lives in one module so the
@@ -82,11 +84,11 @@ const QuantityChanges: React.FC = () => {
   return (
     <ListPage
       title={t('quantityChanges:title', 'Quantity change requests')}
-      count={list.data && !list.data.hasMore ? page * QCR_PAGE_SIZE + list.data.rows.length : undefined}
+      count={list.data && !list.data.hasMore ? page * pageSize + list.data.rows.length : undefined}
       toolbarCount={list.data && !list.data.hasMore && !list.isPending && !list.isError
-        ? page * QCR_PAGE_SIZE + list.data.rows.length === 1
+        ? page * pageSize + list.data.rows.length === 1
           ? t('ui:listPage.singleResult', '1 result')
-          : t('ui:listPage.searchResults', { count: page * QCR_PAGE_SIZE + list.data.rows.length, defaultValue: '{{count}} results' })
+          : t('ui:listPage.searchResults', { count: page * pageSize + list.data.rows.length, defaultValue: '{{count}} results' })
         : undefined}
       countLine={list.data?.hasMore ? t('quantityChanges:list.loadedCount', { count: list.data.rows.length, defaultValue: '{{count}} requests loaded, more available' }) : undefined}
       primaryAction={mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}>{t('quantityChanges:newRequest', 'New request')}</Button> : null}
@@ -224,8 +226,8 @@ const QuantityChanges: React.FC = () => {
                 groupBy={groupMode === 'none' ? undefined : (r) => quantityChangeGroupOf(groupMode, r, t) ?? ''}
               />
             </div>
-            <WindowPaginationFooter page={page + 1} pageSize={QCR_PAGE_SIZE} shown={list.data.rows.length}
-              hasMore={list.data.hasMore} onPageChange={(next) => setParam('page', String(next - 1))} />
+            <WindowPaginationFooter page={page + 1} pageSize={pageSize} shown={list.data.rows.length}
+              hasMore={list.data.hasMore} onPageChange={(next) => setParam('page', String(next - 1))} onPageSizeChange={setPageSize} />
           </>
         )}
       </RecordSection>

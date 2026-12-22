@@ -717,7 +717,7 @@
           "const projectOptions = useMemo(() => (projectsQuery.data ?? []).map((project) => ({ value: project.id, label: projectDisplayName(project) })), [projectsQuery.data]);"
         ],
         "read": [
-          "useImprestFloatPages(page, filters)",
+          "useImprestFloatPages(page, filters, pageSize === FLOAT_PAGE_SIZE ? undefined : pageSize)",
           "projectId ? { projectId } : {}"
         ]
       }
@@ -738,7 +738,7 @@
           "const workOrderOptions = useMemo(() => (workOrdersQuery.data ?? []).map((workOrder) => ({ value: workOrder.id, label: [workOrder.wo_number, workOrder.title].filter(Boolean).join(' · ') })), [workOrdersQuery.data]);"
         ],
         "read": [
-          "useMaterialRequestPages(filter, page, view === 'all')",
+          "useMaterialRequestPages(filter, page, view === 'all', pageSize === MATERIAL_REQUEST_PAGE_SIZE ? undefined : pageSize)",
           "workOrderId ? { workOrderId } : {}"
         ]
       }

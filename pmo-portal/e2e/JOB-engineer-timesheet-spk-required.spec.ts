@@ -11,7 +11,7 @@ async function addProject(page: Page, name: string) {
   await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(name);
   await list.getByRole('option', { name: new RegExp(name) }).first().click();
   await expect(list).toBeHidden();
-  await page.getByRole('group', { name: 'Add row' }).getByRole('button', { name: 'Add row' }).click();
+  await page.locator('#timesheets-new-row').getByRole('button', { name: 'Add this row' }).click();
 }
 
 test('engineer cannot send a missing SPK and can submit project-level time with no orders or only cancelled orders', async ({ page }) => {

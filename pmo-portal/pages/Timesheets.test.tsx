@@ -122,7 +122,7 @@ async function openProjectPicker() {
 
 async function addProjectByName(name: RegExp) {
   await pickOption(await openProjectPicker(), name);
-  await userEvent.click(within(screen.getByRole('group', { name: 'Add row' })).getByRole('button', { name: 'Add row' }));
+  await userEvent.click(within((document.getElementById('timesheets-new-row') as HTMLElement)).getByRole('button', { name: 'Add this row' }));
 }
 
 beforeEach(() => {
@@ -546,7 +546,7 @@ describe('timesheet-entry: project picker (Task 15)', () => {
     renderPage();
     await addProjectByName(/Acme Internal Platform/);
     expect(screen.getByLabelText('Acme Internal Platform, Mon hours')).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Add row' })).not.toBeInTheDocument();
+    expect(document.getElementById('timesheets-new-row')).not.toBeInTheDocument();
     await addProjectByName(/Acme Internal Platform/);
     expect(screen.getAllByLabelText('Acme Internal Platform, Mon hours')).toHaveLength(2);
     expect(saveWeekMutate).not.toHaveBeenCalled();
@@ -564,7 +564,7 @@ describe('timesheet-entry: project picker (Task 15)', () => {
     await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
     expect(screen.getByRole('option', { name: /Acme Internal Platform/ })).toBeInTheDocument();
     await user.keyboard('{ArrowDown}{Enter}');
-    await user.click(within(screen.getByRole('group', { name: 'Add row' })).getByRole('button', { name: 'Add row' }));
+    await user.click(within((document.getElementById('timesheets-new-row') as HTMLElement)).getByRole('button', { name: 'Add this row' }));
     expect(screen.getByLabelText('Acme Internal Platform, Mon hours')).toBeInTheDocument();
   });
 
@@ -595,7 +595,7 @@ describe('timesheet-entry: project picker (Task 15)', () => {
     await user.click(await screen.findByRole('button', { name: 'Show more projects' }));
     const tailOption = await screen.findByRole('option', { name: /Project 105/ });
     await user.click(tailOption);
-    await user.click(within(screen.getByRole('group', { name: 'Add row' })).getByRole('button', { name: 'Add row' }));
+    await user.click(within((document.getElementById('timesheets-new-row') as HTMLElement)).getByRole('button', { name: 'Add this row' }));
     expect(screen.getByLabelText('Project 105, Mon hours')).toBeInTheDocument();
   });
 });
@@ -1312,7 +1312,7 @@ describe('S-28: long project names in the add-project picker (RF-061)', () => {
     expect(option).toHaveTextContent(longName);
     expect(option).toHaveTextContent('P-777');
     await userEvent.click(option);
-    await userEvent.click(within(screen.getByRole('group', { name: 'Add row' })).getByRole('button', { name: 'Add row' }));
+    await userEvent.click(within((document.getElementById('timesheets-new-row') as HTMLElement)).getByRole('button', { name: 'Add this row' }));
     expect(screen.getByLabelText(`${longName}, Mon hours`)).toBeInTheDocument();
   });
 
@@ -1325,7 +1325,7 @@ describe('S-28: long project names in the add-project picker (RF-061)', () => {
     const option = await screen.findByRole('option', { name: /Regional DC/ });
     expect(option).toHaveTextContent(`Regional DC${longName} · P-777`);
     await userEvent.click(option);
-    await userEvent.click(within(screen.getByRole('group', { name: 'Add row' })).getByRole('button', { name: 'Add row' }));
+    await userEvent.click(within((document.getElementById('timesheets-new-row') as HTMLElement)).getByRole('button', { name: 'Add this row' }));
     expect(screen.getByLabelText('Regional DC, Mon hours')).toBeInTheDocument();
     expect(screen.getAllByTitle(longName).length).toBeGreaterThan(0);
   });

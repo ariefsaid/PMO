@@ -18,7 +18,7 @@ export type FxRatePage = { rows: FxRateRow[]; nextCursor: string | null; total: 
 export type FxCommitCounts = { new: number; changed: number; unchanged: number };
 
 export interface FxRatesRepository {
-  list(before?: string): Promise<FxRatePage>;
+  list(before?: string, pageSize?: number): Promise<FxRatePage>;
   existing(dates: string[]): Promise<Pick<FxRateRow, 'rate_date' | 'rate'>[]>;
   onDate(base: string, quote: string, onDate: string): Promise<FxRateMatch | null>;
   upsert(rows: FxRateInput[]): Promise<FxCommitCounts>;
