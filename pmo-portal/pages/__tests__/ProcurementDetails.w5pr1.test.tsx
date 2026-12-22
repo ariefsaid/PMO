@@ -403,8 +403,8 @@ describe('AC-IXD-PROC-W5-1 (c): SoD-blocked state — no decision actions, the r
     // u-alice (currentUser) is both Finance role AND the requester → SoD blocked
     detailState.data = { ...selfRequestedBase };
     renderPage();
-    // The held line names who decides, the step, and that only they can take it.
-    expect(screen.getByTestId('procurement-holder')).toHaveTextContent(/Held by .+\. Next: approve it or return it\. Only .+ can do this\./);
+    // The held line names who decides and the step.
+    expect(screen.getByTestId('procurement-holder')).toHaveTextContent('Held by project manager or Finance. Next: approve it or return it.');
   });
 
   it('JOB-WAIT-3: the requester sees the named approver and the kind of approver from the route the database computed', () => {

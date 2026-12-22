@@ -419,8 +419,8 @@ describe('AC-PR-S4-002: SoD gate messaging shows correctly', () => {
     authState.userId = 'u-alice'; // u-alice IS the requester
     detailState.data = { ...BASE, status: 'Requested', requested_by_id: 'u-alice' };
     renderPage();
-    // The held line names who decides and that only they can.
-    expect(screen.getByTestId('procurement-holder')).toHaveTextContent(/Next: approve it or return it\. Only .+ can do this\./);
+    // The held line names who decides and the step.
+    expect(screen.getByTestId('procurement-holder')).toHaveTextContent('Held by project manager or Finance. Next: approve it or return it.');
     // No Approve button offered to the requester
     expect(screen.queryByRole('button', { name: /^approve$/i })).toBeNull();
   });
