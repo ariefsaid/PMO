@@ -86,7 +86,7 @@ const StockWorkOrderTransfer: React.FC = () => {
             : paperRequired && !paper ? t('form.bar.addPaper')
               : lines.map((line) => !line.itemId ? t('form.receiveBar.pickItem')
                 : !line.quantity.trim() ? t('form.receiveBar.enterQuantity') : undefined).find(Boolean);
-  const frame = (body: React.ReactNode) => <ListPage forceFrame bodyClassName="p-3" sectionNavigation={<StockTabs />}
+  const frame = (body: React.ReactNode, plain = false) => <ListPage forceFrame={!plain} bodyClassName={plain ? undefined : 'p-3'} sectionNavigation={<StockTabs />}
     title={t('workOrderTransfer.title')} help={<p>{t('workOrderTransfer.intro')}</p>}>{body}</ListPage>;
   if (!enabled) return frame(<ListState variant="empty" icon="folder" title={t('workOrderTransfer.off.title')} sub={t('workOrderTransfer.off.sub')} />);
   if (realRole !== effectiveRole) return frame(<><ListState variant="empty" icon="folder" title={t('transfers.viewOnly')} /><FormBar submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={cancelMove} onSubmit={() => {}} disabled reason={t('transfers.viewOnly')} /></>);
@@ -188,6 +188,6 @@ const StockWorkOrderTransfer: React.FC = () => {
         onCancel={() => { if (!busy) setConfirm(false); }}
       />
     </>
-  );
+  , true);
 };
 export default StockWorkOrderTransfer;
