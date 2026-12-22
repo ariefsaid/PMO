@@ -267,11 +267,11 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
       {meta && metaFullWidth && <div id={metaId} className="mt-0.5 text-sm font-normal text-muted-foreground">{meta}</div>}
       {(holder || (holderEnd && !hasFacts)) && <Separator className="mt-3" />}
       {(holder || (holderEnd && !hasFacts)) && <div className="mt-3 flex items-start justify-between gap-3 text-sm text-muted-foreground"><div className="min-w-0 flex-1">{holder}</div>{holderEnd && <div className="shrink-0">{holderEnd}</div>}</div>}
-      {factsRow && <>{!holder && <Separator className="mt-3" />}<div className={cn('mt-3', endBesideFacts && 'flex items-start gap-3')}><div className="min-w-0 flex-1">{factsRow}</div>{endBesideFacts && !(stats && stats.length > 0) && <div className="shrink-0">{holderEnd}</div>}</div></>}
+      {factsRow && <>{!holder && <Separator className="mt-3" />}<div className={cn('mt-3', endBesideFacts && 'flex items-start gap-3 max-sm:flex-col-reverse max-sm:gap-1')}><div className="min-w-0 flex-1">{factsRow}</div>{endBesideFacts && !(stats && stats.length > 0) && <div className="shrink-0">{holderEnd}</div>}</div></>}
       {stats && stats.length > 0 && (
         <>
           {!holder && <Separator className="mt-3" />}
-          <div className={endBesideFacts ? 'mt-3 flex items-start gap-3' : 'contents'}>
+          <div className={endBesideFacts ? 'mt-3 flex items-start gap-3 max-sm:flex-col-reverse max-sm:gap-1' : 'contents'}>
           <div
             className={cn(endBesideFacts ? 'min-w-0 flex-1 grid gap-x-4 gap-y-2' : 'mt-3 grid gap-x-4 gap-y-2')}
             // Deliberate exception to "columns end level" (owner ruling): a long name wraps whole, so its fact ends lower.
