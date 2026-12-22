@@ -74,6 +74,11 @@ describe('Management pack money display (#1260, #1437)', () => {
     }
   });
 
+  it('the table heading has the same 16 px side padding as the filters above it', () => {
+    renderPage();
+    expect(screen.getByRole('heading', { name: /Projects as at/ })).toHaveClass('px-4');
+  });
+
   it('on a phone the figures sit under the title, before the table', () => {
     renderPage();
     const figures = screen.getByRole('region', { name: 'Report figures' });
