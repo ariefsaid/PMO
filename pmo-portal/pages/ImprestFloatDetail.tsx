@@ -7,7 +7,9 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useQueueBack } from '@/src/hooks/useRowReturn';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
-import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine } from '@/src/components/templates/RecordHolderLine';
+import { metaLine } from '@/src/lib/ui/metaLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordDateActivity } from '@/src/components/blocks/ActivityPanel';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
@@ -240,6 +242,11 @@ const ImprestFloatDetail: React.FC = () => {
     } : {}),
   }));
 
+  // The four cash facts keep their places while the position loads or fails (the approved figure states).
+  const factLabels = [t('imprest:position.cash', 'Cash in hand'), t('imprest:position.float', 'Limit'), t('imprest:position.advancesOut', 'Advances given'), t('imprest:position.receiptsWaiting', 'Receipts waiting')];
+  const factStates: PageStat[] | undefined = position.isPending ? factLabels.map((label) => ({ label, value: null, state: 'loading' as const }))
+    : position.isError ? factLabels.map((label) => ({ label, value: null, state: 'failed' as const, onRetry: () => void position.refetch() })) : undefined;
+
   return (
     <RequesterRoutesScope asks={routeAsks}>
     {/* One record, one anatomy (map #3277 rule 10): the trail from its data, then the header, then its panels.
@@ -248,9 +255,11 @@ const ImprestFloatDetail: React.FC = () => {
       headerCard
       sidePanel={<RecordDateActivity title={t('imprest:recordActivity.title')} description={t('imprest:recordActivity.description')} label={t('imprest:recordActivity.created')} date={formatDay(flt.created_at)} />}
       parentInBreadcrumb={canOpenBreadcrumbParent('/imprest', breadcrumbRole)}
+      backOnPhone
       trail={[{ label: t('imprest:list.title', 'Site cash'), href: '/imprest' }, { label: flt.project?.name ?? t('imprest:detail.unknownProject', 'Site cash') }]}
       back={{ label: backLabel, onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader panelInset showAllStats dockPrimaryOnMobile name={flt.project?.name ?? '—'}
+        holder={<RecordHolderLine testId="imprest-holder" {...(flt.archived_at || !flt.custodian?.full_name ? (flt.archived_at ? {} : { unavailable: t('imprest:holder.unavailable', 'The custodian is not available to show.') }) : { holder: flt.custodian.full_name })} />}
         primaryAction={headerActions[0] ? <Button variant="primary" size="sm" onClick={headerActions[0].onSelect}>{headerActions[0].label}</Button> : undefined}
         menuItems={headerActions.slice(1)}
         stats={pos ? [
@@ -258,15 +267,14 @@ const ImprestFloatDetail: React.FC = () => {
           { label: t('imprest:position.float', 'Limit'), value: <span data-testid="figure-float">{money(pos.float_amount)}{pendingLimit && <span className="block text-control font-normal text-muted-foreground" data-testid="limit-waiting-for">{money(pendingLimit.proposed_amount)}<RequesterRouteNote kind="limit_change" recordId={pendingLimit.id} testId="limit-waiting-route" prefix=" · " expectAction="approve" /></span>}</span>, figure: true },
           { label: t('imprest:position.advancesOut', 'Advances given'), value: <span data-testid="figure-advances">{money(pos.advances_out)}</span>, figure: true },
           { label: t('imprest:position.receiptsWaiting', 'Receipts waiting'), value: <span data-testid="figure-receipts">{money(pos.receipts_waiting)}</span>, figure: true },
-        ] : undefined}
+        ] : factStates}
         status={flt.archived_at
           ? <StatusPill variant="neutral">{t('imprest:detail.archived', 'Archived')}</StatusPill>
           : <StatusPill record="imprest" state="Active" />}
-        meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>{t('imprest:detail.floatRef', 'Ref. {{id}}', { id: flt.id.slice(0, 8) })}</span>
-          <span>{t('imprest:detail.custodian', 'Custodian: {{name}}', { name: flt.custodian?.full_name ?? '—' })}</span>
-          {flt.erp_cash_account_ref && <span data-testid="cash-account">{t('imprest:cash.title', 'ERP cash account')}: <span className="font-medium text-foreground">{flt.erp_cash_account_ref}</span> {t('imprest:cash.fixed', '· set once, cannot be changed')}</span>}
-        </span>}>
+        meta={metaLine([
+          <span>{t('imprest:detail.floatRef', 'Ref. {{id}}', { id: flt.id.slice(0, 8) })}</span>,
+          flt.erp_cash_account_ref && <span data-testid="cash-account">{t('imprest:cash.title', 'ERP cash account')}: <span className="font-medium text-foreground">{flt.erp_cash_account_ref}</span> {t('imprest:cash.fixed', '· set once, cannot be changed')}</span>,
+        ])}>
         {/* Nothing for a viewer who can bind it to act on: one muted line in the header, not a panel of its own. */}
         {!flt.erp_cash_account_ref && !mayBindCash && <p>{t('imprest:cash.unset', 'Not linked to an accounting cash account yet, so these movements stay in PMO.')}</p>}
       </RecordHeader>}

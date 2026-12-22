@@ -1,4 +1,12 @@
 {
+  "holder": {
+    "nextSubmit": "kirim untuk persetujuan.",
+    "nextResubmit": "ubah lalu kirim lagi.",
+    "authorUnavailable": "Pembuat tidak dapat ditampilkan.",
+    "nextDecide": "setujui atau kembalikan.",
+    "client": "klien",
+    "nextRespond": "terima atau tolak."
+  },
   "actions": {
     "accepted": "Klien menyetujui",
     "approve": "Setujui",

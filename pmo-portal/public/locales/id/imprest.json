@@ -82,10 +82,12 @@
   "note": {
     "readFull": "Baca catatan lengkap"
   },
+  "holder": {
+    "unavailable": "Pemegang kas tidak dapat ditampilkan."
+  },
   "detail": {
     "active": "Aktif",
     "back": "Kas lapangan",
-    "custodian": "Pemegang kas: {{name}}",
     "errorTitle": "Gagal memuat kas lapangan ini",
     "notFound": "Kas lapangan tidak ditemukan",
     "notFoundSub": "Tidak ada, atau Anda tidak memiliki akses.",

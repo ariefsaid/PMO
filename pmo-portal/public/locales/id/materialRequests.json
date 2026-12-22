@@ -1,4 +1,12 @@
 {
+  "holder": {
+    "stockKeeper": "petugas stok",
+    "nextStep": "putuskan langkah {{n}} dari {{of}}.",
+    "nextDecide": "putuskan.",
+    "nextSend": "ubah lalu kirim.",
+    "nextSendStock": "pilih gudang dan kirim stok.",
+    "nextPost": "posting transfer."
+  },
   "detail": {
     "raisedBy": "Diajukan oleh",
     "actedBy": "{{who}}, {{date}}",

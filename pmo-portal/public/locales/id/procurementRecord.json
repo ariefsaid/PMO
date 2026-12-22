@@ -58,6 +58,19 @@
     "addQuote": "Tambah penawaran",
     "requestQuotes": "Minta penawaran"
   },
+  "holder": {
+    "nextSubmit": "kirim untuk persetujuan.",
+    "nextDecide": "setujui atau kembalikan.",
+    "nextReceive": "catat penerimaan.",
+    "finance": "Keuangan",
+    "nextPay": "bayar."
+  },
+  "facts": {
+    "project": "Proyek",
+    "supplier": "Supplier",
+    "total": "Nilai total",
+    "hiddenFix": "Minta akses ke admin"
+  },
   "meta": {
     "raisedBy": "Diajukan oleh"
   },

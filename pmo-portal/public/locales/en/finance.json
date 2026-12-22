@@ -3,10 +3,14 @@
   "budgetCategoryCount_one": "{{count}} budget category",
   "budgetCategoryCount_other": "{{count}} budget categories",
   "invoice": {
+    "holder": {
+      "none": "No holder is named.",
+      "nextPayment": "wait for payment."
+    },
     "waiting": {
       "nobody": "No other Finance or Admin can approve this invoice right now.",
       "missingAuthor": "This invoice has no recorded author, so it cannot be approved yet.",
-      "retry": "Try again"
+      "next": "approve it."
     }
   },
   "area": {
@@ -229,7 +233,7 @@
     "businessDayUnavailable": "Business day unavailable; overdue results cannot be calculated.",
     "retryBusinessDay": "Retry business day",
     "overdueUnavailable": "Overdue results are unavailable",
-    "evidenceLoadError": "Couldn't load the invoice lines from the accounting system.",
+    "evidenceLoadError": "Invoice lines could not be loaded.",
     "amount": "Amount",
     "outstandingUnknown": "The outstanding balance is not known yet: the accounting system has not reported it for this invoice.",
     "mobileInvoiceAmount": "Invoice total excl. tax",

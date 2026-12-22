@@ -1,4 +1,12 @@
 {
+  "holder": {
+    "stockKeeper": "the stock keeper",
+    "nextStep": "decide step {{n}} of {{of}}.",
+    "nextDecide": "decide it.",
+    "nextSend": "edit it and send it.",
+    "nextSendStock": "choose the warehouse and send the stock.",
+    "nextPost": "post the transfer."
+  },
   "detail": {
     "raisedBy": "Raised by",
     "actedBy": "{{who}}, {{date}}",
