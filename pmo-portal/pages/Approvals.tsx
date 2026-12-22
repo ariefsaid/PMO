@@ -2,7 +2,6 @@ import { QueueSummary } from '@/src/components/blocks/AttentionRow';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
-import { Button } from '@/src/components/blocks/ActionButton';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -29,7 +28,7 @@ import { SalesInvoiceApprovalSection } from './approvals/SalesInvoiceApprovalSec
 import { PushAttentionSection } from './approvals/PushAttentionSection';
 import { EmployeeLinkConfirmSection } from './approvals/EmployeeLinkConfirmSection';
 import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection';
-import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
+import { DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { DecisionKindRule, DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { DecisionRecordBar } from './approvals/DecisionRecordBar';
