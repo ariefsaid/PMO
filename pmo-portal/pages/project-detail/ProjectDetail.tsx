@@ -339,7 +339,7 @@ const ProjectDetailBody: React.FC = () => {
           setArea={setArea}
           isPipeline={isPipelineRecord}
           header={header}
-          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} /></React.Suspense></div> : <ProjectIssuesLink projectId={project.id} />}
+          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} /></React.Suspense></div> : <div className="px-4 empty:hidden"><ProjectIssuesLink projectId={project.id} /></div>}
           back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
           overviewPending={overview.isLoading}
           openExternalActivity={activityEntry ? () => setActivityOpen(true) : undefined}
