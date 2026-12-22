@@ -56,6 +56,14 @@ describe('/equipment/assets list (S6.4)', () => {
     h.del = vi.fn().mockResolvedValue(undefined);
   });
 
+  it('leads each row with the asset name and shows the code muted after it', () => {
+    renderPage();
+    const code = screen.getByText('EQU-1');
+    const name = screen.getByText('Loader 1');
+    expect(code.className).toContain('text-muted-foreground');
+    expect(name.compareDocumentPosition(code) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('lets an authorised reader filter, page forward and back, then open an asset', async () => {
     h.role = 'Admin';
     const assets = Array.from({ length: 51 }, (_, i) => asset(`a${i}`, `EQU-${String(i).padStart(2, '0')}`, `Journey asset ${String(i).padStart(2, '0')}`));

@@ -1,4 +1,5 @@
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
+import { RecordNameCell } from '@/src/components/blocks/RecordNameCell';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -73,8 +74,8 @@ const EquipmentAssetsPage: React.FC = () => {
   };
 
   const columns: Column<EquipmentAssetRow>[] = [
-    { key: 'code', header: t('equipment:assets.code', 'Code'), kind: 'primary', rowHeader: true, cell: (a) => <span className="record-id font-semibold text-foreground">{a.code}</span> },
-    { key: 'name', header: t('equipment:assets.name', 'Name'), cell: (a) => <span>{a.name}</span> },
+    { key: 'name', header: t('equipment:assets.name', 'Name'), kind: 'primary', rowHeader: true, primaryTitle: (a) => a.name, cell: (a) => <RecordNameCell name={a.name} code={a.code} strong />, exportValue: (a) => a.name },
+    { key: 'code', header: t('equipment:assets.code', 'Code'), exportOnly: true, cell: (a) => a.code, exportValue: (a) => a.code },
     { key: 'ownership', header: t('equipment:assets.ownership', 'Owned or rented'), cell: (a) => (a.ownership === 'rented' ? t('equipment:assets.rented', 'Rented') : t('equipment:assets.owned', 'Owned')) },
     { key: 'unit', header: t('equipment:assets.unit', 'Default unit'), cell: (a) => unitLabel(t, a.default_unit) },
     { key: 'ref', header: t('equipment:assets.externalRef', 'ERP reference'),

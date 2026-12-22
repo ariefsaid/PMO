@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { RecordNameCell } from '@/src/components/blocks/RecordNameCell';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -170,12 +171,7 @@ const Materials: React.FC = () => {
   const columns: Column<StockItemPageRow>[] = useMemo(() => [
     {
       key: 'code', header: t('setup.columns.code'), label: t('setup.columns.code'), kind: 'primary', rowHeader: true, sortKey: 'code',
-      cell: (r) => (
-        <div className={`min-w-0 ${r.archived_at ? 'opacity-60' : ''}`}>
-          <span className="block truncate record-id font-semibold text-foreground">{r.code}</span>
-          <span className="block truncate text-sm text-muted-foreground">{r.name}</span>
-        </div>
-      ),
+      cell: (r) => <RecordNameCell name={r.name} code={r.code} strong className={r.archived_at ? 'opacity-60' : undefined} />,
       exportValue: (r) => r.code,
     },
     { key: 'unit', header: t('setup.columns.unit'), label: t('setup.columns.unit'), cell: (r) => <span>{unitName.get(r.unit_id) ?? ''}</span> },

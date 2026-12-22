@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { RecordNameCell } from '@/src/components/blocks/RecordNameCell';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { parsePageParam } from '@/src/hooks/usePageParam';
@@ -333,8 +334,8 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
     } catch (err) { setProblem(writeError(err)); }
   };
   const columns: Column<CrewRow>[] = [
-    { key: 'code', header: t('crews:code', 'Code'), kind: 'primary', rowHeader: true, cell: (c) => <span className="record-id font-semibold text-foreground">{c.code}</span> },
-    { key: 'name', header: t('crews:name', 'Name'), cell: (c) => c.name },
+    { key: 'name', header: t('crews:name', 'Name'), kind: 'primary', rowHeader: true, primaryTitle: (c) => c.name, cell: (c) => <RecordNameCell name={c.name} code={c.code} strong />, exportValue: (c) => c.name },
+    { key: 'code', header: t('crews:code', 'Code'), exportOnly: true, cell: (c) => c.code, exportValue: (c) => c.code },
     { key: 'kind', header: t('crews:kind', 'Crew type'), size: 150, cell: (c) => (c.kind === 'vendor' ? t('crews:kindVendor', 'Vendor crew') : t('crews:kindOwn', 'Own staff')) },
     { key: 'controller', header: t('crews:controller', 'Field controller'), minSize: 190, cell: (c) => controllerName(c.field_controller_id) },
   ];
