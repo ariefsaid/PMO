@@ -4,6 +4,7 @@ import { JobStartOnMount } from '@/src/lib/analytics/JobStartOnMount';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
 import { TextField } from '@/src/components/blocks/fields';
+import { ListState } from '@/src/components/blocks/ListState';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatTableMoney } from '@/src/lib/format';
 import { moneyText, moneyUnits } from '@/src/lib/projectFinances';
@@ -133,7 +134,15 @@ const WorkOrderPlanModal: React.FC<Props> = ({ projectId, workOrder, plans, port
       <FormGrid>
         {field('direct_budget')}
       </FormGrid>
-      {categories.length > 0 && (
+      {catalogue.isError ? (
+        <div className="mt-3.5" data-testid="wo-plan-category-split-failed">
+          <ListState variant="error" section={t('plan.splitTitle', 'Direct budget by cost category')} onRetry={() => void catalogue.refetch()} retrying={catalogue.isFetching} />
+        </div>
+      ) : !catalogue.data ? (
+        <div className="mt-3.5" data-testid="wo-plan-category-split-loading">
+          <ListState variant="loading" rows={2} section={t('plan.splitTitle', 'Direct budget by cost category')} />
+        </div>
+      ) : categories.length > 0 && (
         <FormSection framed className="mt-3.5" data-testid="wo-plan-category-split" legend={t('plan.splitTitle', 'Direct budget by cost category')}>
           <FormGrid>
             {categories.map((c) => (

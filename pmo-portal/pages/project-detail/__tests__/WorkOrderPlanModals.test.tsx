@@ -4,8 +4,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 /** #2519 — the split editor's live sum (FR-WPVA-022) and the plan editor's save path (FR-WPVA-001/002). */
 const h = vi.hoisted(() => ({ setSplit: vi.fn(), clearSplit: vi.fn(), saveBatch: vi.fn() }));
-const cats = vi.hoisted(() => ({ rows: [] as Array<{ id: string; code: string; name: string; archived_at: string | null }> }));
-vi.mock('@/src/hooks/useWorkOrderCostCategories', () => ({ useWorkOrderCostCategories: () => ({ data: cats.rows }) }));
+const cats = vi.hoisted(() => ({ rows: [] as Array<{ id: string; code: string; name: string; archived_at: string | null }>, state: 'ready' as 'ready' | 'loading' | 'error', refetch: vi.fn() }));
+vi.mock('@/src/hooks/useWorkOrderCostCategories', () => ({ useWorkOrderCostCategories: () => ({
+  data: cats.state === 'ready' ? cats.rows : undefined, isError: cats.state === 'error', isFetching: false, refetch: cats.refetch,
+}) }));
 vi.mock('@/src/hooks/useWorkOrderPlanVsActual', () => ({
   useSetSharedSplit: () => ({ mutateAsync: h.setSplit }),
   useClearSharedSplit: () => ({ mutateAsync: h.clearSplit }),
@@ -18,7 +20,7 @@ import { planValueProblem, splitSum } from '@/src/lib/workOrderPlanVsActual';
 
 const wo = (id: string, n: string) => ({ id, woNumber: n, title: n, status: 'Issued' as const, currency: 'IDR', revenue: null, revenueComplete: false });
 
-beforeEach(() => { for (const f of Object.values(h)) f.mockReset(); cats.rows = []; });
+beforeEach(() => { for (const f of Object.values(h)) f.mockReset(); cats.rows = []; cats.state = 'ready'; cats.refetch.mockReset(); });
 
 describe('splitSum / planValueProblem', () => {
   it('sums exactly in millionths and refuses an unreadable entry', () => {
@@ -154,5 +156,25 @@ describe('WorkOrderPlanModal: MP3.12 direct budget by cost category', () => {
     fireEvent.submit(screen.getByLabelText('Materials').closest('form') as HTMLFormElement);
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(h.saveBatch).toHaveBeenCalledWith({ workOrderId: 'A', changes: [{ kind: 'direct_budget', value: null, note: null, categoryId: 'mat' }] });
+  });
+});
+
+describe('WorkOrderPlanModal: the category list read', () => {
+  it('shows the failed-section state with Retry when the category list cannot be read, never a silent gap', () => {
+    cats.state = 'error';
+    render(<WorkOrderPlanModal projectId="p1" workOrder={wo('A', 'WO-1')} onClose={() => {}} plans={[]} portions={[]} />);
+    const failed = screen.getByTestId('wo-plan-category-split-failed');
+    expect(failed.textContent).toContain('Direct budget by cost category could not be loaded.');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(cats.refetch).toHaveBeenCalled();
+    // The rest of the plan stays editable.
+    expect(screen.getByLabelText('Direct budget (IDR)')).toBeTruthy();
+  });
+
+  it('shows a loading state while the category list loads', () => {
+    cats.state = 'loading';
+    render(<WorkOrderPlanModal projectId="p1" workOrder={wo('A', 'WO-1')} onClose={() => {}} plans={[]} portions={[]} />);
+    expect(screen.getByTestId('wo-plan-category-split-loading')).toBeTruthy();
+    expect(screen.queryByTestId('wo-plan-category-split')).toBeNull();
   });
 });
