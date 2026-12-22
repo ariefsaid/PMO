@@ -328,6 +328,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   const { archive, remove, setContractValue } = useProjectMutations();
   const navigate = useNavigate();
   const isDesktopHeader = useIsDesktop();
+  const phone = !useIsDesktop(640);
   const detailsPopupRef = useRef<HTMLDivElement>(null);
   const headerAnchorRef = useRef<HTMLDivElement>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -591,7 +592,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // The state's own verb (Raise invoice, Chase payment) is the primary action when the page offers one;
   // otherwise Edit is. Edit stays one click away either way.
   // Phone keeps the header to one row: Edit moves into the menu there.
-  const editInMenu = canEdit && primaryRendered;
+  const editInMenu = canEdit && (primaryRendered || (compact && phone));
   const editButton = canEdit && !editInMenu ? (
     <Button variant="primary" size="sm" className="touch-target" onClick={onEditProject}>
       <Icon name="pencil" />{t('projectDetail.header.action.edit', 'Edit')}
@@ -789,7 +790,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         metaFullWidth={compact}
         actionsOnTitleRow
         dockPrimaryOnMobile={compact}
-        mobilePrimaryHidden={compact && !primaryRendered && !canEdit}
+        mobilePrimaryHidden={compact && !primaryRendered}
         actions={compact ? undefined : secondaryAction}
         primaryAction={headerPrimary}
         menuItems={menuItems}

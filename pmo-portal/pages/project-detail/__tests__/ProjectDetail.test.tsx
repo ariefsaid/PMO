@@ -419,13 +419,32 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(screen.queryByRole('heading', { name: 'Phase timeline' })).not.toBeInTheDocument();
   });
 
-  it('UX-002: mobile keeps Edit docked and record-wide transitions discoverable', async () => {
+  it('phone: a tab other than Overview shows the name, status and tabs only, so its work starts on the first screen', async () => {
+    desktopBox.value = false;
+    await renderAt('/projects/p1/documents');
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByTestId('project-facts-line')).not.toBeInTheDocument();
+    expect(within(header).queryByRole('button', { name: 'History' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('record-mobile-primary')).not.toBeInTheDocument();
+  });
+
+  it('phone: Overview keeps every fact and names the project manager once', async () => {
+    desktopBox.value = false;
+    await renderAt('/projects/p1');
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByRole('button', { name: 'History' })).toBeInTheDocument();
+    expect(within(header).getByText('Dates')).toBeInTheDocument();
+    expect(within(header).queryByText('Project manager')).not.toBeInTheDocument();
+  });
+
+  it('UX-002: mobile keeps Edit and record-wide transitions discoverable in the menu', async () => {
     desktopBox.value = false;
     await renderAt('/projects/p1/documents');
 
-    expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Edit' })).toBeVisible();
     expect(await within(screen.getByRole('tabpanel')).findByText('Document register', undefined, { timeout: LAZY_TAB_TIMEOUT })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Project details' }));
     expect(await screen.findByRole('button', { name: /change status/i })).toBeInTheDocument();
   });
