@@ -135,14 +135,14 @@ describe('FR-WAIT-006 timesheetWaitingForText — route facts, not a flat label'
 
   it('words the same facts in Bahasa Indonesia', async () => {
     await t.changeLanguage('id');
-    const idLabels = { lineManager: 'atasan langsung', role: (role: string) => role === 'Admin' ? 'Admin' : role };
+    const idLabels = { lineManager: 'manajer langsung', role: (role: string) => role === 'Admin' ? 'Admin' : role };
     expect(timesheetWaitingForText({
       routeKind: 'line_manager',
       approvers: [
         { id: 'm', name: 'Ani', role: 'line_manager' },
         { id: 'a', name: 'Budi', role: 'Admin' },
       ],
-    }, t.t, idLabels)).toBe('Menunggu Ani, atasan langsung atau Admin');
+    }, t.t, idLabels)).toBe('Menunggu Ani, manajer langsung atau Admin');
     await t.changeLanguage('en');
   });
 });
