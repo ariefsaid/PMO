@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { renderWithQueryClient } from '@/test/renderWithQueryClient';
@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   orgDay: '2026-10-27',
   orgCurrency: 'IDR',
   versions: [] as unknown[],
+  versionsError: false,
+  versionsRefetch: vi.fn(),
   finances: null as unknown,
   financeRefetch: vi.fn(),
   invoices: [] as unknown[],
@@ -37,7 +39,7 @@ vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ effectiveRole: state.role, realRole: state.role }),
 }));
 vi.mock('@/src/hooks/useBudget', () => ({
-  useBudgetVersions: () => ({ data: state.versions, isPending: false, isError: false, refetch: vi.fn() }),
+  useBudgetVersions: () => ({ data: state.versions, isPending: false, isError: state.versionsError, refetch: state.versionsRefetch }),
 }));
 vi.mock('@/src/hooks/useProjectFinances', () => ({
   useProjectFinances: () => ({ data: state.finances, isPending: false, isError: false, refetch: state.financeRefetch }),
@@ -88,6 +90,7 @@ beforeEach(() => {
   state.role = 'Project Manager';
   state.orgDay = '2026-10-27';
   state.versions = [];
+  state.versionsError = false;
   state.invoices = [];
   state.invoicesPending = false;
   state.invoicesError = false;
@@ -104,6 +107,16 @@ beforeEach(() => {
 afterEach(() => resetActiveLocale());
 
 describe('ProjectBlocks floor', () => {
+  it('a Spent figure whose read failed keeps its tile, shows no number and offers Retry', async () => {
+    state.versionsError = true;
+    renderWithQueryClient(<MemoryRouter><MoneyBlock project={project} /></MemoryRouter>);
+    const spent = (await screen.findByText('Spent')).closest('[data-testid="stat-tile"]') as HTMLElement;
+    expect(spent).toHaveTextContent('Could not be loaded');
+    expect(spent.textContent).not.toMatch(/\d/);
+    await userEvent.click(within(spent).getByRole('button', { name: 'Retry' }));
+    expect(state.versionsRefetch).toHaveBeenCalled();
+  });
+
   it('shows the contract as a lead tile instead of a table-sized panel value', async () => {
     state.boqItems = [{ id: 'boq-1', quantity: 10, rate: 100 }];
     renderWithQueryClient(<MemoryRouter><MoneyBlock project={project} /></MemoryRouter>);

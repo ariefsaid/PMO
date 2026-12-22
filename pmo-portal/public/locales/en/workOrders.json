@@ -89,6 +89,10 @@
   },
   "billing": {
     "noFigures": "No billing figures for this work order yet.",
+    "zeroInvoiced": "No invoices submitted yet",
+    "zeroPending": "Nothing waiting for payment",
+    "zeroPaid": "No payment received yet",
+    "zeroRemaining": "Nothing remaining",
     "invoiced": "Invoiced",
     "pending": "Pending",
     "paid": "Paid",

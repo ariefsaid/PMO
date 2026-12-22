@@ -92,7 +92,7 @@ describe('live Reports money honesty (adapted from RevenueByProject)', () => {
     h.query = { data: undefined, isPending: false, isError: true, error: new Error('network'), refetch: vi.fn() };
     renderPage();
 
-    expect(screen.getByText("Couldn't load Reports")).toBeInTheDocument();
+    expect(screen.getByText("Reports could not be loaded.")).toBeInTheDocument();
     expect(screen.queryAllByTestId(/^pack-cell-/)).toHaveLength(0);
     expect(screen.queryByText(/\$0(?:\.00)?/)).not.toBeInTheDocument();
   });
@@ -278,11 +278,11 @@ describe('live Reports money honesty (adapted from RevenueByProject)', () => {
     h.query = { data: undefined, isPending: false, isError: true, error: new Error('net::ERR_TIMED_OUT'), refetch: reportRefetch };
     const { unmount: unmountA } = renderPage();
 
-    expect(screen.getByText("Couldn't load Reports")).toBeInTheDocument();
+    expect(screen.getByText("Reports could not be loaded.")).toBeInTheDocument();
     expect(screen.queryByText(/net::ERR_TIMED_OUT/)).not.toBeInTheDocument();
     expect(screen.queryAllByTestId(/^pack-cell-/)).toHaveLength(0);
 
-    const reportRetry = screen.getByRole('button', { name: 'Retry' });
+    const reportRetry = screen.getAllByRole('button', { name: 'Retry' }).at(-1)!;
     await user.click(reportRetry);
     expect(reportRefetch).toHaveBeenCalledTimes(1);
     unmountA();

@@ -16,7 +16,7 @@ import { TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
-import { Figure as MoneyFigure } from '@/src/components/blocks/figures';
+import { Figure as MoneyFigure, StatTiles } from '@/src/components/blocks/figures';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useAuth } from '@/src/auth/useAuth';
@@ -53,14 +53,6 @@ type Dialog =
   | { kind: 'count' }
   | null;
 const REP_TO = { approveReplenishment: 'Approved', rejectReplenishment: 'Rejected', payReplenishment: 'Paid', cancelReplenishment: 'Cancelled' } as const;
-
-const PositionFigure: React.FC<{ label: string; value: React.ReactNode; id: string; lead?: boolean; note?: React.ReactNode }> = ({ label, value, id, lead, note }) => (
-  <div data-testid={`figure-${id}`} className={lead ? 'col-span-full' : 'max-sm:last:col-span-2'}>
-    <dt className={lead ? 'text-control font-medium text-foreground' : 'text-control text-muted-foreground'}>{label}</dt>
-    <dd><MoneyFigure>{value}</MoneyFigure></dd>
-    {note && <dd className="text-control text-muted-foreground">{note}</dd>}
-  </div>
-);
 
 /** `/imprest/:floatId` (FR-IMP-071): position, month plan, plans, receipts, replenishments and counts. The RPCs decide; this hides. */
 const ImprestFloatDetail: React.FC = () => {
@@ -285,22 +277,29 @@ const ImprestFloatDetail: React.FC = () => {
       idBase="imprest-float"
     >
       <RecordStack>
-      {position.isPending && <ListState variant="loading" rows={3} />}
+      {position.isPending && (
+        <RecordSection title={t('imprest:detail.position', 'Position')}>
+          <StatTiles columns={3} tiles={[
+            { label: t('imprest:position.inFlight', 'Top-up on its way'), value: null, loading: true },
+            { label: t('imprest:position.gap', 'Still needed'), value: null, loading: true },
+          ]} />
+        </RecordSection>
+      )}
       {!position.isPending && (position.isError || !pos) && (
-        <ListState variant="error" title={t('imprest:detail.positionError', "Couldn't load the cash position")}
+        <ListState variant="error" section={t('imprest:detail.position', 'Position')}
           sub={t('imprest:detail.positionErrorSub', 'No figure is shown and actions are paused until the position loads.')}
           onRetry={() => void position.refetch()} />
       )}
       {pos && (
         <RecordSection title={t('imprest:detail.position', 'Position')}>
-          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            <PositionFigure id="in-flight" label={t('imprest:position.inFlight', 'Top-up on its way')} value={money(pos.replenishment_in_flight)} />
-            <PositionFigure id="gap" label={t('imprest:position.gap', 'Still needed')} value={
+          <StatTiles columns={3} tiles={[
+            { testId: 'figure-in-flight', label: t('imprest:position.inFlight', 'Top-up on its way'), value: money(pos.replenishment_in_flight) },
+            { testId: 'figure-gap', label: t('imprest:position.gap', 'Still needed'), value:
               books?.kind === 'broken' ? <span role="status" className="text-destructive-text"><span>{t('imprest:position.gapFlag', 'Books do not balance')}</span> ({money(books.short)})</span>
-              : books?.kind === 'unfunded' ? <span className="font-normal text-muted-foreground">{t('imprest:position.notFunded', 'Not funded yet')}</span>
+              : books?.kind === 'unfunded' ? <span className="whitespace-normal text-control font-normal text-muted-foreground">{t('imprest:position.notFunded', 'Not funded yet')}</span>
               : books?.kind === 'topUp' ? money(books.due)
-              : money(0)} />
-          </dl>
+              : money(0) },
+          ]} />
           {pos.last_count_at && (
             <p className="mt-4 text-control text-muted-foreground">
               {t('imprest:position.lastCount', 'Last count {{date}}: difference {{variance}}', { date: formatDay(pos.last_count_at), variance: pos.last_count_variance == null ? '—' : moneyCents(pos.last_count_variance) })}

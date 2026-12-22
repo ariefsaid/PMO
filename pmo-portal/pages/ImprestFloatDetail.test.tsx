@@ -132,7 +132,7 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     expect(header.queryByText('Cash in hand')).not.toBeInTheDocument();
     expect(screen.queryByTestId('figure-cash')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Request top-up' })).not.toBeInTheDocument();
-    expect(screen.getByText("Couldn't load the cash position")).toBeVisible();
+    expect(screen.getByText("Position could not be loaded.")).toBeVisible();
   });
 
   it('shows the cash position before loading the purchase suggestions', () => {
@@ -264,7 +264,7 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     const retry = vi.fn();
     h.position = { data: undefined, isPending: false, isError: true, refetch: retry };
     renderPage();
-    const errorTitle = screen.getByText("Couldn't load the cash position");
+    const errorTitle = screen.getByText("Position could not be loaded.");
     const error = errorTitle.closest('[role="alert"]') as HTMLElement | null;
     expect(error).not.toBeNull();
     expect(within(error!).getByText('No figure is shown and actions are paused until the position loads.')).toBeInTheDocument();
