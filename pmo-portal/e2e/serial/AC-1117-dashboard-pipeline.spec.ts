@@ -93,9 +93,8 @@ test('AC-1461: overdue and supplier-payable rows drill to lists whose count equa
     return String(await page.locator('tbody tr').count());
   };
   const rowCount = async (name: RegExp) => {
-    // The "Waits on you" card groups its entries in tabs: the client and supplier invoice rows are follow-up work.
+    // The "Waits on you" card shows its groups as two columns: the client and supplier invoice rows are follow-up work.
     const waits = page.getByTestId('waits-on-you');
-    await waits.getByRole('tab', { name: /^Follow-up work/ }).click();
     const row = waits.getByRole('link', { name });
     await expect(row).toBeVisible();
     return { row, count: (await row.textContent())?.match(/^\s*(\d+)/)?.[1] ?? '' };

@@ -268,6 +268,31 @@ describe('Project health Contract column by window width', () => {
   });
 });
 
+describe('quiet group labels (hub order)', () => {
+  it.each(['Executive', 'Admin', 'Finance'] as const)('%s: "Position" sits above the figure tiles and "Lists" above the list links, in quiet small type', async (role) => {
+    h.needs = { items: [followUp], approvals: [approval(1)], availableApprovals: [approval(1)] };
+    renderDashboard(role);
+    await screen.findByTestId('project-health', {}, { timeout: 15_000 });
+    const position = screen.getByTestId('group-label-position');
+    const lists = screen.getByTestId('group-label-lists');
+    expect(position).toHaveTextContent(/^Position · /);
+    expect(lists).toHaveTextContent('Lists');
+    expect(position.tagName).not.toMatch(/^H\d$/);
+    expect(position.className).toContain('uppercase');
+    expect(position.className).toContain('text-muted-foreground');
+    // Finance reads the waiting block first; the director reads the figure tiles first, with the waits beside Project health.
+    inOrder(
+      ...(role === 'Finance' ? [() => screen.getByTestId('waits-on-you')] : []),
+      () => position,
+      () => screen.getByRole('region', { name: 'Company figures' }),
+      () => screen.getByTestId('billing'),
+      () => lists,
+      () => screen.getByTestId('work-orders-tile'),
+      () => screen.getByTestId('dashboard-work-in-hand'),
+    );
+  });
+});
+
 describe('director dashboard, phone order (AC-4)', () => {
   it('the health and waits row moves above the KPI cards, waits first inside it', async () => {
     h.needs = { items: [followUp], approvals: [approval(1)], availableApprovals: [approval(1)] };
@@ -305,7 +330,7 @@ describe('polish (AC-7 to AC-10)', () => {
   it('AC-8 the split queue body uses the same inset as its title', () => {
     h.needs = { items: [followUp], approvals: [approval(1)], availableApprovals: [approval(1)] };
     renderDashboard('Executive');
-    const body = screen.getByTestId('waits-breakdown').parentElement as HTMLElement;
+    const body = screen.getByTestId('waits-body');
     expect(body.className).toContain('px-[var(--panel-inset)]');
     expect(body.className).not.toContain('px-4');
   });

@@ -95,10 +95,7 @@ test('JOB-BQ13 each claim sits in its step column with its age, and the step own
     const needsYou = async () => {
       await page.goto('/');
       const pointer = page.getByRole('link', { name: /\d+ billing steps waiting on your role/i });
-      // With decisions and follow-up work both waiting, Home groups them in tabs (6b5568a32): the billing steps sit under "Follow-up work".
-      const followUp = page.getByRole('tab', { name: /^Follow-up work/ });
-      await expect(pointer.or(followUp)).toBeVisible({ timeout: 15_000 });
-      if (!(await pointer.isVisible())) await followUp.click();
+      // Decisions and follow-up work show side by side as two columns: the billing steps sit in "Follow-up work".
       await expect(pointer).toBeVisible({ timeout: 15_000 });
       // The list counts the whole organisation's waiting steps, so it holds at least these three claims' steps.
       const count = Number(((await pointer.textContent()) ?? '').match(/(\d+) billing steps/)?.[1]);

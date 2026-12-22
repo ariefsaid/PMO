@@ -8,7 +8,6 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { loadingCopy } from '@/src/lib/i18n/loading';
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
 import { cn } from '@/src/lib/ui/cn';
 import { statusLabel, statusTone, toneVariant } from '@/src/lib/status/statusMap';
 import { useMyTasks } from '@/src/hooks/useMyTasks';
@@ -107,7 +106,7 @@ export const WaitsOnYou: React.FC<{
   const work = rows.filter((row) => !isPersonalRow(row));
   const split = !band && !pending && !error && Boolean(lead) && (linkCount ?? 0) > 0 && work.length > 0;
   if (split) {
-    return <WaitGroups {...{ title, testId, className, plain, actions, lead, work, personal, count: badge, atLeast: badgeAtLeast, decisions: linkCount as number, complete: queueComplete }} />;
+    return <WaitGroups {...{ title, testId, className, plain, actions, lead, work, personal, decisions: linkCount as number, complete: queueComplete }} />;
   }
   // E11-REQ-03: nothing waits and nothing is still read: one calm line, no frame around it.
   if (!pending && !error && rows.length === 0 && !lead) {
@@ -167,49 +166,37 @@ const GroupCount: React.FC<{ value: number | undefined; atLeast: boolean }> = ({
 };
 
 /**
- * The split queue (ReUI Tabs with count badges, example c-tabs-7: https://reui.io/components/tabs/c-tabs-7). Two parallel groups, labelled as
- * what the person does (decide / follow up) and not as unique people or jobs: one record may fit both, so the groups add up to entries, not to
- * distinct jobs. The summary line says what each count is. Arrow keys move between the two tabs and Enter or Space opens one.
+ * The split queue: two parallel columns, labelled as what the person does (decide / follow up), side by side from a wide card and stacked in a
+ * narrow one. One record may fit both, so the counts are entries, not distinct jobs. No total and no helper text: each column states its count.
  */
 const WaitGroups: React.FC<{
   title?: string; testId: string; className?: string; plain: boolean; actions?: React.ReactNode; lead: React.ReactNode;
-  work: WaitRow[]; personal: WaitRow[]; count?: number; atLeast: boolean; decisions: number; complete: boolean;
-}> = ({ title, testId, className, plain, actions, lead, work, personal, count, atLeast, decisions, complete }) => {
+  work: WaitRow[]; personal: WaitRow[]; decisions: number; complete: boolean;
+}> = ({ title, testId, className, plain, actions, lead, work, personal, decisions, complete }) => {
   const { t } = useTranslation('dashboard');
   const followUp = work.every((row) => typeof row.count === 'number') ? work.reduce((sum, row) => sum + Number(row.count), 0) : undefined;
-  const [tab, setTab] = React.useState<'decide' | 'follow'>('decide');
   const name = title ?? t('home.waits', 'Waits on you');
-  const mine = personal.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
-  const total = count !== undefined && followUp !== undefined ? count : undefined;
+  const column = 'min-w-0 @xl:px-[var(--panel-inset)] @xl:first:pl-0 @xl:last:pr-0';
   return (
     <Card data-testid={testId} aria-label={name} className={cn('flex flex-col', !plain && 'bg-waiting-surface', className)}>
-      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0"
-        subline={total !== undefined ? <WaitsCountBadge count={total} atLeast={atLeast} label={t('home.queueEntries', { count: total, defaultValue_one: '{{count}} entry in total', defaultValue_other: '{{count}} entries in total' })} /> : null}
-      >
+      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0">
         <span className="whitespace-nowrap">{name}</span>
       </CardHead>
-      <div className="flex flex-col px-[var(--panel-inset)] pb-2">
-        <p data-testid="waits-breakdown" className="pb-1 text-control text-foreground tabular">
-          {complete && followUp !== undefined
-            ? (mine > 0
-              ? t('home.queueStripMine', { decisions, followUp, mine, defaultValue: '{{decisions}} to decide · {{followUp}} follow-up · {{mine}} your own' })
-              : t('home.queueStrip', { decisions, followUp, defaultValue: '{{decisions}} to decide · {{followUp}} follow-up' }))
-            : <span className="text-muted-foreground">{t('home.queueBreakdownPartial', 'Some sources are still loading or unavailable, so these counts may rise.')}</span>}
-        </p>
-        {complete && followUp !== undefined && (
-          <details data-testid="waits-howcounted" className="pb-1 text-control text-muted-foreground">
-            <summary className="w-fit cursor-pointer font-medium text-primary-text">{t('home.howCounted', 'How this is counted')}</summary>
-            <p className="pt-1">{t('home.howCountedBody', 'Each entry is one line in a list below. A record that fits two lists is one entry in each.')}</p>
-          </details>
+      <div data-testid="waits-body" className="@container flex flex-col px-[var(--panel-inset)] pb-2">
+        {!(complete && followUp !== undefined) && (
+          <p data-testid="waits-breakdown" className="pb-1 text-control text-muted-foreground">{t('home.queueBreakdownPartial', 'Some sources are still loading or unavailable, so these counts may rise.')}</p>
         )}
-        <Tabs value={tab} onValueChange={(value) => setTab(value as 'decide' | 'follow')}>
-          <TabsList variant="line" aria-label={name} className="h-auto w-full justify-start gap-3 border-b border-border">
-            <TabsTrigger value="decide" className="min-h-11 flex-none px-2">{t('home.groupDecide', 'To decide')}<GroupCount value={decisions} atLeast={!complete} /></TabsTrigger>
-            <TabsTrigger value="follow" className="min-h-11 flex-none px-2">{t('home.groupFollowUp', 'Follow-up work')}<GroupCount value={followUp} atLeast={!complete} /></TabsTrigger>
-          </TabsList>
-          <TabsContent value="decide"><ul className="divide-y divide-border">{lead}</ul></TabsContent>
-          <TabsContent value="follow"><ul className="divide-y divide-border">{work.map((row) => <WaitItem key={row.id} row={row} />)}</ul></TabsContent>
-        </Tabs>
+        {/* Two columns from a wide card, one after the other in a narrow one: decide on the left, follow-up work on the right. */}
+        <div className="grid gap-y-3 @xl:grid-cols-2 @xl:divide-x @xl:divide-border">
+          <section data-testid="waits-col-decide" className={column}>
+            <h3 className="flex items-center gap-2 text-control font-semibold">{t('home.groupDecide', 'To decide')}<GroupCount value={decisions} atLeast={!complete} /></h3>
+            <ul className="divide-y divide-border">{lead}</ul>
+          </section>
+          <section data-testid="waits-col-follow" className={column}>
+            <h3 className="flex items-center gap-2 text-control font-semibold">{t('home.groupFollowUp', 'Follow-up work')}<GroupCount value={followUp} atLeast={!complete} /></h3>
+            <ul className="divide-y divide-border">{work.map((row) => <WaitItem key={row.id} row={row} />)}</ul>
+          </section>
+        </div>
         {personal.length > 0 && (
           <section aria-label={t('home.groupPersonal', 'Your own tasks')} className="mt-2 border-t border-border pt-2">
             <h3 className="text-control font-semibold">{t('home.groupPersonal', 'Your own tasks')}</h3>
