@@ -15,7 +15,7 @@ export const DecisionQueueHeader: React.FC<{
 }> = ({ count, eligible, selected, onSelectAll, showSort, running = false }) => {
   const { t } = useTranslation('approvalInbox');
   return (
-    <div data-testid="approvals-waiting-summary" className="flex min-h-11 flex-nowrap items-center gap-x-3 border-b border-border px-2 pb-2">
+    <div data-testid="approvals-waiting-summary" className="flex min-h-11 flex-nowrap items-center gap-x-2 border-b border-border px-2 pb-2">
       {eligible > 0 && (
         <Checkbox
           checked={selected === 0 ? false : selected === eligible ? true : 'mixed'}

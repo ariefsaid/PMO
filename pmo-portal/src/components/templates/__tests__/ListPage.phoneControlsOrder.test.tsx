@@ -29,4 +29,18 @@ describe('phone toolbar order', () => {
     expect(searchRow.compareDocumentPosition(filter) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(filter.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it('gives a toolbar that holds only the search field the whole width on a phone', () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockImplementation((query: string) => ({
+      matches: false, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    })));
+    render(
+      <ListPage
+        title="Approvals"
+        searchConfig={{ value: '', onChange: () => undefined, placeholder: 'Search', ariaLabel: 'Search approvals', searchSurface: 's', module: 'm', resultCount: 1 }}
+      >rows</ListPage>,
+    );
+    expect(screen.getByRole('searchbox', { name: 'Search approvals' }).closest('[class*="flex-1"]')).not.toBeNull();
+  });
 });
