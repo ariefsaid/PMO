@@ -4,7 +4,7 @@
  * A phone keeps waits, then project health, then the KPI cards. Finance is unchanged.
  */
 import React from 'react';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -239,6 +239,32 @@ describe('director dashboard, desktop order (AC-1, AC-2)', () => {
     renderDashboard('Executive');
     const queue = screen.getByTestId('waits-on-you');
     expect(within(queue).getByRole('link', { name: /All 1 approvals/ })).toHaveAttribute('href', '/approvals');
+  });
+});
+
+describe('Project health Contract column by window width', () => {
+  const setWidth = (width: number) => {
+    window.matchMedia = ((query: string) => {
+      const min = Number(/min-width:\s*(\d+)px/.exec(query)?.[1] ?? 0);
+      return { matches: width >= min, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null } as unknown as MediaQueryList;
+    }) as typeof window.matchMedia;
+  };
+  const original = window.matchMedia;
+  afterEach(() => { window.matchMedia = original; });
+
+  it('at 1440px the two-thirds table leaves Contract out, so its Status pill is not cut at the card edge', async () => {
+    setWidth(1440);
+    renderDashboard('Executive');
+    const health = await screen.findByTestId('project-health', {}, { timeout: 15_000 });
+    expect(within(health).queryByRole('columnheader', { name: /Contract/ })).toBeNull();
+    expect(within(health).getByRole('columnheader', { name: /Status/ })).toBeInTheDocument();
+  });
+
+  it('on a wide window (1680px and up) the table shows Contract again', async () => {
+    setWidth(1680);
+    renderDashboard('Executive');
+    const health = await screen.findByTestId('project-health', {}, { timeout: 15_000 });
+    expect(within(health).getByRole('columnheader', { name: /Contract/ })).toBeInTheDocument();
   });
 });
 

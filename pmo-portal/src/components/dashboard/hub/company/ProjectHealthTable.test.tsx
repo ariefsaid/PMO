@@ -20,4 +20,22 @@ describe('ProjectHealthTable status column', () => {
     expect(pill.className).toContain('min-w-0');
     expect(pill.className).toContain('whitespace-normal');
   });
+
+  it('the director table (no Contract column) fits the two-thirds card at 1440px, so the Status column is never pushed past the card edge', () => {
+    render(<MemoryRouter><ProjectHealthTable showContract={false} rows={[project()]} delivery={{ p1: 10 }} /></MemoryRouter>);
+    const widths = screen.getAllByRole('columnheader').map((header) => Number.parseInt(header.style.width, 10));
+    // About 740px is the card at a 1440px window beside the 264px sidebar and the one third waiting column.
+    expect(widths.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(740);
+    const status = screen.getByRole('columnheader', { name: /Status/ });
+    expect(Number.parseInt(status.style.width, 10)).toBeGreaterThanOrEqual(150);
+  });
+
+  it('the pill wraps in its cell: no ellipsis, no single line', () => {
+    render(<MemoryRouter><ProjectHealthTable rows={[project()]} delivery={{ p1: 10 }} /></MemoryRouter>);
+    const label = screen.getByText('Won, pending kickoff');
+    const pill = label.parentElement as HTMLElement;
+    expect(pill.className).not.toMatch(/whitespace-nowrap|truncate|text-ellipsis/);
+    expect(label.className).not.toMatch(/text-ellipsis|truncate|overflow-hidden/);
+    expect(label.className).toContain('break-words');
+  });
 });
