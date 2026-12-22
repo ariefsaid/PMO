@@ -57,10 +57,13 @@ describe('cost figures and footer', () => {
     expect(screen.getByTestId('wo-page-pva-allocated')).toBeVisible();
     expect(screen.getByTestId('wo-page-pva-other-USD')).toHaveTextContent(formatTableMoney('25.00', 'USD')!.replace(/\s/g, ' '));
   });
-  it('shows failed figures with retry and no fabricated values', () => {
+  it('shows one failure message with one retry and no figure tiles when the section fails', () => {
     const refetch = vi.fn();
     render(<MemoryRouter><PlanVsActualSection workOrderId="w" query={{ isPending: false, isError: true, refetch }} disciplines={[]} /></MemoryRouter>);
-    expect(screen.getAllByTestId(/^wo-cost-figure-/)).toHaveLength(6);
-    expect(screen.getAllByRole('button', { name: /retry/i }).length).toBeGreaterThan(0);
+    expect(screen.queryAllByTestId(/^wo-cost-figure-/)).toHaveLength(0);
+    const retry = screen.getAllByRole('button', { name: /retry/i });
+    expect(retry).toHaveLength(1);
+    retry[0].click();
+    expect(refetch).toHaveBeenCalled();
   });
 });

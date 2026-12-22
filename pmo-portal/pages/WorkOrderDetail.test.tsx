@@ -191,6 +191,13 @@ const renderEntry = async (entry: string) => {
   return view;
 };
 /** Opens the page, or one of its areas by its path segment (`/work-orders/w1/cost`). */
+const openLedgerFromFigures = async () => { await userEvent.click(await screen.findByRole('button', { name: 'Review cost records' }, { timeout: 10_000 })); };
+/** The cost ledger is not drawn under the breakdown: these tests open it at its records destination. */
+const renderLedger = async () => {
+  const view = await renderEntry('/work-orders/w1/cost?costRecords=1');
+  await waitFor(() => { const ledger = document.getElementById('work-order-cost-ledger'); expect(ledger?.textContent).toBeTruthy(); expect(ledger!.querySelector('[aria-busy="true"]')).toBeNull(); }, { timeout: 10_000 });
+  return view;
+};
 const renderPage = (area?: string) => renderEntry(`/work-orders/w1${area ? `/${area}` : ''}`);
 /** A person opens an area by its tab. */
 const openArea = async (name: RegExp) => {
@@ -759,7 +766,7 @@ describe('WorkOrderDetail', () => {
     const stockLine = (recordId: string, reason: string) => ({ source: 'stock_document', recordId, projectId: 'p1', workOrderId: 'w1', disciplineId: null, occurredOn: null, reference: null, currency: null, amount: null, reason, quantity: null, quantityUnit: null, personId: null });
     h.pva = { isPending: false, isError: false, refetch: () => undefined,
       data: { workOrders: [], plans: [], split: null, rollup: rollupProject({ workOrders: [], lines: [], plans: [], split: null, restricted: false } as never), costLines: [stockLine('iss1', 'outside-basis'), stockLine('trf1', 'transfer'), stockLine('drf1', 'not-posted')] } };
-    await renderPage('cost');
+    await renderLedger();
     expect(screen.getByTestId('cost-line-iss1')).toHaveTextContent('Not part of project actuals');
     expect(screen.getByTestId('cost-line-trf1')).toHaveTextContent('Moved to site, still on hand');
     expect(screen.getByTestId('cost-line-drf1')).toHaveTextContent('Not posted or approved yet');
@@ -840,7 +847,7 @@ describe('WorkOrderDetail', () => {
     expect(within(screen.getByTestId('record-header')).getByTestId('wo-complete')).toHaveTextContent('50%');
   });
   it('AC-WORP-006 costs group by source and discipline with No discipline for the unlabelled record', async () => {
-    await renderPage('cost');
+    await renderLedger();
     const po = screen.getByTestId('cost-group-purchase_order');
     expect(po).toHaveTextContent('purchase_order');
     expect(screen.getByText('Mechanical')).toBeTruthy();
@@ -850,19 +857,19 @@ describe('WorkOrderDetail', () => {
   });
   it('links a purchase cost to its resolved source record', async () => {
     h.links = q({ 'purchase_order:po1': '/procurement/purchase-1/timeline#cost-po1' });
-    await renderPage('cost');
+    await renderLedger();
     expect(screen.getByRole('link', { name: 'po1' }).getAttribute('href')).toBe('/procurement/purchase-1/timeline#cost-po1');
   });
   it('does not link stock costs until the work-order cost build is ready', async () => {
     h.lines = q({ stock_document: [ln('stock_document', 'stock1', null)] });
-    await renderPage('cost');
+    await renderLedger();
     expect(screen.queryByRole('link', { name: 'stock1' })).toBeNull();
     expect(screen.getByText('Line amount not shown')).toBeTruthy();
   });
   it('M6 a costed stock issue and timesheet line show their amount, never "Not yet costed"', async () => {
     h.lines = q({ stock_document: [ln('stock_document', 'stock1', null)], timesheet_entry: [ln('timesheet_entry', 'hour1', null)] });
     h.money = q({ stock_document: { stock1: { amount: 1200, currency: 'USD' } }, timesheet_entry: { hour1: { amount: 495, currency: 'USD' } } });
-    await renderPage('cost');
+    await renderLedger();
     expect(within(screen.getByTestId('cost-line-stock1').closest('tr')!).getByText('$1,200')).toBeTruthy();
     expect(within(screen.getByTestId('cost-line-hour1').closest('tr')!).getByText('$495')).toBeTruthy();
     expect(screen.queryByText('Not yet costed')).toBeNull();
@@ -873,21 +880,21 @@ describe('WorkOrderDetail', () => {
     h.lines = q({ timesheet_entry: [{ ...ln('timesheet_entry', 'hour1', null), reference: null }], purchase_order: [ln('purchase_order', 'po1', 'd1')] });
     h.labels = q({ hour1: { person: 'Morgan Lee', weekStart: '2026-10-26' } });
     h.money = q({ purchase_order: { po1: { amount: 45000, currency: 'USD' } } });
-    await renderPage('cost');
+    await renderLedger();
     expect(screen.getByTestId('cost-line-hour1').textContent).toMatch(/Morgan Lee.*26 Oct/);
     expect(within(screen.getByTestId('cost-line-hour1')).queryByRole('link')).toBeNull();
     expect(screen.getByTestId('cost-total-purchase_order').textContent).toBe('$45,000');
   });
   it('uses a readable fallback when the timesheet identity is unavailable', async () => {
     h.lines = q({ timesheet_entry: [{ ...ln('timesheet_entry', 'hour1', null), reference: null }] });
-    await renderPage('cost');
+    await renderLedger();
     expect(screen.getByTestId('cost-line-hour1').textContent).toContain('Timesheet');
     expect(screen.getByTestId('cost-line-hour1').textContent).not.toContain('hour1');
   });
   it('names an approved no-login attendance day as attendance, never by its id, and does not call its amount unavailable', async () => {
     h.lines = q({ attendance_day: [{ ...ln('attendance_day', 'att1', null), reference: null, quantity: 8, quantityUnit: 'hours' }] });
     h.money = q({});
-    await renderPage('cost');
+    await renderLedger();
     const line = screen.getByTestId('cost-line-att1');
     expect(line.textContent).toContain('Attendance');
     expect(line.textContent).not.toContain('att1');
@@ -896,13 +903,13 @@ describe('WorkOrderDetail', () => {
   it('explains when costs have no available amount', async () => {
     h.lines = q({ timesheet_entry: [ln('timesheet_entry', 'hour1', null)] });
     h.money = q({});
-    await renderPage('cost');
+    await renderLedger();
     expect(screen.getByText('Line amount not shown')).toBeTruthy();
   });
   it('#1126 a cost record whose name is its code reads once, and its hours read in the reader\'s language', async () => {
     h.lines = q({ equipment_usage: [{ ...ln('equipment_usage', 'eq1', null), reference: 'CR-1 · CR-1', quantity: 7.5, quantityUnit: 'hours' }] });
     h.money = q({ equipment_usage: { eq1: { amount: 100, currency: 'IDR' } } });
-    await renderPage('cost');
+    await renderLedger();
     const line = screen.getByTestId('cost-line-eq1');
     expect(line.textContent).toContain('CR-1');
     expect(line.textContent).not.toContain('CR-1 · CR-1');
@@ -910,7 +917,7 @@ describe('WorkOrderDetail', () => {
   });
   it('AC-WORP-007 a caller who cannot read purchase money sees records with no total and a restricted note', async () => {
     h.money = q({ purchase_order: null });
-    await renderPage('cost');
+    await renderLedger();
     expect(screen.getByTestId('cost-restricted-purchase_order')).toBeTruthy();
     expect(screen.queryByTestId('cost-total-purchase_order')).toBeNull();
     expect(screen.getByTestId('cost-line-po1')).toBeTruthy();
@@ -958,7 +965,7 @@ describe('WorkOrderDetail', () => {
   it('reports and retries a failed cost money read instead of silently omitting totals', async () => {
     const refetch = vi.fn();
     h.money = q(undefined, { isError: true, refetch });
-    await renderPage('cost');
+    await renderLedger();
     expect(screen.getByText('The costs could not be loaded.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
@@ -966,7 +973,7 @@ describe('WorkOrderDetail', () => {
   it('AC-WORP-009 one failing section shows its own error with retry; the rest render', async () => {
     const refetch = vi.fn();
     h.lines = q(undefined, { isError: true, refetch });
-    await renderPage('cost');
+    await renderLedger();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
     await openArea(/Site and scope/);
@@ -996,7 +1003,8 @@ describe('WorkOrderDetail', () => {
     await renderPage();
     expect(screen.getByText(/No contract lines are allocated/)).toBeTruthy();
     await openArea(/Cost and plan/);
-    expect(screen.getByText(/No costs are visible to you/)).toBeTruthy();
+    // The empty cost tab is one message from the breakdown, not a second empty ledger under it.
+    expect(screen.queryByText(/No costs are visible to you/)).toBeNull();
     await openArea(/^Billing/);
     expect(screen.getByText('No acceptances yet.')).toBeTruthy();
     await openArea(/Documents and safety/);
@@ -1110,6 +1118,13 @@ it('hides the cost region while keeping its records at a linked destination', as
   expect(screen.getByTestId('cost-restricted-equipment_usage')).toBeVisible();
 });
 
+it('does not draw the cost ledger under the breakdown until a link opens it', async () => {
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'eq1', null)] });
+  await renderPage('cost');
+  expect(screen.queryByTestId('cost-group-equipment_usage')).toBeNull();
+  expect(document.getElementById('work-order-cost-ledger')).toBeNull();
+});
+
 it('clears the machine filter when navigating to another work order', async () => {
   const { rollupProject } = await import('@/src/lib/workOrderPlanVsActual');
   const workOrders = [{ id: 'w1', woNumber: 'WO-1', title: 'One', status: 'Issued', currency: 'IDR', revenue: '100.00', revenueComplete: true }];
@@ -1148,7 +1163,6 @@ it('shares the direct project cost request across prefetch and the opened cost t
     await userEvent.hover(screen.getByRole('tab', { name: /^Cost and plan/ }));
     await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
     await openArea(/^Cost and plan/);
-    await waitFor(() => expect(screen.getByTestId('cost-group-equipment_usage')).toHaveTextContent('12,345'));
     expect(rpc).toHaveBeenCalledTimes(1);
     await openArea(/^Site and scope/);
     await openArea(/^Cost and plan/);
@@ -1205,7 +1219,7 @@ it('retries a failed shared cost request from the cost section', async () => {
     occurred_on: null, reference: null, currency: 'IDR', amount: '12345.00', reason: 'counted', quantity: null, quantity_unit: null, person_id: null };
   const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => Promise.resolve(++calls === 1 ? { data: null, error: { code: 'NETWORK_DOWN', message: 'offline' } } : bundleWire([row]))) as never);
   try {
-    await renderPage('cost');
+    await renderLedger();
     await screen.findByText('The costs could not be loaded.');
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     await waitFor(() => expect(screen.getByTestId('cost-group-equipment_usage')).toHaveTextContent('12,345'));
@@ -1223,7 +1237,7 @@ it('refreshes the displayed record amount after the project plan query is invali
   const plan = vi.spyOn(workOrderFinanceRepository, 'projectPlanVsActual').mockImplementation(async (_p, _b, read) => ({ workOrders: [], plans: [], split: null, costLines: await read!(), rollup: { restricted: true } }) as never);
   const client = makeTestQueryClient();
   try {
-    render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={['/work-orders/w1/cost']}><Routes><Route path="/work-orders/:id/:area" element={<WorkOrderDetail />} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
+    render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={['/work-orders/w1/cost?costRecords=1']}><Routes><Route path="/work-orders/:id/:area" element={<WorkOrderDetail />} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
     await waitFor(() => expect(screen.getByTestId('cost-group-equipment_usage')).toHaveTextContent('12,345'));
     amount = '54321.00';
     await act(async () => { await client.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', 'o1'] }); });
@@ -1266,6 +1280,7 @@ it('opens the route with plan, idle and performance from one bundle and refreshe
     await act(async () => { await client.invalidateQueries({ queryKey: ['idle-cost', 'o1'] }); });
     await waitFor(() => expect(client.getQueryCache().findAll({ queryKey: ['idle-cost', 'o1'] }).some((query) => query.state.status === 'error')).toBe(true));
     expect(screen.getByTestId('wo-page-performance-ac')).toHaveTextContent('54,321');
+    await openLedgerFromFigures();
     expect(screen.getByTestId('cost-group-equipment_usage')).toHaveTextContent('54,321');
     failIdle = false;
     await userEvent.click(screen.getByRole('button', { name: /^retry$/i }));
@@ -1305,7 +1320,7 @@ it('waits for an unresolved module gate before choosing bundle sections', async 
   const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => Promise.resolve(bundleWire([row]))) as never);
   const plan = vi.spyOn(workOrderFinanceRepository, 'projectPlanVsActual').mockImplementation(async (_p, _b, read) => ({ workOrders: [], plans: [], split: null, costLines: await read!(), rollup: { restricted: true } }) as never);
   const client = makeTestQueryClient();
-  const tree = () => <QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={['/work-orders/w1/cost']}><Routes><Route path="/work-orders/:id/:area" element={<WorkOrderDetail />} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>;
+  const tree = () => <QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={['/work-orders/w1/cost?costRecords=1']}><Routes><Route path="/work-orders/:id/:area" element={<WorkOrderDetail />} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>;
   try {
     const view = render(tree());
     expect(rpc).not.toHaveBeenCalled();

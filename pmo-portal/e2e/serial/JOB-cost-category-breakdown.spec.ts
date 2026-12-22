@@ -72,7 +72,7 @@ test('a project manager reads two actual cost categories on desktop and phone, w
         await expect(cards).toBeVisible();
         await expect(table.getByTestId('dt-table-branch')).toHaveCount(0);
         const card = cards.getByTestId('wo-category-equipment');
-        for (const label of ['Plan', 'Actual', 'Left or over']) await expect(card.locator('dt', { hasText: label })).toBeVisible();
+        for (const label of ['Plan', 'Actual', 'Difference']) await expect(card.locator('dt', { hasText: label })).toBeVisible();
         const labelPositions = await card.locator('dt').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
         expect(labelPositions.every((top, i) => i === 0 || top > labelPositions[i - 1])).toBe(true);
         expect(await table.evaluate((node) => {

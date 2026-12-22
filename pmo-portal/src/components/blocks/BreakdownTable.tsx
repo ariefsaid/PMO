@@ -4,6 +4,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { cn } from '@/src/components/shadcn/cn';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 
 export type BreakdownColumn = 'plan' | 'actual' | 'difference' | 'quantity' | 'status';
 
@@ -43,9 +44,14 @@ export const BreakdownTable: React.FC<{
   rows: ReadonlyArray<BreakdownTableRow>;
   testId?: string;
   tableId?: string;
-}> = ({ caption, firstColumn, columnLabels, columns, rows, testId, tableId = 'breakdown-table' }) => {
+}> = ({ caption, firstColumn, columnLabels, columns: wanted, rows, testId, tableId = 'breakdown-table' }) => {
+  // On a phone the status badge joins the name on the first line, so a row is the name and three figure lines.
+  const isDesktop = useIsDesktop();
+  const statusBesideName = !isDesktop && wanted.includes('status');
+  const columns = statusBesideName ? wanted.filter((key) => key !== 'status') : wanted;
   const head = (row: BreakdownTableRow) => {
-    const content = <>{row.label}{row.meta != null && <span className="ml-2 font-normal text-muted-foreground">{row.meta}</span>}</>;
+    const badge = statusBesideName && row.cells.status != null ? figure(row, 'status') : null;
+    const content = <>{row.label}{row.meta != null && <span className="ml-2 font-normal text-muted-foreground">{row.meta}</span>}{badge && <span className="ml-2 inline-block align-middle">{badge}</span>}</>;
     const indent = INDENT[row.depth ?? 0];
     if (!row.expandable) return <span className={cn('block', indent, row.total && 'font-semibold')}>{content}</span>;
     return (

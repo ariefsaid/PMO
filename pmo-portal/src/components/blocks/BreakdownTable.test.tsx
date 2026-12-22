@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { BreakdownTable, type BreakdownTableRow } from './BreakdownTable';
 
-vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
+const viewport = vi.hoisted(() => ({ desktop: true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => viewport.desktop }));
 
 const labels = { plan: 'Plan', actual: 'Actual', difference: 'Difference', status: 'Status', quantity: 'Quantity' };
 
@@ -11,7 +12,7 @@ const Harness: React.FC<{ columns?: Array<'plan' | 'actual' | 'difference' | 'st
   const [open, setOpen] = useState(false);
   const rows: BreakdownTableRow[] = [
     { key: 'total', label: 'Total', total: true, cells: { plan: '100', actual: '150', difference: 'Over by 50', status: 'Over plan' }, danger: true },
-    { key: 'cat', label: 'Equipment', meta: '3 machines', expandable: true, expanded: open, onToggle: () => setOpen(!open), cells: { plan: '—', actual: '150', difference: '—', status: 'No plan' } },
+    { key: 'cat', testId: 'bt-row-cat', label: 'Equipment', meta: '3 machines', expandable: true, expanded: open, onToggle: () => setOpen(!open), cells: { plan: '—', actual: '150', difference: '—', status: 'No plan' } },
     ...(open ? [{ key: 'item', depth: 1 as const, label: 'Welder', cells: { actual: '90', quantity: '4 days' } }] : []),
   ];
   return <BreakdownTable caption="Cost by category" firstColumn="Category" columnLabels={labels} columns={columns} rows={rows} testId="bt" />;
@@ -58,5 +59,17 @@ describe('BreakdownTable', () => {
     render(<BreakdownTable caption="c" firstColumn="Item" columnLabels={labels} columns={['actual']} rows={[{ key: 'm', depth: 2, label: <button type="button" onClick={onClick}>Show more</button>, cells: {} }]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(onClick).toHaveBeenCalled();
+  });
+
+  it('on a phone puts the status badge on the name line and keeps only the three figure lines', () => {
+    viewport.desktop = false;
+    try {
+      render(<Harness />);
+      const row = screen.getByTestId('bt-row-cat');
+      expect(within(row).getByText('No plan')).toHaveAttribute('data-slot', 'status-badge');
+      expect(within(row).getByText('No plan').closest('button')).toBe(within(row).getByRole('button', { name: /Equipment/ }));
+      expect(within(row).queryByText('Status')).toBeNull();
+      expect(within(row).getByText('Actual')).toBeInTheDocument();
+    } finally { viewport.desktop = true; }
   });
 });

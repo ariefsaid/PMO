@@ -23,7 +23,7 @@
     "planShort": "Rencana",
     "actualShort": "Aktual",
     "cost": "Biaya",
-    "difference": "Sisa atau lebih"
+    "difference": "Selisih"
   },
   "costUnknown": "Biaya tidak diketahui",
   "crewHours": "Jam kru",
@@ -286,6 +286,7 @@
   "categories": {
     "section": "Biaya per kategori",
     "atPlan": "Sesuai rencana",
+    "directTotal": "Total biaya langsung",
     "comparableSubtotal": "Subtotal kategori yang dapat dibandingkan",
     "noComparable": "Tidak ada kategori yang dapat dibandingkan",
     "title": "Biaya per kategori",
@@ -301,7 +302,7 @@
     "over": "Melebihi rencana",
     "near": "Mendekati batas",
     "within": "Sesuai rencana",
-    "empty": "Belum ada biaya tercatat untuk SPK ini.",
+    "empty": "Belum ada biaya tercatat untuk $t(common:terms.clientWorkOrder) ini.",
     "openCosts": "Buka biaya",
     "emptyWithRecords": "Tidak ada biaya langsung dalam {{currency}} yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain.",
     "unnamed": "Item tanpa nama",
@@ -322,7 +323,7 @@
     "revenue": "Pendapatan ditagih",
     "margin": "Margin langsung",
     "result": "Setelah biaya bersama",
-    "planBasis": "Biaya langsung untuk SPK ini",
+    "planBasis": "Biaya langsung, seluruh $t(common:terms.clientWorkOrder)",
     "actualBasis": "Biaya langsung tercatat",
     "overBasis": "Melebihi rencana biaya langsung",
     "leftBasis": "Sisa rencana biaya langsung",
