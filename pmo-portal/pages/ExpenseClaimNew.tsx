@@ -226,6 +226,7 @@ const ExpenseClaimNew: React.FC = () => {
     <PageHeader title={t('expenses.form.claimTitle', 'New expense claim')} />
     <FormErrorStrip className="mb-3">{error || undefined}</FormErrorStrip>
     <form className="w-full" onKeyDown={preventImplicitApproval} onSubmit={(event) => { event.preventDefault(); if (!busy && !barReason) void save(event, 'submit'); }} noValidate>
+      <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
       <PostingReadinessNote />
       <FormSection legend={t('expenses.form.sections.details', 'Details')}>
         <FormGrid>
@@ -346,9 +347,10 @@ const ExpenseClaimNew: React.FC = () => {
             </div>
           : <Button type="button" variant="outline" className="touch-target" onClick={() => receiptInput.current?.click()}><Icon name="upload" aria-hidden />{t('expenses.receipts.attach', 'Attach receipt')}</Button>}
       </FormSection>
-      <FormBar
+      </div>
+      <FormBar placement="card"
         submitLabel={t('expenseClaims:new.submit', 'Submit claim')}
-        cancelLabel={t('expenses.actions.cancel', 'Cancel')}
+        cancelLabel={t('common:entityForm.cancel', 'Cancel')}
         onCancel={() => guardLeave(() => navigate('/expenses'))}
         disabled={busy || Boolean(barReason)}
         loading={saving !== null}
@@ -359,6 +361,7 @@ const ExpenseClaimNew: React.FC = () => {
           </Button>
         }
       />
+      </div>
     </form>
     <UnsavedChangesDialog open={blockedLeave !== null} onKeepEditing={() => setBlockedLeave(null)} onDiscard={() => { const leave = blockedLeave; setBlockedLeave(null); leave?.(); }} />
   </div>;

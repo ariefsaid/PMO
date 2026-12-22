@@ -216,11 +216,11 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     spkState.required.add('p-solar-1');
     const view = renderAtUrl();
     expect(within(screen.getByTestId('timesheets-row-attribution')).getByRole('alert')).toHaveTextContent('Choose a work order. This project uses work orders.');
-    expect(within(screen.getByTestId('timesheets-footer')).getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
+    expect(within(screen.getByTestId('timesheets-footer')).getByRole('button', { name: /^submit (.* hours for )?week/i })).toBeDisabled();
     view.unmount();
     spkState.required.clear();
     renderAtUrl();
-    expect(within(screen.getByTestId('timesheets-footer')).getByRole('button', { name: /submit .* hours for week/i })).toBeEnabled();
+    expect(within(screen.getByTestId('timesheets-footer')).getByRole('button', { name: /^submit (.* hours for )?week/i })).toBeEnabled();
   });
   it('copies last week rows into the empty draft week with shifted hours + note, and marks the week dirty (no silent write)', async () => {
     const lastMon = lastWeekStr();

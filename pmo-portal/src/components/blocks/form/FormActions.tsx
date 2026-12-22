@@ -24,6 +24,9 @@ export interface FormActionsProps {
   /** Cancel look: `outline` (the default, page footers) or `ghost` (the docked form bar). */
   cancelVariant?: 'outline' | 'ghost';
   className?: string;
+  /** Extra classes for the Cancel and the submit button (the docked bar shares its phone row between them). */
+  cancelClassName?: string;
+  submitClassName?: string;
 }
 
 /**
@@ -45,6 +48,8 @@ export const FormActions: React.FC<FormActionsProps> = ({
   extraActions,
   cancelVariant = 'outline',
   className,
+  cancelClassName,
+  submitClassName,
 }) => {
   const { t } = useTranslation();
   const cancelLabel = cancelLabelProp ?? t('entityForm.cancel', 'Cancel');
@@ -57,7 +62,7 @@ export const FormActions: React.FC<FormActionsProps> = ({
     )}
   >
     {!hideCancel && (
-      <Button type="button" variant={cancelVariant} onClick={onCancel} disabled={loading}>
+      <Button type="button" variant={cancelVariant} onClick={onCancel} disabled={loading} className={cancelClassName}>
         {cancelLabel}
       </Button>
     )}
@@ -70,6 +75,7 @@ export const FormActions: React.FC<FormActionsProps> = ({
         loading={loading}
         onClick={onSubmit}
         aria-describedby={disabled ? submitDescribedBy : undefined}
+        className={submitClassName}
       >
         {submitLabel}
       </Button>

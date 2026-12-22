@@ -368,6 +368,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
       />}
       {!headerPending && !headerError && usable.length > 0 && (
         <form data-testid="stock-count-form" onSubmit={(e) => { e.preventDefault(); if (canAuthor && linesSettled && (kind !== 'count' || (canTryCountPost && !countMissingReason))) void submit(kind === 'count'); }} noValidate className="space-y-4">
+      <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
           {viewOnly && <p className="text-sm text-muted-foreground">{t('form.viewOnly')}</p>}
           {kind === 'count' && <StatusNotice tone="plain" density="inset" flow role="note" data-testid="stock-count-who-posts">{t('count.whoPosts')}</StatusNotice>}
           <div data-testid="stock-count-header">
@@ -466,15 +467,17 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
           <StockError error={submitError} />
 
           {canAuthor && !selfPostable && !countHasFormatError && countBarReason !== t('count.anotherPerson') && <p className="text-sm text-muted-foreground">{t('count.anotherPerson')}</p>}
-          <FormBar
+      </div>
+          <FormBar placement="card"
             submitLabel={kind !== 'count' ? t('count.saveDraft') : canAuthor && linesSettled && canTryCountPost && !countMissingReason ? t('count.postCount', { count: lines.length }) : t('count.post')}
             cancelLabel={t('actions.cancel')}
             onCancel={() => guardLeave(() => navigate('/stock/documents'))}
-            disabled={!canAuthor || !linesSettled || (kind === 'count' && (!canTryCountPost || Boolean(countMissingReason)))}
+            disabled={!canAuthor || !linesSettled || (kind === 'count' ? (!canTryCountPost || Boolean(countMissingReason)) : !warehouseId)}
             loading={busy}
             reason={countBarReason}
             extraActions={canAuthor && kind === 'count' ? <Button type="button" variant="outline" disabled={!linesSettled || busy} onClick={() => void submit(false)}>{t('count.saveDraft')}</Button> : undefined}
           />
+      </div>
         </form>
       )}
       <UnsavedChangesDialog

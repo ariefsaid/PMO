@@ -213,7 +213,7 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   await expect(lastInput).toHaveAttribute('aria-invalid', 'true');
   const lastError = page.locator('[role="alert"]').filter({ hasText: '0–24 only' });
   await expect(lastError).toBeVisible();
-  const submitBtn = page.getByTestId('timesheets-mobile-action-strip').getByRole('button', { name: /submit .* hours for week/i });
+  const submitBtn = page.getByTestId('timesheets-mobile-action-strip').getByRole('button', { name: /^submit (.* hours for )?week/i });
   await expect(submitBtn).toBeVisible();
   await expect(submitBtn).toBeDisabled(); // Invalid hours remain gated; the error is still visible.
 

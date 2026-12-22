@@ -398,7 +398,7 @@ export function SectionNavigation({ items, ariaLabel, children }: {
   }, [hasOverflow]);
   return (
     <div className="relative mb-4 min-w-0">
-      {before && <TabScrollCue direction="left" surface="card" className="bg-card bg-none" width={cueWidths.left} onClick={() => ref.current?.scrollBy({ left: -Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
+      {before && <TabScrollCue direction="left" surface="canvas" className="bg-surface-canvas bg-none" width={cueWidths.left} onClick={() => ref.current?.scrollBy({ left: -Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
       <nav ref={ref} aria-label={ariaLabel} data-tab-kind="section"
         style={{ scrollPaddingInline: '44px' }}
         className={cn(sectionTrackClass, more && 'scroll-fade-x', hasOverflow && "after:w-[calc(100%-44px)] after:shrink-0 after:content-[''] sm:after:hidden")}>
@@ -407,7 +407,7 @@ export function SectionNavigation({ items, ariaLabel, children }: {
           : <Link key={item.to} to={item.to} aria-current={item.active ? 'page' : undefined} className={sectionLinkClass({ isActive: item.active })}>{item.label}</Link>)}
         {children}
       </nav>
-      {more && <TabScrollCue surface="card" className="bg-card bg-none" width={cueWidths.right} onClick={() => ref.current?.scrollBy({ left: Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
+      {more && <TabScrollCue surface="canvas" className="bg-surface-canvas bg-none" width={cueWidths.right} onClick={() => ref.current?.scrollBy({ left: Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
     </div>
   );
 }

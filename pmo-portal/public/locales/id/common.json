@@ -2700,12 +2700,12 @@
       "title": "Belum ada jam tercatat minggu ini"
     },
     "emptyEdit": {
-      "title": "Belum ada jam tercatat minggu ini"
+      "title": "Belum ada baris minggu ini."
     },
     "enterHoursToSubmit": "Isi jam untuk mengajukan",
     "error": {
-      "sub": "Terjadi kesalahan saat mengambil jam Anda.",
-      "title": "Gagal memuat $t(common:terms.timesheet)"
+      "sub": "Koneksi atau server bermasalah.",
+      "title": "Lembar waktu minggu ini tidak dapat dimuat."
     },
     "hoursThisWeek": "{{hours}} jam minggu ini",
     "saveDraft": "Simpan draf",
@@ -2717,7 +2717,7 @@
     "noteForProject": "Catatan {{project}}",
     "addNoteForProject": "Tambahkan catatan untuk {{project}}",
     "deleteProjectRow": "Hapus baris {{project}}",
-    "invalidHours": "Hanya 0–24 jam",
+    "invalidHours": "0-24 saja",
     "nextWeek": "Minggu berikutnya",
     "picker": {
       "none": "Tidak ada proyek untuk ditambahkan",

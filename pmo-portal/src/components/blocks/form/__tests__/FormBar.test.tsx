@@ -95,4 +95,23 @@ describe('FormBar', () => {
     spy.mockRestore();
     width.mockRestore();
   });
+
+  it('card placement: the bar is the foot of its card, sticky to the window foot while the card is taller than the screen', () => {
+    renderBar({ placement: 'card' });
+    const cls = screen.getByTestId('form-bar').className;
+    expect(cls).toContain('sticky');
+    expect(cls).toContain('bottom-0');
+    expect(cls).toContain('bg-card');
+    expect(cls).toContain('border-t');
+    expect(cls).not.toContain('fixed');
+  });
+
+  it('on a phone Batal and the primary share one row, the primary wider', () => {
+    renderBar({ reason: 'Pilih gudang dulu', disabled: true });
+    const cancel = screen.getByRole('button', { name: 'Batal' });
+    const primary = screen.getByRole('button', { name: 'Receive 2 items' });
+    expect(cancel.parentElement!.className).toContain('max-sm:w-full');
+    expect(cancel.className).toContain('max-sm:flex-1');
+    expect(primary.className).toContain('max-sm:flex-[2]');
+  });
 });
