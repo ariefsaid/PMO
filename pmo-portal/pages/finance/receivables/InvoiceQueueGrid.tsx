@@ -103,11 +103,9 @@ function SortMenu({ spec, clientKey, clientTitle, sort, onSortChange }: { spec: 
   const value = current ? `${current.key}:${current.dir}` : '';
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" data-testid="queue-sort-menu" aria-label={t('finance:receivables.sortMenu', 'Sort order')} onClick={(event) => event.stopPropagation()}
-          className="h-auto min-h-6 gap-1 px-1.5 text-muted-foreground">
-          <ArrowUpDownIcon aria-hidden className="size-3.5" />{t('finance:receivables.sort', 'Sort')}
-        </Button>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="sm" data-testid="queue-sort-menu" aria-label={t('finance:receivables.sortMenu', 'Sort order')} onClick={(event) => event.stopPropagation()}
+        className="h-auto min-h-6 gap-1 px-1.5 text-muted-foreground" />}>
+        <ArrowUpDownIcon aria-hidden className="size-3.5" />{t('finance:receivables.sort', 'Sort')}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-56">
         <DropdownMenuRadioGroup value={value} onValueChange={(next) => {
