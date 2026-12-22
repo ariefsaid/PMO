@@ -20,7 +20,8 @@ import { FigureScope } from '@/src/components/blocks/figures';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
 import { CompanyNameLink } from '@/src/components/blocks/CompanyNameLink';
-import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
@@ -44,8 +45,7 @@ import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import RentalCheckHistory from './equipment/RentalCheckHistory';
 import RentalPanel from '@/src/components/procurement/RentalPanel';
 import { mayDecideRoutedApproval, approvalRouteNote, approverName } from '@/src/lib/procurement/approvalRoute';
-import { waitingForText } from '@/src/lib/approvals/waitingFor';
-import { useOperationalWaitingRoute, operationalWaitingForText } from '@/src/hooks/useOperationalWaitingRoute';
+import { useOperationalWaitingRoute } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { withTabSwitchNavState } from '@/src/lib/tabSwitchNav';
 import { useAuth } from '@/src/auth/useAuth';
@@ -532,26 +532,31 @@ const ProcurementDetails: React.FC = () => {
   // role allows it, this project's own manager, an Admin) — not every Finance/Executive. The viewer who can record it
   // already has that action, so the line is for everyone else. Pending says nothing; a failed read offers a retry.
   const canReceiveHere = receives;
-  const receiptWaitingNote = p.status === 'Ordered' && !canReceiveHere
-    ? receiptWaiting.isError
-      ? <button type="button" onClick={() => void receiptWaiting.refetch()} className="font-medium text-primary-text hover:underline">
-          {t('ui.listState.retry', 'Retry')}
-        </button>
-      : operationalWaitingForText(receiptWaiting.data, t, { roleLabel, empty: 'none' })
-    : null;
-  const waitingNote = p.status === 'Requested' && isRequester
-    ? waitingForText({
-        names: (requestedRoute?.approvers ?? []).map((approver) => approverName(approver, t)),
-        role: requestedRoute?.route === 'admin' ? t('waitingList:waitingFor.roleAdmin', 'Admin')
-          : requestedRoute?.route === 'org' ? t('waitingList:waitingFor.roleOrg', 'senior approver')
-          : requestedRoute?.route === 'project' ? t('waitingList:waitingFor.roleProject', 'project approver')
-          : t('waitingList:waitingFor.roleFlat', 'project manager or Finance'),
-      }, t)
-    : p.status === 'Ordered'
-      ? receiptWaitingNote
-      : p.status === 'Vendor Invoiced' && !actionFor('Paid')
-        ? t('procurementRecord:waiting.payment', 'Payment: waiting for Finance')
-        : null;
+  // The held line: the people the database names for the open step (the route for a request, the receipt list for an ordered
+  // purchase), the requester of a draft, Finance for a bill waiting for payment. No other state names a holder, so none shows a line.
+  const orJoin = t('waitingList:waitingFor.or', ' or ');
+  const holderPeople = (names: string[], role?: string | null) => [names.join(orJoin), role].filter(Boolean).join(', ');
+  const receiptNames = [...new Set((receiptWaiting.data?.approvers ?? []).map((person) => person.name.trim()).filter(Boolean))];
+  const receiptRoles = [...new Set((receiptWaiting.data?.approvers ?? []).map((person) => (person.role ? roleLabel(person.role) : '')).filter(Boolean))];
+  let holderProps: RecordHolderLineProps | null = null;
+  if (p.status === 'Draft' && p.requested_by?.full_name) {
+    holderProps = { holder: p.requested_by.full_name, next: t('procurementRecord:holder.nextSubmit', 'submit it for approval.') };
+  } else if (p.status === 'Requested') {
+    const route = requestedRoute;
+    const who = holderPeople((route?.approvers ?? []).map((approver) => approverName(approver, t)),
+      route?.route === 'admin' ? t('waitingList:waitingFor.roleAdmin', 'Admin')
+        : route?.route === 'org' ? t('waitingList:waitingFor.roleOrg', 'senior approver')
+        : route?.route === 'project' ? t('waitingList:waitingFor.roleProject', 'project approver')
+        : t('waitingList:waitingFor.roleFlat', 'project manager or Finance'));
+    holderProps = { holder: who, next: t('procurementRecord:holder.nextDecide', 'approve it or return it.'), whoCanAct: routeAllows ? null : who };
+  } else if (p.status === 'Ordered' && !canReceiveHere) {
+    holderProps = receiptWaiting.isError ? { state: 'failed', onRetry: () => void receiptWaiting.refetch() }
+      : receiptNames.length > 0 ? { holder: holderPeople(receiptNames, receiptRoles.join(orJoin)), next: t('procurementRecord:holder.nextReceive', 'record the receipt.') } : null;
+  } else if (p.status === 'Vendor Invoiced' && !actionFor('Paid')) {
+    holderProps = { holder: t('procurementRecord:holder.finance', 'Finance'), next: t('procurementRecord:holder.nextPay', 'pay it.') };
+  } else if (p.status === 'Paid' || p.status === 'Cancelled') {
+    holderProps = {};
+  }
   // AC-IXD-PROC-004 (PROC-004): the chosen quote that backs the "Selected quote" tile + the
   // QuotationsSection row pill. Centralized in components/procurement.ts so the binding holds
   // from the `Quote Selected` state onward through Paid — preferring the RPC's is_selected flag,
@@ -685,11 +690,23 @@ const ProcurementDetails: React.FC = () => {
   // over the shared name links' own font-medium). From sm up each item is whole and carries its own
   // aria-hidden '·' BEFORE it (never after), so a wrapped line can't end on a dot; below sm items stack.
   const meta = [
-    p.project?.name ? <ProjectNameLink key="proj" projectId={p.project_id} name={projectDisplayName(p.project)} legalName={p.project.name} className="text-primary-text underline underline-offset-4" /> : null,
-    !maySeePrices ? null : p.vendor?.name ? <CompanyNameLink key="supplier" companyId={p.vendor_id} name={p.vendor.name} /> : <span key="supplier-missing" className="inline-flex items-center gap-1.5">{t('procurementRecord:status.supplierNotChosen', 'Supplier not chosen yet')}
-      {canSetVendorAsBuyer && <Button variant="outline" size="sm" data-testid="buyer-set-supplier" onClick={() => { setTab('files'); setSelectedVendorId(null); setVendorPickerOpen(true); }}>{t('bupot.setVendor', 'Set supplier')}</Button>}</span>,
     p.requested_by?.full_name ? <span key="req" className="inline-flex items-center gap-1.5"><Avatar name={p.requested_by.full_name} decorative /><span>{t('procurementRecord:meta.raisedBy', 'Raised by')} {p.requested_by.full_name}</span></span> : null,
   ].filter((part): part is React.ReactElement => part !== null);
+
+  // The key facts of the header: the project, the supplier and the total. A figure the viewer's role cannot see is not drawn
+  // and is named once in the hidden-figure line.
+  const keyFacts: PageStat[] = [
+    ...(p.project?.name ? [{ label: t('procurementRecord:facts.project', 'Project'), value: <ProjectNameLink projectId={p.project_id} name={projectDisplayName(p.project)} legalName={p.project.name} className="text-primary-text underline underline-offset-4" /> }] : []),
+    !maySeePrices
+      ? { label: t('procurementRecord:facts.supplier', 'Supplier'), value: null, state: 'hidden' as const }
+      : { label: t('procurementRecord:facts.supplier', 'Supplier'), value: p.vendor?.name ? <CompanyNameLink companyId={p.vendor_id} name={p.vendor.name} /> : <span className="inline-flex flex-wrap items-center gap-1.5">{t('procurementRecord:status.supplierNotChosen', 'Supplier not chosen yet')}
+        {canSetVendorAsBuyer && <Button variant="outline" size="sm" data-testid="buyer-set-supplier" onClick={() => { setTab('files'); setSelectedVendorId(null); setVendorPickerOpen(true); }}>{t('bupot.setVendor', 'Set supplier')}</Button>}</span> },
+    !maySeePrices
+      ? { label: t('procurementRecord:facts.total', 'Total value'), value: null, state: 'hidden' as const }
+      : p.total_value == null
+        ? { label: t('procurementRecord:facts.total', 'Total value'), value: null, state: 'unknown' as const }
+        : { label: t('procurementRecord:facts.total', 'Total value'), figure: true, value: <span data-testid="procurement-total-fact">{formatCurrency(Number(p.total_value), p.currency)}</span> },
+  ];
 
   const detailRows = procurementDetailRows(p, t, linkedDocs.length);
 
@@ -812,7 +829,6 @@ const ProcurementDetails: React.FC = () => {
   const approvalNote = mainAction?.to === 'Approved' && <TextArea key="approval-note" label={t('procurementRecord:approval.note', 'Approval note (optional)')} data-testid="procurement-notes-input" value={notesInput} onChange={setNotesInput} rows={2} wrapperClassName="max-w-xl" />;
   const headerNotes = [
     mutationError && <StatusNotice tone="error" subtle role="alert" key="error" data-testid="procurement-mutation-error">{mutationError}</StatusNotice>,
-    waitingNote && <p key="waiting" data-testid="procurement-waiting" className="text-control text-muted-foreground">{waitingNote}</p>,
     !decidesHere && approverLimitLine && <p key="limit" className="font-medium">{approverLimitLine}</p>,
     !decidesHere && decisionContextNote && <p key="sod" data-testid="sod-ready-hint">{decisionContextNote}</p>,
     isDraft && p.items.length === 0 && mainAction?.to === 'Requested' && <p key="gate" data-testid="line-items-gate">{t('procurementRecord:gate.addLineItem', 'Add at least one line item before submitting.')}</p>,
@@ -922,6 +938,9 @@ const ProcurementDetails: React.FC = () => {
       renderAction={(followUp) => <RecordHeader
         panelInset showAllStats dockPrimaryOnMobile
         icon={null}
+        holder={holderProps ? <RecordHolderLine testId="procurement-holder" {...holderProps} /> : undefined}
+        stats={keyFacts}
+        hiddenFix={t('procurementRecord:facts.hiddenFix', 'Ask an administrator for access')}
         name={p.title}
         status={<span data-testid="procurement-status-badge" data-status={p.status}><ProcurementStatusPill status={p.status} /></span>}
         meta={<span className="block overflow-hidden"><span data-testid="record-meta" className="flex flex-col gap-y-1 sm:-ml-4 sm:flex-row sm:flex-wrap sm:items-center [&_a]:font-normal">

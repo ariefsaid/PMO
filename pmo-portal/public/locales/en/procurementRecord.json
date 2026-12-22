@@ -58,6 +58,19 @@
     "addQuote": "Add quotation",
     "requestQuotes": "Request quotations"
   },
+  "holder": {
+    "nextSubmit": "submit it for approval.",
+    "nextDecide": "approve it or return it.",
+    "nextReceive": "record the receipt.",
+    "finance": "Finance",
+    "nextPay": "pay it."
+  },
+  "facts": {
+    "project": "Project",
+    "supplier": "Supplier",
+    "total": "Total value",
+    "hiddenFix": "Ask an administrator for access"
+  },
   "meta": {
     "raisedBy": "Raised by"
   },
