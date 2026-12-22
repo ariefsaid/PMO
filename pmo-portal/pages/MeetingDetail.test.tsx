@@ -1230,3 +1230,20 @@ it('shows meeting date and project as labelled facts', () => {
   expect(header.getByText('When')).toBeVisible();
   expect(header.getByText('Project')).toBeVisible();
 });
+
+it('shows the location as a key fact and leaves it out when there is none', () => {
+  meetingState.data = { ...baseMeeting, location: 'Site office' };
+  const first = renderPage('Engineer');
+  expect(within(screen.getByTestId('record-header')).getByText('Site office')).toBeVisible();
+  first.unmount();
+  meetingState.data = { ...baseMeeting, location: null };
+  renderPage('Engineer');
+  expect(within(screen.getByTestId('record-header')).queryByText('Location')).toBeNull();
+});
+
+it('leaves out the held line because a meeting has no holder, and the hidden-figure line because it has no figure to hide', () => {
+  renderPage('Engineer');
+  const header = within(screen.getByTestId('record-header'));
+  expect(header.queryByTestId('record-holder-line')).toBeNull();
+  expect(header.queryByTestId('record-header-hidden-line')).toBeNull();
+});
