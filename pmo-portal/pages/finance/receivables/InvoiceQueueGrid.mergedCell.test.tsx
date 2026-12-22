@@ -40,38 +40,45 @@ describe('receivables queue: the client and invoice code share one cell', () => 
     expect(context.className).not.toContain('whitespace-nowrap');
   });
 
-  it('offers the invoice sort as a named icon button in the Client header, not a floating text label', () => {
-    grid();
-    const button = within(screen.getByRole('columnheader', { name: /Client/ })).getByRole('button', { name: /Sort by Invoice/ });
-    expect(button).toHaveAttribute('data-testid', 'sort-by-si_number');
-    expect(button).toHaveTextContent('');
-    expect(button.querySelector('svg')).not.toBeNull();
-  });
-
-  it('has no separate "#" column: the header row holds only the Client column and the grid\'s own columns', () => {
-    grid();
-    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim());
-    expect(headers).not.toContain('#');
-    expect(screen.queryByRole('columnheader', { name: '#' })).not.toBeInTheDocument();
-  });
-
   it('keeps the open control on the cell, named by the invoice', async () => {
     const { onOpen } = grid();
     await userEvent.click(screen.getByRole('button', { name: 'Open DEMO-SI-240-0001' }));
     expect(onOpen).toHaveBeenCalledWith(rows[0]);
   });
 
-  it('keeps sorting by invoice code from the client header, and flips its direction', async () => {
-    const { onSortChange } = grid();
-    await userEvent.click(within(screen.getByRole('table')).getByTestId('sort-by-si_number'));
-    expect(onSortChange).toHaveBeenLastCalledWith({ key: 'si_number', dir: 'asc' });
+  it('offers one sort menu in the Client header that says in words what it sorts by', async () => {
+    grid();
+    const header = screen.getByRole('columnheader', { name: /Client/ });
+    const trigger = within(header).getByRole('button', { name: 'Sort order' });
+    expect(trigger).toHaveAttribute('data-testid', 'queue-sort-menu');
+    expect(trigger).toHaveTextContent('Sort');
+    await userEvent.click(trigger);
+    const items = screen.getAllByRole('menuitemradio').map((item) => item.textContent);
+    expect(items).toEqual(['Client, A to Z', 'Client, Z to A', 'Invoice number, low to high', 'Invoice number, high to low']);
   });
 
-  it('flips to descending when the code sort is already ascending', async () => {
-    const { onSortChange } = grid(vi.fn(), vi.fn(), { key: 'si_number', dir: 'asc' });
-    const button = screen.getByTestId('sort-by-si_number');
-    expect(button).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(button);
+  it('sorts by invoice number in both directions from the menu', async () => {
+    const { onSortChange } = grid();
+    await userEvent.click(screen.getByTestId('queue-sort-menu'));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Invoice number, low to high' }));
+    expect(onSortChange).toHaveBeenLastCalledWith({ key: 'si_number', dir: 'asc' });
+    await userEvent.click(screen.getByTestId('queue-sort-menu'));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Invoice number, high to low' }));
     expect(onSortChange).toHaveBeenLastCalledWith({ key: 'si_number', dir: 'desc' });
+  });
+
+  it('sorts by client from the menu and marks the active choice', async () => {
+    const { onSortChange } = grid(vi.fn(), vi.fn(), { key: 'si_number', dir: 'asc' });
+    await userEvent.click(screen.getByTestId('queue-sort-menu'));
+    expect(screen.getByRole('menuitemradio', { name: 'Invoice number, low to high' })).toBeChecked();
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Client, Z to A' }));
+    expect(onSortChange).toHaveBeenLastCalledWith({ key: 'client', dir: 'desc' });
+  });
+
+  it('opens with the keyboard', async () => {
+    grid();
+    screen.getByTestId('queue-sort-menu').focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getAllByRole('menuitemradio')).toHaveLength(4);
   });
 });

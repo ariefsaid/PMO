@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTable, type ColumnDef, type ExpandedState, type SortingState, type Updater } from '@tanstack/react-table';
-import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, HashIcon } from 'lucide-react';
+import { ArrowUpDownIcon, ChevronRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
 import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
 import { NextStepButton } from '@/src/components/blocks/ActionButton/NextStepButton';
 import type { Tone } from '@/src/components/blocks/tone';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/src/components/shadcn/dropdown-menu';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { cn } from '@/src/components/shadcn/cn';
 import { headerMinWidth, useUnwrappedColumnWidths } from '@/src/components/templates/table/useUnwrappedColumnWidths';
@@ -87,18 +89,35 @@ export function QueueClientCell({ name, project, manager, code }: { name: string
   );
 }
 
-/** The second sort of a merged header: a small icon button in the header ("Sort by Invoice") sorts by the code under the name, and a second press flips the direction. */
-function AlsoSort({ spec, sort, onSortChange }: { spec: { key: string; label: string }; sort?: { key: string; dir: 'asc' | 'desc' }; onSortChange: (next: { key: string; dir: 'asc' | 'desc' } | undefined) => void }) {
+/** The sort menu of a merged header (client name over invoice number): one button that says "Sort" and a menu that names every order in words. */
+function SortMenu({ spec, clientKey, clientTitle, sort, onSortChange }: { spec: { key: string; label: string }; clientKey: string; clientTitle: string; sort?: { key: string; dir: 'asc' | 'desc' }; onSortChange: (next: { key: string; dir: 'asc' | 'desc' } | undefined) => void }) {
   const { t } = useTranslation();
-  const active = sort?.key === spec.key;
-  const Direction = !active ? HashIcon : sort!.dir === 'asc' ? ArrowUpIcon : ArrowDownIcon;
-  const name = `${t('projects:table.sortBy', 'Sort by {{name}}', { name: spec.label })}${active ? (sort!.dir === 'asc' ? ' ▲' : ' ▼') : ''}`;
+  const invoiceName = t('finance:receivables.invoiceNumberName', 'Invoice number');
+  const options = [
+    { key: clientKey, dir: 'asc' as const, label: t('finance:receivables.sortAsc', '{{name}}, A to Z', { name: clientTitle }) },
+    { key: clientKey, dir: 'desc' as const, label: t('finance:receivables.sortDesc', '{{name}}, Z to A', { name: clientTitle }) },
+    { key: spec.key, dir: 'asc' as const, label: t('finance:receivables.sortLow', '{{name}}, low to high', { name: invoiceName }) },
+    { key: spec.key, dir: 'desc' as const, label: t('finance:receivables.sortHigh', '{{name}}, high to low', { name: invoiceName }) },
+  ];
+  const current = options.find((option) => option.key === sort?.key && option.dir === sort?.dir);
+  const value = current ? `${current.key}:${current.dir}` : '';
   return (
-    <button type="button" data-testid={`sort-by-${spec.key}`} aria-pressed={active} aria-label={name} title={name}
-      onClick={(event) => { event.stopPropagation(); onSortChange({ key: spec.key, dir: active && sort!.dir === 'asc' ? 'desc' : 'asc' }); }}
-      className={cn('inline-flex size-6 items-center justify-center rounded-sm hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', active ? 'text-foreground' : 'text-muted-foreground')}>
-      <Direction aria-hidden className="size-3.5" />
-    </button>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm" data-testid="queue-sort-menu" aria-label={t('finance:receivables.sortMenu', 'Sort order')} onClick={(event) => event.stopPropagation()}
+          className="h-auto min-h-6 gap-1 px-1.5 text-muted-foreground">
+          <ArrowUpDownIcon aria-hidden className="size-3.5" />{t('finance:receivables.sort', 'Sort')}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuRadioGroup value={value} onValueChange={(next) => {
+          const chosen = options.find((option) => `${option.key}:${option.dir}` === next);
+          if (chosen) onSortChange({ key: chosen.key, dir: chosen.dir });
+        }}>
+          {options.map((option) => <DropdownMenuRadioItem key={`${option.key}:${option.dir}`} value={`${option.key}:${option.dir}`} data-testid={`sort-by-${option.key}-${option.dir}`}>{option.label}</DropdownMenuRadioItem>)}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -213,7 +232,7 @@ export function InvoiceQueueGrid<Row>({
           // The note sits under the name, so a narrow money column keeps both whole.
           ? <span className="flex flex-col items-end leading-tight"><DataGridColumnHeader column={column} title={title} />{col.headerNote}</span>
           : col.alsoSortBy
-            ? <span className="flex items-center gap-2"><DataGridColumnHeader column={column} title={title} /><AlsoSort spec={col.alsoSortBy} sort={sort} onSortChange={onSortChange} /></span>
+            ? <span className="flex items-center gap-2"><DataGridColumnHeader column={column} title={title} /><SortMenu spec={col.alsoSortBy} clientKey={col.sortKey ?? col.key} clientTitle={title} sort={sort} onSortChange={onSortChange} /></span>
             : <DataGridColumnHeader column={column} title={title} />),
         cell: ({ row }) => {
           const datum = row.original;
