@@ -91,7 +91,7 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
       const items = buildCategoryItems(row.id, lines, currency, labels, ledgerGroups ?? [], links);
       const category: BreakdownTableRow = { key: row.id, testId: `wo-category-${row.id}`, label: t(`categories.${row.id}`, row.id), meta: categoryMeta(row.id, items), expandable: items.length > 0, expanded: openCategories.includes(row.id), onToggle: () => toggle(row.id, setOpenCategories), danger, cells: {
         plan: row.plan === null ? <span className="grid justify-items-end leading-tight"><span className="text-muted-foreground">—</span><span className="text-label text-muted-foreground">{t('categories.unknownPlan', 'Not known yet')}</span></span> : money(row.plan),
-        actual: money(row.actual),
+        actual: row.actual === null ? unknownPlan : money(row.actual),
         difference: variance.by === null ? <span className="text-muted-foreground">—</span> : atPlan ? t('categories.atPlan', 'At plan') : status === 'over' ? t('overPlan', 'Over plan by {{amount}}', { amount: money(variance.by) }) : t('underPlan', '{{amount}} left', { amount: money(variance.by) }),
         status: statusOf(row.plan, row.actual),
       } };
@@ -99,14 +99,15 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
       const itemRows: BreakdownTableRow[] = items.flatMap((item, itemIndex): BreakdownTableRow[] => {
         const itemKey = `${row.id}:${item.key}`;
         const expanded = openItems.includes(itemKey);
-        const quantity = item.quantity === null ? '—' : formatQuantityUnit(item.quantity, item.quantityUnit);
+        // A dash only where some lines carry a quantity and the total cannot be said; an item with no quantity at all shows no note.
+        const quantity = item.quantity !== null ? formatQuantityUnit(item.quantity, item.quantityUnit) : item.lines.some((line) => line.quantity !== null) ? '—' : null;
         // A machine reads by its name, with its code after the count: "Welding machine 4" over "UXG-WM4 · 72 h".
         const nameParts = item.machineFilterValue && item.label ? item.label.split(' · ') : [];
         // The code is the part without spaces, whichever side of the dot it is on.
         const codeFirst = nameParts.length === 2 && !/\s/.test(nameParts[0].trim());
         const codeSecond = nameParts.length === 2 && !codeFirst && !/\s/.test(nameParts[1].trim());
         const [machineCode, machineName] = codeFirst ? [nameParts[0], nameParts[1]] : codeSecond ? [nameParts[1], nameParts[0]] : [null, null];
-        const itemRow: BreakdownTableRow = { key: itemKey, testId: `wo-category-item-${row.id}-${itemIndex}`, depth: 1, label: machineName ?? item.label ?? t('categories.unnamed', 'Unnamed item'), meta: machineCode ? `${machineCode} · ${quantity}` : quantity, expandable: true, expanded,
+        const itemRow: BreakdownTableRow = { key: itemKey, testId: `wo-category-item-${row.id}-${itemIndex}`, depth: 1, label: machineName ?? item.label ?? t('categories.unnamed', 'Unnamed item'), meta: machineCode ? [machineCode, quantity].filter(Boolean).join(' · ') : quantity ?? undefined, expandable: true, expanded,
           toggleRef: (element) => { itemButtons.current[itemKey] = element; },
           onToggle: () => { if (expanded) setExtraLinesByItem((old) => ({ ...old, [itemKey]: 0 })); toggle(itemKey, setOpenItems); },
           cells: { actual: item.actual === null ? '—' : money(item.actual) } };
