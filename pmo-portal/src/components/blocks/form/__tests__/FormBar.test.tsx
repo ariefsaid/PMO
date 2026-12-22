@@ -81,7 +81,7 @@ describe('FormBar', () => {
     const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       return this.tagName === 'MAIN' ? ({ left: 240, right: 1255, top: 0, bottom: 0, width: 1015, height: 0, x: 240, y: 0, toJSON: () => ({}) } as DOMRect) : real.call(this);
     });
-    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000);
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700);
     render(
       <main>
         <form onSubmit={(e) => e.preventDefault()}>
@@ -91,7 +91,7 @@ describe('FormBar', () => {
     );
     const bar = screen.getByTestId('form-bar');
     expect(bar.style.getPropertyValue('--form-bar-left')).toBe('240px');
-    expect(bar.style.getPropertyValue('--form-bar-right')).toBe(`${window.innerWidth - 1240}px`);
+    expect(bar.style.getPropertyValue('--form-bar-right')).toBe(`${window.innerWidth - 940}px`);
     spy.mockRestore();
     width.mockRestore();
   });
