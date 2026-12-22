@@ -10,7 +10,7 @@ test.beforeAll(async () => { noErp = await disconnectSeedOrgErp(); });
 test.afterAll(async () => { await noErp?.restore(); });
 
 const SET_UP = /Set up accounting|Siapkan akuntansi|Atur akuntansi/i;
-const FAILED = /Couldn.t load|Tidak dapat memuat|Gagal memuat/i;
+const FAILED = /Couldn.t load|Tidak dapat memuat|Gagal memuat|could not be loaded|tidak dapat dimuat/i;
 
 async function renders(page: Page, path: string) {
   await page.goto(path);

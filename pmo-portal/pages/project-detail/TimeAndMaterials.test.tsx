@@ -682,7 +682,7 @@ describe('TimeAndMaterials', () => {
   it('keeps the visible remove label inside its accessible name in Indonesian', async () => {
     const { user } = renderPanel({}, 'id');
     await user.click(await screen.findByRole('button', { name: /Buka klaim/ }));
-    const drawer = await screen.findByRole('dialog', { name: /Klaim waktu dan material tidak dapat dimuat/ });
+    const drawer = await screen.findByRole('dialog', { name: /Klaim waktu dan material/ });
     const remove = within(drawer).getByRole('button', { name: /Hapus 5 jam/ });
     expect(remove).toHaveTextContent(/^Hapus$/);
   });

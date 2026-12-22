@@ -1,6 +1,6 @@
 // @e2e-isolation: self-isolated — creates one uniquely named project and searches only its own row.
 import { test, expect } from '@playwright/test';
-import { login, pickComboboxOption } from './helpers';
+import { login, pickComboboxOption, openProjectDetails } from './helpers';
 
 test.setTimeout(90_000);
 
@@ -27,7 +27,7 @@ test('AC-CODE-003: PMO Project Number and Client Project Code are separately vis
 
   await expect(page.getByRole('heading', { name: projectName })).toBeVisible({ timeout: 15_000 });
   // PD-A: the codes live once, in the header's Project details popover.
-  await page.getByRole('button', { name: 'Project details', exact: true }).click();
+  await openProjectDetails(page);
   await expect(page.getByText('PMO Project Number', { exact: true }).locator('..')).toContainText(pmoNumber);
   await expect(page.getByText('Client Project Code', { exact: true }).locator('..')).toContainText(clientCode);
 

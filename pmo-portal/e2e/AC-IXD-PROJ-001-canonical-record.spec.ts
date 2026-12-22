@@ -1,6 +1,6 @@
 // @e2e-isolation: self-isolated — unique deal name (Date.now()), PM creates Leads deal → appears in Pipeline (absent from Projects); opens from Pipeline → canonical /projects/:id with pipeline lens; opens on-hand P003 from Projects → delivery lens; no seed mutation.
 import { test, expect, type Page } from '@playwright/test';
-import { login, pickComboboxOption, openPipelineCard, stubErpProjectSync } from './helpers';
+import { login, pickComboboxOption, openPipelineCard, stubErpProjectSync, openProjectDetails } from './helpers';
 
 /**
  * Model B — ONE canonical project/opportunity record (ADR-0020).
@@ -105,15 +105,12 @@ test(
     await expect(page.getByRole('heading', { name: onHandName })).toBeVisible({ timeout: 15_000 });
     // delivery lens markers: section tabs + the explicit contract-value lock control.
     await expect(page.getByRole('tablist', { name: /project sections/i })).toBeVisible();
-    // #975 / UIP-006 deliberately keeps the idle header to one compact read strip;
-    // update this journey step to follow its lock toggle, not a permanently visible SoD note.
-    const lockToggle = page.getByRole('button', { name: /locked for your role/i });
-    await expect(lockToggle).toBeVisible();
-    await expect(lockToggle).toHaveAttribute('aria-controls', 'contract-value-lock-reason');
-    await lockToggle.click();
-    const lockReason = page.getByTestId('contract-value-lock-reason');
+    // The lock rule reads in Project details, so the idle header stays one compact strip.
+    await openProjectDetails(page);
+    const lockReason = page.getByTestId('phone-contract-lock-note');
     await expect(lockReason).toBeVisible();
-    await expect(lockReason).toHaveText(/Once a project is won, the contract value is locked for your role/i);
+    await expect(lockReason).toContainText(/Once a project is won, the contract value is locked for your role/i);
+    await page.keyboard.press('Escape');
     // and NOT the pipeline lens
     await expect(page.getByLabel('Project stage journey')).toHaveCount(0);
 

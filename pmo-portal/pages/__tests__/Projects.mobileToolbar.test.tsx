@@ -512,7 +512,7 @@ describe('AC-PRJUX-002/005 — option loading/error/empty + no-match keep All an
     await user.type(screen.getByRole('searchbox', { name: /search projects/i }), 'zzz-no-match');
     expect(screen.getByText(/No projects match/i)).toBeInTheDocument();
     expect(screen.getByTestId('projects-mobile-toolbar')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Clear filters/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Clear all filters/i })).toBeInTheDocument();
   });
 });
 

@@ -58,11 +58,6 @@ vi.mock('./RaiseQuantityChangeDialog', () => ({
 
 import QuantityChanges from './QuantityChanges';
 
-const overRow = (o: Partial<OverContractRow> = {}): OverContractRow => ({
-  boq_item_id: 'b1', item_code: 'EXC', description: 'Excavation', unit: 'm3', rate: 50000, earning_basis: 'unit_rate',
-  contract_quantity: 1000, progress_quantity: 1040, progress_source: 'assessment',
-  forecast_quantity: null, over_progress: true, over_forecast: false, open_request_id: null, ...o,
-});
 const listRow = (o: Partial<QcrListRow> = {}): QcrListRow => ({
   id: 'q1', org_id: 'o1', project_id: 'p1', work_order_id: 'w1', status: 'draft', withdrawn_from: null, note: null,
   author_id: 'pm1', editor_ids: [], first_submitted_at: null, submitted_by: null, submitted_at: null, approved_by: null,

@@ -354,7 +354,7 @@ it('retains a restricted tax draft and guards navigation after permission loss',
   expect(screen.queryByText('1160 - Input VAT')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   await user.click(screen.getByRole('button', { name: 'Navigate away' }));
-  expect(await screen.findByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument();
+  expect(await screen.findByRole('alertdialog', { name: 'Leave this page?' })).toBeInTheDocument();
   expect(leave).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Stay on this page' }));
   await user.click(screen.getByRole('button', { name: 'Reset' }));

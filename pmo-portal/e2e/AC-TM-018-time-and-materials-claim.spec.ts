@@ -11,7 +11,7 @@ import {
   pickComboboxOption,
   pinEnglishLocale,
   requireServiceRoleKey,
-  visibleToast,
+  visibleToast, decisionOutcome,
   waitForFonts,
 } from './helpers';
 
@@ -347,8 +347,8 @@ test('AC-TM-018 the line manager reads and approves the submitted week', async (
   const approvalQueue = page.getByRole('region', { name: 'Approvals queue' });
   const approvalItem = approvalQueue
     .getByRole('button')
-    .filter({ hasText: ENGINEER_NAME })
-    .filter({ hasText: projectName });
+    .filter({ hasText: ENGINEER_NAME });
+  // The row names the person and the week; the project is in the preview, checked below.
   await expect(approvalItem).toBeVisible({ timeout: 15_000 });
   await approvalItem.click();
   const approvalPreview = page.getByRole('region', { name: 'Approval preview' });
@@ -359,7 +359,7 @@ test('AC-TM-018 the line manager reads and approves the submitted week', async (
   await expect(approvalDialog).toBeVisible();
   await approvalDialog.getByRole('button', { name: /^approve$/i }).click();
   await expect(approvalDialog).not.toBeVisible({ timeout: 15_000 });
-  await expect(visibleToast(page, 'Timesheet approved')).toBeVisible({ timeout: 15_000 });
+  await expect(decisionOutcome(page, 'Timesheet approved')).toBeVisible({ timeout: 15_000 });
   await expect(approvalItem).toHaveCount(0, { timeout: 15_000 });
 
   const approved = await serviceClient.from('timesheets').select('status, approved_by').eq('id', submitted.data.id).single();

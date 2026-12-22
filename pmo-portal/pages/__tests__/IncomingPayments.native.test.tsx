@@ -320,12 +320,12 @@ describe('Incoming Payments while PMO owns revenue (#784)', () => {
     expect((h.exportedRows as IncomingPaymentRow[]).map((row) => row.id)).toEqual(['ip-a']);
   });
 
-  it('the phone status tabs narrow the payment rows', async () => {
+  it('the phone status select narrows the payment rows', async () => {
     mockPhoneViewport();
     h.payments.data = [receipt({ id: 'ip-a', pmo_number: 'RCV-A' }), receipt({ id: 'ip-b', pmo_number: 'RCV-B', cancelled_at: '2026-10-08T00:00:00Z' })];
     const user = userEvent.setup();
     renderPage(true, '/finance/receivables?view=payments');
-    await user.click(screen.getByRole('tab', { name: 'Cancelled' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Filter by status' }), 'Cancelled');
     expect(screen.getByText('RCV-B')).toBeInTheDocument();
     expect(screen.queryByText('RCV-A')).not.toBeInTheDocument();
   });

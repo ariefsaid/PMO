@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { jobRoleUser } from './support/jobRole';
 import { need, ok, serviceClient, sqlAsOwner } from './support/jobFixtures';
-import { stubErpProjectSync, visibleToast } from './helpers';
+import { stubErpProjectSync, visibleToast, openProjectDetails } from './helpers';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 /**
@@ -88,7 +88,7 @@ test('AC-3023: a Project Manager in a pipeline-off organisation creates a projec
 
     // 3 — Start it: the ordinary Won, Pending KoM → Ongoing Project move through the status control, which the
     // header keeps in its Project details popover.
-    await page.getByRole('button', { name: 'Project details', exact: true }).click();
+    await openProjectDetails(page);
     await page.getByRole('button', { name: /change status/i }).first().click();
     await page.getByRole('button', { name: 'Ongoing Project', exact: true }).click();
     await page.getByRole('button', { name: /Move to Ongoing/i }).click();
@@ -98,7 +98,7 @@ test('AC-3023: a Project Manager in a pipeline-off organisation creates a projec
     // The status shows in the header; the customer contract reference sits in its Project details popover.
     await page.reload();
     await expect(page.locator('body').getByText(/^Ongoing$/)).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: 'Project details', exact: true }).click();
+    await openProjectDetails(page);
     await expect(page.getByRole('dialog').getByText('CPO-3023').first()).toBeVisible({ timeout: 20_000 });
   } finally {
     // Delete exactly what this run created (the project, then the person, the client, the

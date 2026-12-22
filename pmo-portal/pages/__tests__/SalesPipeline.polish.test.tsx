@@ -64,7 +64,7 @@ it('UIP-004 URL-owned classification stays visible as chips on arrival and zero-
   expect(builderChips().getByText('Engineering')).toBeVisible();
   expect(builderChips().getByText('Bali')).toBeVisible();
   expect(screen.getByText('No projects match these classifications')).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
   await waitFor(() => expect(screen.getByText(state.data.projects[0].name)).toBeVisible());
 });
 

@@ -112,7 +112,7 @@ test('AC-DSR-013 / FR-WAIT-006 a phone-entered field report reaches the QS queue
   // quantity surveyor join Finance/Admin beside the project's own manager. The goal stands: the requester is told
   // exactly who waits, from the server-computed route.
   await expect(page.getByTestId('dsr-waiting-for')).toHaveText(
-    `Waiting for ${seededPmName}, Project Manager or Finance or Admin or Project Control Manager or Quantity Surveyor`,
+    `Waiting for ${seededPmName}, Project Manager or Finance or Admin or Project Control Manager or Quantity Surveyor. Next: validate the report.`,
     { timeout: 15_000 },
   );
 

@@ -545,7 +545,7 @@ export function DataTable<Row>({
   const phoneSortable = !isDesktop && phoneSortTarget && (!isControlledSort || onSortChange)
     ? columns.filter((column) => !column.exportOnly && isColumnSortable(column, isControlledSort && !onSortChange, sortable)) : [];
   const phoneSort = phoneSortable.length > 0 && phoneSortTarget ? createPortal(
-    <NativeSelect aria-label={t('ui:table.sort', 'Sort')} size="sm" className="min-w-0 max-w-full font-medium [&>select]:min-h-11"
+    <NativeSelect aria-label={t('ui:table.sort', 'Sort')} size="sm" className="w-full min-w-0 max-w-full font-medium [&>select]:min-h-11"
       value={activeSort ? `${activeSort.key}:${activeSort.dir}` : ''}
       onChange={(event) => {
         const value = event.target.value;

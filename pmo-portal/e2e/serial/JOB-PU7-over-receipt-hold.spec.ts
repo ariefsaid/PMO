@@ -4,6 +4,7 @@
  * flags it as billed more than received and holds it from payment. The officer cannot approve their own bill; the Finance Manager
  * approves the exception with a reason, the hold lifts, and the record shows who approved it and why.
  */
+import { openPurchaseMenu } from '../helpers';
 import { expect, test } from '@playwright/test';
 import { createProcurementFixture, type ProcurementFixture } from '../procurement-fixture';
 import { roleJobUser } from '../support/roleJobUser';
@@ -91,7 +92,7 @@ test('JOB-PU7 the over-receipt bill is held, the officer cannot approve it, and 
   await officer.signIn(page);
   await page.goto(purchase.url);
   await expect(page.getByTestId('procurement-loading')).not.toBeVisible({ timeout: 15_000 });
-  await page.getByRole('button', { name: 'Record another document' }).click();
+  await openPurchaseMenu(page);
   await page.getByRole('menu').getByRole('menuitem', { name: 'Supplier invoice', exact: true }).click();
   const form = page.getByTestId('form-create-vi');
   await expect(form).toBeVisible({ timeout: 15_000 });

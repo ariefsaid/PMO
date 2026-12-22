@@ -520,7 +520,7 @@ export const ListPage: React.FC<ListPageProps> = ({
             size="sm"
             value={viewsConfig.value}
             onChange={(e) => viewsConfig.onChange(e.target.value)}
-            className="min-w-0 max-w-full font-medium"
+            className="min-w-0 max-w-full font-medium [&>select]:pl-2.5 [&>select]:pr-7"
           >
             {viewOptions.map((o) => (
               <option key={o.value} value={o.value} data-testid={o.testId} aria-label={o.ariaLabel}>{[(o.count ?? (o.value === viewsConfig.value ? count : undefined)) === undefined ? o.label : `${o.label} ${o.count ?? count}`, o.detail].filter(Boolean).join(' · ')}</option>
@@ -631,10 +631,9 @@ export const ListPage: React.FC<ListPageProps> = ({
                 {phone && phoneListControls && <div data-testid="work-orders-phone-controls" className="flex w-full min-w-0 items-center gap-2">{phoneListControls}{optionsMenu}</div>}
                 {phoneRow ? (
                   // The picture's phone row: the view, the sort and Options side by side, the count under them.
-                  <div data-testid="list-page-phone-controls" className="flex w-full min-w-0 items-center gap-1.5">
-                    {/* The view takes the width of its own name; the sort gives way first, but always shows its label. */}
-                    {viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 flex-auto [&_select]:field-sizing-content">{renderViewPills(true)}</div>}
-                    <div ref={setPhoneSortTarget} data-testid="list-page-phone-sort" className="w-0 min-w-[4.75rem] flex-1 empty:hidden" />
+                  <div data-testid="list-page-phone-controls" className="flex w-full min-w-0 items-center gap-2">
+                    {viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 flex-1">{renderViewPills(true)}</div>}
+                    <div ref={setPhoneSortTarget} data-testid="list-page-phone-sort" className="w-[4.75rem] min-w-0 flex-none empty:hidden" />
                     {optionsMenu}
                   </div>
                 ) : viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 max-w-full">

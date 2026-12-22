@@ -249,7 +249,7 @@ describe('Projects page — at-risk URL param (AC-IXD-DASH-W5-C2A)', () => {
 
   it('AC-IXD-DASH-W5-C2A-PROJ-4: backward-compatible — no param keeps default (All for PM)', () => {
     renderWithUrl('/projects');
-    const allTab = screen.getByRole('tab', { name: /^all$/i });
+    const allTab = screen.getByRole('tab', { name: /^all( \d+)?$/i });
     expect(allTab).toHaveAttribute('aria-selected', 'true');
   });
 

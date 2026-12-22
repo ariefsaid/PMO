@@ -151,7 +151,7 @@ describe('Projects page — Engineer default filter (B-11, AC-W2-IXD-009)', () =
     myTasksState.isPending = true;
     myTasksState.data = [];
     renderAsEngineer();
-    fireEvent.click(screen.getByRole('tab', { name: /^all$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^all( \d+)?$/i }));
     expect(screen.getByText('Northwind ERP')).toBeInTheDocument();
     expect(screen.getByText('Acme Internal')).toBeInTheDocument();
   });
@@ -235,13 +235,13 @@ describe('Projects page — Engineer default filter (B-11, AC-W2-IXD-009)', () =
 
   it('AC-W2-IXD-009: "All" tab is NOT selected by default for Engineer', () => {
     renderAsEngineer();
-    const allTab = screen.getByRole('tab', { name: /^all$/i });
+    const allTab = screen.getByRole('tab', { name: /^all( \d+)?$/i });
     expect(allTab).toHaveAttribute('aria-selected', 'false');
   });
 
   it('AC-W2-IXD-009: PM defaults to "All" (not "My Projects")', () => {
     renderAsPM();
-    const allTab = screen.getByRole('tab', { name: /^all$/i });
+    const allTab = screen.getByRole('tab', { name: /^all( \d+)?$/i });
     expect(allTab).toHaveAttribute('aria-selected', 'true');
   });
 

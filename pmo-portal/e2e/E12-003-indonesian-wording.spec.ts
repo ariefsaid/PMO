@@ -34,29 +34,29 @@ test.describe('story 12.3 — Indonesian group, tab and menu wording', () => {
     // Incidents list (/incidents)
     await openAppPath(page, '/incidents');
     await expect(page.getByRole('heading', { name: 'Insiden', level: 1 })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Semua insiden', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'All incidents', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Semua insiden( [\d.]+)?$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^All incidents( [\d.]+)?$/ })).toHaveCount(0);
     await assertIndonesianGroupControl(page);
 
     // Meetings list (/meetings)
     await openAppPath(page, '/meetings');
     await expect(page.getByRole('heading', { name: 'Rapat', level: 1 })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Semua rapat', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'All meetings', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Semua rapat( [\d.]+)?$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^All meetings( [\d.]+)?$/ })).toHaveCount(0);
     await assertIndonesianGroupControl(page);
 
     // Quantity changes list (/quantity-changes)
     await openAppPath(page, '/quantity-changes');
     await expect(page.getByRole('heading', { name: 'Permintaan perubahan kuantitas', level: 1 })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Semua permintaan', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'All requests', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Semua permintaan( [\d.]+)?$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^All requests( [\d.]+)?$/ })).toHaveCount(0);
     await assertIndonesianGroupControl(page);
 
     // Subcontract certificates list (/subcontract-certificates)
     await openAppPath(page, '/subcontract-certificates');
     await expect(page.getByRole('heading', { name: 'Sertifikat kemajuan pekerjaan', level: 1 })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Semua sertifikat', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'All certificates', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Semua sertifikat( [\d.]+)?$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^All certificates( [\d.]+)?$/ })).toHaveCount(0);
     await assertIndonesianGroupControl(page);
   });
 
