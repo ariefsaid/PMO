@@ -12,7 +12,9 @@
     "assigned": "Dipegang oleh {{holder}}. Berikutnya: terbitkan perintah kerja.",
     "nextCloseout": "selesaikan pemeriksaan penutupan.",
     "nextIssue": "terbitkan perintah kerja.",
-    "nextReplace": "buat perintah kerja pengganti bila pekerjaan berlanjut."
+    "nextReplace": "buat perintah kerja pengganti bila pekerjaan berlanjut.",
+    "roleEngineer": "insinyur lapangan",
+    "roleManager": "manajer proyek"
   },
   "headerFacts": {
     "progressBasis": "Berdasarkan nilai kontrak",

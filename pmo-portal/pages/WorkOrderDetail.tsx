@@ -5,6 +5,7 @@ import { useQueueBack } from '@/src/hooks/useRowReturn';
 import { useTranslation } from 'react-i18next';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
+import { buttonVariants } from '@/src/components/shadcn/button';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
@@ -344,7 +345,7 @@ const WorkOrderDetail: React.FC = () => {
   let holderProps: RecordHolderLineProps | null = null;
   if (row.status === 'Issued') {
     holderProps = issuedHolderName
-      ? { holder: issuedHolderName, next: closeoutNext }
+      ? { holder: issuedHolderName, role: row.responsible_person_id ? t('holder.roleEngineer', 'site engineer') : t('holder.roleManager', 'project manager'), next: closeoutNext }
       : { next: closeoutNext, unavailable: row.responsible_person_id
         ? t('holder.engineerUnavailable', 'Assigned site engineer is not available to show.')
         : !project || project.project_manager_id
@@ -432,12 +433,11 @@ const WorkOrderDetail: React.FC = () => {
             holder={holderProps ? <RecordHolderLine testId={row.status === 'Issued' ? 'wo-issued-holder' : 'wo-issue-waiting'} {...holderProps} onHistory={() => setHistoryOpen(true)} /> : undefined}
             primaryAction={decision.primaryAction}
             menuItems={decision.menuItems.length > 0 ? decision.menuItems : undefined}
-            // #3490: no empty band between the title and its key facts. The shared header spaces the rule and the
-            // facts row 12px apart; on this page that read as a hole, so both take the standard 8px step.
+            // #3490: no empty band between the title and its key facts, so the rule and what follows it take the standard 8px step.
             className="[&>[data-slot=separator]]:mt-2 [&>[data-slot=separator]+div]:mt-2"
             hiddenFix={t('headerFacts.hiddenFix', 'Ask an administrator for access')}
             stats={[
-              { label: t('project', 'Project'), title: project?.name, value: <Link className="underline" to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link> },
+              { label: t('project', 'Project'), title: project?.name, value: <span className="line-clamp-2"><Link className={buttonVariants({ variant: 'link', className: 'inline h-auto whitespace-normal p-0 text-left font-semibold text-primary-text' })} to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link></span> },
               { label: t('client', 'Client'), value: project?.client?.name ?? '—' },
               !maySeePrices
                 ? { label: t('orderValue', 'Order value'), value: null, state: 'hidden' as const }

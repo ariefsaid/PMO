@@ -12,7 +12,9 @@
     "assigned": "Held by {{holder}}. Next: issue work order.",
     "nextCloseout": "complete close-out checks.",
     "nextIssue": "issue work order.",
-    "nextReplace": "create a replacement work order if the work continues."
+    "nextReplace": "create a replacement work order if the work continues.",
+    "roleEngineer": "site engineer",
+    "roleManager": "project manager"
   },
   "headerFacts": {
     "progressBasis": "By contract value",
