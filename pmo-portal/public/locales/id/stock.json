@@ -306,6 +306,12 @@
     },
     "backToList": "Kembali ke dokumen",
     "keepersError": "Data penjaga stok tidak dapat dimuat, jadi tindakan Posting tidak tersedia.",
+    "holder": {
+      "nextPost": "posting dokumen ini.",
+      "nextSettle": "menunggu posting selesai.",
+      "nextRelease": "melepas penahanan.",
+      "hiddenFix": "Minta akses kepada administrator"
+    },
     "fields": {
       "warehouse": "Gudang",
       "project": "Proyek",

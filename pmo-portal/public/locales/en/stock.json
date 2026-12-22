@@ -306,6 +306,12 @@
     },
     "backToList": "Back to documents",
     "keepersError": "Could not load stock keepers, so Post is unavailable.",
+    "holder": {
+      "nextPost": "post this document.",
+      "nextSettle": "wait for the posting to finish.",
+      "nextRelease": "release the hold.",
+      "hiddenFix": "Ask an administrator for access"
+    },
     "fields": {
       "warehouse": "Warehouse",
       "project": "Project",
