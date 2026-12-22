@@ -15,8 +15,8 @@ export const SetupWorkflowSetting: React.FC = () => {
   const { t } = useTranslation(['administration', 'financeHub']);
   const may = usePermission();
   const mayConfigure = may('configure', 'setupWorkflowSettings');
-  // A read-only role reads the value only where it already may: the Finance hub reads it under this same permission.
-  const mayRead = mayConfigure || may('view', 'openingBalance');
+  // A role that may open Administration but not change this reads the saved value. It never writes.
+  const mayRead = mayConfigure || may('view', 'setupWorkflowSettings');
   // Admin names come from the shared profile cache, and only for a role that can already view the user directory.
   const mayReadUsers = !mayConfigure && may('view', 'user');
   const admins = useAssignableProfiles({ enabled: mayReadUsers, role: 'Admin' }).data?.filter((profile) => profile.status === 'active' && profile.full_name) ?? [];

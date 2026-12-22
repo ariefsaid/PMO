@@ -218,7 +218,7 @@
       "supplier": "Kelompokkan menurut: Supplier",
       "project": "Kelompokkan menurut: Proyek"
     },
-    "invoiceAgeContext": "sejak tanggal tagihan supplier"
+    "invoiceAgeContext": "sejak tanggal invoice supplier"
   },
   "nav": {
     "finance": "Keuangan",
