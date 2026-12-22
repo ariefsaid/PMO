@@ -249,6 +249,7 @@ const IncidentDetail: React.FC = () => {
       trail={[{ label: t('title', 'Incidents'), href: '/incidents' }, { label: incident.type }]}
       back={{ label: t('title', 'Incidents'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
+        statusBelowMetaOnMobile
         name={incident.type}
         iconColor="hsl(var(--primary-text))"
         icon={<Icon name="alert" />}
