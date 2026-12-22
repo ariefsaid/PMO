@@ -402,7 +402,7 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
     });
     return [
       column('project', projectTitle, 260, projectTitle, (r) => renderers.current.projectCell(r), undefined, true),
-      column('discipline', disciplineTitle, 170, disciplineTitle, (r) => renderers.current.discipline(r)),
+      column('discipline', disciplineTitle, 210, disciplineTitle, (r) => renderers.current.discipline(r)),
       ...stableDays.map((d, i) => column(`day-${i}`, `${d.label} ${d.dateNum}`, 72, (
         <span className="flex flex-col items-center justify-center whitespace-nowrap px-1" style={{ minHeight: 38 }}>
           {d.label}
@@ -612,7 +612,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                     : r.disciplineLabel
                       ? <Badge variant="secondary">{r.disciplineLabel}</Badge>
                       : <span className="text-control text-muted-foreground">{t('timesheets:noDiscipline', 'No discipline')}</span>}
-                  <span data-testid={`tsgrid-row-total-${r.id}`} className="text-control font-normal tabular text-muted-foreground">
+                  <span data-testid={`tsgrid-row-total-${r.id}`} className="text-label font-normal tabular text-muted-foreground">
                     {t('timesheets:rowWeekTotal', 'This week {{hours}} hours', { hours: formatNumberExact(rowTotal) })}
                   </span>
                 </div>

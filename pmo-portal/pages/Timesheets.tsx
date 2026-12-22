@@ -424,7 +424,7 @@ const TimesheetsPage: React.FC = () => {
         />
       )}
 
-      <Card clip className="max-md:overflow-visible max-md:border-0! max-md:bg-transparent!">
+      <Card clip className="max-md:overflow-visible max-md:border-0! max-md:bg-transparent! max-md:ring-0! max-md:shadow-none!">
         {/* An empty draft week offers the copy once, on its empty line inside the grid. On a phone "Add row" and "Copy last week" sit side by side above the days. */}
         {canEnterTimesheet && editable && (!emptyDraftWeek || !isDesktop) && <div className="border-b border-border px-3.5 py-2.5 max-md:border-0 max-md:px-0 max-md:pt-0">
           <div data-testid="timesheets-entry-actions" className="flex min-w-0 flex-wrap items-center gap-2 max-md:grid max-md:grid-cols-2">
