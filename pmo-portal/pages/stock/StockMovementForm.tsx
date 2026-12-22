@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { safeTrack, trackJobDone, trackJobStarted, type JobId } from '@/src/lib/analytics';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { formatNumberExact } from '@/src/lib/format';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { FormBar } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
@@ -104,6 +105,8 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   // Only a receipt prices its lines (a zero-cost tag fixes the cost), and only an issue or a return picks a project.
   const kindNow = isMovement(kindParam) ? kindParam : null;
   const tags = useStockTags(true, kindNow === 'receive');
+  // The unit cost shows its thousands separators while it is not being edited; the typed text itself is never changed.
+  const [editingCost, setEditingCost] = useState<number | null>(null);
   const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
 
   const requestId = useRef<string>(crypto.randomUUID()); // stable across retries of one submit (FR-STK-015)
@@ -341,7 +344,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
           className={kind === 'receive' ? 'max-sm:[&_button]:min-h-11' : undefined}
         >
           <div data-testid="stock-form-card" className="rounded-card border border-border bg-surface-canvas">
-          <div className="space-y-4 p-4 sm:p-6">
+          <div className="space-y-6 p-4 sm:p-6">
           {viewOnly && <p className="text-sm text-muted-foreground">{t('form.viewOnly')}</p>}
           {!insufficient && <FormErrorStrip
             action={kind === 'receive' && submitError ? <Button type="button" variant="outline" disabled={create.isPending || Boolean(receiveReason)} onClick={() => {
@@ -405,7 +408,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                 const src = pickedSources[l.sourceLineId] ?? (chosenSources.data ?? []).find((r) => r.id === l.sourceLineId);
                 return (
                   <FormLine key={l.key} surface="card" className="relative">
-                    <FormGrid className="grid-cols-2 gap-x-3 sm:grid-cols-2 sm:gap-x-4">
+                    <FormGrid className="grid-cols-2 gap-x-3 sm:gap-x-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]!">
                       {kind === 'return' ? (
                         <div className="col-span-full"><StockReturnSourcePicker
                           key={projectId}
@@ -451,7 +454,9 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                           prefix={currency}
                           inputMode="decimal"
                           autoComplete="off"
-                          value={l.unitCost}
+                          value={editingCost === l.key || !/^\d+(\.\d{1,4})?$/.test(l.unitCost) ? l.unitCost : formatNumberExact(Number(l.unitCost))}
+                          onFocus={() => setEditingCost(l.key)}
+                          onBlur={() => setEditingCost(null)}
                           onChange={(v) => setLine(l.key, { unitCost: v })}
                           error={fieldErrors[`cost${l.key}`]}
                         />

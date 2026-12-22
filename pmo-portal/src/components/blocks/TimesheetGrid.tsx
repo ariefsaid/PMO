@@ -452,7 +452,7 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
         </DataGridTableFootRowCell>
       ))}
       <DataGridTableFootRowCell className="text-center">
-        <span data-testid="tsgrid-grand-total" className="text-sm font-bold tabular">{formatNumberExact(grandTotal)}</span>
+        <span data-testid="tsgrid-grand-total" className="text-sm font-bold tabular text-foreground">{formatNumberExact(grandTotal)}</span>
       </DataGridTableFootRowCell>
       {editable && <DataGridTableFootRowCell />}
     </DataGridTableFootRow>

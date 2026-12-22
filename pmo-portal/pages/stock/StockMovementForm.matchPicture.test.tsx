@@ -157,4 +157,16 @@ describe('form bar: the receive form as the approved picture draws it', () => {
     expect(within(alert).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Items have not loaded');
   });
+
+  it('shows thousands separators in the unit cost once it is left, and the typed text again while editing', async () => {
+    renderReceive();
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    const cost = screen.getByLabelText(/^Unit cost/);
+    await userEvent.type(cost, '85000');
+    expect(cost).toHaveValue('85000');
+    await userEvent.tab();
+    expect(cost).toHaveValue('85,000');
+    await userEvent.click(cost);
+    expect(cost).toHaveValue('85000');
+  });
 });

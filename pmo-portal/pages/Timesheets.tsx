@@ -424,14 +424,23 @@ const TimesheetsPage: React.FC = () => {
         />
       )}
 
-      <Card clip>
-        {/* An empty draft week offers the copy once, on its empty line inside the grid. */}
-        {canEnterTimesheet && !emptyDraftWeek && <div className="border-b border-border px-3.5 py-2.5">
-          <div data-testid="timesheets-entry-actions" className="flex min-w-0 flex-wrap items-center gap-2">
+      <Card clip className="max-md:overflow-visible max-md:border-0! max-md:bg-transparent!">
+        {/* An empty draft week offers the copy once, on its empty line inside the grid. On a phone "Add row" and "Copy last week" sit side by side above the days. */}
+        {canEnterTimesheet && (!emptyDraftWeek || !isDesktop) && <div className="border-b border-border px-3.5 py-2.5 max-md:border-0 max-md:px-0 max-md:pt-0">
+          <div data-testid="timesheets-entry-actions" className="flex min-w-0 flex-wrap items-center gap-2 max-md:grid max-md:grid-cols-2">
+            {!isDesktop && editable && (
+              <span data-testid="timesheets-add-project-control" className="contents">
+                <Button variant="outline" className="min-h-11 w-full" onClick={() => setAddOpen(true)}>
+                  <Icon name="plus" aria-hidden />
+                  {t('timesheets:addRow', 'Add row')}
+                </Button>
+              </span>
+            )}
             {(
-              <div data-testid="timesheets-copy-last-week" className="inline-flex items-center gap-2">
+              <div data-testid="timesheets-copy-last-week" className="inline-flex items-center gap-2 max-md:contents">
                 <Button
                   variant="outline"
+                  className="max-md:min-h-11 max-md:w-full"
                   onClick={copyLastWeek}
                   disabled={copyDisabled}
                   title={copyDisabledReason ?? undefined}
@@ -440,7 +449,7 @@ const TimesheetsPage: React.FC = () => {
                   {copyLabel}
                 </Button>
                 {copyDisabledReason && (
-                  <span data-testid="timesheets-copy-reason" className="text-control text-muted-foreground">
+                  <span data-testid="timesheets-copy-reason" className="text-control text-muted-foreground max-md:col-span-2">
                     {copyDisabledReason}
                   </span>
                 )}
@@ -452,13 +461,13 @@ const TimesheetsPage: React.FC = () => {
         {editable ? (
           <TimesheetGrid days={gridDays} rows={editGridRows} editable notes={editNotes} rawHours={editRawHours}
             invalidCells={invalidCells} onCellChange={setCell} onNoteChange={setNote} onDeleteRow={requestDelete}
-            hideMobileWeekTotal={!isDesktop}
+            hideMobileWeekTotal={!isDesktop} hideMobileAddRow
             onAddRow={() => setAddOpen(true)} addRowLabel={t('timesheets:addRow', 'Add row')} draftRow={draftRow}
             emptyContent={
               // The approved empty week: one line, then the two ways to fill it, side by side.
               <div data-testid="timesheets-empty" className="grid justify-items-start gap-3 px-3.5 py-4 text-start">
                 <p className="text-control font-medium text-foreground">{t('timesheets.emptyEdit.title', 'No rows this week yet.')}</p>
-                <div data-testid="timesheets-empty-actions" className="flex flex-wrap items-center gap-2">
+                {isDesktop && <div data-testid="timesheets-empty-actions" className="flex flex-wrap items-center gap-2">
                   <span data-testid="timesheets-add-project-control">
                     <Button variant="outline" onClick={() => setAddOpen(true)}>
                       <Icon name="plus" aria-hidden />
@@ -472,7 +481,7 @@ const TimesheetsPage: React.FC = () => {
                   {copyDisabledReason && (
                     <span data-testid="timesheets-copy-reason" className="text-control text-muted-foreground">{copyDisabledReason}</span>
                   )}
-                </div>
+                </div>}
               </div>}
             renderAttribution={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetAttributionSummary hideEdit row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} missing={spk.missing.includes(rowId)} enabled={afterFirstData} /> : null; }}
             renderRowTools={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetRowEdit row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} enabled={afterFirstData} /> : null; }}
