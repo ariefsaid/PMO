@@ -69,6 +69,7 @@
     "workOrder": "Work order"
   },
   "holder": {
+    "authorRole": "author",
     "author": "the author",
     "nextSend": "send the report.",
     "nextFix": "fix the report and send it again.",

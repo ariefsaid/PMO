@@ -1,6 +1,6 @@
 import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { useCompanyPartyMappings } from '@/src/hooks/useCompanyPartyMappings';
-import { HistorySection } from '@/src/components/history/HistorySection';
+import { RecordHistoryLink } from '@/src/components/history/RecordHistoryLink';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router';
@@ -249,6 +249,8 @@ const CompanyDetail: React.FC = () => {
       trail={[{ label: t('companyDetail.backToCompanies', 'Companies'), href: '/companies' }, { label: companyDisplayName(company) }]}
       back={{ label: t('companyDetail.backToCompanies', 'Companies'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
+        // The record's change history opens from the header (#719), at the end of the held row.
+        holderEnd={<RecordHistoryLink entityType="company" entityId={company.id} />}
         panelInset
         showAllStats
         dockPrimaryOnMobile
@@ -336,8 +338,6 @@ const CompanyDetail: React.FC = () => {
 
       </div>
 
-      {/* #719 (spec D5): read-only change history — record-wide, so it sits under the tabs on every one. */}
-      <HistorySection entityType="company" entityId={company.id} className="mt-0" />
       </RecordStack>
 
       {/* T14: Add contact modal — the ONE shared contact form in its locked-company mode
