@@ -61,7 +61,7 @@ test('E12-REQ-01 Finance finds one paid invoice in tab, list row, drawer, record
   await expect(page.locator('[data-slot="badge"]', { hasText: 'Lunas' }).first()).toBeVisible();
 });
 
-test('E12-REQ-05 Finance finds one received payment in tab, list row and record header, all reading Diterima', async ({ page }) => {
+test('E12-REQ-03 Finance finds one received payment in tab, list row and record header, all reading Diterima', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await overrideProfile(page, localePatch('id'));
   await signIn(page, 'finance@acme.test');
