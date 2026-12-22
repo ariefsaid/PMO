@@ -204,10 +204,9 @@ describe('IncidentDetail', () => {
     expect(bar.className).toContain('max-[1100px]:flex');
   });
 
-  it('uses the top bar for navigation on a loaded record', () => {
+  it('keeps the way back as a link on a phone, with the breadcrumb for a wide screen', () => {
     renderPage();
-    expect(screen.queryByRole('button', { name: /back to incidents/i })).not.toBeInTheDocument();
-    expect(screen.getByTestId('mobile-back-bar')).not.toBeVisible();
+    expect(within(screen.getByTestId('mobile-back-bar')).getByRole('button', { name: /back to incidents/i })).toBeInTheDocument();
   });
 
   it('AC-INC-003: a manager can advance the workflow (Open → Investigating) from the detail page', async () => {

@@ -1113,8 +1113,7 @@ describe('SiteReportDetail record header', () => {
     h.detail = make('submitted');
     h.route = { routeKind: 'finance_admin', approvers: [] };
     renderPage();
-    expect(holder()).toHaveTextContent('Waiting for Finance or Admin');
-    expect(holder()).toHaveTextContent('Next: validate the report.');
+    expect(holder()).toHaveTextContent('Waiting for Finance or Admin. Next: validate the report.');
   });
 
   it('says nobody holds a validated report', () => {

@@ -229,7 +229,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   let holderProps: RecordHolderLineProps | null = null;
   if (report.status === 'draft') holderProps = { holder: t('holder.author', 'the author'), next: t('holder.nextSend', 'send the report.') };
   else if (report.status === 'returned') holderProps = { holder: t('holder.author', 'the author'), next: t('holder.nextFix', 'fix the report and send it again.') };
-  else if (report.status === 'submitted') holderProps = waitingLine ? { unavailable: waitingLine, next: t('holder.nextValidate', 'validate the report.') } : null;
+  else if (report.status === 'submitted') holderProps = waitingLine ? { unavailable: /[.!?]$/.test(waitingLine) ? waitingLine : `${waitingLine}.`, next: t('holder.nextValidate', 'validate the report.') } : null;
   else if (report.status === 'validated') holderProps = {};
 
   const lookups = useDsrLookups(report.work_order_id, report.id, { idle: editable || detail.idle.length > 0, weather: editable || Boolean(report.weather_id), items: false });
@@ -524,6 +524,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         panelInset
         actionsOnTitleRow
         clampNameOnMobile
+        statusNoShrinkOnMobile
         name={recordName}
         status={<span data-testid="dsr-status" data-status={report.status}><StatusPill record="siteReport" state={report.status} /></span>}
         meta={
