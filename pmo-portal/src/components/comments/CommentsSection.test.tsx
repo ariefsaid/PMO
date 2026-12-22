@@ -349,7 +349,7 @@ describe('CommentsSection', () => {
       const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       const ui = (id: string) => <QueryClientProvider client={qc}><MemoryRouter><CommentsSection entityType="project" entityId={id} /></MemoryRouter></QueryClientProvider>;
       const view = render(ui('proj1'));
-      const slow = 'This section is taking longer than usual…';
+      const slow = 'Still loading Comments…'; // the approved slow line names its section
       await act(async () => { vi.advanceTimersByTime(4_999); });
       view.rerender(ui('proj2'));
       await act(async () => { await Promise.resolve(); });

@@ -252,7 +252,7 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   await expect(page.getByTestId('tsgrid-grand-total')).toContainText('12');
   const mobileGrid = page.getByTestId('tsgrid-mobile');
   await page.getByTestId('tsgrid-day-0').click();
-  await expect(mobileGrid.locator('[aria-label^="Acme Internal Platform,"][aria-label$="Mon hours"]')).toHaveText('8');
+  await expect(mobileGrid.locator('[aria-label^="Acme Internal Platform,"][aria-label$="Mon hours"]')).toHaveText('8 hours');
   await page.getByTestId('tsgrid-day-2').click();
-  await expect(mobileGrid.locator('[aria-label^="Innovate Corp HQ Fit-Out,"][aria-label$="Wed hours"]')).toHaveText('4');
+  await expect(mobileGrid.locator('[aria-label^="Innovate Corp HQ Fit-Out,"][aria-label$="Wed hours"]')).toHaveText('4 hours');
 });
