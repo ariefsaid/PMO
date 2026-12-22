@@ -146,6 +146,7 @@ describe('FIN-S1 / AC-RD-TBL-INV-001: invoice list default state', () => {
     expect(screen.getByText('Invoice total excl. PPN')).toBeInTheDocument();
     expect(screen.getByText('Invoice total excl. PPN').nextElementSibling!.className).toContain('text-right');
     expect(screen.getByText('Invoice total excl. PPN').className).toContain('text-muted-foreground');
+    expect(screen.getByText('Invoice total excl. PPN').className).toContain('whitespace-nowrap');
     expect(screen.getAllByText(/1,000/).length).toBeGreaterThan(0);
     expect(screen.queryByText('Outstanding balance unknown')).not.toBeInTheDocument();
     vi.unstubAllGlobals();

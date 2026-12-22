@@ -54,6 +54,13 @@ describe('receivables queue: the invoice code has its own column', () => {
     expect(context.className).toContain('whitespace-nowrap');
   });
 
+  it('leaves out the words of the project that repeat the client name', () => {
+    render(<QueueClientCell name="Cascade Foods Processing" project="Cascade Foods 6.0 MW Ground-Mount PV" manager="Diego Salvatierra" />);
+    expect(screen.getByTitle('6.0 MW Ground-Mount PV · Diego Salvatierra')).toBeInTheDocument();
+    render(<QueueClientCell name="PT Alpha" project="PT Beta Rooftop" manager="Sam" />);
+    expect(screen.getByTitle('PT Beta Rooftop · Sam')).toBeInTheDocument();
+  });
+
   it('keeps the open control on the cell, named by the invoice', async () => {
     const { onOpen } = grid();
     await userEvent.click(screen.getByRole('button', { name: 'Open DEMO-SI-240-0001' }));

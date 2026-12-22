@@ -234,6 +234,8 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   const isDesktop = useIsDesktop();
   // The desktop receivables list opens grouped by next step; a phone keeps its flat card list.
   const queue = embedded && isDesktop;
+  // Below this width the card cannot hold the Delivery column: its text moves under the due date.
+  const wideTable = useIsDesktop(1440);
   const defaultGroup: InvoiceGroupMode = queue ? 'step' : 'none';
   const groupMode: InvoiceGroupMode = requestedGroup === 'client' || requestedGroup === 'project' || requestedGroup === 'none' || (queue && requestedGroup === 'step') ? requestedGroup : defaultGroup;
 
@@ -632,22 +634,22 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
 
   // The desktop receivables grid: the same rows, cells and handlers, laid out on the library grid.
   const queueRows = queue && state === undefined && sortedInvoices.length > 0;
-  const queueColumns: QueueColumn<SalesInvoiceRow>[] = !queueRows ? [] : (['client', 'si_number', 'status', 'due_date', 'delivery', 'amount', 'erp_outstanding_amount'] as const)
+  const queueColumns: QueueColumn<SalesInvoiceRow>[] = !queueRows ? [] : (['client', 'si_number', 'status', 'due_date', ...(wideTable ? ['delivery' as const] : []), 'amount', 'erp_outstanding_amount'] as const)
     .flatMap((key) => displayColumns.filter((column) => column.key === key && !columnVisibility.hiddenColumns.has(key)))
     // A column with nothing to show on any row is left out (the hidden-figures line says why).
     .filter((column) => sortedInvoices.some((invoice) => column.cell(invoice) != null))
     .map((column) => ({
       key: column.key,
       header: column.header,
-      label: column.key === 'amount' ? t('financeCopy.amount', 'Amount') : undefined,
+      label: column.key === 'amount' ? t('financeCopy.amount', 'Amount') : column.key === 'due_date' ? t('finance:receivables.dueShort', 'Due date') : undefined,
       headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="whitespace-nowrap text-xs normal-case tracking-normal" /> : undefined,
       align: column.align,
       // The due date is short: it keeps its set width, and its heading may wrap.
       kind: column.key === 'si_number' ? 'number' : column.key === 'due_date' ? 'text' : column.kind,
-      size: ({ client: 170, si_number: 135, status: 150, due_date: 100, delivery: 110, amount: 120, erp_outstanding_amount: 105 } as Record<string, number>)[column.key],
+      size: ({ client: 170, si_number: 132, status: 150, due_date: 100, delivery: 110, amount: 120, erp_outstanding_amount: 105 } as Record<string, number>)[column.key],
       strong: column.key === 'erp_outstanding_amount',
       cell: column.key === 'due_date'
-        ? (invoice: SalesInvoiceRow) => <span className="block whitespace-nowrap">{column.cell(invoice)}</span>
+        ? (invoice: SalesInvoiceRow) => <span className="block whitespace-nowrap">{column.cell(invoice)}{!wideTable && !columnVisibility.hiddenColumns.has('delivery') && <span className="block text-xs text-muted-foreground">{deliveryLabelOf(invoice)}</span>}</span>
         : column.key === 'si_number'
         ? (invoice: SalesInvoiceRow) => <span className="block whitespace-nowrap [&_*]:whitespace-nowrap [&_*]:break-normal">{column.cell(invoice)}</span>
         : column.key === 'client'
@@ -732,7 +734,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       groupConfig={{
         label: t('finance:receivables.groupBy', 'Group by'),
         options: [
-          ...(queue ? [{ value: 'step' as const, label: t('finance:receivables.groupStep', 'Next step') }] : []),
+          ...(queue ? [{ value: 'step' as const, label: wideTable ? t('finance:receivables.groupStep', 'Next step') : t('finance:receivables.groupStepShort', 'Next step') }] : []),
           { value: 'none', label: t('finance:receivables.groupNone', 'None') },
           { value: 'client', label: t('finance:receivables.groupClient', 'Client') },
           { value: 'project', label: t('finance:receivables.groupProject', 'Project') },

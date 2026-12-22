@@ -147,6 +147,15 @@ describe('a Billing Officer runs the invoices list', () => {
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', expect.stringContaining('open=inv-0'));
   });
 
+  it('below 1440 px the Delivery column folds under the due date and its text stays on screen', async () => {
+    vi.stubGlobal('matchMedia', vi.fn((media: string) => ({ matches: !/min-width:\s*1440px/.test(media), media, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    mount('/sales-invoices', true);
+    expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('columnheader', { name: /^Delivery/ })).toBeNull();
+    expect(screen.getAllByText(/Not delivered yet|Delivered /).length).toBeGreaterThan(0);
+    vi.unstubAllGlobals();
+  });
+
   it('exports the rows on screen', async () => {
     mount('/sales-invoices?status=Unpaid');
     expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);

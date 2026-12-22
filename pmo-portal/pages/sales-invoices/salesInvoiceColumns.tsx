@@ -12,7 +12,7 @@ import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import type { TaxTreatment } from '@/src/lib/db/procurementLifecycle';
 import { deriveArDueDate } from '@/src/lib/repositories/revenueDisplay';
 import { statusLabel, statusVariantOf, type StatusState } from '@/src/lib/status/statusMap';
-import { invoiceGross, invoiceNumber, isPartlyPaid, overpaidBy, paidToDate } from '@/src/lib/revenue/nativeInvoice';
+import { invoiceGross, invoiceNumber, overpaidBy, paidToDate } from '@/src/lib/revenue/nativeInvoice';
 import { OdooOutcome } from '@/src/components/revenue/OdooOutcome';
 import type { OdooOutcome as OdooOutcomeValue } from '@/src/lib/procurement/odooOutcome';
 
@@ -303,13 +303,12 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
     const due = deriveArDueDate(inv.invoice_date, inv.erp_payment_terms_days, inv.erp_due_date, inv.received_date);
     const unknown = (inv.status === 'Unpaid' || inv.status === 'Submitted') && inv.erp_outstanding_amount == null;
     const total = invoiceGross(inv);
-    const partial = isPartlyPaid(inv);
     const fullProject = projectLabelOf(inv);
     const project = inv.customer_name && fullProject?.startsWith(`${inv.customer_name} `) ? fullProject.slice(inv.customer_name.length).replace(/^[\s—–-]+/, '') : fullProject;
     return <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <div className="flex w-full min-w-0 flex-col gap-0.5 text-control text-muted-foreground">
-        <span className="min-w-0 break-words">{project ? `${project} · ${projectManagerNameOf(inv)}` : projectManagerNameOf(inv)}</span>
-        <span className="min-w-0 break-words">{deliveryLabelOf(inv)}</span>
+        {/* The delivery text joins the project line when it fits, and drops to its own line when it does not. */}
+        <span className="flex min-w-0 flex-wrap gap-x-1"><span className="min-w-0 break-words">{project ? `${project} · ${projectManagerNameOf(inv)}` : projectManagerNameOf(inv)}</span><span className="whitespace-nowrap">· {deliveryLabelOf(inv)}</span></span>
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         {statusColumn.cell(inv)}
@@ -317,15 +316,15 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
       </div>
       {/* Three label and value lines, the values aligned right (amount, total, balance). */}
       <div className="grid w-full min-w-0 grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-xs tabular">
-        <span className="text-muted-foreground">{inv.tax_treatment === 'inclusive' ? t('finance:receivables.mobileInvoiceAmountInclusive', 'Invoice total incl. PPN') : inv.tax_treatment === 'exclusive' ? t('finance:receivables.mobileInvoiceAmount', 'Invoice total excl. PPN') : t('finance:receivables.mobileInvoiceAmountUnspecified', 'Invoice amount')}</span>
+        <span className="whitespace-nowrap text-muted-foreground">{inv.tax_treatment === 'inclusive' ? t('finance:receivables.mobileInvoiceAmountInclusive', 'Invoice total incl. PPN') : inv.tax_treatment === 'exclusive' ? t('finance:receivables.mobileInvoiceAmount', 'Invoice total excl. PPN') : t('finance:receivables.mobileInvoiceAmountUnspecified', 'Invoice amount')}</span>
         <span className="text-right">{inv.amount == null ? '—' : listMoney(inv.amount, inv.currency)}</span>
         {total != null && total !== inv.amount && <>
-          <span className="text-muted-foreground">{inv.status === 'Paid' ? t('finance:receivables.invoiceTotalLabel', 'Invoice total') : t('finance:receivables.totalDueLabel', 'Total due')}</span>
+          <span className="whitespace-nowrap text-muted-foreground">{inv.status === 'Paid' ? t('finance:receivables.invoiceTotalLabel', 'Invoice total') : t('finance:receivables.totalDueLabel', 'Total due')}</span>
           <span className="text-right">{listMoney(total, inv.currency)}</span>
         </>}
         {!unknown && inv.erp_outstanding_amount != null && inv.status !== 'Paid' && inv.status !== 'Cancelled' && <>
           <span className="text-muted-foreground">{t('financeCopy.outstanding', 'Outstanding')}</span>
-          <span className="text-right">{listMoney(inv.erp_outstanding_amount, inv.currency)}{partial && total != null && <span className="text-muted-foreground"> {t('finance:receivables.ofTotal', 'of {{total}}', { total: listMoney(total, inv.currency) })}</span>}</span>
+          <span className="whitespace-nowrap text-right">{listMoney(inv.erp_outstanding_amount, inv.currency)}</span>
         </>}
       </div>
     </div>;

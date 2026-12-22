@@ -74,7 +74,12 @@ const MENU = '__row-menu';
 
 /** The customer and its project context share the compact two-line row. */
 export function QueueClientCell({ name, project, manager }: { name: string; project: string | null; manager: string }) {
-  const projectShort = project?.startsWith(`${name} `) ? project.slice(name.length).replace(/^[\s—–-]+/, '') : project;
+  // The project line leaves out the words it shares with the client name (a project that repeats the client adds nothing).
+  const nameWords = name.split(/\s+/);
+  const projectWords = (project ?? '').split(/\s+/);
+  let shared = 0;
+  while (shared < nameWords.length && shared < projectWords.length && nameWords[shared].toLowerCase() === projectWords[shared].toLowerCase()) shared += 1;
+  const projectShort = project && (shared >= 2 || shared === nameWords.length) ? projectWords.slice(shared).join(' ').replace(/^[\s—–-]+/, '') : project;
   const context = [projectShort, manager].filter(Boolean).join(' · ');
   return (
     <span className="flex min-w-0 max-w-[16rem] flex-col">
@@ -113,9 +118,9 @@ export function InvoiceQueueGrid<Row>({
     return () => observer.disconnect();
   }, []);
   const columnSizes = useMemo(() => {
-    const base = columns.map((col, index) => Math.max(col.size ?? 150, contentWidths[col.key] ?? 0, Math.min(headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)), 120)));
+    const base = columns.map((col) => Math.max(col.size ?? 150, contentWidths[col.key] ?? 0, Math.min(headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)), 120)));
     const floors = columns.map((col, index) => measuredColumns[index].unwrapped ? base[index] : Math.min(base[index], Math.max(110, headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)))));
-    const total = base.reduce((sum, size) => sum + size, 0) + 40 + 165 + 40;
+    const total = base.reduce((sum, size) => sum + size, 0) + 40 + 156 + 40;
     const room = base.reduce((sum, size, index) => sum + size - floors[index], 0);
     const factor = available && total > available && room > 0 ? Math.min(1, (total - available) / room) : 0;
     return base.map((size, index) => Math.floor(size - (size - floors[index]) * factor));
@@ -237,7 +242,7 @@ export function InvoiceQueueGrid<Row>({
       accessorFn: (datum) => datum,
       enableSorting: false,
       enableResizing: false,
-      size: 165, minSize: 165,
+      size: 156, minSize: 156,
       meta: { headerTitle: nextStepHeader, headerMenu: false },
       header: () => <span className="font-normal text-secondary-foreground/80">{nextStepHeader}</span>,
       cell: ({ row }) => {
@@ -245,7 +250,7 @@ export function InvoiceQueueGrid<Row>({
         const record = row.original.row;
         const action = nextStep(record);
         return action ? (
-          <span className="block pe-3"><NextStepButton tone={GROUP_TONE[groupToneById.get(rowId(record)) ?? 'grey']} aria-label={`${action.label}: ${rowName(record)}`} onClick={(event) => { stop(event); action.onClick(); }}>
+          <span className="block pe-2"><NextStepButton tone={GROUP_TONE[groupToneById.get(rowId(record)) ?? 'grey']} aria-label={`${action.label}: ${rowName(record)}`} onClick={(event) => { stop(event); action.onClick(); }}>
             {action.label}
           </NextStepButton></span>
         ) : null;
@@ -297,7 +302,7 @@ export function InvoiceQueueGrid<Row>({
         data-testid="dt-table-branch"
         className={cn(
           'w-full overflow-auto border-t border-border',
-          '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:whitespace-normal [&_th]:h-10',
+          '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:whitespace-normal [&_th_*]:whitespace-normal [&_th_button]:max-w-24 [&_th]:h-10 [&_th]:px-2 [&_td]:px-2',
           '[&_tbody_tr:not(:has([aria-expanded]))>td]:h-14 [&_tbody_tr:has([aria-expanded])>td]:h-[41px]',
           // A group header row reads as a band, like the reference.
           '[&_tr:has([aria-expanded])]:bg-muted/50',
