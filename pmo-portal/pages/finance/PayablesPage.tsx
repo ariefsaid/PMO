@@ -216,7 +216,7 @@ const PayablesPage: React.FC = () => {
       exportValue: (row) => (row.amount === null ? '' : row.amount / 100),
     },
     {
-      key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 160, minSize: 140,
+      key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 196, minSize: 184,
       cell: (row) => <NextStepButton tone={statusOf(row) === 'scheduled' ? 'accent' : 'warning'} aria-label={t('financeHub:hub.fix.payables.reviewSupplier', 'Review: {{supplier}}', { supplier: row.procurement.vendor?.name ?? row.procurement.title })} onClick={(event) => { event.stopPropagation(); navigate(`/procurement/${row.procurement.id}`, { state: { recordContext: { origin: 'finance-payables' } } }); }}>{t('financeHub:hub.fix.payables.review', 'Review')}</NextStepButton>,
     },
   ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, statusOf, navigate]);

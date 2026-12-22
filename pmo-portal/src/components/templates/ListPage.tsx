@@ -264,6 +264,8 @@ export interface ListPageProps {
 
   /** Optional banner (e.g. an in-use delete `GateNotice` or finding line) above the toolbar. */
   banner?: React.ReactNode;
+  /** A one-line notice about the strip itself (a figure hidden for this role), drawn above the figures. */
+  summaryNotice?: React.ReactNode;
   /** Body — the table / board / cards / calendar render + list states. */
   children?: React.ReactNode;
   /** Optional inset for a non-table body, such as a form in the page frame. */
@@ -350,6 +352,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   hideHeader = false,
   forceFrame = false,
   banner,
+  summaryNotice,
   children,
   bodyClassName,
   className,
@@ -797,7 +800,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   // Cards and figures share the list frame; the summary renders their dividing strip.
   const summaryInCard = summary;
   const hasListChrome = Boolean(
-    forceFrame || description || (!dashboard && summaryInCard) || banner || (isAssembled ? hasAssembledToolbar : hasLegacyToolbar)
+    forceFrame || description || (!dashboard && summaryInCard) || banner || summaryNotice || (isAssembled ? hasAssembledToolbar : hasLegacyToolbar)
     || bulkBar || showing || showingFooterText || hasPager,
   );
   const headerCount = resultsPending
@@ -834,6 +837,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       {!dashboard && sectionNavigation && <div className={hasListChrome ? 'px-3' : undefined}>{sectionNavigation}</div>}
         {description && <p className="max-w-[68ch] border-b px-3 py-2 text-sm text-muted-foreground">{description}</p>}
 
+        {summaryNotice && <div className="min-w-0 border-b px-3 py-2 empty:hidden">{summaryNotice}</div>}
         {!dashboard && summaryInCard && !(phone && phoneSummaryAfterList) && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
         {summaryPortal && <div ref={setSummaryTarget} className="empty:hidden border-b" />}
         {banner && <div className="min-w-0 px-3 py-2 empty:hidden">{banner}</div>}

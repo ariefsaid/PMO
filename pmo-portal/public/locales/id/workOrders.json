@@ -547,6 +547,7 @@
     "empty": "Belum ada $t(common:terms.clientWorkOrder).",
     "error": "$t(common:terms.clientWorkOrder) tidak dapat dimuat.",
     "errorTimeout": "Tidak ada jawaban dalam {{seconds}} detik.",
+    "errorReason": "Daftar tidak diterima. Coba lagi.",
     "hiddenReason": "Peran Anda tidak melihatnya. Minta akses ke admin.",
     "rowPosition": "Baris {{position}} dari {{total}}",
     "previousRow": "Baris sebelumnya",
