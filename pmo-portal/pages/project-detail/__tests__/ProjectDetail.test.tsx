@@ -190,6 +190,8 @@ const freshClient = () => new QueryClient({ defaultOptions: { queries: { retry: 
 const preloadTab = async (path: string | { pathname: string }) => {
   const pathname = typeof path === 'string' ? path : path.pathname;
   const tab = pathname.split('/')[3] ?? 'overview';
+  // The header loads its status control, ERP link and approval pins on demand, on every tab.
+  await Promise.all([import('../../../components/ProjectStatusControl'), import('../ProjectErpLink'), import('../ProjectApprovalPins')]);
   switch (tab) {
     case 'budget': await import('../tabs/BudgetTab'); break;
     case 'procurement': await import('../tabs/ProcurementTab'); break;
@@ -197,8 +199,11 @@ const preloadTab = async (path: string | { pathname: string }) => {
     case 'documents': await import('../tabs/DocumentsTab'); break;
     case 'work-orders': await import('../tabs/WorkOrdersTab'); break;
     case 'billing': await import('../tabs/BillingTab'); break;
-    // The approved redesign renders OverviewContent inside ProjectSections; it is not a lazy tab module.
-    default: break;
+    // The overview is not a lazy tab module, but it loads the activity footer, the side rail, the form and the
+    // performance prefetch on demand. Load them first so the wait below measures the shell, not a cold module transform.
+    default:
+      await Promise.all([import('../ProjectActivity'), import('../ProjectDetailRail'), import('../../../components/ProjectFormModal'), import('../ProjectPerformance'), import('../lazyProjectChunks'), import('../StageHistory'), import('../../sales/DealBand')]);
+      break;
   }
 };
 
@@ -327,10 +332,12 @@ describe('ProjectDetail shell (decomposition)', () => {
     await waitFor(() => expect(figures).toHaveTextContent('Budget used 50%'));
     expect(figures).not.toHaveTextContent('90%');
     expect(figures).toHaveAttribute('title', 'Spent as a share of budget, before tax');
-    expect(facts).toHaveTextContent(/Progress.*Budget used 50%.*Updated/u);
+    expect(facts).toHaveTextContent(/Progress.*Budget used 50%/u);
+    // "Updated" moved to the row under the facts, beside the incidents link.
+    expect(screen.getByText(/^Updated /u)).toBeInTheDocument();
   });
 
-  it('the header reads name, identity line (customer, number), then facts line with Updated last, and keeps the customer named for assistive tech', async () => {
+  it('the header reads name, identity line (customer, number), then the labelled facts, with Updated on the row under them, and keeps the customer named for assistive tech', async () => {
     projectsState.data = [{ ...seed[0], last_update: '2026-11-01T00:00:00Z' } as ProjectWithRefs];
     await renderAt('/projects/p1');
     const header = screen.getByTestId('record-header');
@@ -341,7 +348,8 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(screen.getByText('PRJ-001')).toBeInTheDocument();
     expect(identity.querySelector('.sr-only')).toHaveTextContent('Customer');
     expect(within(facts).getByText('Alice Manager')).toBeInTheDocument();
-    expect(facts.lastElementChild).toHaveTextContent(/^Updated /u);
+    expect(facts).not.toHaveTextContent(/Updated/u);
+    expect(screen.getByText(/^Updated /u)).toBeInTheDocument();
     // Document order is the reading order: name, identity, facts.
     const order = [screen.getByRole('heading', { level: 1 }), identity, facts];
     order.slice(1).forEach((el, i) => expect(order[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());

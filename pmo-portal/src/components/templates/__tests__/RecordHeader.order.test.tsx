@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 import { RecordHeader } from '../RecordHeader';
 import { RecordHolderLine } from '../RecordHolderLine';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 describe('RecordHeader key facts', () => {
   it('shows a basis caption under a value', () => {
@@ -62,6 +63,23 @@ describe('RecordHeader key facts', () => {
   it('draws no hidden line when no fact is hidden', () => {
     render(<RecordHeader name="WO" status="Draft" stats={[{ label: 'Client', value: 'PHR' }]} />);
     expect(screen.queryByTestId('record-header-hidden-line')).not.toBeInTheDocument();
+  });
+});
+
+describe('RecordHeader status pill', () => {
+  const longTitle = 'Production Header Line Petani and Kopar Field with a name long enough to take two lines on a phone';
+  const longestIdLabel = 'Menunggu persetujuan manajer proyek dan keuangan';
+
+  it('puts the pill on its own line under a two-line title and never cuts it', () => {
+    render(<RecordHeader name={longTitle} status={<StatusPill variant="warn">{longestIdLabel}</StatusPill>} menuItems={[{ key: 'x', label: 'Cancel', onSelect: vi.fn() }]} />);
+    const pill = screen.getByText(longestIdLabel);
+    const slot = pill.closest('[data-slot], span')!.parentElement!;
+    const row = screen.getByRole('heading', { name: longTitle }).parentElement!;
+    expect(row).toHaveClass('grid');
+    expect(screen.getByRole('heading', { name: longTitle })).toHaveClass('col-span-2');
+    const statusSlot = [...row.children].find((child) => child.contains(pill))!;
+    expect(statusSlot).toHaveClass('col-span-2', 'row-start-3', '[&>*>span]:overflow-visible');
+    expect(slot).toBeTruthy();
   });
 });
 
