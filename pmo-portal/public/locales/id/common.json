@@ -240,9 +240,7 @@
       "paid": "lunas"
     },
     "listPage": {
-      "showingOf": "Menampilkan {{count}} dari {{total}}",
-      "countAll": "{{total}} {{noun}}",
-      "countOf": "{{shown}} dari {{total}} {{noun}}"
+      "showingOf": "Menampilkan {{count}} dari {{total}}"
     },
     "listState": {
       "readError": "Informasi ini gagal dimuat",

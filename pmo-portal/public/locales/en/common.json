@@ -240,9 +240,7 @@
       "paid": "paid"
     },
     "listPage": {
-      "showingOf": "Showing {{count}} of {{total}}",
-      "countAll": "{{total}} {{noun}}",
-      "countOf": "{{shown}} of {{total}} {{noun}}"
+      "showingOf": "Showing {{count}} of {{total}}"
     },
     "listState": {
       "readError": "Could not load this information",

@@ -6,6 +6,6 @@ import type { TFunction } from 'i18next';
  */
 export function listCountText(t: TFunction, { shown, total, noun }: { shown: number; total: number; noun: string }): string {
   return shown === total
-    ? t('common:ui.listPage.countAll', { total, noun, defaultValue: '{{total}} {{noun}}' })
-    : t('common:ui.listPage.countOf', { shown, total, noun, defaultValue: '{{shown}} of {{total}} {{noun}}' });
+    ? t('ui:listPage.countAll', { total, noun, defaultValue: '{{total}} {{noun}}' })
+    : t('ui:listPage.countOf', { shown, total, noun, defaultValue: '{{shown}} of {{total}} {{noun}}' });
 }

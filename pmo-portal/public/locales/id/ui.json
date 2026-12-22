@@ -54,6 +54,8 @@
     "groupBy": "Kelompokkan menurut",
     "none": "Tidak ada",
     "rowsPerPage": "Baris per halaman",
+    "countAll": "{{total}} {{noun}}",
+    "countOf": "{{shown}} dari {{total}} {{noun}}",
     "noGrouping": "Tanpa pengelompokan",
     "searchPlaceholder": "Cari…",
     "searchAria": "Cari di daftar ini",
