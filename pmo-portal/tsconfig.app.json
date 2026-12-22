@@ -60,6 +60,7 @@
     "vitest.eval.config.ts",
     "vite.config.ts",
     "eslint.config.js",
+    "pages/project-detail/ProjectIssuesLink.tsx",
     "pages/projects/SelectedInView.tsx",
     "pages/stock/onHandPageDouble.ts",
     "pages/timesheets/TimesheetRowAttribution.tsx",

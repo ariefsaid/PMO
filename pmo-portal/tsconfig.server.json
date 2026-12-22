@@ -22,6 +22,7 @@
     "../supabase/functions/_shared/serverTelemetry.ts",
     "../supabase/functions/_shared/version.ts",
     "../supabase/functions/adapter-dispatch/moneyOutboxDeps.ts",
+    "pages/project-detail/ProjectIssuesLink.tsx",
     "pages/projects/SelectedInView.tsx",
     "pages/stock/onHandPageDouble.ts",
     "pages/timesheets/TimesheetRowAttribution.tsx",
