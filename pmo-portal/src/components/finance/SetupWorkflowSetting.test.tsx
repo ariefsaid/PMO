@@ -62,6 +62,7 @@ describe('setup workflow setting', () => {
     state.isAdmin = false; state.mayReadSetting = false; setup();
     expect(state.enabledArg).toBe(false);
     expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByText('Work order import and opening balances')).toBeInTheDocument();
     expect(screen.getByText('Only an Admin can change this.')).toBeInTheDocument();
   });
   it('names the Admin only when the role can already read the user directory', () => {

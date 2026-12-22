@@ -34,6 +34,7 @@ export const SetupWorkflowSetting: React.FC = () => {
   const checked = draft ?? setting.enabled;
   const showSwitch = mayRead;
   return <SettingsSection title={t('administration:setupWorkflows.settings', 'Settings')} notice={notice}>
+    {!showSwitch && <SettingRow label={t('administration:setupWorkflows.label', 'Work order import and opening balances')} help={t('financeHub:setupWorkflows.help', 'When on: work-order import from a file and the opening balances overview in Finance.')}><span aria-hidden="true" className="min-h-11 text-control text-muted-foreground">—</span></SettingRow>}
     {showSwitch && (setting.isLoadError || (setting.isError && !setting.isSaveError) ? <ListState variant="error" title={t('administration:setupWorkflows.loadError', '{{section}} could not be loaded.', { section: t('administration:setupWorkflows.title', 'Work order import and opening balances') })} sub={t('administration:setupWorkflows.loadErrorSub', 'Check the connection or the server.')} onRetry={() => void setting.refetch()} /> : setting.isLoading ? <ListState variant="loading" rows={1} /> : <>
       <SettingRow label={t('administration:setupWorkflows.label', 'Work order import and opening balances')} help={<span id="setup-workflows-help">{t('financeHub:setupWorkflows.help', 'When on: work-order import from a file and the opening balances overview in Finance.')}</span>}>
         <div className="flex min-h-11 items-center gap-3">
