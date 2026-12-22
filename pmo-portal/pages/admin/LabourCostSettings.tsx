@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { Table } from '@/src/components/shadcn/table';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useMemo, useState } from 'react';
@@ -266,12 +267,15 @@ const ClassFormModal: React.FC<{ shared: boolean; target: ClassForm; refusals: R
   const [code, setCode] = useState('');
   const [err, setErr] = useState<SubmitError | null>(null);
   const codeOk = target.mode === 'rename' || /^[a-z0-9_]{1,40}$/.test(code.trim());
-  const invalid = !name.trim() || name.trim().length > 60 || !codeOk;
+  // A wrong code format shows at the field; only a missing value disables the primary.
+  const missing = !name.trim() || (target.mode === 'add' && !code.trim());
+  const codeError = target.mode === 'add' && code.trim() !== '' && !codeOk ? t('labourCost.classCodeInvalid', 'Use lower case letters, digits and _, up to 40 characters.') : undefined;
+  const invalid = missing || name.trim().length > 60 || !codeOk;
   return <EntityFormModal open title={target.mode === 'add' ? t('labourCost.addClass', 'Add class') : t('labourCost.renameTitle', 'Rename class')}
-    submitLabel={shared ? t('applyLabourChange', 'Apply change') : t('labourCost.save', 'Save')} submitDisabled={invalid} dirty={name !== ''} submitError={err} onClose={onClose}
-    onSubmit={(e) => { e.preventDefault(); if (invalid) return; setErr(null); onSave(code.trim(), name.trim()).catch((x: unknown) => setErr(classifyMutationError(x, refusals))); }}>
+    submitLabel={shared ? t('applyLabourChange', 'Apply change') : t('labourCost.save', 'Save')} submitDisabled={missing} dirty={name !== ''} submitError={err} onClose={onClose}
+    onSubmit={(e) => { e.preventDefault(); if (missing) return; if (invalid) { focusFirstInvalid(); return; } setErr(null); onSave(code.trim(), name.trim()).catch((x: unknown) => setErr(classifyMutationError(x, refusals))); }}>
     <FormGrid>
-      {target.mode === 'add' && <TextField id="labour-class-code" label={t('labourCost.classCode', 'Code (lower case letters, digits, _)')} value={code} onChange={setCode} required autoComplete="off" />}
+      {target.mode === 'add' && <TextField id="labour-class-code" label={t('labourCost.classCode', 'Code (lower case letters, digits, _)')} value={code} onChange={setCode} required error={codeError} autoComplete="off" />}
       <TextField id="labour-class-name" label={t('labourCost.className', 'Name')} value={name} onChange={setName} required maxLength={60} autoComplete="off" />
     </FormGrid>
   </EntityFormModal>;

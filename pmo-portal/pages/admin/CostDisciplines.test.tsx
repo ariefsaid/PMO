@@ -93,7 +93,11 @@ describe('AC-WCA-017 cost disciplines (Admin settings)', () => {
     await user.type(within(dialog).getByLabelText(/Code/), 'X'.repeat(21));
     await user.type(within(dialog).getByLabelText(/Name/), 'Long');
     expect(within(dialog).getByText('Use 20 characters or fewer.')).toBeVisible();
-    expect(within(dialog).getByRole('button', { name: 'Add discipline' })).toBeDisabled();
+    const add = within(dialog).getByRole('button', { name: 'Add discipline' });
+    expect(add).toBeEnabled(); // a wrong format never disables the primary
+    await user.click(add);
+    await waitFor(() => expect(within(dialog).getByLabelText(/Code/)).toHaveFocus());
+    expect(h.create).not.toHaveBeenCalled();
   });
 
   it('a Finance user or a Project Manager sees the list without add, edit or archive', () => {

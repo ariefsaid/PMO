@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { useSettingsListDrafts } from './useSettingsListDrafts';
 import { Table } from '@/src/components/shadcn/table';
 import React, { useState } from 'react';
@@ -171,16 +172,18 @@ const EntryForm: React.FC<{
   const nameError = input.name.length > LIST_NAME_MAX ? t('workOrders:lists.tooLong', 'Use {{max}} characters or fewer.', { max: LIST_NAME_MAX }) : undefined;
   const descriptionError = (input.description ?? '').length > LIST_DESCRIPTION_MAX ? t('workOrders:lists.tooLong', 'Use {{max}} characters or fewer.', { max: LIST_DESCRIPTION_MAX }) : undefined;
   const unchanged = target.mode === 'edit' && input.code === target.row.code && input.name === target.row.name && (input.description ?? '') === (kind === 'area' ? (target.row.description ?? '') : '');
-  const invalid = !input.code || !input.name || Boolean(codeError || nameError || descriptionError) || unchanged;
+  const missing = !input.code || !input.name || unchanged;
+  const wrongFormat = Boolean(codeError || nameError || descriptionError); // shown at its field; the primary stays enabled and the press moves focus there
   return <EntityFormModal open
     title={target.mode === 'create' ? t('workOrders:lists.addTitle', 'Add an entry') : t('workOrders:lists.editTitle', 'Edit entry')}
     submitLabel={target.mode === 'create' ? t('workOrders:lists.add', 'Add') : t('workOrders:lists.save', 'Save')}
-    submitDisabled={invalid || pending} loading={pending}
+    submitDisabled={missing || pending} loading={pending}
     dirty={input.code !== initial.code || input.name !== initial.name || (input.description ?? '') !== (kind === 'area' ? initial.description : '')} submitError={submitError}
     onClose={onClose}
     onSubmit={(e) => {
       e.preventDefault();
-      if (invalid) return;
+      if (missing) return;
+      if (wrongFormat) { focusFirstInvalid(); return; }
       setSubmitError(null);
       onSave(input).catch((error: unknown) => setSubmitError(classifyMutationError(error, refusals)));
     }}>

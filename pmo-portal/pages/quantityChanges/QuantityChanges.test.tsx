@@ -208,7 +208,11 @@ describe('QuantityChanges hub', () => {
     const save = screen.getByRole('button', { name: 'Save forecast' });
     expect(save).toBeDisabled();
     await user.type(screen.getByLabelText(/Expected final quantity/), '0');
-    expect(save).toBeDisabled();
+    expect(save).toBeEnabled(); // a wrong format never disables the primary: the press shows the message and sends nothing
+    await user.click(save);
+    expect(screen.getByLabelText(/Expected final quantity/)).toHaveAccessibleDescription(/Enter a quantity above 0/);
+    await waitFor(() => expect(screen.getByLabelText(/Expected final quantity/)).toHaveFocus());
+    expect(h.m.recordForecast.mutateAsync).not.toHaveBeenCalled();
     await user.clear(screen.getByLabelText(/Expected final quantity/));
     await user.type(screen.getByLabelText(/Expected final quantity/), '1050.5');
     await user.type(screen.getByLabelText('Note'), 'Rain delay');
@@ -225,7 +229,7 @@ describe('QuantityChanges hub', () => {
     const field = screen.getByLabelText(/Expected final quantity/);
     await user.click(field);
     await user.paste('about 1050');
-    expect(screen.getByRole('button', { name: 'Save forecast' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save forecast' })).toBeEnabled();
     expect(screen.getByText(/Enter a quantity above 0, up to 3 decimals/)).toBeInTheDocument();
     await user.clear(field);
     await user.paste('1050,5');

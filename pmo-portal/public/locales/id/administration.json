@@ -1294,6 +1294,7 @@
     "archiveRate": "Arsipkan tarif",
     "save": "Simpan",
     "renameTitle": "Ganti nama kelas",
+    "classCodeInvalid": "Gunakan huruf kecil, angka, dan _, paling banyak 40 karakter.",
     "classCode": "Kode (huruf kecil, angka, _)",
     "className": "Nama",
     "saveRate": "Simpan tarif",

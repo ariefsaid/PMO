@@ -260,6 +260,24 @@ describe('Administration labour cost drafts', () => {
     expect(h.repo.addClass).not.toHaveBeenCalled();
   });
 
+  it('a class code in the wrong format keeps the primary enabled, shows its message at the field and sends nothing', async () => {
+    h.enabled = true;
+    const user = userEvent.setup();
+    render(section());
+    await user.click(screen.getByRole('button', { name: 'Add class' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const code = dialog.getByLabelText(/^Code/);
+    await user.type(code, 'Crew Lead!');
+    await user.type(dialog.getByLabelText(/^Name/), 'Crew');
+    const apply = dialog.getByRole('button', { name: 'Apply change' });
+    expect(apply).toBeEnabled();
+    await user.click(apply);
+    expect(code).toHaveAccessibleDescription(/Use lower case letters, digits and _/);
+    await waitFor(() => expect(code).toHaveFocus());
+    expect(h.repo.applyIfCurrent).not.toHaveBeenCalled();
+    expect(h.repo.addClass).not.toHaveBeenCalled();
+  });
+
   it('keeps a conflicting rename visible and requires undo after a concurrent save', async () => {
     h.enabled = true;
     h.repo.applyIfCurrent.mockRejectedValueOnce(Object.assign(new Error('labour class changed'), { code: '40001' }));

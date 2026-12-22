@@ -155,7 +155,8 @@ const ExpenseClaimNew: React.FC = () => {
     if (saveInFlight.current || advancesNotReady) return;
     setSubmitted(true);
     if (!title.trim() || invalidLine) {
-      setError(t('expenseClaims:new.validation', 'Enter a title and complete any expense line you start.'));
+      // Every fault here has its own message at its field, so no strip repeats it. The strip is for a failure with no field.
+      setError(null);
       focusFirstInvalid();
       return;
     }
@@ -297,7 +298,8 @@ const ExpenseClaimNew: React.FC = () => {
           const dateField = <DateField key="date" label={t('expenses.lines.date', 'Date')} hideLabel={isDesktop} required error={submitted && lineStarted(line) && !line.date ? t('expenseClaims:new.required', 'Required') : undefined} value={line.date} onChange={(value) => setLine({ date: value })} />;
           const typeField = <SelectField key="type" label={t('expenses.lines.type', 'Type')} hideLabel={isDesktop} required error={submitted && lineStarted(line) && !line.type ? t('expenseClaims:new.required', 'Required') : undefined} value={line.type} onChange={(value) => setLine({ type: value })} options={[{ value: '', label: t('uxs29.expenseCapture.expenseTypePlaceholder', 'Choose a type') }, ...Constants.public.Enums.expense_type.map((value) => ({ value, label: expenseTypeLabel(value, t) }))]} />;
           const descriptionField = <TextField key="description" label={t('expenses.lines.description', 'Description')} hideLabel={isDesktop} wrapperClassName={isDesktop ? undefined : 'col-span-2'} required error={submitted && lineStarted(line) && !line.description.trim() ? t('expenseClaims:new.required', 'Required') : undefined} value={line.description} onChange={(value) => { setLine({ description: value }); if (index === 0 && !titleEdited) setTitle(value); }} />;
-          const amountField = <NumberField
+          const amountFault = submitted && lineStarted(line) && !(amount !== null && amount > 0);
+          const amountNode = <NumberField
             key="amount"
             label={t('expenses.lines.amount', 'Amount')}
             hideLabel={isDesktop}
@@ -311,12 +313,16 @@ const ExpenseClaimNew: React.FC = () => {
             value={line.amount}
             onChange={(value) => setLine({ amount: value })}
           />;
+          // 1440: the amount column is narrow, so its message runs to the left under the line instead of wrapping to three lines.
+          const amountField = isDesktop
+            ? <div className="relative [&_[id$='-err']]:absolute [&_[id$='-err']]:end-0 [&_[id$='-err']]:top-full [&_[id$='-err']]:mt-1 [&_[id$='-err']]:w-max [&_[id$='-err']]:max-w-[26rem] [&_[id$='-err']]:whitespace-nowrap">{amountNode}</div>
+            : amountNode;
           const removeButton = lines.length > 1
             ? <Button type="button" variant="ghost" size="icon" className="touch-target shrink-0" aria-label={removeLabel} title={removeLabel} onClick={() => setLines((rows) => rows.filter((_, i) => i !== index))}><Icon name="x" aria-hidden /></Button>
             : null;
           return (
             <div key={index} role="group" aria-label={t('expenseClaims:new.lineGroup', 'Expense line {{number}}', { number: index + 1 })}
-              className={isDesktop ? `${LINE_GRID} items-start py-1.5` : 'grid grid-cols-2 gap-x-3 gap-y-3 border-b border-border py-3'}>
+              className={isDesktop ? `${LINE_GRID} items-start py-1.5${amountFault ? ' pb-8' : ''}` : 'grid grid-cols-2 gap-x-3 gap-y-3 border-b border-border py-3'}>
               {isDesktop
                 ? <>{dateField}{typeField}{descriptionField}{amountField}{removeButton ?? <span />}</>
                 // Phone: Date and Amount share a row; Type gets the full width so a long Bahasa type is never cut.
