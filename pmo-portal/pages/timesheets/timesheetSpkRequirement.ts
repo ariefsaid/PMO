@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 
 export type WorkOrderRequirement = 'required' | 'optional' | 'unknown';
 
-/** Missing or failed evidence never permits a save or submission. */
+/** A missing SPK blocks Submit only: a Draft row may be saved without one. Unknown requirements block both. */
 export function validateTimesheetSpk(
   rows: Array<{ rowId?: string; projectId: string; attribution: { workOrderId: string | null } }>,
   requirements: Record<string, WorkOrderRequirement>,

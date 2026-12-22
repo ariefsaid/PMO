@@ -40,8 +40,10 @@ describe('timesheet week actions', () => {
   it('names the missing row and honours the work order guard', () => {
     const { rerender } = render(<TimesheetWeekActions {...base} total={0} hasRows={false} hasHours={false} canSubmit={false} />);
     expect(screen.getByRole('button', { name: 'Submit 0 hours for week 51' })).toHaveAccessibleDescription('Add a row and enter hours to submit');
-    rerender(<TimesheetWeekActions {...base} editValid={false} canSubmit={false} spkMessage="Choose a work order." />);
+    rerender(<TimesheetWeekActions {...base} canSubmit={false} spkMessage="Choose a work order." />);
     expect(screen.getByRole('button', { name: 'Submit 38 hours for week 51' })).toHaveAccessibleDescription('Choose a work order.');
+    expect(screen.getByRole('button', { name: 'Submit 38 hours for week 51' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled();
   });
   it('names invalid hours even when an order is also missing', () => {
     render(<TimesheetWeekActions {...base} invalidHours editValid={false} canSubmit={false} spkMessage="Choose a work order." />);
