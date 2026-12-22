@@ -114,6 +114,8 @@ export interface ProjectDetailHeaderProps {
   incidentsHref?: string;
   /** Who holds the record now, from the data the page reads. Omit when no one is named. */
   holder?: React.ReactNode;
+  /** A short note at the end of the identity line (the last update, shown on a phone). */
+  metaEnd?: React.ReactNode;
   /** Extra quiet action beside Edit (the Activity drawer button). */
   secondaryAction?: React.ReactNode;
   /** Existing project detail content mounted from the header's single overflow menu. */
@@ -312,6 +314,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   editValueRequest = 0,
   incidentsHref,
   holder,
+  metaEnd,
   secondaryAction,
   menuContent,
   facts,
@@ -654,7 +657,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // The days past the end date sit under the project's dates in the facts row, not in a second pill.
   const statusWithEndDate = statusPill;
   const compactMeta = <div className="flex min-w-0 flex-col gap-1">
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && <span>{orderReference}</span>}</div>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && <span>{orderReference}</span>}{metaEnd}</div>
   </div>;
   /** Existing explicit editor + role explanation; the idle value lives only in the metric. */
   const sodRow = isDelivery ? (

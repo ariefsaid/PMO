@@ -318,7 +318,7 @@ const ProjectDetailBody: React.FC = () => {
   // with the tabs directly under it. Sales history sits in the Project details panel.
   const header = (
     <>
-      <ProjectDetailHeader project={project} holder={isPipelineRecord || !project.pm?.full_name?.trim() ? undefined : <RecordHolderLine holder={project.pm.full_name.trim()} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={() => setActivityOpen(true)} />} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
+      <ProjectDetailHeader project={project} metaEnd={isPipelineRecord ? undefined : <span className="sm:hidden" data-testid="project-updated-phone"><ProjectUpdated project={project} /></span>} holder={isPipelineRecord || !project.pm?.full_name?.trim() ? undefined : <RecordHolderLine holder={project.pm.full_name.trim()} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={() => setActivityOpen(true)} />} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
         primaryAction={primaryActionAllowed ? <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /> : undefined}
         facts={(showsOverview && overview.isPending) || contractBatchPending ? undefined : <ProjectHeaderFacts project={project} showBudgetFigures />}
         detailsFacts={undefined}
@@ -345,7 +345,7 @@ const ProjectDetailBody: React.FC = () => {
           isPipeline={isPipelineRecord}
           header={header}
           afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} /></React.Suspense></div> : undefined}
-          tabsEnd={isPipelineRecord ? undefined : <ProjectUpdated project={project} />}
+          tabsEnd={isPipelineRecord ? undefined : <span className="max-sm:hidden"><ProjectUpdated project={project} /></span>}
           back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
           overviewPending={overview.isLoading}
           openExternalActivity={activityEntry ? () => setActivityOpen(true) : undefined}

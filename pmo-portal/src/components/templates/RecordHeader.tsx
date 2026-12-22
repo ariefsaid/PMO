@@ -179,6 +179,9 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   const stats = allStats?.filter((s) => s.state !== 'hidden');
   const hiddenLabels = (allStats ?? []).filter((s) => s.state === 'hidden').map((s) => s.label);
   const hasMenu = Boolean(menuItems && menuItems.length > 0);
+  // With no held line, the end control (History) sits at the right of the facts row instead of alone on a line.
+  const hasFacts = Boolean(factsRow || (stats && stats.length > 0));
+  const endBesideFacts = !holder && holderEnd && hasFacts;
   const isDrawer = variant === 'drawer';
   // The record template puts the actions top right at every width, as its model does. A drawer keeps them on their own row.
   const actionsOnTitleRow = actionsOnTitleRowProp ?? !isDrawer;
@@ -260,14 +263,15 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
         {zone && <div className={cn('flex shrink-0 items-center gap-2', actionsOnTitleRow ? 'ml-auto max-w-full' : cn('w-full', !isDrawer && 'ml-auto sm:w-auto'), !isDrawer && 'max-sm:absolute max-sm:right-4 max-sm:top-3')}>{zone}</div>}
       </div>
       {meta && metaFullWidth && <div id={metaId} className="mt-0.5 text-sm font-normal text-muted-foreground">{meta}</div>}
-      {(holder || holderEnd) && <Separator className="mt-3" />}
-      {(holder || holderEnd) && <div className="mt-3 flex items-start justify-between gap-3 text-sm text-muted-foreground"><div className="min-w-0 flex-1">{holder}</div>{holderEnd && <div className="shrink-0">{holderEnd}</div>}</div>}
-      {factsRow && <>{!(holder || holderEnd) && <Separator className="mt-3" />}<div className="mt-3">{factsRow}</div></>}
+      {(holder || (holderEnd && !hasFacts)) && <Separator className="mt-3" />}
+      {(holder || (holderEnd && !hasFacts)) && <div className="mt-3 flex items-start justify-between gap-3 text-sm text-muted-foreground"><div className="min-w-0 flex-1">{holder}</div>{holderEnd && <div className="shrink-0">{holderEnd}</div>}</div>}
+      {factsRow && <>{!holder && <Separator className="mt-3" />}<div className={cn('mt-3', endBesideFacts && 'flex items-start gap-3')}><div className="min-w-0 flex-1">{factsRow}</div>{endBesideFacts && !(stats && stats.length > 0) && <div className="shrink-0">{holderEnd}</div>}</div></>}
       {stats && stats.length > 0 && (
         <>
-          {!(holder || holderEnd) && <Separator className="mt-3" />}
+          {!holder && <Separator className="mt-3" />}
+          <div className={cn(endBesideFacts && 'mt-3 flex items-start gap-3')}>
           <div
-            className="mt-3 grid gap-x-4 gap-y-2"
+            className={cn(endBesideFacts ? 'min-w-0 flex-1 grid gap-x-4 gap-y-2' : 'mt-3 grid gap-x-4 gap-y-2')}
             // Deliberate exception to "columns end level" (owner ruling): a long name wraps whole, so its fact ends lower.
             data-layout-ignore
             // Wraps to as many columns as fit (two on a phone) instead of squeezing five facts into 390px.
@@ -300,6 +304,8 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
                 </div>
               </div>
             ))}
+          </div>
+          {endBesideFacts && !factsRow && <div className="shrink-0">{holderEnd}</div>}
           </div>
         </>
       )}
