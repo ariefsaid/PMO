@@ -49,7 +49,7 @@
     "selected": "{{count}} dipilih",
     "clear": "Kosongkan",
     "approve": "Setujui {{count}} item",
-    "selectedOf": "{{selected}} dari {{eligible}} dipilih",
+    "selectedOf": "{{selected}} dari {{total}} dipilih",
     "independent": "Tiap item diputuskan sendiri. Yang gagal tidak menahan yang lain."
   },
   "evidence": {

@@ -29,3 +29,8 @@ it('stacks the two actions at full width on a phone', () => {
   expect(actions.className).toMatch(/max-sm:w-full/);
   expect(actions.className).toMatch(/max-sm:\[&>\*\]:flex-1/);
 });
+
+it('keeps the text left and the actions right on one line from tablet width up', () => {
+  render(<DecisionBulkBar count={2} amounts={[]} onApprove={vi.fn()} onClear={vi.fn()} running={false} />);
+  expect(screen.getByRole('group', { name: 'Bulk approve' }).className).toMatch(/sm:flex-nowrap/);
+});

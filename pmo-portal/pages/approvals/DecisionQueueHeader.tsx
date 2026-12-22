@@ -24,17 +24,22 @@ export const DecisionQueueHeader: React.FC<{
           label={t('bulk.selectAll', 'Select all eligible items')}
         />
       )}
-      <h2 className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap text-sm font-medium text-foreground">
-        <span data-testid="approvals-waiting-count" className="tabular-nums">{count === undefined ? '—' : formatNumberWhole(count)}</span>{' '}
-        <span>{t('queue.waitingShort', 'waiting')}</span>
-      </h2>
       {selected > 0 ? (
-        <span className="whitespace-nowrap text-control text-muted-foreground">
-          {t('bulk.selectedOf', '{{selected}} of {{eligible}} selected', { selected: formatNumberWhole(selected), eligible: formatNumberWhole(eligible) })}
-        </span>
-      ) : eligible > 0 && (
-        // The count of items that can be ticked stays for screen readers; the line holds the count and the sort only.
-        <span className="sr-only">{t('bulk.eligible', '{{count}} eligible', { count: eligible })}</span>
+        // While rows are ticked the line says only how many: "2 of 11 selected".
+        <h2 data-testid="approvals-waiting-selected" className="whitespace-nowrap text-sm font-medium text-foreground tabular-nums">
+          {t('bulk.selectedOf', '{{selected}} of {{total}} selected', { selected: formatNumberWhole(selected), total: formatNumberWhole(count ?? eligible) })}
+        </h2>
+      ) : (
+        <>
+          <h2 className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap text-sm font-medium text-foreground">
+            <span data-testid="approvals-waiting-count" className="tabular-nums">{count === undefined ? '—' : formatNumberWhole(count)}</span>{' '}
+            <span>{t('queue.waitingShort', 'waiting')}</span>
+          </h2>
+          {eligible > 0 && (
+            // The count of items that can be ticked stays for screen readers; the line holds the count and the sort only.
+            <span className="sr-only">{t('bulk.eligible', '{{count}} eligible', { count: eligible })}</span>
+          )}
+        </>
       )}
       {showSort && selected === 0 && (
         <span className="ml-auto inline-flex min-w-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">

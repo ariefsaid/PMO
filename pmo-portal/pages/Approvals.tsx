@@ -1046,7 +1046,7 @@ const ApprovalsPageBody: React.FC = () => {
   const previewRegion = (
     <Card variant="bare" role="region" aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
       id="approvals-preview" data-return-row={selectedItem?.key} data-testid="approvals-preview-region"
-      onClickCapture={handlePreviewClickCapture} className="min-w-0 max-lg:px-4 max-lg:pb-4">
+      onClickCapture={handlePreviewClickCapture} className="min-w-0 max-lg:px-4 max-lg:pb-4 max-lg:pt-3">
       {selectedItem && <DecisionEvidenceHeader
         item={selectedItem}
         returnState={returnState}

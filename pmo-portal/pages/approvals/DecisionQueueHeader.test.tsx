@@ -19,13 +19,14 @@ it('puts the waiting count, select all and the sort order in one queue header li
   expect(selectAll).toHaveBeenCalledOnce();
 });
 
-it('shows the mixed box and how many of the eligible items are ticked', () => {
+it('shows the mixed box and only "2 of 37 selected" while rows are ticked', () => {
   render(<DecisionQueueHeader count={37} eligible={5} selected={2} onSelectAll={vi.fn()} showSort />);
   const header = screen.getByTestId('approvals-waiting-summary');
   expect(within(header).getByRole('checkbox')).toHaveAttribute('aria-checked', 'mixed');
-  expect(header).toHaveTextContent('2 of 5 selected');
-  expect(header).not.toHaveTextContent('5 eligible');
-  // The sort caption steps aside while rows are ticked, so the line fits a phone.
+  expect(header).toHaveTextContent('2 of 37 selected');
+  expect(header).not.toHaveTextContent('waiting');
+  expect(header).not.toHaveTextContent('eligible');
+  // The sort caption steps aside too, so the line fits a phone.
   expect(header).not.toHaveTextContent('Oldest waiting first');
 });
 

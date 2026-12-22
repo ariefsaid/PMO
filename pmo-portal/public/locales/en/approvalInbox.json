@@ -49,7 +49,7 @@
     "selected": "{{count}} selected",
     "clear": "Clear",
     "approve": "Approve {{count}} items",
-    "selectedOf": "{{selected}} of {{eligible}} selected",
+    "selectedOf": "{{selected}} of {{total}} selected",
     "independent": "Each item is decided on its own. A failed item does not hold the others."
   },
   "evidence": {
