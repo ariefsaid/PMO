@@ -355,7 +355,9 @@ const WorkOrderDetail: React.FC = () => {
       : issueWaiting.isPending || !checksReady ? { state: 'loading' }
         : waitingHolder ? { holder: waitingHolder, next: t('holder.nextIssue', 'issue work order.'), whoCanAct } : null;
   } else if (row.status === 'Closed' || row.status === 'Cancelled') {
-    holderProps = {};
+    holderProps = row.status === 'Cancelled' && may('create', 'workOrder')
+      ? { noHolder: true, next: t('holder.nextReplace', 'create a replacement work order if the work continues.') }
+      : {};
   }
   const orgId = currentUser?.org_id;
   // Pointer over or focus on a tab starts that tab's reads, so opening it is instant (read from the tab's id; the Tabs component stays shared and untouched).

@@ -274,6 +274,8 @@ describe('WorkOrderDetail', () => {
   });
 
   it('opens and closes the work order history in one drawer', async () => {
+    // The drawer loads the history view on demand. Load that module first so the test measures the drawer, not a cold module transform.
+    await import('@/src/components/history/RecordHistory');
     await renderPage();
     expect(historyCalls).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'History' }));
@@ -807,6 +809,15 @@ describe('WorkOrderDetail', () => {
     expect(header.firstElementChild).toHaveTextContent('Client withdrew the order');
     expect(header.firstElementChild).toHaveTextContent('Cancelled');
     expect(screen.getByText('Pump install')).toBeTruthy();
+  });
+  it('a cancelled order names a replacement as the next step only to a role that may create one', async () => {
+    h.wo = q({ ...WO, status: 'Cancelled', cancel_reason: 'Client withdrew the order' });
+    const view = await renderPage();
+    expect(screen.getByTestId('wo-issue-waiting')).toHaveTextContent('Held by no one. Next: create a replacement work order if the work continues.');
+    view.unmount();
+    h.canBilling = false;
+    await renderPage();
+    expect(screen.getByTestId('wo-issue-waiting')).toHaveTextContent('Held by no one. No next step.');
   });
   it('AC-WORP-001 a Draft shows "not yet numbered"', async () => {
     h.wo = q({ ...WO, wo_number: null, status: 'Draft' });
