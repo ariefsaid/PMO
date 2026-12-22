@@ -19,7 +19,7 @@ test('an Admin saves the transfer mode and a warehouse keeper, then reads both b
     await signIn(page, 'admin@acme.test', { goto: '/administration/stock-transfers' });
     const mode = page.getByRole('combobox', { name: /How stock transfers are made/ });
     await expect(mode).toHaveValue(originalMode);
-    const row = page.getByRole('heading', { name: `${warehouse.code} · ${warehouse.name}` }).locator('..');
+    const row = page.locator('[data-slot="setting-row"]').filter({ hasText: warehouse.name });
     const keeper = row.getByRole('checkbox', { name: person.data.full_name });
     await expect(keeper).not.toBeChecked();
     await mode.selectOption(nextMode);

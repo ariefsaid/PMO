@@ -22,12 +22,15 @@ test('JOB-PU3 a request without a needed-by date is refused; with one it is save
   const neededBy = page.getByLabel(/needed by/i);
   await neededBy.fill('');
   await neededBy.blur();
-  await sendForApproval(page);
-  await expect(page.getByText('Choose the date you need it.')).toBeVisible();
+  // The page says what is missing and does not let the request go.
+  await expect(page.getByText('Needed-by date is missing.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send for approval' })).toBeDisabled();
   await expect(page).toHaveURL(/\/material-requests\/new/);
 
   await neededBy.fill(needed);
   await neededBy.blur();
+  const reason = page.getByLabel(/why do you need this without a plan/i);
+  if (await reason.isVisible()) await reason.fill('Extra for the slab');
   await sendForApproval(page);
   await expect(page).toHaveURL(/\/material-requests\/[0-9a-f-]{36}$/, { timeout: 20_000 });
 
