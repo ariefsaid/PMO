@@ -13,7 +13,7 @@ beforeAll(() => i18next.addResourceBundle('en', 'stock', stockEn, true, true));
 beforeEach(() => { vi.clearAllMocks(); h.set.mockResolvedValue(undefined); });
 it('holds daily report settings until save and supports reset', async () => {
   render(<QueryClientProvider client={new QueryClient()}><SettingsSaveProvider><DsrStockIssueSetting deferred /><SettingsSaveAction /></SettingsSaveProvider></QueryClientProvider>);
-  const box = screen.getByRole('checkbox'); await userEvent.click(box); expect(h.set).not.toHaveBeenCalled();
+  const box = screen.getByRole('switch'); await userEvent.click(box); expect(h.set).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Reset' })); expect(box).not.toBeChecked();
   await userEvent.click(box); await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(h.set).toHaveBeenCalledWith({ enabled: true, items: 'all' }));
@@ -21,7 +21,7 @@ it('holds daily report settings until save and supports reset', async () => {
 
 it('keeps a staged item flag when the report setting is temporarily switched off', async () => {
   render(<QueryClientProvider client={new QueryClient()}><SettingsSaveProvider><DsrStockIssueSetting deferred /><SettingsSaveAction /></SettingsSaveProvider></QueryClientProvider>);
-  const setting = screen.getByRole('checkbox'); await userEvent.click(setting);
+  const setting = screen.getByRole('switch'); await userEvent.click(setting);
   await userEvent.selectOptions(screen.getByRole('combobox'), 'consumables');
   await userEvent.click(screen.getByRole('checkbox', { name: 'P - Pipe' }));
   await userEvent.click(setting); await userEvent.click(setting);

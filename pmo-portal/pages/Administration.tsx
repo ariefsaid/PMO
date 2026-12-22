@@ -1,5 +1,5 @@
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
-import { SettingsContentFrame, SettingsShellFrame } from '@/src/components/templates/SettingsContentFrame';
+import { SettingsContentFrame } from '@/src/components/templates/SettingsContentFrame';
 import { SettingsSaveContext } from '@/src/components/admin/settingsSaveContext';
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import React, { Suspense, useContext, useEffect, useLayoutEffect, useRef } from 'react';
@@ -253,7 +253,7 @@ const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.Reac
   }, [title]);
   const save = <SettingsSaveAction />;
   const content = <div className="min-w-0">{!headerFromChild && <AdministrationHeader section={section} title={title} />}<SettingsContentFrame ref={contentRef} framed={framedContent}>{children}{save}</SettingsContentFrame></div>;
-  return !nav ? content : <SettingsShellFrame parent={t('shell.nav.administration', 'Administration')} parentTo="/administration" crumb={title}><div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6">{nav}{content}</div></SettingsShellFrame>;
+  return !nav ? content : <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6">{nav}{content}</div>;
 };
 
 export const AdministrationAllSettingsFrame: React.FC<{ children: React.ReactNode; section?: AdministrationSection | 'all-settings' | null }> = ({ children, section = 'all-settings' }) => {
@@ -275,7 +275,7 @@ export const AdministrationAllSettingsFrame: React.FC<{ children: React.ReactNod
     canManageScheduledReports: may('manage', 'scheduledReport', { record: { viewOnly, pcm_scheduled_reports_enabled: pcmScheduledReportsEnabled } }),
   };
   const labels = buildSectionLabels(t);
-  return <SettingsShellFrame parent={t('shell.nav.administration', 'Administration')} parentTo="/administration" crumb={t('allSettings.title', 'All settings')}><div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6"><AdministrationNavigation section={section} sections={administrationNavigationSections(access)} isOperator={isOperator} label={(id) => labels[id]} showAllSettings={access.isAdminViewer} showWorkLinks={access.isAdminViewer} /><div className="min-w-0">{children}</div></div></SettingsShellFrame>;
+  return <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6"><AdministrationNavigation section={section} sections={administrationNavigationSections(access)} isOperator={isOperator} label={(id) => labels[id]} showAllSettings={access.isAdminViewer} showWorkLinks={access.isAdminViewer} /><div className="min-w-0">{children}</div></div>;
 };
 
 const OperatorMembershipPending: React.FC = () => {
