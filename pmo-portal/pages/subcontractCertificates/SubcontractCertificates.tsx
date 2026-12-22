@@ -254,7 +254,7 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
       desktopToolbarTestId="spc-certificates-toolbar-row"
       mobileCountTestId="spc-certificates-mobile-count"
     >
-      <IndividualDecisionNotice />
+      {rows.length > 0 && <IndividualDecisionNotice />}
       {rows.length === 0 && status ? (
         <ListState variant="empty" icon="reports" title={t('subcontractCertificates:emptyFiltered', 'No certificates in this status')}
           action={{ label: t('subcontractCertificates:clearFilter', 'Show all'), onClick: () => onStatus('') }} />
@@ -416,6 +416,7 @@ const SubcontractCertificatesPage: React.FC = () => {
       : undefined;
   return (
     <ListPage
+      forceFrame
       title={t('subcontractCertificates:title', 'Progress certificates')}
       count={view === 'certificates' && certificatesQuery.data && !certificatesQuery.data.hasMore ? offset + certificatesQuery.data.rows.length : undefined}
       countLine={view === 'certificates' && certificatesQuery.data?.hasMore ? t('subcontractCertificates:loadedCount', { count: certificatesQuery.data.rows.length, defaultValue: '{{count}} certificates loaded, more available' }) : undefined}
@@ -434,7 +435,8 @@ const SubcontractCertificatesPage: React.FC = () => {
         ),
       } : undefined}
     >
-      <div id={tabPanelId('spc', view)} role="tabpanel" aria-labelledby={tabId('spc', view)}>
+      {/* The title, count and tabs sit in the same white card as the list (the inner list draws no card of its own). */}
+      <div id={tabPanelId('spc', view)} role="tabpanel" aria-labelledby={tabId('spc', view)} className="[&>div>div>[data-slot=card]]:rounded-none [&>div>div>[data-slot=card]]:border-0 [&>div>div>[data-slot=card]]:ring-0">
         {view === 'certificates'
           ? <CertificateList canPrepare={canPrepare} onNew={() => setDialog('certificate')} slice={certificatesSlice} />
           : <RateCard canManage={canManageRates} onNew={() => setDialog('rate')} />}

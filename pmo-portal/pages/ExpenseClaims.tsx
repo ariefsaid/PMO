@@ -76,7 +76,7 @@ const ExpenseClaims: React.FC = () => {
   const columns = useMemo<Column<ExpenseClaimListRow>[]>(() => [
     { key: 'title', header: t('expenses.columns.title', 'Title'), kind: 'primary',
       lead: () => <RecordHeaderIcon variant="quiet"><Icon name="expenses" /></RecordHeaderIcon>,
-      cell: (r) => <span className="block min-w-0 break-words"><span className="block font-semibold" title={r.title}>{r.title}</span><span className="block text-xs font-normal text-muted-foreground">{r.claim_number && <span className="xl:hidden">{r.claim_number} · </span>}{expenseKindLabel(r.kind, t)}</span></span>, exportValue: (r) => r.title, sortValue: (r) => r.title },
+      cell: (r) => <span className="block min-w-0 break-words"><span className="block font-semibold" title={r.title}>{r.title}</span><span className="block text-xs font-normal text-muted-foreground xl:hidden">{r.claim_number && <span>{r.claim_number} · </span>}{expenseKindLabel(r.kind, t)}</span></span>, exportValue: (r) => r.title, sortValue: (r) => r.title },
     { key: 'claim_number', header: t('expenses.columns.number', 'Number'), colClassName: 'hidden xl:table-cell', minSize: 100,
       cell: (r) => <span className="whitespace-nowrap">{r.claim_number ?? '—'}</span>,
       exportValue: (r) => r.claim_number ?? '', sortValue: (r) => r.claim_number },

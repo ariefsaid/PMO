@@ -118,7 +118,15 @@ describe('ExpenseClaims page', () => {
     const row = screen.getByRole('row', { name: /Site visit/ });
     const copies = within(row).getAllByText(/EXP-2610060001/);
     expect(copies).toHaveLength(2);
-    expect(copies.filter((el) => el.classList.contains('xl:hidden'))).toHaveLength(1);
+    expect(copies.filter((el) => el.closest('.xl\\:hidden'))).toHaveLength(1);
+  });
+
+  it('shows the claim type under the title only where the Type column is hidden', () => {
+    renderPage();
+    const row = screen.getByRole('row', { name: /Site visit/ });
+    const copies = within(row).getAllByText(/Expense claim/);
+    expect(copies).toHaveLength(2);
+    expect(copies.filter((el) => el.closest('.xl\\:hidden'))).toHaveLength(1);
   });
 
   it('AC-EXP-060 lists records with number, claimant, project, amount and status', () => {
