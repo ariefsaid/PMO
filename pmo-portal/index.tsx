@@ -7,6 +7,7 @@ import { AppUpdateNotice } from '@/src/components/AppUpdateNotice';
 import { installChunkReloadGuard } from '@/src/lib/chunkReload';
 import { registerServiceWorker, subscribeAppUpdate, getAppUpdateState } from '@/src/lib/pwa';
 import { startEarlyShellBootstrap } from '@/src/lib/db/shellBootstrap';
+import { preloadAfterShell } from '@/src/lib/preloadAfterShell';
 
 // A stale lazy-route chunk (old tab, new deploy) auto-reloads ONCE — 2026-07-13
 // hardening fix (root cause: live PostHog captured
@@ -45,7 +46,8 @@ if (!rootElement) {
 // F4a: the sign-in read runs while React and the startup code start, not after the first effect.
 startEarlyShellBootstrap();
 // #3617: the route table loads beside the startup code, not inside it; it starts this page's code once it lands.
-void import('./routePreload').then(({ preloadForPath }) => preloadForPath(window.location.pathname), () => undefined);
+// MP 1.6: the table arrives at once; this page's own files start after the shell's first paint, so they do not compete with the sign-in read.
+void import('./routePreload').then(({ preloadForPath }) => preloadAfterShell(() => preloadForPath(window.location.pathname)), () => undefined);
 const root = ReactDOM.createRoot(rootElement);
 // The update notice is its own tiny root, created only when a newer release is actually waiting.
 // It is imported STATICALLY, not as a lazy chunk: a kept old build's worker never precached the lazy
