@@ -193,6 +193,8 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   const money = (value: string | null, currency = cur) =>
     value === null ? t('unknown', 'Unknown') : formatTableMoney(value, currency) ?? t('unknown', 'Unknown');
   const nameOf = (id: string | null) => (id === null ? t('noDiscipline', 'No discipline') : disciplines.find((d) => d.id === id)?.name ?? t('unknownDiscipline', 'Archived discipline'));
+  // Every cost record stays reachable: the ledger is not drawn under the breakdown, so one link opens all of it.
+  const ledgerLineCount = (ledgerGroups ?? []).reduce((sum, group) => sum + group.lines.length, 0);
   // The discipline view is the same light table as the category view: Plan · Actual · Difference per discipline, direct and shared.
   const diffText = (plan: string | null, actual: string | null): React.ReactNode => {
     const v = planVariance(plan, actual);
@@ -222,6 +224,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
             legRow(`s:${d.disciplineId ?? 'none'}`, nameOf(d.disciplineId), t('sharedShort', 'shared'), d.planIndirect, d.allocated),
           ])} /></div> : <p className="text-control text-muted-foreground">{t('views.noDisciplines', 'No discipline costs or plans are recorded.')}</p>}
       </section>
+      {onOpenLedger && ledgerLineCount > 0 && <p className="-mt-2"><Button variant="ghost" data-testid="wo-cost-ledger-open" className="h-auto min-h-11 justify-start px-0 text-left text-primary-text" onClick={onOpenLedger}>{t('categories.viewLedger', 'View {{count}} lines in cost ledger', { count: ledgerLineCount })}</Button></p>}
       <CostLeftOutBlock workOrderId={workOrderId} />
       {f.otherCurrency.map((o) => <p key={o.currency} className="mt-3 text-control">{t('otherCurrency', 'Cost in {{currency}}, listed apart', { currency: o.currency })}: <span data-testid={`wo-page-pva-other-${o.currency}`}>{money(o.amount, o.currency)}</span></p>)}
       {f.labour && f.labour.length > 0 && <LabourByClass labour={f.labour} currency={cur} testId="wo-page-pva-labour" />}

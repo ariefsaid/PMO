@@ -12,6 +12,7 @@ import { roleJobUser } from '../support/roleJobUser';
 import { disconnectSeedOrgErp, type NoErpHandle } from './noErpOrg';
 import { openWorkOrderArea } from '../support/workOrderArea';
 import { chooseOption } from '../helpers';
+import { openCostLedger } from './costLedger';
 
 test.setTimeout(180_000);
 
@@ -74,6 +75,7 @@ test('JOB-FN4 an approved one-million site claim raises its work order and disci
     // 3. Goal: the work order's cost carries the claim, once, at one million, under the named discipline.
     await page.goto(`/work-orders/${workOrderId}`);
     await openWorkOrderArea(page, 'cost');
+    await openCostLedger(page);
     const group = page.getByTestId('cost-group-expense_claim');
     await expect(group).toBeVisible({ timeout: 20_000 });
     const claim = need('approved claim amount', await svc.from('expense_claims').select('amount, work_order_id, status').eq('id', claimId).single());

@@ -9,6 +9,7 @@ import { need, ok, ORG_ID, projectWithWorkOrders, runId, serviceClient, sqlAsOwn
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
 import { openWorkOrderArea } from './support/workOrderArea';
+import { openCostLedger } from './costLedger';
 
 test.setTimeout(180_000);
 
@@ -106,6 +107,7 @@ test('JOB-PC1 a project administrator logs a timesheet line, an equipment use an
     // 4. All three appear in that work order's actual cost.
     await page.goto(`/work-orders/${woId}`);
     await openWorkOrderArea(page, 'cost');
+    await openCostLedger(page);
     await expect(page.getByTestId('cost-group-timesheet_entry')).toBeVisible({ timeout: 30_000 });
     // Each cost record is one row, so each source's line is the row that names its record.
     const timesheetLine = page.locator('tr', { hasText: `${run}-pa` });

@@ -31,18 +31,16 @@ test('a project manager opens equipment days, its source and the filtered ledger
   await openWorkOrderArea(page, 'cost');
   const category = page.getByTestId('wo-category-equipment');
   await expect(category).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByTestId('wo-category-direct-total')).toContainText(/No plan|Tanpa rencana/i);
-  await expect(page.getByTestId('wo-category-subtotal')).toContainText(/No comparable categories|Tidak ada kategori yang dapat dibandingkan/i);
+  await expect(page.getByTestId('wo-category-direct-total')).toContainText(/Not known yet|Belum diketahui/i);
+  await expect(page.getByTestId('wo-category-subtotal')).toHaveCount(0);
   await category.getByRole('button').click();
   const item = page.getByTestId('wo-category-item-equipment-0');
   await expect(item).toContainText(run);
   await item.getByRole('button').click();
   const breakdown = page.getByTestId('wo-page-pva-categories');
   await expect(breakdown.getByTestId(/^wo-category-line-/)).toHaveCount(4);
-  const more = page.getByTestId('wo-category-more-equipment-0').getByRole('button', { name: /show 1 more line|tampilkan 1 baris lagi/i });
-  await expect(more).toBeVisible();
-  await more.click();
-  await expect(breakdown.getByTestId(/^wo-category-line-/)).toHaveCount(5);
+  // A machine has one ledger link instead of a "show more" link: it reaches every line of the machine.
+  await expect(page.getByTestId('wo-category-more-equipment-0')).toHaveCount(0);
   await expect(page.getByTestId('wo-category-ledger-equipment-0').getByRole('button')).toBeVisible();
   const record = breakdown.getByRole('link', { name: /open record|buka catatan/i }).first();
   const href = await record.getAttribute('href');

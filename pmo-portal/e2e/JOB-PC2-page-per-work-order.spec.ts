@@ -7,6 +7,7 @@ import { roleJobUser } from './support/roleJobUser';
 import { addIssueType, cleanSiteIssue } from './siteIssueFixture';
 import { ENGINEER_ID, inDays } from './support/jobJourney';
 import { openWorkOrderArea } from './support/workOrderArea';
+import { openCostLedger } from './costLedger';
 
 test.setTimeout(120_000);
 
@@ -67,6 +68,7 @@ test('JOB-PC2 a project control manager opens the work order page from the proje
   await expect(header.getByTestId('record-header-details-toggle')).toHaveCount(0);
   await expect(page.getByTestId(`scope-line-${boqId}`)).toContainText('Spool fabrication');
   await openWorkOrderArea(page, 'cost');
+  await openCostLedger(page);
   await expect(page.getByTestId('cost-group-equipment_usage')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('cost-total-equipment_usage')).toContainText('$300');
   await expect(page.getByTestId('wo-page-pva-plan-direct')).toContainText('1,234', { timeout: 20_000 });
