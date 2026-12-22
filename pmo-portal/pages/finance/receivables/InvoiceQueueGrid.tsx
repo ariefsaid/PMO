@@ -78,7 +78,7 @@ export function QueueClientCell({ name, project, manager }: { name: string; proj
   const context = [projectShort, manager].filter(Boolean).join(' · ');
   return (
     <span className="flex min-w-0 max-w-[16rem] flex-col">
-      <span className="line-clamp-2 min-w-0 whitespace-normal break-words font-medium text-foreground" title={name}>{name}</span>
+      <span className="line-clamp-3 min-w-0 whitespace-normal break-words font-medium text-foreground" title={name}>{name}</span>
       {context && <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-normal text-muted-foreground" title={context}>{context}</span>}
     </span>
   );
@@ -115,7 +115,7 @@ export function InvoiceQueueGrid<Row>({
   const columnSizes = useMemo(() => {
     const base = columns.map((col, index) => Math.max(col.size ?? 150, contentWidths[col.key] ?? 0, Math.min(headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)), 120)));
     const floors = columns.map((col, index) => measuredColumns[index].unwrapped ? base[index] : Math.min(base[index], Math.max(110, headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)))));
-    const total = base.reduce((sum, size) => sum + size, 0) + 40 + 165 + 40;
+    const total = base.reduce((sum, size) => sum + size, 0) + 40 + 160 + 40;
     const room = base.reduce((sum, size, index) => sum + size - floors[index], 0);
     const factor = available && total > available && room > 0 ? Math.min(1, (total - available) / room) : 0;
     return base.map((size, index) => Math.floor(size - (size - floors[index]) * factor));
@@ -237,7 +237,7 @@ export function InvoiceQueueGrid<Row>({
       accessorFn: (datum) => datum,
       enableSorting: false,
       enableResizing: false,
-      size: 165, minSize: 165,
+      size: 160, minSize: 160,
       meta: { headerTitle: nextStepHeader, headerMenu: false },
       header: () => <span className="font-normal text-secondary-foreground/80">{nextStepHeader}</span>,
       cell: ({ row }) => {
@@ -245,7 +245,7 @@ export function InvoiceQueueGrid<Row>({
         const record = row.original.row;
         const action = nextStep(record);
         return action ? (
-          <span className="block pe-3"><NextStepButton tone={GROUP_TONE[groupToneById.get(rowId(record)) ?? 'grey']} aria-label={`${action.label}: ${rowName(record)}`} onClick={(event) => { stop(event); action.onClick(); }}>
+          <span className="block pe-2"><NextStepButton tone={GROUP_TONE[groupToneById.get(rowId(record)) ?? 'grey']} aria-label={`${action.label}: ${rowName(record)}`} onClick={(event) => { stop(event); action.onClick(); }}>
             {action.label}
           </NextStepButton></span>
         ) : null;
@@ -297,7 +297,7 @@ export function InvoiceQueueGrid<Row>({
         data-testid="dt-table-branch"
         className={cn(
           'w-full overflow-auto border-t border-border',
-          '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:whitespace-normal [&_th_*]:whitespace-normal [&_th_button]:max-w-28 [&_th]:h-10',
+          '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:whitespace-normal [&_th_*]:whitespace-normal [&_th_button]:max-w-24 [&_th]:h-10',
           '[&_tbody_tr:not(:has([aria-expanded]))>td]:h-14 [&_tbody_tr:has([aria-expanded])>td]:h-[41px]',
           // A group header row reads as a band, like the reference.
           '[&_tr:has([aria-expanded])]:bg-muted/50',
