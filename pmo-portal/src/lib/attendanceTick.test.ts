@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addFollower, buildTickRows, initialTickState, isoWeekStart, type TickState } from './attendanceTick';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
 /** Everyone marked present, as a recorder does by hand: nobody starts as present (OD-R1125-1). */
 const allPresent = (s: TickState): TickState => ({
@@ -29,6 +30,20 @@ describe('attendance tick (#2528)', () => {
       { worker_id: 'w1', status: 'absent', hours: null, overtime_hours: null, reason: null },
       { worker_id: 'w2', status: 'present', hours: 7.5, overtime_hours: null, reason: null },
     ]);
+  });
+
+  it.each([['id-ID', '7,5', 7.5], ['en-US', '7.5', 7.5]])('%s: crew hours typed "%s" are sent as %s', (numberLocale, typed, hours) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    const state: TickState = { ...allPresent(initialTickState(members.slice(0, 1), [])), defaultHours: typed };
+    expect(buildTickRows(state).rows[0]).toMatchObject({ worker_id: 'w1', status: 'present', hours });
+    resetActiveLocale();
+  });
+  it.each([['id-ID', '7.5'], ['en-US', '7,5']])('%s: crew hours typed in the other convention ("%s") are a field error, not a row', (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    const state: TickState = { ...allPresent(initialTickState(members.slice(0, 1), [])), defaultHours: typed };
+    expect(buildTickRows(state).rows).toEqual([]);
+    expect(Object.keys(buildTickRows(state).errors).length).toBeGreaterThan(0);
+    resetActiveLocale();
   });
 
   it('AC-CRW-005 hours outside 0..24 or a present day with no hours are field errors, not rows', () => {

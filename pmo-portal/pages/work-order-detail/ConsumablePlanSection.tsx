@@ -21,7 +21,7 @@ import { useConsumablePlan, useConsumablePlanMutations, usePlanInputs } from '@/
 import { consumablePlanRefusal, type ConsumablePlanLine } from '@/src/lib/repositories/usageStandards';
 import { computeConsumablePlan, diffPlan, remainingQuantity } from '@/src/lib/consumablePlan';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { formatQuantity, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, isPositiveDecimal, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 interface Props {
@@ -253,11 +253,11 @@ const AdjustForm: React.FC<{
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
   type V = { itemId: string; qty: string; reason: string };
   const form = useEntityForm<V>({
-    initialValues: { itemId: line?.itemId ?? '', qty: line ? normalizeDecimal(line.plannedQty).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') : '', reason: line?.adjustReason ?? '' },
+    initialValues: { itemId: line?.itemId ?? '', qty: line ? unitCostFieldText(line.plannedQty.trim().replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')) : '', reason: line?.adjustReason ?? '' },
     validate: (v) => {
       const e: Partial<Record<keyof V, string>> = {};
       if (!v.itemId) e.itemId = t('plan.form.itemRequired', 'Choose the item.');
-      if (!nonNegative(normalizeDecimal(v.qty)) || !(isPositiveDecimal(normalizeDecimal(v.qty)) || Number(normalizeDecimal(v.qty)) === 0)) e.qty = t('plan.form.qtyInvalid', 'Enter zero or more, up to 3 decimals.');
+      if (!nonNegative(readQuantity(v.qty)) || !(isPositiveDecimal(readQuantity(v.qty)) || Number(readQuantity(v.qty)) === 0)) e.qty = t('plan.form.qtyInvalid', 'Enter zero or more, up to 3 decimals.');
       if (!v.reason.trim()) e.reason = t('plan.form.reasonRequired', 'Give a reason (up to 500 characters).');
       else if (v.reason.trim().length > 500) e.reason = t('plan.form.reasonTooLong', 'Keep the reason under 500 characters.');
       return e;
@@ -271,7 +271,7 @@ const AdjustForm: React.FC<{
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     void form.handleSubmit(async (v) => {
-      try { await onSave({ itemId: v.itemId, adjustedQty: normalizeDecimal(v.qty), reason: v.reason.trim() }); }
+      try { await onSave({ itemId: v.itemId, adjustedQty: readQuantity(v.qty), reason: v.reason.trim() }); }
       catch (err) { setSaveError({ headline: t('plan.form.failed', 'Could not save the plan'), detail: refusal(err) }); }
     });
   };

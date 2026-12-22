@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -217,7 +218,9 @@ describe('QuantityChanges hub', () => {
     expect(screen.queryByText('Forecast quantity at completion')).not.toBeInTheDocument();
   });
 
-  it('the forecast dialog takes a decimal comma, names a pasted word as invalid and saves the corrected figure', async () => {
+  it('the forecast dialog takes a decimal comma in Indonesian, names a pasted word as invalid and saves the corrected figure', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
     h.over = [overRow()];
     const user = userEvent.setup();
     view('/quantity-changes?project=p1');
@@ -231,6 +234,30 @@ describe('QuantityChanges hub', () => {
     await user.paste('1050,5');
     await user.click(screen.getByRole('button', { name: 'Save forecast' }));
     await waitFor(() => expect(h.m.recordForecast.mutateAsync).toHaveBeenCalledWith({ boqItemId: 'b1', quantity: '1050.5', note: null }));
+  });
+
+  it.each([['id-ID', '1.050', '1050'], ['id-ID', '1.050,5', '1050.5'], ['en-US', '1,050.5', '1050.5']])('%s: a forecast typed "%s" is sent as %s', async (numberLocale, typed, sent) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    h.over = [overRow()];
+    const user = userEvent.setup();
+    view('/quantity-changes?project=p1');
+    await user.click(screen.getByRole('button', { name: 'Record forecast' }));
+    await user.type(screen.getByLabelText(/Expected final quantity/), typed);
+    await user.click(screen.getByRole('button', { name: 'Save forecast' }));
+    await waitFor(() => expect(h.m.recordForecast.mutateAsync).toHaveBeenCalledWith({ boqItemId: 'b1', quantity: sent, note: null }));
+  });
+
+  it.each([['id-ID', '1050.5'], ['en-US', '1.050,5']])('%s: a forecast typed in the other convention ("%s") is refused', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    h.over = [overRow()];
+    const user = userEvent.setup();
+    view('/quantity-changes?project=p1');
+    await user.click(screen.getByRole('button', { name: 'Record forecast' }));
+    await user.type(screen.getByLabelText(/Expected final quantity/), typed);
+    expect(screen.getByRole('button', { name: 'Save forecast' })).toBeDisabled();
+    expect(h.m.recordForecast.mutateAsync).not.toHaveBeenCalled();
   });
 
   it('a refused forecast shows the classifier words in the dialog', async () => {

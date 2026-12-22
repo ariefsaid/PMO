@@ -1,5 +1,6 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
@@ -83,6 +84,27 @@ describe('SectionMaterialModal (FR-WOS-013)', () => {
     expect(h.set).toHaveBeenCalledWith({ sectionId: 's1', itemId: 'i2', quantity: '40' });
     expect(screen.getByRole('combobox', { name: 'Item' })).not.toHaveTextContent('Pipe');
     expect(screen.getByLabelText('Planned quantity')).toHaveValue('');
+  });
+
+  it.each([['id-ID', '40,5', '40.5'], ['id-ID', '1.000', '1000'], ['en-US', '1,000.5', '1000.5']])('%s: a quantity typed "%s" is written as %s', async (numberLocale, typed, posted) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    await mount();
+    await pickItem(/Cable/);
+    await userEvent.type(screen.getByLabelText('Planned quantity'), typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(h.set).toHaveBeenCalledWith(expect.objectContaining({ quantity: posted }));
+  });
+
+  it.each([['id-ID', '40.5'], ['en-US', '40,5']])('%s: a quantity typed in the other convention ("%s") is refused beside the field', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    await mount();
+    await pickItem(/Cable/);
+    await userEvent.type(screen.getByLabelText('Planned quantity'), typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(h.set).not.toHaveBeenCalled();
+    expect(await screen.findByText('Enter a quantity above zero, with up to 3 decimals.')).toBeTruthy();
   });
 
   it('refuses a malformed or zero quantity before asking the database', async () => {

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -130,6 +131,35 @@ describe('BillingTermsModal', () => {
     await user.click(screen.getByRole('button', { name: 'Save billing terms' }));
     expect(screen.getByText('Enter a day from 1 to 31, or leave it empty.')).toBeInTheDocument();
     expect(h.save).not.toHaveBeenCalled();
+  });
+
+  describe('retention percent in the viewer number convention', () => {
+    afterEach(() => resetActiveLocale());
+    it.each([['id-ID', '2,5', 2.5], ['en-US', '2.5', 2.5]])('%s: retention typed "%s" is saved as %s', async (numberLocale, typed, saved) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+      const { user } = renderIt();
+      await user.clear(screen.getByRole('textbox', { name: 'Retention (%)' }));
+      await user.type(screen.getByRole('textbox', { name: 'Retention (%)' }), typed);
+      await user.click(screen.getByRole('button', { name: 'Save billing terms' }));
+      expect(h.save).toHaveBeenCalledWith(expect.objectContaining({ retentionPct: saved }));
+    });
+    it.each([['id-ID', '2.5'], ['en-US', '2,5']])('%s: retention typed in the other convention ("%s") is refused beside the field', async (numberLocale, typed) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+      const { user } = renderIt();
+      await user.clear(screen.getByRole('textbox', { name: 'Retention (%)' }));
+      await user.type(screen.getByRole('textbox', { name: 'Retention (%)' }), typed);
+      await user.click(screen.getByRole('button', { name: 'Save billing terms' }));
+      expect(h.save).not.toHaveBeenCalled();
+      expect(screen.getByText(/at most 2 decimal places/)).toBeInTheDocument();
+    });
+    it.each([['id-ID', '5,5'], ['en-US', '5.5']])('%s: a stored retention of 5.5 is shown as "%s" and an untouched save keeps it', async (numberLocale, shown) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+      (h.data as { terms: unknown }).terms = { deadlineDay: 25, warnDays: 5, retentionPct: 5.5 };
+      const { user } = renderIt();
+      expect(screen.getByRole('textbox', { name: 'Retention (%)' })).toHaveValue(shown);
+      await user.click(screen.getByRole('button', { name: 'Save billing terms' }));
+      expect(h.save).toHaveBeenCalledWith(expect.objectContaining({ retentionPct: 5.5 }));
+    });
   });
 
   it('rejects retention with more than two decimal places', async () => {

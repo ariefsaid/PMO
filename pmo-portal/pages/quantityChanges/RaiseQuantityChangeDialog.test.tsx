@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -75,6 +76,27 @@ describe('RaiseQuantityChangeDialog', () => {
     });
     expect(typeof h.raise.mutateAsync.mock.calls[0][0].clientRequestId).toBe('string');
     expect(onCreated).toHaveBeenCalledWith('q1');
+  });
+
+  it.each([['id-ID', '1.100', '1100'], ['id-ID', '1.100,5', '1100.5'], ['en-US', '1,100.5', '1100.5']])('%s: a requested quantity typed "%s" is sent as %s', async (numberLocale, typed, sent) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    h.raise.mutateAsync.mockResolvedValue('q1');
+    renderDialog(vi.fn());
+    await userEvent.type(await screen.findByLabelText(/Requested total quantity/), typed);
+    await userEvent.type(screen.getByLabelText('Reason'), 'Rock found');
+    await userEvent.click(screen.getByRole('button', { name: 'Create draft' }));
+    expect(h.raise.mutateAsync.mock.calls[0][0].lines[0].requestedQuantity).toBe(sent);
+  });
+
+  it.each([['id-ID', '1100.5'], ['en-US', '1.100,5']])('%s: a requested quantity typed in the other convention ("%s") is refused and nothing is sent', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderDialog(vi.fn());
+    await userEvent.type(await screen.findByLabelText(/Requested total quantity/), typed);
+    await userEvent.type(screen.getByLabelText('Reason'), 'Rock found');
+    await userEvent.click(screen.getByRole('button', { name: 'Create draft' }));
+    expect(h.raise.mutateAsync).not.toHaveBeenCalled();
   });
 
   it('AC-QCR-006 at the limit the dialog says so and cannot create', async () => {

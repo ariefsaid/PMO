@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -169,6 +170,45 @@ describe('consumable plan section (#2577)', () => {
     await userEvent.type(screen.getByLabelText(/^Why is this different/), 'extra spools');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(h.adjust.mutateAsync).toHaveBeenCalledWith({ itemId: 'rod', adjustedQty: '12', reason: 'extra spools' });
+  });
+
+  it.each([['id-ID', '1.000', '1000'], ['id-ID', '1,5', '1.5'], ['en-US', '1,000.5', '1000.5']])('%s: an adjusted quantity typed "%s" reaches the server as %s', async (numberLocale, typed, posted) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderSection();
+    await userEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    const qtyField = screen.getByLabelText(/^Planned quantity/);
+    await userEvent.clear(qtyField);
+    await userEvent.type(qtyField, typed);
+    await userEvent.type(screen.getByLabelText(/^Why is this different/), 'extra spools');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.adjust.mutateAsync).toHaveBeenCalledWith({ itemId: 'rod', adjustedQty: posted, reason: 'extra spools' });
+  });
+
+  it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: an adjusted quantity typed in the other convention ("%s") is refused', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderSection();
+    await userEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    const qtyField = screen.getByLabelText(/^Planned quantity/);
+    await userEvent.clear(qtyField);
+    await userEvent.type(qtyField, typed);
+    await userEvent.type(screen.getByLabelText(/^Why is this different/), 'extra spools');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.adjust.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('an unchanged planned quantity shown in the Indonesian convention is saved as the same number', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderSection();
+    await userEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    const qtyField = screen.getByLabelText(/^Planned quantity/);
+    const shown = (qtyField as HTMLInputElement).value;
+    expect(shown).not.toContain('.');
+    await userEvent.type(screen.getByLabelText(/^Why is this different/), 'same figure');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.adjust.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ itemId: 'rod', adjustedQty: shown.replace(',', '.') }));
   });
 
   it('FR-CUS-009 an adjusted line shows the generated figure and the reason, and offers to go back to the generated quantity', async () => {

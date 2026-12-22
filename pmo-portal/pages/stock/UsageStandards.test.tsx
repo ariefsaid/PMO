@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { pickOption, optionNames } from '@/src/test/pickCombobox';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -100,6 +101,32 @@ describe('usage standards screen (#2577)', () => {
     await userEvent.type(screen.getByLabelText('Waste margin %'), '10');
     await userEvent.click(screen.getByRole('button', { name: 'Add standard' }));
     expect(h.create.mutateAsync).toHaveBeenCalledWith({ itemId: 'i1', workUnit: 'dia-inch', boqCodePrefix: null, qtyPerUnit: '0.05', marginPct: '10' });
+  });
+
+  it.each([['id-ID', '0,05', '12,5', '0.05', '12.5'], ['en-US', '0.05', '12.5', '0.05', '12.5'], ['id-ID', '1.000', '10', '1000', '10']])('%s: quantity "%s" and margin "%s" are saved as %s and %s', async (numberLocale, qty, margin, qtyPosted, marginPosted) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'New standard' }));
+    await pickOption(screen.getByLabelText(/^Consumable/), /Welding rod/);
+    await userEvent.type(screen.getByLabelText(/^Unit of work/), 'dia-inch');
+    await userEvent.type(screen.getByLabelText(/^Quantity per unit of work/), qty);
+    await userEvent.type(screen.getByLabelText('Waste margin %'), margin);
+    await userEvent.click(screen.getByRole('button', { name: 'Add standard' }));
+    expect(h.create.mutateAsync).toHaveBeenCalledWith({ itemId: 'i1', workUnit: 'dia-inch', boqCodePrefix: null, qtyPerUnit: qtyPosted, marginPct: marginPosted });
+  });
+
+  it.each([['id-ID', '0.05', '10'], ['en-US', '0,05', '10'], ['id-ID', '1', '12.5'], ['en-US', '1', '12,5']])('%s: quantity "%s" with margin "%s" in the other convention is refused', async (numberLocale, qty, margin) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'New standard' }));
+    await pickOption(screen.getByLabelText(/^Consumable/), /Welding rod/);
+    await userEvent.type(screen.getByLabelText(/^Unit of work/), 'dia-inch');
+    await userEvent.type(screen.getByLabelText(/^Quantity per unit of work/), qty);
+    await userEvent.type(screen.getByLabelText('Waste margin %'), margin);
+    await userEvent.click(screen.getByRole('button', { name: 'Add standard' }));
+    expect(h.create.mutateAsync).not.toHaveBeenCalled();
   });
 
   it('AC-CUS-014 an archived item is not offered for a new standard', async () => {
