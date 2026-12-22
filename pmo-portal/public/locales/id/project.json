@@ -135,7 +135,7 @@
       "short": "({{n}} kurang)",
       "colInvoiced": "Ditagih",
       "colCanInvoice": "Dapat ditagihkan",
-      "unpaid": "Belum dibayar",
+      "unpaid": "Saldo",
       "pendingAcceptance": "Pengiriman menunggu konfirmasi.",
       "openLine": "Buka riwayat kuantitas {{item}}",
       "linesScroll": "Kuantitas kontrak untuk {{wo}}",

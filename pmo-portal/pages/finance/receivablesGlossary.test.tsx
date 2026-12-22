@@ -225,6 +225,8 @@ describe('E12-REQ-06..09: Receivables Indonesian glossary and client-first payme
     const idProject = loadJson('id/project.json') as { projectDetail?: unknown; [key: string]: unknown };
     expect(JSON.stringify(idProject)).not.toMatch(/"Uang muka \{\{billed\}\}/);
     expect(JSON.stringify(loadJson('id/common.json'))).not.toContain('Pelanggan ERP ini');
+    // A client invoice's open amount is "Saldo"; "Belum dibayar" is only the state name.
+    expect((loadJson('id/commonPages.json') as { projectFinances: Record<string, string> }).projectFinances.outstanding).toBe('Saldo');
     expect(idCommon.dashboard.uxs36CustomerFilterLabel).toBe('Klien');
     expect(idFinance.receivables.client).toBe('Klien');
     expect(idFinance.receivables.customerFilterUnavailable).toBe('Klien tidak tersedia');
