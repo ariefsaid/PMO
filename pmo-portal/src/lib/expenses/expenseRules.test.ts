@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { availableExpenseActions, settlementPreview, claimsAwaitingViewer } from './expenseRules';
+import { availableExpenseActions, settlementPreview, claimsAwaitingViewer, ownClaimsForViewer } from './expenseRules';
 
 const claim = (o: Partial<{ kind: 'claim' | 'advance'; status: string; claimant_id: string; approved_by_id: string | null }> = {}) =>
   ({ kind: 'claim', status: 'Draft', claimant_id: 'eng', approved_by_id: null, ...o }) as never;
@@ -71,5 +71,27 @@ describe('AC-IMP-081 float records (DD-IMP-7)', () => {
   it('AC-IMP-081 a record with no float keeps Finance-or-Admin pay', () => {
     expect(availableExpenseActions({ claim: approved, userId: 'pm', realRole: 'Project Manager' })).not.toContain('pay');
     expect(availableExpenseActions({ claim: approved, userId: 'f2', realRole: 'Finance', floatCustodianId: null })).toContain('pay');
+  });
+});
+
+describe('E06-REQ-13: a person\'s own submitted claim', () => {
+  const roles = ['Admin', 'Executive', 'Finance', 'Project Manager'] as const;
+  const routes = [null, { route: 'flat' as const, approvers: [] }, { route: 'admin' as const, approvers: [] }, named('me')];
+  it.each(roles)('%s is offered no approve or reject on it, on any route (queue, detail and phone card all read this rule)', (role) => {
+    for (const route of routes) {
+      const actions = availableExpenseActions({ claim: claim({ status: 'Submitted', claimant_id: 'me' }), userId: 'me', realRole: role, route, floatCustodianId: null } as never);
+      expect(actions).not.toContain('approve');
+      expect(actions).not.toContain('reject');
+    }
+  });
+  it('is listed as the person\'s own, never as waiting for them', () => {
+    const rows = [
+      { claim: { status: 'Submitted', claimant_id: 'me' }, route: null },
+      { claim: { status: 'Submitted', claimant_id: 'x' }, route: null },
+      { claim: { status: 'Approved', claimant_id: 'me' }, route: null },
+    ] as never[];
+    expect(claimsAwaitingViewer(rows, 'me', 'Project Manager')).toHaveLength(1);
+    expect(ownClaimsForViewer(rows, 'me', 'Project Manager')).toEqual([rows[0]]);
+    expect(ownClaimsForViewer(rows, 'me', 'Engineer')).toEqual([]);
   });
 });

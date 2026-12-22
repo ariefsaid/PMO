@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import React, { useContext, useCallback, useMemo, useRef, useState } from 'react';
 import { CrewChoice } from '@/src/components/crews/CrewChoice';
 import { AuthContext } from '@/src/auth/AuthContext';
@@ -92,6 +93,7 @@ const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[]
   const retryable = (q: Lookup) => (q.isError ? q : undefined);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (form.values.to && form.values.from && form.values.to < form.values.from) { focusFirstInvalid(); return; } // the date field says so; nothing is sent
     setSubmitError(null);
     void form.handleSubmit(async (v) => {
       try {
@@ -105,7 +107,7 @@ const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[]
   };
   return (
     <EntityFormModal open title={t('crews:loans.lendTitle', 'Lend a worker to another crew')} submitLabel={t('crews:loans.lend', 'Lend worker')}
-      onSubmit={submit} onClose={onClose} loading={form.isSubmitting} dirty={form.isDirty} submitDisabled={!form.isComplete || hostNeverScheduled}
+      onSubmit={submit} onClose={onClose} loading={form.isSubmitting} appValidates dirty={form.isDirty} submitDisabled={!form.isComplete || hostNeverScheduled}
       submitError={submitError}>
       <FormGrid>
         <CrewChoice label={t('crews:loans.homeCrew', 'Home crew')} required value={form.values.home}

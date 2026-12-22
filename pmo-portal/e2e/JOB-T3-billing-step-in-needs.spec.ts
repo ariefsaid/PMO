@@ -6,6 +6,7 @@ import { serviceClient, need, ownProject, dropProject, uniq, ORG_ID, runId } fro
 import { orgToday } from './support/jobJourney';
 import { roleJobUser } from './support/roleJobUser';
 import { openRowUpdate, openWorkOrderArea } from './support/workOrderArea';
+import { showFollowUp } from './support/waitsOnYou';
 
 test.setTimeout(120_000);
 
@@ -40,8 +41,8 @@ test('JOB-T3 the current billing step is in the billing officer\'s needs-you lis
   await worker.signIn(page);
   await page.goto('/');
   const pointer = page.getByRole('link', { name: /work-order billing step waiting for you/i });
-  // When decisions and follow-up work both wait, the Home queue shows them as two columns and the billing step sits in "Follow-up work".
-  await expect(pointer).toBeVisible({ timeout: 20_000 });
+  // When decisions and follow-up work both wait, the Home queue shows them as two tabs and the billing step sits in "Follow-up work".
+  await showFollowUp(page, pointer);
   await pointer.click();
   await expect(page).toHaveURL(new RegExp(`/work-orders/${wo.id}$`));
   await openWorkOrderArea(page, 'billing');

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { useTranslation } from 'react-i18next';
 import { Table } from '@/src/components/shadcn/table';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
@@ -128,15 +129,15 @@ const MappingForm: React.FC<{
     '23514': t('workOrderCost:mapping.liveCategory', 'Choose a live cost category.'),
   };
   const pastDate = mapped && from < earliest;
-  const invalid = pastDate || (mapped && !from);
   return <EntityFormModal open
     title={t('workOrderCost:mapping.formTitle', 'Map {{name}}', { name: row.label })}
-    submitLabel={t('workOrderCost:mapping.save', 'Save mapping')} submitDisabled={invalid || pending} loading={pending}
+    submitLabel={t('workOrderCost:mapping.save', 'Save mapping')} appValidates submitDisabled={(mapped && !from) || pending} loading={pending}
     dirty={category !== (current ?? NONE) || from !== earliest} submitError={submitError}
     onClose={onClose}
     onSubmit={(e) => {
       e.preventDefault();
-      if (invalid) return;
+      if (mapped && !from) return;
+      if (pastDate) { focusFirstInvalid(); return; } // the message is at the field; nothing is saved
       setSubmitError(null);
       setPending(true);
       onSave(category === NONE ? null : category, mapped ? from : null)

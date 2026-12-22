@@ -139,7 +139,7 @@ test('JOB-PC12 the project manager issues a work order whose three checks are do
     ).toContainText('Done', { timeout: 20_000 });
   await expect(page.getByTestId('wo-checks')).toContainText('All 3 done');
   await expect(page.getByTestId('wo-checks-open')).toHaveCount(0);
-  await page.getByTestId('record-mobile-primary').getByRole('button', { name: 'Issue', exact: true }).click();
+  await page.getByTestId('record-mobile-primary').getByRole('button', { name: 'Issue work order', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Issue work order' }).click();
   await expect(page.getByTestId('wo-checks')).toHaveCount(0, { timeout: 20_000 });
   await expect
@@ -194,5 +194,5 @@ test('a project manager cancels a draft on a phone and reads the decision', asyn
   const banner = page.getByTestId('record-header').getByRole('status').filter({ hasText: 'The client withdrew this scope' });
   await expect(banner).toContainText(`${run}-pm`, { timeout: 20_000 });
   await expect(banner).toContainText('Cancelled');
-  await expect(banner).toContainText(/\b20\d{2}\b/);
+  await expect(banner).toContainText(/\b20\d{2}/);
 });

@@ -82,6 +82,19 @@ describe('ApplyReceiptForm (#1415)', () => {
     expect(onApply).not.toHaveBeenCalled();
   });
 
+  it('a wrongly written amount keeps Apply on; a press shows the message at the field, focuses it and sends nothing', async () => {
+    const { onApply, user } = setup([invoice('a', { erp_outstanding_amount: 60 })]);
+    await chooseInvoice(user, 0, /INV-a/);
+    const amount = screen.getByLabelText('Amount');
+    await user.type(amount, '12abc');
+    const apply = screen.getByRole('button', { name: 'Apply' });
+    expect(apply).toBeEnabled();
+    await user.click(apply);
+    expect(onApply).not.toHaveBeenCalled();
+    expect(screen.getAllByText(/no more than 2 decimals/).length).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(amount).toHaveFocus());
+  });
+
   it('AC-NPA-003 an empty form cannot be applied', () => {
     setup([invoice('a')]);
     expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();

@@ -42,6 +42,13 @@ describe('RecordHeader key facts', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
+  it('draws a failed fact with the red warning icon and a retry icon, as the picture does', () => {
+    render(<RecordHeader name="WO" status="Draft" stats={[{ label: 'Complete', value: null, state: 'failed', onRetry: vi.fn() }]} />);
+    const fact = screen.getByText('Complete').parentElement!;
+    expect(fact.querySelector('svg.text-destructive')).not.toBeNull();
+    expect(within(fact).getByRole('button', { name: 'Retry' }).querySelector('svg')).not.toBeNull();
+  });
+
   it('draws an unknown fact as a dash with its caption, not a zero', () => {
     render(<RecordHeader name="WO" status="Draft" stats={[{ label: 'Complete', value: null, state: 'unknown' }]} />);
     const fact = screen.getByText('Complete').parentElement!;

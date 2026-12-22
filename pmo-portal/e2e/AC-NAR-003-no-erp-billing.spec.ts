@@ -90,7 +90,7 @@ async function recordReceipt(page: Page, amount: string, startsAt?: RegExp) {
   await page.goto('/finance/receivables?view=payments');
   await page.getByRole('button', { name: localized('Receive payment', 'Catat pembayaran') }).click();
   const form = page.getByRole('dialog');
-  await pickComboboxOption(form, page, /^(?:Customer|Pelanggan)/, new RegExp(`${tag} Client`), `${tag} Client`);
+  await pickComboboxOption(form, page, /^(?:Customer|Klien)/, new RegExp(`${tag} Client`), `${tag} Client`);
   await pickComboboxOption(form, page, /^(?:Sales Invoice|Invoice Penjualan)/, /INV-\d{10}/);
   if (startsAt) await expect(form.getByLabel(localized('Amount settled', 'Jumlah yang dilunasi'))).toHaveValue(startsAt);
   await form.getByLabel(localized('Amount settled', 'Jumlah yang dilunasi')).fill(amount);
@@ -139,7 +139,7 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   await expect(queueRow).toBeVisible({ timeout: 15_000 });
   await queueRow.click();
   const preview = page.getByTestId('approvals-preview-region');
-  const queue = preview.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice pelanggan yang menunggu Anda') });
+  const queue = preview.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice klien yang menunggu Anda') });
   const item = queue.getByRole('listitem').filter({ hasText: `${tag} Client` });
   await expect(item).toBeVisible({ timeout: 15_000 });
   // I-1: the approver reads the invoice before approving it — project, customer, the line, who raised it, the total due.

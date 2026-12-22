@@ -12,12 +12,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 
-const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], canBilling: true, costState: 'shown' as 'shown' | 'hidden', listError: false, error: undefined as unknown, create: true }));
+const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], canBilling: true, costState: 'shown' as 'shown' | 'hidden', listError: false, error: undefined as unknown, create: true, loading: false }));
 
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({
   useWorkOrderDashboard: () => ({
-    rows: h.rows, disciplines: [], isPending: false, isError: h.listError, error: h.error, refetch: vi.fn(),
+    rows: h.rows, disciplines: [], isPending: h.loading, isError: h.listError, error: h.error, refetch: vi.fn(),
     figuresPending: false, exceptionPending: false, costPending: false, exceptionError: false,
     billingError: false, figuresError: false, retryFigures: vi.fn(), canBilling: h.canBilling, costState: h.costState,
   }),
@@ -48,7 +48,7 @@ const renderBoard = (url = '/work-orders') => render(<MemoryRouter initialEntrie
 
 beforeEach(() => {
   window.localStorage.clear();
-  h.canBilling = true; h.costState = 'shown'; h.listError = false; h.error = undefined; h.create = true;
+  h.canBilling = true; h.costState = 'shown'; h.listError = false; h.error = undefined; h.create = true; h.loading = false;
   h.rows = [row('wo-1', 'Bridge work', 'Draft', 2), row('wo-2', 'Pump work', 'Issued', 0), row('wo-3', 'Road work', 'Issued', 0)];
 });
 afterEach(() => { window.localStorage.clear(); });
@@ -59,6 +59,13 @@ describe('plain states', () => {
     renderBoard();
     expect(screen.getByText('No work orders yet.')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'New work order' }).length).toBeGreaterThan(0);
+  });
+  it('draws the strip labels with grey blocks while the rows load, so nothing jumps when they arrive', () => {
+    h.rows = []; h.loading = true;
+    renderBoard();
+    const strip = screen.getByTestId('list-page-summary');
+    ['Late', 'Over budget', 'Order value', 'Billed', 'Left to bill'].forEach((label) => expect(strip).toHaveTextContent(label));
+    expect(within(strip).queryAllByRole('button')).toHaveLength(0);
   });
   it('says the same line without the primary for a role that may not create', () => {
     h.rows = []; h.create = false;

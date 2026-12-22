@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -322,7 +323,7 @@ const ForecastDialog: React.FC<{ row: OverContractRow; onClose: () => void }> = 
   const valid = /^\d+(\.\d{1,3})?$/.test(typed) && Number(typed) > 0;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!valid) return;
+    if (!valid) { focusFirstInvalid(); return; } // the message is at the field; nothing is sent
     try {
       await recordForecast.mutateAsync({ boqItemId: row.boq_item_id, quantity: typed, note: note.trim() || null });
       toast(t('over.forecastSaved', 'Forecast recorded'), `${row.item_code}`, 'success');
@@ -334,7 +335,7 @@ const ForecastDialog: React.FC<{ row: OverContractRow; onClose: () => void }> = 
   };
   return (
     <EntityFormModal open title={t('over.forecastTitle', 'Forecast quantity at completion')} submitLabel={t('over.forecastSave', 'Save forecast')}
-      onSubmit={(e) => void submit(e)} onClose={onClose} submitDisabled={!valid} loading={recordForecast.isPending} submitError={error ? { headline: error } : null}>
+      onSubmit={(e) => void submit(e)} onClose={onClose} submitDisabled={quantity.trim() === ''} loading={recordForecast.isPending} submitError={error ? { headline: error } : null}>
       <p className="text-foreground">{row.item_code} · {row.description}</p>
       <TextField label={t('over.forecastLabel', { defaultValue: 'Expected final quantity ({{unit}})', unit: row.unit })} inputMode="decimal" value={quantity} onChange={setQuantity}
         error={quantity.trim() !== '' && !valid ? t('over.forecastInvalid', 'Enter a quantity above 0, up to 3 decimals.') : undefined} />

@@ -37,12 +37,11 @@ import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 import type { WorkOrderAcceptanceWithLines } from '@/src/lib/db/workOrderAcceptances';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { useWorkOrderProjectChoices } from '@/src/hooks/useWorkOrderProjectChoices';
-import { dropBlankColumns } from '@/src/components/templates/table/dataTableColumns';
 import {
   WORK_ORDERS_LIST_ID, applyWorkOrderListView, workOrderDisciplines,
   DEFAULT_WORK_ORDER_PAGE_SIZE, EMPTY_WORK_ORDER_LIST_VIEW, parseWorkOrderPageSize, WORK_ORDER_PAGE_SIZES,
   ALL_STATUS_OPTION, workOrderFilterDefs, workOrderFilterValues, workOrderGroupOptions,
-  workOrderImportProject, workOrderProjects, workOrderSortValue, workOrderSummaryConfig, workOrderViewOptions, isOverBudget,
+  workOrderImportProject, workOrderProjects, workOrderSortValue, workOrderLoadingSummary, workOrderSummaryConfig, workOrderViewOptions, isOverBudget,
   type WorkOrderGroupMode,
 } from './workOrdersListView';
 import { isReadTimeout, READ_TIMEOUT_MS } from '@/src/lib/supabase/readTimeoutFetch';
@@ -387,6 +386,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       navigate(`/projects/${encodeURIComponent(projectId)}/contract?${query.toString()}`);
     };
     return [
+      // The phone card carries four figures; every other figure of the row opens here (E09-REQ-18).
+      { label: t('projectBoard.actions.viewDetails', 'View details'), onClick: () => setSelectedOrderId(row.id) },
       ...(order?.client_po_number ? [{ label: t('projectBoard.actions.viewPo', 'View customer PO'), onClick: () => contractAction('po') }] : []),
       ...(may('edit', 'workOrder', { record }) ? [{ label: t('projectBoard.actions.edit', 'Edit work order'), onClick: () => contractAction('edit') }] : []),
       ...(may('setValue', 'workOrder', { record }) ? [{ label: t('projectBoard.actions.setValue', 'Set value'), onClick: () => contractAction('value') }] : []),
@@ -429,9 +430,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
 
   // The dashboard's head: money for the work orders in scope (one currency only; a second would need a second line per
   // figure), then the two exceptions as counts that filter the table. Scope = the project (tab or filter), not the search.
-  const mobileColumns = useMemo(() => projectId
-    ? dropBlankColumns(columns, filtered, undefined, !all.isPending).filter((column) => !['number', 'project', 'status'].includes(column.key))
-    : ['missing', 'end', 'progress', 'cost'].flatMap((key) => columns.filter((column) => column.key === key)), [columns, filtered, all.isPending, projectId]);
+  // The phone card of the module list and of the project tab carries the same four figures; the rest open with the row.
+  const mobileColumns = useMemo(() => (projectId ? ['missing', 'progress', 'cost', 'costBasis'] : ['missing', 'end', 'progress', 'cost'])
+    .flatMap((key) => columns.filter((column) => column.key === key)), [columns, projectId]);
 
   const scoped = useMemo(() => (values.project ? rows.filter((r) => r.project_id === values.project) : rows), [rows, values.project]);
   // #3278: the strip's figures — the money the reader may see, then the two exceptions that filter the
@@ -461,6 +462,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     activeView: values.status,
     onView: (view) => setFilters({ status: view, page: '' }),
   }), [scoped, canBilling, costState, projectId, values.status, setFilters, t, all.exceptionPending, all.costPending, all.exceptionError, all.costError, all.billingError, all.isError, retryFigures]);
+
+  const loadingSummary = useMemo(() => workOrderLoadingSummary(t, { canBilling, costShown: costState === 'shown', lateShown: stepsVisible }), [t, canBilling, costState, stepsVisible]);
 
   // #3278: sort and column visibility are the block's, per person per list.
   const requestedGroupMode = values.groupBy as WorkOrderGroupMode;
@@ -566,8 +569,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       summaryNotice={hiddenFiguresLine ?? undefined}
       keepBodyHeight={state === 'error'}
       headerSecondaryActions={workInHand}
-      summary={rows.length > 0 || all.isError ? summary : undefined}
-      phoneSummaryAfterList={!projectId}
+      summary={rows.length > 0 || all.isError ? summary : all.isPending ? loadingSummary : undefined}
       headerActionBesideOnPhone={!projectId}
       phoneListControls={!projectId ? <>
         <MobileToolbarDisclosure label={t('ui:filters', 'Filters')} icon="funnel" hideChevron className="relative shrink-0 [&>[role=region]]:absolute! [&>[role=region]]:left-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:w-[min(20rem,calc(100vw-2rem))]" panelClassName="mt-1 shadow-md">
@@ -660,21 +662,20 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         onSort={onSort}
         mobileCardTitle={(row) => <div className="space-y-1.5">
           <div data-testid="wo-card-head" className="flex items-start justify-between gap-2">
-            <span className="min-w-0 font-semibold">{projectId ? (row.wo_number ?? row.title) : row.title}</span>
-            {!projectId && <span className="shrink-0"><StatusPill record="workOrder" state={row.status} /></span>}
+            <span className="min-w-0 font-semibold">{row.title}</span>
+            <span className="shrink-0"><StatusPill record="workOrder" state={row.status} /></span>
           </div>
-          {row.wo_number && <span className={cn('block text-muted-foreground', projectId ? 'text-control' : 'text-label')}>{projectId ? row.title : row.wo_number}</span>}
-          {projectId && <StatusPill record="workOrder" state={row.status} />}
-          {billingMilestonePill(row)}
+          {row.wo_number && <span className="block text-label text-muted-foreground">{row.wo_number}</span>}
+          {billingMilestonePill(row) && <span className="block">{billingMilestonePill(row)}</span>}
           {projectId && row.status === 'Draft' && may('transition', 'workOrder')
             && projectOrderMetadata.get(row.id)?.issue_eligibility !== 'allowed' && issueGate(row.id)}
         </div>}
-        mobileCardDetails={(row) => <dl className={projectId ? "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-control" : "grid grid-cols-2 gap-x-3 gap-y-2 text-control"}>
-          {mobileColumns.map((column) => <div key={column.key} className={projectId ? "contents" : "min-w-0"}>
-            <dt className={cn('text-muted-foreground', !projectId && 'text-label')}>{column.header}</dt>
-            <dd className={projectId ? "min-w-0 text-right tabular-nums" : "min-w-0 tabular-nums"}>{!projectId && column.key === 'missing' && !all.exceptionPending && !all.exceptionError && (row.late > 0 || row.openSteps > 0)
-              ? <>{row.late > 0 && <span className={worstIds.has(row.id) ? 'text-destructive-text' : undefined}>{t('all.late', '{{count}} late', { count: row.late })}</span>}{row.late > 0 && row.openSteps > 0 && ' · '}{row.openSteps > 0 && <span className="text-muted-foreground">{t('all.openSteps', '{{count}} open', { count: row.openSteps })}</span>}</>
-              : !projectId && column.key === 'progress' && row.progress !== null
+        mobileCardDetails={(row) => <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-control">
+          {mobileColumns.map((column) => <div key={column.key} className="min-w-0">
+            <dt className="text-label text-muted-foreground">{column.header}</dt>
+            <dd className="min-w-0 tabular-nums [&>div]:items-start [&>div]:text-left [&>span]:text-left">{column.key === 'missing' && !all.exceptionPending && !all.exceptionError && (row.late > 0 || row.openSteps > 0)
+              ? <>{row.late > 0 && <span className={projectId ? 'text-warning-foreground' : worstIds.has(row.id) ? 'text-destructive-text' : undefined}>{t('all.late', '{{count}} late', { count: row.late })}</span>}{row.late > 0 && row.openSteps > 0 && ' · '}{row.openSteps > 0 && <span className="text-muted-foreground">{t('all.openSteps', '{{count}} open', { count: row.openSteps })}</span>}</>
+              : column.key === 'progress' && row.progress !== null
                 ? <span className="flex items-center justify-start gap-2" data-testid={`wo-progress-${row.id}`}>
                   <ProgressBar value={row.progress} tone="info" compact widthless className="w-14" aria-label={t('all.col.progress', 'Progress')} />
                   <span className="tabular-nums">{Math.round(row.progress)}%</span>
@@ -702,7 +703,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         cardValuesEnd
         filteredEmpty={rows.length > 0 ? { message: t('all.noMatch', 'No work order matches these filters.'), clearFiltersLabel: t('all.clearAllFilters', 'Clear all filters'), onClearFilters: clear } : undefined}
       />
-      {!projectId && selectedOrder && (
+      {selectedOrder && (
         <Drawer open title={selectedOrder.title} subtitle={selectedOrder.wo_number} onClose={() => setSelectedOrderId(null)}
           width="lg"
           headerContent={<div className="flex min-w-0 flex-1 items-start justify-between gap-3">
@@ -734,8 +735,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
             </div>
           ) : undefined}>
           <dl data-testid="work-orders-drawer-facts" className="grid grid-cols-2 gap-x-6 gap-y-4 text-control">
-            {['project', 'status', 'progress', 'cost', 'costBasis', 'billed', 'missing', 'end', 'budget', 'value']
-              .flatMap((key) => columns.filter((column) => column.key === key))
+            {(projectId ? columns.filter((column) => column.key !== 'number') : ['project', 'status', 'progress', 'cost', 'costBasis', 'billed', 'missing', 'end', 'budget', 'value']
+              .flatMap((key) => columns.filter((column) => column.key === key)))
               .map((column) => (
                 <div key={column.key} className={cn('min-w-0', column.key === 'project' && 'col-span-2')}>
                   <dt className="text-label text-muted-foreground">{column.header}</dt>

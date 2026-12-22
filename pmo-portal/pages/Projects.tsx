@@ -306,7 +306,6 @@ const Projects: React.FC = () => {
       primaryAction={primaryAction}
       toolbarBreakpoint={1280}
       summaryFlush
-      phoneSummaryAfterList
       toolbarCount={displayFiltered.length === all.length
         ? t('projects:listCount', { count: all.length, defaultValue_one: '{{count}} project', defaultValue_other: '{{count}} projects' })
         : t('projects:listCountFiltered', { matching: displayFiltered.length, total: all.length, count: all.length, defaultValue_one: '{{matching}} of {{total}} project', defaultValue_other: '{{matching}} of {{total}} projects' })}

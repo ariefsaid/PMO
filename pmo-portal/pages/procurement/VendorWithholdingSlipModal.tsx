@@ -17,6 +17,7 @@ import { useOrgBusinessTimezone } from '@/src/hooks/useResolvedLocale';
 import { VendorInvoiceIdentity } from '@/src/components/procurement/VendorInvoiceIdentity';
 import { vendorInvoiceIdentityAccessibleLabel } from '@/src/components/procurement/vendorInvoiceIdentityLabels';
 import { DateField } from '@/src/components/blocks/fields';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
 export interface VendorWithholdingSlipModalProps {
@@ -85,6 +86,13 @@ export function VendorWithholdingSlipModal({ invoice, vendorId, vendorName, open
   const exactMatch = sum !== null && entered !== null && sum === (parseDecimalCents(entered) ?? -1);
   const canSubmit = Boolean(number.trim() && slipDate && slipDate <= today && parsedBase && entered && exactMatch && selectedBills.length > 0 && selectedBills.length <= 100 && selectedBills.every(({ bill, declared }) => (bill.withheld_pph_type === null ? declared : bill.withheld_pph_type === pphType)) && parseMonth(period) && period <= currentMonth && (parseDecimalCents(entered) ?? -1) <= (parseDecimalCents(parsedBase) ?? -1));
 
+  // Empty values and business limits keep the button off. A wrong format or an impossible date keeps it on: a press shows the message at the field.
+  const billsOk = selectedBills.length > 0 && selectedBills.length <= 100 && selectedBills.every(({ bill, declared }) => (bill.withheld_pph_type === null ? declared : bill.withheld_pph_type === pphType));
+  const slipDateFuture = Boolean(slipDate) && slipDate > today;
+  const periodWrong = !parseMonth(period) || period > currentMonth;
+  const exceedsBase = entered !== null && parsedBase !== null && (parseDecimalCents(entered) ?? -1) > (parseDecimalCents(parsedBase) ?? -1);
+  const limitOff = !number.trim() || !slipDate || !base.trim() || !amount.trim() || !billsOk || (entered !== null && !exactMatch) || exceedsBase;
+
   // The initiating bill is retained even if the candidate page changes or it has already moved out of the page.
   const toggle = (bill: BillRow, checked: boolean) => setSelected((old) => {
     if (!checked) { const copy = { ...old }; delete copy[bill.invoice_id]; return copy; }
@@ -107,7 +115,7 @@ export function VendorWithholdingSlipModal({ invoice, vendorId, vendorName, open
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); setSubmitError(null); setBaseTouched(true); setAmountTouched(true);
-    if (!canSubmit) return;
+    if (!canSubmit) { focusFirstInvalid(); return; } // the message is at the field; nothing is sent
     try {
       await onSave({ slipId: intentId, vendorId, slipNumber: number.trim(), slipDate, taxPeriod: period, pphType,
         taxBase: parsedBase!, withheldAmount: entered!, invoiceIds: Object.keys(selected).sort(),
@@ -121,22 +129,21 @@ export function VendorWithholdingSlipModal({ invoice, vendorId, vendorName, open
     }
   };
 
-  return <EntityFormModal open={open} title={t('bupot.recordTitle', 'Record bukti potong')} submitLabel={t('bupot.record', 'Record bukti potong')} onSubmit={submit} onClose={onClose} loading={loading} dirty submitDisabled={!canSubmit} submitError={submitError} width="lg">
+  return <EntityFormModal open={open} title={t('bupot.recordTitle', 'Record bukti potong')} submitLabel={t('bupot.record', 'Record bukti potong')} onSubmit={submit} onClose={onClose} loading={loading} dirty appValidates submitDisabled={limitOff} submitError={submitError} width="lg">
     <div className="[&_dt]:!text-foreground">
     <p className="mb-3 text-sm text-foreground">{t('bupot.vendor', 'Supplier')}: {vendorName || t('bupot.vendorUnavailable', 'Supplier details not recorded')} · {invoice.currency}</p>
     <div className="grid gap-3 sm:grid-cols-2">
       <TextField label={t('bupot.slipNumber', 'Issued slip number')} value={number} onChange={setNumber} required maxLength={100} />
-      <DateField label={t('bupot.slipDate', 'Slip date')} max={today} value={slipDate} onChange={setSlipDate} required />
-      <TextField label={t('bupot.taxPeriodMonth', 'Tax period (month)')} type="month" max={today.slice(0, 7)} value={period.slice(0, 7)} onChange={(value) => setPeriod(`${value}-01`)} required />
+      <DateField label={t('bupot.slipDate', 'Slip date')} max={today} value={slipDate} onChange={setSlipDate} error={slipDateFuture ? t('bupot.invalidSlipDate', 'Choose a slip date no later than today.') : undefined} required />
+      <TextField label={t('bupot.taxPeriodMonth', 'Tax period (month)')} type="month" max={today.slice(0, 7)} value={period.slice(0, 7)} onChange={(value) => setPeriod(`${value}-01`)} error={periodWrong ? t('bupot.invalidTaxPeriod', 'Choose a tax month no later than the current month.') : undefined} required />
       <SelectField label={t('bupot.type', 'PPh type')} value={pphType} onChange={(value) => {
         const next = value as PphType; setPphType(next);
         setSelected((old) => Object.fromEntries(Object.entries(old).flatMap(([id, entry]) => entry.bill.withheld_pph_type && entry.bill.withheld_pph_type !== next ? [] : [[id, { ...entry, declared: entry.bill.withheld_pph_type === null ? false : entry.declared }]])));
       }}
         options={/* i18n-exempt: PPh category identifiers are statutory labels and stay language-invariant. */ [{ value: 'pph23', label: 'PPh 23' }, { value: 'pph4_2', label: 'PPh 4(2)' }]}
       />
-      <TextField label={`${t('bupot.taxBase', 'Tax base')} (${invoice.currency})`} value={base} onChange={setBase} onBlur={() => setBaseTouched(true)} error={baseTouched && !parsedBase ? t('bupot.invalidAmount', 'Enter a positive amount with at most two decimal places.') : undefined} inputMode="decimal" required />
-      <TextField label={`${t('bupot.withheldAmount', 'Issued withheld amount')} (${invoice.currency})`} value={amount} onChange={setAmount} onBlur={() => setAmountTouched(true)} error={amountTouched && !entered ? t('bupot.invalidAmount', 'Enter a positive amount with at most two decimal places.') : amountTouched && parsedBase && entered && (parseDecimalCents(entered) ?? -1) > (parseDecimalCents(parsedBase) ?? -1) ? t('bupot.amountExceedsBase', 'Issued withholding cannot exceed the tax base.') : undefined} inputMode="decimal" required />
-      {!canSubmit && (period > currentMonth || !parseMonth(period)) && <FieldError>{t('bupot.invalidTaxPeriod', 'Choose a tax month no later than the current month.')}</FieldError>}
+      <TextField label={`${t('bupot.taxBase', 'Tax base')} (${invoice.currency})`} value={base} onChange={setBase} onBlur={() => setBaseTouched(true)} error={baseTouched && base.trim() !== '' && !parsedBase ? t('bupot.invalidAmount', 'Enter a positive amount with at most two decimal places.') : undefined} inputMode="decimal" required />
+      <TextField label={`${t('bupot.withheldAmount', 'Issued withheld amount')} (${invoice.currency})`} value={amount} onChange={setAmount} onBlur={() => setAmountTouched(true)} error={amountTouched && amount.trim() !== '' && !entered ? t('bupot.invalidAmount', 'Enter a positive amount with at most two decimal places.') : amountTouched && parsedBase && entered && (parseDecimalCents(entered) ?? -1) > (parseDecimalCents(parsedBase) ?? -1) ? t('bupot.amountExceedsBase', 'Issued withholding cannot exceed the tax base.') : undefined} inputMode="decimal" required />
     </div>
     <p className="mt-2 text-sm text-foreground">{t('bupot.typeWarning', 'Confirm the PPh type from the issued external slip. PMO does not issue or cancel tax documents.')}</p>
     <div className="mt-4 flex items-center justify-between gap-3"><h3 className="font-semibold">{t('bupot.candidates', 'Eligible bills')}</h3><span className="text-sm tabular-nums">{t('bupot.selectedTotal', 'Selected total: {{currency}} {{amount}}', { currency: invoice.currency, amount: selectedAmount ?? '—' })}</span></div>

@@ -364,7 +364,7 @@ const WorkOrderDetail: React.FC = () => {
   } else if (issueWaitingApplies) {
     holderProps = issueWaiting.isError ? { state: 'failed', onRetry: () => void issueWaiting.refetch() }
       : issueWaiting.isPending || !checksReady ? { state: 'loading' }
-        : { holder: waitingHolder || undefined, next: t('holder.nextIssue', 'issue work order.'), whoCanAct };
+        : { holder: waitingHolder || project?.pm?.full_name?.trim() || undefined, role: waitingHolder || !project?.pm?.full_name?.trim() ? undefined : t('holder.roleManager', 'project manager'), next: t('holder.nextIssue', 'issue work order.'), whoCanAct };
   } else if (row.status === 'Closed' || row.status === 'Cancelled') {
     holderProps = row.status === 'Cancelled' && may('create', 'workOrder')
       ? { noHolder: true, next: t('holder.nextReplace', 'create a replacement work order if the work continues.') }
@@ -451,7 +451,7 @@ const WorkOrderDetail: React.FC = () => {
             className="[&>[data-slot=separator]]:mt-2 [&>[data-slot=separator]+div]:mt-2"
             hiddenFix={t('headerFacts.hiddenFix', 'Ask an administrator for access')}
             stats={[
-              { label: t('project', 'Project'), wide: true, title: project?.name, value: <span className="line-clamp-2"><Link className={cn(buttonVariants({ variant: 'link' }), 'inline h-auto whitespace-normal p-0 text-left font-semibold text-primary-text')} to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link></span> },
+              { label: t('project', 'Project'), wide: true, title: project?.name, value: <span className="line-clamp-2"><Link className={cn(buttonVariants({ variant: 'link' }), 'inline h-auto whitespace-normal p-0 text-left font-semibold text-primary-text underline underline-offset-4')} to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link></span> },
               { label: t('client', 'Client'), value: project?.client?.name ?? '—' },
               !maySeePrices
                 ? { label: t('orderValue', 'Order value'), value: null, state: 'hidden' as const }
@@ -459,12 +459,12 @@ const WorkOrderDetail: React.FC = () => {
                   ? { label: t('orderValue', 'Order value'), value: null, state: 'unknown' as const, caption: t('headerFacts.unknown', 'Not yet known') }
                   : { label: t('orderValue', 'Order value'), figure: true, value: <span data-testid="wo-order-value">{formatTableMoney(row.order_value, row.currency ?? '') ?? '—'}</span>, caption: Number(row.order_value) === 0 ? t('headerFacts.zeroValue', 'No order value recorded') : undefined },
               allocations.isError || boq.isError || bastList.isError
-                ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'failed' as const }
+                ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'failed' as const, onRetry: () => { void allocations.refetch(); void bastList.refetch(); } }
                 : allocations.isPending || boq.isPending || bastList.isPending || !checksReady
                   ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'loading' as const }
                   : progress?.overallPercent == null
                     ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'unknown' as const, caption: t('headerFacts.unknown', 'Not yet known') }
-                    : { label: t('headerFacts.progress', 'Progress'), figure: true, value: <span data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span>, caption: progress.overallPercent === 0 ? t('headerFacts.zeroProgress', 'No progress recorded') : t('headerFacts.progressBasis', 'Weighted by contract line value') },
+                    : { label: t('headerFacts.progress', 'Progress'), figure: true, value: <span data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span>, caption: progress.overallPercent === 0 ? t('headerFacts.zeroProgress', 'No progress accepted yet') : t('headerFacts.progressBasis', 'Weighted by contract line value') },
             ]}></RecordHeader></div>
         }
         beforeTabs={

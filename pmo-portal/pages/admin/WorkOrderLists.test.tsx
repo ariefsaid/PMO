@@ -77,6 +77,19 @@ describe('AC-WAG-009 work-order area and group lists', () => {
     await waitFor(() => expect(h.update).toHaveBeenCalledWith('area', 'a1', { code: 'N1', name: 'North block', description: '' }));
   });
 
+  it('a code over the limit keeps Save enabled, the press moves focus to the code and saves nothing', async () => {
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'Edit North' }));
+    const dialog = screen.getByRole('dialog');
+    const code = within(dialog).getByLabelText(/Code/);
+    await user.clear(code); await user.type(code, 'X'.repeat(21));
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    expect(save).toBeEnabled();
+    await user.click(save);
+    await waitFor(() => expect(code).toHaveFocus());
+    expect(h.update).not.toHaveBeenCalled();
+  });
+
   it('an Admin archives an area after confirming', async () => {
     const user = setup();
     await user.click(screen.getByRole('button', { name: 'Archive North' }));

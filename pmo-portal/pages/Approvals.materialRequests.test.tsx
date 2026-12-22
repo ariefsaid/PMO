@@ -123,6 +123,17 @@ describe('AC-MRI-012 /approvals lists material-request steps awaiting the viewer
     await userEvent.click(within(screen.getByTestId('approvals-waiting-error')).getByRole('button', { name: /retry/i }));
     expect(h.waiting.refetch).toHaveBeenCalled();
   });
+
+  it('draws one failure, the tile, with the reason inside it and a single retry', () => {
+    h.role = 'Project Manager';
+    h.setting.data = true;
+    h.waiting.isError = true;
+    renderPage('all');
+    const tile = screen.getByTestId('approvals-waiting-error');
+    expect(within(tile).getByText(/Couldn't load material requests/i)).toBeInTheDocument();
+    // The queue column draws the failure once, in the tile, with one retry.
+    expect(within(screen.getByTestId('approvals-queue-region')).getAllByRole('button', { name: /retry/i })).toHaveLength(1);
+  });
 });
 
 describe('AC-MRI-013 (revised, fix-waiting item 1) a waiting step is listed whatever the setting says', () => {

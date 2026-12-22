@@ -399,7 +399,21 @@ describe('subcontract certificate list', () => {
   });
 });
 
-it('explains that bulk decisions are unavailable', () => {
+it('explains that bulk decisions are unavailable, only when the list has rows', () => {
+  h.rows = [row('c1', 'billed', 538.3)];
   renderPage();
   expect(screen.getByText('Bulk decisions are unavailable. Review each item separately.')).toBeInTheDocument();
+});
+
+it('shows no bulk decision line on the empty list', () => {
+  renderPage();
+  expect(screen.getByText('No certificates yet')).toBeInTheDocument();
+  expect(screen.queryByText('Bulk decisions are unavailable. Review each item separately.')).not.toBeInTheDocument();
+});
+
+it('keeps the title and the Certificates and Rate card tabs inside the list card', () => {
+  renderPage();
+  const card = screen.getByRole('heading', { name: 'Progress certificates' }).closest('[data-slot="card"]');
+  expect(card).not.toBeNull();
+  expect(card!).toContainElement(screen.getByRole('tab', { name: 'Certificates' }));
 });

@@ -179,6 +179,7 @@
     "currency": "Mata uang",
     "rentedFrom": "Awal sewa",
     "endPeriod": "Akhiri masa sewa",
+    "endBeforeStart": "Hari sewa terakhir tidak boleh sebelum awal sewa.",
     "lastRentalDay": "Hari terakhir sewa",
     "confirmEnd": "Konfirmasi tanggal berakhir",
     "periodEnded": "Masa sewa telah berakhir",

@@ -27,6 +27,7 @@
     "duplicateSerial": "That serial number is already on a live tool line.",
     "exceedsUsable": "Only {{usable}} usable. Report that many or fewer."
   },
+  "heldInvalid": "Enter a whole number, 1 or more.",
   "held": "Held",
   "kind": "What happened",
   "kindColumn": "Type",

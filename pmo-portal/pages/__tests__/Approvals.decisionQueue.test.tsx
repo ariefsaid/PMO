@@ -312,8 +312,8 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     expect(screen.queryByRole('group', { name: 'Approvals scope' })).toBeNull();
     const select = screen.getByRole('combobox', { name: 'Approvals scope' });
     expect(select).toHaveValue('all');
-    expect(within(select).getByRole('option', { name: 'All pending · 1' })).toBeInTheDocument();
-    expect(within(select).getByRole('option', { name: 'Procurement cases · 1' })).toBeInTheDocument();
+    expect(within(select).getByRole('option', { name: 'All pending (1)' })).toBeInTheDocument();
+    expect(within(select).getByRole('option', { name: 'Procurement cases (1)' })).toBeInTheDocument();
     await userEvent.selectOptions(select, 'procurement');
     expect(screen.getByTestId('dq-location')).toHaveTextContent('scope=procurement');
   });

@@ -12,6 +12,7 @@ import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { invoiceNumber } from '@/src/lib/revenue/nativeInvoice';
 import { nativeRevenueHeadlines } from '@/src/lib/revenue/nativeRevenueErrors';
 import { applicableInvoices } from './applicableInvoices';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 
 /** #1415: one line of the apply form — an invoice and what to put on it (a money draft, parsed at scale 2). */
 interface Row { key: number; invoiceId: string; amount: string }
@@ -78,6 +79,16 @@ export const ApplyReceiptForm: React.FC<ApplyReceiptFormProps> = ({ receipt, una
   const left = cents(unapplied) - total;
   const filled = rows.filter((r, i) => r.invoiceId && parsed[i] !== null && (parsed[i] as number) > 0);
   const invalid = rows.some((_, i) => rowError(i) !== undefined) || left < 0 || filled.length === 0;
+  // Empty values and the limits (no invoice, more than the invoice owes, more than the payment has left) keep Apply off.
+  // An amount typed in a wrong format keeps it on: a press shows the message at the field and sends nothing.
+  const amountFormatWrong = (i: number) => rows[i].amount.trim() !== '' && (parsed[i] === null || (parsed[i] as number) <= 0);
+  const rowKeepsOff = (i: number) => {
+    const r = rows[i];
+    if (!r.invoiceId && !r.amount.trim()) return false;
+    if (!r.invoiceId || !r.amount.trim()) return true;
+    return !amountFormatWrong(i) && rowError(i) !== undefined;
+  };
+  const keepOff = rows.some((_, i) => rowKeepsOff(i)) || left < 0 || (filled.length === 0 && !rows.some((_, i) => amountFormatWrong(i)));
   const prefix = currencySymbol(receipt.currency);
 
   const setRow = (key: number, patch: Partial<Row>) => setRows((current) => current.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -95,7 +106,8 @@ export const ApplyReceiptForm: React.FC<ApplyReceiptFormProps> = ({ receipt, una
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setAttempted(true);
-    if (invalid || saving) return;
+    if (invalid) { focusFirstInvalid(); return; } // the message is at the field; nothing is sent
+    if (saving) return;
     setSaving(true);
     setSaveError(null);
     const allocations = rows.flatMap((r, i) => (r.invoiceId && parsed[i] ? [{ invoiceId: r.invoiceId, amount: parsed[i] as number }] : []));
@@ -118,7 +130,7 @@ export const ApplyReceiptForm: React.FC<ApplyReceiptFormProps> = ({ receipt, una
       onClose={onClose}
       loading={saving}
       dirty={rows.some((r) => r.invoiceId || r.amount)}
-      submitDisabled={invalid}
+      submitDisabled={keepOff}
     >
       <p className="mb-3 text-control font-medium">{t('finance:receipts.apply.subtitle', '{{amount}} not yet applied', { amount: formatCurrency(unapplied, receipt.currency, { precision: 'minor' }) })}</p>
       {candidates.length === 0 ? (
@@ -147,6 +159,7 @@ export const ApplyReceiptForm: React.FC<ApplyReceiptFormProps> = ({ receipt, una
                     onChange={(v) => setRow(r.key, { amount: v })}
                     prefix={prefix}
                     localeAware
+                    error={r.invoiceId ? error : undefined}
                   />
                   <div className="flex gap-2">
                     <Button
@@ -173,7 +186,7 @@ export const ApplyReceiptForm: React.FC<ApplyReceiptFormProps> = ({ receipt, una
                       </Button>
                     )}
                   </div>
-                  {error && <div className="sm:col-span-3"><FieldError id={`apply-error-${r.key}`}>{error}</FieldError></div>}
+                  {error && !r.invoiceId && <div className="sm:col-span-3"><FieldError id={`apply-error-${r.key}`}>{error}</FieldError></div>}
                 </li>
               );
             })}

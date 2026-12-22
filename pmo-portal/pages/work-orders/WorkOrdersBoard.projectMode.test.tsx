@@ -143,6 +143,23 @@ describe('project WorkOrdersBoard', () => {
     ]);
   });
 
+  it('E09-REQ-18: the figures the phone card leaves out open in the drawer from the row menu', async () => {
+    h.canBilling = true;
+    h.rows = [{ ...row('wo-1', 'Bridge work'), status: 'Closed', end_date: '2026-12-20' }];
+    h.orders = [{ ...h.orders[0], status: 'Closed', closing_value: 49_850_000, client_po_number: 'PO-77', order_date: '2026-11-02' }];
+    renderBoard();
+    await userEvent.click(screen.getByRole('button', { name: 'Row actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'View details' }));
+
+    const facts = within(await screen.findByTestId('work-orders-drawer-facts'));
+    for (const label of ['Customer PO', 'Area', 'Group', 'Order date', 'Order value', 'Billed', 'Closing value', 'Still missing', 'End']) expect(facts.getByText(label)).toBeInTheDocument();
+    expect(facts.getByText('PO-77')).toBeInTheDocument();
+    expect(facts.getByText('North')).toBeInTheDocument();
+    expect(facts.getByTestId('wo-closing-wo-1')).toHaveTextContent(/49[,.]850[,.]000/);
+    expect(facts.getByRole('link', { name: 'Open tasks · 1' })).toHaveAttribute('href', '/projects/p1/tasks?wo=wo-1');
+    expect(screen.getByTestId('route-search')).toHaveTextContent('/projects/p1/orders');
+  });
+
   it('loads row action details only after a person opens a row menu', async () => {
     renderBoard();
 

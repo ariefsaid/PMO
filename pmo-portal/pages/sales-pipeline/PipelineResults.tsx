@@ -268,7 +268,7 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
   return (
     <>
       <p
-        className="mb-2 px-[var(--space-content-inset)] text-sm text-muted-foreground"
+        className="sr-only"
         role="status"
         data-testid="pipeline-result-count"
       >

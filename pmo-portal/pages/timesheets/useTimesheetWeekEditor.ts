@@ -398,7 +398,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
     // Suppress the no-op: 0 changes never toasts a fake "0 changes saved" success — it reports an
     // honest info "Nothing to save", and we skip the write entirely (AC-IXD-TS-003, OD-UX-1).
     if (changeCount === 0) {
-      toast(...saveToastForChangeCount(0));
+      toast(...saveToastForChangeCount(0, t));
       return;
     }
     const savedBuffer = editRows;
@@ -413,7 +413,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
           safeTrack(() => trackJobDone('CF-PM-2'));
           setEditRows((rows) => rebaseSavedRows(rows, savedBuffer, diff));
           setSavedRows(savedBuffer);
-          toast(...saveToastForChangeCount(changeCount));
+          toast(...saveToastForChangeCount(changeCount, t));
         },
         // The edits stay in the buffer; the status line says so and the toast names the reason.
         onError: (err: unknown) => {

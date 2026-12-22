@@ -465,7 +465,6 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
       } : undefined}
       filterBuilder={state !== 'loading' && !(embedded && !isDesktop) ? paymentFilters : undefined}
       mobilePrimaryFilter={state !== 'loading' && embedded && !isDesktop ? paymentFilters : undefined}
-      phoneControlsAfterFilters={embedded}
       groupConfig={state !== 'loading' ? {
         label: t('finance:receivables.groupBy', 'Group by'),
         value: groupMode,

@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import React, { useState } from 'react';
 import { CrewChoice } from '@/src/components/crews/CrewChoice';
@@ -56,6 +57,7 @@ const RosterCrewModal: React.FC<{ workOrderId: string; from: string; onClose: ()
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (end && end < start) { focusFirstInvalid(); return; } // the date field says so; nothing is sent
     setBusy(true);
     setSubmitError(null);
     try {
@@ -69,7 +71,7 @@ const RosterCrewModal: React.FC<{ workOrderId: string; from: string; onClose: ()
   };
   return (
     <EntityFormModal open title={t('crews:rosterTitle', 'Roster a crew')} submitLabel={t('crews:rosterCrew', 'Roster a crew')}
-      onSubmit={(e) => void submit(e)} onClose={onClose} loading={busy} dirty={Boolean(crewId)} submitDisabled={!crewId || !start}
+      onSubmit={(e) => void submit(e)} onClose={onClose} loading={busy} appValidates dirty={Boolean(crewId)} submitDisabled={!crewId || !start}
       submitError={submitError}>
       <FormGrid>
         <CrewChoice label={t('crews:crew', 'Crew')} required value={crewId} onChange={setCrewId} placeholder={t('crews:pickCrew', 'Choose a crew')}

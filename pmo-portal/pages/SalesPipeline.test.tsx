@@ -215,7 +215,9 @@ describe('SalesPipeline header + funnel (AC-SP-202)', () => {
     const f = within(funnel);
     expect(f.getByText('Leads')).toBeInTheDocument();
     expect(f.getByText('Negotiation')).toBeInTheDocument();
-    expect(f.queryByText(/Won/)).toBeNull();
+    // The outcome links ("Won 1 all time") sit on the summary's title line, so check there is no Won or Lost stage.
+    expect(f.queryByText(/^Won$/)).toBeNull();
+    expect(f.queryByText(/^Lost$/)).toBeNull();
   });
 
   it('AC-1117: the weighted total test id is preserved and sums only the open stages', () => {
@@ -449,8 +451,8 @@ describe('SalesPipeline view toggle (AC-SP-206) + kanban default (AC-SP-204)', (
     await userEvent.click(screen.getByRole('tab', { name: /Table/i }));
     // table view: opportunity rows present
     expect(screen.getByText('Northwind ERP Rollout')).toBeInTheDocument();
-    // win% progressbar with aria-label
-    expect(screen.getAllByRole('progressbar').length).toBeGreaterThan(0);
+    // The win percent is a labelled figure in the table row.
+    expect(screen.getAllByLabelText(/% Go/).length).toBeGreaterThan(0);
   });
 
   it('I3: the data-less "Decision" column of em-dashes is omitted from the table', async () => {
@@ -510,7 +512,8 @@ describe('SalesPipeline All scope and result count', () => {
 
     const search = screen.getByRole('searchbox', { name: /search projects/i });
     await user.type(search, 'Won project');
-    expect(screen.getByText('Showing 1 of 3 projects')).toBeInTheDocument();
+    // The footer carries the filtered count; the page no longer draws a count line above the table.
+    expect(screen.getByTestId('list-page-footer-count')).toHaveTextContent('Showing 1–1 of 1');
     expect(screen.queryByText('Open project')).not.toBeInTheDocument();
     expect(screen.queryByText('Lost project')).not.toBeInTheDocument();
 
@@ -519,7 +522,7 @@ describe('SalesPipeline All scope and result count', () => {
     expect(screen.getByText('Won project')).toBeInTheDocument();
     expect(screen.queryByText('Open project')).not.toBeInTheDocument();
     expect(screen.queryByText('Lost project')).not.toBeInTheDocument();
-    expect(screen.getByTestId('pipeline-result-count')).toHaveTextContent(/^1 project$/);
+    expect(screen.getByTestId('list-page-footer-count')).toHaveTextContent('Showing 1–1 of 1');
     expect(screen.getByText('1 project', { selector: 'span[aria-live="polite"]' })).toHaveAttribute('aria-busy', 'false');
   });
 });
@@ -848,7 +851,9 @@ describe('SalesPipeline subtraction (SUB-H)', () => {
     await userEvent.click(screen.getByRole('tab', { name: /^Table$/i }));
     const row = screen.getByText('Northwind ERP Rollout').closest('tr')!;
     const r = within(row as HTMLElement);
-    expect(r.getByText(/excl\. tax/i)).toBeInTheDocument();
+    // The note under the summary says it once, so the row repeats nothing.
+    expect(screen.getByText('Amounts excl. PPN · % = chance to win')).toBeInTheDocument();
+    expect(r.queryByText(/excl\. tax/i)).toBeNull();
     expect(r.queryByText(/11%/)).toBeNull();
   });
 
@@ -978,9 +983,8 @@ describe('SalesPipeline stage band: one scale, counts out of the money row', () 
     const caption = screen.getByTestId('pipeline-open-count');
     expect(caption).toHaveTextContent('3 projects');
     expect(screen.getByTestId('pipeline-open-value')).toContainElement(caption);
-    // The figure sits in its own tile, with the count in the tile footer, outside the figure.
-    expect(caption.closest('[data-kpi-footer]')).not.toBeNull();
-    expect(figure.closest('[data-kpi-figure]')).not.toBeNull();
+    // The figure sits in its own cell of the shared figure strip, with the count as its caption, outside the figure.
+    expect(figure.contains(caption)).toBe(false);
   });
 });
 

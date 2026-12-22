@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { optionNames } from '@/src/test/pickCombobox';
-import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -147,6 +147,25 @@ describe('crew master', () => {
     await waitFor(() => expect(h.placeNew).toHaveBeenCalledWith(expect.objectContaining({
       person: expect.objectContaining({ display_name: 'New person', profile_id: null }), placement: expect.objectContaining({ crew_id: 'crew' }),
     })));
+  });
+  it('an end date before the start keeps Add person on; a press shows the message at the field, focuses it and places nobody', async () => {
+    const user = userEvent.setup();
+    h.crews = [{ id: 'crew', code: 'C1', name: 'Crew one', kind: 'own', field_controller_id: null, vendor_company_id: null }];
+    render(<ToastProvider><CrewList creating={false} onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
+    await user.click(screen.getByRole('row', { name: /Crew one\s*C1/ }));
+    await user.click(screen.getAllByRole('button', { name: 'Add person' })[0]);
+    await user.click(screen.getByRole('combobox', { name: 'Person' }));
+    await user.type(await screen.findByRole('combobox', { name: /^Search people/ }), 'New person');
+    await user.click(await screen.findByRole('option', { name: /Add "New person" as a new person/ }));
+    fireEvent.change(screen.getByLabelText(/^From/), { target: { value: '2026-11-20' } });
+    const to = screen.getByLabelText(/^To/);
+    fireEvent.change(to, { target: { value: '2026-11-10' } });
+    const add = screen.getByRole('button', { name: 'Add person' });
+    expect(add).toBeEnabled();
+    await user.click(add);
+    expect(h.placeNew).not.toHaveBeenCalled();
+    expect(screen.getAllByText('The end date cannot be before the start date.').length).toBeGreaterThan(0);
+    await waitFor(() => expect(to).toHaveFocus());
   });
   it('#1126 a new placement starts on the organisation\'s day, not the browser\'s', async () => {
     const user = userEvent.setup();

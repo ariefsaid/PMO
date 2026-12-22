@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
@@ -83,8 +83,7 @@ describe('one administration settings section', () => {
     ['projects', '#issue-closing-report-settings', 'projects-issues'],
   ] as const)('shows only %s %s including legacy links', async (panel, hash, expected) => {
     const { container } = renderPanel(panel, hash);
-    const selected = await screen.findByText(expected === 'accounting-posting' ? 'Costs and account mapping' : expected === 'accounting-tax' ? 'Tax and fiscal year' : expected === 'accounting-approvals' ? 'Spend approvals' : expected === 'accounting-orders' ? 'Purchasing rules' : expected === 'projects-numbering' ? 'Numbering and project lists' : expected === 'projects-site' ? 'Daily site reports' : expected === 'projects-work-orders' ? 'Work orders' : 'Issues');
-    expect(selected).toBeVisible();
+    await waitFor(() => expect(container.querySelector<HTMLElement>(`#${expected}`)).toBeVisible());
     const groups = [...container.querySelectorAll<HTMLElement>('[data-settings-group]')];
     expect(groups.filter((group) => !group.closest('[hidden]')).map((group) => group.id)).toEqual([expected]);
   });
@@ -105,7 +104,7 @@ describe('one administration settings section', () => {
     </MemoryRouter>);
     fireEvent.change(screen.getByRole('textbox', { name: 'Tax draft' }), { target: { value: 'edited' } });
     fireEvent.click(screen.getByRole('link', { name: 'Purchasing rules' }));
-    expect(await screen.findByRole('region', { name: 'Purchasing rules' })).toBeVisible();
+    await waitFor(() => expect(document.getElementById('accounting-orders')).toBeVisible());
     fireEvent.click(screen.getByRole('link', { name: 'Tax and fiscal year' }));
     expect(screen.getByRole('textbox', { name: 'Tax draft' })).toHaveValue('edited');
   });

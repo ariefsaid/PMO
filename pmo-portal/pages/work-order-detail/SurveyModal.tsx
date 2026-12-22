@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
@@ -67,6 +68,7 @@ const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents
     const errs: Record<string, string> = {};
     if (!boqItemId) errs.line = t('form.errors.line', 'Choose a contract line');
     if (!date) errs.date = t('form.errors.date', 'Enter the survey date');
+    else if (date > today) errs.date = t('form.dateFuture', 'The survey date cannot be after today.');
     const s = parseMoneyInputAtScale(surveyed.trim(), 3);
     const q = quality.trim() === '' ? 0 : parseMoneyInputAtScale(quality.trim(), 3);
     if (s === null || s < 0) errs.surveyed = t('form.errors.surveyed', 'Enter a quantity of 0 or more with at most 3 decimal places');
@@ -77,7 +79,7 @@ const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents
       errs.people = t('form.errors.person', 'Add at least one person, each with a name');
     }
     setErrors(errs);
-    if (Object.keys(errs).length > 0 || s === null || q === null) return;
+    if (Object.keys(errs).length > 0 || s === null || q === null) { focusFirstInvalid(); return; } // the message is at the field; nothing is sent
     setSaving(true);
     setSaveError(null);
     void onSave({
@@ -118,7 +120,7 @@ const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents
 
   return (
     <EntityFormModal open width="lg" title={title}
-      submitLabel={t('form.submit', 'Save draft')} onSubmit={submit} submitError={saveError} onClose={onClose} loading={saving}
+      submitLabel={t('form.submit', 'Save draft')} onSubmit={submit} submitError={saveError} onClose={onClose} loading={saving} appValidates
       dirty={surveyed !== '' || quality !== '' || note !== '' || docIds.length > 0 || people.some((p) => p.name !== '')}>
       <FormSection legend={t('title', 'Surveys')}>
         <FormGrid>

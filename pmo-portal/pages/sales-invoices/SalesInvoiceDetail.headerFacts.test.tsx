@@ -98,6 +98,7 @@ it('links the project in header facts and keeps Project and Invoice date facts o
   expect(projectLink).toHaveAttribute('href', '/projects/project-1');
   expect(within(main).getAllByText('Project')).toHaveLength(1);
   expect(within(main).getAllByText('Invoice date')).toHaveLength(1);
+  expect(within(header).getByRole('button', { name: /History/ })).toBeInTheDocument();
   expect(screen.getByText('Customer PO')).toBeInTheDocument();
   expect(screen.getByTestId('record-shell-side')).toContainElement(screen.getByTestId('invoice-activity'));
   expect(screen.getByTestId('invoice-activity')).toHaveTextContent('sales_invoice:invoice-1');

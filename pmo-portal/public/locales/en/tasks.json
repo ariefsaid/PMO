@@ -237,7 +237,7 @@
     "loadingTitle": "Task",
     "notFoundTitle": "Task not found",
     "notFoundHint": "This task does not exist or you do not have permission to view it.",
-    "backToTasks": "Back to tasks",
+    "backToTasks": "tasks",
     "loadFailed": "This task could not be loaded.",
     "relatedLoadFailed": "Some related tasks could not be loaded.",
     "dependenciesCount_one": "{{count}} dependency",

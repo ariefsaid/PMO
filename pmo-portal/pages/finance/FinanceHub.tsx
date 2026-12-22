@@ -270,13 +270,15 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
       figuresLabel={t('financeHub:hub.areas', 'Finance areas')}
       tiles={[]}
       header={<><PageHeader
+        actionBesideOnPhone
+        className="items-start"
         title={t('financeHub:hub.title', 'Finance')}
         subtitleLine={<FigureHiddenLine compact />}
         help={<>
           <p>{t('financeHub:hub.helpAges', 'Client balances by age count days past due, tax included. Waiting to pay counts days since the supplier invoice was recorded, or last updated.')}</p>
         </>}
         helpSubject={t('financeHub:hub.title', 'Finance')}
-        action={<div className="flex items-center gap-2">{may('configure', 'setupWorkflowSettings') && <Link id="setup-workflows-title" to="/administration/setup-workflows" aria-label={t('financeHub:setupWorkflows.configure', 'Set up in Administration')} title={t('financeHub:setupWorkflows.configure', 'Set up in Administration')} className={buttonClasses('ghost', 'icon')}><Icon name="admin" aria-hidden /></Link>}{canAct ? (
+        action={<div className="flex items-center gap-2">{may('configure', 'setupWorkflowSettings') && <Link id="setup-workflows-title" to="/administration/setup-workflows" className={buttonClasses('ghost', 'sm')}><Icon name="admin" aria-hidden />{t('financeHub:setupWorkflows.configure', 'Set up in Administration')}</Link>}{canAct ? (
           <MobileActionBar className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-background p-3 sm:static sm:inset-auto sm:z-auto sm:border-0 sm:bg-transparent sm:p-0">
             <Button variant="primary" onClick={() => navigate('/finance/receivables?create=1')} className="w-full shrink-0 sm:w-auto"><Icon name="plus" />{t('financeHub:hub.newInvoice', 'New invoice')}</Button>
           </MobileActionBar>

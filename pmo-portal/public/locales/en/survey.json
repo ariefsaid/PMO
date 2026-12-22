@@ -44,6 +44,7 @@
     "line": "Contract line",
     "linePlaceholder": "Choose a line",
     "date": "Survey date",
+    "dateFuture": "The survey date cannot be after today.",
     "surveyed": "Surveyed quantity ({{unit}})",
     "surveyedNoUnit": "Surveyed quantity",
     "quality": "Quality-ready quantity",

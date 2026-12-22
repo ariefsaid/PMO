@@ -142,8 +142,8 @@
       "journalChoose": "Pilih jurnal",
       "journalSave": "Simpan",
       "journalFailed": "Jurnal tidak dapat disimpan. Coba lagi.",
-      "customerAdvance": "Akun uang muka pelanggan",
-      "customerAdvanceHint": "Pilih akun untuk menampung uang muka pelanggan.",
+      "customerAdvance": "Akun uang muka klien",
+      "customerAdvanceHint": "Pilih akun untuk menampung uang muka klien.",
       "taxPrepaid": "Akun pajak dibayar di muka",
       "taxPrepaidHint": "Pilih akun aset untuk pajak yang dipotong klien.",
       "pph23": "Tambahkan pajak pemotongan PPh 23",
@@ -604,7 +604,7 @@
     "col": {
       "pmo": "Invoice PMO",
       "erp": "Invoice ERP",
-      "customer": "Pelanggan",
+      "customer": "Klien",
       "amount": "Jumlah"
     },
     "acceptAll": "Hitung masing-masing sekali",
@@ -1294,6 +1294,7 @@
     "archiveRate": "Arsipkan tarif",
     "save": "Simpan",
     "renameTitle": "Ganti nama kelas",
+    "classCodeInvalid": "Gunakan huruf kecil, angka, dan _, paling banyak 40 karakter.",
     "classCode": "Kode (huruf kecil, angka, _)",
     "className": "Nama",
     "saveRate": "Simpan tarif",
@@ -1340,6 +1341,7 @@
       "amount": "Masukkan jumlah di atas 0 dengan maksimal 2 desimal.",
       "multiplier": "Gunakan angka 1 sampai 5.",
       "dayHours": "Gunakan 1 sampai 24 jam.",
+      "dates": "Tanggal akhir tidak boleh sebelum tanggal mulai.",
       "monthHours": "Gunakan 1 sampai 744 jam."
     },
     "unnamedPerson": "Orang tanpa nama",

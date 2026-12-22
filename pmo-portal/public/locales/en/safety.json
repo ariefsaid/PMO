@@ -46,6 +46,7 @@
     "title": "Correct this safety day"
   },
   "day": {
+    "dateFuture": "The date cannot be after today.",
     "complete": "Complete",
     "date": "Date",
     "draft": "Draft",

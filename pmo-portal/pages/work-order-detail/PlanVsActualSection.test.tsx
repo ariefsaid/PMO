@@ -421,16 +421,17 @@ describe('MP3.12 the database category rollup on the work order page', () => {
     expect(screen.getByTestId('wo-cost-figure-difference')).toHaveTextContent('Di atas rencana, 1 kategori');
     const mat = screen.getByTestId('wo-category-mat');
     expect(mat.textContent).toContain(`Lebih ${formatTableMoney('50.00', 'IDR')}`);
-    expect(mat).toHaveTextContent('1 item');
-    expect(mat).not.toHaveTextContent('items');
+    // The count noun follows the kind of the lines: the one line in Materials is a claim.
+    expect(mat).toHaveTextContent('1 klaim');
+    expect(mat).not.toHaveTextContent('claim');
     // An unknown plan reads as not known yet, never as zero.
     expect(screen.getByTestId('wo-category-old')).toHaveTextContent('—Belum diketahui');
     const unc = screen.getByTestId(`wo-category-${UNCLASSIFIED_CATEGORY_ID}`);
     expect(unc).toHaveTextContent('Tanpa kategori');
     expect(unc).toHaveTextContent('—Belum diketahui');
     // The two claims without a category are counted in Indonesian, not with the English fallback.
-    expect(unc).toHaveTextContent('2 item');
-    expect(unc).not.toHaveTextContent('items');
+    expect(unc).toHaveTextContent('2 klaim');
+    expect(unc).not.toHaveTextContent('claims');
     expect(screen.getByTestId('wo-category-unallocated')).toHaveTextContent('Belum dialokasikan');
     // Only the claim the database put in Materials opens under Materials.
     fireEvent.click(within(mat).getByRole('button', { name: /Materials/ }));

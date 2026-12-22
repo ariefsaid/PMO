@@ -362,7 +362,7 @@ const StockOnHand: React.FC = () => {
           // laid out as a tight two-column list so the card stays short without losing a line.
           mobileCardTitle={(r) => (
             <div className="min-w-0">
-              <Link to={`/stock/ledger?item=${r.itemId}`} className="flex min-h-11 min-w-0 items-end overflow-hidden text-ellipsis whitespace-nowrap font-semibold text-foreground hover:underline">{r.itemName}</Link>
+              <Link to={`/stock/ledger?item=${r.itemId}`} className="-my-3 block min-h-11 min-w-0 overflow-hidden py-3 text-ellipsis whitespace-nowrap font-semibold text-foreground hover:underline">{r.itemName}</Link>
               <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap record-id text-label text-muted-foreground">{r.itemCode}</span>
               <StockItemTag name={r.tagName} />
             </div>

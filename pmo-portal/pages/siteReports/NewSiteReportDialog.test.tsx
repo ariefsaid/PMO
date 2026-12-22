@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { openingFocusDone } from '@/test/openingFocus';
 import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import userEvent from '@testing-library/user-event';
 import { jobTap, resetJobTap } from '@/src/test/jobTap';
@@ -88,6 +89,19 @@ describe('NewSiteReportDialog crew', () => {
     h.userId = 'u2';
     await open();
     expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveTextContent('No crew');
+  });
+
+  it('a work date after today keeps Start report on; a press shows the message at the field, focuses it and saves nothing', async () => {
+    const { user } = await open();
+    await openingFocusDone();
+    const date = screen.getByLabelText(/Work date/);
+    fireEvent.change(date, { target: { value: '2099-01-01' } });
+    const start = screen.getByRole('button', { name: 'Start report' });
+    expect(start).toBeEnabled();
+    await user.click(start);
+    expect(h.save).not.toHaveBeenCalled();
+    expect(screen.getAllByText('The work date cannot be in the future.').length).toBeGreaterThan(0);
+    await waitFor(() => expect(date).toHaveFocus());
   });
 
   it('AC-SRC-008 a new report can name a person when no crew applies', async () => {

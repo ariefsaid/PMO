@@ -5,6 +5,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { login, pickComboboxOption, exactly } from './helpers';
 import { addBuilderFilter, builderFilter } from './support/filter-builder';
+import { returnTo } from './support/returnTo';
 
 /**
  * AC-LRC-008 (list-working-set-return, #683): a narrowed Meetings list, opened record, and a
@@ -110,10 +111,7 @@ test('AC-LRC-008: narrowing Meetings, opening a record, and returning (mobile Ba
     await expect(page.getByTestId('record-header')).toContainText(titleB);
 
     // ── Desktop parent breadcrumb return ──────────────────────────────────────────────────────
-    await page
-      .getByRole('navigation', { name: /breadcrumb/i })
-      .getByRole('link', { name: /^meetings$/i })
-      .click();
+    await returnTo(page, 'Meetings');
     await expect(page).toHaveURL(/[?&]project=[0-9a-f-]+/i, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=coordination(&|$)/);
     await waitReady(page);
@@ -137,7 +135,7 @@ test('AC-LRC-008: narrowing Meetings, opening a record, and returning (mobile Ba
     // chunk brings its own stylesheet. That stylesheet once re-emitted `.hidden` after the app's
     // responsive utilities and hid this bar on phones (#864 CI), so Back is asserted after it loads.
     await expect(page.getByRole('textbox', { name: 'Meeting minutes' })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole('navigation', { name: /breadcrumb/i }).getByRole('link', { name: /^meetings$/i }).click();
+    await returnTo(page, 'Meetings');
     await expect(page).toHaveURL(/[?&]project=[0-9a-f-]+/i, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=coordination(&|$)/);
     await waitReady(page);

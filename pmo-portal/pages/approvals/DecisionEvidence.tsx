@@ -98,7 +98,7 @@ export const DecisionEvidenceHeader: React.FC<{
           {item.code && <span data-testid="decision-evidence-code" className="record-id text-xs">{item.code}</span>}
         </div>
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="min-w-0 break-words text-lg font-semibold tracking-[-0.01em]">{item.title}</h2>
+          <h2 className="min-w-0 break-words text-base font-semibold tracking-[-0.01em] lg:text-lg">{item.title}</h2>
           {item.href && openWords && (
             <Link
               to={item.href}

@@ -168,6 +168,7 @@ export default function ReceivablesPage() {
     <ListPage
       forceFrame
       embeddedExportToHeader
+      headerActionBesideOnPhone={false}
       title={t('finance:receivables.title', 'Receivables')}
       countLine={(view === 'invoices' ? pagePosition.invoiceCount : pagePosition.paymentCount) == null ? undefined
         : view === 'invoices' ? t('finance:receivables.invoiceCount', { count: pagePosition.invoiceCount, defaultValue: '{{count}} invoices' })
@@ -190,7 +191,7 @@ export default function ReceivablesPage() {
       <div className="flex min-w-0 flex-col">
       <div className="order-2 empty:hidden"><FigureHiddenLine /></div>
 
-      <div className="order-4 min-w-0">
+      <div className="order-4 min-w-0 max-md:order-6">
         <ReceivablesTiles label={t('finance:receivables.figures', 'Receivables figures')} columns={figureCols((owedTile || receivablesPending || receivablesError ? 1 : 0) + (overdueTile || receivablesPending || receivablesError ? 1 : 0) + 2)}>
           <KPITile
             icon="dollar" tone="blue" label={t('finance:receivables.owed', 'Client balance')} caption={t('financeHub:hub.taxIncluded', 'tax included')}

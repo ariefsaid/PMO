@@ -197,16 +197,16 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
   const money = (r: WorkOrderStockRow, v: string | undefined) => v === undefined ? t('siteWork.balance.noValue')
     : r.zeroCost ? t('siteWork.balance.zeroCost') : <span className="whitespace-nowrap tabular-nums">{formatStockValue(v, currency, loc)}</span>;
   const columns: Column<WorkOrderStockRow>[] = [
-    { key: 'item', header: t('siteWork.balance.item'), kind: 'primary', size: 200, cell: (r) => r.itemName, secondaryCell: (r) => <><span>{r.unitCode}</span>{r.tagName && <span className="block">{r.tagName}</span>}</>, primaryTitle: (r) => r.itemName },
-    { key: 'location', header: t('siteWork.balance.location'), size: 112, cell: (r) => r.warehouseCode },
-    { key: 'received', header: t('siteWork.balance.received'), align: 'num', size: 112, cell: (r) => movement(r, r.receivedQty) },
-    { key: 'movedOut', header: t('siteWork.balance.movedOut'), align: 'num', size: 200, cell: (r) => movement(r, r.movedOutQty) },
-    { key: 'issued', header: t('siteWork.balance.issued'), align: 'num', size: 140, cell: (r) => movement(r, r.issuedQty) },
-    { key: 'clientOutstanding', header: t('siteWork.balance.clientOutstanding'), align: 'num', size: 160, cell: (r) => outstandingFor(r) },
-    { key: 'onSite', header: t('siteWork.balance.onSite'), align: 'num', size: 112, cell: (r) => <span className="font-semibold">{movement(r, r.onSiteQty)}</span> },
+    { key: 'item', header: t('siteWork.balance.item'), kind: 'primary', size: 240, cell: (r) => r.itemName, secondaryCell: (r) => <><span>{r.unitCode}</span>{r.tagName && <span className="block">{r.tagName}</span>}</>, primaryTitle: (r) => r.itemName },
+    { key: 'location', header: t('siteWork.balance.location'), size: 88, minSize: 72, cell: (r) => r.warehouseCode },
+    { key: 'received', header: t('siteWork.balance.received'), align: 'num', size: 88, minSize: 72, cell: (r) => movement(r, r.receivedQty) },
+    { key: 'movedOut', header: t('siteWork.balance.movedOut'), align: 'num', size: 120, minSize: 72, cell: (r) => movement(r, r.movedOutQty) },
+    { key: 'issued', header: t('siteWork.balance.issued'), align: 'num', size: 96, minSize: 72, cell: (r) => movement(r, r.issuedQty) },
+    { key: 'clientOutstanding', header: t('siteWork.balance.clientOutstanding'), align: 'num', size: 104, minSize: 72, cell: (r) => outstandingFor(r) },
+    { key: 'onSite', header: t('siteWork.balance.onSite'), align: 'num', size: 88, minSize: 72, cell: (r) => <span className="font-semibold">{movement(r, r.onSiteQty)}</span> },
     ...(showValue ? [
-      { key: 'issuedValue', header: t('siteWork.balance.issuedValue'), align: 'num' as const, size: 136, cell: (r: WorkOrderStockRow) => money(r, r.issuedValue) },
-      { key: 'value', header: t('siteWork.balance.value'), align: 'num' as const, size: 136, cell: (r: WorkOrderStockRow) => money(r, r.onSiteValue) },
+      { key: 'issuedValue', header: t('siteWork.balance.issuedValue'), align: 'num' as const, size: 104, minSize: 72, cell: (r: WorkOrderStockRow) => money(r, r.issuedValue) },
+      { key: 'value', header: t('siteWork.balance.value'), align: 'num' as const, size: 96, minSize: 72, cell: (r: WorkOrderStockRow) => money(r, r.onSiteValue) },
     ] : []),
   ];
   // Phone card: what and where on top, the on-site figure big, the other figures small underneath.

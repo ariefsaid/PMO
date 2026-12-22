@@ -339,6 +339,14 @@ describe('WorkOrderDetail', () => {
     expect(within(header).getByText('Not yet known')).toBeVisible();
   });
 
+  it('shows 0% with its caption when contract lines are allocated and none is accepted yet', async () => {
+    h.basts = q([]);
+    await renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByTestId('wo-complete')).toHaveTextContent('0%');
+    expect(within(header).getByText('No progress accepted yet')).toBeVisible();
+  });
+
   it('does not show stale progress when a source fails', async () => {
     h.basts = q([], { isError: true });
     await renderPage();
@@ -456,7 +464,7 @@ describe('WorkOrderDetail', () => {
     const acceptances = q(undefined, { isError: true });
     h.alloc = allocations; h.boq = boq; h.basts = acceptances;
     await renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: 'Retry' }));
     expect(allocations.refetch).toHaveBeenCalledTimes(1);
     expect(boq.refetch).not.toHaveBeenCalled();
     expect(acceptances.refetch).toHaveBeenCalledTimes(1);
@@ -999,7 +1007,7 @@ describe('WorkOrderDetail', () => {
     h.basts = q(undefined, { isError: true, refetch });
     await renderPage();
     expect(screen.queryByTestId('scope-pct-b1')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
+    await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
     await openArea(/Documents and safety/);
     expect(screen.queryByText('No visible documents are linked to this work order yet.')).toBeNull();

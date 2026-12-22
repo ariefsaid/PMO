@@ -1,6 +1,7 @@
 // @e2e-isolation: read-only — only navigates/asserts filter+search+scroll+return state; no DB write.
 import { test, expect, type Page } from '@playwright/test';
 import { login } from './helpers';
+import { chooseStatus, expectStatus } from './support/statusFilter';
 
 /**
  * AC-LRC-009 (list-working-set-return, #682): every list control write (search keystrokes,
@@ -72,7 +73,7 @@ test(
 
     // A control change (the status tab) replaces, not pushes.
     const historyBeforeFilter = await page.evaluate(() => window.history.length);
-    await page.getByRole('tab', { name: /^Ongoing$/i }).click();
+    await chooseStatus(page, /^Ongoing$/i);
     await expect(page).toHaveURL(/[?&]filter=Ongoing/);
     expect(await page.evaluate(() => window.history.length)).toBe(historyBeforeFilter);
 
@@ -104,7 +105,7 @@ test(
     await page.goBack();
     await expect(page).toHaveURL(narrowedUrl, { timeout: 10_000 });
     await waitReady(page);
-    await expect(page.getByRole('tab', { name: /^Ongoing$/i })).toHaveAttribute('aria-selected', 'true');
+    await expectStatus(page, /^Ongoing$/i);
     await expect(search).toHaveValue('Innovate');
     await expect(page.getByText('Innovate Corp HQ Fit-Out')).toBeVisible();
     await expect(page.getByText('Acme Internal Platform')).not.toBeVisible();

@@ -11,7 +11,7 @@ import { median, pageLoadFiles } from './pageFiles';
  * build and counted 21, so measure with that file moved away. Lowering PAGE_COMMON_SHARE to 0.1 only reached 23. The 13 Dec target is 17. Lower the limit when the build gets smaller; raising it needs a reason in the PR.
  * Needs a build (dist/); CI runs this file after its build step with REQUIRE_BUILD set. Skipped elsewhere when dist/ is absent.
  */
-// 22 Dec: 25 to 28. Sharing more small modules (PAGE_COMMON_SHARE 0.5) adds files but cut the measured cold start by 136 to 431 ms per role on the box.
+// 22 Dec: 25 to 28. Sharing more small modules (PAGE_COMMON_SHARE 0.5) adds files. Three timing runs showed no measurable gain; a comparison on one revision decides whether it stays.
 // Later on 22 Dec: 28 to 29. CI counted 28.5 once that change and the redesigned screens were in one build.
 const MAX_MEDIAN_PAGE_FILES = 29;
 const dist = resolve(__dirname, '../../../dist');

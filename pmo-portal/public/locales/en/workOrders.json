@@ -22,7 +22,7 @@
     "zeroValue": "No order value recorded",
     "progressFailed": "Progress could not be loaded.",
     "loading": "Loading…",
-    "zeroProgress": "No progress recorded",
+    "zeroProgress": "No progress accepted yet",
     "hiddenValue": "Order value is hidden for your role. Ask an administrator for access.",
     "hiddenFix": "Ask an administrator for access",
     "progress": "Progress",
@@ -515,6 +515,7 @@
     "group": "Group",
     "orderDate": "Order date",
     "actions": {
+      "viewDetails": "View details",
       "viewPo": "View customer PO",
       "edit": "Edit work order",
       "setValue": "Set value",
@@ -647,6 +648,7 @@
   "decision": {
     "cancelActorLoading": "Loading person…",
     "cancelActorUnavailable": "Person unavailable",
+    "issue": "Issue work order",
     "cancel": "Cancel work order",
     "cancelReason": "Reason for cancelling",
     "cancelHelper": "Cancelling is final. The reason stays on the work order.",
