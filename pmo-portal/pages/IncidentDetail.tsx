@@ -245,7 +245,6 @@ const IncidentDetail: React.FC = () => {
       headerCard
       sidePanel={<RecordDateActivity title={t('recordActivity.title')} description={t('recordActivity.description')} label={t('recordActivity.reported')} date={formatDay(incident.incident_date)} />}
       parentInBreadcrumb
-      backOnPhone
       trail={[{ label: t('title', 'Incidents'), href: '/incidents' }, { label: t(`type.${incident.type}`, incident.type) }]}
       back={{ label: t('title', 'Incidents'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader

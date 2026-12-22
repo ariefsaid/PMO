@@ -92,7 +92,7 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
 
   return (
     <main className="w-full">
-      <Button variant="ghost" onClick={onBack} className="mb-4 -ml-3 sm:hidden">
+      <Button variant="ghost" onClick={onBack} className="mb-4 -ml-3 min-[1101px]:hidden">
         <Icon name="back" className="size-4" />
         {t('uxs06.backToReceipts', 'Back to Incoming Payments')}
       </Button>

@@ -16,13 +16,13 @@ describe('record frame', () => {
   it('uses the top bar for page navigation', () => {
     render(<MemoryRouter><RecordShell parentInBreadcrumb trail={[{ label: 'Companies', href: '/companies' }, { label: 'Acme' }]} back={{ label: 'Companies', onBack: vi.fn(), testId: 'original-back' }} header={<RecordHeader name="Acme" status="Active" />} items={[]} value="overview" onChange={() => {}} ariaLabel="Sections" idBase="record"><p>Body</p></RecordShell></MemoryRouter>);
     expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /back to companies/i })).not.toBeInTheDocument();
-    expect(screen.getByTestId('original-back')).not.toBeVisible();
+    // jsdom reads no media query, so the class is the check: hidden on a wide page, shown where the top bar drops the parent.
+    expect(within(screen.getByTestId('original-back')).getByRole('button', { name: /back to companies/i }).parentElement).toHaveClass('hidden', 'max-[1100px]:flex');
   });
 
-  it('keeps a phone back link under the top bar when the page opts in', () => {
-    render(<MemoryRouter><RecordShell parentInBreadcrumb backOnPhone trail={[{ label: 'Harbour', href: '/projects/p1' }, { label: 'Acme' }]} back={{ label: 'Harbour', onBack: vi.fn(), testId: 'phone-back' }} header={<RecordHeader name="Acme" status="Active" />} items={[]} value="overview" onChange={() => {}} ariaLabel="Sections" idBase="record"><p>Body</p></RecordShell></MemoryRouter>);
-    expect(screen.getByTestId('phone-back')).toHaveClass('sm:hidden');
+  it('shows the back link at every width where the top bar drops the parent', () => {
+    render(<MemoryRouter><RecordShell parentInBreadcrumb trail={[{ label: 'Harbour', href: '/projects/p1' }, { label: 'Acme' }]} back={{ label: 'Harbour', onBack: vi.fn(), testId: 'phone-back' }} header={<RecordHeader name="Acme" status="Active" />} items={[]} value="overview" onChange={() => {}} ariaLabel="Sections" idBase="record"><p>Body</p></RecordShell></MemoryRouter>);
+    expect(screen.getByTestId('phone-back')).not.toHaveClass('sm:hidden');
     expect(screen.getByTestId('phone-back')).not.toHaveAttribute('hidden');
     expect(screen.getByRole('button', { name: /back to harbour/i })).toBeInTheDocument();
   });
