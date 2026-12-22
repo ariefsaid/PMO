@@ -9,7 +9,7 @@ import { DateField } from '@/src/components/blocks/fields';
 import { TextField } from '@/src/components/blocks/fields';
 import { useRetentionReleases } from '@/src/hooks/useBillingStages';
 import { useDocuments } from '@/src/hooks/useDocuments';
-import { formatIsoDay, formatMoneyInputValue, formatTableMoney, parseMoneyInputAtScale } from '@/src/lib/format';
+import { formatIsoDay, formatMoneyInputValue, formatTableMoney, parseTypedMoneyAtScale } from '@/src/lib/format';
 
 /** `unscheduled`: the retention not yet scheduled for release; the amount starts there (#3138). */
 export const RetentionReleases: React.FC<{ claimId: string; projectId: string; currency: string; today: string; withdrawn: boolean; unscheduled?: number }> = ({ claimId, projectId, currency, today, withdrawn, unscheduled = 0 }) => {
@@ -19,7 +19,8 @@ export const RetentionReleases: React.FC<{ claimId: string; projectId: string; c
   const documents = useDocuments(projectId);
   const prefill = (n: number) => (n > 0 ? formatMoneyInputValue(Math.round(n * 100) / 100) : '');
   const [amount, setAmount] = useState(prefill(unscheduled));
-  const scheduledAmount = parseMoneyInputAtScale(amount, 2) ?? 0; // numeric(18,2), read in the viewer's number convention
+  const [amountSeen, setAmountSeen] = useState(false);
+  const scheduledAmount = parseTypedMoneyAtScale(amount, 2) ?? 0; // numeric(18,2), read in the viewer's number convention
   // #3138 review L2: after a release is scheduled (or cancelled) the claim's unscheduled retention changes; the amount follows it.
   const [prefilledFor, setPrefilledFor] = useState(unscheduled);
   if (prefilledFor !== unscheduled) {
@@ -74,7 +75,8 @@ export const RetentionReleases: React.FC<{ claimId: string; projectId: string; c
     {canSchedule && releases.data?.some(row => !row.releasedOn) && documents.isPending && <p role="status" className="text-sm text-muted-foreground">{t('projectDetail.billing.releases.documentsLoading', 'Loading proof documents…')}</p>}
     {canSchedule && releases.data?.some(row => !row.releasedOn) && documents.isError && <div role="alert" className="text-sm"><p>{t('projectDetail.billing.releases.documentsError', 'Proof documents could not be loaded.')}</p><Button variant="outline" size="sm" onClick={() => void documents.refetch()}>{t('projectDetail.billing.releases.retryDocuments', 'Retry documents')}</Button></div>}
     {canSchedule && <div className="mt-3 flex flex-wrap items-end gap-2">
-      <TextField label={t('projectDetail.billing.releases.amount', 'Amount')} inputMode="decimal" value={amount} onChange={setAmount} />
+      <TextField label={t('projectDetail.billing.releases.amount', 'Amount')} inputMode="decimal" value={amount} onChange={setAmount} onBlur={() => setAmountSeen(true)}
+        error={amountSeen && amount.trim() !== '' && parseTypedMoneyAtScale(amount, 2) === null ? t('projectDetail.billing.releases.amountInvalid', "Enter an amount in your number format, with at most 2 decimals.") : undefined} />
       <DateField compact label={t('projectDetail.billing.releases.dueDate', 'Due date')} value={dueOn} onChange={setDueOn} />
       <Button variant="outline" size="sm" disabled={schedule.isPending || !dueOn || !(scheduledAmount > 0)} onClick={() => void run(() => schedule.mutateAsync({ claimId, amount: scheduledAmount, dueOn, note: null })).then(ok => { if (ok) setAmount(''); })}>{t('projectDetail.billing.releases.schedule', 'Schedule release')}</Button>
     </div>}

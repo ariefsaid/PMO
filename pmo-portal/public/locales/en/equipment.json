@@ -329,7 +329,7 @@
     "showHistory": "Show history",
     "since": "From {{date}} · version {{version}}",
     "standbyCounts": "standby counts",
-    "rateInvalid": "Enter a rate in this language's number format, with at most 2 decimals.",
+    "rateInvalid": "Enter a rate in your number format, with at most 2 decimals.",
     "standbyHelper": "Without a standby rate, standby is recorded but charges nothing.",
     "standbyRate": "Standby rate per unit (optional)",
     "standbyRateLine": "Standby: {{rate}} per {{unit}}",

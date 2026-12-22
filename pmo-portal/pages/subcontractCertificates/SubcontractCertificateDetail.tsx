@@ -25,7 +25,7 @@ import { useProject } from '@/src/hooks/useProjects';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
 import { useCertificateMutations, useCertificateView, useOpenBackcharges } from '@/src/hooks/useSubcontractCertificates';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
-import { formatCurrencyCents, formatDay, formatMonthYearShort, parseMoneyInputAtScale } from '@/src/lib/format';
+import { formatCurrencyCents, formatDay, formatMonthYearShort, parseTypedMoneyAtScale } from '@/src/lib/format';
 import { waitingRoleLabel } from '@/src/lib/approvals/waitingFor';
 import type { CertificateView, ExcludedSource, MeasuredDay } from '@/src/lib/db/subcontractCertificates';
 import { BACKCHARGE_REASON_DEFAULT, REASON_CODES, STATUS_DEFAULT, STATUS_VARIANT } from './certificateUi';
@@ -335,8 +335,9 @@ const BackchargeModal: React.FC<{ certificateId: string; vendorId: string; proje
   const [code, setCode] = useState<string>('rework');
   const [text, setText] = useState('');
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
-  const value = parseMoneyInputAtScale(amount, 2) ?? 0; // numeric(14,2), read in the viewer's number convention
+  const value = parseTypedMoneyAtScale(amount, 2) ?? 0; // numeric(14,2), read in the viewer's number convention
   const valid = value > 0;
+  const [amountSeen, setAmountSeen] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
@@ -351,7 +352,8 @@ const BackchargeModal: React.FC<{ certificateId: string; vendorId: string; proje
     <EntityFormModal open title={t('subcontractCertificates:recordBackcharge', 'Record a backcharge')} submitLabel={t('subcontractCertificates:saveBackcharge', 'Record and include')}
       onSubmit={(e) => void submit(e)} onClose={onClose} loading={m.recordBackcharge.isPending || m.setBackcharge.isPending} dirty={Boolean(amount || text)} submitDisabled={!valid} submitError={submitError}>
       <FormGrid>
-        <TextField label={t('subcontractCertificates:amount', { defaultValue: 'Amount ({{currency}})', currency })} required inputMode="decimal" value={amount} onChange={setAmount} />
+        <TextField label={t('subcontractCertificates:amount', { defaultValue: 'Amount ({{currency}})', currency })} required inputMode="decimal" value={amount} onChange={setAmount} onBlur={() => setAmountSeen(true)}
+          error={amountSeen && amount.trim() !== '' && parseTypedMoneyAtScale(amount, 2) === null ? t('subcontractCertificates:amountInvalid', "Enter an amount in your number format, with at most 2 decimals.") : undefined} />
         <SelectField label={t('subcontractCertificates:reasonLabel', 'Reason')} value={code} onChange={setCode}
           options={REASON_CODES.map((r) => ({ value: r, label: t(`subcontractCertificates:backchargeReason.${r}`, BACKCHARGE_REASON_DEFAULT[r] ?? r) }))} />
         <TextField label={t('subcontractCertificates:note', 'Note')} value={text} onChange={setText} />

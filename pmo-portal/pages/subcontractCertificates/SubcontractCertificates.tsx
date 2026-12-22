@@ -27,7 +27,7 @@ import { useCertificateMutations, useCertificates, useRateLines } from '@/src/ho
 import { useSubcontractPoById, useSubcontractPoSearch } from '@/src/hooks/useSubcontractPoSearch';
 import { repositories } from '@/src/lib/repositories';
 import { useQuery } from '@tanstack/react-query';
-import { formatCurrencyCents, formatMonthYearShort, parseMoneyInputAtScale } from '@/src/lib/format';
+import { formatCurrencyCents, formatMonthYearShort, parseTypedMoneyAtScale } from '@/src/lib/format';
 import { useCertificateErrorText } from './useCertificateErrorText';
 import { CERTIFICATE_PAGE_SIZE, type CertificateRow, type CertificateStatus, type RateLineRow, type SubcontractPoOption } from '@/src/lib/db/subcontractCertificates';
 import { STATUSES, monthStart } from './certificateUi';
@@ -167,7 +167,8 @@ const RateModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   });
   const item = (position.data ?? []).find((r) => r.boq_item_id === boqItemId);
   const itemOptions = (position.data ?? []).map((r) => ({ value: r.boq_item_id, label: `${r.item_code} · ${r.description}` }));
-  const amount = parseMoneyInputAtScale(rate, 2); // numeric(14,2), read in the viewer's number convention
+  const amount = parseTypedMoneyAtScale(rate, 2); // numeric(14,2), read in the viewer's number convention
+  const [rateSeen, setRateSeen] = useState(false);
   const valid = Boolean(po?.vendor_id && item && monthStart(month) && amount !== null && amount >= 0);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -189,7 +190,8 @@ const RateModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           placeholder={t('subcontractCertificates:chooseItem', 'Choose an item')} selectedOption={itemOptions.find((o) => o.value === boqItemId) ?? null}
           statusOverride={poId && position.isPending ? 'loading' : position.isError ? 'error' : undefined} onRetry={() => void position.refetch()}
           loadOptions={() => Promise.resolve(itemOptions)} onChange={setBoqItemId} />
-        <TextField label={t('subcontractCertificates:rate', 'Rate')} required inputMode="decimal" value={rate} onChange={setRateValue}
+        <TextField label={t('subcontractCertificates:rate', 'Rate')} required inputMode="decimal" value={rate} onChange={setRateValue} onBlur={() => setRateSeen(true)}
+          error={rateSeen && rate.trim() !== '' && amount === null ? t('subcontractCertificates:rateInvalid', "Enter a rate in your number format, with at most 2 decimals.") : undefined}
           helper={item ? t('subcontractCertificates:rateHelper', { defaultValue: 'Per {{unit}}, {{currency}}. The purchase order rate is {{po}}.', unit: item.unit, currency: po?.currency ?? '', po: item.rate }) : undefined} />
         <TextField label={t('subcontractCertificates:effectiveFrom', 'From month')} required type="month" value={month} onChange={setMonth} />
       </FormGrid>

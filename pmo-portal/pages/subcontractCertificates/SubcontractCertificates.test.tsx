@@ -216,6 +216,15 @@ describe('subcontract certificate list', () => {
     await waitFor(() => expect(h.setRate.mutate).toHaveBeenCalledWith(expect.objectContaining({ rate }), expect.any(Object)));
   });
 
+  it.each([['en-US', '1e5'], ['en-US', '0x10'], ['id-ID', '85,000.50']])('shows a message at the rate field for %s typed as "%s"', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      const modal = await setRateFlow(typed, false);
+      const field = modal.getByLabelText(/^Rate/);
+      expect(field).toHaveAccessibleDescription(/Enter a rate/); // typing the month after it left the rate field
+    } finally { resetActiveLocale(); }
+  });
+
   it.each([['id-ID', '85,000.50'], ['id-ID', '85.5'], ['en-US', '85.000,50']])('does not allow a rate typed in %s as "%s"', async (numberLocale, typed) => {
     setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
     try {

@@ -420,6 +420,21 @@ describe('StockCount', () => {
     } finally { resetActiveLocale(); }
   });
 
+  it.each([['id-ID', '1250,1250'], ['en-US', '1250.1250']])('an untouched count draft with stored cost 1250.1250 opens in %s as "%s" and saves the same value, so nothing is lost on a later post', async (numberLocale, shown) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'UTC' });
+    try {
+      reports.onHand.mockResolvedValue([]); // nothing on hand: the count line carries a cost
+      documents.get.mockResolvedValue(draft({ reason: 'recount' }));
+      documents.costs.mockResolvedValue([{ lineId: 'l1', hasCost: true, unitCost: '1250.1250' }]);
+      renderAt('/stock/documents/d1/edit', 'Project Manager');
+      expect(await screen.findByDisplayValue(shown)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      await waitFor(() => expect(documents.saveDraft).toHaveBeenCalled());
+      expect(documents.saveDraft.mock.calls[0][1].lines).toEqual([{ itemId: 'i2', countedQuantity: '92', unitCost: '1250.125' }]);
+      expect(Number(documents.saveDraft.mock.calls[0][1].lines[0].unitCost)).toBe(Number('1250.1250'));
+    } finally { resetActiveLocale(); }
+  });
+
   it('a Draft can be saved, reopened and edited, then posted (save first, then post)', async () => {
     renderAt('/stock/documents/d1/edit');
     const counted = await screen.findByLabelText(/^Counted/);

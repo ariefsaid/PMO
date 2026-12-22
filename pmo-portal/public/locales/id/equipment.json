@@ -329,7 +329,7 @@
     "showHistory": "Tampilkan riwayat",
     "since": "Mulai {{date}} · versi {{version}}",
     "standbyCounts": "siaga dihitung",
-    "rateInvalid": "Masukkan tarif dengan format angka bahasa ini, paling banyak 2 desimal.",
+    "rateInvalid": "Masukkan tarif dengan format angka Anda, paling banyak 2 desimal.",
     "standbyHelper": "Tanpa tarif siaga, waktu siaga tetap dicatat tetapi tidak dikenai biaya.",
     "standbyRate": "Tarif siaga per satuan (opsional)",
     "standbyRateLine": "Siaga: {{rate}} per {{unit}}",

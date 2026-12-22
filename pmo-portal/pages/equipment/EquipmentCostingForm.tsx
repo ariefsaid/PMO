@@ -10,7 +10,7 @@ import { usePreviewCosting, useSaveCosting } from '@/src/hooks/useEquipment';
 import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import type { CostingDraft, CostingPreviewRow, EquipmentAssetRow, EquipmentCostingRow } from '@/src/lib/db/equipment';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { formatMonthYear, formatMoneyInputValue, formatNumberMax2, parseMoneyInputAtScale } from '@/src/lib/format';
+import { formatMonthYear, formatMoneyInputValue, formatNumberMax2, parseTypedMoneyAtScale } from '@/src/lib/format';
 import { basisLabel, unitLabel } from './equipmentLabels';
 import { fromIso, monthStart } from './equipmentWeek';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -20,7 +20,7 @@ import { DataTable, type Column } from '@/src/components/templates/table';
 type Basis = CostingDraft['basis'];
 const BASES: Basis[] = ['none', 'hire_rate', 'actual_cost'];
 // Rates are numeric(14,2): read in the viewer's number convention; null for blank or unreadable text.
-const num = (s: string): number | null => parseMoneyInputAtScale(s, 2);
+const num = (s: string): number | null => parseTypedMoneyAtScale(s, 2);
 
 /** Change an asset's costing (Admin/Finance, FR-EQU-030..034). Preview runs the DB's own normaliser, so it cannot promise a number Save would not give. */
 export const EquipmentCostingForm: React.FC<{
@@ -68,7 +68,7 @@ export const EquipmentCostingForm: React.FC<{
   // Text that cannot be read must never become "no rate": it is refused at the field, on blur or on the press.
   const unreadable = (s: string) => s.trim() !== '' && num(s) === null;
   const [rateShown, setRateShown] = useState({ work: false, standby: false });
-  const rateMessage = t('equipment:costing.rateInvalid', 'Enter a rate in this language\'s number format, with at most 2 decimals.');
+  const rateMessage = t('equipment:costing.rateInvalid', 'Enter a rate in your number format, with at most 2 decimals.');
   const workError = rateShown.work && unreadable(v.workRate) ? rateMessage : undefined;
   const standbyError = rateShown.standby && unreadable(v.standbyRate) ? rateMessage : undefined;
   const hireRateUnreadable = v.basis === 'hire_rate' && (unreadable(v.workRate) || unreadable(v.standbyRate));

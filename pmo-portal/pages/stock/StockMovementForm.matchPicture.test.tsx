@@ -203,4 +203,33 @@ describe('form bar: the receive form as the approved picture draws it', () => {
       resetActiveLocale();
     }
   });
+
+  it.each([
+    ['id', 'id-ID', '1250,1250', '1.250,125', '1250.125'],
+    ['en', 'en-US', '1250.1250', '1,250.125', '1250.125'],
+    ['id', 'id-ID', '0,0001', '0,0001', '0.0001'],
+  ])('in %s a unit cost with four decimals typed as "%s" shows "%s" on leaving the field and posts %s', async (lng, numberLocale, typed, shown, posted) => {
+    await i18next.changeLanguage(lng);
+    setActiveLocale({ locale: lng, numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      renderReceive();
+      await pickOption(await screen.findByLabelText(/^(Warehouse|Gudang)/), /SITE-A/);
+      await userEvent.click(screen.getByRole('combobox', { name: /^(Item|Barang)/ }));
+      await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+      await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+      await userEvent.type(screen.getByLabelText(/^(Quantity|Kuantitas)/), '4');
+      const cost = screen.getByLabelText(/^(Unit cost|Biaya satuan)/);
+      await userEvent.type(cost, typed);
+      await userEvent.tab();
+      expect(cost).toHaveValue(shown);
+      await userEvent.click(screen.getByRole('button', { name: /^(Receive 1 item|Terima 1 barang)/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /^(Post|Posting)/ }));
+      await vi.waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
+      expect(documents.create.mock.calls[0][0].lines[0].unitCost).toBe(posted);
+      expect(parseUnitCost(shown)).toBe(posted);
+    } finally {
+      await i18next.changeLanguage('en');
+      resetActiveLocale();
+    }
+  });
 });

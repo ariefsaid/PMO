@@ -131,6 +131,8 @@
   "rateEmpty": "No rates set yet",
   "rateError": "The rate card could not be loaded.",
   "rateHelper": "Per {{unit}}, {{currency}}. The purchase order rate is {{po}}.",
+  "rateInvalid": "Enter a rate in your number format, with at most 2 decimals.",
+  "amountInvalid": "Enter an amount in your number format, with at most 2 decimals.",
   "rateSaved": "Rate saved",
   "rateTitle": "Set a rate",
   "reason": {
