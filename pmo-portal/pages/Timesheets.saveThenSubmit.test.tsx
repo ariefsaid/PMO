@@ -254,6 +254,19 @@ describe('A row without its SPK can be saved as a draft', () => {
     await waitFor(() => expect(repositoryMocks.saveWeek).toHaveBeenCalledTimes(1));
     expect(repositoryMocks.submit).not.toHaveBeenCalled();
   });
+
+  it('says that the draft save failed beside the missing SPK, and offers a retry', async () => {
+    spkState.missing = true;
+    emptySheetRepository();
+    repositoryMocks.saveWeek.mockRejectedValue(new Error('network'));
+    renderPage();
+    const user = await enterHours();
+    const footer = screen.getByTestId('timesheets-footer');
+    await user.click(within(footer).getByRole('button', { name: /^Save draft$/i }));
+    await waitFor(() => expect(footer).toHaveTextContent('Save failed. Your hours are kept: try again.'));
+    expect(footer).toHaveTextContent('Choose a work order for 1 row first');
+    expect(within(footer).getByRole('button', { name: 'Retry save' })).toBeEnabled();
+  });
 });
 
 describe('JOB-TS-SUBMIT: submitting the week says what is sent and to whom', () => {

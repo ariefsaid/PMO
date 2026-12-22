@@ -1,6 +1,6 @@
 -- Owner ruling 22 Dec 2026 (3044): a Draft row may be saved without its SPK. Submission, every other status and a cancelled SPK keep the refusal.
 begin;
-select plan(34);
+select plan(38);
 insert into organizations (id, name) values
  ('30240000-0000-0000-0000-000000000001','SPK requirement A'),
  ('30240000-0000-0000-0000-000000000002','SPK requirement B');
@@ -22,7 +22,8 @@ insert into timesheets (id, org_id, user_id, week_start_date, status) values
  ('30240000-0000-0000-0000-000000000702','30240000-0000-0000-0000-000000000002','30240000-0000-0000-0000-0000000000b1','2026-06-01','Draft'),
  ('30240000-0000-0000-0000-000000000703','30240000-0000-0000-0000-000000000001','30240000-0000-0000-0000-0000000000a1','2026-06-08','Draft'),
  ('30240000-0000-0000-0000-000000000704','30240000-0000-0000-0000-000000000001','30240000-0000-0000-0000-0000000000a1','2026-06-15','Submitted'),
- ('30240000-0000-0000-0000-000000000705','30240000-0000-0000-0000-000000000001','30240000-0000-0000-0000-0000000000a1','2026-06-22','Approved');
+ ('30240000-0000-0000-0000-000000000705','30240000-0000-0000-0000-000000000001','30240000-0000-0000-0000-0000000000a1','2026-06-22','Approved'),
+ ('30240000-0000-0000-0000-000000000706','30240000-0000-0000-0000-000000000001','30240000-0000-0000-0000-0000000000a1','2026-06-29','Rejected');
 -- This historical project-level entry predates its project's work order.
 insert into timesheet_entries (id, org_id, timesheet_id, project_id, entry_date, hours) values
  ('30240000-0000-0000-0000-000000000711','30240000-0000-0000-0000-000000000001','30240000-0000-0000-0000-000000000701','30240000-0000-0000-0000-0000000000d1','2026-06-01',4);
@@ -35,7 +36,8 @@ insert into work_orders (id, org_id, project_id, title, status, order_value, tax
  ('30240000-0000-0000-0000-000000000404','30240000-0000-0000-0000-000000000001','30240000-0000-0000-0000-0000000000d4','Cancelled two','Cancelled',100,'exclusive',0,now());
 insert into timesheet_entries (id, org_id, timesheet_id, project_id, entry_date, hours, work_order_id) values
  ('30240000-0000-0000-0000-000000000741','30240000-0000-0000-0000-000000000001','30240000-0000-0000-0000-000000000704','30240000-0000-0000-0000-0000000000d1','2026-06-15',2,'30240000-0000-0000-0000-000000000401'),
- ('30240000-0000-0000-0000-000000000751','30240000-0000-0000-0000-000000000001','30240000-0000-0000-0000-000000000705','30240000-0000-0000-0000-0000000000d1','2026-06-22',2,'30240000-0000-0000-0000-000000000401');
+ ('30240000-0000-0000-0000-000000000751','30240000-0000-0000-0000-000000000001','30240000-0000-0000-0000-000000000705','30240000-0000-0000-0000-0000000000d1','2026-06-22',2,'30240000-0000-0000-0000-000000000401'),
+ ('30240000-0000-0000-0000-000000000761','30240000-0000-0000-0000-000000000001','30240000-0000-0000-0000-000000000706','30240000-0000-0000-0000-0000000000d1','2026-06-29',2,'30240000-0000-0000-0000-000000000401');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"30240000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select is((select count(*)::int from timesheet_entries where id='30240000-0000-0000-0000-000000000711'),1,'Historical project-level row remains readable');
@@ -77,8 +79,17 @@ select throws_ok($$ update timesheet_entries set work_order_id=null where id='30
  '23514','Pilih SPK. Proyek ini memakai SPK.','A submitted entry cannot lose its SPK');
 select throws_ok($$ update timesheet_entries set work_order_id=null where id='30240000-0000-0000-0000-000000000751' $$,
  '23514','Pilih SPK. Proyek ini memakai SPK.','An approved entry cannot lose its SPK');
+select throws_ok($$ update timesheet_entries set timesheet_id='30240000-0000-0000-0000-000000000704', entry_date='2026-06-17' where id='30240000-0000-0000-0000-000000000721' $$,
+ '23514','Pilih SPK. Proyek ini memakai SPK.','A row without an SPK cannot move into a submitted week');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"30240000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select lives_ok($$ select public.transition_timesheet('30240000-0000-0000-0000-000000000706','Draft') $$,
+ 'A rejected week returns to Draft');
+select lives_ok($$ select public.save_timesheet_week('30240000-0000-0000-0000-000000000706','2026-06-29',
+ '[{"id":"30240000-0000-0000-0000-000000000761","project_id":"30240000-0000-0000-0000-0000000000d1","entry_date":"2026-06-29","hours":2,"notes":null,"work_order_id":null,"discipline_id":null,"original_work_order_id":"30240000-0000-0000-0000-000000000401","original_discipline_id":null,"original_hours":2,"original_notes":null}]') $$,
+ 'A row of the returned week can lose its SPK while it is a Draft');
+select throws_ok($$ select public.transition_timesheet('30240000-0000-0000-0000-000000000706','Submitted') $$,
+ '23514','Pilih SPK. Proyek ini memakai SPK.','The returned week is refused at submit without its SPK');
 select throws_ok($$ insert into timesheet_entries (org_id,timesheet_id,project_id,entry_date,hours) values
  ('30240000-0000-0000-0000-000000000001','30240000-0000-0000-0000-000000000704','30240000-0000-0000-0000-0000000000d1','2026-06-16',1) $$,
  '23514','Pilih SPK. Proyek ini memakai SPK.','An entry without an SPK is refused on a submitted sheet');

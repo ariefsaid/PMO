@@ -222,7 +222,9 @@ const TimesheetsPage: React.FC = () => {
     saved: t('uxs28.save.saved', 'All changes saved'),
     idle: null,
   }[saveState];
-  const shownSaveStatus = spkMessage ?? (staleWeek ? t('timesheets:saveState.stale', 'This week changed elsewhere. Reload the page, then review your changes.') : saveStatusText);
+  // The missing SPK replaces only a status that needs no action; a stale week, a failed save and a finished save still show, with the SPK reason after them.
+  const spkOnly = spkMessage && (saveState === 'unsaved' || saveState === 'idle' || saveState === 'invalid');
+  const shownSaveStatus = staleWeek ? t('timesheets:saveState.stale', 'This week changed elsewhere. Reload the page, then review your changes.') : spkOnly ? spkMessage : saveStatusText;
 
   const actionProps = {
     total: editTotals.weekly, weekStartDate, hasRows: editGridRows.length > 0, statusText: shownSaveStatus, saveFailed: saveState === 'failed',
