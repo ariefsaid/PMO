@@ -102,6 +102,8 @@ export interface ListGroupConfig<G extends string = string> {
   pending?: boolean;
   /** Hide when the active layout does not support grouping (e.g. calendar or board). */
   hidden?: boolean;
+  /** Width class for the select, for a page that needs its toolbar on one row. */
+  className?: string;
 }
 
 export interface ListExportImportConfig {
@@ -583,7 +585,7 @@ export const ListPage: React.FC<ListPageProps> = ({
         <NativeSelect
           id="list-page-group-by"
           size="sm"
-          className="max-w-80 [&>select]:text-ellipsis"
+          className={cnMerge('max-w-80 [&>select]:text-ellipsis', groupConfig.className)}
           aria-label={groupConfig.label}
           value={groupConfig.value}
           onChange={(e) => groupConfig.onChange(e.target.value)}

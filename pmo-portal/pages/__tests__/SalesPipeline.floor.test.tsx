@@ -150,7 +150,7 @@ describe('Sales pipeline floor — Needs attention', () => {
     await waitFor(() => expect(searchParam('scope')).toBe('Needs attention'));
     expect(screen.getByRole('tab', { name: /Needs attention/ })).toHaveAttribute('aria-selected', 'true');
     // The scope carries the WHOLE stale population, not just the five the card previews.
-    expect(screen.getByTestId('pipeline-result-count')).toHaveTextContent('7 projects');
+    expect(screen.getByTestId('list-page-footer-count')).toHaveTextContent('Showing 1–7 of 7');
   });
 
   it('floor: the Won count in the attention footer opens the Won scope', async () => {
@@ -187,7 +187,7 @@ describe('Sales pipeline floor — scope tabs', () => {
     await userEvent.click(screen.getByRole('tab', { name: /Needs attention/ }));
 
     await waitFor(() => expect(searchParam('scope')).toBe('Needs attention'));
-    expect(screen.getByTestId('pipeline-result-count')).toHaveTextContent('3 projects');
+    expect(screen.getByTestId('list-page-footer-count')).toHaveTextContent('Showing 1–3 of 3');
   });
 });
 

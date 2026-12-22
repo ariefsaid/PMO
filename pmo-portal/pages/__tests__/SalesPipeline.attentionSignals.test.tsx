@@ -303,10 +303,10 @@ describe('AC-IXD-PIPE-W5-C5 — Pipeline table attention signals (N14)', () => {
     };
     renderPage();
     await userEvent.click(screen.getByRole('tab', { name: /Table/i }));
-    const winBar = screen.getByRole('progressbar', { name: /% Go 92%/i });
-    const fill = winBar.querySelector('[data-testid="progress-fill"]')!;
-    expect(fill).toHaveClass('bg-primary-text');
-    expect(fill).not.toHaveClass('bg-destructive');
+    // The table shows the Go percent as a plain figure (the bar no longer fits at 1440); it never takes the at-risk colour.
+    const winFigure = screen.getByLabelText(/% Go 92%/i);
+    expect(winFigure).toHaveTextContent('92%');
+    expect(winFigure.className).not.toMatch(/destructive/);
   });
 
   it('AC-IXD-PIPE-W5-C5-10: stale lost deal shows the aging warning label text (text, not color-only)', async () => {
