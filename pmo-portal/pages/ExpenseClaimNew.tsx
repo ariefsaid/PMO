@@ -5,9 +5,9 @@ import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
-import { PageHeader } from '@/src/components/templates/PageHeader';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormBar, FormErrorStrip, FormGrid, FormSection } from '@/src/components/blocks/form';
+import { FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { Combobox, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Figure } from '@/src/components/blocks/figures';
@@ -223,10 +223,10 @@ const ExpenseClaimNew: React.FC = () => {
 
   return <div className="mx-auto w-full max-w-[720px] pb-24 sm:pb-0">
     <BackBar label={t('expenses.title', 'Expenses')} onBack={() => guardLeave(() => navigate('/expenses'))} />
-    <PageHeader title={t('expenses.form.claimTitle', 'New expense claim')} />
     <FormErrorStrip className="mb-3">{error || undefined}</FormErrorStrip>
     <form className="w-full" onKeyDown={preventImplicitApproval} onSubmit={(event) => { event.preventDefault(); if (!busy && !barReason) void save(event, 'submit'); }} noValidate>
       <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
+      <FormCardTitle>{t('expenses.form.claimTitle', 'New expense claim')}</FormCardTitle>
       <PostingReadinessNote />
       <FormSection legend={t('expenses.form.sections.details', 'Details')}>
         <FormGrid>

@@ -3,9 +3,9 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { PageHeader } from '@/src/components/templates/PageHeader';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormBar, FormGrid } from '@/src/components/blocks/form';
+import { FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { Combobox, DateField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -151,8 +151,8 @@ const MeetingCreate: React.FC = () => {
   return <form onSubmit={onSave} className="mx-auto w-full max-w-[880px]">
     {/* The in-content Back action also guards an unsaved draft on phone. */}
     <BackBar label={t('meetingDetail.backToMeetings', 'Meetings')} phoneOnly onBack={() => guardLeave(() => returnToList())} />
-    <PageHeader title={t('meetings.form.newTitle', 'New meeting')} />
     <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
+      <FormCardTitle>{t('meetings.form.newTitle', 'New meeting')}</FormCardTitle>
     <section className="mb-4" aria-label={t('meetingDetail.form.sections.details', 'Details')}>
       <FormGrid className="grid-cols-2 sm:grid-cols-4">
         <TextField id={title.id} label={t('meetings.form.title.label', 'Title')} required placeholder={t('meetings.form.title.placeholder', 'e.g. Weekly site coordination')} value={title.value} onChange={title.onChange} onBlur={title.onBlur} error={title.error} fullWidth disabled={Boolean(savedMeetingId) || form.isSubmitting} />
