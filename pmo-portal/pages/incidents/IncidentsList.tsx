@@ -2,6 +2,7 @@ import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { listCountText } from '@/src/lib/ui/listCount';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -242,7 +243,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
       title={scope?.projectId && !scope?.workOrderId ? t('projectScope', 'Project incidents') : t('title', 'Incidents')}
       count={allTotal}
       toolbarCount={!isPending && !isError && !isPlaceholderData && allTotal !== undefined
-        ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: total, total: allTotal })
+        ? listCountText(t, { shown: total, total: allTotal, noun: t('countNoun', { count: allTotal, defaultValue_one: 'incident', defaultValue_other: 'incidents' }) })
         : undefined}
       primaryAction={
         closingReportSettings?.enabled ? (

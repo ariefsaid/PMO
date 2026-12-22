@@ -529,7 +529,7 @@
       "performance": "Kinerja"
     },
     "groupBy": {
-      "label": "Kelompokkan menurut",
+      "label": "Kelompokkan",
       "none": "Tidak ada",
       "area": "Wilayah",
       "group": "Grup",
@@ -539,9 +539,14 @@
   },
   "all": {
     "summary": "Ringkasan",
-    "empty": "Anda belum punya $t(common:terms.clientWorkOrder)",
-    "error": "Gagal memuat daftar $t(common:terms.clientWorkOrder) Anda",
-    "noMatch": "Tidak ada $t(common:terms.clientWorkOrder) yang cocok dengan pencarian Anda",
+    "empty": "Belum ada $t(common:terms.clientWorkOrder).",
+    "error": "$t(common:terms.clientWorkOrder) tidak dapat dimuat.",
+    "errorTimeout": "Tidak ada jawaban dalam {{seconds}} detik.",
+    "hiddenReason": "Peran Anda tidak melihatnya. Minta akses ke admin.",
+    "rowPosition": "Baris {{position}} dari {{total}}",
+    "previousRow": "Baris sebelumnya",
+    "nextRow": "Baris berikutnya",
+    "noMatch": "Tidak ada $t(common:terms.clientWorkOrder) yang cocok dengan filter ini.",
     "clearAllFilters": "Hapus semua filter",
     "overdueCount": "Terlambat: {{count}}",
     "search": "Cari menurut nomor, judul, atau proyek",
@@ -566,7 +571,7 @@
       "budgetVariance": "Selisih anggaran",
       "budget": "Anggaran"
     },
-    "costOver": "Melebihi anggaran {{amount}}",
+    "costOver": "Lebih {{amount}}",
     "costRemaining": "Sisa {{amount}}",
     "costBudget": "Anggaran {{amount}}",
     "cannotTotal": "Tidak dapat dijumlah",
@@ -581,8 +586,8 @@
       "over": "Melebihi anggaran",
       "lateShow": "Tampilkan $t(common:terms.clientWorkOrder) yang terlambat ({{count}})",
       "overShow": "Tampilkan $t(common:terms.clientWorkOrder) yang melebihi anggaran ({{count}})",
-      "ofWorkOrders_one": "dari {{count}} perintah kerja",
-      "ofWorkOrders_other": "dari {{count}} perintah kerja"
+      "ofWorkOrders_one": "dari {{count}} $t(common:terms.clientWorkOrder)",
+      "ofWorkOrders_other": "dari {{count}} $t(common:terms.clientWorkOrder)"
     },
     "openRow": "Buka {{label}}",
     "figuresError": "Sebagian angka gagal dimuat.",

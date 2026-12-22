@@ -154,7 +154,7 @@ test('AC-TTPL-004 a planner finds the valve handover template and creates the ri
     await expect(dialog).toBeHidden({ timeout: 15_000 });
 
     const groupName = `${targetCode}: ${templateName}`;
-    await page.getByTestId('tasks-toolbar-row').getByRole('button', { name: 'All', exact: true }).click();
+    await page.getByTestId('tasks-toolbar-row').getByRole('button', { name: /^All\s*\d*$/ }).click();
     await expect(page.getByText(groupName, { exact: true }).first()).toBeVisible({ timeout: 20_000 });
     for (const name of [taskName, subtaskName, followUpName]) {
       await expect(page.getByRole('button', { name: `Open task ${name}`, exact: true })).toBeVisible();

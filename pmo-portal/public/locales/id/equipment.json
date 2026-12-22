@@ -29,6 +29,8 @@
     "usageOnly": "Pemakaian tercatat; belum ada penetapan biaya"
   },
   "assets": {
+    "countNoun_one": "aset",
+    "countNoun_other": "aset",
     "overview": "Ringkasan",
     "countLine_one": "{{count}} aset",
     "countLine_other": "{{count}} aset",
@@ -348,6 +350,8 @@
     "unitsOption": "Jam atau hari yang dicatat"
   },
   "expiry": {
+    "countNoun_one": "dokumen",
+    "countNoun_other": "dokumen",
     "detail": "Nomor / status",
     "empty": "Tidak ada yang kedaluwarsa dalam 30 hari ke depan",
     "emptySub": "Dokumen orang dan peralatan tampil di sini saat mendekati batas.",

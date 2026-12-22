@@ -53,7 +53,7 @@ test('JOB-E09-4 managers filter exceptions and engineers retain their existing f
     // The engineer can see the work order, but the unassigned billing step is outside their role.
     await expect(count).toHaveText(`0 of ${total} work orders`);
     await expect(rows).toHaveCount(0);
-    await expect(page.getByText('No work order matches your search', { exact: true })).toBeVisible();
+    await expect(page.getByText('No work order matches these filters.', { exact: true })).toBeVisible();
     const assigned = await db.from('work_order_billing_steps')
       .update({ assignee_id: '00000000-0000-0000-0000-0000000000a4' })
       .eq('work_order_id', ids[0]).select('id').single();

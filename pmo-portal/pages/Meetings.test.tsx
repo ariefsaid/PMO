@@ -276,7 +276,7 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
   it('keeps the search, filter and matching count together in the toolbar', async () => {
     renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
     const toolbar = screen.getByTestId('meetings-toolbar-row');
-    expect(within(toolbar).getByTestId('list-page-count')).toHaveTextContent('2 of 2');
+    expect(within(toolbar).getByTestId('list-page-count')).toHaveTextContent('2 meetings');
     expect(within(toolbar).getByRole('searchbox', { name: 'Search meetings' })).toBeInTheDocument();
     expect(within(toolbar).getByTestId('meetings-filter-chips')).toBeInTheDocument();
     expect(within(toolbar).getByRole('button', { name: /filter by project filter options/i })).toBeInTheDocument();
@@ -311,7 +311,7 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
     listState.total = 250;
     listState.isPartial = true;
     renderPage();
-    expect(screen.queryByText(/Showing 25 of 250/)).toBeNull();
+    expect(screen.queryByText(/25 of 250 meetings/)).toBeNull();
     expect(screen.getByText('Showing 1 to 25 of 25 loaded')).toBeInTheDocument();
     expect(screen.getByText('More entries are available')).toBeInTheDocument();
   });
@@ -346,7 +346,7 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
     listState.isPlaceholderData = true;
     listState.total = 250;
     renderPage();
-    expect(screen.queryByText(/Showing \d+ of 250/)).toBeNull();
+    expect(screen.queryByText(/\d+ of 250 meetings/)).toBeNull();
   });
 
   it('AC-002 #1325: the project column leads with the short name and titles the contractual one', () => {
@@ -692,7 +692,7 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
     listState.total = undefined;
     listState.unfilteredTotal = 12;
     renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
-    expect(screen.getByText('Showing 1 of 12')).toBeVisible();
+    expect(screen.getByText('1 of 12 meetings')).toBeVisible();
   });
 
   it('keeps the meeting and its known project on screen when the filter read fails and retries only that read', async () => {
@@ -765,7 +765,7 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
     await userEvent.click(screen.getByRole('button', { name: 'Archived' }));
     expect(screen.getByTestId('location-probe').dataset.search).toBe('?archived=1');
-    await userEvent.click(screen.getByRole('button', { name: /^All meetings$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^All meetings\s*\d*$/ }));
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
     expect(within(screen.getByTestId('meetings-toolbar-row')).queryByRole('button', { name: /filter by project filter options/i })).not.toBeInTheDocument();
   });

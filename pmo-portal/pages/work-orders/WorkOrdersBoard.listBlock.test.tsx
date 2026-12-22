@@ -133,12 +133,12 @@ describe('the SPK list on the block', () => {
     h.rows = [row('wo-1', 'Bridge work', 'Issued', 0)];
     renderBoard('/work-orders?status=late');
     expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
-    expect(screen.queryByText('No work order matches your search')).not.toBeInTheDocument();
+    expect(screen.queryByText('No work order matches these filters.')).not.toBeInTheDocument();
   });
   it('retries the exception reads when a late-filtered list cannot be checked', async () => {
     h.exceptionError = true;
     renderBoard('/work-orders?status=late');
-    expect(screen.queryByText('No work order matches your search')).not.toBeInTheDocument();
+    expect(screen.queryByText('No work order matches these filters.')).not.toBeInTheDocument();
     await userEvent.click(screen.getAllByRole('button', { name: /retry/i })[0]);
     expect(h.retryFigures).toHaveBeenCalledOnce();
   });
@@ -467,7 +467,7 @@ describe('the SPK list on the block', () => {
       const toolbarRow = screen.getByTestId('work-orders-toolbar-row');
       expect(await within(toolbarRow).findByTestId('work-orders-filter-chips')).toBeInTheDocument();
       expect(within(toolbarRow).getByTestId('list-page-count')).toHaveTextContent('0 of 2 work orders');
-      expect(screen.getByText('No work order matches your search')).toBeInTheDocument();
+      expect(screen.getByText('No work order matches these filters.')).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
       expect(screen.getByTestId('route-search')).not.toHaveTextContent('q=zzz');
       expect(screen.getByText('Bridge work')).toBeInTheDocument();
@@ -477,12 +477,12 @@ describe('the SPK list on the block', () => {
       h.rows = [];
       h.permission = false;
       const { unmount } = renderBoard();
-      expect(screen.getByText('You have no work orders yet')).toBeInTheDocument();
+      expect(screen.getByText('No work orders yet.')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'New work order' })).toBeNull();
       unmount();
       h.permission = true;
       renderBoard();
-      expect(screen.getByText('You have no work orders yet')).toBeInTheDocument();
+      expect(screen.getByText('No work orders yet.')).toBeInTheDocument();
       expect(screen.getAllByRole('button', { name: 'New work order' }).length).toBeGreaterThan(0);
     });
 

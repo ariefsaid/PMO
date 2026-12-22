@@ -3,6 +3,7 @@ import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useCallback, useMemo, useState } from 'react';
+import { listCountText } from '@/src/lib/ui/listCount';
 import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -166,7 +167,7 @@ const StockReorder: React.FC = () => {
     <ListPage sectionNavigation={<StockTabs />}
       title={t('reorder.title')}
       count={state === undefined ? rows.length : undefined}
-      toolbarCount={unknown ? undefined : t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: rows.length, total: loaded.length })}
+      toolbarCount={unknown ? undefined : listCountText(t, { shown: rows.length, total: loaded.length, noun: t('countNoun', { count: loaded.length, defaultValue_one: 'item', defaultValue_other: 'items' }) })}
       searchConfig={{
         value: search, onChange: setSearch,
         placeholder: t('reorder.worklist.columns.item'),

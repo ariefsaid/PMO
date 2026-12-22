@@ -1,4 +1,6 @@
 {
+  "countNoun_one": "rapat",
+  "countNoun_other": "rapat",
   "editor": {
     "unavailable": "Editor notulen tidak dapat dimuat.",
     "retry": "Coba lagi memuat editor"

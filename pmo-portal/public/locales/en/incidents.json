@@ -1,4 +1,6 @@
 {
+  "countNoun_one": "incident",
+  "countNoun_other": "incidents",
   "recordActivity": { "title": "Activity", "description": "Dates available on this record.", "reported": "Incident date" },
   "recordFrame": {
     "next": "The next step and who can close this issue.",

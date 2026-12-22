@@ -1,6 +1,7 @@
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { listCountText } from '@/src/lib/ui/listCount';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -104,7 +105,7 @@ const ExpiringDocumentsPage: React.FC = () => {
 
   return (
     <ListPage title={t('equipment:expiry.title', 'Expiring documents')} count={isPending || isError ? undefined : rows.length}
-      toolbarCount={isPending || isError ? undefined : t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: rows.length, total: allRows.length })}
+      toolbarCount={isPending || isError ? undefined : listCountText(t, { shown: rows.length, total: allRows.length, noun: t('equipment:expiry.countNoun', { count: allRows.length, defaultValue_one: 'document', defaultValue_other: 'documents' }) })}
       filterBuilder={<ListFilterChips defs={filterDefs} values={{ kind }} onChange={(next) => setParams((current) => {
         const updated = new URLSearchParams(current);
         if (next.kind) updated.set('kind', next.kind); else updated.delete('kind');

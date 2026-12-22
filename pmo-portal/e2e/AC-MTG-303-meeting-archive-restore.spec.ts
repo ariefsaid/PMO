@@ -74,7 +74,7 @@ test('AC-MTG-303: an author can restore an archived meeting and keep its minutes
   await page.getByRole('menuitem', { name: 'Restore' }).click();
   await expect(archivedRow.getByText('Archived')).toHaveCount(0, { timeout: 15_000 });
 
-  await page.getByRole('button', { name: 'All meetings', exact: true }).click();
+  await page.getByRole('button', { name: /^All meetings\s*\d*$/ }).click();
   await expect(page).toHaveURL(/\/meetings$/);
   await page.getByRole('link', { name: `Open ${meetingTitle}` }).click();
   await expect(page.getByTestId('record-header')).toContainText(meetingTitle);

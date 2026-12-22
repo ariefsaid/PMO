@@ -1,5 +1,6 @@
 import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import React, { useMemo, useState } from 'react';
+import { listCountText } from '@/src/lib/ui/listCount';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -217,7 +218,7 @@ const Meetings: React.FC = () => {
       countLine={countLine}
       total={(search || (projectFilter && projectFilter !== 'All')) ? unfiltered.total : total}
       toolbarCount={count !== undefined && !unfiltered.isPlaceholderData && !unfiltered.isPartial && !unfiltered.isError && unfiltered.total !== undefined
-        ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total: unfiltered.total })
+        ? listCountText(t, { shown: count, total: unfiltered.total, noun: tMeetings('countNoun', { count: unfiltered.total, defaultValue_one: 'meeting', defaultValue_other: 'meetings' }) })
         : undefined}
       primaryAction={
         state !== 'loading' && state !== 'empty' && canCreate && (

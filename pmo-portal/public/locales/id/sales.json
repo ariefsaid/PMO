@@ -1,4 +1,5 @@
 {
+  "recordPlural": "proyek",
   "classification": {
     "serviceLineNoun": "lini layanan",
     "sectorNoun": "sektor"
@@ -100,7 +101,7 @@
     "unavailable": "Tidak tersedia"
   },
   "group": {
-    "label": "Kelompokkan menurut",
+    "label": "Kelompokkan",
     "noneOption": "Kelompokkan menurut: Tidak ada",
     "stage": "Kelompokkan menurut: Tahap",
     "client": "Kelompokkan menurut: Klien",

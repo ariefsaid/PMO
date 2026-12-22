@@ -14,6 +14,7 @@ import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDi
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';
 import { PaginationFooter, type PaginationState } from '@/src/components/templates/table/PaginationFooter';
 import { extractNodeText } from '@/src/components/templates/table/dataTableSort';
+import { ListPhoneSortContext } from '@/src/components/templates/table/ListPhoneSortContext';
 import { ListFooterContext } from '@/src/components/templates/table/ListFooterContext';
 import { ListFilterCountContext } from '@/src/components/templates/table/ListFilterCountContext';
 import { ListSummaryTargetContext } from './ListSummaryTargetContext';
@@ -464,8 +465,19 @@ export const ListPage: React.FC<ListPageProps> = ({
     || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || localExport || embeddedExportToOptions)),
   );
 
+  // Every list opens on an All view that shows its count: when a list gives no counts of its own, the first view
+  // ("All") carries the unfiltered count.
+  const allViewCount = showing?.total ?? (typeof total === 'number' ? total : count);
+  const viewOptions = viewsConfig && allViewCount !== undefined
+    && viewsConfig.options.every((o) => o.count === undefined)
+    && ['', 'all', 'All', 'ALL'].includes(viewsConfig.options[0]?.value ?? 'x')
+    ? viewsConfig.options.map((o, i) => i === 0 ? { ...o, count: allViewCount } : o)
+    : viewsConfig?.options;
+
+  const [phoneSortTarget, setPhoneSortTarget] = useState<HTMLElement | null>(null);
+
   const renderViewPills = (compact = false) => {
-    if (!viewsConfig) return null;
+    if (!viewsConfig || !viewOptions) return null;
     if (viewsConfig.pending) {
       return (
         <div
@@ -493,8 +505,8 @@ export const ListPage: React.FC<ListPageProps> = ({
       return (
         <div data-testid="status-filter-scroll" className="inline-flex min-w-0 max-w-full items-center gap-2">
           <ViewToggle
-            options={viewsConfig.options} value={viewsConfig.value} onChange={viewsConfig.onChange}
-            ariaLabel={viewsConfig.ariaLabel} semantics={viewsConfig.semantics}
+            options={viewOptions} value={viewsConfig.value} onChange={viewsConfig.onChange}
+            ariaLabel={viewsConfig.ariaLabel} semantics={viewsConfig.semantics} showZeroCounts
             className={isWideAssembled ? undefined : 'h-auto flex-wrap gap-x-3 group-data-[orientation=horizontal]/tabs:h-auto [&>button]:min-h-11 [&>button]:px-0'}
           />
           {viewsConfig.savedViewsSlot}
@@ -510,7 +522,7 @@ export const ListPage: React.FC<ListPageProps> = ({
             onChange={(e) => viewsConfig.onChange(e.target.value)}
             className="min-w-0 max-w-full font-medium"
           >
-            {viewsConfig.options.map((o) => (
+            {viewOptions.map((o) => (
               <option key={o.value} value={o.value} data-testid={o.testId} aria-label={o.ariaLabel}>{[(o.count ?? (o.value === viewsConfig.value ? count : undefined)) === undefined ? o.label : `${o.label} ${o.count ?? count}`, o.detail].filter(Boolean).join(' · ')}</option>
             ))}
           </NativeSelect>
@@ -545,7 +557,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           disabled={groupConfig.pending}
           aria-busy={groupConfig.pending ? 'true' : undefined}
         >
-          {groupConfig.options.map((o) => <option key={o.value} value={o.value}>{o.value === 'none' ? `${groupConfig.label}: ${t('ui:listPage.none', 'None')}` : o.label.includes(':') ? o.label : `${groupConfig.label}: ${o.label}`}</option>)}
+          {groupConfig.options.map((o) => <option key={o.value} value={o.value}>{o.value === 'none' ? groupConfig.label : o.label.includes(':') ? o.label : `${groupConfig.label}: ${o.label}`}</option>)}
         </NativeSelect>
       </div>
     ) : null;
@@ -604,11 +616,7 @@ export const ListPage: React.FC<ListPageProps> = ({
         </MobileToolbarDisclosure>
         </ListFilterCountContext.Provider>
       ) : null;
-      // A count arriving in the tab strip must not push Options onto another line.
-      // Keep the compact select layout for longer lists and menus.
-      const inlineTabs = viewsConfig && viewsConfig.options.length <= 3
-        && (viewsConfig.semantics === 'tabs' || viewsConfig.semantics === 'toggle');
-      const optionsBySearch = Boolean(searchConfig && inlineTabs && hasOptions);
+      const phoneRow = !(phone && phoneListControls) && Boolean(viewsConfig || optionsMenu);
       const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || optionsMenu || viewsConfig || toolbarCount != null);
       return (
         <div data-testid="list-page-toolbar" className={mobileToolbarClassName}>
@@ -617,16 +625,22 @@ export const ListPage: React.FC<ListPageProps> = ({
               <Toolbar flat className="flex-wrap items-center">
                 {searchConfig && (
                   <div data-testid="list-page-mobile-search-row" className="flex min-w-0 basis-full flex-wrap items-center gap-2">
-                    {renderSearchField(optionsBySearch ? 'min-w-0 flex-[1_1_8rem]' : 'w-full min-w-0')}
-                    {optionsBySearch && optionsMenu}
+                    {renderSearchField('w-full min-w-0')}
                   </div>
                 )}
                 {phone && phoneListControls && <div data-testid="work-orders-phone-controls" className="flex w-full min-w-0 items-center gap-2">{phoneListControls}{optionsMenu}</div>}
-                {viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 max-w-full">
+                {phoneRow ? (
+                  // The picture's phone row: the view, the sort and Options side by side, the count under them.
+                  <div data-testid="list-page-phone-controls" className="flex w-full min-w-0 items-center gap-2">
+                    {viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 flex-1">{renderViewPills(true)}</div>}
+                    <div ref={setPhoneSortTarget} data-testid="list-page-phone-sort" className="min-w-0 flex-1 empty:hidden" />
+                    {optionsMenu}
+                  </div>
+                ) : viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 max-w-full">
                   {renderViewPills(viewsConfig.options.length > 3)}
                 </div>}
-                {toolbarCount != null && <span data-testid="list-page-count" className={cn('shrink-0 text-control text-muted-foreground tabular-nums', !optionsMenu && 'ms-auto')}>{toolbarCount}</span>}
-                {!optionsBySearch && !(phone && phoneListControls) && optionsMenu}
+                {toolbarCount != null && <span data-testid="list-page-count" className={cn('text-control text-muted-foreground tabular-nums', phoneRow ? 'w-full text-end' : cn('shrink-0', !optionsMenu && 'ms-auto'))}>{toolbarCount}</span>}
+                {!phoneRow && !(phone && phoneListControls) && optionsMenu}
               </Toolbar>
             )}
             {mobilePrimaryFilter && <div className="px-3 pb-3">{mobilePrimaryFilter}</div>}
@@ -808,7 +822,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
         <ListFooterContext.Provider value={{ frameHasPager: hasPager || resultsPending, registerTableFooter }}>
           <EmbeddedExportTarget.Provider value={exportTarget}>
-            <ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{bodyClassName ? <div className={bodyClassName}>{children}</div> : <div data-testid="list-page-slot" className="contents [&>p]:px-3">{children}</div>}</ListSummaryTargetContext.Provider>
+            <ListPhoneSortContext.Provider value={phoneSortTarget}><ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{bodyClassName ? <div className={bodyClassName}>{children}</div> : <div data-testid="list-page-slot" className="contents [&>p]:px-3">{children}</div>}</ListSummaryTargetContext.Provider></ListPhoneSortContext.Provider>
           </EmbeddedExportTarget.Provider>
         </ListFooterContext.Provider>
 

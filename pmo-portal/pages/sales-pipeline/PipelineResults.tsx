@@ -3,7 +3,7 @@ import { useOptionalPageParam } from '@/src/hooks/usePageParam';
 import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { ListFooterContext } from '@/src/components/templates/table/ListFooterContext';
 import { useTranslation } from 'react-i18next';
-import { ListState } from '@/src/components/blocks/ListState';
+import { ListState, useListStateCopy } from '@/src/components/blocks/ListState';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 import SalesKanbanBoard from '../../components/SalesKanbanBoard';
 import DraggableSalesBoard from './DraggableSalesBoard';
@@ -25,6 +25,7 @@ export interface PipelineResultsProps {
   hiddenColumns?: ReadonlySet<string>;
   sort?: SortState;
   onSort?: (key: string) => void;
+  onSortChange?: (next: SortState | undefined) => void;
   groupBy?: (row: PipelineProject) => string;
   onOpen: (p: PipelineProject) => void;
   stageIndex: number | null;
@@ -55,6 +56,7 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
   hiddenColumns,
   sort,
   onSort,
+  onSortChange,
   groupBy,
   onOpen,
   stageIndex,
@@ -73,6 +75,7 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
   search,
 }) => {
   const { t } = useTranslation();
+  const copy = useListStateCopy();
   const [requestedPage, setPage] = useOptionalPageParam();
   const [pageSize, setPageSize] = useState(50);
   const page = Math.min(requestedPage, Math.max(1, Math.ceil(filtered.length / pageSize)));
@@ -128,14 +131,14 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
           title={
             classificationsActive && search.trim() === ''
               ? t('sales.boardEmpty.classification.title', 'No projects match these classifications')
-              : t('sales.tableEmpty.search.title', 'No projects match your search')
+              : copy.noMatch(t('sales:recordPlural', 'projects'))
           }
           sub={
             classificationsActive && search.trim() === ''
               ? t('sales.boardEmpty.classification.sub', 'Clear a classification filter to see more projects.')
-              : t('sales.tableEmpty.search.sub', 'Try a different name or customer.')
+              : undefined
           }
-          action={{ label: t('sales.tableEmpty.clearFilters', 'Clear filters'), onClick: clearFilters }}
+          action={{ label: copy.clearAll, onClick: clearFilters }}
         />
       );
     }
@@ -216,7 +219,7 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
           }
           action={
             filtersActive
-              ? { label: t('sales.tableEmpty.clearFilters', 'Clear filters'), onClick: clearFilters }
+              ? { label: copy.clearAll, onClick: clearFilters }
               : undefined
           }
         />
@@ -289,6 +292,7 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
         hiddenColumns={hiddenColumns}
         sort={sort}
         onSort={onSort}
+        onSortChange={onSortChange}
         groupBy={groupBy}
         rowKey={(r) => r.id}
         onActivate={onOpen}
@@ -301,7 +305,7 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
               ? t('sales.tableEmpty.lost.title', 'No lost projects')
               : !narrowedWithinScope && scope === 'Needs attention'
                 ? t('sales.tableEmpty.needsAttention.title', 'No projects need attention')
-                : t('sales.tableEmpty.search.title', 'No projects match your search')
+                : copy.noMatch(t('sales:recordPlural', 'projects'))
         }
         emptySub={
           !narrowedWithinScope && scope === 'Won'
@@ -314,11 +318,11 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
                     'No project has been untouched for {{days}}+ days. Pipeline is active.',
                     { days: String(ATTENTION_THRESHOLD_DAYS) },
                   )
-                : t('sales.tableEmpty.search.sub', 'Try a different name or customer.')
+                : undefined
         }
         emptyAction={
           filtersActive
-            ? { label: t('sales.tableEmpty.clearFilters', 'Clear filters'), onClick: clearFilters }
+            ? { label: copy.clearAll, onClick: clearFilters }
             : undefined
         }
         tableId="salespipeline-table"

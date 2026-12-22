@@ -44,6 +44,8 @@ import {
   workOrderImportProject, workOrderProjects, workOrderSortValue, workOrderSummaryConfig, workOrderViewOptions, isOverBudget,
   type WorkOrderGroupMode,
 } from './workOrdersListView';
+import { isReadTimeout, READ_TIMEOUT_MS } from '@/src/lib/supabase/readTimeoutFetch';
+import { FigureHiddenLine, FigureScope, useFigureReport } from '@/src/components/blocks/figures';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 
 import {
@@ -239,6 +241,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
               : ts('project:workOrderEligibility.unavailable', 'Issue eligibility could not be checked. Refresh this page and try again.');
     return <GateNotice variant="blocked" inline className="mt-1 text-sm">{message}</GateNotice>;
   }, [projectOrderMetadata, projectOrders.isError, projectOrders.isPending, ts]);
+  const lateLine = useCallback((r: DashboardRow) => r.late > 0 && (
+    <span className={projectId ? "block whitespace-nowrap font-medium text-warning-foreground" : worstIds.has(r.id) ? "block whitespace-nowrap font-medium text-destructive-text" : "block whitespace-nowrap"}>{t('all.late', '{{count}} late', { count: r.late })}</span>
+  ), [projectId, worstIds, t]);
   const columns = useMemo<Column<DashboardRow>[]>(() => [
     { key: 'number', header: t('all.col.workOrder', 'Work order'), kind: 'primary', rowHeader: true,
       // A work order with no number leads with its title, so unnumbered rows do not all read the same.
@@ -328,8 +333,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     { key: 'missing', header: t('missing.title', 'Still missing'), align: 'num', size: 118,
       cell: (r) => all.exceptionPending ? '…' : all.exceptionError ? '—' : (r.openSteps === 0 && r.late === 0 ? '—' : (
         <span className="block text-right tabular-nums" data-testid={`wo-missing-${r.id}`}>
+          {!projectId && lateLine(r)}
           {r.openSteps > 0 && <span className="block whitespace-nowrap">{t('all.openSteps', '{{count}} open', { count: r.openSteps })}</span>}
-          {r.late > 0 && <span className={projectId ? "block whitespace-nowrap font-medium text-warning-foreground" : worstIds.has(r.id) ? "block whitespace-nowrap font-medium text-destructive-text" : "block whitespace-nowrap"}>{t('all.late', '{{count}} late', { count: r.late })}</span>}
+          {projectId && lateLine(r)}
         </span>
       )) },
     ...(projectId ? [{ key: 'openTasks', header: t('projectBoard.openTasks', 'Open tasks'), size: 122, cell: (r: DashboardRow) => (
@@ -339,7 +345,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ) }] : []),
     { key: 'end', header: t('all.col.end', 'End'), kind: 'date', align: 'num', size: 108, defaultHidden: !projectId, cell: (r) => (r.end_date ? <span className="whitespace-nowrap">{formatDay(r.end_date)}</span> : '—'),
       exportValue: (r) => r.end_date ?? '', exportType: 'date' },
-  ], [t, ts, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, all.exceptionPending, all.exceptionError, worstIds]);
+  ], [t, ts, lateLine, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, all.exceptionPending, all.exceptionError, worstIds]);
   // #3278: every column header sorts and every column can be hidden; both read the column's own key,
   // so a new column is sortable and choosable the moment it is declared.
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
@@ -475,6 +481,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const onSort = useCallback((key: string) => { setDefaultSort(false); setSort((current) => cycleSort(current, key)); }, []);
   const columnVisibility = useColumnVisibility(WORK_ORDERS_LIST_ID, tableColumns, currentUser?.id, projectId ? undefined : ADDED_HIDDEN_COLUMNS);
   const sorted = useMemo(() => defaultSort ? [...filtered].sort(compareWorst) : (sort ? sortTableRows(filtered, tableColumns, sort) : filtered), [filtered, sort, tableColumns, defaultSort, compareWorst]);
+  // The drawer steps through the whole filtered list in its sort order, not one page of it.
+  const selectedPosition = selectedOrderId ? sorted.findIndex((row) => row.id === selectedOrderId) : -1;
   // The module list keeps its page and page size in the address (E09-REQ-05); the project tab keeps
   // its local state, exactly as it was.
   const isModuleList = !projectId;
@@ -521,6 +529,12 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       })
       : listCountLine)
     : undefined;
+  // A role without a right sees fewer strip figures. One line names them, the reason and the fix (picture, "hidden for this role").
+  const hiddenFigureNames = isModuleList && totalKnown && rows.length > 0 ? [
+    ...(canBilling ? [] : [t('all.tile.orderValue', 'Order value'), t('all.tile.billed', 'Billed'), t('all.tile.toBill', 'Left to bill')]),
+    ...(costState === 'shown' ? [] : [t('all.tile.over', 'Over budget')]),
+  ].map((name) => name.toLocaleLowerCase()) : [];
+  const hiddenFiguresLine = hiddenFigureNames.length > 0 ? <WorkOrdersHiddenFigures names={hiddenFigureNames} /> : null;
   const state = all.isPending || filterPending ? 'loading' : all.isError || filterError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
   return (
     <ListPage
@@ -532,7 +546,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       countLine={totalKnown ? t('listCount', { count: rows.length, defaultValue_one: '{{count}} work order', defaultValue_other: '{{count}} work orders' }) : undefined}
       primaryAction={newButton}
       toolbarCount={toolbarCount}
-      banner={choiceFeedback}
+      banner={choiceFeedback || hiddenFiguresLine ? <>{choiceFeedback}{hiddenFiguresLine}</> : undefined}
       headerSecondaryActions={workInHand}
       summary={rows.length > 0 ? summary : undefined}
       phoneSummaryAfterList={!projectId}
@@ -626,7 +640,6 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         mobileCardTitle={(row) => <div className="space-y-1.5">
           <span className="block font-semibold">{projectId ? (row.wo_number ?? row.title) : row.title}</span>
           {row.wo_number && <span className="block text-control text-muted-foreground">{projectId ? row.title : row.wo_number}</span>}
-          {!projectId && <span className="block text-control text-muted-foreground">{row.project_name ?? '—'}</span>}
           <StatusPill record="workOrder" state={row.status} />
           {billingMilestonePill(row)}
           {projectId && row.status === 'Draft' && may('transition', 'workOrder')
@@ -635,7 +648,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         mobileCardDetails={(row) => <dl className={projectId ? "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-control" : "grid grid-cols-2 gap-x-3 gap-y-2 text-control"}>
           {mobileColumns.map((column) => <div key={column.key} className={projectId ? "contents" : "min-w-0"}>
             <dt className="text-muted-foreground">{column.header}</dt>
-            <dd className={projectId ? "min-w-0 text-right tabular-nums" : "min-w-0 tabular-nums"}>{column.cell(row)}</dd>
+            <dd className={projectId ? "min-w-0 text-right tabular-nums" : "min-w-0 tabular-nums"}>{!projectId && column.key === 'missing' && !all.exceptionPending && !all.exceptionError && (row.late > 0 || row.openSteps > 0)
+              ? [row.late > 0 ? t('all.late', '{{count}} late', { count: row.late }) : null, row.openSteps > 0 ? t('all.openSteps', '{{count}} open', { count: row.openSteps }) : null].filter(Boolean).join(' · ')
+              : column.cell(row)}</dd>
           </div>)}
         </dl>}
         rowKey={(r) => r.id}
@@ -651,20 +666,38 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         cardBelow={640}
         state={state}
         onRetry={() => { if (filterError) all.retryFigures(); else all.refetch(); }}
-        errorTitle={t('all.error', "Couldn't load your work orders")}
+        errorSub={isReadTimeout(all.error) ? t('all.errorTimeout', { seconds: READ_TIMEOUT_MS / 1000, defaultValue: 'No answer in {{seconds}} seconds.' }) : undefined}
+        errorTitle={t('all.error', "Work orders couldn't load.")}
         emptyAction={rows.length === 0 && canCreate ? { label: t('new.action', 'New work order'), onClick: () => setCreating(true) } : undefined}
-        emptyTitle={rows.length > 0 ? t('all.noMatch', 'No work order matches your search') : t('all.empty', 'You have no work orders yet')}
+        emptyTitle={rows.length > 0 ? t('all.noMatch', 'No work order matches these filters.') : t('all.empty', 'No work orders yet.')}
         cardValuesEnd
-        filteredEmpty={rows.length > 0 ? { message: t('all.noMatch', 'No work order matches your search'), clearFiltersLabel: t('all.clearAllFilters', 'Clear all filters'), onClearFilters: clear } : undefined}
+        filteredEmpty={rows.length > 0 ? { message: t('all.noMatch', 'No work order matches these filters.'), clearFiltersLabel: t('all.clearAllFilters', 'Clear all filters'), onClearFilters: clear } : undefined}
       />
       {!projectId && selectedOrder && (
         <Drawer open title={selectedOrder.title} subtitle={selectedOrder.wo_number} onClose={() => setSelectedOrderId(null)}
+          footer={selectedPosition >= 0 ? (
+            <div className="flex items-center justify-between gap-2 text-control text-muted-foreground">
+              <span data-testid="work-orders-drawer-position" className="tabular-nums">
+                {t('all.rowPosition', { position: selectedPosition + 1, total: sorted.length, defaultValue: 'Row {{position}} of {{total}}' })}
+              </span>
+              <span className="flex items-center gap-1">
+                <Button variant="ghost" size="sm" className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8" aria-label={t('all.previousRow', 'Previous row')}
+                  disabled={selectedPosition <= 0} onClick={() => setSelectedOrderId(sorted[selectedPosition - 1].id)}>
+                  <Icon name="chev" aria-hidden className="size-3.5 rotate-180" />
+                </Button>
+                <Button variant="ghost" size="sm" className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8" aria-label={t('all.nextRow', 'Next row')}
+                  disabled={selectedPosition >= sorted.length - 1} onClick={() => setSelectedOrderId(sorted[selectedPosition + 1].id)}>
+                  <Icon name="chev" aria-hidden className="size-3.5" />
+                </Button>
+              </span>
+            </div>
+          ) : undefined}
           headerActions={<Link className={buttonClasses('outline')} to={`/work-orders/${selectedOrder.id}`}
             onClick={(event) => {
               // Back can restore the mounted list, including an open modal.
               if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setSelectedOrderId(null);
             }}>{t('all.openFullPage', 'Open full page')}</Link>}>
-          <DrawerTotals rows={columns.filter((column) => ['progress', 'cost', 'costBasis', 'budget', 'value', 'billed', 'missing', 'end'].includes(column.key))
+          <DrawerTotals rows={columns.filter((column) => ['project', 'status', 'progress', 'cost', 'costBasis', 'budget', 'value', 'billed', 'missing', 'end'].includes(column.key))
             .map((column) => ({ label: column.header, value: column.cell(selectedOrder) }))} />
         </Drawer>
       )}
@@ -689,4 +722,12 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   );
 };
 
-export const WorkOrdersBoard: React.FC<WorkOrdersBoardProps> = (props) => <WorkOrdersBoardContent {...props} />;
+/** The page's one hidden-figures line (the library part), naming the strip figures this role does not see. */
+const WorkOrdersHiddenFigures: React.FC<{ names: string[] }> = ({ names }) => {
+  const { t } = useTranslation('workOrders');
+  const reason = t('all.hiddenReason', 'Your role does not see them. Ask an admin for access.');
+  useFigureReport(names.map((label) => ({ label, reason })));
+  return <FigureHiddenLine named />;
+};
+
+export const WorkOrdersBoard: React.FC<WorkOrdersBoardProps> = (props) => <FigureScope><WorkOrdersBoardContent {...props} /></FigureScope>;
