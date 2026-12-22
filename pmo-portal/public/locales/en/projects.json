@@ -119,6 +119,7 @@
   },
   "contractBasisNote": "Contract amounts are {{basis}}.",
   "sharedManagerNote": "Project manager: {{name}}",
+  "contractBasisNote": "Contract {{basis}}",
   "projectForm": {
     "deputy": {
       "label": "Deputy manager",

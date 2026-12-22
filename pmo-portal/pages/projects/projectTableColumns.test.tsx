@@ -92,11 +92,29 @@ describe('Projects list columns', () => {
     expect(tableColumns.reduce((sum, column) => sum + Math.max(column.size ?? 0, column.key === 'project' ? 200 : 0), 0)).toBeLessThanOrEqual(1068);
   });
 
-  it('names the shared tax basis on the Contract header for screen readers and in the export', () => {
-    const { tableColumns, exportColumns } = columnsFor([project]);
-    render(<>{tableColumns.find((column) => column.key === 'contract')!.header}</>);
-    expect(document.body.textContent?.replace(/\s+/gu, ' ')).toContain('Contract (excl. PPN)');
+  it('says the shared tax basis once in a note, keeps the Contract heading short, and names the basis in the export', () => {
+    // With the basis in the heading, the Indonesian heading took 235 px and pushed the last column off a 1440 screen.
+    const { tableColumns, exportColumns, contractBasisNote } = columnsFor([project]);
+    expect(tableColumns.find((column) => column.key === 'contract')!.header).toBe('Contract');
+    expect(contractBasisNote).toBe('Contract excl. PPN');
     expect(exportColumns.find((column) => column.key === 'contract')?.header).toBe('Contract (excl. PPN)');
+  });
+
+  it('gives no shared basis note when contracts differ or when the reader sees no money', () => {
+    const inclusive = { ...project, id: 'project-inclusive', tax_treatment: 'inclusive' } as ProjectWithRefs;
+    const mixed = columnsFor([project, inclusive]);
+    expect(mixed.contractBasisNote).toBeNull();
+    // A phone card names its own basis only when no note above the list does.
+    const card = render(<MemoryRouter>{mixed.mobileCardDetails(project)}</MemoryRouter>);
+    expect(card.getByText(/excl\. (PPN|tax)/i)).toBeInTheDocument();
+    card.unmount();
+    render(<MemoryRouter>{columnsFor([project]).mobileCardDetails(project)}</MemoryRouter>);
+    expect(screen.queryByText(/excl\. (PPN|tax)/i)).not.toBeInTheDocument();
+    expect(projectTableColumns({
+      filtered: [project], deliverySummary: {}, deliveryPending: false, deliveryError: false,
+      projectMoney: {}, moneyPending: false, moneyError: false, canViewMoney: false,
+      viewerId: null, isAtRiskActual: () => false, onOpen: vi.fn(), t,
+    }).contractBasisNote).toBeNull();
   });
 
   it('AC-2077 project name is a real record link while plain click preserves the existing list-return action', () => {

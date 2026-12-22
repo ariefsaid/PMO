@@ -317,8 +317,9 @@ describe('Projects index — IA-3 (real data)', () => {
     }] as unknown as ProjectWithRefs[];
     try {
       renderPage();
-      // One basis across the visible rows is said once, in the column header, not under every figure.
-      expect(screen.getByRole('columnheader', { name: 'Contract (excl. PPN)' })).toBeInTheDocument();
+      // One basis across the visible rows is said once, in the note above the table, not under every figure.
+      expect(screen.getByRole('columnheader', { name: 'Contract' })).toBeInTheDocument();
+      expect(screen.getByText(/Contract excl\. PPN$/)).toBeInTheDocument();
       expect(screen.queryByTestId('tax-basis')).not.toBeInTheDocument();
       const detail = screen.getByText('excl. tax 11% · DPP 1/1');
       expect(detail).toHaveAttribute('data-testid', 'contract-tax-label-p1');
