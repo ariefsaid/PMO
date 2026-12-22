@@ -307,6 +307,7 @@ const EquipmentAssetDetail: React.FC = () => {
       headerCard
       sidePanel={<RecordDateActivity title={t('equipment:recordActivity.title')} description={t('equipment:recordActivity.description')} label={t('equipment:recordActivity.created')} date={formatDay(asset.created_at)} />}
       parentInBreadcrumb
+      backOnPhone
       trail={[{ label: t('equipment:assets.title', 'Assets'), href: '/equipment/assets' }, { label: asset.name }]}
       back={{ label: t('equipment:assets.title', 'Assets'), onBack: () => navigate('/equipment/assets') }}
       items={[{ value: 'overview', label: t('equipment:assets.overview', 'Overview') }]} value="overview" onChange={() => undefined}

@@ -283,7 +283,7 @@ const StockDocumentDetail: React.FC = () => {
           ariaLabel={t('tabs.documents')}
           idBase="stock-document"
         >
-        <div className="max-w-5xl space-y-4">
+        <div className="flex max-w-5xl flex-col gap-[var(--space-panel-gap)]">
           {d.status === 'Draft' && settling && <StatusNotice tone="neutral" role="status">{t('detail.erp.settling')}</StatusNotice>}
           {d.status === 'Draft' && refusal && !settling && !held && (
             <StatusNotice tone="warning" role="alert">

@@ -514,6 +514,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   return (
     <RecordShell
       parentInBreadcrumb
+      backOnPhone
       className="max-sm:pb-[var(--mobile-action-bar-height,0px)]"
       trail={[{ label: t('title', 'Site reports'), href: '/site-reports' }, { label: recordName }]}
       back={{ label: t('title', 'Site reports'), onBack: () => navigate('/site-reports'), testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}

@@ -10,7 +10,7 @@ import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordDateActivity } from '@/src/components/blocks/ActivityPanel';
-import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -245,6 +245,7 @@ const IncidentDetail: React.FC = () => {
       headerCard
       sidePanel={<RecordDateActivity title={t('recordActivity.title')} description={t('recordActivity.description')} label={t('recordActivity.reported')} date={formatDay(incident.incident_date)} />}
       parentInBreadcrumb
+      backOnPhone
       trail={[{ label: t('title', 'Incidents'), href: '/incidents' }, { label: incident.type }]}
       back={{ label: t('title', 'Incidents'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
@@ -281,8 +282,10 @@ const IncidentDetail: React.FC = () => {
       onChange={goTab}
       ariaLabel={t('detail.tabs.label', 'Issue sections')}
       idBase="incident-detail"
-      beforeTabs={(showNextAction || incident.status !== 'Closed') ? (
-        <RecordSection subline={t('recordFrame.next', 'The next step and who can close this issue.')} title={showNextAction ? t('action.next', 'Next action') : t('nextSteps.title', 'What happens next')} className="mb-[var(--space-panel-gap)]">
+    >
+      <RecordStack>
+      {(showNextAction || incident.status !== 'Closed') && (
+        <RecordSection subline={t('recordFrame.next', 'The next step and who can close this issue.')} title={showNextAction ? t('action.next', 'Next action') : t('nextSteps.title', 'What happens next')}>
       {incident.status !== 'Closed' && (
         <div role="status" data-testid="incident-next-steps" className={showNextAction ? 'mt-4 space-y-1 text-control' : 'space-y-1 text-control'}>
           {showNextAction && <div className="font-semibold">{t('nextSteps.title', 'What happens next')}</div>}
@@ -305,25 +308,24 @@ const IncidentDetail: React.FC = () => {
       )}
 
         </RecordSection>
-      ) : undefined}
-    >
+      )}
       <div
         role="tabpanel"
         id={tabPanelId('incident-detail', knownTab)}
         aria-labelledby={tabId('incident-detail', knownTab)}
         data-testid={`incident-tabpanel-${knownTab}`}
-        className="pt-4 md:pt-6"
+        className="flex flex-col gap-[var(--space-panel-gap)] empty:hidden"
       >
 
       {knownTab === 'overview' && incident.escalated_at && incident.status !== 'Closed' && (
-        <StatusNotice tone="plain" density="inset" flow role="status" data-testid="incident-escalated" className="mb-4">
+        <StatusNotice tone="plain" density="inset" flow role="status" data-testid="incident-escalated">
           <span className="font-semibold">{t('detail.escalated', 'Escalated')}</span>{' '}
           {t('detail.escalatedBody', 'This issue passed its due time on {{date}}; the person in charge and the project manager were told.', { date: formatDay(incident.due_at ?? incident.escalated_at) })}
         </StatusNotice>
       )}
 
       {/* Body — the incident's fields (read-only; edit-in-modal). */}
-      {knownTab === 'overview' && <RecordSection className="mb-4" title={t('detail.section', 'Incident detail')} subline={t('recordFrame.details', 'Status, location and responsibility.')}>
+      {knownTab === 'overview' && <RecordSection title={t('detail.section', 'Incident detail')} subline={t('recordFrame.details', 'Status, location and responsibility.')}>
           <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
             <Field label={t('detail.type', 'Type')} value={incident.type} />
             <Field label={t('col.date', 'Date')} value={formatDay(incident.incident_date)} />
@@ -369,7 +371,7 @@ const IncidentDetail: React.FC = () => {
       )}
 
       {knownTab === 'overview' && (incident.root_cause || rootCauseOpen) && (
-        <RecordSection className="mb-4" title={t('rootCause.heading', 'Root cause')} subline={t('recordFrame.rootCause', 'The recorded cause of this issue.')}>
+        <RecordSection title={t('rootCause.heading', 'Root cause')} subline={t('recordFrame.rootCause', 'The recorded cause of this issue.')}>
             <IncidentRootCause
               value={incident.root_cause ?? null}
               canEdit={canEditRootCause}
@@ -384,7 +386,7 @@ const IncidentDetail: React.FC = () => {
         </RecordSection>
       )}
 
-      {knownTab === 'photos' && <RecordSection className="mb-4" title={t('detail.photos', 'Photos')} subline={t('recordFrame.photos', 'Evidence attached to this issue.')}>
+      {knownTab === 'photos' && <RecordSection title={t('detail.photos', 'Photos')} subline={t('recordFrame.photos', 'Evidence attached to this issue.')}>
           <IncidentEvidence incident={incident} files={files.data ?? []} canAdd={canAddEvidence && incident.status !== 'Closed'} />
       </RecordSection>}
 
@@ -396,6 +398,7 @@ const IncidentDetail: React.FC = () => {
           )}
       </RecordSection>}
       </div>
+      </RecordStack>
 
       {/* Edit modal (managers only) — reuses the shared File/Edit form. */}
       {editOpen && (
