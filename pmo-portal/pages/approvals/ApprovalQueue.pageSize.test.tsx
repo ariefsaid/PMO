@@ -22,3 +22,12 @@ it('keeps the choice reachable on one page once a non-default size is chosen, an
   rerender(<QueuePagination {...one} pageSize={25} defaultPageSize={25} onPageSizeChange={() => {}} />);
   expect(screen.queryByRole('combobox')).toBeNull();
 });
+
+it('draws the pager as the picture does: range at the left, Previous, one position "1 / 3", Next, with no numbered buttons', () => {
+  render(<QueuePagination {...base} page={2} />);
+  expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 1 to 5 of 12');
+  expect(screen.getByTestId('approvals-queue-pagination-position')).toHaveTextContent('2 / 3');
+  expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: /^Page \d/ })).toBeNull();
+});

@@ -43,7 +43,7 @@ describe('decision queue selection', () => {
       const checkbox = screen.getByRole('checkbox', { name: 'Select Waiting item' });
       expect(checkbox).toHaveAttribute('aria-disabled', 'true');
       expect(checkbox).not.toBeChecked();
-      const rule = kind === 'expense' ? 'Check each claim’s receipt separately.' : 'Review each item separately.';
+      const rule = kind === 'expense' ? 'Expense claims are decided one by one. Each claim’s receipt is checked first.' : 'Review each item separately.';
       expect(checkbox).toHaveAccessibleDescription(rule);
       expect(screen.getByText(rule)).toBeVisible();
       fireEvent.click(checkbox);

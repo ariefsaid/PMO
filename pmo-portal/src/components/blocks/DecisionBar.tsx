@@ -10,5 +10,5 @@ export const DecisionBarProvider: React.FC<{ target: HTMLElement | null; blocked
 export const DecisionBar: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const context = useContext(DecisionBarTarget);
   if (!context) return <>{children}</>;
-  return context.target ? createPortal(<fieldset disabled={context.blocked} className="flex min-w-0 flex-1 justify-end">{children}</fieldset>, context.target) : null;
+  return context.target ? createPortal(<fieldset disabled={context.blocked} className="flex min-w-0 flex-1 justify-end max-sm:[&_a]:flex-1 max-sm:[&_button]:flex-1">{children}</fieldset>, context.target) : null;
 };

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { DisclosurePanel } from '@/src/components/blocks/DisclosurePanel';
 import { useTranslation } from 'react-i18next';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
@@ -54,9 +55,7 @@ export function EmployeeLinkConfirmSection() {
       className="mb-4"
       aria-label={t('approvals.employeeLinks.title', 'Employee links awaiting confirmation')}
     >
-      <h2 className="mb-2 text-control font-semibold text-muted-foreground">
-        {t('approvals.employeeLinks.title', 'Employee links awaiting confirmation')}
-      </h2>
+      <DisclosurePanel label={t('approvals.employeeLinks.title', 'Employee links awaiting confirmation')}>
       <EmployeeLinkConfirm
         links={links.data}
         profileOptions={profileOptions}
@@ -71,6 +70,7 @@ export function EmployeeLinkConfirmSection() {
           }
         }}
       />
+      </DisclosurePanel>
     </section>
   );
 }

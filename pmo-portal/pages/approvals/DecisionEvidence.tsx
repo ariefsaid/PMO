@@ -19,8 +19,9 @@ export const DecisionEvidenceFacts: React.FC<{ item: FactsItem }> = ({ item }) =
       : t('row.waitingDays', { count: item.ageDays, defaultValue_one: '{{count}} day', defaultValue_other: '{{count}} days' });
   const since = item.createdAt ? formatDay(item.createdAt) : '—';
   const facts: Array<{ label: string; value: React.ReactNode; testId?: string }> = [
-    { label: t('evidence.requestedBy', 'Requested by'), value: item.requester ?? '—' },
-    { label: t('evidence.amount', 'Amount'), value: <span className="tabular-nums">{item.amountLabel ?? '—'}</span> },
+    // A kind whose queue read carries no author or amount leaves those two facts out instead of drawing a dash.
+    ...(item.requester ? [{ label: t('evidence.requestedBy', 'Requested by'), value: item.requester as React.ReactNode }] : []),
+    ...(item.amountLabel ? [{ label: t('evidence.amount', 'Amount'), value: <span className="tabular-nums">{item.amountLabel}</span> }] : []),
     { label: t('evidence.waiting', 'Waiting'), value: since === '—' ? age : `${age} · ${t('evidence.since', 'since {{date}}', { date: since })}`, testId: 'decision-evidence-age' },
   ];
   return (
@@ -56,7 +57,7 @@ export const DecisionBarFrame: React.FC<{
       className={`${visible ? '' : 'hidden'} lg:col-span-2 flex min-w-0 items-center gap-3 border-t border-border bg-background p-3 lg:-mx-3 lg:px-6 lg:rounded-b-xl lg:sticky lg:bottom-0 lg:z-20 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--phone-nav-height)] max-lg:z-30`}
     >
       {!bulk && title && <span className="text-control text-muted-foreground max-lg:hidden"><Trans t={t} i18nKey="approvalInbox:decisionFor" defaults="Decision for <b>{{title}}</b>" values={{ title }} components={{ b: <b className="font-semibold text-foreground" /> }} /></span>}
-      {!bulk && evidenceFailed && <span role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}
+      {!bulk && evidenceFailed && <span role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded. Reload it before you decide.')}</span>}
       {bulk}
       {children}
       <div ref={targetRef} className={bulk ? 'hidden' : 'flex min-w-0 flex-1 justify-end'} />
@@ -92,9 +93,9 @@ export const DecisionEvidenceHeader: React.FC<{
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <div className="flex flex-wrap items-center gap-2 text-control text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span data-testid="decision-evidence-kind"><StatusBadge tone="neutral">{item.kindLabel}</StatusBadge></span>
-          {item.code && <span data-testid="decision-evidence-code" className="record-id">{item.code}</span>}
+          {item.code && <span data-testid="decision-evidence-code" className="record-id text-xs">{item.code}</span>}
         </div>
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="min-w-0 break-words text-lg font-semibold tracking-[-0.01em]">{item.title}</h2>
