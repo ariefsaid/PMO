@@ -299,6 +299,7 @@ const Projects: React.FC = () => {
   const toolbar = projectsToolbar({ model, prepareExport, t, canViewMoney, moreOpen, setMoreOpen });
 
   return (
+    <>
     <ListPage
       title={t('projects.title', 'Projects')}
       count={all.length}
@@ -349,7 +350,6 @@ const Projects: React.FC = () => {
             {sharedManager && <p>{t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager })}</p>}
           </>
         )}
-        after={<WorkInHandSummary testId="projects-work-in-hand" />}
       >
       {projectScopeRead && tasksError && (
         <ListState variant="error" title={t('projectDetail.tasks.errorTitle', 'Tasks could not be loaded.')} onRetry={() => void refetchTasks()} />
@@ -466,6 +466,9 @@ const Projects: React.FC = () => {
       /></React.Suspense>}
       </ListBody>
     </ListPage>
+    {/* Work in hand is its own card on the page background, not a panel inside the list card. */}
+    <WorkInHandSummary testId="projects-work-in-hand" className="mt-4" />
+    </>
   );
 };
 

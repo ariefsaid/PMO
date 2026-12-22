@@ -31,7 +31,7 @@
     "noWorkOrder": "Tanpa $t(common:terms.clientWorkOrder)",
     "category": "Kategori",
     "noCategory": "Tanpa kategori",
-    "vendor": "Pemasok",
+    "vendor": "Supplier",
     "quantity": "Jumlah",
     "rate": "Tarif",
     "from": "Dari",

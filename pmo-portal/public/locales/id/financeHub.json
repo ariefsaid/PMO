@@ -215,10 +215,10 @@
     "group": {
       "label": "Kelompokkan menurut",
       "none": "Kelompokkan menurut: Tidak ada",
-      "supplier": "Kelompokkan menurut: Pemasok",
+      "supplier": "Kelompokkan menurut: Supplier",
       "project": "Kelompokkan menurut: Proyek"
     },
-    "invoiceAgeContext": "sejak tanggal tagihan pemasok"
+    "invoiceAgeContext": "sejak tanggal tagihan supplier"
   },
   "nav": {
     "finance": "Keuangan",

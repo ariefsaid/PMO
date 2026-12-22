@@ -328,8 +328,8 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
       header: t('projects.columns.progress', 'Progress'),
       keepWhenBlank: deliveryError,
       kind: 'percent',
-      size: 110,
-      minSize: 88,
+      size: 132,
+      minSize: 108,
       maxSize: 160,
       sortValue: (p) => (deliveryError || deliveryPending ? null : deliverySummary?.[p.id]?.deliveryPct ?? null),
       exportValue: (p) => deliveryError || deliveryPending || deliverySummary?.[p.id]?.deliveryPct == null ? '' : Math.round(deliverySummary[p.id].deliveryPct!),
@@ -448,7 +448,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
         {cellOf('project', p)}
         {(p.client || ids || p.end_client) && (
           <div className="mt-1 flex min-w-0 flex-wrap gap-x-3 break-words text-sm font-normal text-muted-foreground" onClick={(event) => event.stopPropagation()}>
-            {p.client && <CompanyNameLink companyId={p.client_id} name={companyDisplayName(p.client)} className="inline" />}
+            {p.client && <CompanyNameLink companyId={p.client_id} name={companyDisplayName(p.client)} className="inline font-normal text-muted-foreground" />}
             {ids && <span className="record-id whitespace-normal wrap-anywhere overflow-visible text-clip" title={ids}>{ids}</span>}
             {p.end_client && <span>{companyDisplayName(p.end_client)}</span>}
           </div>

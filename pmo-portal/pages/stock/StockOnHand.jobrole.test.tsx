@@ -89,7 +89,7 @@ describe('AC-3285 Stock on hand — the Storekeeper’s job', () => {
     expect(document.querySelector('[data-slot="filter-chip"]')).not.toBeNull();
 
     // Does the job: the item opens its ledger, which is how a keeper reads where the stock went.
-    expect(screen.getByRole('link', { name: 'CAB' })).toHaveAttribute('href', '/stock/ledger?item=i2');
+    expect(screen.getByRole('link', { name: 'Cable 4mm' })).toHaveAttribute('href', '/stock/ledger?item=i2');
 
     // Exports what is shown: on a wide screen the Export & import menu holds it, on a narrow one the
     // Options disclosure does — click whichever the block rendered, then its Export.

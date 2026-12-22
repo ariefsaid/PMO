@@ -126,7 +126,7 @@ export interface ListPageProps {
   /** Optional phone-only controls and placement for a list-specific layout. */
   phoneListControls?: React.ReactNode;
   phoneSummaryAfterList?: boolean;
-  /** On a phone the primary action stays at the right of the title. */
+  /** On a phone the primary action stays at the right of the title (the default); pass false to let it drop under a long title. */
   headerActionBesideOnPhone?: boolean;
   /** On a wide screen the layout switch rides the title row beside the page actions, so a long toolbar keeps one row. */
   layoutsInHeader?: boolean;
@@ -313,7 +313,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   summaryFlush = false,
   phoneListControls,
   phoneSummaryAfterList = false,
-  headerActionBesideOnPhone = false,
+  headerActionBesideOnPhone = true,
   layoutsInHeader = false,
   searchConfig,
   viewsConfig,

@@ -660,9 +660,9 @@
     "savedChecks": "Pemeriksaan sewa tersimpan",
     "unlinked": "Invoice belum ditautkan",
     "warningOnly": "Sengketa memberi peringatan kepada Keuangan; hak persetujuan dan nilai tidak berubah.",
-    "supplierInvoice": "Invoice pemasok",
+    "supplierInvoice": "Invoice supplier",
     "note": "Catatan petugas",
-    "invoicesFailed": "Invoice pemasok tidak dapat dimuat."
+    "invoicesFailed": "Invoice supplier tidak dapat dimuat."
   },
   "block": {
     "groupBy": "Kelompokkan menurut",

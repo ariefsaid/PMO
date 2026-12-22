@@ -4,12 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { formatQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import type { FreeReservedRow } from '@/src/lib/repositories/stockReservations';
 
-const Figure: React.FC<{ qty: string; unitCode: string }> = ({ qty, unitCode }) => (
+const Figure: React.FC<{ qty: string; unitCode: string }> = ({ qty, unitCode }) => {
+  // The same unit word as the quantity column ("buah", not "pcs").
+  const { t } = useTranslation('stock');
+  const unit = unitCode ? stockUnitCode(unitCode, t) : '';
   // The number never breaks; a long unit code wraps under it rather than running past the column's right edge.
-  <span className="tabular-nums"><span className="whitespace-nowrap">{formatQuantity(qty, getNumberLocale())}</span>{unitCode && <span className="break-words text-muted-foreground"> {unitCode}</span>}</span>
-);
+  return <span className="tabular-nums"><span className="whitespace-nowrap">{formatQuantity(qty, getNumberLocale())}</span>{unit && <span className="break-words text-muted-foreground"> {unit}</span>}</span>;
+};
+
 
 /** The free quantity of one item at one location (#2693): its own right-aligned figure. Rendered only while reservations are on. */
 export const FreeFigure: React.FC<{ figures: FreeReservedRow | undefined; unitCode: string }> = ({ figures, unitCode }) =>

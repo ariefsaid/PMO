@@ -271,10 +271,10 @@ describe('Projects index — IA-3 (real data)', () => {
       // PL-A: identifiers share ONE muted secondary line (no per-row references disclosure); the label stays for AT.
       // AC-CELL-FIT-001: each identifier is its own piece, so the line can wrap between them.
       const number = screen.getByTitle('PMO-26-0042');
-      expect(within(number).getByText('PMO-26-0042')).toHaveClass('record-id');
+      expect(number).toHaveClass('record-id');
       expect(screen.getByTitle('CLIENT-77')).toHaveTextContent(/CLIENT-77$/);
       expect(screen.queryByText('More project references')).not.toBeInTheDocument();
-      expect(within(number).getByText('PMO Project Number:')).toHaveClass('sr-only');
+      expect(screen.getByText('PMO Project Number:')).toHaveClass('sr-only');
     } finally {
       projectsState.data = prev;
     }

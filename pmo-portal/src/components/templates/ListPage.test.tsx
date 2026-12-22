@@ -323,9 +323,9 @@ describe('ListPage template', () => {
       expect(screen.getByTestId('list-page-count')).toHaveClass('w-full', 'text-end');
     });
 
-    it('keeps the primary action beside the title on a phone when the page asks for it', () => {
+    it('keeps the primary action beside the title on a phone', () => {
       phoneOn();
-      renderPage({ primaryAction: <button type="button">New order</button>, headerActionBesideOnPhone: true, searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' } });
+      renderPage({ primaryAction: <button type="button">New order</button>, searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' } });
       expect(screen.getByTestId('list-page-header')).toHaveClass('flex-nowrap');
     });
 
