@@ -19,6 +19,6 @@ export async function chooseStatus(page: Page, name: RegExp): Promise<void> {
 export async function expectStatus(page: Page, name: RegExp): Promise<void> {
   const { tab, select } = parts(page, name);
   await expect(tab.or(select).first()).toBeVisible({ timeout: 20_000 });
-  if (await tab.isVisible()) await expect(tab).toHaveAttribute('aria-selected', 'true');
+  if (await tab.isVisible()) await expect(tab).toHaveAttribute(await tab.getAttribute('aria-pressed') === null ? 'aria-selected' : 'aria-pressed', 'true');
   else await expect(select.locator('option:checked')).toHaveText(name);
 }
