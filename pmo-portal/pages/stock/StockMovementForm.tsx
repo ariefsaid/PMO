@@ -106,6 +106,8 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const tags = useStockTags(true, kindNow === 'receive');
   // The unit cost shows its thousands separators while it is not being edited; the typed text itself is never changed.
   const [editingCost, setEditingCost] = useState<number | null>(null);
+  // Left alone, the field shows the number the posting will use: the same parser reads it. Unreadable text stays as typed.
+  const shownUnitCost = (text: string) => { const posted = parseUnitCost(text); return posted ? formatNumberExact(Number(posted)) : text; };
   const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
 
   const requestId = useRef<string>(crypto.randomUUID()); // stable across retries of one submit (FR-STK-015)
@@ -454,7 +456,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                           prefix={currency}
                           inputMode="decimal"
                           autoComplete="off"
-                          value={editingCost === l.key || !/^\d+(\.\d{1,4})?$/.test(l.unitCost) ? l.unitCost : formatNumberExact(Number(l.unitCost))}
+                          value={editingCost === l.key ? l.unitCost : shownUnitCost(l.unitCost)}
                           onFocus={() => setEditingCost(l.key)}
                           onBlur={() => setEditingCost(null)}
                           onChange={(v) => setLine(l.key, { unitCost: v })}
