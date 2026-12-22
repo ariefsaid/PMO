@@ -83,12 +83,15 @@ export function useUnwrappedColumnWidths(
               while (parent !== cell && parent.parentElement && getComputedStyle(parent).display === 'inline') parent = parent.parentElement;
               const range = document.createRange();
               range.selectNodeContents(node);
+              // An item in a wrapping row can move to the next line, so its place on this line is not room it needs.
+              const wrapping = parent.closest('.flex-wrap');
+              const rowLeft = wrapping && cell.contains(wrapping) ? wrapping.getBoundingClientRect().left : undefined;
               const text = texts.get(parent) ?? { width: 0, left: Infinity, content: '', nowrap: getComputedStyle(parent).whiteSpace === 'nowrap' };
               text.content += node.textContent;
               for (const rect of Array.from(range.getClientRects?.() ?? [])) {
                 // A line break swallows one space.
                 text.width += rect.width + (text.width > 0 ? 4 : 0);
-                text.left = Math.min(text.left, rect.left - cellLeft);
+                text.left = Math.min(text.left, (rowLeft ?? rect.left) - cellLeft);
               }
               texts.set(parent, text);
             }
