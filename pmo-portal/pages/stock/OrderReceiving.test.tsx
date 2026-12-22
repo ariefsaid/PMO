@@ -38,7 +38,8 @@ vi.mock('@/src/lib/repositories/orderReceiving', () => ({
 import OrderReceiving from './OrderReceiving';
 
 function LocationProbe() {
-  return <output data-testid="receipt-url">{useLocation().search}</output>;
+  const location = useLocation();
+  return <><output data-testid="receipt-url">{location.search}</output><output data-testid="receipt-path">{location.pathname}</output></>;
 }
 
 async function mount(orderId = 'po') {
@@ -71,6 +72,16 @@ describe('receive against order workflow', () => {
     expect(within(bar).getByRole('button', { name: 'Record receipt' })).toBeDisabled();
     await pickOption(screen.getByLabelText('Purchase order'), /PO-1/);
     expect(within(bar).getByText('Choose a warehouse first')).toBeInTheDocument();
+  });
+  it('shows a ghost Cancel that leaves the form, beside a primary that names the receipt and its line count once a count is typed', async () => {
+    const user = await mount();
+    const bar = screen.getByTestId('form-bar');
+    expect(within(bar).getByRole('button', { name: 'Record receipt' })).toBeDisabled();
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
+    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '4');
+    expect(within(bar).getByRole('button', { name: 'Record receipt of 1 line' })).toBeEnabled();
+    await user.click(within(bar).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByTestId('receipt-path')).toHaveTextContent('/stock/documents');
   });
   it('shows the shared action bar', async () => {
     await mount();
@@ -199,7 +210,7 @@ describe('receive against order workflow', () => {
     expect(screen.queryByText(/Ordered 10/)).not.toBeInTheDocument();
     await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
     await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '4');
-    await user.click(screen.getByRole('button', { name: 'Record receipt' }));
+    await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
     expect(h.receive).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
     expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ orderId: 'po', warehouseId: 'wh', lines: [{ item_id: 'line', quantity: '4' }] }));
@@ -211,15 +222,15 @@ describe('receive against order workflow', () => {
     await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
     expect(screen.queryByLabelText(/^Passed/)).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '6');
-    await user.click(screen.getByRole('button', { name: 'Record receipt' }));
+    await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(await screen.findByText('Enter a number, zero or more (3 decimals at most).')).toBeInTheDocument();
     await user.type(screen.getByLabelText(/^Passed/), '5');
     await user.type(screen.getByLabelText(/^Rejected/), '1');
-    await user.click(screen.getByRole('button', { name: 'Record receipt' }));
+    await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
     expect(await screen.findByText('Say why some is rejected.')).toBeInTheDocument();
     await user.type(screen.getByLabelText(/Why is some rejected/), 'wet');
-    await user.click(screen.getByRole('button', { name: 'Record receipt' }));
+    await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
     expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ item_id: 'line', quantity: '6', rejected: '1', reject_note: 'wet' }] }));
   });
@@ -247,8 +258,8 @@ describe('receive against order workflow', () => {
     const user = await mount();
     await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
     await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '1,5');
-    expect(screen.getByRole('button', { name: 'Record receipt' })).toBeEnabled();
-    await user.click(screen.getByRole('button', { name: 'Record receipt' }));
+    expect(screen.getByRole('button', { name: /^Record receipt/ })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
     expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ item_id: 'line', quantity: '1.5' }] }));
   });
@@ -298,7 +309,7 @@ describe('E13 STO-1 job events on the receiving screen', () => {
     const user = await mount();
     await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
     await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '4');
-    await user.click(screen.getByRole('button', { name: 'Record receipt' }));
+    await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
   }
 

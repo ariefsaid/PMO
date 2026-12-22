@@ -1375,7 +1375,9 @@
     "lines": "Order lines",
     "qualityTitle": "Quality check",
     "receipts": "Receipts",
-    "countedColumn": "Counted"
+    "countedColumn": "Counted",
+    "recordCount_one": "Record receipt of {{count}} line",
+    "recordCount_other": "Record receipt of {{count}} lines"
   },
   "materialCompletion": {
     "title": "Material completion",

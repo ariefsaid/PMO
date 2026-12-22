@@ -1375,7 +1375,9 @@
     "lines": "Baris pesanan",
     "qualityTitle": "Pemeriksaan mutu",
     "receipts": "Penerimaan",
-    "countedColumn": "Dihitung"
+    "countedColumn": "Dihitung",
+    "recordCount_one": "Catat penerimaan {{count}} baris",
+    "recordCount_other": "Catat penerimaan {{count}} baris"
   },
   "materialCompletion": {
     "title": "Penyelesaian material",

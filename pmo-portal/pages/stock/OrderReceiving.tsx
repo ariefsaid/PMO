@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -103,6 +103,7 @@ export default function OrderReceiving() {
   const may = usePermission();
   const refusal = useRefusalLine();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const day = useFxOrgDay(true);
   const [warehouse, setWarehouse] = useState('');
   const [date, setDate] = useState('');
@@ -177,6 +178,7 @@ export default function OrderReceiving() {
       ? <span className="tabular-nums whitespace-nowrap">{formatQuantity(String(r.line.rejected), getNumberLocale())}<span className="block text-control text-muted-foreground">{r.line.reject_note ?? ''}</span></span> : null },
   ];
   const canRecord = !!warehouse && !!(date || day.day) && Object.values(quantities).some((q) => isPositiveDecimal(normalizeDecimal(q))) && !Object.values(quantities).some((q) => q !== '' && !isPositiveDecimal(normalizeDecimal(q)));
+  const lineCount = Object.values(quantities).filter((q) => isPositiveDecimal(normalizeDecimal(q))).length;
   const barReason = viewOnly ? t('form.viewOnly')
     : pending ? t('form.bar.loadDetails')
     : failure ? t('form.bar.retryDetails')
@@ -188,6 +190,7 @@ export default function OrderReceiving() {
                 : !(date || day.day) ? t('form.bar.enterDate')
                   : !Object.values(quantities).some((q) => q.trim()) ? t('form.receiveBar.enterQuantity')
                     : !canRecord ? t('form.bar.enterValidQuantity') : undefined;
+  const ready = !barReason && canReceive && canRecord;
   return <div className="space-y-6 pb-24 md:pb-0">
     <PageHeader title={t('receiving.title')} action={<OrderReceivingSetting />} />
     {pending ? <ListState variant="loading" rows={3} /> : failure ? <div role="alert" className="space-y-2"><p>{t('receiving.loadError')}</p><Button variant="outline" disabled={orders.isFetching} onClick={() => { retryOrders(); void warehouses.refetch(); void mine.refetch(); }}>{t('receiving.retry')}</Button></div> : <>
@@ -225,7 +228,7 @@ export default function OrderReceiving() {
 
       </>)}
     </>}
-    <FormBar submitLabel={t('receiving.record')} hideCancel onCancel={() => {}} onSubmit={askToRecord} loading={busy} disabled={Boolean(barReason) || !canReceive || !canRecord} reason={barReason} />
+    <FormBar submitLabel={ready ? t('receiving.recordCount', { count: lineCount }) : t('receiving.record')} cancelLabel={t('receiving.cancel')} onCancel={() => navigate('/stock/documents')} onSubmit={askToRecord} loading={busy} disabled={!ready} reason={barReason} />
     {!pending && !failure && orderId && !order.isPending && !order.isError && data && data.requests.length > 0 && <section className="space-y-3" aria-label={t('receiving.receipts')}>
           <h2 className="text-base font-semibold">{t('receiving.receipts')}</h2>
           <DataTable<ReceiptRow> rows={receiptRows} columns={receiptColumns} rowKey={(r) => r.key} tableId="order-receiving-receipts" accessibleName={t('receiving.receipts')} embedded cardValuesEnd
