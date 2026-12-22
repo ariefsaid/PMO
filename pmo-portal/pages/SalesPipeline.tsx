@@ -113,7 +113,15 @@ const SalesPipeline: React.FC = () => {
         </span>
       ) : undefined}
       help={t('sales:options.weightedNote', 'Value × chance of winning')}
-      headerSubtitle={<FigureHiddenLine compact />}
+      headerSubtitle={<>
+        <FigureHiddenLine compact />
+        {ready && m.isDesktop && (
+          <span className="flex items-center gap-x-4 text-control">
+            <button type="button" className="whitespace-nowrap font-medium text-primary-text hover:underline" onClick={() => m.setScope('Won')}>{t('sales:options.wonCountShort', 'Won {{n}}', { n: m.wonState === 'ready' ? m.won.length : '—' })}</button>
+            <button type="button" className="whitespace-nowrap font-medium text-primary-text hover:underline" onClick={() => m.setScope('Lost')}>{t('sales:options.lostCountShort', 'Lost {{n}}', { n: m.lostState === 'ready' ? m.lost.length : '—' })}</button>
+          </span>
+        )}
+      </>}
       primaryAction={<NewProjectButton m={m} />}
       banner={m.state === 'loading' && m.isDesktop ? (
         <div className="panel-card mb-4 p-[var(--panel-inset)]"><ListState variant="loading" rows={2} /></div>
@@ -122,7 +130,7 @@ const SalesPipeline: React.FC = () => {
         <div className="space-y-4">
           {figures}
           <div className="grid items-start gap-4">
-          <div className="min-w-0 xl:max-w-sm"><NeedsAttentionCard m={m} onOpen={setPreview} compact omitCount /></div>
+          {attentionDeals(m).length > 0 && <div className="min-w-0 xl:max-w-sm"><NeedsAttentionCard m={m} onOpen={setPreview} compact omitCount omitLinks /></div>}
           <div className="min-w-0">
             <PipelineFunnel projection={m.funnel} selectedIndex={m.stageIndex} stageLabel={m.stageLabel} onSelectStage={(s) => m.selectStage(s)} />
             {m.view === 'kanban' && <p className="mt-2 text-control text-muted-foreground">{boardCaption}</p>}
