@@ -784,7 +784,10 @@ describe('WorkOrderDetail', () => {
     h.canBilling = false;
     await renderPage('cost');
     expect(screen.queryByTestId('wo-page-pva')).toBeNull();
-    // With no breakdown above it, the ledger is the only cost content and stays drawn.
+    // The page says once that cost and plan are hidden, and the cost records stay one link away.
+    expect(screen.getAllByRole('status').filter((el) => el.textContent?.includes('Cost and plan are hidden'))).toHaveLength(1);
+    expect(document.getElementById('work-order-cost-ledger')).toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: 'Open cost records' }));
     expect(document.getElementById('work-order-cost-ledger')).not.toBeNull();
   });
   it('AC-WORP-001 shows number, title, status, project and order value', async () => {

@@ -151,7 +151,7 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   ];
   return (
     <div className="flex flex-col gap-[var(--space-section)]" data-testid="wo-page-daily-target">
-      <RecordSection title={title} actions={nav}>
+      <RecordSection title={sectionTitle} actions={nav}>
         {monthOnly ? (
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-control sm:grid-cols-2">
             {figure('wo-daily-mtd-target', targetToDateLabel, data.hasTarget ? money(data.mtdTarget) : none, targetToDateCaption, inStrip && monthOnly)}
