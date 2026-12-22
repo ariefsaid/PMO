@@ -545,7 +545,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           disabled={groupConfig.pending}
           aria-busy={groupConfig.pending ? 'true' : undefined}
         >
-          {groupConfig.options.map((o) => <option key={o.value} value={o.value}>{o.value === 'none' ? `${groupConfig.label}: ${t('ui:listPage.none', 'None')}` : o.label.includes(':') ? o.label : `${groupConfig.label}: ${o.label}`}</option>)}
+          {groupConfig.options.map((o) => <option key={o.value} value={o.value}>{o.value === 'none' ? groupConfig.label : o.label.includes(':') ? o.label : `${groupConfig.label}: ${o.label}`}</option>)}
         </NativeSelect>
       </div>
     ) : null;

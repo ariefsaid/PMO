@@ -69,8 +69,8 @@ describe('list frame', () => {
     viewport(true);
     render(<ListPage title="Orders" groupConfig={{ label: 'Group by', value: 'none', onChange: vi.fn(), options: [{ value: 'none', label: 'Group by: None' }] }} />);
     const toolbar = screen.getByTestId('list-page-toolbar');
-    expect(within(toolbar).getByRole('combobox', { name: 'Group by' })).toHaveTextContent('Group by: None');
-    expect(within(toolbar).queryByText('Group by', { exact: true })).not.toBeInTheDocument();
+    expect(within(toolbar).getByRole('combobox', { name: 'Group by' })).toHaveTextContent(/^Group by$/);
+    expect(within(toolbar).getAllByText('Group by', { exact: true })).toHaveLength(1);
   });
 
   it('keeps an applied manager filter removable in the toolbar', async () => {
@@ -92,7 +92,7 @@ describe('list frame', () => {
     expect(within(toolbar).queryByRole('button', { name: /Manager/ })).not.toBeInTheDocument();
     await userEvent.click(within(toolbar).getByRole('button', { name: /Options/ }));
     expect(within(toolbar).getByRole('button', { name: /Manager/ })).toBeInTheDocument();
-    expect(within(toolbar).getByRole('combobox', { name: 'Group by' })).toHaveTextContent('Group by: None');
+    expect(within(toolbar).getByRole('combobox', { name: 'Group by' })).toHaveTextContent(/^Group by$/);
   });
   it('shows the number of active phone filters while the options panel is closed', async () => {
     viewport(false);
