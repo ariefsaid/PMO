@@ -13,12 +13,12 @@ export function SettingSlot({ children, split = false }: { children: React.React
 }
 
 /** An Administration group on the template: keeps the anchor id the page links to, and the section title and note. */
-export function AdminSection({ id, description, note, hidden = false, children }: { id: string; /** The page already names the group, so the card heads itself Settings. */ title?: string; description?: string; note?: string; hidden?: boolean; children: React.ReactNode }) {
+export function AdminSection({ id, title, description, note, hidden = false, children }: { id: string; /** The page already names the group, so the card heads itself Settings. A screen reader still hears this name. */ title?: string; description?: string; note?: string; hidden?: boolean; children: React.ReactNode }) {
   const { t } = useTranslation('administration');
   const settingsTitle = t('adminShell.settingsCard', 'Settings');
   return (
     <div id={id} tabIndex={-1} hidden={hidden} data-settings-group className="scroll-mt-4 min-w-0 focus:outline-none">
-      <SettingsSection title={settingsTitle} description={description} notice={note && <SettingsReadOnlyNotice>{note}</SettingsReadOnlyNotice>}>{children}</SettingsSection>
+      <SettingsSection title={settingsTitle} name={title} description={description} notice={note && <SettingsReadOnlyNotice>{note}</SettingsReadOnlyNotice>}>{children}</SettingsSection>
     </div>
   );
 }

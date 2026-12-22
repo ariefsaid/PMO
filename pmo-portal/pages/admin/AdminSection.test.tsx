@@ -8,6 +8,7 @@ describe('AdminSection', () => {
     render(<AdminSection id="projects-site" title="Daily site reports" description="Manage daily site report settings."><p>rows</p></AdminSection>);
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Daily site reports' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Daily site reports' })).toBeInTheDocument();
     expect(screen.getByText('Manage daily site report settings.')).toBeInTheDocument();
     expect(document.getElementById('projects-site')).toHaveAttribute('data-settings-group');
   });
