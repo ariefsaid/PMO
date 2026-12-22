@@ -103,7 +103,7 @@ export const EmailNotificationsSetting: React.FC<{ showScheduled?: boolean }> = 
   };
   const intro = t('intro', 'Send an email as well as the in-app notification. Every event is off until you turn it on. Each person can opt out in their profile.');
   return (
-    <SettingsSection className="mt-4" id="email-notifications" headingId="email-notifications-title" title={t('administration:settingsCard', 'Settings')} description={intro}
+    <SettingsSection className="mt-4" id="email-notifications" headingId="email-notifications-title" title={t('administration:adminShell.settingsCard', 'Settings')} description={intro}
       notice={<>
         {!canManage && count > 0 && <p role="status" className="text-control text-muted-foreground">{t('heldChanges', 'Your changes are on hold. You can reset them or save when you have edit access again.')}</p>}
         {query.isPending && <p role="status" className="text-control text-muted-foreground">{t('loading', 'Loading email settings')}</p>}
