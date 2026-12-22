@@ -297,7 +297,7 @@ export function InvoiceQueueGrid<Row>({
         data-testid="dt-table-branch"
         className={cn(
           'w-full overflow-auto border-t border-border',
-          '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:whitespace-normal [&_th_*]:whitespace-normal [&_th_button]:max-w-24 [&_th]:h-10',
+          '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:whitespace-normal [&_th_*]:whitespace-normal [&_th_button]:max-w-24 [&_th]:h-10 [&_th]:px-2 [&_td]:px-2',
           '[&_tbody_tr:not(:has([aria-expanded]))>td]:h-14 [&_tbody_tr:has([aria-expanded])>td]:h-[41px]',
           // A group header row reads as a band, like the reference.
           '[&_tr:has([aria-expanded])]:bg-muted/50',
