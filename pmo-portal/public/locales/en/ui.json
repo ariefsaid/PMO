@@ -76,6 +76,7 @@
     "more": "More recovery options"
   },
   "recordShell": {
+    "loading": "Loading this record…",
     "trail": "Record trail",
     "back": "Back",
     "overview": "Overview",

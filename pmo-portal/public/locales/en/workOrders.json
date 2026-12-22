@@ -17,14 +17,19 @@
     "roleManager": "project manager"
   },
   "headerFacts": {
-    "progressBasis": "By contract value",
+    "progressBasis": "Weighted by contract line value",
     "unknown": "Not yet known",
     "zeroValue": "No order value recorded",
     "progressFailed": "Progress could not be loaded.",
     "loading": "Loading…",
     "zeroProgress": "No progress recorded",
     "hiddenValue": "Order value is hidden for your role. Ask an administrator for access.",
-    "hiddenFix": "Ask an administrator for access"
+    "hiddenFix": "Ask an administrator for access",
+    "progress": "Progress",
+    "helpProgressTitle": "Progress",
+    "helpProgressBody": "The share of contract lines accepted so far, weighted by the value of each line.",
+    "helpValueTitle": "Order value",
+    "helpValueBody": "The agreed value of this work order. It is hidden for roles that may not see prices."
   },
   "recordFrame": {
     "reports": "Daily reports for this work order.",

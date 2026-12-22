@@ -54,6 +54,8 @@ interface Props {
   isPipeline: boolean;
   header: React.ReactNode;
   afterHeader?: React.ReactNode;
+  /** A muted note at the end of the section tab row (the record's last update). */
+  tabsEnd?: React.ReactNode;
   back?: { label: string; onBack: () => void };
   /** The overview's shared read has not answered: the shell shows, the overview content loads. */
   overviewPending?: boolean;
@@ -133,7 +135,7 @@ function useVisibleAreas(isPipeline: boolean): Area[] {
 }
 
 /** The project's areas as tabs under one header (owner pick A+C, #1402); activity opens from the Overview foot. */
-const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, afterHeader, back, overviewPending = false, openExternalActivity }) => {
+const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, afterHeader, tabsEnd, back, overviewPending = false, openExternalActivity }) => {
   const lens = useLens();
   const firstContentReady = useAfterFirstData();
   const { ready: budgetContentReady } = useBudgetFirstContent();
@@ -205,6 +207,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
         ]}
         header={header}
         afterHeader={afterHeader}
+        tabsEnd={tabsEnd}
         back={back}
         items={items}
         value={panel}

@@ -50,8 +50,8 @@ export const RecordHolderLine: React.FC<RecordHolderLineProps> = ({ holder, role
     </span>;
   }
   return (
-    <div data-testid={testId} className="flex items-start justify-between gap-3 text-sm text-muted-foreground max-sm:flex-col">
-      <div className="flex min-w-0 items-start gap-2"><Icon name="user" className="mt-0.5 size-4 shrink-0" aria-hidden />{body}</div>
+    <div data-testid={testId} className="flex items-start justify-between gap-3 text-sm text-foreground max-sm:flex-col">
+      <div className="flex min-w-0 items-start gap-2"><Icon name="user" className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />{body}</div>
       {history}
     </div>
   );

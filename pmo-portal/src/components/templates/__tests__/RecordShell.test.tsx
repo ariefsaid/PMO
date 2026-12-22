@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { RecordHeader } from '../RecordHeader';
-import { RecordShell } from '../RecordShell';
+import { RecordShell, RecordShellSkeleton } from '../RecordShell';
 
 // A mutable array, because a record's sections are a list the page passes in (TS4104 with `as const`).
 const sections: Array<{ value: 'overview' | 'documents'; label: string; count?: number }> = [
@@ -142,5 +142,17 @@ describe('RecordShell', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('RecordShellSkeleton', () => {
+  it('draws the header while the record loads: title, line, four fact blocks and the tab row, with one loading status', () => {
+    render(<RecordShellSkeleton />);
+    const skeleton = screen.getByTestId('record-shell-skeleton');
+    expect(skeleton.querySelectorAll('[data-slot="skeleton"][data-part="fact"]')).toHaveLength(4);
+    expect(skeleton.querySelector('[data-part="title"]')).not.toBeNull();
+    expect(skeleton.querySelector('[data-part="tabs"]')).not.toBeNull();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(skeleton).toHaveAttribute('aria-busy', 'true');
   });
 });

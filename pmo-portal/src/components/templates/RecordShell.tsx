@@ -8,6 +8,7 @@ import { Drawer } from './Drawer';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Tabs, type TabItem } from '@/src/components/blocks/Tabs';
 import { Card } from '@/src/components/shadcn/card';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { tabId } from '@/src/lib/ui/tabIds';
 
 export interface RecordTrailPart {
@@ -221,3 +222,37 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
 }
 
 RecordShell.displayName = 'RecordShell';
+
+/**
+ * The silhouette of a whole record while it loads: the header card with its title, identity line, held line, four
+ * facts and the tab row, so the page does not jump when the record arrives. The caller renders its own back link.
+ */
+export function RecordShellSkeleton({ facts = 4, className }: { facts?: number; className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <div data-testid="record-shell-skeleton" aria-busy="true" className={cn('@container min-w-0', className)}>
+      <span role="status" className="sr-only">{t('ui:recordShell.loading', 'Loading this record…')}</span>
+      <Card aria-hidden="true" className="mb-[var(--space-panel-gap)] gap-0 overflow-hidden px-4 py-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton data-part="title" className="h-7 w-2/3" />
+            <Skeleton className="h-4 w-1/3" />
+          </div>
+          <Skeleton className="h-9 w-28 max-sm:w-9" />
+        </div>
+        <div className="mt-3 border-t border-border pt-3"><Skeleton className="h-4 w-1/2" /></div>
+        <div className="mt-3 grid gap-x-4 gap-y-3 max-sm:grid-cols-2 sm:grid-cols-4">
+          {Array.from({ length: facts }).map((_, i) => (
+            <div key={i} className="space-y-1.5">
+              <Skeleton className="h-3 w-12" />
+              <Skeleton data-part="fact" className="h-5 w-2/3" />
+            </div>
+          ))}
+        </div>
+        <div data-part="tabs" className="mt-4 flex gap-4 border-t border-border pt-3">
+          {[24, 20, 16, 20].map((w, i) => <Skeleton key={i} className="h-5" style={{ width: `${w}%` }} />)}
+        </div>
+      </Card>
+    </div>
+  );
+}

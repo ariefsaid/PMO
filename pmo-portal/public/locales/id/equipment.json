@@ -29,6 +29,7 @@
     "usageOnly": "Pemakaian tercatat; belum ada penetapan biaya"
   },
   "assets": {
+    "hoursLog": "Catatan jam mesin ini",
     "countNoun_one": "aset",
     "countNoun_other": "aset",
     "recordName": "aset",

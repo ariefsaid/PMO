@@ -29,6 +29,7 @@
     "usageOnly": "Usage recorded; no costing set"
   },
   "assets": {
+    "hoursLog": "Hours log for this machine",
     "countNoun_one": "asset",
     "countNoun_other": "assets",
     "recordName": "assets",

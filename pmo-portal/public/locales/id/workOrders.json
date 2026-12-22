@@ -17,14 +17,19 @@
     "roleManager": "manajer proyek"
   },
   "headerFacts": {
-    "progressBasis": "Berdasarkan nilai kontrak",
+    "progressBasis": "Berbobot nilai baris kontrak",
     "unknown": "Belum diketahui",
     "zeroValue": "Belum ada nilai pesanan",
     "progressFailed": "Progres tidak dapat dimuat.",
     "loading": "Memuat…",
     "zeroProgress": "Belum ada progres tercatat",
     "hiddenValue": "Nilai pesanan disembunyikan untuk peran Anda. Minta akses kepada administrator.",
-    "hiddenFix": "Minta akses kepada administrator"
+    "hiddenFix": "Minta akses kepada administrator",
+    "progress": "Kemajuan",
+    "helpProgressTitle": "Kemajuan",
+    "helpProgressBody": "Bagian baris kontrak yang sudah diterima, berbobot nilai tiap baris.",
+    "helpValueTitle": "Nilai pesanan",
+    "helpValueBody": "Nilai yang disepakati untuk SPK ini. Disembunyikan untuk peran yang tidak boleh melihat harga."
   },
   "recordFrame": {
     "reports": "Laporan harian untuk perintah kerja ini.",

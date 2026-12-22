@@ -63,7 +63,7 @@ test('JOB-PC2 a project control manager opens the work order page from the proje
   const header = page.getByTestId('record-header');
   await expect(header.getByRole('heading', { level: 1 })).toHaveText(wo.title);
   await expect(header).toContainText(wo.number);
-  for (const label of ['Project', 'Client', 'Order value', 'Complete']) await expect(header.getByText(label, { exact: true })).toBeVisible();
+  for (const label of ['Project', 'Client', 'Order value', 'Progress']) await expect(header.getByText(label, { exact: true })).toBeVisible();
   await expect(header.getByTestId('record-header-details-toggle')).toHaveCount(0);
   await expect(page.getByTestId(`scope-line-${boqId}`)).toContainText('Spool fabrication');
   await openWorkOrderArea(page, 'cost');
