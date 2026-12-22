@@ -433,10 +433,12 @@ export const ProjectRows: React.FC<{
   testId?: string;
   /** Rows the loading and failed states hold (default 5). */
   skeletonRows?: number;
-}> = ({ title, rows, pending = false, error = false, retrying = false, holdClass, onRetry, allLink, emptyLabel, footer, testId = 'project-rows', skeletonRows = 5 }) => {
+  /** The delivery read is still running: the Delivery column keeps its place with a dash until the figures arrive. */
+  deliveryPending?: boolean;
+}> = ({ title, rows, pending = false, error = false, retrying = false, holdClass, onRetry, allLink, emptyLabel, footer, deliveryPending = false, testId = 'project-rows', skeletonRows = 5 }) => {
   const { t } = useTranslation('dashboard');
   const { t: ts } = useTranslation('status');
-  const showDelivery = rows.some((row) => row.delivery !== null);
+  const showDelivery = deliveryPending || rows.some((row) => row.delivery !== null);
   const showBudget = rows.some((row) => row.budgetUsed !== null);
   const showReason = rows.some((row) => row.reason);
   const showStructuredNeeds = rows.some((row) => row.needs !== undefined);

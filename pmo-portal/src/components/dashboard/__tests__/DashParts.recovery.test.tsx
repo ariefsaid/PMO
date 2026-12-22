@@ -168,4 +168,9 @@ describe('the hold height belongs to loading and failed states only', () => {
     rows({ error: true });
     expect(body().className).toContain('min-h-[378px]');
   });
+
+  it('keeps the Delivery column in its place while the delivery read runs', () => {
+    rows({ deliveryPending: true, rows: [{ id: 'p1', name: 'Pump', reason: null, delivery: null, budgetUsed: null, status: 'Ongoing Project' } as never] });
+    expect(screen.getAllByText('Delivery').length).toBeGreaterThan(0);
+  });
 });
