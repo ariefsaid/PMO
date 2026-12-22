@@ -609,6 +609,11 @@
     "loadedScope": "{{count}} rented machines from the loaded equipment pages; other machines are excluded."
   },
   "home": {
+    "availColMachine": "Machine",
+    "availColAvailability": "Availability",
+    "availColTarget": "Target",
+    "availUnknown": "Unknown",
+    "availabilityUnknownLine": "Availability: unknown",
     "groupOffTrack": "Off track",
     "groupPosition": "Position",
     "groupLinks": "Links",
@@ -619,7 +624,6 @@
     "showReady": "Show ready machines ({{count}})",
     "hideReady": "Hide ready machines",
     "availabilityHeading": "Availability this month",
-    "availabilityUnknown": "Availability: — Unknown",
 
     "countLine": "{{count}} machines",
     "countLine_one": "{{count}} machine",

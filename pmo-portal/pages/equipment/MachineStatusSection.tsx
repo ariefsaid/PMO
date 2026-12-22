@@ -259,10 +259,10 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
   return (
     <>
     {embedded && <>
-      <div className="p-3 pb-0"><EquipmentWaits flags={flags} latest={latest} proofStates={proofStates} flagged={flagged.size} missingProof={missingProof} partial={partial} escalationLimit={escalationLimit} /></div>
-      <div className="px-3 pt-3"><GroupLabel id="off-track">{t('equipment:home.groupOffTrack', 'Off track')}</GroupLabel></div>
+      <div><EquipmentWaits flags={flags} latest={latest} proofStates={proofStates} flagged={flagged.size} missingProof={missingProof} partial={partial} escalationLimit={escalationLimit} /></div>
+      <div className="mt-[var(--space-panel-gap)]"><GroupLabel id="off-track">{t('equipment:home.groupOffTrack', 'Off track')}</GroupLabel></div>
     </>}
-    {latest.isError ? <p role="alert">{t('equipment:availability.statusError', 'Statuses could not be loaded.')} <Button onClick={() => void latest.refetch()}>{t('common:ui.retry', 'Retry')}</Button></p> : !latest.data ? <p>{t('equipment:home.statusUnknown', 'Equipment status: — Unknown')}</p> : <RecordSection headingId="eav-status-h" title={t('equipment:availability.statusHeading', 'Equipment status')} flush footer={footer} className={embedded ? 'rounded-none border-0 bg-transparent shadow-none ring-0' : undefined}
+    {latest.isError ? <p role="alert">{t('equipment:availability.statusError', 'Statuses could not be loaded.')} <Button onClick={() => void latest.refetch()}>{t('common:ui.retry', 'Retry')}</Button></p> : !latest.data ? <p>{t('equipment:home.statusUnknown', 'Equipment status: — Unknown')}</p> : <RecordSection headingId="eav-status-h" title={t('equipment:availability.statusHeading', 'Equipment status')} flush footer={footer}
       actions={<>
         {!allowDate && <span className="text-muted-foreground">{formatDay(statusDate)}</span>}
         {canSet && <Button variant="primary" disabled={!statusDate || !dirty || bulk.isPending || proof.isPending} onClick={() => void save()}>
