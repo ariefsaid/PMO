@@ -36,6 +36,11 @@ describe('purchase type settings (#2697)', () => {
     expect(screen.queryByRole('button', { name: 'Retire' })).not.toBeInTheDocument();
   });
 
+  it('no sentence under the title explains the list', () => {
+    renderPage();
+    expect(screen.queryByText(/These are your own types/)).not.toBeInTheDocument();
+  });
+
   it('AC-PTR-016 an Admin lists the types as data, with a retired one marked and restorable', () => {
     renderPage();
     expect(screen.getAllByTestId('purchase-type-row')).toHaveLength(2);

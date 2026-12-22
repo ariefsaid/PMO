@@ -35,6 +35,8 @@ describe('Settings page: held changes', () => {
     const mark = document.querySelector('[data-slot="status-badge"]')!;
     expect(mark).toHaveTextContent('Changed');
     expect(mark.querySelector('[aria-hidden]')).not.toBeNull();
+    // The mark sits beside the switch, as drawn, not under the helper text.
+    expect(screen.getByRole('switch', { name: 'Transfer stock' }).parentElement).toContainElement(mark as HTMLElement);
     expect(screen.getByTestId('form-footer')).toHaveTextContent('1 unsaved change');
     expect(screen.getByTestId('form-footer')).toHaveClass('sticky');
   });
