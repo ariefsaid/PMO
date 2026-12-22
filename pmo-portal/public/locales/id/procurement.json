@@ -728,8 +728,8 @@
       "goods-receipt": "Penerimaan barang",
       "purchase-invoice": "Invoice supplier",
       "payment": "Pembayaran",
-      "sales-invoice": "Invoice pelanggan",
-      "incoming-payment": "Kuitansi pelanggan"
+      "sales-invoice": "Invoice klien",
+      "incoming-payment": "Kuitansi klien"
     },
     "waiting": {
       "title": "Menunggu Odoo"

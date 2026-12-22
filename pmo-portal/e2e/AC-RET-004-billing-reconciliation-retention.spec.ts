@@ -179,7 +179,7 @@ test('AC-RET-004 reconciliation follows a claim and Finance manages retention re
   await expect(queueRow).toBeVisible({ timeout: 15_000 });
   await queueRow.click();
   const preview = page.getByTestId('approvals-preview-region');
-  const queue = preview.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice pelanggan yang menunggu Anda|Faktur pelanggan yang menunggu Anda') });
+  const queue = preview.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice klien yang menunggu Anda|Faktur klien yang menunggu Anda') });
   const item = queue.getByRole('listitem').filter({ hasText: `${tag} Client` });
   await expect(item).toBeVisible({ timeout: 15_000 });
   await expect(item.getByRole('list', { name: localized('Line items', 'Item faktur|Item invoice') })).toContainText('Route survey');

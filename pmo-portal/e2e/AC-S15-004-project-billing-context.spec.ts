@@ -229,7 +229,7 @@ test('AC-S15-004 Finance starts a work-order invoice from the project, saves the
     await expect(page).toHaveURL((url) => url.pathname === '/finance/receivables'
       && url.searchParams.get('create') === null
       && url.searchParams.get('project') === projectId);
-    await expect(contractForm.getByRole('combobox', { name: localized('Customer', 'Pelanggan') })).toContainText(companyName);
+    await expect(contractForm.getByRole('combobox', { name: localized('Customer', 'Klien') })).toContainText(companyName);
     await expect(contractForm.getByRole('combobox', { name: localized('Project', 'Proyek') })).toContainText(projectName);
     await expect(contractForm.getByText('€')).toBeVisible();
     if (discoverOutputDir) {
@@ -239,7 +239,7 @@ test('AC-S15-004 Finance starts a work-order invoice from the project, saves the
         // the reload closed the form; reopen it from the same entry URL the contract link uses
         await page.goto(`/finance/receivables?create=1&project=${encodeURIComponent(projectId)}`);
         await expect(contractForm).toBeVisible();
-        await expect(contractForm.getByRole('combobox', { name: localized('Customer', 'Pelanggan') })).toContainText(companyName);
+        await expect(contractForm.getByRole('combobox', { name: localized('Customer', 'Klien') })).toContainText(companyName);
         await expect(contractForm.getByRole('combobox', { name: localized('Project', 'Proyek') })).toContainText(projectName);
         await expect(contractForm.getByText('€')).toBeVisible();
         const name = `project-contract-invoice-form-${mode.width}-${mode.locale}-${mode.theme}`;

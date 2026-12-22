@@ -77,7 +77,7 @@ test('AC-NPA-001 a payment on account is applied across two invoices, both read 
   await page.getByRole('button', { name: localized('Receive payment', 'Catat pembayaran') }).click();
   await expectJobEvents(page, 'AR-4', ['user_job_started']);
   const form = page.getByRole('dialog');
-  await pickComboboxOption(form, page, /^(?:Customer|Pelanggan)/, new RegExp(`${tag} Client`));
+  await pickComboboxOption(form, page, /^(?:Customer|Klien)/, new RegExp(`${tag} Client`));
   await form.getByLabel(localized('Amount settled', 'Jumlah yang dilunasi')).fill('1000');
   await form.getByLabel(localized('Cash received', 'Kas diterima')).fill('1000');
   await form.getByRole('button', { name: localized('Record payment', 'Catat pembayaran') }).click();
