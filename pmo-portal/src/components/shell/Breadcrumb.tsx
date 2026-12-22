@@ -81,7 +81,11 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
       : part)
     : parts;
   const resolveCrumb = (part: BreadcrumbPart): string => {
-    if (!part.i18nKey) return part.label;
+    if (!part.i18nKey) {
+      // An incident's crumb is its stored type word, which the record page and its title already localize.
+      const onIncident = typeof window !== 'undefined' && /^\/incidents\/[^/]+$/.test(window.location.pathname) && part === visibleParts[visibleParts.length - 1];
+      return onIncident ? t(`incidents:type.${part.label}`, part.label) : part.label;
+    }
     // The two state crumbs come from the pre-resolved literal references above;
     // every other crumb localizes through its own attached key.
     return STATE_CRUMBS[part.i18nKey] ?? t(part.i18nKey, part.label);
