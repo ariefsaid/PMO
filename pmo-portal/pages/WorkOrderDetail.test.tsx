@@ -1049,11 +1049,23 @@ describe('WorkOrderDetail', () => {
       expect(within(header).getByTestId('wo-issue-waiting')).toHaveTextContent('Held by Ani Finance or Budi PM, Finance or Project Manager. Next: issue work order.');
     });
 
-    it('says nothing rather than inventing a name when the database names nobody', async () => {
+    it('shows the next step without a person when the database names nobody', async () => {
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
       issueWaiting.data = { approvers: [], routeKind: 'work_order_issue' };
       await renderPage();
-      expect(screen.queryByTestId('wo-issue-waiting')).toBeNull();
+      const line = screen.getByTestId('wo-issue-waiting');
+      expect(line).toHaveTextContent('Next: issue work order.');
+      expect(line).not.toHaveTextContent('Held by');
+      expect(line).not.toHaveTextContent('Only');
+    });
+
+    it('shows the next step without a person when the route answer is empty', async () => {
+      h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
+      issueWaiting.data = undefined;
+      await renderPage();
+      const line = screen.getByTestId('wo-issue-waiting');
+      expect(line).toHaveTextContent('Next: issue work order.');
+      expect(line).not.toHaveTextContent('Held by');
     });
 
     it('offers a retry when the route could not be read, and adds nothing while it is pending', async () => {
