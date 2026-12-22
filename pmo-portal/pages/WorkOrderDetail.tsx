@@ -285,7 +285,7 @@ const WorkOrderDetail: React.FC = () => {
     issues: t('pageIndex.issues', 'Issues'),
     tasks: t('pageIndex.tasks', 'Tasks'),
   };
-  const backLabel = t('back', 'Work orders');
+  const backLabel = projectId ? t('backToProject', 'Project') : t('back', 'Work orders');
   const goBack = useQueueBack(() => navigate(projectId ? `/projects/${encodeURIComponent(projectId)}/orders?wo=${encodeURIComponent(id ?? '')}` : '/work-orders'));
 
   const acceptances = useMemo(() => (bastList.data ?? []).filter((a) => a.work_order_id === id), [bastList.data, id]);
@@ -413,6 +413,7 @@ const WorkOrderDetail: React.FC = () => {
       <AreaHelpProvider>{(help, notes) => (<>
       <RecordShell<Area>
         parentInBreadcrumb
+        backOnPhone
         trail={[
           { label: t('common:shell.nav.projects', 'Projects'), href: '/projects' },
           ...(project ? [{ label: project.name, href: `/projects/${row.project_id}` }] : []),
@@ -421,7 +422,7 @@ const WorkOrderDetail: React.FC = () => {
         // The page's ONE help control sits at the end of the title row (the record pattern); the
         // definitions belong to the open area, so it is built here where the provider hands them over.
         header={
-          <div data-first-content="ready"><RecordHeader panelInset actionsOnTitleRow showAllStats dockPrimaryOnMobile name={row.title}
+          <div data-first-content="ready"><RecordHeader panelInset actionsOnTitleRow showAllStats dockPrimaryOnMobile statusBelowMetaOnMobile name={row.title}
             leading={row.status === 'Cancelled' ? <WorkOrderCancellation id={row.id} reason={row.cancel_reason} at={row.cancelled_at} /> : undefined}
             status={<StatusPill record="workOrder" state={row.status} />}
             meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">

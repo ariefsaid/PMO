@@ -670,5 +670,6 @@
       "board": "Pekerjaan",
       "viewLabel": "Tampilan pekerjaan"
     }
-  }
+  },
+  "backToProject": "Proyek"
 }

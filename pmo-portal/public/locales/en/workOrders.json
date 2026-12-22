@@ -670,5 +670,6 @@
       "board": "Work orders",
       "viewLabel": "Work orders view"
     }
-  }
+  },
+  "backToProject": "Project"
 }
