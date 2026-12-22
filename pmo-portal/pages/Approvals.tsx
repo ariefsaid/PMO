@@ -1122,7 +1122,7 @@ const ApprovalsPageBody: React.FC = () => {
                   {t('approvals.caughtUp.sub', 'No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.', { kinds: caughtUpKinds })}
                 </ErpScopeNote>
                 {canApproveTimesheets && (correctionSheets?.length ?? 0) > 0 && (
-                  <Link to={{ hash: '#approvals-history' }} replace className={buttonClasses('ghost', 'sm')}>
+                  <Link to={{ hash: '#approvals-history' }} replace className={buttonClasses('ghost', 'sm', 'text-primary-text')}>
                     {t('approvalInbox:openHistory', 'Open approved history')} ›
                   </Link>
                 )}
