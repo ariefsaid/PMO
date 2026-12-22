@@ -36,6 +36,8 @@ import ProjectDetailHeader from './ProjectDetailHeader';
 import { ProjectBudgetFigures } from './ProjectBudgetFigures';
 import { HeaderFact } from './HeaderFact';
 import { ProjectIssuesLink } from './ProjectIssuesLink';
+import { useOrgToday } from '@/src/hooks/useOrgToday';
+import { projectLateDays } from '@/src/lib/projects/projectHealth';
 import ProjectSections, { PrimaryProjectAction } from './ProjectSections';
 import { areaFromParam, type Area } from './projectDetailAreas';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -53,9 +55,10 @@ const ProjectOrdersReadAhead: React.FC<{ projectId: string }> = ({ projectId }) 
   return null;
 };
 
-const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudgetFigures: boolean }> = ({ project, showBudgetFigures }) => {
+export const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudgetFigures: boolean }> = ({ project, showBudgetFigures }) => {
   const { ready: secondaryReady } = useBudgetFirstContent();
   const { t } = useTranslation('project');
+  const orgToday = useOrgToday();
   const canViewBudgetFigures = useMayViewProjectMoney();
   const phases = useMilestones(secondaryReady ? project.id : '');
   const milestones = phases.data ?? [];
@@ -73,36 +76,34 @@ const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudgetFigures
   // The facts line (muted, one step under the identity line): facts joined by one middle dot on a wide
   // desktop, plain 16px gaps where the line can wrap (below xl), so no dot is left hanging at a line end.
   // "Updated" is system information, so it sits at the right end.
+  const lateDays = projectLateDays(project, orgToday);
   const facts = [
     manager && (
-      <HeaderFact key="manager" label={t('projects:filterBuilder.manager', 'Project manager')} title={manager}>{manager}</HeaderFact>
+      <HeaderFact stacked key="manager" label={t('projects:filterBuilder.manager', 'Project manager')} title={manager}>{manager}</HeaderFact>
     ),
-    <span key="dates" className="text-foreground md:whitespace-nowrap">{dates}</span>,
+    <HeaderFact stacked key="dates" label={t('projectDetail.facts.datesLabel', 'Dates')}
+      caption={lateDays !== null && lateDays > 0 ? <span className="text-warning-foreground">{t('projectDetail.header.pastEnd', { count: lateDays, defaultValue_one: '{{count}} day past end date', defaultValue_other: '{{count}} days past end date' })}</span> : undefined}>
+      <span className="md:whitespace-nowrap">{dates}</span>
+    </HeaderFact>,
     // L6: the contract value lives once on the screen — in Money position (Overview) / Contract & billing.
     progress !== null && (
       <Tooltip key="progress" content={t('projectDetail.facts.progressTooltip', 'Weighted average of phase completion using each phase weight; source: project phase plan. Phase progress is not billable quantity.')}>
-        {/* Content-sized (compact bar, label and value tight) so the gap before the next fact stays one dot. */}
-        <span tabIndex={0} className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
-          <span className="text-muted-foreground">{t('projectDetail.facts.progress', 'Progress')}</span>
-          <ProgressBar value={progress} tone={progress >= 100 ? 'success' : 'primary'} showValue compact className="[&>span:last-child]:min-w-0 [&>span:last-child]:text-left [&>span:last-child]:text-control [&>span:last-child]:font-normal [&>span:last-child]:text-foreground" aria-label={t('projectDetail.facts.progressAria', 'Project progress {{percent}}%', { percent: progress })} />
+        <span tabIndex={0} className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-xs font-medium text-muted-foreground">{t('projectDetail.facts.progress', 'Progress')}</span>
+          <ProgressBar value={progress} tone={progress >= 100 ? 'success' : 'primary'} showValue compact className="[&>span:last-child]:min-w-0 [&>span:last-child]:text-left [&>span:last-child]:text-control [&>span:last-child]:font-semibold [&>span:last-child]:text-foreground" aria-label={t('projectDetail.facts.progressAria', 'Project progress {{percent}}%', { percent: progress })} />
         </span>
       </Tooltip>
     ),
-    phases.isPending && <span key="progress-loading">{t('projectDetail.facts.progressLoading', 'Progress loading')}</span>,
+    phases.isPending && <HeaderFact stacked key="progress-loading" label={t('projectDetail.facts.progress', 'Progress')}>{t('projectDetail.facts.progressLoading', 'Progress loading')}</HeaderFact>,
     showBudgetFigures && canViewBudgetFigures && isDeliveryProject && (
-      <ProjectBudgetFigures key="budget" project={project} enabled={secondaryReady} className="max-w-full" />
+      <ProjectBudgetFigures key="budget" project={project} enabled={secondaryReady} stacked className="max-w-full" />
     ),
   ].filter(Boolean);
   return (
-    <section data-testid="project-facts-line" aria-label={t('projectDetail.facts.ariaLabel', 'Project facts')} className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-2 text-control text-muted-foreground sm:flex sm:flex-wrap sm:items-center xl:gap-x-2">
-      {facts.map((fact, i) => (
-        <React.Fragment key={i}>
-          {i > 0 && <span aria-hidden="true" className="max-xl:hidden">·</span>}
-          {fact}
-        </React.Fragment>
-      ))}
+    <section data-testid="project-facts-line" aria-label={t('projectDetail.facts.ariaLabel', 'Project facts')} className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-3 text-control sm:grid-cols-4">
+      {facts.map((fact, i) => <React.Fragment key={i}>{fact}</React.Fragment>)}
       {updated && (
-        <span className="md:ml-auto">
+        <span className="col-span-full text-xs">
           <Tooltip content={t('projectDetail.facts.updatedTooltip', 'Last updated on {{date}}.', { date: formatDay(project.last_update) })}>
             <time tabIndex={0} dateTime={project.last_update} className="whitespace-nowrap text-muted-foreground">
               {t('projectDetail.facts.updated', 'Updated {{when}}', { when: updated })}
@@ -314,7 +315,7 @@ const ProjectDetailBody: React.FC = () => {
     <>
       <ProjectDetailHeader project={project} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
         primaryAction={primaryActionAllowed ? <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /> : undefined}
-        facts={(showsOverview && overview.isPending) || contractBatchPending ? undefined : <><ProjectHeaderFacts project={project} showBudgetFigures={showInlineBudget} />{!isPipelineRecord && <ProjectIssuesLink projectId={project.id} />}</>}
+        facts={(showsOverview && overview.isPending) || contractBatchPending ? undefined : <ProjectHeaderFacts project={project} showBudgetFigures={showInlineBudget} />}
         detailsFacts={!showInlineBudget && !(showsOverview && overview.isPending) && !contractBatchPending ? <ProjectHeaderFacts project={project} showBudgetFigures /> : undefined}
         menuContent={(
           <>
@@ -338,7 +339,7 @@ const ProjectDetailBody: React.FC = () => {
           setArea={setArea}
           isPipeline={isPipelineRecord}
           header={header}
-          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} /></React.Suspense></div> : undefined}
+          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} /></React.Suspense></div> : <ProjectIssuesLink projectId={project.id} />}
           back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
           overviewPending={overview.isLoading}
           openExternalActivity={activityEntry ? () => setActivityOpen(true) : undefined}
