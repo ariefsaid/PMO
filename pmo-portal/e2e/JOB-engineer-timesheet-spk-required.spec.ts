@@ -52,6 +52,7 @@ test('engineer cannot send a missing SPK and can submit project-level time with 
     await table.getByRole('button', { name: 'Done' }).click();
     await page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run}-site project.*No work order selected.*Mon`) }).fill('2');
     await expect(page.getByTestId('timesheets-footer').getByRole('button', { name: /^submit (.* hours for )?week/i })).toBeDisabled();
+    await expect(page.getByTestId('timesheets-footer').getByRole('button', { name: 'Save draft' })).toBeEnabled();
     await page.getByTestId('tsgrid-table').getByRole('button', { name: new RegExp(`Delete ${run}-site project row`) }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete row' }).click();
     await addProject(page, `${run}-internal`);
