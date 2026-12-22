@@ -3,7 +3,7 @@
   "back": "Procurement",
   "off": "The monthly plan is not turned on for your organisation.",
   "offAdmin": "Turn it on in the plan settings.",
-  "settingsLink": "Plan settings",
+  "settingsLink": "Set up in Administration",
   "intro": "Plan the equipment and services a project needs for the month. When the plan is approved, each line becomes a Draft rental order that goes through the usual approval.",
   "project": "Project",
   "month": "Month",

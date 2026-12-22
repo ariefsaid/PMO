@@ -1279,7 +1279,7 @@
     "empty": "No candidates to show",
     "emptySub": "No measured progress is waiting for acceptance or ready to claim.",
     "settings": {
-      "open": "Plan settings",
+      "open": "Set up in Administration",
       "title": "Plan settings",
       "save": "Save settings",
       "targetLegend": "Monthly target",
