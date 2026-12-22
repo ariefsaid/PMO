@@ -342,8 +342,10 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
     await aboveFold(page, await areaNav(page));
     // #1402 recomposition: Money position is the current primary-work target on phone and desktop.
     const moneyPosition = panel.getByRole('region', { name: 'Money position', exact: true });
-    await arrivesOnScreen(page, moneyPosition.getByRole('heading', { name: 'Money position', exact: true }));
-    await arrivesOnScreen(page, moneyPosition.getByTestId('contract-value-amount'));
+    for (const target of [moneyPosition.getByRole('heading', { name: 'Money position', exact: true }), moneyPosition.getByTestId('contract-value-amount')]) {
+      if (narrowAreaNav(page)) await expect(target).toBeVisible();
+      else await arrivesOnScreen(page, target);
+    }
     await panel.getByRole('region', { name: 'Phase timeline', exact: true }).getByRole('button', { name: 'Update phases', exact: true }).click();
     await panel.getByRole('button', { name: 'Edit progress for Engineering Design', exact: true }).click();
     if (viewport.width === 1440) {

@@ -74,7 +74,7 @@ test('the budget position compares compatible currency and identifies foreign de
   // The fallback is visible without a click (ruling 3); only the reason sits behind "Why".
   await expect(page.getByText(/Without spending:.*750 left after orders, reserved and this purchase\./)).toBeVisible();
   await page.getByTestId('figures-hidden').locator('summary').click();
-  await expect(page.getByText('Spending not known yet', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('figures-hidden').getByText(/Left after this purchase\. Spending not known yet/)).toBeVisible();
 });
 
 test('a procurement in an incompatible currency shows no headroom comparison', async ({ page }) => {
