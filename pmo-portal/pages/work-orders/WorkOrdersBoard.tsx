@@ -335,7 +335,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         return r.status === 'Closed' && value !== null && value !== undefined ? value : '';
       }, exportType: 'number' as const }] : []),
     { key: 'missing', header: t('missing.title', 'Still missing'), align: 'num', size: 118,
-      cell: (r) => all.exceptionPending ? '…' : all.exceptionError ? '—' : (r.openSteps === 0 && r.late === 0 ? '—' : (
+      cell: (r) => all.exceptionPending ? '…' : all.exceptionError ? failedMark : (r.openSteps === 0 && r.late === 0 ? '—' : (
         <span className="block text-right tabular-nums" data-testid={`wo-missing-${r.id}`}>
           {!projectId && lateLine(r)}
           {r.openSteps > 0 && <span className={projectId ? 'block whitespace-nowrap' : 'block whitespace-nowrap text-muted-foreground'}>{t('all.openSteps', '{{count}} open', { count: r.openSteps })}</span>}
