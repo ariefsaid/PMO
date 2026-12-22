@@ -55,10 +55,24 @@
     "amount": "Amount",
     "waiting": "Waiting",
     "since": "since {{date}}",
-    "factsLabel": "Decision facts"
+    "factsLabel": "Decision facts",
+    "open": {
+      "procurement": "Open procurement",
+      "expense": "Open claim",
+      "invoice": "Open invoice"
+    },
+    "project": "Project"
   },
   "openHistory": "Open approved history",
   "outcome": {
     "dismiss": "Dismiss"
+  },
+  "decisionFor": "Decision for <b>{{title}}</b>",
+  "reason": {
+    "returnTitle": "Return {{name}}",
+    "rejectTitle": "Reject {{name}}",
+    "returnLabel": "Reason for returning",
+    "rejectLabel": "Reason for rejecting",
+    "placeholder": "The requester will read this reason."
   }
 }

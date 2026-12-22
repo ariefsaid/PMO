@@ -203,7 +203,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     expect(identity.className).toContain('line-clamp-2');
     expect(identity.className).not.toContain('truncate');
     expect(within(button).queryByText('Requested')).toBeNull();
-    expect(button).toHaveAccessibleName(/Cable supply.*Apollo/);
+    expect(button).toHaveAccessibleName(/Cable supply.*Sam Vendor.*PR-001/);
     await userEvent.tab();
     await userEvent.click(button);
     expect(within(screen.getByRole('region', { name: /Decision bar/i })).getByRole('button', { name: /Approve/i })).toBeVisible();

@@ -55,10 +55,24 @@
     "amount": "Jumlah",
     "waiting": "Menunggu",
     "since": "sejak {{date}}",
-    "factsLabel": "Fakta keputusan"
+    "factsLabel": "Fakta keputusan",
+    "open": {
+      "procurement": "Buka pengadaan",
+      "expense": "Buka klaim",
+      "invoice": "Buka faktur"
+    },
+    "project": "Proyek"
   },
   "openHistory": "Buka riwayat disetujui",
   "outcome": {
     "dismiss": "Tutup"
+  },
+  "decisionFor": "Putusan untuk <b>{{title}}</b>",
+  "reason": {
+    "returnTitle": "Kembalikan {{name}}",
+    "rejectTitle": "Tolak {{name}}",
+    "returnLabel": "Alasan pengembalian",
+    "rejectLabel": "Alasan penolakan",
+    "placeholder": "Pemohon akan membaca alasan ini."
   }
 }

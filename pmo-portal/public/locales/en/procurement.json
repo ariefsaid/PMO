@@ -385,7 +385,8 @@
     "rejectSubject": "purchase request",
     "returnShort": "Return",
     "returned": "Procurement returned",
-    "returnedDetail": "{{title}} has been returned"
+    "returnedDetail": "{{title}} has been returned",
+    "details": "Details"
   },
   "decisionSupport": {
     "projectBudget": "Project budget",
@@ -420,7 +421,9 @@
     "otherReservedCurrencies": "Approved, not yet ordered. Other currencies: {{amounts}}",
     "beforeTax": "Before tax",
     "budgetUnavailable": "Budget unavailable: budget impact can't be shown right now.",
-    "noActiveBudget": "No active budget set for this project."
+    "noActiveBudget": "No active budget set for this project.",
+    "percentUsed": "{{pct}}% used",
+    "figures": "Budget figures"
   },
   "headerEdit": {
     "heading": "Edit procurement details",

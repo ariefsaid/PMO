@@ -47,9 +47,8 @@ it('identifies out-of-plan claims in the selected evidence panel', () => {
   expect(screen.queryByText('Out of plan')).not.toBeInTheDocument();
 });
 
-it('shows the claim code and title with one link to open the claim, and lists each line with its amount', () => {
+it('leaves the title and open link to the shared evidence header and lists each line under Details', () => {
   render(<MemoryRouter><ExpenseQueuePreview row={row} /></MemoryRouter>);
-  expect(screen.getByText('EXP-1')).toBeInTheDocument();
-  expect(screen.getAllByRole('link', { name: /Open claim/i })).toHaveLength(1);
-  expect(screen.queryByRole('link', { name: /review and decide/i })).toBeNull();
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Taxi' })).toBeNull();
 });

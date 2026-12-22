@@ -385,7 +385,8 @@
     "rejectSubject": "permintaan pembelian",
     "returnShort": "Kembalikan",
     "returned": "Pengadaan dikembalikan",
-    "returnedDetail": "{{title}} telah dikembalikan"
+    "returnedDetail": "{{title}} telah dikembalikan",
+    "details": "Rincian"
   },
   "decisionSupport": {
     "projectBudget": "Anggaran proyek",
@@ -420,7 +421,9 @@
     "otherReservedCurrencies": "Disetujui, belum dipesan. Mata uang lain: {{amounts}}",
     "beforeTax": "Sebelum pajak",
     "budgetUnavailable": "Anggaran tidak tersedia: dampak anggaran belum bisa ditampilkan.",
-    "noActiveBudget": "Proyek ini belum punya anggaran aktif."
+    "noActiveBudget": "Proyek ini belum punya anggaran aktif.",
+    "percentUsed": "{{pct}}% terpakai",
+    "figures": "Angka anggaran"
   },
   "headerEdit": {
     "heading": "Edit rincian pengadaan",

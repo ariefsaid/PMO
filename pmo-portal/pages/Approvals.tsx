@@ -36,7 +36,7 @@ import { DecisionOutcomeBanner } from '@/src/components/blocks/DecisionOutcomeBa
 import { DecisionOutcomeCtx, type DecisionOutcome } from '@/src/components/blocks/decisionOutcomeContext';
 import { DecisionBulkBar, DecisionSelectionHeader } from './approvals/DecisionBulkBar';
 import { DecisionQueueHeader } from './approvals/DecisionQueueHeader';
-import { DecisionBarFrame, DecisionEvidenceFacts } from './approvals/DecisionEvidence';
+import { DecisionBarFrame, DecisionEvidenceHeader } from './approvals/DecisionEvidence';
 import { formatExactMoney, formatNumberExact } from '@/src/lib/format';
 import { formatExactCents, parseExactCents } from '@/src/lib/exactDecimal';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -369,8 +369,9 @@ const ApprovalsPageBody: React.FC = () => {
     scopeLabels.timesheets,
     ...(sheet.entries ?? []).flatMap((entry) => [entry.project?.name, entry.work_order?.wo_number, entry.work_order?.title]),
   )), [allTimesheetRows, search, scopeLabels.timesheets, translate, t]);
-  const timesheetBulk = useTimesheetBulkApprove(timesheetRows, true);
-  const procurementBulk = useProcurementBulkApprove(procurementRows);
+  const reportBulk = useCallback((headline: string, detail: string, tone: 'success' | 'warning') => setOutcome({ headline, detail, tone, id: Date.now() }), []);
+  const timesheetBulk = useTimesheetBulkApprove(timesheetRows, true, reportBulk);
+  const procurementBulk = useProcurementBulkApprove(procurementRows, reportBulk);
 
   const canShowExpenses = canApproveExpenses && (expenseRows.length > 0 || expenseQuery.isPending || expenseQuery.isError);
   const canShowInvoices = canApproveInvoices && (invoices.rows.length > 0 || invoices.isPending || invoices.isError);
@@ -1002,7 +1003,7 @@ const ApprovalsPageBody: React.FC = () => {
           />
         );
       case 'timesheets':
-        return <TimesheetApprovalPreview key={item.key} sheet={item.payload.row} surface="panel" eligibleFromQueue viewerId={selfId} onRetryEvidence={() => void refetchTimesheets()} onDecided={() => advanceAfterDecision(item)} />;
+        return <TimesheetApprovalPreview key={item.key} sheet={item.payload.row} surface="panel" eligibleFromQueue headerShown viewerId={selfId} onRetryEvidence={() => void refetchTimesheets()} onDecided={() => advanceAfterDecision(item)} />;
       case 'expense':
         return <ExpenseQueuePreview key={item.key} row={item.payload.row} onDecided={() => advanceAfterDecision(item)} />;
       case 'invoice':
@@ -1037,7 +1038,12 @@ const ApprovalsPageBody: React.FC = () => {
     <Card variant="bare" role="region" aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
       id="approvals-preview" data-return-row={selectedItem?.key} data-testid="approvals-preview-region"
       onClickCapture={handlePreviewClickCapture} className="min-w-0 max-lg:px-4 max-lg:pb-4">
-      {selectedItem && <DecisionEvidenceFacts item={selectedItem} />}
+      {selectedItem && <DecisionEvidenceHeader
+        item={selectedItem}
+        returnState={returnState}
+        openName={selectedItem.kind === 'procurement' ? 'open' : 'record'}
+        onOpen={selectedItem.kind === 'procurement' ? (event) => remember(event, selectedItem.key, 'open', selectedItem.key) : undefined}
+      />}
       {sourceEvidenceFailed && selectedItem && !['invoice', 'leave'].includes(selectedItem.kind) && (
         <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', "Couldn't load decision evidence")} onRetry={retryFailedWaiting} />
       )}
@@ -1095,7 +1101,7 @@ const ApprovalsPageBody: React.FC = () => {
             </div>
           )}
 
-          <div className="min-w-0 p-3">
+          <div className="min-w-0 px-3 pt-3">
             {allCaughtUp ? (
               <QueueSummary tone="empty" data-testid="approvals-caught-up">
                 <div className="text-base font-semibold">
@@ -1174,7 +1180,7 @@ const ApprovalsPageBody: React.FC = () => {
                   ) : visibleQueueItems.length > 0 ? (
                     <div>
                       {singleKindRule && <DecisionKindRule id={kindRuleId} kind={singleKindRule} />}
-                      <div className="mt-2 space-y-1.5" data-testid="approvals-queue-list">
+                      <div className="mt-2 divide-y divide-border" data-testid="approvals-queue-list">
                         {visibleQueueItems.map((item, index) => (
                           <React.Fragment key={item.key}>
                             <DecisionQueueRow
@@ -1238,7 +1244,7 @@ const ApprovalsPageBody: React.FC = () => {
             )}
 
             {/* E06-REQ-20: the four non-decision sections stay below the queue with all gates and actions intact. */}
-            <div className="mt-5">
+            <div className="mt-5 pb-3 empty:hidden">
               <MedicalReleaseSection />
               {hasTimesheetRole && <PushAttentionSection />}
               {hasTimesheetRole && <EmployeeLinkConfirmSection />}

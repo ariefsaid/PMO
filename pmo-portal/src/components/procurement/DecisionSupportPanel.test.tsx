@@ -1220,3 +1220,34 @@ describe('S05 — the tender stage is visible where the decision is made', () =>
     expect(within(heading()).queryByText('Tender submitted')).not.toBeInTheDocument();
   });
 });
+
+// The approvals queue shows one line: Left after this, its amount, a small bar and "N% used". The boxes sit behind one closed disclosure.
+describe('queue line — Left after this with a bar, the boxes behind one closed disclosure', () => {
+  it('draws the amount, the bar and the percent used, and keeps the five figures closed', () => {
+    budgetState.data = 1000;
+    orders(400, 500);
+    renderPanel({ projectId: 'p1', totalValue: 50, projectName: 'X', queueLine: true });
+    const line = screen.getByTestId('budget-left-line');
+    expect(line).toHaveTextContent('Left after this purchase');
+    expect(within(line).getByText('$50')).toBeInTheDocument();
+    expect(within(line).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '95');
+    expect(line).toHaveTextContent('95% used');
+    const disclosure = screen.getByText('Budget figures').closest('details') as HTMLDetailsElement;
+    expect(disclosure.open).toBe(false);
+    expect(within(disclosure).getByText('Project budget')).toBeInTheDocument();
+    expect(within(disclosure).getByText('Open orders')).toBeInTheDocument();
+  });
+
+  it('with spending unknown says so, gives the without-spending amount and draws no bar or percent', () => {
+    budgetState.data = 1000;
+    committedState.data = 400;
+    reservedState.data = 50;
+    positionState.reading = reading({ spent: null });
+    renderPanel({ projectId: 'p1', totalValue: 25, projectName: 'X', queueLine: true });
+    const line = screen.getByTestId('budget-left-line');
+    expect(line).toHaveTextContent('Spending not known yet');
+    expect(within(line).queryByRole('progressbar')).toBeNull();
+    expect(line.textContent).not.toMatch(/%/);
+    expect(screen.getByText(/^Without spending:/)).toHaveTextContent('$525');
+  });
+});
