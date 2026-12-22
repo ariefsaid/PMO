@@ -484,7 +484,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   ])), [groupMode, groupedRows, t]);
   const groupCounts = useMemo(() => new Map((groupedRows ?? []).map((bucket) => [bucket.key ?? '', bucket.rows.length])), [groupedRows]);
   const [sort, setSort] = useState<SortState | undefined>(() => projectId || !canBilling ? undefined : { key: 'missing', dir: 'desc' });
-  const [defaultSort, setDefaultSort] = useState(!projectId);
+  const [defaultSort, setDefaultSort] = useState(!projectId && canBilling);
   const onSort = useCallback((key: string) => { setDefaultSort(false); setSort((current) => cycleSort(current, key)); }, []);
   const columnVisibility = useColumnVisibility(WORK_ORDERS_LIST_ID, tableColumns, currentUser?.id, projectId ? undefined : ADDED_HIDDEN_COLUMNS);
   const sorted = useMemo(() => defaultSort ? [...filtered].sort(compareWorst) : (sort ? sortTableRows(filtered, tableColumns, sort) : filtered), [filtered, sort, tableColumns, defaultSort, compareWorst]);
@@ -580,7 +580,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
           else if (value === 'none') { setDefaultSort(false); setSort(undefined); }
           else { const [key, dir] = value.split(':'); setDefaultSort(false); setSort({ key, dir: dir as 'asc' | 'desc' }); }
         }}>
-          <option value="worst">{t('all.phoneWorstFirst', 'Late first')}</option>
+          {stepsVisible && <option value="worst">{t('all.phoneWorstFirst', 'Late first')}</option>}
           <option value="none">{t('all.phoneUnsorted', 'Original order')}</option>
           {tableColumns.flatMap((column) => ['asc', 'desc'].map((dir) => <option key={`${column.key}:${dir}`} value={`${column.key}:${dir}`}>{column.header} ({dir === 'asc' ? '↑' : '↓'})</option>))}
         </NativeSelect></div>
