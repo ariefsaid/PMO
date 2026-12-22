@@ -102,8 +102,8 @@ describe('SafetyTodayLink', () => {
     h.enabled = true;
     h.days = [{ work_date: today, day_id: 'd9', status: 'draft', version: 1, workers_present: 0, missing: [], complete: false }];
     renderLink();
-    expect(screen.getByTestId('safety-today')).toHaveTextContent("Today's safety record");
-    expect(screen.getByTestId('safety-today-open')).toHaveTextContent("Today's safety record");
+    expect(screen.getByTestId('safety-today')).toHaveTextContent("Safety today");
+    expect(screen.getByTestId('safety-today-open')).toHaveTextContent("Safety today");
   });
 
   it('draws the strip as one muted link, not a bordered card, and the link still opens or starts the record', () => {

@@ -104,7 +104,7 @@ const SafetySectionBody: React.FC<{ workOrderId: string; projectManagerId: strin
 };
 
 /**
- * Today's safety record, one line under the work-order header (walk finding: the record was eight screens down).
+ * Safety today, one line under the work-order header (walk finding: the record was eight screens down).
  * Same switch and the same open/create path as the section below; renders nothing while safety records are off.
  */
 export const SafetyTodayLink: React.FC<{ workOrderId: string; projectManagerId: string | null; status: string }> = (props) => {
@@ -136,7 +136,7 @@ const SafetyTodayBody: React.FC<{ workOrderId: string; projectManagerId: string 
     catch (err) { const { headline, detail } = classifyMutationError(err); toast(headline, detail, 'warning'); }
   };
   const state = !row?.day_id ? t('today.none', 'Not started') : row.status === 'locked' ? t('day.locked', 'Locked') : t('day.draft', 'Draft');
-  const title = t('today.title', "Today's safety record");
+  const title = t('today.title', "Safety today");
   // One muted link as the record-header picture draws it. The link still opens today's record or starts it.
   return (
     <div className="mt-3" data-testid="safety-today">

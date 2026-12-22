@@ -197,7 +197,7 @@
     "visitor": "Named visitor (optional)"
   },
   "today": {
-    "title": "Today's safety record",
+    "title": "Safety today",
     "none": "Not started"
   },
   "lock": {
