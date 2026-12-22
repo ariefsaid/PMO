@@ -65,3 +65,8 @@ it('keeps the sort icon at its size beside the caption on a narrow line', () => 
   expect(icon).not.toBeNull();
   expect(icon?.getAttribute('class')).toMatch(/shrink-0/);
 });
+
+it('draws the code in a row at the same 12 px size as the line around it', () => {
+  render(<DecisionQueueRow item={row} selected={false} onSelect={vi.fn()} emphasizeWait={false} />);
+  expect(screen.getByTestId('queue-row-code')).toHaveClass('text-xs');
+});

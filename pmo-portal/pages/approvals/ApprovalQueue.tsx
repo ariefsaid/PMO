@@ -70,7 +70,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
       <div data-testid="queue-row-meta" className="mt-0.5 flex min-w-0 items-baseline justify-between gap-3 text-xs text-muted-foreground">
         <span className="min-w-0 truncate" title={[metaParts.join(' · '), item.code, item.kindLabel].filter(Boolean).join(' · ')}>
           <span data-testid="queue-row-requester">{metaParts.length > 0 ? metaParts.join(' · ') : '—'}</span>
-          {item.code && <>{' · '}<span data-testid="queue-row-code" className="record-id">{item.code}</span></>}
+          {item.code && <>{' · '}<span data-testid="queue-row-code" className="record-id text-xs">{item.code}</span></>}
           {' · '}<span data-testid="queue-row-kind">{item.kindLabel}</span>
         </span>
         <span data-testid="queue-row-age" className="shrink-0 tabular-nums">
