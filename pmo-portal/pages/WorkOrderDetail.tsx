@@ -5,6 +5,7 @@ import { useQueueBack } from '@/src/hooks/useRowReturn';
 import { useTranslation } from 'react-i18next';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
+import { cn } from '@/src/components/shadcn/cn';
 import { buttonVariants } from '@/src/components/shadcn/button';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
@@ -437,7 +438,7 @@ const WorkOrderDetail: React.FC = () => {
             className="[&>[data-slot=separator]]:mt-2 [&>[data-slot=separator]+div]:mt-2"
             hiddenFix={t('headerFacts.hiddenFix', 'Ask an administrator for access')}
             stats={[
-              { label: t('project', 'Project'), title: project?.name, value: <span className="line-clamp-2"><Link className={buttonVariants({ variant: 'link', className: 'inline h-auto whitespace-normal p-0 text-left font-semibold text-primary-text' })} to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link></span> },
+              { label: t('project', 'Project'), title: project?.name, value: <span className="line-clamp-2"><Link className={cn(buttonVariants({ variant: 'link' }), 'inline h-auto whitespace-normal p-0 text-left font-semibold text-primary-text')} to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link></span> },
               { label: t('client', 'Client'), value: project?.client?.name ?? '—' },
               !maySeePrices
                 ? { label: t('orderValue', 'Order value'), value: null, state: 'hidden' as const }
