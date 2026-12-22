@@ -35,6 +35,7 @@
     "waiting": "Menunggu persetujuan"
   },
   "approvers": {
+    "disclosure": "Pengaturan peninjau",
     "error": "Peran peninjau tidak dapat dimuat.",
     "help": "Admin, Eksekutif dan Keuangan selalu dapat menyetujui atau mengembalikan permintaan. Centang peran lain yang juga boleh. Orang yang mengajukan, mengubah, atau mengirim permintaan tetap tidak dapat menyetujuinya.",
     "inactive": "Peran peninjau yang disimpan hanya berlaku jika peran bawaan diaktifkan.",

@@ -8,6 +8,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { BahasaProvider } from '@/test/bahasa';
 import type { OverContractRow } from '@/src/lib/db/quantityChanges';
 import type { QcrListRow } from '@/src/lib/db/quantityChanges';
+import { expectView } from '@/src/test/pickView';
 
 const h = vi.hoisted(() => {
   const mutation = () => ({ mutateAsync: vi.fn(), isPending: false });
@@ -94,7 +95,7 @@ describe('Quantity changes list picture', () => {
   it('opens on the All view, which carries the count of every request', () => {
     h.list = { rows: [listRow(), listRow({ id: 'q2', work_order_label: 'WO-2 · Piling' })], hasMore: false };
     view();
-    expect(screen.getByRole('button', { name: /^All requests\s*2$/ })).toHaveAttribute('aria-pressed', 'true');
+    expectView(/^Status$/, 'All requests');
     expect(screen.getByTestId('list-page-count')).toHaveTextContent(/^2 requests$/);
   });
 

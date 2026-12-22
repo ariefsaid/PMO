@@ -272,7 +272,7 @@ describe('ListPage template', () => {
 
     it('keeps the group select as narrow as its label, not as wide as its longest option', () => {
       renderPage({ groupConfig: { label: 'Group by', value: 'none', onChange: () => {}, options: [{ value: 'none', label: 'None' }, { value: 'next', label: 'Group by: Next step in the flow' }] } });
-      expect(screen.getByRole('combobox', { name: 'Group by' }).parentElement).toHaveClass('max-w-72');
+      expect(screen.getByRole('combobox', { name: 'Group by' }).parentElement).toHaveClass('max-w-80');
     });
 
     it('draws search, views menu, filters, group, columns, layout and count in one row', () => {

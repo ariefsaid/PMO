@@ -257,7 +257,7 @@ const StockOpeningHistory: React.FC = () => {
             </RecordSection>
           )}
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 border-t px-3 py-3">
             <Button variant="primary" disabled={blocker !== null || confirm.isPending} onClick={() => confirm.mutate()} aria-describedby={blocker ? 'osh-blocker' : undefined} data-testid="opening-confirm">
               {t('stock:opening.confirm.button')}
             </Button>

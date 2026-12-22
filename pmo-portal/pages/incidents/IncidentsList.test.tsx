@@ -88,7 +88,6 @@ describe('#3282 IncidentsList embedded work-order scope', () => {
   });
 
   it('passes workOrderId to useIncidentsPage and supports filtering to Overdue', async () => {
-    const user = userEvent.setup();
     render(
       <QueryClientProvider client={makeTestQueryClient()}>
         <ToastProvider>

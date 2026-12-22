@@ -595,6 +595,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         onChange: (value) => setFilters({ q: value, page: '' }),
         placeholder: phone ? t('all.searchPhone', 'Search work orders') : t('all.searchPlaceholder', 'Search work orders, titles or projects'),
         ariaLabel: t('all.search', 'Search by number, title or project'),
+        wide: true,
         searchSurface: 'work-orders-list',
         module: 'work-orders',
         resultCount: filteredKnown ? filtered.length : undefined,

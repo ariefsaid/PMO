@@ -1,4 +1,3 @@
-import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import { useDsrStockFlags, useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -137,7 +136,6 @@ const SiteReports: React.FC = () => {
     >
       <div className="space-y-3">
       <section aria-label={t('list.title', 'Reports')} className="space-y-3">
-        {mayValidate && list.data?.rows.some((row) => row.status === 'submitted') && <IndividualDecisionNotice />}
         {list.isPending ? (
           <ListState variant="loading" rows={4} />
         ) : list.isError ? (
@@ -166,6 +164,9 @@ const SiteReports: React.FC = () => {
                 columns={columns}
                 hiddenColumns={columnVisibility.hiddenColumns}
                 groupBy={groupMode === 'none' ? undefined : (r) => siteReportGroupOf(groupMode, r, t) ?? ''}
+                groupLabel={groupMode === 'none' ? undefined : (key) => <span className="whitespace-normal break-words">
+                  {key}<span className="ml-2 font-normal text-muted-foreground">{list.data.rows.filter((r) => (siteReportGroupOf(groupMode, r, t) ?? '') === key).length}</span>
+                </span>}
               />
             </div>
           </>

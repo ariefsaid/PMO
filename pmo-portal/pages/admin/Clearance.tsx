@@ -21,8 +21,8 @@ const ItemsSection: React.FC = () => {
   const canManage = usePermission()('manage', 'clearanceItem');
   const q = useClearanceItems();
   return (
-      <RecordSection title={t('clearance.items.heading', 'Checklist items')} headingId="clearance-items-heading">
-        {canManage && <Link className="text-primary-text underline" to="/administration/site-clearance">{t('peopleSite.clearance', 'Site clearance')}</Link>}
+      <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('clearance.items.heading', 'Checklist items')} headingId="clearance-items-heading">
+        {canManage && <Link className="text-primary-text underline" to="/administration/site-clearance">{t('clearance.items.manage', 'Set the checklist items')}</Link>}
         {!canManage && <SettingsReadOnlyNotice className="mb-3">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
         {q.isError ? <ListState variant="error" title={t('clearance.items.loadError', 'The checklist items could not be loaded.')} onRetry={() => void q.refetch()} />
           : q.isPending ? <ListState variant="loading" rows={3} />
@@ -70,7 +70,7 @@ const PeopleSection: React.FC = () => {
     setParams(next);
   };
   return (
-    <RecordSection title={t('clearance.people.heading', 'Who is cleared')} headingId="clearance-people-heading">
+    <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('clearance.people.heading', 'Who is cleared')} headingId="clearance-people-heading">
       {failed ? <ListState variant="error" title={t('clearance.people.loadError', 'The people could not be loaded.')} onRetry={() => { void people.refetch(); void summary.refetch(); void due.refetch(); }} />
         : people.isPending || summary.isPending || due.isPending ? <ListState variant="loading" rows={4} />
         : people.data.length === 0 ? (
@@ -120,7 +120,7 @@ export default function Clearance() {
     );
   }
   return (
-    <RecordStack className="min-w-0">
+    <RecordStack className="min-w-0 gap-0">
       <ItemsSection />
       {afterFirstData && <PeopleSection />}
     </RecordStack>

@@ -1417,6 +1417,7 @@
       "errTarget": "Gunakan bilangan bulat 1 sampai 365 hari, atau kosongkan.",
       "required": "Wajib agar dinyatakan lolos",
       "heading": "Butir daftar periksa",
+      "manage": "Atur butir daftar periksa",
       "add": "Tambah butir",
       "loadError": "Butir daftar periksa tidak dapat dimuat.",
       "emptyTitle": "Belum ada butir daftar periksa",
