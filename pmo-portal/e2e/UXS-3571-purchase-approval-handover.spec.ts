@@ -73,7 +73,7 @@ test('UXS-3571 purchase request is handed from its engineer to the named finance
 
     await page.getByRole('button', { name: 'Submit for approval', exact: true }).click();
     await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Requested', { timeout: 20_000 });
-    await expect(page.getByTestId('procurement-waiting')).toContainText('Ayu Pratama — Named finance approver');
+    await expect(page.getByTestId('procurement-holder')).toContainText('Ayu Pratama — Named finance approver');
 
     // A different Engineer job role may not open the request; a missing control is not mistaken for a load failure.
     await viewer.signIn(page);
