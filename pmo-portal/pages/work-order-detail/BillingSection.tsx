@@ -40,7 +40,8 @@ export const BillingSection: React.FC<Props> = ({ contractHref = null, billing, 
   const row = billing?.row ?? null;
   const pm = perMonth?.months;
   const monthsNewestFirst = pm ? [...pm.months].reverse() : [];
-  const fig = (k: string, label: string, v: number) => ({ label, value: formatTableMoney(v, row!.currency) ?? '—', testId: `billing-${k}` });
+  // A real zero says why it is zero, so it never reads like an unknown figure.
+  const fig = (k: string, label: string, v: number, zeroWhy: string) => ({ label, value: formatTableMoney(v, row!.currency) ?? '—', testId: `billing-${k}`, ...(v === 0 ? { sub: zeroWhy } : {}) });
   const link = contractHref
     ? <Link to={contractHref} className="text-control font-medium text-primary-text hover:underline" data-testid="wo-billing-contract-link">{t('billing.openContract', 'Claims and invoices')}</Link>
     : undefined;
@@ -56,10 +57,10 @@ export const BillingSection: React.FC<Props> = ({ contractHref = null, billing, 
             // #3131: columns follow the card's own width, not the viewport, so a long amount wraps to a new row instead of running off.
             <div className="flex min-w-0 flex-col gap-3">
               <StatTiles columns={4} tiles={[
-                fig('invoiced', t('billing.invoiced', 'Invoiced'), row.invoiced),
-                fig('pending', t('billing.pending', 'Pending'), row.pending),
-                fig('paid', t('billing.paid', 'Paid'), row.paid),
-                fig('remaining', t('billing.remaining', 'Remaining'), row.remaining),
+                fig('invoiced', t('billing.invoiced', 'Invoiced'), row.invoiced, t('billing.zeroInvoiced', 'No invoices submitted yet')),
+                fig('pending', t('billing.pending', 'Pending'), row.pending, t('billing.zeroPending', 'Nothing waiting for payment')),
+                fig('paid', t('billing.paid', 'Paid'), row.paid, t('billing.zeroPaid', 'No payment received yet')),
+                fig('remaining', t('billing.remaining', 'Remaining'), row.remaining, t('billing.zeroRemaining', 'Nothing remaining')),
               ]} />
               {!row.figuresComplete && <p className="text-control text-muted-foreground">{t('billing.incomplete', 'Some invoices could not be totalled, so these figures are incomplete.')}</p>}
             </div>

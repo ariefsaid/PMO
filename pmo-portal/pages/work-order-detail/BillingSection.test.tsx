@@ -23,6 +23,22 @@ const base = { acceptances: [], acceptancesPending: false, acceptancesError: fal
 
 beforeEach(() => setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' }));
 
+describe('BillingSection: figure states', () => {
+  it('a real zero says why, and a figure with value has no such caption', () => {
+    render(<BillingSection billing={billing()} {...base} />);
+    expect(screen.getByTestId('billing-paid')).toHaveTextContent('$0');
+    expect(screen.getByTestId('billing-paid')).toHaveTextContent('No payment received yet');
+    expect(screen.getByTestId('billing-invoiced')).not.toHaveTextContent('No invoices submitted yet');
+  });
+  it('a failed billing read shows the section failure with Retry and no figure', () => {
+    const onRetry = vi.fn();
+    render(<BillingSection billing={{ row: null, isPending: false, isError: true, onRetry }} {...base} />);
+    expect(screen.queryByTestId('billing-invoiced')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+});
+
 describe('BillingSection: billed per month (AC-BPM-005..007)', () => {
   it('AC-BPM-005 lists each month newest first with its billed amount, the current month marked to date, and the total', () => {
     render(<BillingSection billing={billing()} perMonth={perMonth(months())} {...base} />);
