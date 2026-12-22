@@ -28229,6 +28229,7 @@ export type Database = {
       }
       work_order_plan_lines: {
         Row: {
+          category_id: string | null
           created_at: string
           created_by: string | null
           discipline_id: string | null
@@ -28244,6 +28245,7 @@ export type Database = {
           work_order_id: string
         }
         Insert: {
+          category_id?: string | null
           created_at?: string
           created_by?: string | null
           discipline_id?: string | null
@@ -28259,6 +28261,7 @@ export type Database = {
           work_order_id: string
         }
         Update: {
+          category_id?: string | null
           created_at?: string
           created_by?: string | null
           discipline_id?: string | null
@@ -28274,6 +28277,13 @@ export type Database = {
           work_order_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "work_order_plan_lines_category_fk"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "work_order_cost_categories"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "work_order_plan_lines_created_by_fkey"
             columns: ["created_by"]
@@ -31117,6 +31127,102 @@ export type Database = {
         }
         Relationships: []
       }
+      work_order_cost_categories: {
+        Row: {
+          archived_at: string | null
+          code: string
+          created_at: string
+          id: string
+          name: string
+          org_id: string
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          code: string
+          created_at?: string
+          id?: string
+          name: string
+          org_id?: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          code?: string
+          created_at?: string
+          id?: string
+          name?: string
+          org_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_order_cost_categories_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      work_order_cost_category_maps: {
+        Row: {
+          budget_category: Database["public"]["Enums"]["budget_category"] | null
+          category_id: string | null
+          created_at: string
+          created_by: string | null
+          effective_from: string
+          id: string
+          labour_class_id: string | null
+          org_id: string
+          updated_at: string
+        }
+        Insert: {
+          budget_category?: Database["public"]["Enums"]["budget_category"] | null
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          effective_from: string
+          id?: string
+          labour_class_id?: string | null
+          org_id?: string
+          updated_at?: string
+        }
+        Update: {
+          budget_category?: Database["public"]["Enums"]["budget_category"] | null
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          effective_from?: string
+          id?: string
+          labour_class_id?: string | null
+          org_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_order_cost_category_maps_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "work_order_cost_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_order_cost_category_maps_labour_class_id_fkey"
+            columns: ["labour_class_id"]
+            isOneToOne: false
+            referencedRelation: "labour_cost_classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_order_cost_category_maps_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       work_order_cost_lines: {
         Row: {
           discipline_id: string | null
@@ -33527,6 +33633,24 @@ export type Database = {
           p_secret_value: string
         }
         Returns: string
+      }
+      create_work_order_cost_category: {
+        Args: { p_code: string; p_name: string }
+        Returns: {
+          archived_at: string | null
+          code: string
+          created_at: string
+          id: string
+          name: string
+          org_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "work_order_cost_categories"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       crew_can_manage: { Args: never; Returns: boolean }
       crew_start_punctuality: {
@@ -39389,6 +39513,28 @@ export type Database = {
         Args: { p_id: string; p_name: string }
         Returns: undefined
       }
+      rename_work_order_cost_category_if_current: {
+        Args: {
+          p_expected_updated_at: string
+          p_id: string
+          p_name: string
+        }
+        Returns: {
+          archived_at: string | null
+          code: string
+          created_at: string
+          id: string
+          name: string
+          org_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "work_order_cost_categories"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       renumber_claim_steps: {
         Args: { p_claim: string; p_open_ids: string[]; p_start: string }
         Returns: undefined
@@ -40801,6 +40947,53 @@ export type Database = {
           p_work_order: string
         }
         Returns: undefined
+      }
+      set_work_order_cost_category_archived_if_current: {
+        Args: {
+          p_archived: boolean
+          p_expected_updated_at: string
+          p_id: string
+        }
+        Returns: {
+          archived_at: string | null
+          code: string
+          created_at: string
+          id: string
+          name: string
+          org_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "work_order_cost_categories"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_work_order_cost_category_map: {
+        Args: {
+          p_budget_category: string
+          p_category_id: string
+          p_effective_from?: string
+          p_labour_class_id: string
+        }
+        Returns: {
+          budget_category: Database["public"]["Enums"]["budget_category"] | null
+          category_id: string | null
+          created_at: string
+          created_by: string | null
+          effective_from: string
+          id: string
+          labour_class_id: string | null
+          org_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "work_order_cost_category_maps"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       set_work_order_issue_threshold: {
         Args: { p_threshold_pct: number }
@@ -42312,6 +42505,10 @@ export type Database = {
           source: string
           work_order_id: string
         }[]
+      }
+      work_order_cost_category_rollup: {
+        Args: { p_work_order_id: string }
+        Returns: Json
       }
       work_order_cost_left_out: {
         Args: { p_work_order_id: string }
