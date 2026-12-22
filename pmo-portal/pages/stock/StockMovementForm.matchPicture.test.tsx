@@ -24,6 +24,7 @@ vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => ({ data: []
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-11-01' }) }));
 
 import StockMovementForm from './StockMovementForm';
+import { normalizeDecimal } from '@/src/lib/stockFormat';
 
 const wh = (id: string, code: string) => ({ id, code, name: `${code} store`, kind: 'site', project_id: null, archived_at: null });
 const renderReceive = () => render(
@@ -168,5 +169,30 @@ describe('form bar: the receive form as the approved picture draws it', () => {
     expect(cost).toHaveValue('85,000');
     await userEvent.click(cost);
     expect(cost).toHaveValue('85000');
+  });
+
+  it.each([
+    ['85.000', '85.000'],
+    ['85000', '85000'],
+    ['85,5', '85.5'],
+  ])('posts the unit cost typed as "%s" as %s in Indonesian, exactly what normalizeDecimal gave before the display separators', async (typed, posted) => {
+    await i18next.changeLanguage('id');
+    try {
+      renderReceive();
+      await pickOption(await screen.findByLabelText(/^Gudang/), /SITE-A/);
+      await userEvent.click(screen.getByRole('combobox', { name: /^Barang/ }));
+      await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+      await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+      await userEvent.type(screen.getByLabelText(/^Kuantitas/), '4');
+      await userEvent.type(screen.getByLabelText(/^Biaya satuan/), typed);
+      await userEvent.tab(); // leaving the field shows separators; the typed text is what posts
+      await userEvent.click(screen.getByRole('button', { name: 'Terima 1 barang' }));
+      await userEvent.click(await screen.findByRole('button', { name: /^(Post|Posting)/ }));
+      await vi.waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
+      expect(documents.create.mock.calls[0][0].lines[0].unitCost).toBe(posted);
+      expect(posted).toBe(normalizeDecimal(typed));
+    } finally {
+      await i18next.changeLanguage('en');
+    }
   });
 });
