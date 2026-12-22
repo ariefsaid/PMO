@@ -12,9 +12,9 @@ vi.mock('./StockKeepers', () => ({ default: ({ readOnly }: { readOnly: boolean }
 import StockTransfers from './StockTransfers';
 it('uses deferred controls under the existing stock gates', () => { h.allowed = true; render(<StockTransfers />); expect(screen.getByText('mode true false')).toBeInTheDocument(); expect(screen.getByText('proof true false')).toBeInTheDocument(); expect(screen.getByText('threshold true false')).toBeInTheDocument(); expect(screen.getByText('keepers false')).toBeInTheDocument(); });
 it('keeps controls read-only when the existing gate denies edits', () => { h.allowed = false; render(<StockTransfers />); expect(screen.getByText('mode true true')).toBeInTheDocument(); expect(screen.getByText('keepers true')).toBeInTheDocument(); });
-it('draws one Settings card whose controls sit in a padded setting row, not under a repeat of the page title', () => {
+it('draws one Settings card whose controls are ordinary rows of the card, with no box inside it, not under a repeat of the page title', () => {
   h.allowed = true; render(<StockTransfers />);
   expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Stock transfers and reservations' })).not.toBeInTheDocument();
-  expect(screen.getByText('mode true false').closest('[data-slot="setting-row"]')).not.toBeNull();
+  expect(screen.getByText('mode true false').parentElement).toHaveAttribute('data-slot', 'settings-rows');
 });

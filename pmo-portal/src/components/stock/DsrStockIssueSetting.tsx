@@ -1,3 +1,4 @@
+import { SettingFieldRow } from '@/src/components/admin/SettingFieldRow';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,13 +37,14 @@ export const DsrStockIssueSetting: React.FC<{ deferred?: boolean; readOnly?: boo
   if (q.isError) return <ListState variant="error" title={t('transferSettings.loadError')} onRetry={() => void q.refetch()} />;
   if (shown === undefined) return null;
   const apply = (enabled: boolean, items: 'all' | 'consumables') => deferred ? setDraft({ enabled, items }) : setSettings.mutate({ enabled, items }, { onSuccess: () => setError(''), onError: (e) => setError(errorText(e)) });
-  return <div className="space-y-2">
-    <Checkbox label={t('dsrIssue.setting')} disabled={locked} checked={shown.enabled} onChange={(c) => apply(c === true, shown.items)}>{t('dsrIssue.setting')}</Checkbox>
-    <SettingsChangedMark changed={deferred && draft !== null && draft.enabled !== q.data?.enabled} />
-    <p className="text-sm text-muted-foreground">{t('dsrIssue.settingHelp')}</p>
-    {shown.enabled && <SelectField label={t('dsrIssue.items')} disabled={locked} value={shown.items} onChange={(v) => apply(true, v as 'all' | 'consumables')} options={[{ value: 'all', label: t('dsrIssue.itemsAll') }, { value: 'consumables', label: t('dsrIssue.itemsConsumables') }]} />}
-    <SettingsChangedMark changed={deferred && draft !== null && draft.items !== q.data?.items} />
-    <div hidden={!shown.enabled || shown.items !== 'consumables'}>{flags.isError ? <ListState variant="error" title={t('transferSettings.loadError')} onRetry={() => void flags.refetch()} /> : <ul className="max-h-64 space-y-1 overflow-y-auto" aria-label={t('dsrIssue.flagList')}>{(flags.data ?? []).map((item) => <ConsumableRow key={item.id} id={item.id} name={`${item.code} - ${item.name}`} checked={item.consumable} deferred={deferred} readOnly={readOnly} />)}</ul>}</div>
-    {error && <p role="alert">{error}</p>}
-  </div>;
+  return <>
+    <SettingFieldRow label={t('dsrIssue.setting')} help={t('dsrIssue.settingHelp')} mark={<SettingsChangedMark changed={deferred && draft !== null && draft.enabled !== q.data?.enabled} />}>
+      <Checkbox label={t('dsrIssue.setting')} disabled={locked} checked={shown.enabled} onChange={(c) => apply(c === true, shown.items)}>{t('dsrIssue.setting')}</Checkbox>
+    </SettingFieldRow>
+    {shown.enabled && <SettingFieldRow label={t('dsrIssue.items')} mark={<SettingsChangedMark changed={deferred && draft !== null && draft.items !== q.data?.items} />}>
+      <SelectField label={t('dsrIssue.items')} hideLabel disabled={locked} value={shown.items} onChange={(v) => apply(true, v as 'all' | 'consumables')} options={[{ value: 'all', label: t('dsrIssue.itemsAll') }, { value: 'consumables', label: t('dsrIssue.itemsConsumables') }]} />
+    </SettingFieldRow>}
+    <div hidden={!shown.enabled || shown.items !== 'consumables'} className="px-4 py-4">{flags.isError ? <ListState variant="error" title={t('transferSettings.loadError')} onRetry={() => void flags.refetch()} /> : <ul className="max-h-64 space-y-1 overflow-y-auto" aria-label={t('dsrIssue.flagList')}>{(flags.data ?? []).map((item) => <ConsumableRow key={item.id} id={item.id} name={`${item.code} - ${item.name}`} checked={item.consumable} deferred={deferred} readOnly={readOnly} />)}</ul>}</div>
+    {error && <p role="alert" className="px-4 py-3 text-control text-destructive-text">{error}</p>}
+  </>;
 };
