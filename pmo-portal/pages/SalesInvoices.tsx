@@ -644,7 +644,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       align: column.align,
       // The due date is short: it keeps its set width, and its heading may wrap.
       kind: column.key === 'si_number' ? 'number' : column.key === 'due_date' ? 'text' : column.kind,
-      size: ({ client: 170, si_number: 135, status: 150, due_date: 100, delivery: 110, amount: 120, erp_outstanding_amount: 105 } as Record<string, number>)[column.key],
+      size: ({ client: 170, si_number: 132, status: 140, due_date: 100, delivery: 110, amount: 120, erp_outstanding_amount: 105 } as Record<string, number>)[column.key],
       strong: column.key === 'erp_outstanding_amount',
       cell: column.key === 'due_date'
         ? (invoice: SalesInvoiceRow) => <span className="block whitespace-nowrap">{column.cell(invoice)}</span>
