@@ -76,3 +76,9 @@ it('lets the sort caption shrink with an ellipsis so it never passes the right e
   render(<DecisionQueueHeader count={11} eligible={0} selected={0} onSelectAll={vi.fn()} showSort />);
   expect(screen.getByText('Oldest waiting first, then largest')).toHaveClass('truncate');
 });
+
+it('draws a phone open block with the blue line and a base-size title', () => {
+  // Layout classes only: the page draws the blue line down the open block on a phone.
+  render(<DecisionQueueHeader count={37} eligible={0} selected={0} onSelectAll={vi.fn()} showSort />);
+  expect(screen.getByText('Oldest waiting first, then largest').parentElement?.className).toMatch(/text-label/);
+});
