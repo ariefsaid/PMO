@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
 import { cn } from '@/src/lib/ui/cn';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
@@ -163,6 +164,25 @@ const MaterialRequestDetailPage: React.FC = () => {
   const waitingLine = req.status === 'pending' && open
     ? waitingForText({ names: pinned ? [name(pinned.approverId)] : [], role: pinned ? open.label : `${open.label} · ${openRole}`, step: { n: open.position, of: last } }, tc)
     : null;
+  // The held line: the open step's approver, the requester of a draft, or the stock keeper once approved. Nobody is named otherwise.
+  const openWho = open ? (pinned ? `${name(pinned.approverId)}, ${open.label}` : `${open.label} · ${openRole}`) : '';
+  const keeper = t('holder.stockKeeper', 'the stock keeper');
+  let holderProps: RecordHolderLineProps | null = null;
+  if (req.status === 'pending' && open) {
+    holderProps = {
+      holder: openWho,
+      next: last > 1 ? t('holder.nextStep', { defaultValue: 'decide step {{n}} of {{of}}.', n: open.position, of: last }) : t('holder.nextDecide', 'decide it.'),
+      whoCanAct: canDecide ? null : openWho,
+    };
+  } else if (req.status === 'draft') {
+    holderProps = { holder: name(req.createdBy), next: t('holder.nextSend', 'edit it and send it.') };
+  } else if (waitingOnKeeper) {
+    holderProps = { holder: keeper, next: t('holder.nextSendStock', 'choose the warehouse and send the stock.') };
+  } else if (req.status === 'approved' && req.transferDocumentId && !req.transferCancelled) {
+    holderProps = { holder: keeper, next: t('holder.nextPost', 'post the transfer.') };
+  } else if (req.status === 'fulfilled' || req.status === 'rejected' || req.status === 'cancelled') {
+    holderProps = {};
+  }
   // 3103: the keeper of the transfer's source sets the manifest number; the database refuses anyone else.
   const canSetManifest = Boolean(req.transferDocumentId) && !req.transferCancelled && may('create', 'stockDocument', { record: { isKeeper: true } });
   const canPrintDeliveryNote = Boolean(dnSettings?.enabled) && (req.status === 'approved' || req.status === 'fulfilled');
@@ -191,7 +211,7 @@ const MaterialRequestDetailPage: React.FC = () => {
       trail={[{ label: t('form.back', 'Material requests'), href: '/material-requests' }, { label: req.number }]}
       back={{ label: fromQueue ? t('detail.approvals', 'Approvals') : t('form.back', 'Material requests'), onBack: back, phoneOnly: !fromQueue, className: fromQueue ? undefined : 'hidden max-[920px]:block' }}
       header={<RecordHeader panelInset showAllStats dockPrimaryOnMobile name={req.number} status={<RequestStatusPill status={req.status} />}
-        holder={waitingLine}
+        holder={holderProps ? <RecordHolderLine testId="mrq-holder" {...holderProps} /> : undefined}
         stats={[
           { label: t('detail.raisedBy', 'Raised by'), value: name(req.createdBy) },
           { label: t('form.neededBy', 'Needed by'), value: formatDay(req.neededBy) },
