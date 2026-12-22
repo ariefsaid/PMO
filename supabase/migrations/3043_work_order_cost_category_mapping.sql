@@ -14,7 +14,8 @@
 -- The map. One row per cost type and start date: from that date the cost type belongs to that category (or to none).
 -- The first mapping of a cost type applies from the start ('-infinity'), because no cost had a category before it.
 -- Every later change starts today or later, in the organisation's time zone, so a cost already dated keeps its category.
--- A change dated today or later may be replaced before it starts; a started row never changes. Only an active Admin
+-- A change dated after today may be replaced before it starts. A started row (dated today or earlier) never changes: a
+-- later change to it becomes a new row from tomorrow. Only an active Admin
 -- writes, through set_work_order_cost_category_map; members read their own organisation's rows.
 --
 -- The rollup. work_order_cost_category_rollup(work order) returns one work order's direct cost per category in the
@@ -118,6 +119,15 @@ begin
    where m.org_id = v_org and m.budget_category is not distinct from v_type
      and m.labour_class_id is not distinct from p_labour_class_id and m.effective_from = v_from
    for update;
+  -- A row that has started (dated today or earlier) never changes: costs dated today keep the category it gave them.
+  -- The change becomes a new row from tomorrow, which may itself be replaced until it starts.
+  if found and v_row.effective_from <= v_today then
+    v_from := v_today + 1;
+    select * into v_row from public.work_order_cost_category_maps m
+     where m.org_id = v_org and m.budget_category is not distinct from v_type
+       and m.labour_class_id is not distinct from p_labour_class_id and m.effective_from = v_from
+     for update;
+  end if;
   if found then
     if v_row.category_id is not distinct from p_category_id then
       return v_row;
@@ -171,6 +181,13 @@ begin
     from public.work_orders w where w.id = p_work_order_id and w.org_id = v_org;
   if v_project is null then
     raise exception 'work order not found' using errcode = 'P0002';
+  end if;
+  -- The readers of work-order money: Admin, Executive, Finance and Project Manager, and an Engineer with the job role
+  -- only on a work order they work on (2822). The plan figures below are read for this work order alone.
+  if not public.is_active_member() or public.auth_role() is null
+     or (public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager')
+         and not public.actor_engineer_works_on(p_work_order_id)) then
+    raise exception 'not authorized' using errcode = '42501';
   end if;
 
   -- The cost read is the gate: it refuses every caller who may not read this project's work-order money, and returns

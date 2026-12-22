@@ -48,6 +48,27 @@ insert into expense_claims (id, org_id, kind, claimant_id, project_id, work_orde
   ('30430000-0000-0000-0000-000000000704', '30430000-0000-0000-0000-00000000000a', 'claim', '30430000-0000-0000-0000-0000000000a4', '30430000-0000-0000-0000-0000000000d1', '30430000-0000-0000-0000-000000000401', null,        'No category',    20, 'Approved', 'EXP-M4', now(), 'IDR', now());
 set local session_replication_role = origin;
 
+-- Security review B1: org C turns on the built-in roles. Its Engineer holds the engineer job role and works on WO-E1 only;
+-- WO-E2 in the same project carries a split plan the Engineer may not read.
+insert into organizations (id, name, default_currency, built_in_roles_enabled) values
+  ('30430000-0000-0000-0000-00000000000c', 'Mapping Org C', 'IDR', true);
+insert into auth.users (id, email) values ('30430000-0000-0000-0000-0000000000c4', 'map-engineer-c@example.com');
+insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
+  ('30430000-0000-0000-0000-0000000000c4', '30430000-0000-0000-0000-00000000000c', 'Mapping Engineer C', 'map-engineer-c@example.com', 'Engineer', 'active', 'engineer');
+insert into projects (id, org_id, name, status, project_manager_id, currency) values
+  ('30430000-0000-0000-0000-0000000000d3', '30430000-0000-0000-0000-00000000000c', 'Mapping Engineer Site', 'Ongoing Project', null, 'IDR');
+insert into work_orders (id, org_id, project_id, wo_number, title, status, order_value, tax_treatment, tax_amount, currency) values
+  ('30430000-0000-0000-0000-000000000431', '30430000-0000-0000-0000-00000000000c', '30430000-0000-0000-0000-0000000000d3', 'WO-E1', 'Engineer own WO', 'Issued', 10000, 'exclusive', 0, 'IDR'),
+  ('30430000-0000-0000-0000-000000000432', '30430000-0000-0000-0000-00000000000c', '30430000-0000-0000-0000-0000000000d3', 'WO-E2', 'Engineer other WO', 'Issued', 10000, 'exclusive', 0, 'IDR');
+update work_orders set responsible_person_id = '30430000-0000-0000-0000-0000000000c4' where id = '30430000-0000-0000-0000-000000000431';
+insert into work_order_cost_categories (id, org_id, code, name) values
+  ('30430000-0000-0000-0000-000000000c01', '30430000-0000-0000-0000-00000000000c', 'MAT', 'Materials C');
+set local session_replication_role = replica;
+insert into work_order_plan_lines (org_id, project_id, work_order_id, kind, value, category_id) values
+  ('30430000-0000-0000-0000-00000000000c', '30430000-0000-0000-0000-0000000000d3', '30430000-0000-0000-0000-000000000432', 'direct_budget', 900, null),
+  ('30430000-0000-0000-0000-00000000000c', '30430000-0000-0000-0000-0000000000d3', '30430000-0000-0000-0000-000000000432', 'direct_budget', 300, '30430000-0000-0000-0000-000000000c01');
+set local session_replication_role = origin;
+
 create function pg_temp.act_as(p_uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
 $$;
@@ -180,13 +201,29 @@ select lives_ok($q$ select public.set_work_order_cost_category_map('Materials', 
   'an Admin plans a future change to no category');
 select is((select count(*)::int from public.work_order_cost_category_maps where budget_category = 'Materials'), 3,
   'the map keeps every dated row: from the start, today and the future date');
-select lives_ok($q$ select public.set_work_order_cost_category_map('Materials', null, (select id from cat where label = 'mat'), null) $q$,
+-- Security review S1: today's row has started, so a second change today never rewrites it.
+select is((select effective_from from public.set_work_order_cost_category_map('Materials', null, (select id from cat where label = 'mat'), null)),
+  public.org_today('30430000-0000-0000-0000-00000000000a') + 1,
+  'a second change on the day a row started becomes a new row from tomorrow');
+select is((select count(*)::int from public.work_order_cost_category_maps where budget_category = 'Materials'), 4,
+  'the started row stays and the change adds a dated row');
+select is((select category_id from public.work_order_cost_category_maps
+            where budget_category = 'Materials' and effective_from = public.org_today('30430000-0000-0000-0000-00000000000a')),
+  (select id from cat where label = 'con'), 'today''s row still names the category it started with');
+select pg_temp.act_as('30430000-0000-0000-0000-0000000000a2');
+select is((select jsonb_object_agg(c->>'code', c->>'actual')
+             from jsonb_array_elements(public.work_order_cost_category_rollup('30430000-0000-0000-0000-000000000401')->'categories') c),
+  '{"MAT": "100.00", "CON": "50.00"}'::jsonb,
+  'the cost dated today keeps the category it had');
+select pg_temp.act_as('30430000-0000-0000-0000-0000000000a1');
+select lives_ok($q$ select public.set_work_order_cost_category_map('Materials', null, (select id from cat where label = 'mat'),
+  public.org_today('30430000-0000-0000-0000-00000000000a') + 10) $q$,
   'a change that has not started yet may be replaced');
-select is((select count(*)::int from public.work_order_cost_category_maps where budget_category = 'Materials'), 3,
-  'replacing today''s change adds no row');
-select is((select count(*)::int from public.work_order_cost_category_maps
-            where budget_category = 'Materials' and category_id is not distinct from (select id from cat where label = 'mat')), 2,
-  'today''s row now names Materials again');
+select is((select count(*)::int from public.work_order_cost_category_maps where budget_category = 'Materials'), 4,
+  'replacing a future change adds no row');
+select is((select category_id from public.work_order_cost_category_maps
+            where budget_category = 'Materials' and effective_from = public.org_today('30430000-0000-0000-0000-00000000000a') + 10),
+  (select id from cat where label = 'mat'), 'the future row now names Materials');
 
 -- An archived category stays on the costs that already have it.
 update cat set updated_at = r.updated_at
@@ -196,7 +233,7 @@ update cat set updated_at = r.updated_at
 select pg_temp.act_as('30430000-0000-0000-0000-0000000000a2');
 select is((select jsonb_agg(jsonb_build_array(c->>'code', c->>'archived', c->>'actual'))
              from jsonb_array_elements(public.work_order_cost_category_rollup('30430000-0000-0000-0000-000000000401')->'categories') c),
-  '[["MAT", "true", "150.00"]]'::jsonb, 'an archived category keeps its costs and plan in the rollup');
+  '[["CON", "false", "50.00"], ["MAT", "true", "100.00"]]'::jsonb, 'an archived category keeps its costs and plan in the rollup');
 
 -- ── ruling 9: never a zero row ──────────────────────────────────────────────────────────────────
 select is(public.work_order_cost_category_rollup('30430000-0000-0000-0000-000000000402'),
@@ -226,6 +263,13 @@ select pg_temp.act_as('30430000-0000-0000-0000-0000000000a5');
 select is((select count(*)::int from public.work_order_cost_category_maps), 0, 'an inactive member reads none of the map');
 select pg_temp.act_as('30430000-0000-0000-0000-0000000000a4');
 select ok((select count(*) from public.work_order_cost_category_maps) > 0, 'an active member reads the organisation''s map');
+
+-- Security review B1: an Engineer with the job role reads only the work orders they work on.
+select pg_temp.act_as('30430000-0000-0000-0000-0000000000c4');
+select lives_ok($q$ select public.work_order_cost_category_rollup('30430000-0000-0000-0000-000000000431') $q$,
+  'an Engineer with the job role reads the rollup of a work order they work on');
+select throws_ok($q$ select public.work_order_cost_category_rollup('30430000-0000-0000-0000-000000000432') $q$,
+  '42501', null, 'an Engineer with the job role cannot read the rollup of another work order in the same project');
 
 select * from finish();
 rollback;
