@@ -17,6 +17,7 @@ vi.mock('@/src/hooks/useOrgSwitch', () => ({
 import { OrgSwitchSetting } from './OrgSwitchSetting';
 import { SettingsSaveAction, SettingsSaveProvider } from './SettingsSave';
 import { useSettingsSaveEntry } from './settingsSaveContext';
+import { SettingsGroups } from './SettingsGroup';
 
 beforeEach(() => {
   h.can = true; mutation.isError = false; mutation.error = null;
@@ -100,5 +101,12 @@ describe('Settings page: read-only line', () => {
     expect(line).toHaveAttribute('data-slot', 'settings-readonly-notice');
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     expect(line.closest('[data-slot="setting-row"]')).not.toBeNull();
+  });
+});
+
+describe('Settings page: width', () => {
+  it('the stack of setting groups runs to the same right edge as the other settings pages', () => {
+    const { container } = render(<SettingsGroups><p>group</p></SettingsGroups>);
+    expect((container.firstElementChild as HTMLElement).className).not.toMatch(/max-w-/);
   });
 });

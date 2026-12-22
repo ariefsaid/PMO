@@ -229,6 +229,13 @@ const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.Reac
   const section = administrationSectionForPath(pathname);
   const title = section === 'accounting' || section === 'projects' ? settingsGroupLabel(t, settingsGroupForHash(section, hash)) : section ? buildSectionLabels(t)[section] : undefined;
   const contentRef = useRef<HTMLDivElement>(null);
+  // The browser tab names the open page, as the menu item and the page title do.
+  useEffect(() => {
+    if (!title) return;
+    const previous = document.title;
+    document.title = `${title} · PMO Portal`;
+    return () => { document.title = previous; };
+  }, [title]);
   const save = <SettingsSaveAction />;
   const content = <div className="min-w-0">{!headerFromChild && <AdministrationHeader section={section} title={title} />}<SettingsContentFrame ref={contentRef} framed={framedContent}>{children}{save}</SettingsContentFrame></div>;
   return !nav ? content : <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6">{nav}{content}</div>;

@@ -42,3 +42,10 @@ export function settingsGroupForHash(section: 'accounting' | 'projects', hash: s
   const groups = SETTINGS_GROUPS[section]!;
   return groups.find((group) => group === anchor || LEGACY_ANCHORS[group]?.includes(anchor)) ?? groups[0];
 }
+
+/** The accounting page has no menu parent: its crumb names the open page, as the menu item and the title do. */
+export function withAccountingGroupCrumb<P extends { label: string }>(parts: P[], pathname: string, hash: string, t: TFunction): P[] {
+  if (pathname !== '/administration/accounting' || parts.length === 0) return parts;
+  const label = settingsGroupLabel(t, settingsGroupForHash('accounting', hash));
+  return [...parts.slice(0, -1), { label } as P];
+}
