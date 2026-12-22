@@ -30,7 +30,7 @@ describe('meeting minutes copy', () => {
   // One Bahasa term: the section heading, the slash entry, the modal and the toast all say "Action item".
   it('AC-MTG-025 Bahasa uses ONE term for an action item — the slash entry matches the section heading', () => {
     expect(id.minutes.slash.actionTitle).toBe(id.actionItems.title);
-    expect(id.minutes.slash.actionTitle).toBe('Tindak lanjut');
+    expect(id.minutes.slash.actionTitle).toBe('Action item');
   });
 
   it('AC-MTG-025 no Bahasa meeting string calls an action item "butir tindakan"', () => {
