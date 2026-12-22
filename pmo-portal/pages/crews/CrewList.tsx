@@ -25,7 +25,7 @@ import { offerablePeople } from '@/src/lib/assignablePeople';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useCrewErrorText } from './crewErrors';
 
-import { DataTable, type Column } from '@/src/components/templates/table';
+import { DataTable, SearchMini, type Column } from '@/src/components/templates/table';
 interface RoleDraft { name: string; headcount: string }
 
 /** Create a crew with its standard roles (FR-CRW-001). */
@@ -319,8 +319,11 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
   const [selected, setSelected] = useState<string | null>(null);
   const [archiving, setArchiving] = useState<CrewRow | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const rows = crews.data ?? [];
-  const selectedCrew = rows.find((c) => c.id === selected) ?? null;
+  const [crewQuery, setCrewQuery] = useState('');
+  const allRows = crews.data ?? [];
+  const needle = crewQuery.trim().toLowerCase();
+  const rows = needle ? allRows.filter((c) => `${c.name} ${c.code}`.toLowerCase().includes(needle)) : allRows;
+  const selectedCrew = allRows.find((c) => c.id === selected) ?? null;
   const controllerName = (id: string | null) => (id ? users.data?.find((u) => u.id === id)?.full_name ?? '—' : '—');
   const archive = async () => {
     const c = archiving;
@@ -347,13 +350,14 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
         <ListState variant="error" title={t('crews:error', 'Crews could not be loaded.')} onRetry={() => void crews.refetch()} retryLabel={t('crews:retry', 'Retry')} />
       )}
       {!crews.isPending && !crews.isError && (
-        <DataTable<CrewRow> rows={rows} columns={columns} showColumnChooser paginateRows total={rows.length} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }} rowKey={(c) => c.id} tableId="crews-table"
+        <DataTable<CrewRow> rows={rows} columns={columns} showColumnChooser
+          toolbarStart={<SearchMini value={crewQuery} onChange={(e) => setCrewQuery(e.target.value)} placeholder={t('crews:search', 'Search crews')} aria-label={t('crews:search', 'Search crews')} containerClassName="w-64" />} paginateRows total={rows.length} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }} rowKey={(c) => c.id} tableId="crews-table"
           onActivate={(c) => setSelected(c.id)}
           rowLabel={(c) => t('crews:rowLabel', 'Show the people in {{name}}', { name: c.name })}
           rowMenu={(c) => (canManage ? [{ label: t('crews:archive', 'Archive'), onClick: () => setArchiving(c) }] : [])}
-          state={rows.length === 0 ? 'empty' : undefined}
-          emptyTitle={t('crews:empty', 'No crews yet')}
-          emptyAction={canCreate ? { label: t('crews:new', 'New crew'), onClick: onCreate } : undefined}
+          state={allRows.length === 0 ? 'empty' : rows.length === 0 ? 'empty' : undefined}
+          emptyTitle={allRows.length > 0 ? t('crews:noMatch', 'No crew matches this search.') : t('crews:empty', 'No crews yet')}
+          emptyAction={canCreate && allRows.length === 0 ? { label: t('crews:new', 'New crew'), onClick: onCreate } : undefined}
           emptyActionVariant="outline" />
       )}
       {selectedCrew && <CrewMembersCard key={selectedCrew.id} crew={selectedCrew} canPlace={canPlace} onClose={() => setSelected(null)} />}

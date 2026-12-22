@@ -562,6 +562,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       toolbarCount={toolbarCountNode}
       banner={choiceFeedback || undefined}
       summaryNotice={hiddenFiguresLine ?? undefined}
+      keepBodyHeight={state === 'error'}
       headerSecondaryActions={workInHand}
       summary={rows.length > 0 || all.isError ? summary : undefined}
       phoneSummaryAfterList={!projectId}

@@ -388,6 +388,15 @@ const PayablesPage: React.FC = () => {
         rows={sortedRows}
         columns={columns}
         hiddenColumns={columnVisibility.hiddenColumns}
+        mobileCardTitle={(row) => <div className="min-w-0">{columns[0].cell(row)}</div>}
+        mobileCardDetails={(row) => <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-control">
+          {columns.filter((column) => column.key !== 'supplier' && column.kind !== 'actions' && !columnVisibility.hiddenColumns.has(column.key)).map((column) => {
+            const value = column.cell(row);
+            return value == null || value === false || value === '' ? null : (
+              <div key={column.key} className="min-w-0"><dt className="text-label text-muted-foreground">{column.header}</dt><dd className="min-w-0 [&>div]:items-start [&>div]:text-left">{value}</dd></div>
+            );
+          })}
+        </dl>}
         groupBy={groupBy}
         sort={sort}
         onSort={(key) => setSort((current) => cycleSort(current, key))}

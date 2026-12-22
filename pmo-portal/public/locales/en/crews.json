@@ -487,6 +487,8 @@
   "newPersonChip": "{{name}} (new person)",
   "personPickOrType": "Choose a person, or type a new name",
   "personPick": "Choose a person",
+  "noMatch": "No crew matches this search.",
+  "search": "Search crews",
   "personSearch": "Search or type a name",
   "tickReadOnly": "Only this crew's Foreman or a crew manager ticks this roster.",
   "reportedAbsent": "Reported absent: {{reason}}",
