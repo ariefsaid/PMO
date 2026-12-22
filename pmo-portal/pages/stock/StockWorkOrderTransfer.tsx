@@ -2,7 +2,7 @@ import { FramedListItem } from '@/src/components/blocks/FramedList';
 import React, { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FormBar } from '@/src/components/blocks/form/FormBar';
+import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -86,7 +86,7 @@ const StockWorkOrderTransfer: React.FC = () => {
             : paperRequired && !paper ? t('form.bar.addPaper')
               : lines.map((line) => !line.itemId ? t('form.receiveBar.pickItem')
                 : !line.quantity.trim() ? t('form.receiveBar.enterQuantity') : undefined).find(Boolean);
-  const frame = (body: React.ReactNode, plain = false) => <ListPage forceFrame={!plain} bodyClassName={plain ? undefined : 'p-3'} sectionNavigation={<StockTabs />}
+  const frame = (body: React.ReactNode, plain = false) => <ListPage hideHeader={plain} forceFrame={!plain} bodyClassName={plain ? undefined : 'p-3'} sectionNavigation={<StockTabs />}
     title={t('workOrderTransfer.title')} help={<p>{t('workOrderTransfer.intro')}</p>}>{body}</ListPage>;
   if (!enabled) return frame(<ListState variant="empty" icon="folder" title={t('workOrderTransfer.off.title')} sub={t('workOrderTransfer.off.sub')} />);
   if (realRole !== effectiveRole) return frame(<><ListState variant="empty" icon="folder" title={t('transfers.viewOnly')} /><FormBar submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={cancelMove} onSubmit={() => {}} disabled reason={t('transfers.viewOnly')} /></>);
@@ -134,6 +134,8 @@ const StockWorkOrderTransfer: React.FC = () => {
     <>
       <form className="max-w-3xl" onSubmit={(e) => { e.preventDefault(); if (!barReason && validate()) setConfirm(true); }} noValidate>
       <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
+      <FormCardTitle>{t('workOrderTransfer.title')}</FormCardTitle>
+      <p className="text-control text-muted-foreground">{t('workOrderTransfer.intro')}</p>
         <FormErrorStrip>{error || undefined}</FormErrorStrip>
         {settings.isError && <Button type="button" variant="outline" onClick={() => void settings.refetch()}>{t('actions.retry')}</Button>}
         <FormGrid>
