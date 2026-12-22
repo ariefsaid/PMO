@@ -271,6 +271,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
       tiles={[]}
       header={<><PageHeader
         actionBesideOnPhone
+        className="items-start"
         title={t('financeHub:hub.title', 'Finance')}
         subtitleLine={<FigureHiddenLine compact />}
         help={<>
