@@ -251,6 +251,29 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     expect(within(preview).getByRole('link', { name: 'WO-12 · Foundation' })).toHaveAttribute('href', '/site-reports/d1');
   });
 
+  it('opens the top item when a slower kind arrives with an older request, and keeps an item the person picked', async () => {
+    stubViewport(1440);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = () => <QueryClientProvider client={qc}><MemoryRouter><ImpersonationProvider realRole="Admin"><ToastProvider><ApprovalsPage /></ToastProvider></ImpersonationProvider></MemoryRouter></QueryClientProvider>;
+    state.role = 'Admin';
+    const report = (id: string, title: string, day: string) => ({ kind: 'daily_report', recordId: id, projectId: null, title, createdAt: `2026-11-${day}T08:00:00Z` });
+    state.database.data = [report('d1', 'Late report', '15')];
+    state.proc.isPending = true;
+    const view = render(tree());
+    const row = (name: RegExp) => within(screen.getByTestId('approvals-queue-list')).getByRole('button', { name });
+    expect(row(/Late report/)).toHaveAttribute('aria-pressed', 'true');
+
+    state.proc = { ...state.proc, data: [makeProc('p1', 'Turbine valve', '2026-11-10T08:00:00Z', 40000)], isPending: false };
+    view.rerender(tree());
+    expect(row(/Turbine valve/)).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(row(/Late report/));
+    state.database = { ...state.database, data: [report('d0', 'Oldest report', '01'), report('d1', 'Late report', '15')] };
+    view.rerender(tree());
+    expect(row(/Oldest report/)).toHaveAttribute('aria-pressed', 'false');
+    expect(row(/Late report/)).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('E06-REQ-02: folds permitted kinds beyond 5 under More popover on desktop and switches to NativeSelect below 640px even with 2-3 kinds', async () => {
     state.role = 'Admin';
     state.proc.data = [makeProc('p1', 'Steel', '2026-11-10T08:00:00Z', 1000)];

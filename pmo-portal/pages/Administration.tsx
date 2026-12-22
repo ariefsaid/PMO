@@ -294,7 +294,9 @@ const DeepLinkTarget: React.FC = () => {
       const target = document.getElementById(id);
       if (!target || target.closest('[hidden]')) return false;
       target.focus({ preventScroll: true });
-      target.scrollIntoView?.({ block: 'start' });
+      // A link to a whole settings group shows the page from its title; a link to one setting shows that setting.
+      const title = target.hasAttribute('data-settings-group') ? document.querySelector('h1') : null;
+      if (title) title.scrollIntoView?.({ block: 'center' }); else target.scrollIntoView?.({ block: 'start' });
       return true;
     };
     if (focusTarget()) return;

@@ -694,6 +694,8 @@ const ApprovalsPageBody: React.FC = () => {
   const kindRuleId = React.useId();
   const pendingRestoreKeyRef = useRef<string | null>(null);
   const pendingFocusKeyRef = useRef<string | null>(null);
+  // The item the page opened by itself. While the kinds are still arriving it follows the top of the queue.
+  const autoKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     const pendingKey = pendingRestoreKeyRef.current;
@@ -721,7 +723,11 @@ const ApprovalsPageBody: React.FC = () => {
     if (!selectedKey || !visibleQueueItems.some((item) => item.key === selectedKey)) {
       // FN4: below `lg` the preview sits after the whole list, so a pre-picked item's buttons would read as the one
       // the person was looking at. There, nothing is previewed until they pick it.
-      setSelectedKey(isLargeScreen ? visibleQueueItems[0].key : null);
+      autoKeyRef.current = isLargeScreen ? visibleQueueItems[0].key : null;
+      setSelectedKey(autoKeyRef.current);
+    } else if (autoKeyRef.current === selectedKey) {
+      autoKeyRef.current = activeScopePending ? visibleQueueItems[0].key : null;
+      if (visibleQueueItems[0].key !== selectedKey) setSelectedKey(visibleQueueItems[0].key);
     }
   }, [visibleQueueItems, filteredQueueItems, selectedKey, isLargeScreen, activeScopePending, location.key, orgId, selfId, realRole, effectiveRole]);
 
@@ -748,6 +754,7 @@ const ApprovalsPageBody: React.FC = () => {
     if (kind === 'procurement' || kind === 'expense') beginDecision();
     pendingRestoreKeyRef.current = null;
     pendingFocusKeyRef.current = null;
+    autoKeyRef.current = null;
     setSelectedKey(key);
   };
   const selectedItem = visibleQueueItems.find((item) => item.key === selectedKey) ?? null;
