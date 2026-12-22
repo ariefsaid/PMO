@@ -164,6 +164,9 @@ const SiteReports: React.FC = () => {
                 columns={columns}
                 hiddenColumns={columnVisibility.hiddenColumns}
                 groupBy={groupMode === 'none' ? undefined : (r) => siteReportGroupOf(groupMode, r, t) ?? ''}
+                groupLabel={groupMode === 'none' ? undefined : (key) => <span className="whitespace-normal break-words">
+                  {key}<span className="ml-2 font-normal text-muted-foreground">{list.data.rows.filter((r) => (siteReportGroupOf(groupMode, r, t) ?? '') === key).length}</span>
+                </span>}
               />
             </div>
           </>

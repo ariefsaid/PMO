@@ -1406,6 +1406,7 @@
       "errTarget": "Use a whole number of days from 1 to 365, or leave it blank.",
       "required": "Required to be cleared",
       "heading": "Checklist items",
+      "manage": "Set the checklist items",
       "add": "Add item",
       "loadError": "The checklist items could not be loaded.",
       "emptyTitle": "No checklist items yet",
