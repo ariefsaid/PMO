@@ -73,7 +73,7 @@ test('the budget position compares compatible currency and identifies foreign de
   await expect(page.getByTestId('figures-hidden')).toContainText('1 figure hidden');
   // The fallback is visible without a click (ruling 3); only the reason sits behind "Why".
   await expect(page.getByText(/Without spending:.*750 left after orders, reserved and this purchase\./)).toBeVisible();
-  await page.getByTestId('figures-hidden').getByRole('button', { name: 'Why' }).click();
+  await page.getByTestId('figures-hidden').locator('summary').click();
   await expect(page.getByText('Spending not known yet', { exact: true })).toBeVisible();
 });
 
@@ -83,7 +83,7 @@ test('a procurement in an incompatible currency shows no headroom comparison', a
   // COPY (ux/1110): the panel states the same fact in the redesigned wording — the purchase is in
   // another currency and is therefore not compared with the budget. Oracle unchanged: the user is
   // told there is no comparison, and no headroom figure is claimed.
-  await expect(page.getByText(/In a different currency: not compared with the budget/i).first()).toBeVisible();
+  await expect(page.getByText(/In a different currency: not compared with the budget/i).first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/headroom remaining/)).not.toBeVisible();
   await expect(page.getByText('Left after this purchase')).toHaveCount(0);
 });

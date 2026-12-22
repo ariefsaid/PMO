@@ -117,7 +117,7 @@ export async function measureFormRows(page: Page): Promise<UntidyReport> {
       const per = kids.map((k) => [...k.querySelectorAll(CONTROL)].filter(visible)[0] ?? (k.matches(CONTROL) ? k : null));
       const controls = per.filter((c): c is Element => c != null);
       if (controls.length < 3 || controls.length < kids.length - 2) continue;
-      if (parent.closest('.kanban, table, [role="grid"], [role="listbox"], [role="dialog"][aria-modal="true"] [role="listbox"]')) continue;
+      if (parent.closest('table, [role="grid"], [role="listbox"], [role="dialog"][aria-modal="true"] [role="listbox"]')) continue;
       const label = parent.getAttribute('aria-label') ?? parent.className.toString().slice(0, 40);
       seen.add(parent);
       // wrapped rows: kids whose boxes overlap vertically are on one line, and only a line's controls are compared
