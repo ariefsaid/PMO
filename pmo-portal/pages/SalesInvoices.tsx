@@ -731,7 +731,6 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       filterBuilderPending={embedded && !isDesktop ? undefined : toolbarPending}
       // On a phone the filter buttons sit in the toolbar, not behind Options.
       mobilePrimaryFilter={embedded && !isDesktop ? filtersNode : undefined}
-      phoneControlsAfterFilters={embedded}
       groupConfig={{
         label: t('finance:receivables.groupBy', 'Group by'),
         options: [
