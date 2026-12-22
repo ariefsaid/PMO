@@ -68,6 +68,14 @@
     "truncated": "Menampilkan 200 regu pertama, persentase tepat waktu terendah lebih dulu.",
     "workOrder": "$t(common:terms.clientWorkOrder)"
   },
+  "holder": {
+    "author": "penulis",
+    "nextSend": "mengirim laporan.",
+    "nextFix": "memperbaiki laporan lalu mengirimnya lagi.",
+    "nextValidate": "memvalidasi laporan.",
+    "project": "Proyek",
+    "hiddenFix": "Minta akses kepada administrator"
+  },
   "detail": {
     "correction": "Koreksi: {{reason}}",
     "error": "Laporan ini tidak dapat dimuat",

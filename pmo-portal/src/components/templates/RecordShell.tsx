@@ -210,7 +210,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
       </Card> : <>{renderHeader(props.header, 'page')}{props.afterHeader}{navigation}</>}
       {sideColumn ? (
         // Narrow: evidence then body and side panel. Wide: body left, evidence and side panel right.
-        <div className="grid gap-4 @6xl:grid-cols-[minmax(0,1fr)_19rem] @6xl:grid-rows-[auto_1fr] @6xl:items-start">
+        <div className="grid gap-[var(--space-panel-gap)] @6xl:grid-cols-[minmax(0,1fr)_19rem] @6xl:grid-rows-[auto_1fr] @6xl:items-start">
           {props.sideTop && <aside data-testid="record-shell-evidence" className="min-w-0 @6xl:col-start-2 @6xl:row-start-1">{props.sideTop}</aside>}
           <div className="min-w-0 @6xl:col-start-1 @6xl:row-span-2 @6xl:row-start-1">{props.beforeTabs}{props.children}</div>
           {props.sidePanel && <aside data-testid="record-shell-side" className={cn('min-w-0 @6xl:col-start-2', props.sideTop ? '@6xl:row-start-2' : '@6xl:row-start-1')}>{props.sidePanel}</aside>}

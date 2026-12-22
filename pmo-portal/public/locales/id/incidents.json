@@ -287,6 +287,11 @@
     "save": "Simpan",
     "cancel": "Batal"
   },
+  "holder": {
+    "nextOpen": "penanggung jawab mulai memeriksanya.",
+    "nextInvestigating": "penanggung jawab memperbaikinya lalu menutupnya.",
+    "nobody": "Belum ada penanggung jawab."
+  },
   "nextSteps": {
     "title": "Apa yang terjadi selanjutnya",
     "inCharge": "Penanggung jawab: {{name}}.",

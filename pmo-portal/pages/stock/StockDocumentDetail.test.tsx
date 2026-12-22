@@ -92,7 +92,7 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
     renderPage();
     expect(await screen.findByText('RCV-1')).toBeVisible();
     expect(screen.queryByText('—')).toBeNull();
-    expect(screen.getByText('Prices are hidden from requesters.')).toBeVisible();
+    expect(screen.getByTestId('record-header-hidden-line')).toHaveTextContent('1 figure hidden for your role: Value');
     expect(await screen.findByText('+30 bag')).toBeVisible();
     expect(screen.queryByRole('columnheader', { name: /^Value$/ })).toBeNull();
   });
@@ -477,4 +477,42 @@ it('lets other readers see attachments without giving them upload controls', asy
   await userEvent.click(screen.getByRole('button', { name: 'Attachments' }));
   expect(await screen.findByRole('button', { name: 'Slip' })).toBeInTheDocument();
   expect(screen.queryByLabelText('Choose file')).not.toBeInTheDocument();
+});
+
+describe('StockDocumentDetail record header', () => {
+  it('shows the held line for a draft: who holds it and what happens next', async () => {
+    documents.get.mockResolvedValue(detail({ status: 'Draft', posted_at: null, posted_by: null }));
+    renderPage('Engineer');
+    const header = await screen.findByTestId('record-header');
+    expect(await within(header).findByTestId('record-holder-line')).toHaveTextContent('Held by Eka Engineer. Next: post this document.');
+  });
+
+  it('says nobody holds a posted document', async () => {
+    renderPage('Engineer');
+    const header = await screen.findByTestId('record-header');
+    expect(within(header).getByTestId('record-holder-line')).toHaveTextContent('Held by no one. No next step.');
+  });
+
+  it('keeps the warehouse and project in the key facts of the header', async () => {
+    documents.get.mockResolvedValue(detail({ work_order_id: 'wo1', work_order: { id: 'wo1', wo_number: 'WO-1', title: 'Install' } }));
+    renderPage('Engineer');
+    const header = await screen.findByTestId('record-header');
+    expect(within(header).getByText('Warehouse')).toBeVisible();
+    expect(within(header).getByText('SITE-A')).toBeVisible();
+    expect(within(header).getByRole('link', { name: 'Tower A' })).toHaveAttribute('href', '/projects/p1');
+    expect(within(header).getByRole('link', { name: 'WO-1' })).toBeVisible();
+  });
+
+  it('names the hidden value once in the header line when prices are hidden', async () => {
+    act(() => setPricesHidden(true));
+    renderPage('Engineer');
+    const header = await screen.findByTestId('record-header');
+    expect(within(header).getByTestId('record-header-hidden-line')).toHaveTextContent('1 figure hidden for your role: Value · Ask an administrator for access');
+  });
+
+  it('draws no hidden-figure line when prices are visible', async () => {
+    renderPage('Engineer');
+    const header = await screen.findByTestId('record-header');
+    expect(within(header).queryByTestId('record-header-hidden-line')).toBeNull();
+  });
 });

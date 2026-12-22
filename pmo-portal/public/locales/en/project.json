@@ -1208,6 +1208,13 @@
     "tasks": {
       "selectTask": "Select task {{name}}",
       "unnamedPerson": "Unnamed person",
+      "holder": {
+        "nextStart": "start the task.",
+        "nextFinish": "finish the task.",
+        "nextBlocked": "clear the blocker.",
+        "nextAssign": "assign the task.",
+        "nobody": "Nobody is assigned yet."
+      },
       "form": {
         "inactive": "Inactive",
         "noAssignees": "No assignable people are available. Add or activate a user in Administration.",

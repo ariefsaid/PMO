@@ -153,7 +153,7 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
   ) : undefined;
 
   return (
-    <RecordHeader panelInset showAllStats dockPrimaryOnMobile
+    <RecordHeader panelInset showAllStats dockPrimaryOnMobile statusNoShrinkOnMobile
       name={meeting.title}
       icon={(meeting.title.trim().charAt(0) || '•').toUpperCase()}
       status={meeting.archived_at

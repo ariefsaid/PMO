@@ -306,6 +306,12 @@
     },
     "backToList": "Back to documents",
     "keepersError": "Could not load stock keepers, so Post is unavailable.",
+    "holder": {
+      "nextPost": "post this document.",
+      "nextSettle": "wait for the posting to finish.",
+      "nextRelease": "release the hold.",
+      "hiddenFix": "Ask an administrator for access"
+    },
     "fields": {
       "warehouse": "Warehouse",
       "project": "Project",
@@ -996,6 +1002,11 @@
     "addressedTo": "Addressed to {{name}}",
     "receivedBy": "Received by {{name}} on {{at}}",
     "recalled": "Recalled: {{reason}}",
+    "holder": {
+      "or": " or ",
+      "nextReceive": "receive and count the delivery.",
+      "nextShortfall": "settle the shortfall."
+    },
     "receiveTitle": "Count what arrived",
     "sentQty": "Sent {{qty}}",
     "counted": "Counted",

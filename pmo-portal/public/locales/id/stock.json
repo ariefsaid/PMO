@@ -306,6 +306,12 @@
     },
     "backToList": "Kembali ke dokumen",
     "keepersError": "Data penjaga stok tidak dapat dimuat, jadi tindakan Posting tidak tersedia.",
+    "holder": {
+      "nextPost": "posting dokumen ini.",
+      "nextSettle": "menunggu posting selesai.",
+      "nextRelease": "melepas penahanan.",
+      "hiddenFix": "Minta akses kepada administrator"
+    },
     "fields": {
       "warehouse": "Gudang",
       "project": "Proyek",
@@ -996,6 +1002,11 @@
     "addressedTo": "Ditujukan kepada {{name}}",
     "receivedBy": "Diterima oleh {{name}} pada {{at}}",
     "recalled": "Ditarik kembali: {{reason}}",
+    "holder": {
+      "or": " atau ",
+      "nextReceive": "menerima dan menghitung kiriman.",
+      "nextShortfall": "menyelesaikan kekurangan."
+    },
     "receiveTitle": "Hitung barang yang tiba",
     "sentQty": "Dikirim {{qty}}",
     "counted": "Dihitung",
