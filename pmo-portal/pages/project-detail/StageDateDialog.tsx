@@ -56,7 +56,7 @@ export default function StageDateDialog({ title, subtitle, initialDate, min, max
   const rangeError = outOfRange && value !== '' ? rangeMessage : null;
   return (
     <EntityFormModal open title={title} submitLabel={t('projectDetail.stageHistory.save', 'Save date')}
-      onSubmit={(e) => void submit(e)} onClose={onClose} loading={saving} submitDisabled={value === ''}
+      onSubmit={(e) => void submit(e)} onClose={onClose} loading={saving} submitDisabled={value === ''} appValidates
       dirty={value !== (initialDate ?? today) || stage !== (stageOptions?.[0] ?? "")}
       submitError={saveError}>
       {stageOptions && (

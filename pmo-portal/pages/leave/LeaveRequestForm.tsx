@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -44,6 +45,7 @@ export const LeaveRequestForm: React.FC<{ onClose: () => void }> = ({ onClose })
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     if (people.isError || types.isError || people.isPending || types.isPending) return;
+    if (end && end < start) { focusFirstInvalid(); return; } // the date field says so; nothing is sent
     setError(null);
     try {
       await submit.mutateAsync({ person_id: effectivePerson, leave_type_id: typeId, start_date: start, end_date: end || start, reason: reason || null });
@@ -55,7 +57,7 @@ export const LeaveRequestForm: React.FC<{ onClose: () => void }> = ({ onClose })
   };
   return (
     <EntityFormModal open title={t('crews:leave.formTitle', 'Request leave or report sickness')} submitLabel={t('crews:leave.send', 'Send request')}
-      onSubmit={(e) => void send(e)} onClose={onClose} loading={submit.isPending} dirty={Boolean(typeId || reason)}
+      onSubmit={(e) => void send(e)} onClose={onClose} loading={submit.isPending} appValidates dirty={Boolean(typeId || reason)}
       submitDisabled={people.isError || types.isError || people.isPending || types.isPending || !effectivePerson || !typeId || !start} submitError={error}>
       {people.isError && <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void people.refetch()} />}
       {types.isError && <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void types.refetch()} />}

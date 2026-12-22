@@ -135,7 +135,7 @@ export function EquipmentRentalTerms({ asset }: { asset: Asset }) {
 
       {endingTermId && <EntityFormModal open title={t('equipment:availability.endPeriod', 'End rental period')} submitLabel={t('equipment:availability.confirmEnd', 'Confirm end date')}
         onSubmit={(e) => { e.preventDefault(); void submitEnd(endingTermId); }} onClose={() => { setEndingTermId(null); setProblem(null); }}
-        submitDisabled={!lastRentalDay || endTerm.isPending}
+        submitDisabled={!lastRentalDay || endTerm.isPending} appValidates
         loading={endTerm.isPending} submitError={problem ? { headline: problem } : null}>
         <DateField label={t('equipment:availability.lastRentalDay', 'Last rental day')} value={lastRentalDay} onChange={setLastRentalDay} min={rows.find((term) => term.id === endingTermId)?.rented_from} disabled={endTerm.isPending}
           error={lastRentalDay && lastRentalDay < endStart(endingTermId) ? t('equipment:availability.endBeforeStart', 'The last rental day cannot be before the rental start.') : undefined} />

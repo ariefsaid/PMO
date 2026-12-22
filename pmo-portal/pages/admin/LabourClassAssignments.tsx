@@ -96,9 +96,10 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
         setAdding(null);
       }} />}
     <EntityFormModal open={Boolean(endFor)} title={t('labourCost.assignments.endTitle', 'End this class')} submitLabel={t('labourCost.end', 'End')}
-      submitDisabled={!endDate || m.endAssignment.isPending} loading={m.endAssignment.isPending} dirty={false} submitError={null}
+      submitDisabled={!endDate || m.endAssignment.isPending} appValidates loading={m.endAssignment.isPending} dirty={false} submitError={null}
       onClose={() => setEndFor(null)}
       onSubmit={(e) => { e.preventDefault(); if (!endFor || !endDate || !canManage || draft?.saving) return;
+        if (endDate < endFor.effectiveFrom) { focusFirstInvalid(); return; } // the date field says so; nothing is sent
         if (shared) {
           draft.stage('assignment:' + endFor.id, {
             interval: { kind: 'assignment', subject: endFor.workerId, from: endFor.effectiveFrom, to: endFor.effectiveTo && endDate > endFor.effectiveTo ? endDate : endFor.effectiveTo },
@@ -145,7 +146,7 @@ const AssignmentFormModal: React.FC<{ shared: boolean; classes: LabourClass[]; o
   // Empty required values keep the primary off; an end before the start keeps it on and the press shows the message at the end date.
   const missing = !workerId || !classId || !from;
   return <EntityFormModal open title={t('labourCost.assignments.add', 'Assign a class')} submitLabel={shared ? t('applyLabourChange', 'Apply change') : t('labourCost.save', 'Save')}
-    submitDisabled={missing} dirty={workerId !== null || from !== ''} submitError={err} onClose={onClose}
+    submitDisabled={missing} appValidates dirty={workerId !== null || from !== ''} submitError={err} onClose={onClose}
     onSubmit={(e) => { e.preventDefault(); if (missing) return; if (problem) { focusFirstInvalid(); return; } setErr(null);
       onSave(input, options.find(o => o.value === workerId)?.label ?? '').catch((x: unknown) => { const r = refusal(x); setErr({ headline: r.headline, detail: r.detail }); }); }}>
     <FormGrid>

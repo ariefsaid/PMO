@@ -227,9 +227,10 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
         setRateForm(null);
       }} />}
     <EntityFormModal open={Boolean(endFor)} title={t('labourCost.endTitle', 'End this rate')} submitLabel={t('labourCost.end', 'End')}
-      submitDisabled={!endDate || m.endRate.isPending} loading={m.endRate.isPending} dirty={false} submitError={null}
+      submitDisabled={!endDate || m.endRate.isPending} appValidates loading={m.endRate.isPending} dirty={false} submitError={null}
       onClose={() => setEndFor(null)}
       onSubmit={(e) => { e.preventDefault(); if (!endFor || !endDate || !canManage || saving) return;
+        if (endDate < endFor.effectiveFrom) { focusFirstInvalid(); return; } // the date field says so; nothing is sent
         if (shared) {
           stage('rate:' + endFor.id, {
             interval: { kind: 'rate', subject: rateSubject(endFor), from: endFor.effectiveFrom, to: endFor.effectiveTo && endDate > endFor.effectiveTo ? endDate : endFor.effectiveTo },
@@ -306,7 +307,7 @@ const RateFormModal: React.FC<{ shared: boolean; classes: LabourClass[]; refusal
   const subjectMissing = subjectKind === 'person' ? !personId : subjectKind === 'role' ? !roleKey : false;
   const missing = !classId || subjectMissing || amount.trim() === '' || !from;
   return <EntityFormModal open title={t('labourCost.addRate', 'Add rate')} submitLabel={shared ? t('applyLabourChange', 'Apply change') : t('labourCost.saveRate', 'Save rate')}
-    submitDisabled={missing} dirty={amount !== '' || from !== ''} submitError={err} onClose={onClose}
+    submitDisabled={missing} appValidates dirty={amount !== '' || from !== ''} submitError={err} onClose={onClose}
     onSubmit={(e) => { e.preventDefault(); if (missing) return; if (problem) { focusFirstInvalid(); return; } setErr(null); onSave(input).catch((x: unknown) => setErr(classifyMutationError(x, refusals))); }}>
     <FormGrid>
       <SelectField label={t('labourCost.appliesTo', 'Applies to')} value={subjectKind} onChange={(v) => setSubjectKind(v as RateSubject)} fullWidth

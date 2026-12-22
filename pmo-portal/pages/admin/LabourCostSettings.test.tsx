@@ -293,6 +293,7 @@ describe('Administration labour cost drafts', () => {
     await user.type(dialog.getByLabelText(/^From/), '2026-12-01');
     const save = dialog.getByRole('button', { name: 'Save rate' });
     expect(save).toBeEnabled();
+    expect(save.closest('form')).toHaveAttribute('novalidate');
     await user.click(save);
     const field = dialog.getByLabelText(label);
     expect(field).toHaveAccessibleDescription(message);
@@ -429,6 +430,28 @@ describe('Administration labour cost drafts', () => {
       await user.click(screen.getByRole('button', { name: 'Save changes' }));
       await waitFor(() => expect(h.repo.applyInterval).toHaveBeenCalledTimes(4));
     } finally { h.assignments = original; }
+  });
+
+  it.each([
+    ['a class assignment', 'End Budi', /Last day in this class/, '2026-09-01'],
+    ['a rate', 'End', /Last day of this rate/, '2026-10-01'],
+  ])('ending %s before it started: the browser does not stop the press, the message is at the date, focus is there and nothing is sent', async (_what, endName, label, typed) => {
+    h.enabled = true;
+    const user = userEvent.setup();
+    render(section());
+    const openers = screen.getAllByRole('button', { name: endName });
+    await user.click(openers[0]);
+    const dialog = within(screen.getByRole('dialog'));
+    const last = dialog.getByLabelText(label);
+    await user.type(last, typed);
+    const end = dialog.getByRole('button', { name: 'End' });
+    expect(end.closest('form')).toHaveAttribute('novalidate');
+    await user.click(end);
+    expect(last).toHaveAccessibleDescription(/Choose a date on or after/);
+    await waitFor(() => expect(last).toHaveFocus());
+    expect(h.repo.endAssignment).not.toHaveBeenCalled();
+    expect(h.repo.endRate).not.toHaveBeenCalled();
+    expect(h.repo.applyInterval).not.toHaveBeenCalled();
   });
 
   it('stages crew assignment changes before saving the last day', async () => {

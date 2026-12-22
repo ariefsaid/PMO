@@ -90,6 +90,7 @@ describe('AC-NLL-014 crew member classes', () => {
     await user.type(to, '2026-11-01');
     const save = within(dialog).getByRole('button', { name: 'Save' });
     expect(save).toBeEnabled();
+    expect(save.closest('form')).toHaveAttribute('novalidate');
     await user.click(save);
     expect(to).toHaveAccessibleDescription(/end date cannot be before the start date/);
     await waitFor(() => expect(to).toHaveFocus());

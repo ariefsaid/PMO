@@ -14,6 +14,7 @@ describe('StageDateDialog (#1638)', () => {
     await userEvent.clear(field);
     await userEvent.type(field, '2026-10-25');
     const saveButton = screen.getByRole('button', { name: 'Save date' });
+    expect(saveButton.closest('form')).toHaveAttribute('novalidate'); // the browser's own range check never stops the press
     expect(saveButton).toBeEnabled(); // an impossible date never turns the primary off: the press shows the message and sends nothing
     await userEvent.click(saveButton);
     // #2088: the range message formats its dates through the app's date vocabulary, never raw ISO.

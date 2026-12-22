@@ -96,6 +96,7 @@ it('a last rental day before the rental start keeps Confirm end date enabled, sa
   await userEvent.type(dlg().getByLabelText('Last rental day'), '2026-01-10');
   const confirm = dlg().getByRole('button', { name: 'Confirm end date' });
   expect(confirm).toBeEnabled();
+  expect(confirm.closest('form')).toHaveAttribute('novalidate');
   await userEvent.click(confirm);
   expect(dlg().getByLabelText('Last rental day')).toHaveAccessibleDescription(/cannot be before the rental start/);
   expect(h.endTerm).not.toHaveBeenCalled();
