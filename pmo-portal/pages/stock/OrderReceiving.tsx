@@ -228,7 +228,6 @@ export default function OrderReceiving() {
 
       </>)}
     </>}
-    <FormBar submitLabel={ready ? t('receiving.recordCount', { count: lineCount }) : t('receiving.record')} cancelLabel={t('receiving.cancel')} onCancel={() => navigate('/stock/documents')} onSubmit={askToRecord} loading={busy} disabled={!ready} reason={barReason} />
     {!pending && !failure && orderId && !order.isPending && !order.isError && data && data.requests.length > 0 && <section className="space-y-3" aria-label={t('receiving.receipts')}>
           <h2 className="text-base font-semibold">{t('receiving.receipts')}</h2>
           <DataTable<ReceiptRow> rows={receiptRows} columns={receiptColumns} rowKey={(r) => r.key} tableId="order-receiving-receipts" accessibleName={t('receiving.receipts')} embedded cardValuesEnd
@@ -242,5 +241,6 @@ export default function OrderReceiving() {
     <FieldError>{error}</FieldError><p role="status" className="text-control">{message}</p>
     <ConfirmDialog open={confirm} title={t('receiving.confirm')} description={t('receiving.confirmBody')} confirmLabel={t('receiving.record')} cancelLabel={t('receiving.cancel')} onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); void post(); }} />
     <ConfirmDialog open={!!decision} title={t(decision?.reverse ? 'receiving.reverse' : 'receiving.approve')} description={<TextField id="receipt-decision-reason" label={t('receiving.reason')} value={reason} onChange={setReason} />} confirmLabel={t('receiving.confirmAction')} cancelLabel={t('receiving.cancel')} confirmDisabled={!reason.trim() || busy} onCancel={() => setDecision(null)} onConfirm={() => { if (!decision) return; const d = decision; setDecision(null); void run(() => d.reverse ? repository.reverse(d.count.id, reason) : repository.approve(d.count.id, reason)); }} />
+    <FormBar submitLabel={ready ? t('receiving.recordCount', { count: lineCount }) : t('receiving.record')} cancelLabel={t('receiving.cancel')} onCancel={() => navigate('/stock/documents')} onSubmit={askToRecord} loading={busy} disabled={!ready} reason={barReason} />
   </div>;
 }

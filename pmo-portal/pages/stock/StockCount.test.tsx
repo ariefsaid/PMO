@@ -496,7 +496,8 @@ describe('StockCount', () => {
 
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '92');
-    await userEvent.type(screen.getByLabelText(/^Reason/), 'joint count shortage');
+    await userEvent.click(screen.getByLabelText(/^Reason/));
+    await userEvent.paste('joint count shortage');
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
     expect(documents.create.mock.calls[0][0]).toEqual({
