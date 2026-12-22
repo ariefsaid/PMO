@@ -11,6 +11,8 @@
     "settingsView": "Settings view",
     "tableView": "Table view",
     "columns": "Columns",
+    "sort": "Sort",
+    "sortDefault": "Sort",
     "resetColumns": "Reset columns",
     "group": "Group",
     "export": "Export",
@@ -79,5 +81,11 @@
     "overview": "Overview",
     "openFullPage": "Open full page",
     "updated": "Updated {{when}}"
+  },
+  "listState": {
+    "noMatch": "No {{record}} match these filters.",
+    "noMatchDefault": "Nothing matches these filters.",
+    "empty": "No {{record}} yet.",
+    "clearAllFilters": "Clear all filters"
   }
 }
