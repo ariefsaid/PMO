@@ -146,12 +146,6 @@ describe('cost tab layout', () => {
     expect(tiles.contains(note)).toBe(true);
     expect(tiles.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
-  it('shows the failed section as one plain line with a retry, no tinted box', () => {
-    render(<PlanVsActualSection workOrderId="A" query={{ isPending: false, isError: true, refetch: vi.fn() }} disciplines={[]} />);
-    const alert = screen.getByText(/Cost by category could not be loaded/).closest('[role="alert"]') as HTMLElement;
-    expect(alert.className).not.toContain('bg-destructive');
-    expect(alert.className).not.toContain('border-destructive');
-  });
 });
 
 describe('category breakdown', () => {

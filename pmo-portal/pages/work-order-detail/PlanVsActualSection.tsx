@@ -117,7 +117,7 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
     ...(commitmentCount > 0 ? [{ key: 'commitments', testId: 'wo-cost-commitments', label: t('figures.commitments', 'Purchase commitments'), meta: t('figures.commitmentsReason', 'Not counted until the supplier bill is recorded'), cells: { plan: '—', actual: '—', difference: '—', status: t('categories.notCounted', 'Not counted yet') } } satisfies BreakdownTableRow] : []),
     ...(sharedActual !== undefined ? [{ key: 'shared', testId: 'wo-category-shared', label: t('col.shared', 'Shared cost'), meta: t('categories.allocated', 'allocated'), cells: { plan: <span data-testid="wo-page-pva-plan-indirect">{sharedPlan == null ? t('noPlan', 'No plan') : money(sharedPlan)}</span>, actual: <span data-testid="wo-page-pva-allocated">{money(sharedActual)}</span>, difference: difference(sharedPlan ?? null, sharedActual), status: statusOf(sharedPlan ?? null, sharedActual) } } satisfies BreakdownTableRow] : []),
   ];
-  const emptyNote = rows.length === 0 && <p data-testid="wo-page-pva-categories-empty" className="px-1 pb-2 text-control text-muted-foreground">
+  const emptyNote = rows.length === 0 && <p data-testid="wo-page-pva-categories-empty" className="pb-2 text-control text-muted-foreground">
     {hasRecords ? t('categories.emptyWithRecords', 'No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency.', { currency }) : t('categories.empty', 'No costs are recorded for this work order yet.', { currency })} <Link className="text-primary-text underline" to="/expenses">{t('categories.openCosts', 'Open costs')}</Link>
   </p>;
   return <>{emptyNote}<BreakdownTable testId="wo-page-pva-categories" caption={t('categories.title', 'Cost by category')} firstColumn={t('categories.category', 'Category')}
@@ -144,7 +144,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
       <div data-testid="wo-page-pva" className="space-y-4">
         <CostFigures failed retry={() => void query.refetch()} />
         <RecordSection title={title}>
-          <ListState variant="error" quiet section={title} onRetry={() => void query.refetch()} />
+          <ListState variant="error" section={title} onRetry={() => void query.refetch()} />
         </RecordSection>
       </div>
     );
@@ -193,8 +193,8 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
       <div hidden={costView !== 'category'}><CategoryBreakdown workOrderId={workOrderId} currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0} sharedPlan={f.plan.indirect_budget} sharedActual={f.allocated ?? null} commitmentCount={f.lines.filter((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)).length}
         lines={f.lines} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} ledgerGroups={ledgerGroups}
         rows={Object.entries(f.directByCategory).map(([id, actual]) => ({ id: id as DirectCategory, plan: null, actual: actual ?? null }))} /></div>
-      <section hidden={costView !== 'discipline'} className="mt-4 border-t border-border pt-4" data-testid="wo-page-pva-disciplines">
-        <h3 className="mb-1 text-control font-semibold">{t('byDiscipline', 'By discipline')}</h3>
+      <section hidden={costView !== 'discipline'} data-testid="wo-page-pva-disciplines">
+        <h3 className="sr-only">{t('byDiscipline', 'By discipline')}</h3>
         {f.disciplines.length > 0 ? <PvaTable dense caption={t('byDiscipline', 'By discipline')} firstColumn={t('col.discipline', 'Discipline')} columns={columns}
           rows={f.disciplines.flatMap((d) => [
             legRow(`d:${d.disciplineId ?? 'none'}`, <>{nameOf(d.disciplineId)} <span className="text-muted-foreground">· {t('directShort', 'direct')}</span></>, d.planDirect, d.direct),
