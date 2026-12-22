@@ -23,7 +23,7 @@ import { useProjectWorkOrdersForStock, useReturnable, useWoTransferRefresh } fro
 import { useTransferSettings } from '@/src/hooks/useStockTransfers';
 import { useQueueBack } from '@/src/hooks/useRowReturn';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
-import { formatQuantity, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, isPositiveDecimal, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { stockWorkOrderTransferRepository } from '@/src/lib/repositories/stockWorkOrderTransfer';
 
@@ -104,7 +104,7 @@ const StockWorkOrderTransfer: React.FC = () => {
       if (!l.itemId) next[`item${l.key}`] = t('form.errors.item');
       else if (seen.has(l.itemId)) next[`item${l.key}`] = t('workOrderTransfer.errors.duplicate');
       seen.add(l.itemId);
-      const q = normalizeDecimal(l.quantity);
+      const q = readQuantity(l.quantity);
       if (!isPositiveDecimal(q)) next[`qty${l.key}`] = t('form.errors.quantity');
       else if (l.itemId && held.has(l.itemId) && Number(q) > Number(held.get(l.itemId)!.quantity)) {
         next[`qty${l.key}`] = t('workOrderTransfer.errors.exceeds', { qty: formatQuantity(held.get(l.itemId)!.quantity, loc) });
@@ -118,7 +118,7 @@ const StockWorkOrderTransfer: React.FC = () => {
     setBusy(true); setError('');
     const input = {
       warehouseId: location, fromWorkOrderId: from, toWorkOrderId: to, note, disciplineId: null,
-      lines: lines.map((l) => ({ itemId: l.itemId, quantity: normalizeDecimal(l.quantity), boqItemId: held.get(l.itemId)?.boqItemId ?? null })),
+      lines: lines.map((l) => ({ itemId: l.itemId, quantity: readQuantity(l.quantity), boqItemId: held.get(l.itemId)?.boqItemId ?? null })),
     };
     try {
       const id = paper

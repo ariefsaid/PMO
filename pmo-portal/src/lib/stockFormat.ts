@@ -1,4 +1,5 @@
 import { formatCurrencyDecimal4, formatDecimalString, formatExactMoney, normalizeTypedDecimal, numberSymbols } from '@/src/lib/format';
+import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 /** Exact decimal-string formatting: `Intl.NumberFormat` accepts a numeric string and keeps all digits (NFR-STK-007). */
 export function formatQuantity(value: string, locale: string): string {
@@ -16,8 +17,6 @@ export function formatStockValue(value: string | null | undefined, currency: str
 
 export const isWholeQuantity = (value: string): boolean => /^-?\d+(\.0+)?$/.test(value);
 
-/** A user-typed quantity in a decimal-comma locale becomes the dot form the RPC takes. */
-export const normalizeDecimal = (raw: string): string => raw.trim().replace(',', '.');
 /**
  * A typed unit cost as the plain dot decimal the RPC takes, read in the viewer's number convention:
  * Indonesian "85.000" is 85000 and "85,5" is 85.5, English "85,000" is 85000. '' for blank text.
@@ -30,7 +29,29 @@ export function parseUnitCost(raw: string, locale?: string): string | null {
   const value = normalizeTypedDecimal(text, 4, locale);
   return value !== null && /^\d+(\.\d{1,4})?$/.test(value) ? value : null;
 }
-/** A stored cost ("70.0000") placed in a field in the viewer's convention ("70,0000" in Indonesian). Every digit is kept, so the field reads back as the same number. */
+/**
+ * A typed quantity as the plain dot decimal the RPC takes, read in the viewer's number convention:
+ * Indonesian "1.000" is 1000 and "1,5" is 1.5, English "1,000.5" is 1000.5. '' for blank text.
+ * null when the text is not a valid quantity under that convention (wrong grouping such as "1.5" in
+ * Indonesian, or more than 3 decimals), so ambiguous text is refused, never guessed.
+ */
+export function parseQuantity(raw: string, locale?: string): string | null {
+  const text = raw.trim();
+  if (text === '') return '';
+  const value = normalizeTypedDecimal(text, 3, locale);
+  return value !== null && /^-?\d+(\.\d{1,3})?$/.test(value) ? value : null;
+}
+/**
+ * `parseQuantity` for validators that test a string: unreadable text comes back marked "?" so every
+ * digit check refuses it. It is never a number the poster could send.
+ */
+export const readQuantity = (raw: string, locale?: string): string => parseQuantity(raw, locale) ?? `?${raw.trim()}`;
+/** A typed quantity written back for the person in their own convention ("1,125" stays "1,125"); unreadable text is returned as typed. */
+export const typedQuantityText = (raw: string, locale = getNumberLocale()): string => {
+  const plain = parseQuantity(raw, locale);
+  return plain ? formatQuantity(plain, locale) : raw.trim();
+};
+/** A stored cost or quantity ("70.0000", "70.000") placed in a field in the viewer's convention ("70,0000" in Indonesian, never "70.000" read back as seventy thousand). Every digit is kept, so the field reads back as the same number. */
 export function unitCostFieldText(stored: string): string {
   const text = stored.trim();
   return /^\d+(\.\d+)?$/.test(text) ? text.replace('.', numberSymbols().decimal) : stored;

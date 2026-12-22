@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
-import { formatQuantity, parseUnitCost, unitCostFieldText, formatStockValue, isWholeQuantity, stockValuePreview, subtractDecimal, sumDecimal } from './stockFormat';
+import { formatQuantity, parseQuantity, readQuantity, parseUnitCost, unitCostFieldText, formatStockValue, isWholeQuantity, stockValuePreview, subtractDecimal, sumDecimal } from './stockFormat';
 
 describe('stockFormat', () => {
   it('sums stock values exactly, with no float drift', () => {
@@ -69,6 +69,35 @@ describe('parseUnitCost reads the typed cost in the viewer number convention', (
     ['en-US', '85,5'], ['en-US', '85.000,5'], ['en-US', '1,25'],
     ['id-ID', '-5'], ['id-ID', '85,12345'], ['id-ID', 'abc'], ['id-ID', '0x10'],
   ])('%s refuses "%s" instead of guessing', (locale, typed) => expect(parseUnitCost(typed, locale)).toBeNull());
+});
+
+describe('parseQuantity reads a typed quantity in the viewer number convention', () => {
+  it.each([['1.000', '1000'], ['1,5', '1.5'], ['1.000,5', '1000.5'], ['2.500,125', '2500.125'], ['12', '12'], ['0,001', '0.001']])(
+    'Indonesian: "%s" is %s', (typed, posted) => expect(parseQuantity(typed, 'id-ID')).toBe(posted));
+  it.each([['1,000', '1000'], ['1,000.5', '1000.5'], ['1.5', '1.5'], ['2,500.125', '2500.125'], ['12', '12']])(
+    'English: "%s" is %s', (typed, posted) => expect(parseQuantity(typed, 'en-US')).toBe(posted));
+  it('English "1.000" is one and Indonesian "1.000" is one thousand', () => {
+    expect(parseQuantity('1.000', 'en-US')).toBe('1');
+    expect(parseQuantity('1.000', 'id-ID')).toBe('1000');
+  });
+  it('is empty for blank text', () => expect(parseQuantity('  ', 'id-ID')).toBe(''));
+  it.each([['id-ID', '1.5'], ['id-ID', '1,000.5'], ['id-ID', '1,5,5'], ['en-US', '1,5'], ['en-US', '1.000,5'], ['id-ID', '1,2345'], ['id-ID', 'abc'], ['id-ID', '0x10']])(
+    '%s refuses "%s" instead of guessing', (locale, typed) => expect(parseQuantity(typed, locale)).toBeNull());
+  it('marks unreadable text so every digit check refuses it', () => {
+    expect(readQuantity('1.5', 'id-ID')).toBe('?1.5');
+    expect(readQuantity('1.000', 'id-ID')).toBe('1000');
+  });
+  it('shows a stored dot quantity in the viewer convention and reads it back unchanged', () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    expect(unitCostFieldText('1500.5')).toBe('1500,5');
+    expect(unitCostFieldText('70.000')).toBe('70,000');
+    expect(parseQuantity(unitCostFieldText('70.000'), 'id-ID')).toBe('70');
+    expect(parseQuantity(unitCostFieldText('1500.5'), 'id-ID')).toBe('1500.5');
+    setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'Asia/Jakarta' });
+    expect(unitCostFieldText('1500.5')).toBe('1500.5');
+    expect(parseQuantity(unitCostFieldText('1500.5'), 'en-US')).toBe('1500.5');
+    resetActiveLocale();
+  });
 });
 
 describe('unitCostFieldText puts a stored cost in the viewer convention and keeps every digit', () => {

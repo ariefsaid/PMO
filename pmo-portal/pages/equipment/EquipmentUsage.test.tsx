@@ -278,6 +278,35 @@ describe('/equipment usage grid (AC-EQU-017)', () => {
     expect(h.save).not.toHaveBeenCalled();
   });
 
+  describe('hours in the viewer number convention', () => {
+    afterEach(() => resetActiveLocale());
+    it.each([['id-ID', '7,5', 7.5], ['en-US', '7.5', 7.5]])('%s: hours typed "%s" are saved as %s', async (numberLocale, typed, quantity) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+      const user = userEvent.setup();
+      renderPage();
+      await user.type(cell('2026-09-10'), `${typed}{Enter}`);
+      await waitFor(() => expect(h.save).toHaveBeenCalledWith(expect.objectContaining({ quantity, unit: 'hours' })));
+    });
+    it.each([['id-ID', '7.5'], ['en-US', '7,5']])('%s: hours typed in the other convention ("%s") are refused and not saved', async (numberLocale, typed) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+      const user = userEvent.setup();
+      renderPage();
+      await user.type(cell('2026-09-10'), `${typed}{Enter}`);
+      expect(await screen.findByText(/Enter a number, zero or more, with at most two decimals/)).toBeInTheDocument();
+      expect(h.save).not.toHaveBeenCalled();
+    });
+    it('a stored 7.5 hours is shown as "7,5" in Indonesian and is not saved again untouched', async () => {
+      setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+      h.entries = [entry({ work_date: '2026-09-10', quantity: 7.5 })];
+      const user = userEvent.setup();
+      renderPage();
+      expect(cell('2026-09-10')).toHaveValue('7,5');
+      await user.click(cell('2026-09-10'));
+      await user.tab();
+      expect(h.save).not.toHaveBeenCalled();
+    });
+  });
+
   it('AC-EQU-017 a day in the future cannot be logged', () => {
     renderPage();
     expect(cell('2026-09-12')).toBeDisabled();

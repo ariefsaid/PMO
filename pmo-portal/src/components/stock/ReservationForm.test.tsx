@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -41,6 +42,28 @@ describe('ReservationForm project and SPK (#3556)', () => {
     await userEvent.type(screen.getByRole('textbox', { name: /Quantity/ }), '2');
     await userEvent.click(screen.getByRole('button', { name: /Reserve/ }));
     await waitFor(() => expect(h.reserve).toHaveBeenCalledWith(expect.objectContaining({ workOrderId: 'wb', quantity: '2', itemId: 'i1', warehouseId: 'w1' }), expect.any(String)));
+  });
+
+  const fillReservation = async (typed: string) => {
+    renderForm();
+    await userEvent.click(screen.getByRole('combobox', { name: /Project/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /TB-2/ }));
+    await pickOption(screen.getByRole('combobox', { name: /Work order/ }), /SPK-1/);
+    await userEvent.type(screen.getByRole('textbox', { name: /Quantity/ }), typed);
+    await userEvent.click(screen.getByRole('button', { name: /Reserve/ }));
+  };
+  it.each([['id-ID', '1.000', '1000'], ['id-ID', '1,5', '1.5'], ['en-US', '1,000.5', '1000.5']])('%s: a reserved quantity typed "%s" is sent as %s', async (numberLocale, typed, sent) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    await fillReservation(typed);
+    await waitFor(() => expect(h.reserve).toHaveBeenCalledWith(expect.objectContaining({ quantity: sent }), expect.any(String)));
+  });
+  it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: a reserved quantity typed in the other convention ("%s") is refused at the field', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    await fillReservation(typed);
+    expect(await screen.findAllByRole('alert')).not.toHaveLength(0);
+    expect(h.reserve).not.toHaveBeenCalled();
   });
 
   it('changing the project drops the earlier SPK so a similarly named one of the old project cannot be submitted, and keeps quantity and note', async () => {

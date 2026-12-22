@@ -22,7 +22,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import type { WorkOrderStockRow } from '@/src/lib/db/stockSiteWork';
 import { useRowReturnState } from '@/src/hooks/useRowReturn';
-import { formatQuantity, formatStockValue, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, formatStockValue, isPositiveDecimal, readQuantity } from '@/src/lib/stockFormat';
 import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } from '@/src/lib/adapterSeam/ownershipCache';
 import { WorkOrderReservations } from '@/src/components/stock/WorkOrderReservations';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
@@ -58,7 +58,7 @@ const ReturnLeftoverForm: React.FC<{ workOrderId: string; rows: WorkOrderStockRo
     const next: Record<string, string> = {};
     const byWarehouse = new Map<string, ReturnPick[]>();
     for (const row of candidates) {
-      const quantity = normalizeDecimal(quantities[keyOf(row)] ?? '');
+      const quantity = readQuantity(quantities[keyOf(row)] ?? '');
       if (!quantity) continue;
       if (!isPositiveDecimal(quantity)) { next[keyOf(row)] = t('siteWork.balance.returnErrQuantity'); continue; }
       if (exceedsQuantity(quantity, available(row))) {

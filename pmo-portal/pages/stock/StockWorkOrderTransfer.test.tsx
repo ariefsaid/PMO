@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { optionNames, pickOption } from '@/src/test/pickCombobox';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
@@ -157,6 +158,27 @@ describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
     await fill('5');
     await userEvent.click(screen.getByRole('button', { name: 'Move to the other work order' }));
     expect(await screen.findByText('The work order holds only 3 of this item.')).toBeInTheDocument();
+    expect(h.post).not.toHaveBeenCalled();
+  });
+
+  it.each([['id-ID', '2,5', '2.5'], ['en-US', '2.5', '2.5']])('%s: a quantity typed "%s" is posted as %s', async (numberLocale, typed, posted) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    await fill(typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Move to the other work order' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Move to the other work order' }));
+    await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
+    expect(h.post.mock.calls[0][0].lines[0].quantity).toBe(posted);
+  });
+
+  it.each([['id-ID', '2.5'], ['en-US', '2,5']])('%s: a quantity typed in the other convention ("%s") is refused beside the field', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    await fill(typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Move to the other work order' }));
+    expect(await screen.findAllByRole('alert')).not.toHaveLength(0);
     expect(h.post).not.toHaveBeenCalled();
   });
 

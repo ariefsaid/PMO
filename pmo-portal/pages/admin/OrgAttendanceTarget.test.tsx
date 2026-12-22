@@ -1,5 +1,6 @@
 import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -85,6 +86,38 @@ describe('attendance target setting (#2706)', () => {
     await user.click(screen.getByRole('button', { name: 'Save target' }));
     expect(h.mutateAsync).not.toHaveBeenCalled();
     expect(screen.getByText(message)).toBeInTheDocument();
+  });
+
+  describe('in the viewer number convention', () => {
+    afterEach(() => resetActiveLocale());
+    it.each([['id-ID', '92,25', 92.25], ['en-US', '92.25', 92.25]])('%s: the target typed "%s" is saved as %s', async (numberLocale, typed, saved) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+      const user = userEvent.setup();
+      renderPanel();
+      const field = screen.getByLabelText('Target rate (%)');
+      await user.clear(field);
+      await user.type(field, typed);
+      await user.click(screen.getByRole('button', { name: 'Save target' }));
+      expect(h.mutateAsync).toHaveBeenCalledWith(saved);
+    });
+    it.each([['id-ID', '92.25'], ['en-US', '92,25']])('%s: the target typed in the other convention ("%s") is refused without writing', async (numberLocale, typed) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+      const user = userEvent.setup();
+      renderPanel();
+      const field = screen.getByLabelText('Target rate (%)');
+      await user.clear(field);
+      await user.type(field, typed);
+      await user.click(screen.getByRole('button', { name: 'Save target' }));
+      expect(h.mutateAsync).not.toHaveBeenCalled();
+      expect(screen.getByText('The target runs from 0 to 100.')).toBeInTheDocument();
+    });
+    it.each([['id-ID', '92,5'], ['en-US', '92.5']])('%s: a stored target of 92.5 is shown as "%s", a figure the field reads back as 92.5', async (numberLocale, shown) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+      h.target = 92.5;
+      renderPanel();
+      expect(screen.getByLabelText('Target rate (%)')).toHaveValue(shown);
+      expect(screen.queryByText('The target runs from 0 to 100.')).toBeNull();
+    });
   });
 
   it('AC-ATR-009 an Admin sees the saved target and saves a new one', async () => {
@@ -178,7 +211,7 @@ describe('shared attendance target drafts', () => {
     const view = render(panel());
     const field = screen.getByLabelText('Target rate (%)');
     await user.clear(field);
-    await user.type(field, '92,255');
+    await user.type(field, '92.255');
     expect(screen.getByText('Give the target at most two decimals.')).toBeVisible();
     await user.keyboard('{Backspace}');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
