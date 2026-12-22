@@ -14,11 +14,11 @@ it('shows who asks, how much and how long the item has waited at the top of the 
   expect(screen.getByTestId('decision-evidence-age')).toHaveTextContent(/21 days · since 27 Nov/);
 });
 
-it('shows a dash for a missing requester or amount and Today for a same-day item', () => {
+it('leaves out a missing requester or amount and says Today for a same-day item', () => {
   render(<DecisionEvidenceFacts item={{ requester: null, amountLabel: null, ageDays: 0, createdAt: '2026-12-21T08:00:00Z' }} />);
   const facts = screen.getByRole('list', { name: 'Decision facts' });
-  expect(within(facts).getByText('Requested by').nextSibling).toHaveTextContent('—');
-  expect(within(facts).getByText('Amount').nextSibling).toHaveTextContent('—');
+  expect(within(facts).queryByText('Requested by')).toBeNull();
+  expect(within(facts).queryByText('Amount')).toBeNull();
   expect(screen.getByTestId('decision-evidence-age')).toHaveTextContent(/^Today/);
 });
 

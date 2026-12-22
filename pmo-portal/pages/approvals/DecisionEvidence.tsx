@@ -19,8 +19,9 @@ export const DecisionEvidenceFacts: React.FC<{ item: FactsItem }> = ({ item }) =
       : t('row.waitingDays', { count: item.ageDays, defaultValue_one: '{{count}} day', defaultValue_other: '{{count}} days' });
   const since = item.createdAt ? formatDay(item.createdAt) : '—';
   const facts: Array<{ label: string; value: React.ReactNode; testId?: string }> = [
-    { label: t('evidence.requestedBy', 'Requested by'), value: item.requester ?? '—' },
-    { label: t('evidence.amount', 'Amount'), value: <span className="tabular-nums">{item.amountLabel ?? '—'}</span> },
+    // A kind whose queue read carries no author or amount leaves those two facts out instead of drawing a dash.
+    ...(item.requester ? [{ label: t('evidence.requestedBy', 'Requested by'), value: item.requester as React.ReactNode }] : []),
+    ...(item.amountLabel ? [{ label: t('evidence.amount', 'Amount'), value: <span className="tabular-nums">{item.amountLabel}</span> }] : []),
     { label: t('evidence.waiting', 'Waiting'), value: since === '—' ? age : `${age} · ${t('evidence.since', 'since {{date}}', { date: since })}`, testId: 'decision-evidence-age' },
   ];
   return (
