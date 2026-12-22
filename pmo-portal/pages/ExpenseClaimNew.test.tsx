@@ -566,6 +566,8 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     expect(screen.getByLabelText(/^Amount/)).toHaveAccessibleDescription(/Enter an amount greater than zero/);
     expect(message).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText(/^Amount/)).toHaveFocus());
+    // a field fault has its message at the field: no strip repeats it at the top
+    expect(screen.queryByText(/Enter a title and complete any expense line/)).not.toBeInTheDocument();
     expect(h.capture).not.toHaveBeenCalled();
     expect(h.transition).not.toHaveBeenCalled();
   });
