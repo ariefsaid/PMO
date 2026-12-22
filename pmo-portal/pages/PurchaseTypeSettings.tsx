@@ -3,13 +3,12 @@ import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { Switch } from '@/src/components/blocks/Switch';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
-import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { SettingsPage } from '@/src/components/templates/SettingsPage';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useRefusalLine } from '@/src/lib/refusals';
@@ -54,21 +53,22 @@ const TypeRow: React.FC<{ type: PurchaseType | null; canManage: boolean; nextPos
     <TypeRowFrame type={type} label={type ? type.name : t('settings.add', 'Add type')}>
       {error && <FormErrorStrip>{error}</FormErrorStrip>}
       {type && !active && <p className="text-sm text-muted-foreground">{t('settings.retired', 'Retired')}</p>}
-      <div className="grid w-full gap-3 sm:grid-cols-2">
-        <div className="min-w-0">
+      <div className="flex w-full flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1 basis-48">
           <TextField label={t('settings.name', 'Name (English)')} value={name} onChange={setName} disabled={!canManage} wrapperClassName="min-w-0" fullWidth />
           <SettingsChangedMark changed={pageSave && name !== baseline.name} />
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1 basis-48">
           <TextField label={t('settings.nameId', 'Name in Bahasa Indonesia')} value={nameId} onChange={setNameId} disabled={!canManage} wrapperClassName="min-w-0" fullWidth />
           <SettingsChangedMark changed={pageSave && nameId !== baseline.nameId} />
         </div>
-      </div>
-      <Checkbox checked={isRental} onChange={setIsRental} disabled={!canManage} label={t('settings.isRental', 'This type has a rental period')}>{t('settings.isRental', 'This type has a rental period')}</Checkbox>
-      <SettingsChangedMark changed={pageSave && isRental !== baseline.isRental} />
+        <div className="flex min-h-11 flex-col justify-center md:mt-6">
+          <label className="flex items-center gap-2 text-control"><Switch checked={isRental} onChange={setIsRental} disabled={!canManage} label={t('settings.isRental', 'This type has a rental period')} /><span>{t('settings.isRental', 'This type has a rental period')}</span></label>
+          <SettingsChangedMark changed={pageSave && isRental !== baseline.isRental} />
+        </div>
       {canManage && (
         <>
-          <span className="flex min-h-10 flex-wrap items-center gap-2">
+          <span className="flex min-h-10 flex-wrap items-center gap-2 md:mt-6">
             {!pageSave && <Button variant={type ? 'outline' : 'primary'} size="sm" disabled={!dirty || !name.trim()} loading={m.upsert.isPending} onClick={() => { void save().catch(() => undefined); }}>
               {type ? t('settings.save', 'Save') : t('settings.add', 'Add type')}
             </Button>}
@@ -77,13 +77,14 @@ const TypeRow: React.FC<{ type: PurchaseType | null; canManage: boolean; nextPos
           <SettingsChangedMark changed={activeShared && active !== savedActive} />
         </>
       )}
+      </div>
     </TypeRowFrame>
   );
 };
 
 /** One type is one setting row. An existing type is a list item; the new one stands apart under the list. */
 const TypeRowFrame: React.FC<{ type: PurchaseType | null; label: string; children: React.ReactNode }> = ({ type, label, children }) => {
-  const row = <SettingRow label={label}>{children}</SettingRow>;
+  const row = <div role="group" aria-label={label} data-slot="setting-row" className="flex flex-col gap-2 px-4 py-3">{children}</div>;
   return type
     ? <li data-testid="purchase-type-row">{row}</li>
     : <div data-testid="purchase-type-new">{row}</div>;
