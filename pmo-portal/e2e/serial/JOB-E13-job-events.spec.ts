@@ -158,7 +158,7 @@ test('JOB-E13 STO-1 a Storekeeper picks an order and records the receipt: start,
     await expectJobEvents(page, jobs);
     await chooseOptionById(page, page, /^Warehouse/, warehouse.id, warehouse.name);
     await page.getByLabel(/^Counted quantity/).fill('37');
-    await page.getByRole('button', { name: 'Record receipt', exact: true }).click();
+    await page.getByRole('button', { name: 'Record receipt of 1 line', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Record receipt', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: /^Receipt posted$/ })).toBeVisible({ timeout: 20_000 });
     await expectJobEvents(page, jobs, true);

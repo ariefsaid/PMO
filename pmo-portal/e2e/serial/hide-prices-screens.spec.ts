@@ -150,7 +150,10 @@ test('Admin hides purchase and stock prices from a requester while a procurement
 
         await requesterPage.goto(receiptUrl);
         await expect(requesterPage.getByText(item.code, { exact: true }).first()).toBeVisible({ timeout: 20_000 });
-        await expect(requesterPage.getByText(translatedReason, { exact: true })).toHaveCount(1, { timeout: 20_000 });
+        // The record header names the hidden figure and who can give access.
+        const hiddenLine = requesterPage.getByTestId('record-header-hidden-line');
+        await expect(hiddenLine).toBeVisible({ timeout: 20_000 });
+        await expect(hiddenLine).toHaveText(locale === 'id' ? /^1 angka disembunyikan untuk peran Anda: Nilai · Minta akses kepada administrator$/ : /^1 figure hidden for your role: Value · Ask an administrator for access$/);
         await expect(requesterPage.getByText(stockPrice)).toHaveCount(0);
         await capture(requesterPage, 'stock-receipt', locale);
       }
