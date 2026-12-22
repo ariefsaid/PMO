@@ -62,6 +62,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
     [disciplines.data],
   );
   const loadWorkOrders = useCallback(async () => workOrderOptions, [workOrderOptions]);
+  const selectedDiscipline = disciplineOptions.find((o) => o.value === value.disciplineId);
   const loadDisciplines = useCallback(async () => disciplineOptions, [disciplineOptions]);
 
   // Candidates for automatic preselection: exactly one OPEN/Issued order.
@@ -125,7 +126,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         id={`${idPrefix}-discipline`}
         label={t('workOrderCost:discipline', 'Discipline')}
         value={value.disciplineId}
-        selectedOption={disciplineOptions.find((o) => o.value === value.disciplineId) ?? null}
+        selectedOption={selectedDiscipline ? { value: selectedDiscipline.value, label: selectedDiscipline.label } : null}
         loadOptions={loadDisciplines}
         statusOverride={disciplines.isLoading ? 'loading' : disciplines.isError ? 'error' : undefined}
         onRetry={() => void disciplines.refetch()}

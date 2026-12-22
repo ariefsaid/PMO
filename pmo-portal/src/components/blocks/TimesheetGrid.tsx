@@ -606,7 +606,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                   </>
                 )}
                 {/* VD-07: discipline inline with the row total — a badge when set, muted words when not. */}
-                <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 [&>span:not(:last-child)]:text-label">
                   {renderDiscipline
                     ? renderDiscipline(r.id)
                     : r.disciplineLabel
@@ -652,7 +652,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                     aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: day?.label })}
                     className="flex min-h-11 items-start justify-end text-control tabular text-foreground"
                   >
-                    {h > 0 ? <span className="font-semibold">{formatNumberExact(h)} <span className="font-normal text-muted-foreground">{t('timesheets:hoursUnit', 'hours')}</span></span> : <span className="text-muted-foreground/45">·</span>}
+                    {h > 0 ? <span className="font-semibold">{formatNumberExact(h)} <span className="font-normal text-muted-foreground">{t('timesheets:hoursUnit', 'hours')}</span></span> : <span className="text-muted-foreground">0 <span className="font-normal">{t('timesheets:hoursUnit', 'hours')}</span></span>}
                   </div>
                 )}
                 {invalid && (
@@ -795,7 +795,7 @@ const NoteCell: React.FC<{
   return (
     <div className="group relative flex min-w-0 flex-1 basis-32 items-baseline gap-1.5">
     <span className="shrink-0 text-control text-muted-foreground">{t('timesheets.note', 'Note')}:</span>
-    <span aria-hidden="true" title={value} className="pointer-events-none absolute inset-y-0 start-[3.5rem] end-0 truncate py-0.5 text-control leading-5 text-foreground group-focus-within:hidden">{value}</span>
+    <span aria-hidden="true" title={value} className="pointer-events-none absolute inset-y-0 start-[3.5rem] end-0 truncate py-0.5 text-control leading-5 text-foreground group-focus-within:hidden max-sm:line-clamp-2 max-sm:whitespace-normal">{value}</span>
     <TextArea
       ref={noteRef}
       rows={1}
@@ -813,7 +813,7 @@ const NoteCell: React.FC<{
       onChange={(next) => onNoteChange?.(rowId, next)}
       // Demoted to a single bottom hairline (Single-Border Rule) so the note reads
       // quieter than the bordered hour cells; touch-target keeps a ≥44px hit-area.
-      className="min-h-6 w-full resize-none overflow-hidden whitespace-nowrap not-focus:text-transparent rounded-none border-0 border-b border-border bg-transparent px-0 py-0.5 text-control leading-5 text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-ring"
+      className="min-h-6 w-full resize-none overflow-hidden whitespace-nowrap max-sm:min-h-10 not-focus:text-transparent rounded-none border-0 border-b border-border bg-transparent px-0 py-0.5 text-control leading-5 text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-ring"
     />
     </div>
   );

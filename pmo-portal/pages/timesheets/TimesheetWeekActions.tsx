@@ -69,7 +69,7 @@ export function TimesheetWeekActions({ mode, total, weekStartDate, hasRows, stat
   return (
     <FormFooter
       testId="timesheets-footer"
-      className="px-3.5"
+      className="mt-3 rounded-card border border-border px-3.5"
       hint={<>
         <span
           id={reason && reason === statusText ? reasonId : undefined}

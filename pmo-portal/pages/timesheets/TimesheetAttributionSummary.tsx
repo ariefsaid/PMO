@@ -38,8 +38,8 @@ export function TimesheetAttributionSummary({ row, onChange, requirement, missin
       </>
     ) : missing ? (
       <>
-        <div className="break-words font-medium text-foreground">{t('timesheets:identityMissingWorkOrder', 'No work order selected')}</div>
-        <div title={row.projectLegalName} className="break-words text-label text-muted-foreground">{[row.code, row.project].filter(Boolean).join(' · ')}</div>
+        <div title={row.projectLegalName} className="break-words font-medium text-foreground">{row.project}</div>
+        {row.code && <div className="min-w-0"><span className="record-id">{row.code}</span></div>}
         <span role="alert" className="mt-1 flex items-center gap-1.5 font-medium text-destructive-text">
           <Icon name="alert" aria-hidden className="size-4 shrink-0" />
           {t('timesheets:spkRequired', 'Choose a work order. This project uses work orders.')}
