@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { openingFocusDone } from '@/test/openingFocus';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { latestPickableDay } from '@/test/dateField';
@@ -109,6 +110,7 @@ describe('AC-BUPOT-017 capture form', () => {
     render(<VendorWithholdingSlipModal invoice={invoice} vendorId="vendor-a" open onClose={vi.fn()} onSave={h.save} />);
     await screen.findAllByText(/IDR.?20,000\.00/);
     fireEvent.change(screen.getByLabelText(/issued slip number/i), { target: { value: 'DJ-FMT-1' } });
+    await openingFocusDone();
     fireEvent.change(screen.getByLabelText(/tax base/i), { target: { value: '20000.00' } });
     const amount = screen.getByLabelText(/issued withheld amount/i);
     fireEvent.change(amount, { target: { value: '20x' } });

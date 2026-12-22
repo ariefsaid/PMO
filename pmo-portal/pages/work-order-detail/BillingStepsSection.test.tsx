@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { openingFocusDone } from '@/test/openingFocus';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -212,6 +213,7 @@ describe('BillingStepsSection', () => {
     h.steps = [step({ id: 's9', position: 1, name: 'Only', ownerRoleKey: 'billing_officer', startedOn: '2026-03-10' })];
     const user = renderIt();
     await user.click(screen.getByRole('button', { name: 'Update Only' }));
+    await openingFocusDone();
     const date = screen.getByLabelText('Done on');
     fireEvent.change(date, { target: { value: '2099-01-01' } });
     const done = screen.getByRole('button', { name: 'Mark Only done' });

@@ -1,5 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { openingFocusDone } from '@/test/openingFocus';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { latestPickableDay } from '@/test/dateField';
@@ -200,6 +201,7 @@ describe('AC-BUPOT-018 withholding-slip details', () => {
     await screen.findByLabelText(/Issued slip number/);
     const dialog = screen.getByRole('dialog', { name: 'Correct metadata' });
     fireEvent.change(within(dialog).getByLabelText(/slip date/i), { target: { value: '2099-01-02' } });
+    await openingFocusDone();
     const futureMonth = dialog.querySelector('input[type="month"]')!;
     fireEvent.change(futureMonth, { target: { value: '2099-01' } });
     fireEvent.blur(futureMonth);
