@@ -192,7 +192,8 @@ select is((select coalesce(jsonb_agg(to_jsonb(a) order by a.category), '[]') fro
 select pg_temp.act_as('25170000-0000-0000-0000-0000000000a4');
 select is(pg_temp.attribute_timesheet('timesheet_entry', array['25170000-0000-0000-0000-000000000711']::uuid[],
   '25170000-0000-0000-0000-000000000401', '25170000-0000-0000-0000-000000000501'), 1, 'AC-WCA-008 an Engineer attributes a line of their own draft timesheet');
-select throws_ok($$ update public.timesheet_entries set work_order_id = null where id = '25170000-0000-0000-0000-000000000711' $$, '23514', null, 'A project with work orders cannot clear the attribution');
+-- Migration 3044: a draft week may lack its work order, but only the week save may clear it. 3024 covers both rules.
+select throws_ok($$ update public.timesheet_entries set work_order_id = null where id = '25170000-0000-0000-0000-000000000711' $$, '42501', 'Reload the week before changing this entry.', 'A direct update cannot clear the attribution of a draft line');
 select throws_ok($$ select pg_temp.attribute_timesheet('timesheet_entry', array['25170000-0000-0000-0000-000000000712']::uuid[], null, null) $$,
   '42501', 'you cannot change the work order or discipline of this record', 'AC-WCA-008 an Engineer cannot change another person''s timesheet line');
 select is(public.set_cost_attribution('stock_document', array['25170000-0000-0000-0000-000000000811']::uuid[],

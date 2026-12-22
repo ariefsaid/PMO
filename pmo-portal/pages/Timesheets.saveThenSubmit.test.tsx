@@ -1,9 +1,11 @@
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [] }) }));
-// These fixtures use internal projects with no linked work orders.
+// These fixtures use internal projects with no linked work orders, except the draft-without-SPK case.
+const spkState = vi.hoisted(() => ({ missing: false }));
 vi.mock('@/pages/timesheets/useTimesheetSpkRequirements', () => ({
   useTimesheetSpkRequirements: (_user: unknown, rows: Array<{ projectId: string }>) => ({
-    requirements: Object.fromEntries(rows.map((row) => [row.projectId, 'optional'])), missing: [], unavailable: false,
+    requirements: Object.fromEntries(rows.map((row) => [row.projectId, spkState.missing ? 'required' : 'optional'])),
+    missing: spkState.missing ? rows.map((row) => row.projectId) : [], unavailable: false,
   }),
 }));
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -172,6 +174,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  spkState.missing = false;
   cleanup();
   vi.useRealTimers();
 });
@@ -234,6 +237,35 @@ describe('AC-TM-018: save a new week before submitting it', () => {
     await waitFor(() => expect(repositoryMocks.submit).toHaveBeenCalledWith('ts-created'));
     expect(repositoryMocks.saveWeek).toHaveBeenCalledTimes(1);
     expect(repositoryMocks.saveWeek.mock.calls[0][0]).toBeNull();
+  });
+});
+
+describe('A row without its SPK can be saved as a draft', () => {
+  it('keeps Save draft active and saves, while Submit stays off with its reason', async () => {
+    spkState.missing = true;
+    emptySheetRepository();
+    renderPage();
+    const user = await enterHours();
+    const footer = screen.getByTestId('timesheets-footer');
+    const submit = within(footer).getByRole('button', { name: /submit .* hours for week/i });
+    expect(submit).toBeDisabled();
+    expect(footer).toHaveTextContent('Choose a work order for 1 row first');
+    await user.click(within(footer).getByRole('button', { name: /^Save draft$/i }));
+    await waitFor(() => expect(repositoryMocks.saveWeek).toHaveBeenCalledTimes(1));
+    expect(repositoryMocks.submit).not.toHaveBeenCalled();
+  });
+
+  it('says that the draft save failed beside the missing SPK, and offers a retry', async () => {
+    spkState.missing = true;
+    emptySheetRepository();
+    repositoryMocks.saveWeek.mockRejectedValue(new Error('network'));
+    renderPage();
+    const user = await enterHours();
+    const footer = screen.getByTestId('timesheets-footer');
+    await user.click(within(footer).getByRole('button', { name: /^Save draft$/i }));
+    await waitFor(() => expect(footer).toHaveTextContent('Save failed. Your hours are kept: try again.'));
+    expect(footer).toHaveTextContent('Choose a work order for 1 row first');
+    expect(within(footer).getByRole('button', { name: 'Retry save' })).toBeEnabled();
   });
 });
 
