@@ -612,7 +612,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                     : r.disciplineLabel
                       ? <Badge variant="secondary">{r.disciplineLabel}</Badge>
                       : <span className="text-control text-muted-foreground">{t('timesheets:noDiscipline', 'No discipline')}</span>}
-                  <span data-testid={`tsgrid-row-total-${r.id}`} className="text-control font-semibold tabular text-foreground">
+                  <span data-testid={`tsgrid-row-total-${r.id}`} className="text-control font-normal tabular text-muted-foreground">
                     {t('timesheets:rowWeekTotal', 'This week {{hours}} hours', { hours: formatNumberExact(rowTotal) })}
                   </span>
                 </div>
@@ -673,7 +673,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="touch-target mt-1 w-full justify-center text-muted-foreground"
+                    className="touch-target mt-1 w-full justify-center text-foreground"
                     aria-label={t('timesheets.deleteProjectRow', 'Delete {{project}} row', { project: r.project })}
                     onClick={() => onDeleteRow?.(r.id)}
                   >
@@ -798,8 +798,9 @@ const NoteCell: React.FC<{
   }
 
   return (
-    <div className="flex min-w-0 flex-1 basis-32 items-baseline gap-1.5">
+    <div className="group relative flex min-w-0 flex-1 basis-32 items-baseline gap-1.5">
     <span className="shrink-0 text-control text-muted-foreground">{t('timesheets.note', 'Note')}:</span>
+    <span aria-hidden="true" title={value} className="pointer-events-none absolute inset-y-0 start-[3.5rem] end-0 truncate py-0.5 text-control leading-5 text-foreground group-focus-within:hidden">{value}</span>
     <TextArea
       ref={noteRef}
       rows={1}
@@ -817,7 +818,7 @@ const NoteCell: React.FC<{
       onChange={(next) => onNoteChange?.(rowId, next)}
       // Demoted to a single bottom hairline (Single-Border Rule) so the note reads
       // quieter than the bordered hour cells; touch-target keeps a ≥44px hit-area.
-      className="min-h-6 w-full resize-none overflow-hidden whitespace-nowrap rounded-none border-0 border-b border-border bg-transparent px-0 py-0.5 text-control leading-5 text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-ring"
+      className="min-h-6 w-full resize-none overflow-hidden whitespace-nowrap not-focus:text-transparent rounded-none border-0 border-b border-border bg-transparent px-0 py-0.5 text-control leading-5 text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-ring"
     />
     </div>
   );
