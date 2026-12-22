@@ -597,6 +597,11 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
         <KPIRow dashboardCount={figureSpecs.length} aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="min-[900px]:grid-flow-row min-[900px]:grid-cols-3 min-[900px]:auto-cols-auto">
           {figureSpecs.map((spec) => <KPITile key={spec.key} loading tone="blue" icon="grid" label={spec.label} value="" />)}
         </KPIRow>
+      ) : isError && !invalidRange ? (
+        // A failed read keeps the six figures in place, each with the failure and Retry, so the page keeps its shape.
+        <KPIRow dashboardCount={figureSpecs.length} aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="min-[900px]:grid-flow-row min-[900px]:grid-cols-3 min-[900px]:auto-cols-auto">
+          {figureSpecs.map((spec) => <KPITile key={spec.key} testId={`pack-figure-${spec.key}`} error onRetry={() => { void refetch(); }} tone="blue" icon="grid" label={spec.label} value={null} />)}
+        </KPIRow>
       ) : showFigures && homeMonth && (
         <KPIRow dashboardCount={figureSpecs.length} aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="min-[900px]:grid-flow-row min-[900px]:grid-cols-3 min-[900px]:auto-cols-auto">
           {figureSpecs.map((spec) => {
@@ -646,8 +651,8 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       <div data-testid="management-pack-table-card" className="order-1 min-w-0 md:order-2">
       <Toolbar data-testid="management-pack-table-toolbar" className="items-end gap-3">
         <div className="grid grid-cols-2 gap-3 w-full sm:w-auto">
-          <DateField compact id="pack-from" label={t("managementPack.from", "From")} value={(params.get("from") ?? pack?.from.slice(0, 7) ?? "") + "-01"} onChange={(v) => setMonth("from", v.slice(0, 7))} />
-          <DateField compact id="pack-as-at" label={t("managementPack.asAt", "As at")} value={(params.get("to") ?? pack?.to.slice(0, 7) ?? "") + "-01"} onChange={(v) => setMonth("to", v.slice(0, 7))} />
+          <DateField compact id="pack-from" label={t("managementPack.from", "From")} value={(params.get("from") ?? pack?.from.slice(0, 7)) ? (params.get("from") ?? pack?.from.slice(0, 7)) + "-01" : ""} onChange={(v) => setMonth("from", v.slice(0, 7))} />
+          <DateField compact id="pack-as-at" label={t("managementPack.asAt", "As at")} value={(params.get("to") ?? pack?.to.slice(0, 7)) ? (params.get("to") ?? pack?.to.slice(0, 7)) + "-01" : ""} onChange={(v) => setMonth("to", v.slice(0, 7))} />
         </div>
         <TextField id="pack-search" type="search" label={t('financeHub:managementPack.search', 'Search projects')} value={search} onChange={setSearch} />
         {pack && state === undefined && <ViewToggle semantics="toggle" variant="segmented" ariaLabel={t('finance:area.reportView', 'Report view')}
