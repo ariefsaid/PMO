@@ -668,11 +668,12 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         defaultValue: '{{count}} purchases, {{approval}} need approval',
       }) : initialHeadline ? tProcurement('listCountSummary', { count: initialHeadline.total, approval: initialHeadline.approval, defaultValue: '{{count}} purchases, {{approval}} need approval' }) : undefined}
       total={ready && tab === 'orphans' && orphanQuery.data !== undefined ? orphanRows.length : undefined}
-      toolbarCount={ready && tab !== 'orphans' ? tProcurement('listCountSummary', {
+      footerCount={ready && tab !== 'orphans' ? tProcurement('listCountSummary', {
         count: filtered.length,
         approval: filtered.filter((row) => groupKeyForStatus(row.status) === 'needs-approval').length,
         defaultValue: '{{count}} purchases, {{approval}} need approval',
-      }) : ready && tab === 'orphans' && orphanQuery.data !== undefined
+      }) : undefined}
+      toolbarCount={ready && tab !== 'orphans' ? tProcurement('listCountShort', { count: filtered.length, defaultValue: '{{count}} purchases' }) : ready && tab === 'orphans' && orphanQuery.data !== undefined
         ? listCountText(tProcurement, { shown: orphanRows.length, total: orphanRows.length, noun: tProcurement('orphanCountNoun', { count: orphanRows.length, defaultValue_one: 'document', defaultValue_other: 'documents' }) })
         : undefined}
       help={help}
@@ -745,7 +746,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       <div className="space-y-4" data-first-content={(tab === 'orphans' ? orphanQuery.isPending : isPending && !initialHeadline) ? 'loading' : 'ready'}>
         <FigureHiddenLine />
         {!mayOrder && !mayReadAllCases && (isEngineer || ownProjectsOnly) && (
-          <p className="px-3 text-sm text-muted-foreground">
+          <p className="px-3 py-3 text-sm text-muted-foreground">
             {isEngineer
               ? t('description.engineer', 'Track the procurements you raised, from request through payment.')
               : t('description.projectManager', 'Procurements for projects you manage, from request through payment.')}

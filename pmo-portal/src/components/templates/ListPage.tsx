@@ -207,6 +207,8 @@ export interface ListPageProps {
    * toolbar) instead of the header count line and footer count line, which are then suppressed.
    */
   toolbarCount?: React.ReactNode;
+  /** A longer count line (the sum with its parts) drawn in the footer when the toolbar carries the short count. */
+  footerCount?: React.ReactNode;
   /** Optional bulk-action bar rendered between the toolbar and the body. */
   bulkBar?: React.ReactNode;
   /** Optional bottom pager for non-table layouts (DataTable renders its own when passed directly). */
@@ -317,6 +319,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   columnsConfig,
   showing,
   toolbarCount,
+  footerCount,
   bulkBar,
   pagination,
   paginationTotal,
@@ -563,7 +566,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           disabled={groupConfig.pending}
           aria-busy={groupConfig.pending ? 'true' : undefined}
         >
-          {groupConfig.options.map((o) => <option key={o.value} value={o.value}>{o.value === 'none' ? groupConfig.label : o.label.includes(':') ? o.label : `${groupConfig.label}: ${o.label}`}</option>)}
+          {groupConfig.options.map((o) => <option key={o.value} value={o.value}>{o.value === 'none' ? groupConfig.label : o.label.includes(':') ? o.label.slice(o.label.indexOf(':') + 1).trim() : o.label}</option>)}
         </NativeSelect>
       </div>
     ) : null;
@@ -841,6 +844,9 @@ export const ListPage: React.FC<ListPageProps> = ({
           >
             {showingFooterText}
           </p>
+        )}
+        {!resultsPending && footerCount && (
+          <p data-testid="list-page-footer-count" aria-live="polite" className="border-t px-3 py-2 text-xs text-muted-foreground tabular-nums">{footerCount}</p>
         )}
         {!resultsPending && hasPager && pagination && (
           <PaginationFooter
