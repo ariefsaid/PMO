@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { breakdownTotals } from '@/src/lib/breakdownTotals';
 import { formatQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { BreakdownTable, type BreakdownTableRow } from '@/src/components/blocks/BreakdownTable';
 
 export interface BreakdownItem {
@@ -44,7 +45,7 @@ export const ExpandableBreakdown: React.FC<{
       const lines = showAll.includes(item.key) ? allLines : allLines.slice(0, 4);
       if (item.detail) rows.push({ key: `${item.key}:detail`, depth: 2, label: item.detail, cells: {} });
       rows.push(...lines.map((line): BreakdownTableRow => ({ key: `${item.key}:${line.key}`, depth: 2, label: line.content, cells: {} })));
-      if (allLines.length > 4 && !showAll.includes(item.key)) rows.push({ key: `${item.key}:more`, depth: 2, label: <button type="button" className="min-h-11 text-left text-primary-text underline" onClick={() => toggle(item.key, setShowAll)}>{showAllLabel}</button>, cells: {} });
+      if (allLines.length > 4 && !showAll.includes(item.key)) rows.push({ key: `${item.key}:more`, depth: 2, label: <Button variant="ghost" className="h-auto min-h-11 justify-start px-0 text-left text-primary-text underline" onClick={() => toggle(item.key, setShowAll)}>{showAllLabel}</Button>, cells: {} });
     }
   }
   return <BreakdownTable testId={testId} tableId={testId ?? 'expandable-breakdown'} caption={title} firstColumn={itemLabel}

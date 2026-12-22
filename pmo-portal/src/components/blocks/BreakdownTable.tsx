@@ -1,5 +1,6 @@
 import React from 'react';
 import { DataTable, type Column } from '@/src/components/templates/table';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { cn } from '@/src/components/shadcn/cn';
@@ -48,11 +49,11 @@ export const BreakdownTable: React.FC<{
     const indent = INDENT[row.depth ?? 0];
     if (!row.expandable) return <span className={cn('block', indent, row.total && 'font-semibold')}>{content}</span>;
     return (
-      <button type="button" ref={row.toggleRef} aria-expanded={row.expanded === true} onClick={row.onToggle}
-        className={cn('flex min-h-11 w-full items-center gap-2 text-left', indent, row.total && 'font-semibold')}>
+      <Button variant="ghost" ref={row.toggleRef} aria-expanded={row.expanded === true} onClick={row.onToggle}
+        className={cn('h-auto min-h-11 w-full justify-start gap-2 px-0 text-left font-normal whitespace-normal hover:bg-transparent', indent, row.total && 'font-semibold')}>
         <Icon name="chev" className={cn('shrink-0 transition-transform', row.expanded && 'rotate-90')} />
         <span>{content}</span>
-      </button>
+      </Button>
     );
   };
   const figure = (row: BreakdownTableRow, key: BreakdownColumn) => {
