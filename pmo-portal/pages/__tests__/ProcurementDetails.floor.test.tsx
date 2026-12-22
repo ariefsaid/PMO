@@ -618,7 +618,7 @@ describe('Procurement record floor controls', () => {
     expect(mockTransition).toHaveBeenCalledWith(expect.objectContaining({ to: 'Approved' }));
   });
 
-  it('floor: Hidden figures Why is keyboard reachable and names the missing source', async () => {
+  it('floor: the hidden-figures line names the missing source in the line itself', async () => {
     // A purchase order recorded without an amount: the Ordered figure is unknown, so the record's
     // hidden-figures line appears and its Why control opens the reason. The purchase started at the
     // order stage (no request), so no request amount is expected and only the order is reported
@@ -630,11 +630,10 @@ describe('Procurement record floor controls', () => {
     // The line itself stays (this fixture also hides the budget-comparison tile — its spend mock
     // carries no currencies), so the count is pinned at the component level, not here.
     expect(screen.getByTestId('figures-hidden')).toHaveTextContent(/figures hidden/);
-    const why = screen.getByRole('button', { name: 'Why' });
-    why.focus();
-    await userEvent.keyboard('{Enter}');
-    expect(await screen.findByText('purchase order amount not recorded')).toBeInTheDocument();
-    expect(screen.queryByText('purchase request amount not recorded')).not.toBeInTheDocument();
+    // The line names the reason in itself, with no control to open.
+    expect(screen.queryByRole('button', { name: 'Why' })).not.toBeInTheDocument();
+    expect(await screen.findByText(/purchase order amount not recorded/i)).toBeInTheDocument();
+    expect(screen.queryByText(/purchase request amount not recorded/i)).not.toBeInTheDocument();
   });
 });
 

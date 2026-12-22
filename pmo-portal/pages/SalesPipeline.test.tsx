@@ -135,8 +135,7 @@ describe('SalesPipeline header + funnel (AC-SP-202)', () => {
     pipelineState.data = { stages: seedStages.map((s) => ({ ...s, total_value: null })), projects: seedProjects.filter((p) => p.currency === 'USD') } as never;
     renderPage();
     expect(screen.queryByTestId('pipeline-open-value-figure')).not.toBeInTheDocument();
-    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Not available');
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent(/not available/i);
   });
   it('renders on the shared ListPage shell and keeps weighted-forecast help in the page help popover', async () => {
     renderPage();

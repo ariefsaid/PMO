@@ -746,8 +746,7 @@ describe('contract billing block', () => {
     expect(within(strip).queryByText('Invoiced')).not.toBeInTheDocument();
     expect(within(strip).queryByText('Paid')).not.toBeInTheDocument();
     expect(screen.queryByText('$250')).not.toBeInTheDocument();
-    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByText('Why'));
-    expect(screen.getByText('Invoiced and paid are left out because the invoices are not all in the project currency.')).toBeInTheDocument();
+    expect(screen.getByText(/Invoiced and paid are left out because the invoices are not all in the project currency/i)).toBeInTheDocument();
   });
 
   it('AC-SET-004 #2204 an unknown invoice balance does not hide or invent receipt cash', () => {
@@ -883,11 +882,10 @@ describe('contract billing block', () => {
     expect(screen.queryByText('Outstanding', { exact: true })).not.toBeInTheDocument();
     const hidden = screen.getByTestId('figures-hidden');
     // The panel names its own figures it cannot compute yet, beside the ones it shows.
-    expect(hidden).toHaveTextContent('Not shown yet: Contract, In work orders, Delivered, Paid, Gross margin, Cash received · Why');
-    await userEvent.click(within(hidden).getByText('Why'));
-    expect(screen.getByText('Paid is left out until every invoice balance is known.')).toBeInTheDocument();
-    expect(screen.getByText('Receipt-backed cash is not available yet.')).toBeInTheDocument();
-    expect(screen.getByText('Contract value is not recorded.')).toBeInTheDocument();
+    expect(hidden).toHaveTextContent(/figures? hidden: Contract, In work orders, Delivered, Paid, Gross margin, Cash received/);
+    expect(screen.getByText(/Paid is left out until every invoice balance is known/i)).toBeInTheDocument();
+    expect(screen.getByText(/Receipt-backed cash is not available yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/Contract value is not recorded/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Match payments' })).toHaveAttribute('href', '/finance/receivables?view=payments');
   });
 });
@@ -909,7 +907,6 @@ describe('overview restructure rulings (L5/L6/L10/C4/L12)', () => {
     expect(within(money).queryByText('Gross margin')).not.toBeInTheDocument();
     expect(within(money).queryByText(/Unavailable/)).not.toBeInTheDocument();
     const hidden = screen.getByTestId('figures-hidden');
-    await userEvent.click(within(hidden).getByText('Why'));
     expect(screen.getByText(/Gross margin is left out/)).toBeInTheDocument();
     expect(within(money).getByTestId('money-lead-cash')).toBeInTheDocument();
   });
@@ -934,13 +931,11 @@ describe('overview restructure rulings (L5/L6/L10/C4/L12)', () => {
     state.finances = { contract_invoiced: '100', remaining_to_invoice: '900', invoices: [],
       cash_received: { state: 'incomplete', buckets: [], receipt_count: 1, reasons: ['allocation-unreported'] } };
     const first = renderMoneyPosition();
-    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByText('Why'));
     expect(screen.getAllByText(/receipts not allocated to invoices/).length).toBeGreaterThan(0);
     first.unmount();
     state.finances = { contract_invoiced: '100', remaining_to_invoice: '900', invoices: [],
       cash_received: { state: 'unavailable', buckets: [], reason: 'invalid-reading' } };
     renderMoneyPosition();
-    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByText('Why'));
     expect(screen.getAllByText(/receipt reading not verified/).length).toBeGreaterThan(0);
   });
 

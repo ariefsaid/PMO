@@ -280,7 +280,6 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
   it('AC-RD-RISK-001: unbudgeted active projects are named once, in the page\'s Why list with a link, so no off-track project is not read as all clear', async () => {
     h.dash = { ...base, risk_unchecked_projects: 2 };
     renderExec();
-    fireEvent.click(await screen.findByRole('button', { name: 'Why' }));
     const notice = /Budget check unavailable for 2 projects/;
     expect(await screen.findByText(notice)).toBeInTheDocument();
     expect(screen.getAllByText(notice)).toHaveLength(1);
@@ -501,7 +500,6 @@ describe('pipeline currency safety', () => {
     expect(within(sales).getByRole('link', { name: /Leads/ })).not.toHaveTextContent('$1.5K');
     expect(within(sales).queryByText('Forecast margin: 20.0%')).toBeNull();
     expect(within(sales).queryByText('Weighted pipeline')).toBeNull();
-    fireEvent.click(await screen.findByRole('button', { name: 'Why' }));
     expect(screen.getByText(/pipeline.*mixed currencies/i)).toBeInTheDocument();
     expect(screen.getByText(/forecast margin.*currency/i)).toBeInTheDocument();
   });
@@ -524,7 +522,6 @@ describe('pipeline currency safety', () => {
     h.pipeline = { stages: [stage], projects: [project('IDR'), project('IDR')] };
     renderExec();
     expect(screen.queryByText(/Forecast margin: 20/)).toBeNull();
-    fireEvent.click(await screen.findByRole('button', { name: 'Why' }));
     expect(screen.getByText(/forecast margin.*currency/i)).toBeInTheDocument();
   });
   it('keeps stage weighted amount and forecast margin for an org currency pipeline', () => {

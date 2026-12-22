@@ -345,9 +345,9 @@ describe('company home — executive (one question: is the company OK, what wait
     setToday('owed-clients', { value: null, amounts: null });
     await renderPage();
     expect(within(figures()).queryByText('Owed by clients')).not.toBeInTheDocument();
-    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('1 figure hidden · Why');
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent(/1 figure hidden: Owed by clients\. Some client invoice balances are not synced · Set up/);
     await openHiddenReasons();
-    expect(await screen.findByText('some client invoice balances are not synced')).toBeInTheDocument();
+    expect(await screen.findByText(/some client invoice balances are not synced/i)).toBeInTheDocument();
     const setup = screen.getByRole('link', { name: 'Set up' });
     expect(setup).toHaveAttribute('href', '/administration/accounting');
     await userEvent.click(setup);
@@ -569,7 +569,7 @@ describe('company home — finance (one question: what must I collect, pay and i
     const figures = screen.getByRole('region', { name: 'Company figures' });
     expect(within(figures).queryByText('Collected', { exact: true })).not.toBeInTheDocument();
     await openHiddenReasons();
-    expect(await screen.findByText('incoming payments are not synced')).toBeInTheDocument();
+    expect(await screen.findByText(/incoming payments are not synced/i)).toBeInTheDocument();
   });
 
   it('a recorded zero is still drawn once client balances are known', async () => {
@@ -615,7 +615,7 @@ describe('company home — finance (one question: what must I collect, pay and i
     // Unknown spending on every row: no card, and the page's one hidden line names it.
     expect(screen.queryByRole('heading', { name: 'Budget review' })).not.toBeInTheDocument();
     await openHiddenReasons();
-    expect(await screen.findByText('project spending is not recorded')).toBeInTheDocument();
+    expect(await screen.findByText(/project spending is not recorded/i)).toBeInTheDocument();
     unmount();
     budgetReviewState.data = [budget('x', { status: 'Leads' }), ...['1', '2', '3', '4', '5', '6'].map((id) => budget(id))];
     await renderPage();
@@ -897,7 +897,7 @@ describe('company home — Overview layout (the default: one page, charts carry 
     expect(within(purchasing).getByRole('link', { name: 'Receive: 0' })).toHaveAttribute('href', '/procurement?stage=receive');
     expect(screen.queryByRole('heading', { name: /Invoiced/ })).not.toBeInTheDocument();
     await openHiddenReasons();
-    expect(await screen.findByText('fewer than three months have invoiced or collected amounts')).toBeInTheDocument();
+    expect(await screen.findByText(/fewer than three months have invoiced or collected amounts/i)).toBeInTheDocument();
   });
 
   it('draws every month of the period, invoiced next to collected once receipts are recorded', async () => {
@@ -925,7 +925,7 @@ describe('company home — Overview layout (the default: one page, charts carry 
     // Win and loss by client sits inside the Sales card, under the win rate.
     expect(sales).toContainElement(winLoss);
     await openHiddenReasons();
-    expect(await screen.findByText('no loss reason is recorded')).toBeInTheDocument();
+    expect(await screen.findByText(/no loss reason is recorded/i)).toBeInTheDocument();
   });
 
   it('why deals were lost: a recorded reason is a bar with its count, under the client rows heading', async () => {
