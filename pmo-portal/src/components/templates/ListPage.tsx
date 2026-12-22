@@ -467,7 +467,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   // Every list opens on an All view that shows its count: when a list gives no counts of its own, the first view
   // ("All") carries the unfiltered count.
-  const allViewCount = typeof total === 'number' ? total : count;
+  const allViewCount = showing?.total ?? (typeof total === 'number' ? total : count);
   const viewOptions = viewsConfig && allViewCount !== undefined
     && viewsConfig.options.every((o) => o.count === undefined)
     && ['', 'all', 'All', 'ALL'].includes(viewsConfig.options[0]?.value ?? 'x')

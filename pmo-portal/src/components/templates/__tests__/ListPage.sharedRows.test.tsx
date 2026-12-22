@@ -33,6 +33,11 @@ describe('every list opens on an All view that shows its count', () => {
     render(<ListPage title="Invoices" count={0} viewsConfig={{ options: views, value: '', onChange: vi.fn(), ariaLabel: 'Status', semantics: 'toggle' }} />);
     expect(screen.getByRole('button', { name: /^All\s*0$/ })).toBeInTheDocument();
   });
+  it('keeps the unfiltered total on the All tab while a filter narrows the list', () => {
+    viewport(true);
+    render(<ListPage title="Invoices" count={0} showing={{ shown: 0, total: 27 }} viewsConfig={{ options: views, value: '', onChange: vi.fn(), ariaLabel: 'Status', semantics: 'toggle' }} />);
+    expect(screen.getByRole('button', { name: /^All\s*27$/ })).toBeInTheDocument();
+  });
   it('leaves a list that gives its own counts alone', () => {
     viewport(true);
     render(<ListPage title="Invoices" count={7} viewsConfig={{ options: [{ value: '', label: 'All', count: 9 }, { value: 'open', label: 'Open', count: 2 }], value: '', onChange: vi.fn(), ariaLabel: 'Status', semantics: 'toggle' }} />);
