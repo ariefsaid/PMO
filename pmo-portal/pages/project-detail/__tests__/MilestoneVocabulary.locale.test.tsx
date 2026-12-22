@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import i18next from 'i18next';
@@ -144,7 +144,8 @@ describe('planner phase vocabulary', () => {
       await user.click(within(createDialog).getByRole('button', { name: words.createAction }));
       expect(milestoneMutations.create.mutateAsync).toHaveBeenCalledTimes(1);
       // The notice follows the save by more than the 1 s default on a loaded CI runner (dev run of 17 Dec).
-      expect(await screen.findByText(words.createdToast, undefined, { timeout: 5_000 })).toBeInTheDocument();
+      // The first notice is redrawn when the notice library arrives, so read the current one on every try.
+      await waitFor(() => expect(screen.getByText(words.createdToast)).toBeInTheDocument(), { timeout: 5_000 });
       expect(empty.container).not.toHaveTextContent(/milestone|tonggak/i);
 
       empty.unmount();
@@ -167,7 +168,7 @@ describe('planner phase vocabulary', () => {
       expect(within(confirm).getByText(words.deleteBody)).toBeInTheDocument();
       expect(deletion.container).not.toHaveTextContent(/milestone|tonggak/i);
       await user.click(within(confirm).getByRole('button', { name: words.confirmDelete }));
-      expect(await screen.findByText(words.deletedToast)).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByText(words.deletedToast)).toBeInTheDocument(), { timeout: 5_000 });
       expect(deletion.container).not.toHaveTextContent(/milestone|tonggak/i);
       deletion.unmount();
 
