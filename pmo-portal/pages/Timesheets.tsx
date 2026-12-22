@@ -366,12 +366,14 @@ const TimesheetsPage: React.FC = () => {
     return (
       <div>
         {head}
-        <ListState
-          variant="error"
-          title={t('timesheets.error.title', "Couldn't load timesheets")}
-          sub={t('timesheets.error.sub', 'Something went wrong fetching your hours.')}
-          onRetry={() => refetch()}
-        />
+        <Card>
+          <ListState
+            variant="error"
+            title={t('timesheets.error.title', "Couldn't load timesheets")}
+            sub={t('timesheets.error.sub', 'Something went wrong fetching your hours.')}
+            onRetry={() => refetch()}
+          />
+        </Card>
       </div>
     );
   }
