@@ -1593,14 +1593,16 @@
     "changed": "Changed",
     "draftHeld": "Your unsaved change is kept. Reset it or resume editing when access returns.",
     "remoteChanged": "The saved setting changed. Your edit is kept; reset to load the saved value.",
-    "confirmTitle": "Discard your changes?",
-    "confirmBody": "Your unsaved changes will be lost.",
+    "confirmTitle": "Leave this page?",
+    "confirmBody_one": "{{count}} unsaved change will be lost.",
+    "confirmBody": "{{count}} unsaved changes will be lost.",
+    "rowFailed": "This setting was not saved. Try again.",
     "discard": "Discard changes",
     "stay": "Stay on this page"
   },
   "equipmentTargets": {
     "loadError": "Could not load equipment targets",
-    "readOnly": "Only authorised equipment managers can change these targets."
+    "readOnly": "Only an Admin, an Equipment Manager or a Project Manager can change these targets."
   },
   "setupWorkflows": {
     "title": "Work order import and opening balances",

@@ -1593,14 +1593,16 @@
     "changed": "Diubah",
     "draftHeld": "Perubahan yang belum disimpan tetap dipertahankan. Setel ulang atau lanjutkan mengedit saat akses kembali tersedia.",
     "remoteChanged": "Pengaturan tersimpan berubah. Perubahan Anda tetap ada; setel ulang untuk memuat nilai tersimpan.",
-    "confirmTitle": "Buang perubahan?",
-    "confirmBody": "Perubahan yang belum disimpan akan hilang.",
+    "confirmTitle": "Tinggalkan halaman ini?",
+    "confirmBody_one": "{{count}} perubahan belum disimpan akan hilang.",
+    "confirmBody": "{{count}} perubahan belum disimpan akan hilang.",
+    "rowFailed": "Pengaturan ini belum tersimpan. Coba lagi.",
     "discard": "Buang perubahan",
     "stay": "Tetap di halaman ini"
   },
   "equipmentTargets": {
     "loadError": "Target peralatan tidak dapat dimuat",
-    "readOnly": "Hanya pengelola peralatan yang berwenang dapat mengubah target ini."
+    "readOnly": "Hanya Admin, Manajer Peralatan, atau Manajer Proyek yang dapat mengubah target ini."
   },
   "setupWorkflows": {
     "title": "Impor SPK dan saldo awal",

@@ -10,6 +10,7 @@ import { useOrgSwitch, useSetOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { FieldError } from '@/src/components/blocks/form';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingSwitch } from './SettingSwitch';
+import { SettingsChangedMark } from './SettingsChangedMark';
 
 interface Props {
   setting: OrgSwitchKey;
@@ -50,9 +51,9 @@ export function OrgSwitchSetting({ setting, label, helper, title, id, children, 
           else m.mutate(next);
         }}
           disabled={!canManage || m.isPending || (deferSave && pageSaving)} />
-        {deferSave && pageSave && draft !== null && draft !== q.data && <p className="mt-1 text-control text-muted-foreground">{t('pageSave.changed', 'Changed')}</p>}
+        {deferSave && pageSave && <SettingsChangedMark changed={draft !== null && draft !== q.data} />}
         {!canManage && showReadOnlyNotice && <AdminOnlyNotice className="mt-2 text-control text-muted-foreground">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>}
-        {err && <FieldError>{err.detail || err.headline}</FieldError>}
+        {err && <FieldError>{deferSave && pageSave && <>{t('pageSave.rowFailed', 'This setting was not saved. Try again.')} </>}{err.detail || err.headline}</FieldError>}
         {q.data && children}
       </>
     );

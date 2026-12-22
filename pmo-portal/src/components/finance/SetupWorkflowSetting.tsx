@@ -5,6 +5,7 @@ import { useSetupWorkflows } from '@/src/hooks/useSetupWorkflows';
 import { Switch } from '@/src/components/blocks/Switch';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 
 /** The existing Admin-only setup control uses the shared Administration save bar. */
@@ -26,7 +27,7 @@ export const SetupWorkflowSetting: React.FC = () => {
         <div className="min-w-0"><p id="setup-workflows-label" className="text-control font-medium text-foreground">{t('administration:setupWorkflows.label', 'Work order import and opening balances')}</p><p id="setup-workflows-help" className="mt-1 text-control text-muted-foreground">{t('financeHub:setupWorkflows.help', 'Allow work-order imports and show the opening balances overview for this organisation.')}</p></div>
         <div className="flex items-center gap-2"><Switch checked={draft ?? setting.enabled} onChange={(value) => { setting.reset(); setDraft(value); }} labelledBy="setup-workflows-label" describedBy="setup-workflows-help" disabled={setting.isSaving} /><span className="text-control">{(draft ?? setting.enabled) ? t('administration:setupWorkflows.on', 'On') : t('administration:setupWorkflows.off', 'Off')}</span></div>
       </div>
-      {draft !== null && draft !== setting.enabled && <p className="mt-1 text-control text-muted-foreground">{t('administration:pageSave.changed', 'Changed')}</p>}
+      <SettingsChangedMark changed={draft !== null && draft !== setting.enabled} />
       {setting.isSaveError && <p role="alert" className="mt-2 text-control text-destructive">{t('financeHub:setupWorkflows.error', 'Could not load or save this setting. Try again.')}</p>}
     </>}
   </CardPad></Card>;

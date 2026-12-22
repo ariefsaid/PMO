@@ -4,7 +4,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useEquipmentTargets } from '@/src/hooks/useEquipmentTargets';
 import { ListState } from '@/src/components/blocks/ListState';
-import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { EquipmentTargetSettings, EquipmentTargetsProvider } from '../../equipment/EquipmentTargets';
 
@@ -16,6 +16,6 @@ export default function EquipmentTargetsPanel() {
   const targets = useEquipmentTargets();
   const [problem, setProblem] = useState('');
   return <div data-testid="administration-panel-equipment-targets"><SettingsSection title={t('administration:adminShell.workLinks.equipmentTargets', 'Equipment targets')}>
-    {targets.isPending ? <ListState variant="loading" rows={3} /> : targets.isError ? <ListState variant="error" title={t('administration:equipmentTargets.loadError', 'Could not load equipment targets')} onRetry={() => void targets.refetch()} /> : <EquipmentTargetsProvider>{!canConfigure && <p>{t('administration:equipmentTargets.readOnly', 'Only authorised equipment managers can change these targets.')}</p>}{problem && <FormErrorStrip>{problem}</FormErrorStrip>}<EquipmentTargetSettings deferred readOnly={!canConfigure} onProblem={setProblem} /></EquipmentTargetsProvider>}
+    {targets.isPending ? <ListState variant="loading" rows={3} /> : targets.isError ? <ListState variant="error" title={t('administration:equipmentTargets.loadError', 'Could not load equipment targets')} onRetry={() => void targets.refetch()} /> : <EquipmentTargetsProvider>{!canConfigure && <SettingsReadOnlyNotice>{t('administration:equipmentTargets.readOnly', 'Only an Admin, an Equipment Manager or a Project Manager can change these targets.')}</SettingsReadOnlyNotice>}{problem && <FormErrorStrip>{problem}</FormErrorStrip>}<EquipmentTargetSettings deferred readOnly={!canConfigure} onProblem={setProblem} /></EquipmentTargetsProvider>}
   </SettingsSection></div>;
 }
