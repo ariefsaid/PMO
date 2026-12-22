@@ -14,4 +14,12 @@ describe('SettingSwitch on the settings row', () => {
     render(<SettingSwitch label="Daily revenue" checked onChange={() => {}} />);
     expect(screen.getByRole('switch').closest('label')).not.toHaveClass('flex-col-reverse');
   });
+  it('shows the state word beside the switch and leaves its accessible name alone', () => {
+    const { rerender } = render(<SettingSwitch label="Daily revenue" consequence="Shows rates." checked onChange={() => {}} />);
+    expect(screen.getByRole('switch', { name: 'Daily revenue' })).toBeInTheDocument();
+    expect(screen.getByText('On')).toBeInTheDocument();
+    rerender(<SettingSwitch label="Daily revenue" consequence="Shows rates." checked={false} onChange={() => {}} />);
+    expect(screen.getByRole('switch', { name: 'Daily revenue' })).toBeInTheDocument();
+    expect(screen.getByText('Off')).toBeInTheDocument();
+  });
 });
