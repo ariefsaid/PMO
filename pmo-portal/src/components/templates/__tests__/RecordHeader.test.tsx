@@ -254,7 +254,7 @@ describe('RecordHeader', () => {
   });
 
   it('puts the end link on its own line above the facts on a phone when no held line carries it', () => {
-    render(<RecordHeader name="C" stats={[{ label: 'Email', value: 'a@b.c' }]} holderEnd={<button type="button">History</button>} />);
+    render(<RecordHeader name="C" status={null} stats={[{ label: 'Email', value: 'a@b.c' }]} holderEnd={<button type="button">History</button>} />);
     expect(screen.getByRole('button', { name: 'History' }).parentElement?.parentElement?.className).toContain('max-sm:flex-col-reverse');
   });
 });
