@@ -307,12 +307,13 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
     const project = inv.customer_name && fullProject?.startsWith(`${inv.customer_name} `) ? fullProject.slice(inv.customer_name.length).replace(/^[\s—–-]+/, '') : fullProject;
     return <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <div className="flex w-full min-w-0 flex-col gap-0.5 text-control text-muted-foreground">
-        {/* The delivery text joins the project line when it fits, and drops to its own line when it does not. */}
-        <span className="flex min-w-0 flex-wrap gap-x-1"><span className="min-w-0 break-words">{project ? `${project} · ${projectManagerNameOf(inv)}` : projectManagerNameOf(inv)}</span><span className="whitespace-nowrap">· {deliveryLabelOf(inv)}</span></span>
+        <span className="min-w-0 break-words">{project ? `${project} · ${projectManagerNameOf(inv)}` : projectManagerNameOf(inv)}</span>
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         {statusColumn.cell(inv)}
         <span className="shrink-0 text-control text-muted-foreground">{due ? formatDay(due) : '—'}</span>
+        {/* The delivery text sits beside the due date. */}
+        <span data-testid="invoice-card-delivery" className="min-w-0 text-control text-muted-foreground">{deliveryLabelOf(inv)}</span>
       </div>
       {/* Three label and value lines, the values aligned right (amount, total, balance). */}
       <div className="grid w-full min-w-0 grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-xs tabular">

@@ -178,16 +178,16 @@ export default function ReceivablesPage() {
       ]} />}
       help={<p>{t('finance:receivables.helpAges', 'Client balances by age count days past due, tax included. Overdue shows known balances only; invoices with an unknown balance are listed, not added.')}</p>}
       helpSubject={t('finance:receivables.title', 'Receivables')}
-      primaryAction={<div className="flex flex-wrap items-center gap-2">
+      primaryAction={<div className="flex flex-wrap items-center gap-2 max-md:contents">
         {isDesktop && <BillingBoardLink />}
         {isDesktop && <BillingPlanLink />}
         {canCreateInvoice && <div data-testid="receivables-header-new-invoice"><Button type="button" variant={view === 'invoices' ? 'primary' : 'outline'} onClick={openNewInvoice}><Icon name="plus" />{t('finance:area.newInvoice', 'New invoice')}</Button></div>}
         {canCreatePayment && <div data-testid="receivables-header-receive-payment"><Button type="button" variant={view === 'payments' ? 'primary' : 'outline'} onClick={openNewPayment}><Icon name="plus" />{t('financeCopy.receivePayment', 'Receive payment')}</Button></div>}
+        {!isDesktop && <BillingBoardLink />}
+        {!isDesktop && <BillingPlanLink />}
       </div>}
     >
       <div className="flex min-w-0 flex-col">
-      {/* On a phone the billing links leave the header (one filled button there) and sit on their own line. */}
-      {!isDesktop && <div className="order-1 flex flex-wrap items-center gap-x-4 gap-y-1 px-3 pt-3 empty:hidden"><BillingBoardLink /><BillingPlanLink /></div>}
       <div className="order-2 empty:hidden"><FigureHiddenLine /></div>
 
       <div className="order-4 min-w-0">
