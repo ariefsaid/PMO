@@ -2,7 +2,6 @@ import { QueueSummary } from '@/src/components/blocks/AttentionRow';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
-import { Button } from '@/src/components/blocks/ActionButton';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -29,8 +28,9 @@ import { SalesInvoiceApprovalSection } from './approvals/SalesInvoiceApprovalSec
 import { PushAttentionSection } from './approvals/PushAttentionSection';
 import { EmployeeLinkConfirmSection } from './approvals/EmployeeLinkConfirmSection';
 import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection';
-import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
+import { DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { DecisionKindRule, DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
+import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { DecisionRecordBar } from './approvals/DecisionRecordBar';
 import { isBulkKind } from './approvals/isBulkKind';
 import { DecisionOutcomeBanner } from '@/src/components/blocks/DecisionOutcomeBanner';
@@ -541,6 +541,10 @@ const ApprovalsPageBody: React.FC = () => {
       ? caughtUpLabels[0]
       : `${caughtUpLabels.slice(0, -1).join(', ')} ${t('approvals.caughtUp.and', 'and')} ${caughtUpLabels[caughtUpLabels.length - 1]}`;
 
+  // The sentence about ERPNext is for an organisation that has an accounting connection. While that is unknown it stays.
+  const erpOwnership = useExternalDomainOwnership();
+  const hasErpConnection = !erpOwnership.data || erpOwnership.data.length > 0;
+
   const excludeKinds = useMemo<WaitingKind[]>(() => {
     const excluded: WaitingKind[] = [];
     if (tsError) excluded.push('timesheets');
@@ -901,13 +905,14 @@ const ApprovalsPageBody: React.FC = () => {
   const bulkAmounts = [...currencies].map(([currency, amount]) => amount === null
     ? `${currency} —`
     : formatExactMoney(formatExactCents(amount), currency, getNumberLocale(), {
-      currencyDisplay: 'code', wholeUnits: amount === 0n || amount <= -100n || amount >= 100n,
+      wholeUnits: amount === 0n || amount <= -100n || amount >= 100n,
     }) ?? `${currency} —`);
   if (unknownAmount) bulkAmounts.push('—');
+  let bulkHours: string | undefined;
   if (sheetCount) {
     const hours = timesheetRows.filter((row) => timesheetBulk.effectiveSelected.has(row.id))
       .reduce((sum, row) => sum + (row.entries ?? []).reduce((total, entry) => total + entry.hours, 0), 0);
-    bulkAmounts.push(`${formatNumberExact(hours)} ${t('approvals.bulk.hoursUnit', 'h')}`);
+    bulkHours = `${formatNumberExact(hours)} ${t('approvals.bulk.hoursUnit', 'h')}`;
   }
   const startBulk = () => {
     if (procCount) { beginDecision(); procurementBulk.setConfirmOpen(true); }
@@ -1117,9 +1122,9 @@ const ApprovalsPageBody: React.FC = () => {
                 <div className="text-base font-semibold">
                   {t('approvals.caughtUp.title', 'Nothing is waiting on you.')}
                 </div>
-                <p className="max-w-[60ch] text-control text-muted-foreground">
+                {hasErpConnection && <p className="max-w-[60ch] text-control text-muted-foreground">
                   {t('approvals.caughtUp.sub', 'No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.', { kinds: caughtUpKinds })}
-                </p>
+                </p>}
                 {canApproveTimesheets && (correctionSheets?.length ?? 0) > 0 && (
                   <Link to={{ hash: '#approvals-history' }} replace className={buttonClasses('ghost', 'sm')}>
                     {t('approvalInbox:openHistory', 'Open approved history')} ›
@@ -1240,7 +1245,7 @@ const ApprovalsPageBody: React.FC = () => {
                   ) : null}
                   {selectedCount > 0 && (
                     <div data-testid="approvals-bulk-bar" className="sticky bottom-0 z-20 -mx-px border-t border-border bg-background px-2 py-3 max-lg:bottom-[var(--phone-nav-height)]">
-                      <DecisionBulkBar count={selectedCount} amounts={bulkAmounts} onApprove={startBulk} onClear={clearBulk} running={procurementBulk.running || timesheetBulk.running} />
+                      <DecisionBulkBar count={selectedCount} amounts={bulkAmounts} hours={bulkHours} onApprove={startBulk} onClear={clearBulk} running={procurementBulk.running || timesheetBulk.running} />
                     </div>
                   )}
                 </Card>

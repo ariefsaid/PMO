@@ -50,7 +50,8 @@
     "clear": "Clear",
     "approve": "Approve {{count}} items",
     "selectedOf": "{{selected}} of {{total}} selected",
-    "independent": "Each item is decided on its own. A failed item does not hold the others."
+    "independent": "Each item is decided on its own. A failed item does not hold the others.",
+    "and": "and"
   },
   "evidence": {
     "requestedBy": "Requested by",

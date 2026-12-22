@@ -306,6 +306,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
       <ReasonDialog
         open={pending === 'Rejected'}
         kind="return"
+        actionsInlineOnMobile
         {...reasonCopy}
         subject={t('approvalRow.rejectSubject', 'purchase request')}
         context={`${row.title} · ${money(row.total_value)}`}

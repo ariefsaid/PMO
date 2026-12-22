@@ -154,4 +154,12 @@ describe('Approvals — the push section sits under the queue as a closed card',
     expect(card).not.toBeNull();
     expect(card).not.toHaveAttribute('open');
   });
+
+  it('counts the failed pushes in red at the right of the closed card, and no held count when none is held', async () => {
+    renderPage();
+    const count = await screen.findByTestId('push-failed-count');
+    expect(count).toHaveTextContent('1 failed');
+    expect(count.className).toMatch(/destructive/);
+    expect(screen.queryByTestId('push-held-count')).toBeNull();
+  });
 });
