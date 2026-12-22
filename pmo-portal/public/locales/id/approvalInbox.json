@@ -50,7 +50,8 @@
     "clear": "Kosongkan",
     "approve": "Setujui {{count}} item",
     "selectedOf": "{{selected}} dari {{total}} dipilih",
-    "independent": "Tiap item diputuskan sendiri. Yang gagal tidak menahan yang lain."
+    "independent": "Tiap item diputuskan sendiri. Yang gagal tidak menahan yang lain.",
+    "and": "dan"
   },
   "evidence": {
     "requestedBy": "Diajukan oleh",

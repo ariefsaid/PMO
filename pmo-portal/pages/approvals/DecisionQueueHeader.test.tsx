@@ -71,3 +71,8 @@ it('draws the code in a row at the same 12 px size as the line around it', () =>
   render(<DecisionQueueRow item={row} selected={false} onSelect={vi.fn()} emphasizeWait={false} />);
   expect(screen.getByTestId('queue-row-code')).toHaveClass('text-xs');
 });
+
+it('lets the sort caption shrink with an ellipsis so it never passes the right edge', () => {
+  render(<DecisionQueueHeader count={11} eligible={0} selected={0} onSelectAll={vi.fn()} showSort />);
+  expect(screen.getByText('Oldest waiting first, then largest')).toHaveClass('truncate');
+});

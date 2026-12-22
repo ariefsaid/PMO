@@ -901,13 +901,14 @@ const ApprovalsPageBody: React.FC = () => {
   const bulkAmounts = [...currencies].map(([currency, amount]) => amount === null
     ? `${currency} —`
     : formatExactMoney(formatExactCents(amount), currency, getNumberLocale(), {
-      currencyDisplay: 'code', wholeUnits: amount === 0n || amount <= -100n || amount >= 100n,
+      wholeUnits: amount === 0n || amount <= -100n || amount >= 100n,
     }) ?? `${currency} —`);
   if (unknownAmount) bulkAmounts.push('—');
+  let bulkHours: string | undefined;
   if (sheetCount) {
     const hours = timesheetRows.filter((row) => timesheetBulk.effectiveSelected.has(row.id))
       .reduce((sum, row) => sum + (row.entries ?? []).reduce((total, entry) => total + entry.hours, 0), 0);
-    bulkAmounts.push(`${formatNumberExact(hours)} ${t('approvals.bulk.hoursUnit', 'h')}`);
+    bulkHours = `${formatNumberExact(hours)} ${t('approvals.bulk.hoursUnit', 'h')}`;
   }
   const startBulk = () => {
     if (procCount) { beginDecision(); procurementBulk.setConfirmOpen(true); }
@@ -1240,7 +1241,7 @@ const ApprovalsPageBody: React.FC = () => {
                   ) : null}
                   {selectedCount > 0 && (
                     <div data-testid="approvals-bulk-bar" className="sticky bottom-0 z-20 -mx-px border-t border-border bg-background px-2 py-3 max-lg:bottom-[var(--phone-nav-height)]">
-                      <DecisionBulkBar count={selectedCount} amounts={bulkAmounts} onApprove={startBulk} onClear={clearBulk} running={procurementBulk.running || timesheetBulk.running} />
+                      <DecisionBulkBar count={selectedCount} amounts={bulkAmounts} hours={bulkHours} onApprove={startBulk} onClear={clearBulk} running={procurementBulk.running || timesheetBulk.running} />
                     </div>
                   )}
                 </Card>

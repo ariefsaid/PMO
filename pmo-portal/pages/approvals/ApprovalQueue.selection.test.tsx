@@ -78,9 +78,10 @@ it('shows the header mixed state and selects all when partly selected', () => {
 
 it('shows one bulk action with separate currency and hour totals', () => {
   const approve = vi.fn();
-  render(<DecisionBulkBar count={3} amounts={['IDR 100', 'USD 4', '8 h']} onApprove={approve} onClear={vi.fn()} running={false} />);
+  render(<DecisionBulkBar count={3} amounts={['IDR 100', 'US$4']} hours="8 h" onApprove={approve} onClear={vi.fn()} running={false} />);
   expect(screen.getByText('IDR 100')).toBeInTheDocument();
-  expect(screen.getByText('USD 4')).toBeInTheDocument();
+  expect(screen.getByText('US$4')).toBeInTheDocument();
+  expect(screen.getByRole('group', { name: 'Bulk approve' })).toHaveTextContent(/IDR 100\s*·\s*US\$4\s*and\s*8 h/);
   expect(screen.getByText('8 h')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Approve 3/ }));
   expect(approve).toHaveBeenCalledOnce();
