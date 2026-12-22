@@ -873,8 +873,8 @@ it('offers a retry when the expense approval route cannot load', async () => {
   h.routeError = true;
   as('eng', 'Engineer');
   renderAt();
-  expect(screen.getByText('The approval route could not be loaded.')).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Retry approval route' }));
+  expect(screen.getByText('Could not load who holds this record.')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(h.retryRoute).toHaveBeenCalledOnce();
 });
 
@@ -891,4 +891,38 @@ it('docks approval and keeps rejection reachable in the phone menu', async () =>
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Reject' }));
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Reason for rejecting');
   } finally { window.matchMedia = previous; }
+});
+
+describe('ExpenseClaimDetail record header (held line, key facts, hidden figures)', () => {
+  const line = () => within(screen.getByTestId('record-header')).getByTestId('expense-status-line');
+  it('shows the claimant as the holder of a draft and the key facts', () => {
+    h.claim = { ...base, status: 'Draft' };
+    as('eng', 'Engineer');
+    renderAt();
+    expect(line()).toHaveTextContent('Held by Budi Field. Next: send it for approval. 0 lines so far.');
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByTestId('expense-amount')).toHaveTextContent(money(300, 'IDR'));
+    expect(within(header).getByText('EXP-2610060001')).toBeVisible();
+  });
+  it('shows the approvers as holders of a submitted claim and who can act when the viewer cannot', () => {
+    h.claim = { ...base, status: 'Submitted', submitted_at: '2026-11-01T10:00:00Z' };
+    h.route = { route: 'named', approvers: [{ fullName: 'Sari Lead', userId: 'u2', role: 'Project Manager' }], isException: false };
+    as('eng', 'Engineer');
+    renderAt();
+    expect(line()).toHaveTextContent('Held by Sari Lead. Next: decide it.');
+    expect(line()).toHaveTextContent('Only Sari Lead can do this.');
+  });
+  it('says nobody holds a cancelled claim', () => {
+    h.claim = { ...base, status: 'Cancelled' };
+    as('eng', 'Engineer');
+    renderAt();
+    expect(line()).toHaveTextContent('Held by no one. No next step.');
+  });
+  it('has no hidden figure: the amount shows for every role and no hidden-figure line appears', () => {
+    h.claim = { ...base, status: 'Submitted', submitted_at: '2026-11-01T10:00:00Z' };
+    as('fin', 'Finance');
+    renderAt();
+    expect(screen.getByTestId('expense-amount')).toBeVisible();
+    expect(screen.queryByTestId('record-header-hidden-line')).toBeNull();
+  });
 });

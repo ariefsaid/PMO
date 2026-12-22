@@ -7,13 +7,13 @@ import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordStack } from '@/src/components/blocks/RecordSection';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { ActivityPanel } from '@/src/components/blocks/ActivityPanel';
 import { ActivityTimeline, ActivityTimelineItem } from '@/src/components/blocks/ActivityTimeline';
 import { useToast } from '@/src/components/blocks/Toast';
-import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { Figure } from '@/src/components/blocks/figures';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -118,17 +118,32 @@ const ExpenseClaimDetail: React.FC = () => {
   const lineCount = linesQuery.data?.length ?? 0;
   const approverNames = route && route.route !== 'admin' && route.approvers.length > 0
     ? route.approvers.map((a) => approverName(a, t)).join(t('expenseClaims:detail.statusLine.joiner', ' or ')) : null;
-  const statusLine = claim.status === 'Draft' && !hasReturnDetails
-    ? (claim.kind === 'claim' ? t('expenseClaims:detail.statusLine.draft', { defaultValue: 'Not sent yet · {{count}} lines', count: lineCount }) : t('expenseClaims:detail.statusLine.draftAdvance', 'Not sent yet'))
-    : claim.status === 'Submitted' && claim.submitted_at
-      ? approverNames
-        ? t('expenseClaims:detail.statusLine.with', { defaultValue: 'With {{names}} since {{date}} · lines locked', names: approverNames, date: formatDay(claim.submitted_at) })
-        : t('expenseClaims:detail.statusLine.waiting', { defaultValue: 'Waiting for approval since {{date}} · lines locked', date: formatDay(claim.submitted_at) })
-      : claim.status === 'Approved' && claim.approved_at
-        ? t('expenseClaims:detail.statusLine.approved', { defaultValue: 'Approved {{date}} · waiting for payment', date: formatDay(claim.approved_at) })
-        : claim.status === 'Paid' && (claim.paid_on ?? claim.paid_at)
-          ? t('expenseClaims:detail.statusLine.paid', { defaultValue: 'Paid {{date}}', date: formatDay((claim.paid_on ?? claim.paid_at) as string) })
-          : null;
+  const submitBlockedReason = claim.kind === 'claim' && linesQuery.isSuccess && lineCount === 0 ? t('expenseClaims:actions.submitNeedsLine', 'Add a line first') : undefined;
+  // The held line: the claimant holds a draft or a returned claim, the approvers hold a submitted one. Nobody is named for the other states.
+  const claimantName = claim.claimant?.full_name ?? null;
+  const approvedOn = claim.approved_at ? formatDay(claim.approved_at) : null;
+  const paidOn = claim.paid_on ?? claim.paid_at;
+  let holderProps: RecordHolderLineProps | null = null;
+  if (routeQuery.isError) holderProps = { state: 'failed', onRetry: () => void routeQuery.refetch() };
+  else if (claim.status === 'Rejected' || claim.status === 'Draft') {
+    holderProps = {
+      holder: claimantName,
+      next: hasReturnDetails ? t('expenseClaims:holder.nextReturned', 'edit it and send it again.')
+        : claim.kind === 'claim' ? t('expenseClaims:holder.nextDraft', { defaultValue: 'send it for approval. {{count}} lines so far.', count: lineCount })
+          : t('expenseClaims:holder.nextDraftAdvance', 'send it for approval.'),
+    };
+    if (!claimantName) holderProps.unavailable = t('expenseClaims:holder.claimantUnavailable', 'The claimant is not available to show.');
+  } else if (claim.status === 'Submitted' && claim.submitted_at) {
+    const next = t('expenseClaims:holder.nextDecide', { defaultValue: 'decide it. Waiting since {{date}}, lines locked.', date: formatDay(claim.submitted_at) });
+    holderProps = approverNames
+      ? { holder: approverNames, next, whoCanAct: actions.includes('approve') ? null : approverNames }
+      : { unavailable: t('expenseClaims:holder.approverUnavailable', 'The approver is not available to show.'), next };
+  } else if (claim.status === 'Approved' && approvedOn) {
+    holderProps = { unavailable: t('expenseClaims:holder.approved', { defaultValue: 'Approved {{date}}. Waiting for payment. No holder is named.', date: approvedOn }) };
+  } else if (claim.status === 'Paid' && paidOn) {
+    holderProps = { unavailable: t('expenseClaims:holder.paid', { defaultValue: 'Paid {{date}}. No next step.', date: formatDay(paidOn as string) }) };
+  } else if (claim.status === 'Cancelled') holderProps = {};
+  const showHolder = holderProps !== null || (actions.includes('submit') && submitBlockedReason);
   const menuItems = [
     ...(canEdit ? [{ key: 'edit', label: t('expenses.detail.editDetails', 'Edit details'), onSelect: () => setEditOpen(true) }] : []),
     ...(actions.includes('cancel') ? [{
@@ -136,7 +151,6 @@ const ExpenseClaimDetail: React.FC = () => {
       label: claim.kind === 'claim' ? t('expenseClaims:actions.cancelClaim', 'Cancel claim') : t('expenses.actions.cancel', 'Cancel'),
     }] : []),
   ];
-  const submitBlockedReason = claim.kind === 'claim' && linesQuery.isSuccess && lineCount === 0 ? t('expenseClaims:actions.submitNeedsLine', 'Add a line first') : undefined;
   const money = (v: number) => formatCurrency(v, claim.currency, { precision: 'minor' });
   // Keep the total visible beside the decision before the reader reaches the lines.
   const stats: PageStat[] = [
@@ -186,7 +200,7 @@ const ExpenseClaimDetail: React.FC = () => {
         dockPrimaryOnMobile
         leading={hasReturnDetails ? <ReturnedBanner record="expense" reason={claim.rejection_notes} person={claim.rejecter?.full_name} at={claim.rejected_at}
           action={canReopenFromBanner ? { label: t('expenses.actions.reopen', 'Edit and resubmit'), onClick: reopenForEditing, disabled: transition.isPending } : undefined} /> : undefined}
-        holder={statusLine || routeQuery.isError || (actions.includes('submit') && submitBlockedReason) ? <>{statusLine && <p data-testid="expense-status-line" className="text-foreground">{statusLine}</p>}{routeQuery.isError && <p role="status">{t('expenseClaims:detail.routeError', 'The approval route could not be loaded.')} <Button variant="ghost" size="sm" onClick={() => void routeQuery.refetch()}>{t('expenseClaims:detail.routeRetry', 'Retry approval route')}</Button></p>}{actions.includes('submit') && submitBlockedReason && <span id={`${claim.id}-submit-reason`}>{submitBlockedReason}</span>}</> : undefined}
+        holder={showHolder ? <>{holderProps && <RecordHolderLine testId="expense-status-line" {...holderProps} />}{actions.includes('submit') && submitBlockedReason && <span id={`${claim.id}-submit-reason`} className="text-sm text-muted-foreground">{submitBlockedReason}</span>}</> : undefined}
         primaryAction={primary}
         actionsOnTitleRow
         clampNameOnMobile
