@@ -202,7 +202,7 @@ export function buildPipelineColumns({
         }
         const stale = days >= ATTENTION_THRESHOLD_DAYS;
         const label =
-          days === 0
+          days <= 0
             ? t('sales.lastTouch.today', 'today')
             : days === 1
               ? t('sales.lastTouch.oneDayAgo', '1 day ago')
@@ -225,7 +225,7 @@ export function buildPipelineColumns({
       exportValue: (r) => {
         const days = daysSinceLatestTouch(r);
         if (days === null) return '';
-        return days === 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`;
+        return days <= 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`;
       },
     },
   ];
