@@ -1,8 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
 const parts = (page: Page, name: RegExp) => ({
-  tab: page.getByRole('tab', { name }).first(),
-  select: page.getByRole('combobox', { name: 'Status filter' }).first(),
+  tab: page.getByRole('tab', { name }).or(page.locator('button[aria-pressed]').filter({ hasText: name })).first(),
+  select: page.getByRole('combobox', { name: /^Status( filter)?$/ }).first(),
 });
 
 /** Choose a list's status view. A wide list draws the views as tabs; a list without the room draws one drop-down. */
