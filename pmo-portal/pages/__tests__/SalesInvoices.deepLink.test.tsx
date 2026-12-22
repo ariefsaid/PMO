@@ -575,8 +575,7 @@ describe('SalesInvoices — deep link (#787)', () => {
       invoice_date: '2026-10-01', received_date: null,
     };
     renderAt('/sales-invoices/inv-1');
-    expect(screen.getByText('Ready to send')).toBeInTheDocument();
-    expect(screen.getByText('Download the PDF and send it to your client yourself.')).toBeInTheDocument();
+    expect(screen.getByTestId('invoice-holder')).toHaveTextContent('Ready to send · Download the PDF and send it to your client yourself.');
     await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
     expect(await screen.findByRole('menuitem', { name: 'Download approved PDF' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Record delivery' })).toBeInTheDocument();
@@ -611,8 +610,7 @@ describe('SalesInvoices — deep link (#787)', () => {
       received_date: '2026-10-10',
     };
     renderAt('/sales-invoices/inv-1');
-    expect(screen.getByText('Received by client')).toBeInTheDocument();
-    expect(screen.getByText('Client receipt was recorded for 10 Oct 2026.')).toBeInTheDocument();
+    expect(screen.getByTestId('invoice-holder')).toHaveTextContent('Received by client · Client receipt was recorded for 10 Oct 2026.');
     expect(screen.queryByRole('button', { name: 'Download approved PDF' })).not.toBeInTheDocument();
   });
 

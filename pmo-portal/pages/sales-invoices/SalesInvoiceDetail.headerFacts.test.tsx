@@ -400,7 +400,7 @@ describe('#2442 paid sales invoice wording', () => {
     expect(within(header).getByText('Due date')).toBeInTheDocument();
     expect(within(header).getByText('Outstanding')).toBeInTheDocument();
     expect(within(header).queryByText('Payment date')).not.toBeInTheDocument();
-    expect(screen.getByText('Ready to send')).toBeInTheDocument();
+    expect(screen.getByTestId('invoice-holder')).toHaveTextContent('Ready to send');
     unmount();
 
     await financeTestI18n.changeLanguage('id');
@@ -430,7 +430,7 @@ describe('#2442 paid sales invoice wording', () => {
     expect(within(idHeader).getByText('Tanggal jatuh tempo')).toBeInTheDocument();
     expect(within(idHeader).getAllByText('Belum dibayar').length).toBeGreaterThanOrEqual(1);
     expect(within(idHeader).queryByText('Tanggal pembayaran')).not.toBeInTheDocument();
-    expect(screen.getByText('Siap dikirim')).toBeInTheDocument();
+    expect(screen.getByTestId('invoice-holder')).toHaveTextContent('Siap dikirim');
   });
 
   describe('fix-waiting item 3: native PMO invoice waiting-for who-next note', () => {
