@@ -9,6 +9,7 @@ import { NextStepButton } from '@/src/components/blocks/ActionButton/NextStepBut
 import type { Tone } from '@/src/components/blocks/tone';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { cn } from '@/src/components/shadcn/cn';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { headerMinWidth, useUnwrappedColumnWidths } from '@/src/components/templates/table/useUnwrappedColumnWidths';
 
 /**
@@ -104,6 +105,8 @@ export function InvoiceQueueGrid<Row>({
   nextStep, nextStepHeader, rowMenu, sort, onSortChange, empty, className,
 }: InvoiceQueueGridProps<Row>) {
   const { t } = useTranslation();
+  // Below 1360 px the step button gives up its arrow so the whole label fits its column.
+  const roomForArrow = useIsDesktop(1360);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const scrollerRef = useRef<HTMLDivElement>(null);
   const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.align === 'num' || col.kind === 'date' || col.kind === 'status' || col.kind === 'money' || col.kind === 'number' || col.kind === 'percent' })), [columns]);
@@ -250,7 +253,7 @@ export function InvoiceQueueGrid<Row>({
         const record = row.original.row;
         const action = nextStep(record);
         return action ? (
-          <span className="block pe-2"><NextStepButton tone={GROUP_TONE[groupToneById.get(rowId(record)) ?? 'grey']} aria-label={`${action.label}: ${rowName(record)}`} onClick={(event) => { stop(event); action.onClick(); }}>
+          <span className="block pe-2"><NextStepButton icon={roomForArrow ? undefined : <></>} tone={GROUP_TONE[groupToneById.get(rowId(record)) ?? 'grey']} aria-label={`${action.label}: ${rowName(record)}`} onClick={(event) => { stop(event); action.onClick(); }}>
             {action.label}
           </NextStepButton></span>
         ) : null;
@@ -270,7 +273,7 @@ export function InvoiceQueueGrid<Row>({
       },
     });
     return defs;
-  }, [columns, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, rowId, groupToneById, nextStep, nextStepHeader, rowMenu, t, columnSizes]);
+  }, [columns, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, rowId, groupToneById, nextStep, nextStepHeader, rowMenu, t, columnSizes, roomForArrow]);
 
   const table = useTable<DataGridFeatures, Datum<Row>>({
     features: dataGridFeatures,
