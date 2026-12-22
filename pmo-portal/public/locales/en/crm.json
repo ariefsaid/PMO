@@ -19,6 +19,7 @@
   "companyInUseToast": "{{name}} is referenced by other records and can't be deleted. Archive it instead to keep the audit trail.",
   "companyInUseGate": "is referenced by other records and can't be deleted. Archive it instead to remove it from new records while keeping the audit trail.",
   "companyRecord": {
+    "facts": { "contacts": "Active contacts", "projects": "Projects" },
     "details": "Company details",
     "caption": "Company",
     "tabs": {

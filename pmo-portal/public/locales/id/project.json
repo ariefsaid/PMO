@@ -914,6 +914,7 @@
       "updated": "Diperbarui {{when}}"
     },
     "header": {
+      "holderRole": "manajer proyek",
       "toast": {
         "linkCopied": "Tautan proyek disalin",
         "linkCopyFailed": "Tautan proyek tidak dapat disalin"

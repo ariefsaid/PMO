@@ -181,6 +181,22 @@ describe('CompanyDetail', () => {
     expect(within(header).getByText('Client')).toBeInTheDocument();
   });
 
+  it('shows key facts in the header from the lists the page already reads: active contacts and projects', () => {
+    contactsState.data = [{ id: 'c1', archived_at: null }, { id: 'c2', archived_at: null }, { id: 'c3', archived_at: '2026-02-01T00:00:00Z' }];
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByText('Active contacts').nextElementSibling).toHaveTextContent('2');
+    expect(within(header).getByText('Projects').nextElementSibling).toHaveTextContent('0');
+  });
+
+  it('keeps a company fact as loading, never a zero, while its list is read', () => {
+    contactsState.data = undefined;
+    contactsState.isPending = true;
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByText('Active contacts').nextElementSibling).toHaveTextContent('Loading');
+  });
+
   it('CW-4b: shows the loading skeleton while the record is pending', () => {
     detailState.data = undefined;
     detailState.isPending = true;

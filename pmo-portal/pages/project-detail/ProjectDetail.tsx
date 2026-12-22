@@ -35,7 +35,8 @@ import { formatRelativeTime } from '@/src/lib/relativeTime';
 import ProjectDetailHeader from './ProjectDetailHeader';
 import { ProjectBudgetFigures } from './ProjectBudgetFigures';
 import { HeaderFact } from './HeaderFact';
-import { ProjectIssuesLink } from './ProjectIssuesLink';
+import { RecordHolderLine } from '@/src/components/templates/RecordHolderLine';
+import { useFeature } from '@/src/auth/useFeature';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { projectLateDays } from '@/src/lib/projects/projectHealth';
 import ProjectSections, { PrimaryProjectAction } from './ProjectSections';
@@ -110,7 +111,7 @@ const ProjectUpdated: React.FC<{ project: ProjectWithRefs }> = ({ project }) => 
   const { t } = useTranslation('project');
   if (!project.last_update) return null;
   return (
-    <span className="ml-auto text-xs">
+    <span className="text-xs">
       <Tooltip content={t('projectDetail.facts.updatedTooltip', 'Last updated on {{date}}.', { date: formatDay(project.last_update) })}>
         <time tabIndex={0} dateTime={project.last_update} className="whitespace-nowrap text-muted-foreground">
           {t('projectDetail.facts.updated', 'Updated {{when}}', { when: formatRelativeTime(project.last_update) })}
@@ -155,6 +156,7 @@ const ProjectDetailBody: React.FC = () => {
   const showInlineBudget = useIsDesktop(640);
   const { ready: budgetContentReady } = useBudgetFirstContent();
   const may = usePermission();
+  const incidentsOn = useFeature('incidents');
   const { projectId = '', tab: tabParam } = useParams<{ projectId: string; tab?: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -318,7 +320,7 @@ const ProjectDetailBody: React.FC = () => {
   // with the tabs directly under it. Sales history sits in the Project details panel.
   const header = (
     <>
-      <ProjectDetailHeader project={project} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
+      <ProjectDetailHeader project={project} holder={isPipelineRecord || !project.pm?.full_name?.trim() ? undefined : <RecordHolderLine holder={project.pm.full_name.trim()} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={() => setActivityOpen(true)} />} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
         primaryAction={primaryActionAllowed ? <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /> : undefined}
         facts={(showsOverview && overview.isPending) || contractBatchPending ? undefined : <ProjectHeaderFacts project={project} showBudgetFigures={showInlineBudget} />}
         detailsFacts={!showInlineBudget && !(showsOverview && overview.isPending) && !contractBatchPending ? <ProjectHeaderFacts project={project} showBudgetFigures /> : undefined}
@@ -344,7 +346,8 @@ const ProjectDetailBody: React.FC = () => {
           setArea={setArea}
           isPipeline={isPipelineRecord}
           header={header}
-          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} /></React.Suspense></div> : <div className="flex items-center gap-3 px-4 pt-3 empty:hidden"><ProjectIssuesLink projectId={project.id} /><ProjectUpdated project={project} /></div>}
+          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} /></React.Suspense></div> : undefined}
+          tabsEnd={isPipelineRecord ? undefined : <ProjectUpdated project={project} />}
           back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
           overviewPending={overview.isLoading}
           openExternalActivity={activityEntry ? () => setActivityOpen(true) : undefined}

@@ -333,11 +333,11 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(figures).not.toHaveTextContent('90%');
     expect(figures).toHaveAttribute('title', 'Spent as a share of budget, before tax');
     expect(facts).toHaveTextContent(/Progress.*Budget used 50%/u);
-    // "Updated" moved to the row under the facts, beside the incidents link.
-    expect(screen.getByText(/^Updated /u)).toBeInTheDocument();
+    // "Updated" sits at the end of the section tab row, not in a row of its own under the facts.
+    expect(within(screen.getByTestId('project-section-tabs')).getByText(/^Updated /u)).toBeInTheDocument();
   });
 
-  it('the header reads name, identity line (customer, number), then the labelled facts, with Updated on the row under them, and keeps the customer named for assistive tech', async () => {
+  it('the header reads name, identity line (customer, number), then the labelled facts, with Updated at the end of the tab row, and keeps the customer named for assistive tech', async () => {
     projectsState.data = [{ ...seed[0], last_update: '2026-11-01T00:00:00Z' } as ProjectWithRefs];
     await renderAt('/projects/p1');
     const header = screen.getByTestId('record-header');
@@ -349,7 +349,7 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(identity.querySelector('.sr-only')).toHaveTextContent('Customer');
     expect(within(facts).getByText('Alice Manager')).toBeInTheDocument();
     expect(facts).not.toHaveTextContent(/Updated/u);
-    expect(screen.getByText(/^Updated /u)).toBeInTheDocument();
+    expect(within(screen.getByTestId('project-section-tabs')).getByText(/^Updated /u)).toBeInTheDocument();
     // Document order is the reading order: name, identity, facts.
     const order = [screen.getByRole('heading', { level: 1 }), identity, facts];
     order.slice(1).forEach((el, i) => expect(order[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
@@ -366,6 +366,22 @@ describe('ProjectDetail shell (decomposition)', () => {
     const identity = within(header).getByTestId('project-identity-line');
     expect(name.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(status.compareDocumentPosition(identity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('names the project manager as the holder in the header, from the manager the page already reads, with History', async () => {
+    await renderAt('/projects/p1');
+    const header = screen.getByTestId('record-header');
+    const line = within(header).getByTestId('record-holder-line');
+    expect(line).toHaveTextContent('Held by Alice Manager (project manager).');
+    expect(line).not.toHaveTextContent('Next:');
+    expect(within(line).getByRole('button', { name: 'History' })).toBeInTheDocument();
+  });
+
+  it('keeps the project incidents link in the header menu, with no row of links under the facts', async () => {
+    await renderAt('/projects/p1');
+    expect(screen.queryByRole('link', { name: 'Project incidents' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Project incidents' })).toBeInTheDocument();
   });
 
   it('2057: Copy link lives in the More actions menu', async () => {
