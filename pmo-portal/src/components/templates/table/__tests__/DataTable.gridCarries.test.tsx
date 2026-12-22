@@ -308,3 +308,11 @@ describe('groups, places in the page, states and the remaining features', () => 
     expect(within(screen.getAllByRole('columnheader')[2]).queryByRole('button')).toBeNull();
   });
 });
+
+it('draws rows that are plain values, such as category names', () => {
+  viewport();
+  render(<DataTable<string> rows={['Labour', 'Vehicle']} rowKey={(row) => row} accessibleName="Categories"
+    columns={[{ key: 'name', header: 'Category', rowHeader: true, cell: (row) => row }]} />);
+  grid();
+  expect(screen.getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual(['Labour', 'Vehicle']);
+});

@@ -415,8 +415,10 @@ export function DataTableGrid<Row>({
           // A cell is painted once per row object (#2102, the hand-built table's row memo): the same
           // element is handed back on a parent pass, so React skips it. Name and link are part of the key.
           const key = `${col.key}\u0000${label ?? ''}\u0000${href ?? ''}`;
-          let painted = cellCache.get(record as object);
-          if (!painted) cellCache.set(record as object, (painted = new Map()));
+          // A row can be a plain value (a category name), which a WeakMap cannot hold: its grid entry stands in.
+          const owner: object = typeof record === 'object' && record !== null ? record : datum;
+          let painted = cellCache.get(owner);
+          if (!painted) cellCache.set(owner, (painted = new Map()));
           const hit = painted.get(col.key);
           if (hit && hit.key === key) return hit.node;
           const content = col.kind === 'primary'
