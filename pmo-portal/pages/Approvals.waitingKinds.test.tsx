@@ -136,7 +136,7 @@ describe('the inbox lists the decisions the database says are waiting', () => {
     h.database.data = [row('daily_report', 'd1', 'WO-7 · Slab · 2026-11-20', '2026-11-20T08:00:00Z'), row('work_order_issue', 'w1', 'WO-9 · Roof', '2026-11-21T08:00:00Z')];
     renderPage('all');
     const queue = screen.getByTestId('approvals-queue-region');
-    expect(within(queue).getByRole('button', { name: /WO-7 · Slab · 2026-11-20/ })).toBeInTheDocument();
+    expect(within(queue).getByRole('button', { name: /WO-7 · Slab · 20 Nov 2026/ })).toBeInTheDocument();
     expect(within(queue).getByRole('button', { name: /WO-9 · Roof/ })).toBeInTheDocument();
 
     const reports = screen.getByTestId('approvals-waiting-daily_report');
