@@ -130,6 +130,8 @@
     "dueNext30": "Jatuh tempo dalam 30 hari",
     "receivedThisMonth": "Diterima bulan ini",
     "invoiceTotal": "Total invoice",
+    "invoiceTotalLabel": "Total invoice",
+    "totalDueLabel": "Total tagihan",
     "invoiceTotalAmount": "Total invoice {{amount}}",
     "receivedVsLastMonth": "dibanding bulan lalu",
     "otherCurrencies": "{{amounts}} dalam mata uang lain",

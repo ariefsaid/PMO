@@ -56,4 +56,13 @@ describe('StatusPill reads the shared status map', () => {
     render(<StatusPill record="procurement" state="Vendor Quoted" />);
     expect(screen.getByTitle('Supplier quote')).toBeInTheDocument();
   });
+
+  it('shows a small dot before the name, hidden from screen readers, in the pill tone', () => {
+    render(<StatusPill record="salesInvoice" state="Paid" />);
+    const pill = screen.getByText('Paid').parentElement!;
+    const dot = pill.querySelector('[data-slot="status-dot"]')!;
+    expect(dot).toHaveAttribute('aria-hidden', 'true');
+    expect(dot.className).toContain('bg-current');
+    expect(pill).toHaveTextContent(/^Paid$/);
+  });
 });

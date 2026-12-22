@@ -453,6 +453,9 @@ export const ListPage: React.FC<ListPageProps> = ({
       )}
       {primaryAction}
     </span>
+  ) : embeddedExportToHeader ? (
+    // On a phone the embedded list's Export & import still sits beside the page actions.
+    <span className="flex flex-wrap items-center gap-2"><span ref={setExportTarget} />{primaryAction}</span>
   ) : (
     primaryAction
   );
@@ -643,7 +646,7 @@ export const ListPage: React.FC<ListPageProps> = ({
                 {!phoneRow && !(phone && phoneListControls) && optionsMenu}
               </Toolbar>
             )}
-            {mobilePrimaryFilter && <div className="px-3 pb-3">{mobilePrimaryFilter}</div>}
+            {mobilePrimaryFilter && <div className="px-3 pt-2 pb-3">{mobilePrimaryFilter}</div>}
           </div>
         </div>
       );
@@ -850,7 +853,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   return (
     <div className={cnMerge('min-w-0', className)}>
-      {hideHeader && parentExportTarget && exportImport && createPortal(isWideAssembled ? exportImportMenu : exportImport.content, parentExportTarget)}
+      {hideHeader && parentExportTarget && exportImport && createPortal(exportImportMenu, parentExportTarget)}
       {dashboard ? (
         <DashboardPage
           header={<>{header}{sectionNavigation}</>}

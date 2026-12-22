@@ -348,7 +348,7 @@ export const sectionLinkClass = ({ isActive }: { isActive: boolean }) => cn(
 
 /** Route sections stay links, including normal browser navigation and deep linking. */
 export function SectionNavigation({ items, ariaLabel, children }: {
-  items: Array<{ to: string; label: string; end?: boolean; active?: boolean }>;
+  items: Array<{ to: string; label: string; end?: boolean; active?: boolean; /** Shown after the label as a quiet number; the accessible name reads "label · count". */ count?: number | null }>;
   ariaLabel: string;
   children?: React.ReactNode;
 }) {
@@ -402,9 +402,13 @@ export function SectionNavigation({ items, ariaLabel, children }: {
       <nav ref={ref} aria-label={ariaLabel} data-tab-kind="section"
         style={{ scrollPaddingInline: '44px' }}
         className={cn(sectionTrackClass, more && 'scroll-fade-x', hasOverflow && "after:w-[calc(100%-44px)] after:shrink-0 after:content-[''] sm:after:hidden")}>
-        {items.map((item) => item.active === undefined
-          ? <NavLink key={item.to} to={item.to} end={item.end} className={sectionLinkClass}>{item.label}</NavLink>
-          : <Link key={item.to} to={item.to} aria-current={item.active ? 'page' : undefined} className={sectionLinkClass({ isActive: item.active })}>{item.label}</Link>)}
+        {items.map((item) => {
+          const name = item.count != null ? `${item.label} · ${item.count}` : undefined;
+          const content = <>{item.label}{item.count != null && <span aria-hidden className="ms-2 tabular-nums text-muted-foreground">{item.count}</span>}</>;
+          return item.active === undefined
+            ? <NavLink key={item.to} to={item.to} end={item.end} aria-label={name} className={sectionLinkClass}>{content}</NavLink>
+            : <Link key={item.to} to={item.to} aria-label={name} aria-current={item.active ? 'page' : undefined} className={sectionLinkClass({ isActive: item.active })}>{content}</Link>;
+        })}
         {children}
       </nav>
       {more && <TabScrollCue surface="canvas" className="bg-surface-canvas bg-none" width={cueWidths.right} onClick={() => ref.current?.scrollBy({ left: Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}

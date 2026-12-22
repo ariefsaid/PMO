@@ -76,7 +76,7 @@ export function createInvoiceStatus(deps: InvoiceStatusDeps) {
       outboxUpdatedAt: command?.updatedAt,
       lastError: command?.lastError,
     }) : null;
-    const result = <T extends { state: StatusState<'salesInvoice'>; label: string; variant: StatusVariant; partlySettled: boolean }>(row: T) => ({ ...row, odooOutcome: externalOutcome, odooOffline });
+    const result = <T extends { state: StatusState<'salesInvoice'>; label: string; variant: StatusVariant; partlySettled: boolean; lateLabel?: string; stateLabel?: string; stateVariant?: StatusVariant }>(row: T) => ({ ...row, odooOutcome: externalOutcome, odooOffline });
     const gross = invoiceGross(inv);
     const partlySettled = isPartlyPaid(inv) || (
       (inv.status === 'Submitted' || inv.status === 'Unpaid')
@@ -115,15 +115,23 @@ export function createInvoiceStatus(deps: InvoiceStatusDeps) {
     });
     // One age text everywhere ("118 days overdue" / "Terlambat 18 hari"); a partly paid invoice keeps its own name and shows the late age in red.
     const overdueLabel = () => t('status:age.overdue', { count: lateDays, n: String(lateDays), defaultValue_one: '{{n}} day overdue', defaultValue_other: '{{n}} days overdue' });
+    // The late age is its own red pill beside the state's own name (the list shows both).
+    const late = lateDays > 0 ? { lateLabel: overdueLabel() } : {};
     if (partlySettled) return result({
+      ...late,
       state: 'PartlyPaid',
       label: lateDays > 0
         ? `${statusLabel('salesInvoice', 'PartlyPaid', t)} · ${overdueLabel()}`
         : statusLabel('salesInvoice', 'PartlyPaid', t),
       variant: lateDays > 0 ? statusVariantOf('salesInvoice', 'Overdue') : statusVariantOf('salesInvoice', 'PartlyPaid'),
+      stateLabel: statusLabel('salesInvoice', 'PartlyPaid', t),
+      stateVariant: statusVariantOf('salesInvoice', 'PartlyPaid'),
       partlySettled,
     });
     if (lateDays > 0) return result({
+      ...late,
+      stateLabel: statusLabel('salesInvoice', inv.status === 'Submitted' ? 'Submitted' : 'Unpaid', t),
+      stateVariant: statusVariantOf('salesInvoice', inv.status === 'Submitted' ? 'Submitted' : 'Unpaid'),
       state: 'Overdue',
       label: overdueLabel(),
       variant: statusVariantOf('salesInvoice', 'Overdue'),

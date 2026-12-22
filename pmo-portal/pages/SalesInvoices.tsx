@@ -632,12 +632,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
 
   // The desktop receivables grid: the same rows, cells and handlers, laid out on the library grid.
   const queueRows = queue && state === undefined && sortedInvoices.length > 0;
-  // The invoice code is the muted second line of the client cell (one cell, as approved); its sort stays in the client header.
-  const invoiceColumnDef = displayColumns.find((column) => column.key === 'si_number');
-  const invoiceCodeCell = invoiceColumnDef?.cell;
-  const showInvoiceCode = Boolean(invoiceColumnDef) && !columnVisibility.hiddenColumns.has('si_number');
-  const invoiceColumnHeader = typeof invoiceColumnDef?.header === 'string' ? invoiceColumnDef.header : t('finance:receivables.invoiceColumn', 'Invoice');
-  const queueColumns: QueueColumn<SalesInvoiceRow>[] = !queueRows ? [] : (['client', 'status', 'due_date', 'delivery', 'amount', 'erp_outstanding_amount'] as const)
+  const queueColumns: QueueColumn<SalesInvoiceRow>[] = !queueRows ? [] : (['client', 'si_number', 'status', 'due_date', 'delivery', 'amount', 'erp_outstanding_amount'] as const)
     .flatMap((key) => displayColumns.filter((column) => column.key === key && !columnVisibility.hiddenColumns.has(key)))
     // A column with nothing to show on any row is left out (the hidden-figures line says why).
     .filter((column) => sortedInvoices.some((invoice) => column.cell(invoice) != null))
@@ -645,14 +640,18 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       key: column.key,
       header: column.header,
       label: column.key === 'amount' ? t('financeCopy.amount', 'Amount') : undefined,
-      headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="text-xs normal-case tracking-normal" /> : undefined,
+      headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="whitespace-nowrap text-xs normal-case tracking-normal" /> : undefined,
       align: column.align,
-      kind: column.kind,
-      size: ({ client: 240, status: 156, due_date: 120, delivery: 125, amount: 100, erp_outstanding_amount: 110 } as Record<string, number>)[column.key],
+      // The due date is short: it keeps its set width, and its heading may wrap.
+      kind: column.key === 'si_number' ? 'number' : column.key === 'due_date' ? 'text' : column.kind,
+      size: ({ client: 170, si_number: 135, status: 150, due_date: 100, delivery: 110, amount: 120, erp_outstanding_amount: 105 } as Record<string, number>)[column.key],
       strong: column.key === 'erp_outstanding_amount',
-      alsoSortBy: column.key === 'client' && showInvoiceCode ? { key: 'si_number', label: invoiceColumnHeader } : undefined,
-      cell: column.key === 'client'
-        ? (invoice: SalesInvoiceRow) => <QueueClientCell name={invoice.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')} project={projectLabelOf(invoice) ?? null} manager={projectManagerNameOf(invoice)} code={showInvoiceCode ? invoiceCodeCell?.(invoice) : undefined} />
+      cell: column.key === 'due_date'
+        ? (invoice: SalesInvoiceRow) => <span className="block whitespace-nowrap">{column.cell(invoice)}</span>
+        : column.key === 'si_number'
+        ? (invoice: SalesInvoiceRow) => <span className="block whitespace-nowrap [&_*]:whitespace-nowrap [&_*]:break-normal">{column.cell(invoice)}</span>
+        : column.key === 'client'
+        ? (invoice: SalesInvoiceRow) => <QueueClientCell name={invoice.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')} project={projectLabelOf(invoice) ?? null} manager={projectManagerNameOf(invoice)} />
         : column.cell,
     }));
   const queueGroups: QueueGroup<SalesInvoiceRow>[] = !queueRows ? [] : (() => {
@@ -690,7 +689,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     <ListPage
       title={invoiceId ? t('shell.nav.invoiceRecord', 'Invoice record') : embedded ? t('finance:area.invoicesList', 'Invoices') : t('financeCopy.salesInvoices', "Sales Invoices")}
       count={!invoiceId && state === undefined ? sortedInvoices.length : undefined}
-      toolbarCount={!invoiceId && state === undefined ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: sortedInvoices.length, total: all.length }) : undefined}
+      toolbarCount={!invoiceId && state === undefined && !embedded ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: sortedInvoices.length, total: all.length }) : undefined}
       total={undefined}
       headingLevel={embedded ? 2 : 1}
       banner={odooOffline ? <p role="status" className="mb-3 text-sm text-muted-foreground">{t('finance:odooOutcome.offlineAction', 'Odoo is unavailable. You can still view the last data PMO read; no new changes were sent from this screen.')}</p> : undefined}
@@ -726,8 +725,10 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         // The queue's row holds five more controls; a one-line strip there shrinks the tabs to a cut letter.
         horizontal: !queue,
       }}
-      filterBuilder={filtersNode}
-      filterBuilderPending={toolbarPending}
+      filterBuilder={embedded && !isDesktop ? undefined : filtersNode}
+      filterBuilderPending={embedded && !isDesktop ? undefined : toolbarPending}
+      // On a phone the filter buttons sit in the toolbar, not behind Options.
+      mobilePrimaryFilter={embedded && !isDesktop ? filtersNode : undefined}
       groupConfig={{
         label: t('finance:receivables.groupBy', 'Group by'),
         options: [

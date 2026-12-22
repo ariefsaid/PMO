@@ -413,10 +413,11 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
     <ListPage
       title={receiptId ? t('financeHub:nav.paymentRecord', 'Payment record') : embedded ? t('finance:area.paymentsList', 'Payments received') : t('financeCopy.incomingPayments', "Incoming Payments")}
       count={data ? filtered.length : undefined}
-      toolbarCount={!receiptId && data && !isError && !isPending ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: filtered.length, total: all.length }) : undefined}
+      toolbarCount={!embedded && !receiptId && data && !isError && !isPending ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: filtered.length, total: all.length }) : undefined}
       total={data ? all.length : undefined}
       headingLevel={embedded ? 2 : 1}
       hideHeader={embedded}
+      viewsOwnRow={embedded}
       searchConfig={state !== 'loading' ? {
         value: search,
         onChange: (value) => setQueryValue('q', value),
@@ -528,8 +529,8 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
           rowLabel={embedded ? (payment) => t('table.openRow', 'Open {{name}}', { name: receiptNumber(payment) ?? payment.customer_name ?? payment.id }) : undefined}
           mobileCardTitle={embedded ? (payment) => <span className="flex min-w-0 flex-col gap-0.5">
             <span className="min-w-0 truncate text-control font-semibold">{payment.customer_name ?? '—'}</span>
-            <span className="min-w-0 truncate record-id">{receiptNumber(payment) ?? '—'}</span>
-            <span className="text-control text-muted-foreground">{displayAllocations(payment, (id) => invoiceNumberById.get(id) ?? null)?.map((a) => a.invoice_number).join(' · ') || (payment.sales_invoice_id ? invoiceNumberById.get(payment.sales_invoice_id) : null) || '—'}</span>
+            <span data-testid="payment-card-code" className="min-w-0 truncate record-id text-xs font-normal text-muted-foreground">{receiptNumber(payment) ?? '—'}</span>
+            <span data-testid="payment-card-invoice" className="text-xs font-normal text-muted-foreground">{displayAllocations(payment, (id) => invoiceNumberById.get(id) ?? null)?.map((a) => a.invoice_number).join(' · ') || (payment.sales_invoice_id ? invoiceNumberById.get(payment.sales_invoice_id) : null) || '—'}</span>
           </span> : undefined}
           mobileCardDetails={embedded ? (payment) => {
             const state = displayStatus(payment);
