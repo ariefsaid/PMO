@@ -13,6 +13,7 @@ import { useStockItemsByIds, useStockUnits } from '@/src/hooks/useStock';
 import { useLinePlans } from '@/src/hooks/useMaterialRequests';
 import { useSectionAllocations, useSetAllocation } from '@/src/hooks/useWorkOrderSectionMaterials';
 import { parseDecimal } from '@/src/lib/exactDecimal';
+import { normalizeLocalizedDecimal } from '@/src/lib/format';
 import { allocationHeadroom } from '@/src/lib/workOrderSections';
 import { useSectionRefusal } from './useSectionRefusal';
 import type { SectionRollupRow } from '@/src/lib/repositories/workOrderSections';
@@ -22,6 +23,8 @@ interface Props { workOrderId: string; section: SectionRollupRow; onClose: () =>
 type ReadState = { data?: unknown; isPending?: boolean; isError?: boolean; fetchStatus?: string; refetch?: () => unknown };
 
 const QTY = /^\d{1,11}(\.\d{1,3})?$/;
+/** The typed quantity in the viewer's number convention as the dot string the database takes; null when unreadable. */
+const readQty = (text: string): string | null => { const plain = normalizeLocalizedDecimal(text.trim(), 3); return plain !== null && QTY.test(plain) ? plain : null; };
 
 /**
  * A section's planned material quantities (FR-WOS-013): an allocation of the work order's planned quantity for each
@@ -79,7 +82,8 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
   const plan = plans.data?.find((p) => p.itemId === itemId)?.planQty;
   const elsewhere = (allocations.data ?? []).filter((a) => a.itemId === itemId && a.sectionId !== sectionId).map((a) => a.quantity);
   const headroom = plan === undefined ? null : allocationHeadroom(plan.toFixed(3), elsewhere);
-  const invalid = qty.trim() !== '' && (!QTY.test(qty.trim()) || parseDecimal(qty.trim(), 3) === 0n);
+  const typedQty = readQty(qty);
+  const invalid = qty.trim() !== '' && (typedQty === null || parseDecimal(typedQty, 3) === 0n);
 
   const write = async (id: string, quantity: string | null) => {
     setSubmitError(null);
@@ -96,7 +100,7 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
     e.preventDefault();
     setTried(true);
     if (!itemId || qty.trim() === '' || invalid) return;
-    if (!await write(itemId, qty.trim())) return;
+    if (!await write(itemId, typedQty)) return;
     setItemId(''); setQty(''); setTried(false);
   };
 

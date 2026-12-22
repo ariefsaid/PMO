@@ -37,7 +37,7 @@ import {
 } from '@/src/hooks/useStock';
 import { parseRefusal } from '@/src/lib/refusals';
 import { AppError } from '@/src/lib/appError';
-import { isPositiveDecimal, isWholeQuantity, normalizeDecimal, parseUnitCost } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, readQuantity, parseUnitCost } from '@/src/lib/stockFormat';
 import type { StockDocumentInput, StockDocumentKind, StockLineInput } from '@/src/lib/db/stockDocuments';
 import StockCount from './StockCount';
 import { DateField } from '@/src/components/blocks/fields';
@@ -214,7 +214,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
     if (kind === 'transfer' && (!toWarehouseId || toWarehouseId === warehouseId)) e.toWarehouse = t('form.errors.toWarehouse');
     if (needsProject && !projectId) e.project = t('form.errors.project');
     const out: StockLineInput[] = lines.map((l) => {
-      const q = normalizeDecimal(l.quantity);
+      const q = readQuantity(l.quantity);
       if (kind === 'return') { if (!l.sourceLineId) e[`source${l.key}`] = t('form.errors.source'); else if (staleSource(l.sourceLineId)) e[`source${l.key}`] = t('form.sourceStale', 'This issue line is no longer available to return. Choose another.'); }
       else if (!l.itemId) e[`item${l.key}`] = t('form.errors.item');
       if (!isPositiveDecimal(q)) e[`qty${l.key}`] = t('form.errors.quantity');
@@ -265,8 +265,8 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const placeName = (id: string) => { const w = (warehouses.data ?? []).find((x) => x.id === id); return w ? `${w.code} - ${w.name}` : ''; };
   const summary = lines.map((l) => {
     const item = l.itemId ? itemById.get(l.itemId) : undefined;
-    const check = needsCheck(l) ? ` (${t('quality.summary', { passed: normalizeDecimal(l.quality.passed), rejected: normalizeDecimal(l.quality.rejected) })})` : '';
-    return `${item ? `${item.code} - ${item.name}` : ''}: ${normalizeDecimal(l.quantity)} ${unitCodeOfLine(l)}${check}`.trim();
+    const check = needsCheck(l) ? ` (${t('quality.summary', { passed: readQuantity(l.quality.passed), rejected: readQuantity(l.quality.rejected) })})` : '';
+    return `${item ? `${item.code} - ${item.name}` : ''}: ${readQuantity(l.quantity)} ${unitCodeOfLine(l)}${check}`.trim();
   });
 
   async function submit(post = true) {

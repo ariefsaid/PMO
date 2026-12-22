@@ -1,4 +1,4 @@
-import { formatCurrencyDecimal4, formatDecimalString, formatExactMoney, normalizeLocalizedDecimal } from '@/src/lib/format';
+import { formatCurrencyDecimal4, formatDecimalString, formatExactMoney, normalizeLocalizedDecimal, numberSymbols } from '@/src/lib/format';
 
 /** Exact decimal-string formatting: `Intl.NumberFormat` accepts a numeric string and keeps all digits (NFR-STK-007). */
 export function formatQuantity(value: string, locale: string): string {
@@ -30,6 +30,25 @@ export function parseUnitCost(raw: string, locale?: string): string | null {
   const value = normalizeLocalizedDecimal(text, 4, locale);
   return value !== null && /^\d+(\.\d{1,4})?$/.test(value) ? value : null;
 }
+/**
+ * A typed quantity as the plain dot decimal the RPC takes, read in the viewer's number convention:
+ * Indonesian "1.000" is 1000 and "1,5" is 1.5, English "1,000.5" is 1000.5. '' for blank text.
+ * null when the text is not a valid quantity under that convention (wrong grouping such as "1.5" in
+ * Indonesian, or more than 3 decimals), so ambiguous text is refused, never guessed.
+ */
+export function parseQuantity(raw: string, locale?: string): string | null {
+  const text = raw.trim();
+  if (text === '') return '';
+  const value = normalizeLocalizedDecimal(text, 3, locale);
+  return value !== null && /^-?\d+(\.\d{1,3})?$/.test(value) ? value : null;
+}
+/**
+ * `parseQuantity` for validators that test a string: unreadable text comes back marked "?" so every
+ * digit check refuses it. It is never a number the poster could send.
+ */
+export const readQuantity = (raw: string, locale?: string): string => parseQuantity(raw, locale) ?? `?${raw.trim()}`;
+/** A stored dot quantity shown in a field in the viewer's convention, with no grouping so the digits stay exact. */
+export const quantityInputValue = (stored: string, locale?: string): string => stored.trim().replace('.', numberSymbols(locale).decimal);
 export const isPositiveDecimal = (v: string): boolean => /^\d+(\.\d{1,3})?$/.test(v) && /[1-9]/.test(v);
 
 const scaled = (v: string, places = 3): bigint => { const [i, f = ''] = v.trim().split('.'); const neg = i.startsWith('-'); const n = BigInt(i.replace('-', '') + f.padEnd(places, '0').slice(0, places)); return neg ? -n : n; };

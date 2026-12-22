@@ -1,4 +1,4 @@
-import { normalizeDecimal } from '@/src/lib/stockFormat';
+import { readQuantity } from '@/src/lib/stockFormat';
 
 /** A receipt line's quality check, as typed: how many passed, how many were rejected, and why. */
 export interface QualityValue { passed: string; rejected: string; reason: string }
@@ -6,7 +6,7 @@ export const NO_QUALITY: QualityValue = { passed: '', rejected: '', reason: '' }
 export type QualityProblem = 'passed' | 'rejected' | 'add' | 'reason';
 
 export const thousandths = (raw: string): number | null => {
-  const v = normalizeDecimal(raw);
+  const v = readQuantity(raw);
   return /^\d+(\.\d{1,3})?$/.test(v) ? Math.round(Number(v) * 1000) : null;
 };
 
@@ -21,6 +21,6 @@ export function qualityProblem(received: string, q: QualityValue): QualityProble
 }
 /** What the database takes for a line that carries the check (the passed part is the rest). */
 export const qualityWire = (q: QualityValue): { rejected: string; rejectNote?: string } => {
-  const rejected = normalizeDecimal(q.rejected);
+  const rejected = readQuantity(q.rejected);
   return Number(rejected) > 0 ? { rejected, rejectNote: q.reason.trim() } : { rejected };
 };

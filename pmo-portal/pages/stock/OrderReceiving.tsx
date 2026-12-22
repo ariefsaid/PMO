@@ -25,7 +25,7 @@ import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { useRefusalLine } from '@/src/lib/refusals';
 import { orderReceivingRepository as repository } from '@/src/lib/repositories/orderReceiving';
 import type { ReceiptCount, ReceivingOrderChoice } from '@/src/lib/db/orderReceiving';
-import { formatQuantity, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, isPositiveDecimal, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { NO_QUALITY, qualityProblem, qualityWire, type QualityProblem, type QualityValue } from '@/src/lib/receiptQuality';
 import { OrderReceivingLines } from './OrderReceivingLines';
@@ -141,7 +141,7 @@ export default function OrderReceiving() {
       lines: count ? count.lines.map((l) => ({ ...l, quantity: String(l.quantity) })) : Object.entries(quantities).filter(([, q]) => q !== '').map(([id, q]) => {
         const flagged = data?.lines.find((l) => l.id === id)?.needs_quality_check;
         const check = flagged ? qualityWire(checks[id] ?? NO_QUALITY) : null;
-        return { item_id: id, quantity: normalizeDecimal(q), ...(check ? { rejected: check.rejected, ...(check.rejectNote ? { reject_note: check.rejectNote } : {}) } : {}) };
+        return { item_id: id, quantity: readQuantity(q), ...(check ? { rejected: check.rejected, ...(check.rejectNote ? { reject_note: check.rejectNote } : {}) } : {}) };
       }),
       requestId: count?.id ?? requestId });
     if (result.status === 'posted') safeTrack(() => trackJobDone('STO-1'));
@@ -152,7 +152,7 @@ export default function OrderReceiving() {
   const askToRecord = () => {
     const found: Record<string, QualityProblem | null> = {};
     for (const line of data?.lines ?? []) {
-      const q = normalizeDecimal(quantities[line.id] ?? '');
+      const q = readQuantity(quantities[line.id] ?? '');
       if (line.needs_quality_check && isPositiveDecimal(q)) found[line.id] = qualityProblem(q, checks[line.id] ?? NO_QUALITY);
     }
     setProblems(found);
@@ -177,8 +177,8 @@ export default function OrderReceiving() {
     { key: 'rejected', header: t('quality.rejected'), align: 'num', cell: (r) => Number(r.line.rejected ?? 0) > 0
       ? <span className="tabular-nums whitespace-nowrap">{formatQuantity(String(r.line.rejected), getNumberLocale())}<span className="block text-control text-muted-foreground">{r.line.reject_note ?? ''}</span></span> : null },
   ];
-  const canRecord = !!warehouse && !!(date || day.day) && Object.values(quantities).some((q) => isPositiveDecimal(normalizeDecimal(q))) && !Object.values(quantities).some((q) => q !== '' && !isPositiveDecimal(normalizeDecimal(q)));
-  const lineCount = Object.values(quantities).filter((q) => isPositiveDecimal(normalizeDecimal(q))).length;
+  const canRecord = !!warehouse && !!(date || day.day) && Object.values(quantities).some((q) => isPositiveDecimal(readQuantity(q))) && !Object.values(quantities).some((q) => q !== '' && !isPositiveDecimal(readQuantity(q)));
+  const lineCount = Object.values(quantities).filter((q) => isPositiveDecimal(readQuantity(q))).length;
   const barReason = viewOnly ? t('form.viewOnly')
     : pending ? t('form.bar.loadDetails')
     : failure ? t('form.bar.retryDetails')

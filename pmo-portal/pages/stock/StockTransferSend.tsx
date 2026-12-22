@@ -21,7 +21,7 @@ import { useStockKeepers, useKeptLocations, useMyStockLocations, useMySupervised
 import { usePermission } from '@/src/auth/usePermission';
 import { useTransferRefresh, useTransferSettings, useDestinationSupervisor } from '@/src/hooks/useStockTransfers';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
-import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, readQuantity } from '@/src/lib/stockFormat';
 import { classifyReadError } from '@/src/lib/analytics/openAttribution';
 import { defaultReceiver, receiverCandidates } from '@/src/lib/stockReceivers';
 import { stockTransfersRepository } from '@/src/lib/repositories/stockTransfers';
@@ -136,7 +136,7 @@ const StockTransferSend: React.FC = () => {
     for (const l of lines) {
       const unitWhole = l.itemId ? whole.get(itemById.get(l.itemId)?.unit_id ?? '') : false;
       if (!l.itemId) next[`item${l.key}`] = t('form.errors.item');
-      const q = normalizeDecimal(l.quantity);
+      const q = readQuantity(l.quantity);
       if (!isPositiveDecimal(q) || (unitWhole && !isWholeQuantity(q))) next[`qty${l.key}`] = t('form.errors.quantity');
     }
     return next;
@@ -157,7 +157,7 @@ const StockTransferSend: React.FC = () => {
   // What the guard names: each line's item with its quantity and unit; the description carries both locations.
   const summary = lines.map((l) => {
     const item = l.itemId ? itemById.get(l.itemId) : undefined;
-    return `${item ? `${item.code} - ${item.name}` : ''}: ${normalizeDecimal(l.quantity)} ${unitCodeOf(l.itemId)}`.trim();
+    return `${item ? `${item.code} - ${item.name}` : ''}: ${readQuantity(l.quantity)} ${unitCodeOf(l.itemId)}`.trim();
   });
 
   const submit = async () => {
@@ -167,7 +167,7 @@ const StockTransferSend: React.FC = () => {
     if (Object.keys(next).length > 0) return;
     setBusy(true); setError('');
     try {
-      const id = await stockTransfersRepository.send({ fromWarehouseId: from, toWarehouseId: to, toUserId: receiverValue || null, note, lines: lines.map((l) => ({ itemId: l.itemId!, quantity: normalizeDecimal(l.quantity) })) }, requestId.current);
+      const id = await stockTransfersRepository.send({ fromWarehouseId: from, toWarehouseId: to, toUserId: receiverValue || null, note, lines: lines.map((l) => ({ itemId: l.itemId!, quantity: readQuantity(l.quantity) })) }, requestId.current);
       await refresh();
       toast(t('transfers.sentToast'), '', 'success');
       setSaved(true);

@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -426,6 +427,29 @@ describe('raise a material request', () => {
     expect(h.submit.mutateAsync).toHaveBeenCalledOnce();
   });
 
+  const sendTyped = async (typed: string, reason?: string) => {
+    render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
+    await pick(/^project/i, 'Site Alpha');
+    await pick(/^work order/i, 'WO-1 · Slab');
+    await pickItem('i1');
+    await userEvent.type(screen.getByLabelText(/^quantity/i), typed);
+    if (reason) await userEvent.type(await screen.findByLabelText(/Why do you need more/), reason);
+    await userEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+  };
+  it.each([['id-ID', '5,5', 5.5, undefined], ['en-US', '5.5', 5.5, undefined], ['id-ID', '1.000', 1000, 'Big pour'], ['en-US', '1,000.5', 1000.5, 'Big pour']])('%s: a quantity typed "%s" is saved as %s', async (numberLocale, typed, saved, reason) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    await sendTyped(typed, reason);
+    await waitFor(() => expect(h.saveDraft.mutateAsync).toHaveBeenCalledOnce());
+    expect(h.saveDraft.mutateAsync.mock.calls[0][0].lines[0].quantity).toBe(saved);
+  });
+  it.each([['id-ID', '5.5'], ['en-US', '5,5']])('%s: a quantity typed in the other convention ("%s") is refused at the field and nothing is saved', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    await sendTyped(typed);
+    expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/^quantity/i)).toBeInvalid();
+  });
   it('a line within plan shows no reason field', async () => {
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
     await pickItem('i1');
@@ -448,7 +472,9 @@ describe('raise a material request', () => {
     expect(await screen.findByText(/closed at 12:00.*earliest date/)).toBeInTheDocument();
   });
 
-  it('#2610 a quantity typed with a decimal comma is read as that fraction and sent with a dot', async () => {
+  it('#2610 in Indonesian a quantity typed with a decimal comma is read as that fraction and sent with a dot', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
     h.saveDraft.mutateAsync.mockClear();
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
     await pick(/^project/i, 'Site Alpha');
@@ -468,6 +494,8 @@ describe('raise a material request', () => {
       await userEvent.type(screen.getByLabelText(/^quantity/i), qty);
     };
     it('a fraction for an item counted in whole units is refused with a reason', async () => {
+      setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+      onTestFinished(() => resetActiveLocale());
       h.saveDraft.mutateAsync.mockClear();
       await fill('i2', '2,5');
       await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
@@ -728,6 +756,8 @@ describe('E07 shared FormBar on MaterialRequestNew', () => {
   });
 
   it('keeps the primary enabled when only a field format is invalid and shows the error beside the field after pressing it', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
     await pick(/^project/i, 'Site Alpha');
     await pick(/^work order/i, 'WO-1 · Slab');

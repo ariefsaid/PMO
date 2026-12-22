@@ -1,5 +1,6 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -254,14 +255,40 @@ describe('receive against order workflow', () => {
     await user.click(screen.getByRole('button', { name: 'Post approved count' }));
     expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ requestId: 'r', lines: [{ item_id: 'line', quantity: '7' }] }));
   });
-  it('accepts a decimal comma count and sends an exact decimal string', async () => {
+  it.each([['id-ID', '1,5', '1.5'], ['id-ID', '1.000', '1000'], ['en-US', '1,000.5', '1000.5']])('%s: a counted quantity typed "%s" is sent as the exact decimal string %s', async (numberLocale, typed, sent) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
     const user = await mount();
     await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
-    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '1,5');
+    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), typed);
     expect(screen.getByRole('button', { name: /^Record receipt/ })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
-    expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ item_id: 'line', quantity: '1.5' }] }));
+    expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ item_id: 'line', quantity: sent }] }));
+  });
+  it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: a counted quantity typed in the other convention ("%s") is refused and nothing is recorded', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    const user = await mount();
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
+    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), typed);
+    await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(h.receive).not.toHaveBeenCalled();
+  });
+  it('D4 passed and rejected quantities are read in the Indonesian convention and sent with a point', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    h.flagged = true;
+    const user = await mount();
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
+    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '1.000');
+    await user.type(screen.getByLabelText(/^Passed/), '999,5');
+    await user.type(screen.getByLabelText(/^Rejected/), '0,5');
+    await user.type(screen.getByLabelText(/Why is some rejected/), 'wet');
+    await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
+    expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ item_id: 'line', quantity: '1000', rejected: '0.5', reject_note: 'wet' }] }));
   });
   it('gives purchasing progress and the stock mapping control', async () => {
     h.purchaser = true; const user = await mount();

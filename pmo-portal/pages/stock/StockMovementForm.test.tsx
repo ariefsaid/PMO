@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -344,6 +344,51 @@ describe('StockMovementForm', () => {
     }
   });
 
+  const pickReceiveItem = async () => {
+    await pickOption(await screen.findByLabelText(/^(Warehouse|Gudang)/), /SITE-A/);
+    await userEvent.click(screen.getByRole('combobox', { name: /^(Item|Barang)/ }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+  };
+  it.each([
+    ['id', 'id-ID', '1.000', '1000'],
+    ['en', 'en-US', '1,000', '1000'],
+  ])('posts a received quantity typed as "%s" locale text "%s" as the number the person means', async (lang, numberLocale, typed, posted) => {
+    await i18next.changeLanguage(lang);
+    setActiveLocale({ locale: lang, numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      renderForm('receive', 'Project Manager');
+      await pickReceiveItem();
+      await userEvent.type(screen.getByLabelText(/^(Quantity|Kuantitas)/), typed);
+      await userEvent.type(screen.getByLabelText(/^(Unit cost|Biaya satuan)/), '1');
+      await userEvent.click(screen.getByRole('button', { name: /^(Receive 1 item|Terima 1 barang)/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /^(Post|Posting)/ }));
+      await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
+      expect(documents.create.mock.calls[0][0].lines[0].quantity).toBe(posted);
+    } finally {
+      await i18next.changeLanguage('en');
+      resetActiveLocale();
+    }
+  });
+
+  it.each([['id', 'id-ID', '1.5'], ['en', 'en-US', '1,5']])('refuses a received quantity typed in the other convention in %s and posts nothing', async (lang, numberLocale, typed) => {
+    await i18next.changeLanguage(lang);
+    setActiveLocale({ locale: lang, numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      renderForm('receive', 'Project Manager');
+      await pickReceiveItem();
+      await userEvent.type(screen.getByLabelText(/^(Quantity|Kuantitas)/), typed);
+      await userEvent.type(screen.getByLabelText(/^(Unit cost|Biaya satuan)/), '1');
+      await userEvent.click(screen.getByRole('button', { name: /^(Receive|Terima)/ }));
+      expect(await screen.findAllByRole('alert')).not.toHaveLength(0);
+      expect(screen.getByLabelText(/^(Quantity|Kuantitas)/)).toBeInvalid();
+      expect(documents.create).not.toHaveBeenCalled();
+    } finally {
+      await i18next.changeLanguage('en');
+      resetActiveLocale();
+    }
+  });
+
   it.each([['id', 'id-ID', '85.5'], ['en', 'en-US', '85,5']])('refuses an ambiguous unit cost in %s and posts nothing', async (lang, numberLocale, typed) => {
     await i18next.changeLanguage(lang);
     setActiveLocale({ locale: lang, numberLocale, timezone: 'Asia/Jakarta' });
@@ -379,6 +424,8 @@ describe('StockMovementForm', () => {
   });
 
   it('FR-STK-015 sends the exact payload as decimal strings with the chosen work item', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
     renderForm('issue');
     await fillIssue('2,5', 'cab', /CAB - Cable 4mm/);
     await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));

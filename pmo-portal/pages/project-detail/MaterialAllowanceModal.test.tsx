@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -112,6 +113,39 @@ describe('Material allowance editor', () => {
     renderIt();
     const list = await screen.findByRole('list', { name: 'Material allowance' });
     expect(await within(list).findByText('OLD - Old cement')).toBeInTheDocument();
+  });
+
+  it.each([['id-ID', '1.000', '1000'], ['id-ID', '1,5', '1.5'], ['en-US', '1,000.5', '1000.5']])('%s: a planned quantity typed "%s" is saved as %s', async (numberLocale, typed, posted) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderIt();
+    await screen.findByRole('list', { name: 'Material allowance' });
+    await pick('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Planned quantity/), typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(allowances.set).toHaveBeenCalledWith({ boqItemId: 'b1', itemId: 'i2', plannedQuantity: posted }));
+  });
+
+  it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: a planned quantity typed in the other convention ("%s") is refused before any write', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderIt();
+    await screen.findByRole('list', { name: 'Material allowance' });
+    await pick('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Planned quantity/), typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Enter a quantity above 0, at most 3 decimals.')).toBeInTheDocument();
+    expect(allowances.set).not.toHaveBeenCalled();
+  });
+
+  it('an unchanged prefilled allowance is saved as the same number in Indonesian', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderIt();
+    await screen.findByRole('list', { name: 'Material allowance' });
+    await pick('cem', /CEM - Cement 50kg/);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(allowances.set).toHaveBeenCalledWith({ id: 'a1', boqItemId: 'b1', itemId: 'i1', plannedQuantity: '60' }));
   });
 
   it('a quantity of 0 or with more than 3 decimals is refused before any write', async () => {
