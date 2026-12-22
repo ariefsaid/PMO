@@ -445,7 +445,7 @@ describe('E12-REQ-06..09: Receivables Indonesian glossary and client-first payme
         </BahasaProvider>
       </QueryClientProvider>,
     );
-    expect(screen.getByText('Owed to you')).toBeInTheDocument();
+    expect(screen.getByText('Client balance')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Receive payment' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Payments received · 1' })).toBeInTheDocument();
     enView.unmount();
