@@ -210,8 +210,8 @@ const WaitGroups: React.FC<{
         </details>
         <Tabs defaultValue="decide">
           <TabsList variant="line" className="w-full justify-start gap-4 border-b border-border">
-            <TabsTrigger value="decide" className="flex-none gap-2">{t('home.groupDecide', 'To decide')}<GroupCount value={decisions} atLeast={!complete} /></TabsTrigger>
-            <TabsTrigger value="follow" className="flex-none gap-2">{t('home.groupFollowUp', 'Follow-up work')}<GroupCount value={followUp} atLeast={!complete} /></TabsTrigger>
+            <TabsTrigger value="decide" className="flex-none gap-2 group-data-[orientation=horizontal]/tabs:after:!bottom-[-4px]">{t('home.groupDecide', 'To decide')}<GroupCount value={decisions} atLeast={!complete} /></TabsTrigger>
+            <TabsTrigger value="follow" className="flex-none gap-2 group-data-[orientation=horizontal]/tabs:after:!bottom-[-4px]">{t('home.groupFollowUp', 'Follow-up work')}<GroupCount value={followUp} atLeast={!complete} /></TabsTrigger>
           </TabsList>
           <TabsContent value="decide" data-testid="waits-col-decide" className="min-w-0"><ul className="divide-y divide-border">{lead}</ul></TabsContent>
           <TabsContent value="follow" data-testid="waits-col-follow" className="min-w-0"><ul className="divide-y divide-border">{work.map((row) => <WaitItem key={row.id} row={row} />)}</ul></TabsContent>

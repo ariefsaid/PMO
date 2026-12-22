@@ -140,7 +140,7 @@ describe('SafetySummary', () => {
     const line = screen.getByTestId('safety-hidden');
     // The line names each figure, its reason and the fix link, with no Why button.
     expect(line).toHaveTextContent('2 figures hidden: Worked hours, Safe hours. No locked or approved attendance in this month. No attendance to count from');
-    expect(within(line).queryByRole('button', { name: 'Why' })).toBeNull();
+    expect(line.querySelector('summary')).toHaveTextContent('2 figures hidden · Why');
     expect(within(line).getByRole('link', { name: 'Open timesheets' })).toHaveAttribute('href', '/timesheets');
   });
 

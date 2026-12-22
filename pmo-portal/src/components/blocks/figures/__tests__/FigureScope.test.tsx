@@ -16,12 +16,12 @@ const ReportedReason: React.FC = () => {
 };
 
 describe('figure tiles: unknown value hides the tile and reports to ONE page line', () => {
-  it('the compact line names the figure, the reason and the fix link, with no Why button', async () => {
+  it('the compact line is one short line; the figure, the reason and the fix link sit under it in the page', async () => {
     wrap(<><FigureHiddenLine compact /><ReportedReason /></>);
 
     const line = await screen.findByTestId('figures-hidden');
+    expect(line.querySelector('summary')).toHaveTextContent(/^1 figure hidden · Why$/);
     expect(line).toHaveTextContent('1 figure hidden: Receivables. Invoice balance is unknown · See invoices');
-    expect(within(line).queryByRole('button', { name: 'Why' })).not.toBeInTheDocument();
     expect(within(line).getByRole('link', { name: 'See invoices' })).toHaveAttribute('href', '/finance/receivables');
   });
 
@@ -176,7 +176,7 @@ describe('FigureHiddenLine caveats: a shown figure that leaves something out', (
     expect(await screen.findByTestId('figures-hidden')).toHaveTextContent(/^1 figure hidden: no ledger · Set up$/);
     unmount();
     wrap(<><FigureHiddenLine compact /><Caveat entries={[{ label: 'H', reason: 'no ledger' }]} /></>);
-    expect(await screen.findByTestId('figures-hidden')).toHaveTextContent(/^1 figure hidden: H\. No ledger$/);
+    expect(await screen.findByTestId('figures-hidden')).toHaveTextContent(/1 figure hidden: H\. No ledger$/);
   });
 });
 

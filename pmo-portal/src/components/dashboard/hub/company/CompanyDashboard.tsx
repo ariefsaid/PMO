@@ -607,7 +607,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
               <PageHeader
                 className="mb-1"
                 title={t('dashboard:hub.company.title', 'Dashboard')}
-                subtitleLine={<><span>{periodLabel}</span><FigureHiddenLine compact className="basis-full max-w-3xl text-control text-muted-foreground" /></>}
+                subtitleLine={<FigureHiddenLine compact />}
                 help={t('home.help.basis', 'Position today in each record currency. Invoiced, collected and won cover the period chosen.')}
                 action={refreshAction}
               />
