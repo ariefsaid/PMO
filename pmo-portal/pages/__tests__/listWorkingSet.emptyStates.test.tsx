@@ -4,7 +4,7 @@
  *   - the GENUINE empty state (the collection itself has no rows) — its existing copy + create
  *     action, no clear-filter action (there is nothing to clear);
  *   - a FILTERED ZERO-MATCH state (rows exist, but the active search/filter excludes all of
- *     them) — distinct copy plus a "Clear filters" action that restores the rows.
+ *     them) — distinct copy plus a "Clear all filters" action that restores the rows.
  *
  * `list-working-set-return` (#683). See `docs/specs/list-working-set-return.spec.md` FR-LRC-007.
  */
@@ -224,17 +224,17 @@ describe('AC-LRC-012 — Companies', () => {
     renderList(Companies);
     expect(screen.getByText(/No companies yet/i)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /New company/i }).length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByRole('button', { name: /Clear filters/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear all filters' })).not.toBeInTheDocument();
   });
 
-  it('AC-LRC-012: a filtered zero-match shows distinct copy + Clear filters, which restores the rows', async () => {
+  it('AC-LRC-012: a filtered zero-match shows distinct copy + Clear all filters, which restores the rows', async () => {
     companiesState.data = [
       { id: CLIENT_CO, name: 'Cascade Port Authority', type: 'Client', org_id: 'org-1', archived_at: null },
     ];
     renderList(Companies);
     await userEvent.type(screen.getByLabelText(/Search companies/i), 'no-such-company');
     expect(await screen.findByText(/No companies match your filters/i)).toBeInTheDocument();
-    const clear = screen.getByRole('button', { name: /Clear filters/i });
+    const clear = screen.getByRole('button', { name: 'Clear filters' });
     await userEvent.click(clear);
     expect(screen.getByText('Cascade Port Authority')).toBeInTheDocument();
   });
@@ -248,10 +248,10 @@ describe('AC-LRC-012 — Contacts', () => {
     renderList(Contacts);
     expect(screen.getByText(/No contacts yet/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Add your first contact/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Clear filters/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear all filters' })).not.toBeInTheDocument();
   });
 
-  it('AC-LRC-012: a filtered zero-match shows distinct copy + Clear filters, which restores the rows', async () => {
+  it('AC-LRC-012: a filtered zero-match shows distinct copy + Clear all filters, which restores the rows', async () => {
     companiesState.data = [{ id: CLIENT_CO, name: 'Cascade Port Authority', type: 'Client' }];
     contactsState.data = [
       { id: 'ct1', full_name: 'Jane Doe', company_id: CLIENT_CO, title: null, email: null, phone: null, notes: null, archived_at: null },
@@ -259,7 +259,7 @@ describe('AC-LRC-012 — Contacts', () => {
     renderList(Contacts);
     await userEvent.type(screen.getByLabelText(/Search contacts/i), 'no-such-contact');
     expect(await screen.findByText(/No contacts match your filters/i)).toBeInTheDocument();
-    const clear = screen.getByRole('button', { name: /Clear filters/i });
+    const clear = screen.getByRole('button', { name: 'Clear filters' });
     await userEvent.click(clear);
     expect(screen.getByText('Jane Doe')).toBeInTheDocument();
   });
@@ -273,10 +273,10 @@ describe('AC-LRC-012 — Meetings', () => {
     renderList(Meetings);
     expect(screen.getByText('No meetings yet')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /New meeting/i }).length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByRole('button', { name: /Clear filters/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear all filters' })).not.toBeInTheDocument();
   });
 
-  it('AC-LRC-012: a filtered (server) zero-match shows distinct copy + Clear filters, which restores the rows', async () => {
+  it('AC-LRC-012: a filtered (server) zero-match shows distinct copy + Clear all filters, which restores the rows', async () => {
     projectsState.data = [{ id: PROJECT_ID, name: 'Harbour Upgrade' }];
     meetingsState.data = [
       { id: 'm1', title: 'Kickoff', occurred_at: '2026-08-20T09:00:00Z', location: null, project_id: null, project: null, created_by_id: 'u1', archived_at: null, notes: [] },
@@ -297,17 +297,17 @@ describe('AC-LRC-012 — Projects', () => {
     renderList(Projects);
     expect(screen.getByText(/No projects yet/i)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^New project$/i }).length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByRole('button', { name: /Clear filters/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear all filters' })).not.toBeInTheDocument();
   });
 
-  it('AC-LRC-012: a filtered zero-match shows distinct copy + Clear filters, which restores the rows', async () => {
+  it('AC-LRC-012: a filtered zero-match shows distinct copy + Clear all filters, which restores the rows', async () => {
     projectsState.data = [
       { id: 'p1', name: 'Harbour Upgrade', code: 'P-001', status: 'Ongoing Project', project_manager_id: 'pm-1', client_id: 'c1', contract_value: 100000, currency: 'USD', budget: 80000, spent: 10000, customer_contract_ref: null, client: { id: 'c1', name: 'Acme' }, pm: { id: 'pm-1', full_name: 'Alice PM' } },
     ];
     renderList(Projects);
     await userEvent.type(screen.getByLabelText(/Search projects/i), 'no-such-project');
     expect(await screen.findByText(/No projects match these filters/i)).toBeInTheDocument();
-    const clear = screen.getByRole('button', { name: /Clear filters/i });
+    const clear = screen.getByRole('button', { name: 'Clear all filters' });
     await userEvent.click(clear);
     expect(await screen.findByText('Harbour Upgrade')).toBeInTheDocument();
   });
@@ -320,10 +320,10 @@ describe('AC-LRC-012 — Sales Pipeline', () => {
     lostState.data = [];
     renderList(SalesPipeline);
     expect(screen.getByText(/No projects yet/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Clear filters/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear all filters' })).not.toBeInTheDocument();
   });
 
-  it('AC-LRC-012: a filtered zero-match shows distinct copy + Clear filters, which restores the rows', async () => {
+  it('AC-LRC-012: a filtered zero-match shows distinct copy + Clear all filters, which restores the rows', async () => {
     pipelineState.data = {
       stages: [],
       projects: [
@@ -335,8 +335,8 @@ describe('AC-LRC-012 — Sales Pipeline', () => {
     // SalesPipeline's real default view is 'kanban' — switch to Table to see the zero-match state.
     await userEvent.click(screen.getByRole('tab', { name: /^Table$/i }));
     await userEvent.type(screen.getByLabelText(/Search projects/i), 'no-such-deal');
-    expect(await screen.findByText(/No projects match your search/i)).toBeInTheDocument();
-    const clear = screen.getByRole('button', { name: /Clear filters/i });
+    expect(await screen.findByText(/No projects match these filters/i)).toBeInTheDocument();
+    const clear = screen.getByRole('button', { name: 'Clear all filters' });
     await userEvent.click(clear);
     expect(await screen.findByText('Northwind ERP')).toBeInTheDocument();
   });
@@ -355,12 +355,12 @@ describe('AC-LRC-012 — Sales Pipeline', () => {
     await userEvent.click(screen.getByRole('tab', { name: /^Lost$/i }));
     expect(screen.getByText('Coastal Depot Bid')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Search projects/i), 'no-such-deal');
-    expect(await screen.findByText(/No projects match your search/i)).toBeInTheDocument();
+    expect(await screen.findByText(/No projects match these filters/i)).toBeInTheDocument();
     expect(screen.queryByText(/No lost projects/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Clear filters/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear all filters' })).toBeInTheDocument();
   });
 
-  it('AC-LRC-012: on the Board (default view), a search that matches no card shows the same zero-match copy + Clear filters, which restores the cards', async () => {
+  it('AC-LRC-012: on the Board (default view), a search that matches no card shows the same zero-match copy + Clear all filters, which restores the cards', async () => {
     pipelineState.data = {
       stages: [],
       projects: [
@@ -371,8 +371,8 @@ describe('AC-LRC-012 — Sales Pipeline', () => {
     renderList(SalesPipeline);
     // Default view is Board (kanban) — no view switch needed to reach this state.
     await userEvent.type(screen.getByLabelText(/Search projects/i), 'no-such-deal');
-    expect(await screen.findByText(/No projects match your search/i)).toBeInTheDocument();
-    const clear = screen.getByRole('button', { name: /Clear filters/i });
+    expect(await screen.findByText(/No projects match these filters/i)).toBeInTheDocument();
+    const clear = screen.getByRole('button', { name: 'Clear all filters' });
     await userEvent.click(clear);
     expect(await screen.findByText('Northwind ERP')).toBeInTheDocument();
   });
@@ -399,10 +399,10 @@ describe('AC-LRC-012 — Procurement', () => {
     renderList(Procurement);
     expect(screen.getByText(/No procurements yet/i)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /New procurement/i }).length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByRole('button', { name: /Clear filters/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear all filters' })).not.toBeInTheDocument();
   });
 
-  it('AC-LRC-012: a filtered zero-match shows distinct copy + Clear filters, which restores the rows', async () => {
+  it('AC-LRC-012: a filtered zero-match shows distinct copy + Clear all filters, which restores the rows', async () => {
     procurementsState.data = [
       { id: 'pr1', title: 'Crane hire', code: 'PR-001', status: 'Requested', total_value: 5000, currency: 'USD', created_at: '2026-06-01T00:00:00Z', project: { name: 'Harbour' }, requested_by_id: 'u1', requested_by: { full_name: 'Alice' } },
     ];
@@ -411,7 +411,7 @@ describe('AC-LRC-012 — Procurement', () => {
     await userEvent.click(screen.getByRole('tab', { name: /^Board$/i }));
     await userEvent.type(screen.getByLabelText(/Search procurements/i), 'no-such-request');
     expect(await screen.findByText(/No procurements match these filters/i)).toBeInTheDocument();
-    const clear = screen.getByRole('button', { name: /Clear filters/i });
+    const clear = screen.getByRole('button', { name: 'Clear all filters' });
     await userEvent.click(clear);
     expect(await screen.findByText('Crane hire')).toBeInTheDocument();
   });
