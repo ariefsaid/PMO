@@ -1212,8 +1212,6 @@
       "errorTitle": "Couldn't load meetings"
     },
     "table": {
-      "clearFilters": "Clear filters",
-      "emptyTitle": "No meetings match",
       "rowLabel": "Open {{title}}"
     },
     "title": "Meetings",

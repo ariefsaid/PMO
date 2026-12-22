@@ -46,6 +46,7 @@
     "oneMeeting": "1 meeting",
     "loadedCount": "{{count}} meetings loaded, more available",
     "loadMore": "Load more",
+    "recordName": "meetings",
     "loadMoreFailed": "Couldn't load more meetings",
     "mayBeMissing": "Some matches may be missing. Search again to retry."
   },

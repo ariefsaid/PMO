@@ -633,7 +633,7 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
   it('a zero-match server filter offers Clear filters, which restores the rows', async () => {
     renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
     expect(await screen.findByText(/No meetings match/i)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Clear filters/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Clear all filters/i }));
     expect(await screen.findByText('Kickoff with Acme')).toBeInTheDocument();
     expect(screen.getByText('Supplier dispute call')).toBeInTheDocument();
   });
@@ -649,7 +649,7 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
     expect(await screen.findByText(/No meetings match/i)).toBeInTheDocument();
     // The unfiltered refetch is still in flight: react-query keeps the previous `[]` as placeholder.
     listState.unfilteredPlaceholder = true;
-    await userEvent.click(screen.getByRole('button', { name: /Clear filters/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Clear all filters/i }));
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
     expect(screen.queryByText('No meetings yet')).not.toBeInTheDocument();
     expect(screen.queryByText(/No meetings match/i)).not.toBeInTheDocument();
