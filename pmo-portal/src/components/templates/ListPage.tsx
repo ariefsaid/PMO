@@ -125,6 +125,7 @@ export interface ListPageProps {
   dashboardFiguresAfterOnPhone?: boolean;
   /** Optional phone-only controls and placement for a list-specific layout. */
   phoneListControls?: React.ReactNode;
+  /** On a phone the figure strip follows the list (E09-REQ-20). Default: yes, except in an embedded list on a record's tab. */
   phoneSummaryAfterList?: boolean;
   /** On a phone the primary action stays at the right of the title (the default); pass false to let it drop under a long title. */
   headerActionBesideOnPhone?: boolean;
@@ -318,7 +319,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   summaryPortal = false,
   summaryFlush = false,
   phoneListControls,
-  phoneSummaryAfterList = false,
+  phoneSummaryAfterList: phoneSummaryAfterListProp,
   headerActionBesideOnPhone = true,
   layoutsInHeader = false,
   searchConfig,
@@ -844,6 +845,8 @@ export const ListPage: React.FC<ListPageProps> = ({
     />
   );
 
+  // E09-REQ-20: on a phone the figure strip follows the list, except in an embedded list on a record's tab.
+  const phoneSummaryAfterList = phoneSummaryAfterListProp ?? !embedded;
   const bodyRef = React.useRef<HTMLDivElement>(null);
   const bodyHeight = React.useRef(0);
   // The slot is `display: contents`, so its height is the sum of its children's.
@@ -862,7 +865,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
         {summaryNotice && <div className="min-w-0 border-b px-3 py-2 empty:hidden">{summaryNotice}</div>}
         {!dashboard && summaryInCard && !(phone && phoneSummaryAfterList) && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
-        {summaryPortal && <div ref={setSummaryTarget} className="empty:hidden border-b" />}
+        {summaryPortal && !(phone && phoneSummaryAfterList) && <div ref={setSummaryTarget} className="empty:hidden border-b" />}
         {banner && <div className="min-w-0 px-3 py-2 empty:hidden">{banner}</div>}
 
         {isAssembled ? renderAssembledToolbar() : renderLegacyToolbar()}
@@ -896,6 +899,7 @@ export const ListPage: React.FC<ListPageProps> = ({
         )}
       </div>
       </Card>
+      {!dashboard && phone && phoneSummaryAfterList && summaryPortal && <div ref={setSummaryTarget} className="mt-3 overflow-hidden rounded-card border border-border bg-card empty:hidden" />}
       {!dashboard && phone && phoneSummaryAfterList && summaryInCard && <div className="mt-3 overflow-hidden rounded-card border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} phoneRows /></div>}
     </>
   );

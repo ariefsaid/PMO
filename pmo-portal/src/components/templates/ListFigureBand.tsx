@@ -140,7 +140,7 @@ export function ListFigureBand({ items, className, framed = false, phoneRows = f
       </> : <>
         {item.iconName && <span aria-hidden className={cn('absolute left-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[item.iconTone ?? 'info'])}><Icon name={item.iconName} /></span>}
         <span className="text-label font-normal text-muted-foreground">{item.label}</span>
-        <span className={cn('flex min-w-0 w-full flex-wrap items-baseline gap-x-2', phoneRows && 'max-sm:w-auto max-sm:flex-nowrap max-sm:justify-end')}>
+        <span className={cn('flex min-w-0 w-full flex-wrap items-baseline gap-x-2', phoneRows && 'max-sm:w-auto max-sm:flex-wrap max-sm:justify-end max-sm:text-right')}>
           <span data-testid={item.valueTestId} className={cn(LIST_BAND_VALUE_CLASS, item.tone === 'neg' && 'text-destructive-text', item.tone === 'pos' && 'text-success-text', item.valueClassName)}>{item.loading ? <Skeleton data-testid="stat-skeleton" className="h-6 w-20" /> : kept(item) ? '—' : <FigureContent value={item.value} exactValue={item.exactValue} unavailableReason={item.unavailableReason} unavailableShort={item.unavailableShort} />}</span>
           {!item.loading && (kept(item) ? <span className="min-w-0 break-words text-label text-muted-foreground">{tr('status:figures.unknownCaption', 'Unknown')}</span> : item.sub != null && <span className={cn('min-w-0 text-label text-muted-foreground', oneLineCaptions ? 'whitespace-nowrap' : 'break-words')}>{item.sub}</span>)}
           {!item.loading && !kept(item) && item.bar?.line != null && <span className="min-w-0 break-words text-label text-muted-foreground">{item.bar.line}</span>}
