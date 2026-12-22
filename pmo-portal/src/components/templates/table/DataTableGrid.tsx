@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   useTable,
   type ColumnDef,
@@ -66,6 +66,10 @@ export interface DataTableGridProps<Row> {
   groupBy?: (row: Row) => string;
   groupOrder?: readonly string[];
   groupLabel?: (key: string) => React.ReactNode;
+  /** Content beside a group's name, from the group's rows. */
+  groupHeader?: (label: string, rows: Row[]) => React.ReactNode;
+  /** The group heading is one cell across the whole row. */
+  groupHeaderSpan?: boolean;
   /** Names of the groups a person closed. */
   collapsedGroups: ReadonlySet<string>;
   onToggleGroup: (label: string) => void;
@@ -79,6 +83,10 @@ export interface DataTableGridProps<Row> {
   selectedKey?: string;
   selection?: GridSelection<Row>;
   totals?: DataTableProps<Row>['totals'];
+  /** Id of the note that explains the marked columns. */
+  caveatId: string;
+  /** Hears whether content is hidden past the right edge. */
+  onOverflowChange?: (overflowing: boolean) => void;
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
   onRowMenuOpenChange?: (open: boolean) => void;
   sort?: SortState;
@@ -89,6 +97,8 @@ export interface DataTableGridProps<Row> {
   persistColumnSizing: () => void;
   dense?: boolean;
   isLoading?: boolean;
+  /** A failed read: the headers stay for a screen reader only. */
+  failed?: boolean;
   /** Shown in place of rows when there are none (the list's empty or error state). */
   emptyMessage?: React.ReactNode;
   /** Optional height bound for a grid in a constrained surface. */
@@ -149,6 +159,8 @@ export function DataTableGrid<Row>({
   groupBy,
   groupOrder,
   groupLabel,
+  groupHeader,
+  groupHeaderSpan = false,
   collapsedGroups,
   onToggleGroup,
   onActivate,
@@ -160,6 +172,8 @@ export function DataTableGrid<Row>({
   selectedKey,
   selection,
   totals,
+  caveatId,
+  onOverflowChange,
   rowMenu,
   onRowMenuOpenChange,
   sort,
@@ -170,6 +184,7 @@ export function DataTableGrid<Row>({
   persistColumnSizing,
   dense = false,
   isLoading = false,
+  failed = false,
   emptyMessage,
   maxHeight,
 }: DataTableGridProps<Row>) {
@@ -256,6 +271,8 @@ export function DataTableGrid<Row>({
     };
   }, [updateScrollEdges]);
 
+  useLayoutEffect(() => { onOverflowChange?.(scrollEdges.right); }, [scrollEdges.right, onOverflowChange]);
+
   const scrollColumns = (direction: -1 | 1) => {
     const element = scrollerRef.current;
     if (!element) return;
@@ -321,6 +338,26 @@ export function DataTableGrid<Row>({
     return entry.stable as unknown as F;
   };
 
+  // The group's name is the toggle's name (the hand-built table's contract); the hint says what a click does.
+  const groupHeading = useCallback((datum: Extract<GridDatum<Row>, { kind: 'group' }>) => {
+    const open = !collapsedGroups.has(datum.label);
+    const toggle = (
+      <button
+        type="button"
+        aria-expanded={open}
+        title={open ? gridI18n.labels?.collapseRow : gridI18n.labels?.expandRow}
+        onClick={(event) => { event.stopPropagation(); onToggleGroup(datum.label); }}
+        className="inline-flex items-center gap-1.5 rounded-lg font-semibold text-foreground"
+      >
+        <ChevronRightIcon aria-hidden className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
+        {groupLabel ? groupLabel(datum.label) : <>{datum.label}<span className="font-normal text-muted-foreground">{datum.count}</span></>}
+      </button>
+    );
+    if (!groupHeader) return toggle;
+    const members = datum.subRows.flatMap((member) => (member.kind === 'row' ? [member.row] : []));
+    return <div className="flex flex-wrap items-center justify-between gap-x-4 font-semibold">{toggle}{groupHeader(datum.label, members)}</div>;
+  }, [collapsedGroups, gridI18n, onToggleGroup, groupLabel, groupHeader]);
+
   const gridColumns = useMemo<ColumnDef<DataGridFeatures, GridDatum<Row>>[]>(() => {
     const defs: ColumnDef<DataGridFeatures, GridDatum<Row>>[] = columns.map((col, colIndex) => {
       const spoken = (typeof col.header === 'string' ? col.header : extractNodeText(col.header)).replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim();
@@ -329,7 +366,9 @@ export function DataTableGrid<Row>({
       const hint = headerProps?.title;
       const sortable = sortableColumn(col);
       // A tooltip or a header of several lines is drawn as the caller wrote it. Its own text names the column.
-      const ownHeader = React.isValidElement(col.header) && (!sortable || typeof col.header.type !== 'string');
+      const ownHeader = col.caveat !== undefined || (React.isValidElement(col.header) && (!sortable || typeof col.header.type !== 'string'));
+      // The mark sits beside the name and outside it. The note below the table explains the mark.
+      const caveatMark = col.caveat ? <span aria-hidden="true" className="ml-0.5 shrink-0 text-warning-foreground">*</span> : null;
       const labelId = `datatable-header-label-${instanceId}-${col.key}`;
       const minimum = columnMinSize(col);
       const alignClass = cn(columnAlignmentClass(col), numericColumnClass(col), col.colClassName);
@@ -347,6 +386,7 @@ export function DataTableGrid<Row>({
           headerTitle: title,
           headerAriaLabel: headerProps?.['aria-label'] ?? (spoken || title),
           ...(ownHeader ? { headerLabelledBy: labelId } : {}),
+          ...(col.caveat ? { headerDescribedBy: caveatId } : {}),
           rowHeader: (datum: GridDatum<Row>) => (datum.kind === 'group' ? colIndex === 0 : col.rowHeader === true),
           headerMenu: false, // a header click sorts on every column (the list block's contract); the identity column stays pinned
           headerClassName: cn(alignClass, 'whitespace-nowrap text-xs text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end', columnAlignmentClass(col) === 'text-center' && '[&>div]:justify-center'),
@@ -357,9 +397,9 @@ export function DataTableGrid<Row>({
         },
         header: ({ column }) => (!sortable
           // A column that does not sort offers no button.
-          ? <span id={labelId} data-header-label="" title={typeof col.header === 'string' ? col.header : undefined} className="inline-block whitespace-nowrap align-middle">{col.header}</span>
+          ? <span data-header-label="" title={typeof col.header === 'string' ? col.header : undefined} className="inline-block whitespace-nowrap align-middle"><span id={labelId}>{col.header}</span>{caveatMark}</span>
           : ownHeader
-            ? <DataGridColumnHeader column={column} title="" icon={<span id={labelId}>{col.header}</span>} />
+            ? <DataGridColumnHeader column={column} title="" icon={<span><span id={labelId}>{col.header}</span>{caveatMark}</span>} />
           : hint
           // A header's own hover hint (its definition) stays on the library header.
           ? <div title={hint} className="flex h-full">{<DataGridColumnHeader column={column} title={title} />}</div>
@@ -367,21 +407,7 @@ export function DataTableGrid<Row>({
         cell: ({ row }) => {
           const datum = row.original;
           if (datum.kind === 'group') {
-            if (colIndex !== 0) return null;
-            const open = row.getIsExpanded();
-            // The group's name is the toggle's name (the hand-built table's contract); the hint says what a click does.
-            return (
-              <button
-                type="button"
-                aria-expanded={open}
-                title={open ? gridI18n.labels?.collapseRow : gridI18n.labels?.expandRow}
-                onClick={(event) => { event.stopPropagation(); onToggleGroup(datum.label); }}
-                className="inline-flex items-center gap-1.5 rounded-lg font-semibold text-foreground"
-              >
-                <ChevronRightIcon aria-hidden className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
-                {groupLabel ? groupLabel(datum.label) : <>{datum.label}<span className="font-normal text-muted-foreground">{datum.count}</span></>}
-              </button>
-            );
+            return colIndex === 0 ? groupHeading(datum) : null;
           }
           const record = datum.row;
           const label = colIndex === 0 ? accessibleRowLabel(record) : undefined;
@@ -458,7 +484,7 @@ export function DataTableGrid<Row>({
       if (typeof def.cell === 'function') def.cell = stableRenderer(`${def.id}:cell`, def.cell);
     }
     return defs;
-  }, [instanceId, onToggleGroup, selection, columns, columnSizing, fittedSizing, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache, fillIndex]);
+  }, [instanceId, caveatId, groupHeading, selection, columns, columnSizing, fittedSizing, sortableColumn, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, cellCache, fillIndex]);
 
   const table = useTable<DataGridFeatures, GridDatum<Row>>({
     features: dataGridFeatures,
@@ -506,9 +532,11 @@ export function DataTableGrid<Row>({
       canClickRow={(datum: GridDatum<Row>) => datum.kind === 'row' && accessibleRowLabel(datum.row) !== ''}
       getRowDomId={(datum: GridDatum<Row>) => (datum.kind === 'row' ? rowTarget?.(datum.row) : undefined)}
       getRowTestId={(datum: GridDatum<Row>) => (datum.kind === 'row' ? rowTestId?.(datum.row) : undefined)}
+      renderFullWidthRow={groupHeaderSpan ? (datum: GridDatum<Row>) => (datum.kind === 'group' ? groupHeading(datum) : undefined) : undefined}
+      tableClassNames={{ header: failed ? 'sr-only' : '', fullWidthCell: 'px-2 py-1.5' }}
       tableLayout={{
         dense,
-        headerSticky: true,
+        headerSticky: !failed,
         headerBackground: true,
         rowBorder: true,
         cellBorder: true,
@@ -540,7 +568,7 @@ export function DataTableGrid<Row>({
         </div>
       )}
       {/* Native horizontal overflow keeps wide tables reachable; normal lists grow with the page. */}
-      <div id={scrollerId} ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
+      <div id={scrollerId} ref={scrollerRef} data-testid="dt-table-branch" data-dt-overflowing={scrollEdges.right ? '' : undefined} style={{ maxHeight }} className={cn(
         'min-w-0 w-full max-w-full overflow-x-auto overflow-y-auto',
         // PMO theme tokens are HSL channels. ReUI needs resolved colors to mask cells that scroll under a pin.
         '[--data-grid-surface:hsl(var(--card))] [&_tr:not([data-row-id^=group]):hover>[data-pinned]]:bg-[color:color-mix(in_oklab,hsl(var(--muted))_40%,hsl(var(--card)))]',

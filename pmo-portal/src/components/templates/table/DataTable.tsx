@@ -421,12 +421,9 @@ export function DataTable<Row>({
   const wideViewport = useIsDesktop();
   const narrowTable = useNarrowerThan(rootRef, cardBelow);
   const isDesktop = wideViewport && !narrowTable;
-  // The grid carries sorting, groups, links, row menus, resize, pinning and list states. A table that
-  // also uses a feature below stays on the hand-built renderer (a per-table check, not a per-screen edit).
-  const gridCarries = state !== 'error' && !groupHeader && !groupHeaderSpan
-    && !onOverflowChange && !cardBelow && !rowTarget
-    && !(onActivate && rowLabel && rows.some((row) => rowLabel(row) === ''))
-    && !columns.some((column) => column.stickyLeft || column.caveat || column.kind === 'select');
+  // The grid carries every feature but one: it pins columns from the left edge inward, so a `stickyLeft`
+  // column that is not the first would move beside the first. Such a table keeps the hand-built renderer.
+  const gridCarries = !columns.some((column, index) => index > 0 && column.stickyLeft);
   const useGrid = engine === 'grid' || (engine === undefined && gridCarries);
   // Overflow-lifecycle contract: whenever the branch decision is NOT desktop, report
   // `onOverflowChange?.(false)` so the consumer's scroll mask (the assistant records table's
@@ -608,6 +605,11 @@ export function DataTable<Row>({
           }}
           totals={totals}
           groupLabel={groupLabel}
+          groupHeader={groupHeader}
+          groupHeaderSpan={groupHeaderSpan}
+          caveatId={caveatId}
+          onOverflowChange={onOverflowChange}
+          failed={state === 'error'}
           onActivate={onActivate}
           accessibleRowLabel={accessibleRowLabel}
           rowHref={rowHref}

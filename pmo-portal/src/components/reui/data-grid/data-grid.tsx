@@ -114,6 +114,8 @@ export interface DataGridColumnMeta<TData> {
   headerAriaLabel?: string
   /** pmo: id of the element that names the header, for a header drawn as its own content. Wins over the title. */
   headerLabelledBy?: string
+  /** pmo: id of the note that explains this column. */
+  headerDescribedBy?: string
   /** pmo: this column's cell is its row's header (`th scope="row"`), for every row or per row. */
   rowHeader?: boolean | ((row: TData) => boolean)
   /** pmo: false keeps a pinned column fixed with no header menu, so a header click sorts (the list block's contract). */

@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DataTable, type Column } from '../DataTable';
 
@@ -195,5 +195,116 @@ describe('ticked rows, the open row and totals', () => {
     expect(handle).toHaveAttribute('aria-valuenow', String(width));
     expect(screen.getByRole('checkbox', { name: 'Select Tower' })).toBeChecked();
     expect(screen.getByText('526')).toBeInTheDocument();
+  });
+});
+
+describe('groups, places in the page, states and the remaining features', () => {
+  it('spans a group heading over the whole row, with its own content beside the toggle', async () => {
+    const groupHeader = vi.fn((label: string, members: Row[]) => <span>{`${label}: ${members.reduce((sum, row) => sum + row.amount, 0)}`}</span>);
+    draw({ groupBy: (row) => row.phase, groupHeaderSpan: true, groupHeader, groupLabel: (key) => <b>{`${key} phase`}</b> });
+    const element = grid();
+    const heading = screen.getByRole('rowheader', { name: /Build phase/ });
+    expect(heading).toHaveAttribute('colspan', String(element.querySelectorAll('col').length));
+    expect(within(heading).getByText('Build: 427')).toBeInTheDocument();
+    const toggle = within(heading).getByRole('button', { name: 'Build phase' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(toggle);
+    expect(screen.queryByText('Tower')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Build phase' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('Build: 427')).toBeInTheDocument();
+  });
+
+  it('keeps a group’s own content in its first cell when the heading does not span', () => {
+    draw({ groupBy: (row) => row.phase, groupHeader: (_label, members) => <span>{`${members.length} in all`}</span> });
+    grid();
+    const heading = screen.getByRole('rowheader', { name: /Build/ });
+    expect(within(heading).getByText('2 in all')).toBeInTheDocument();
+    expect(heading).not.toHaveAttribute('colspan');
+  });
+
+  it('gives a row the id a route scrolls to, and lets the route focus it', () => {
+    draw({ rowTarget: (row) => `project-${row.id}` });
+    grid();
+    const row = document.getElementById('project-r2')!;
+    row.focus();
+    expect(row).toHaveFocus();
+    expect(within(row).getByText('Bridge')).toBeInTheDocument();
+  });
+
+  it('draws the grid while the table is wide enough for its columns, and cards below that', () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 900 } as DOMRect);
+    const { unmount } = draw({ cardBelow: 600 });
+    grid();
+    unmount();
+    width.mockReturnValue({ width: 400 } as DOMRect);
+    draw({ cardBelow: 600 });
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByTestId('dt-card-branch')).toBeInTheDocument();
+  });
+
+  it('opens only the rows that have a name to open', async () => {
+    const open = vi.fn();
+    draw({ onActivate: open, rowLabel: (row) => (row.id === 'r2' ? '' : `Open ${row.name}`) });
+    grid();
+    expect(screen.getAllByRole('button', { name: /^Open/ })).toHaveLength(2);
+    await userEvent.click(screen.getByText('Bridge'));
+    expect(open).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByText('420'));
+    expect(open).toHaveBeenCalledWith(rows[0]);
+  });
+
+  it('shows a failed read in place of the rows, with its retry, and keeps the headers for a screen reader', async () => {
+    const onRetry = vi.fn();
+    draw({ state: 'error', errorTitle: 'Projects did not load', onRetry });
+    const element = grid();
+    expect(screen.getByText('Projects did not load')).toBeInTheDocument();
+    expect(screen.queryByText('Tower')).toBeNull();
+    expect(element.querySelector('thead')).toHaveClass('sr-only');
+    expect(screen.getByRole('columnheader', { name: 'Project' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the first column in place while the table scrolls sideways', () => {
+    draw({ columns: [{ ...columns[0], stickyLeft: true }, columns[1]] });
+    grid();
+    expect(screen.getByText('Tower').closest('td')).toHaveStyle({ position: 'sticky' });
+    expect(screen.getByRole('columnheader', { name: 'Project' })).toHaveAttribute('data-pinned', 'start');
+  });
+
+  it('marks a column that carries a caveat and points it at the explanation', () => {
+    draw({ columns: [columns[0], { ...columns[1], caveat: { reason: 'One invoice is not included.' } }] });
+    grid();
+    const header = screen.getByRole('columnheader', { name: 'Amount' });
+    expect(header).toHaveAccessibleDescription(/One invoice is not included/);
+    expect(within(header).getByText('*')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('reports content hidden on the right, and reports again when the last column is in view', () => {
+    let left = 0;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(500);
+    vi.spyOn(HTMLElement.prototype, 'scrollLeft', 'get').mockImplementation(() => left);
+    const onOverflowChange = vi.fn();
+    draw({ onOverflowChange });
+    grid();
+    expect(onOverflowChange).toHaveBeenLastCalledWith(true);
+    left = 200;
+    fireEvent.scroll(screen.getByTestId('dt-table-branch'));
+    expect(onOverflowChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('runs the control of a select column without opening the row', async () => {
+    const open = vi.fn();
+    const pick = vi.fn();
+    draw({
+      columns: [...columns, { key: 'pick', header: '', kind: 'select', size: 84, minSize: 72, cell: (row) => <input type="radio" aria-label={`Pick ${row.name}`} onChange={() => pick(row.id)} /> }],
+      onActivate: open, rowLabel: (row) => `Open ${row.name}`,
+    });
+    grid();
+    await userEvent.click(screen.getByRole('radio', { name: 'Pick Bridge' }));
+    expect(pick).toHaveBeenCalledWith('r2');
+    expect(open).not.toHaveBeenCalled();
+    expect(within(screen.getAllByRole('columnheader')[2]).queryByRole('button')).toBeNull();
   });
 });
