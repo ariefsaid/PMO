@@ -133,6 +133,8 @@ test('JOB-E13 CF-FC-4 a material coordinator sends a material request: start, th
     await page.getByRole('option', { name: `${wo.number} · ${wo.title}` }).click();
     await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);
     await page.getByLabel(/^quantity/i).fill('10');
+    // The work order has no material plan, so the request needs a reason.
+    await page.getByLabel(/why do you need this without a plan/i).fill('Extra for the slab');
     await page.getByRole('button', { name: 'Send for approval' }).click();
     await expect(page).toHaveURL(/\/material-requests\/[0-9a-f-]{36}$/, { timeout: 20_000 });
     requestId = page.url().split('/').pop() ?? '';
