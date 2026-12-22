@@ -165,7 +165,7 @@ const JournalsPage: React.FC = () => {
         </Button>
       </CanWrite> : undefined}
       filterBuilder={<div className="flex min-w-0 flex-wrap items-end gap-3">
-        <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2">
+        <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-[9.5rem_9.5rem]">
           <DateField label={t('journals:list.from', 'From')} value={range.from} max={range.to}
             onChange={(v) => { if (v) setRange((r) => ({ ...r, from: v })); }} />
           <DateField label={t('journals:list.to', 'To')} value={range.to} min={range.from}
