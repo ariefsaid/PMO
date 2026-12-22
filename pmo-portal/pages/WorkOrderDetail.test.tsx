@@ -671,8 +671,9 @@ describe('WorkOrderDetail', () => {
     expect(screen.getByTestId('wo-area-scope')).not.toContainElement(strip);
     // The section navigation follows the record header, with safety evidence below it.
     expect(tabs.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // The band closes with the standard section gap, so it never sits flush on the tab bar.
-    expect(screen.getByTestId('wo-record-band').className).toContain('mb-[var(--space-section)]');
+    // The band closes with the panel gap, and the open area adds no top padding of its own, so no empty band shows between them.
+    expect(screen.getByTestId('wo-record-band').className).toContain('mb-[var(--space-panel-gap)]');
+    expect(screen.getByTestId('wo-area-scope').className).not.toMatch(/\bpt-/);
   });
   it('#3282 places ResponsiblePersonSection in the Scope tab', async () => {
     await renderPage();

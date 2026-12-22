@@ -454,7 +454,7 @@ const WorkOrderDetail: React.FC = () => {
             ]}></RecordHeader></div>
         }
         beforeTabs={
-          <div data-testid="wo-record-band" className="mb-[var(--space-section)] empty:hidden">
+          <div data-testid="wo-record-band" className="mb-[var(--space-panel-gap)] empty:hidden">
             <WorkOrderAheadBadge workOrderId={row.id} alertCount={row.counts.materialAlerts} href={`/projects/${encodeURIComponent(row.project_id)}/orders?wo=${encodeURIComponent(row.id)}`} />
             <React.Suspense fallback={<ListState variant="loading" testId="wo-band-loading" />}>{recordBand}</React.Suspense>
           </div>
@@ -471,7 +471,7 @@ const WorkOrderDetail: React.FC = () => {
         tabsInsetFirstTab="panel"
         onTabIntent={prefetchFromTab}
       >
-      <div role="tabpanel" id={tabPanelId('wo', area)} aria-labelledby={tabId('wo', area)} data-testid={`wo-area-${area}`} className="pt-4 md:pt-6">
+      <div role="tabpanel" id={tabPanelId('wo', area)} aria-labelledby={tabId('wo', area)} data-testid={`wo-area-${area}`}>
         <AreaNotes notes={notes} />
         <React.Suspense fallback={<ListState variant="loading" testId="wo-area-loading" />}>
         <RecordStack className="[&>[data-near-viewport=seen]:empty]:hidden">
