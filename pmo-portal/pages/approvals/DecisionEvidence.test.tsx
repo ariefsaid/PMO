@@ -86,7 +86,8 @@ it('draws the record code at the same small size as the kind badge line', () => 
   expect(screen.getByTestId('decision-evidence-code')).toHaveClass('text-xs');
 });
 
-it('names the person who submitted a timesheet, not its week, as who requested it', () => {
+it('leaves out the requester fact for a timesheet, whose title already names the person, instead of showing its week there', () => {
   render(<MemoryRouter><DecisionEvidenceHeader item={{ kind: 'timesheets', kindLabel: 'Timesheets', code: null, title: 'Tomas Beck', href: null, projectName: null, ...item, requester: 'Week of 14 Dec' }} /></MemoryRouter>);
-  expect(screen.getByText('Requested by').nextSibling).toHaveTextContent('Tomas Beck');
+  expect(screen.queryByText('Requested by')).toBeNull();
+  expect(screen.queryByText('Week of 14 Dec')).toBeNull();
 });

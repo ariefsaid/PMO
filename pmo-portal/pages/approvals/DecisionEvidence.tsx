@@ -112,8 +112,8 @@ export const DecisionEvidenceHeader: React.FC<{
           )}
         </div>
       </div>
-      {/* A timesheet's queue row keeps the week in its requester slot; the person who submitted it is the row title. */}
-      <DecisionEvidenceFacts item={item.kind === 'timesheets' ? { ...item, requester: item.title } : item} />
+      {/* A timesheet's queue row keeps the week in its requester slot, and the person who submitted it is already the title, so that fact is left out. */}
+      <DecisionEvidenceFacts item={item.kind === 'timesheets' ? { ...item, requester: null } : item} />
       {showProject && (
         <div data-testid="decision-evidence-project" className="min-w-0">
           <span className="block text-xs text-muted-foreground">{t('evidence.project', 'Project')}</span>
