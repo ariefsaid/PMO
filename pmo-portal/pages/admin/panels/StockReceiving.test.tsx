@@ -19,11 +19,11 @@ describe('Stock receiving settings', () => {
   it('stages, retries a failed save and persists successfully', async () => {
     h.setEnabled.mockRejectedValueOnce(new Error('no'));
     mount();
-    await userEvent.click(screen.getByRole('checkbox'));
+    await userEvent.click(screen.getByRole('switch'));
     expect(h.setEnabled).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Save failed')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox')).toBeChecked();
+    expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(h.setEnabled).toHaveBeenCalledTimes(2));
     expect(h.setEnabled).toHaveBeenLastCalledWith(true);
@@ -31,11 +31,11 @@ describe('Stock receiving settings', () => {
   it('draws one Settings card with the control in a padded setting row and a shared read-only line', () => {
     h.can = false; mount();
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox').closest('[data-slot="setting-row"]')).not.toBeNull();
+    expect(screen.getByRole('switch').closest('[data-slot="setting-row"]')).not.toBeNull();
     expect(screen.getByText('Only an Admin can change this.')).toHaveAttribute('data-slot', 'settings-readonly-notice');
   });
   it('keeps the control read-only without the existing manage gate', () => {
-    h.can = false; mount(); expect(screen.getByRole('checkbox')).toBeDisabled();
+    h.can = false; mount(); expect(screen.getByRole('switch')).toBeDisabled();
   });
   it('offers retry on load failure', async () => {
     h.error = true; mount(); await userEvent.click(screen.getByRole('button', { name: /retry/i })); expect(h.refetch).toHaveBeenCalled();

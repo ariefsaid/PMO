@@ -26,7 +26,7 @@ const KEY = ['emailNotificationSettings'] as const;
  * UX only: set_email_event_setting / set_email_locale (1223) re-check the Admin role.
  */
 export const EmailNotificationsSetting: React.FC<{ showScheduled?: boolean }> = ({ showScheduled = true }) => {
-  const { t } = useTranslation('emailNotifications');
+  const { t } = useTranslation(['emailNotifications', 'administration']);
   const { toast } = useToast();
   const qc = useQueryClient();
   const canManage = usePermission()('manage', 'orgEmailNotifications');
