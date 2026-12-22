@@ -501,7 +501,7 @@ export function buildOwnClaimQueueItems(
   const items: DecisionQueueItem[] = [];
   for (const row of rows) {
     const mapped = mapEntryToDecisionQueueItem({ key: `expense:${row.claim.id}`, kind: 'expense', createdAt: row.claim.created_at, row }, options);
-    if (mapped && matchesDecisionQueueItem(mapped, options.search)) items.push({ ...mapped, own: true });
+    if (mapped && matchesDecisionQueueItem(mapped, options.search)) items.push({ ...mapped, own: true, requester: options.t('approvalInbox:row.you', 'You') });
   }
   return items.sort(compareDecisionQueueItems);
 }
