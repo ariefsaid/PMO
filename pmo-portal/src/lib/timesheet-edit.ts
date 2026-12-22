@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 // timesheet-edit.ts — framework-free pure helpers for the editable timesheet grid.
 // Parsing / validation / live totals / save-diff (spec §3.2-§3.5, FR-TSE-012/013/014).
 // Unit-proven without rendering; re-used by memoized selectors (no inline .reduce in JSX).
@@ -118,12 +119,16 @@ export function computeTotals(rows: EditRow[]): GridTotals {
  */
 export function saveToastForChangeCount(
   changeCount: number,
+  t: TFunction,
 ): [title: string, sub: string, kind: 'info' | 'success'] {
   if (changeCount === 0) {
-    return ['Nothing to save', 'No changes since the last save', 'info'];
+    return [t('timesheets:saveToast.none', 'Nothing to save'), t('timesheets:saveToast.noneDetail', 'No changes since the last save'), 'info'];
   }
-  const noun = changeCount === 1 ? 'change' : 'changes';
-  return ['Timesheet saved', `${changeCount} ${noun} saved`, 'success'];
+  return [
+    t('timesheets:saveToast.saved', 'Timesheet saved'),
+    t('timesheets:saveToast.count', { count: changeCount, defaultValue_one: '{{count}} change saved', defaultValue_other: '{{count}} changes saved' }),
+    'success',
+  ];
 }
 
 /**
