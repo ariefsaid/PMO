@@ -266,6 +266,21 @@ describe('receive against order workflow', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
     expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ item_id: 'line', quantity: sent }] }));
   });
+  it('D4 in Indonesian a count of 1,5 with passed 1 and rejected 0,5 adds up once and is sent with points', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    h.flagged = true;
+    const user = await mount();
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
+    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '1,5');
+    await user.type(screen.getByLabelText(/^Passed/), '1');
+    await user.type(screen.getByLabelText(/^Rejected/), '0,5');
+    await user.type(screen.getByLabelText(/Why is some rejected/), 'wet');
+    await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
+    expect(screen.queryByText('Passed and rejected must add up to the quantity received.')).not.toBeInTheDocument();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
+    expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ item_id: 'line', quantity: '1.5', rejected: '0.5', reject_note: 'wet' }] }));
+  });
   it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: a counted quantity typed in the other convention ("%s") is refused and nothing is recorded', async (numberLocale, typed) => {
     setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
     onTestFinished(() => resetActiveLocale());

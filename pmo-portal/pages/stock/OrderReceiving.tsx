@@ -153,7 +153,7 @@ export default function OrderReceiving() {
     const found: Record<string, QualityProblem | null> = {};
     for (const line of data?.lines ?? []) {
       const q = readQuantity(quantities[line.id] ?? '');
-      if (line.needs_quality_check && isPositiveDecimal(q)) found[line.id] = qualityProblem(q, checks[line.id] ?? NO_QUALITY);
+      if (line.needs_quality_check && isPositiveDecimal(q)) found[line.id] = qualityProblem(quantities[line.id] ?? '', checks[line.id] ?? NO_QUALITY);
     }
     setProblems(found);
     if (Object.values(found).every((p) => p === null)) setConfirm(true);

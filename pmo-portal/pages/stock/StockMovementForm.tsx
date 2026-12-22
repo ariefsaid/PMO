@@ -37,7 +37,7 @@ import {
 } from '@/src/hooks/useStock';
 import { parseRefusal } from '@/src/lib/refusals';
 import { AppError } from '@/src/lib/appError';
-import { isPositiveDecimal, isWholeQuantity, readQuantity, parseUnitCost } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, readQuantity, parseUnitCost, typedQuantityText } from '@/src/lib/stockFormat';
 import type { StockDocumentInput, StockDocumentKind, StockLineInput } from '@/src/lib/db/stockDocuments';
 import StockCount from './StockCount';
 import { DateField } from '@/src/components/blocks/fields';
@@ -223,7 +223,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
       const parsedCost = clientTag(l) ? '0' : parseUnitCost(l.unitCost);
       const cost = parsedCost ?? '';
       if (kind === 'receive' && !/^\d+(\.\d{1,4})?$/.test(cost)) e[`cost${l.key}`] = t('form.errors.unitCost');
-      const problem = needsCheck(l) && isPositiveDecimal(q) ? qualityProblem(q, l.quality) : null;
+      const problem = needsCheck(l) && isPositiveDecimal(q) ? qualityProblem(l.quantity, l.quality) : null;   // the typed text: it is read once, inside
       if (problem) e[`quality${l.key}`] = problem;
       return {
         itemId: l.itemId ?? '', quantity: q,
@@ -265,8 +265,8 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const placeName = (id: string) => { const w = (warehouses.data ?? []).find((x) => x.id === id); return w ? `${w.code} - ${w.name}` : ''; };
   const summary = lines.map((l) => {
     const item = l.itemId ? itemById.get(l.itemId) : undefined;
-    const check = needsCheck(l) ? ` (${t('quality.summary', { passed: readQuantity(l.quality.passed), rejected: readQuantity(l.quality.rejected) })})` : '';
-    return `${item ? `${item.code} - ${item.name}` : ''}: ${readQuantity(l.quantity)} ${unitCodeOfLine(l)}${check}`.trim();
+    const check = needsCheck(l) ? ` (${t('quality.summary', { passed: typedQuantityText(l.quality.passed), rejected: typedQuantityText(l.quality.rejected) })})` : '';
+    return `${item ? `${item.code} - ${item.name}` : ''}: ${typedQuantityText(l.quantity)} ${unitCodeOfLine(l)}${check}`.trim();
   });
 
   async function submit(post = true) {

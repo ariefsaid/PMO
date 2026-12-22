@@ -33,7 +33,7 @@ import { EquipmentNavigation } from './EquipmentNavigation';
 import { useUsers } from '@/src/hooks/useUsers';
 import { type EquipmentAssetRow, type EquipmentUsageWithRejecter as EquipmentUsageRow, type UsageInput } from '@/src/lib/db/equipment';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
-import { formatDay, formatNumberMax2, formatWeekdayDay } from '@/src/lib/format';
+import { formatDay, formatNumberMax2, formatWeekdayDay, normalizeTypedDecimal } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { addDays, fromIso, mondayOf, weekDays } from './equipmentWeek';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -41,7 +41,7 @@ import { CostAttributionFields } from '@/src/components/workOrders/CostAttributi
 import { NO_ATTRIBUTION, type CostAttribution } from '@/src/lib/repositories/workOrderCosts';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
-import { unitCostFieldText, readDecimalText } from '@/src/lib/stockFormat';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
 type Field = 'quantity' | 'fuel_litres' | 'trips';
 type Kind = 'work' | 'standby';
 /** One grid line: an (asset, project, kind, work order, discipline) slot, or a fuel/trips line opened under it. */
@@ -229,7 +229,7 @@ const EquipmentUsagePage: React.FC = () => {
     const unit = entry?.unit ?? asset?.default_unit ?? 'hours';
     // Typed text is read in the viewer's number convention; text in the other one stays unreadable and is refused below.
     const typed = text.trim();
-    const raw = typed === '' ? '' : readDecimalText(typed, 2) ?? `?${typed}`;
+    const raw = typed === '' ? '' : normalizeTypedDecimal(typed, 2) ?? `?${typed}`;
     setProblem(null);
     setClash(null);
     if (raw !== '') safeTrack(() => trackJobStarted('ENG-10', 'CF-FC-5', 'CF-EQ-4'));

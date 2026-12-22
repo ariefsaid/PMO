@@ -4,7 +4,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/src/auth/useAuth';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
-import { formatDay, formatInstantTime } from '@/src/lib/format';
+import { formatDay, formatInstantTime, normalizeTypedDecimal } from '@/src/lib/format';
 import { clearMaterialRequestDraft, loadMaterialRequestDraft, saveMaterialRequestDraft, watchSignOutForMaterialRequestDrafts } from './materialRequests/materialRequestDraftStore';
 import { safeTrack, trackFormOutcome, trackFormRetried, trackFormValidationFailed, trackJobStarted } from '@/src/lib/analytics';
 import { PlanFigures } from './materialRequests/PlanFigures';
@@ -32,7 +32,7 @@ import { useMaterialRequestMinLead, useLinePlans, useMaterialRequest, useMateria
 import { useLiveSections, useSectionLinePlans } from '@/src/hooks/useWorkOrderSectionMaterials';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { draftLineErrors, hasNoPlan, linePlanStatus } from '@/src/lib/repositories/materialRequests';
-import { isPositiveDecimal, isWholeQuantity, unitCostFieldText, readQuantity, readDecimalText } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, parseQuantity, readQuantity, unitCostFieldText } from '@/src/lib/stockFormat';
 import { useRefusalText } from './materialRequests/useMaterialRequestText';
 import { UsageWarning } from './materialRequests/UsageWarning';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
@@ -106,7 +106,7 @@ const MaterialRequestNewPage: React.FC = () => {
       || toWarehouseId !== (req.toWarehouseId ?? '')
       || note !== (req.note ?? '')
       || lines.length !== req.lines.length
-      || lines.some((l, i) => l.itemId !== req.lines[i]?.itemId || l.quantity !== String(req.lines[i]?.quantity ?? '') || l.reason !== (req.lines[i]?.overPlanReason ?? ''))
+      || lines.some((l, i) => l.itemId !== req.lines[i]?.itemId || parseQuantity(l.quantity) !== String(req.lines[i]?.quantity ?? '') || l.reason !== (req.lines[i]?.overPlanReason ?? ''))
     ))
     : Boolean(projectId || workOrderId || sectionId || pickedNeededBy || toWarehouseId || note || lines.some((l) => l.itemId || l.quantity || l.reason)));
   const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: (leave) => setBlockedLeave(() => leave) });
@@ -196,7 +196,7 @@ const MaterialRequestNewPage: React.FC = () => {
   const extraErrors = lines.map((l, i): 'duplicateItem' | 'quantityDecimals' | 'wholeOnly' | undefined => {
     const v = readQuantity(l.quantity);
     if (l.itemId && lines.findIndex((x) => x.itemId === l.itemId) !== i) return 'duplicateItem';
-    const wide = readDecimalText(l.quantity.trim(), 12);
+    const wide = normalizeTypedDecimal(l.quantity.trim(), 12);
     if (wide !== null && /^\d+\.\d{4,}$/.test(wide)) return 'quantityDecimals';
     const unitId = items?.find((x) => x.id === l.itemId)?.unit_id;
     if (isPositiveDecimal(v) && unitId && wholeByUnit.get(unitId) && !isWholeQuantity(v)) return 'wholeOnly';

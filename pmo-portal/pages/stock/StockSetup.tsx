@@ -5,7 +5,7 @@ import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
-import { unitCostFieldText, readDecimalText } from '@/src/lib/stockFormat';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
 import { stockUnitName } from '@/src/lib/i18n/stockUnitLabel';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -50,6 +50,7 @@ import type {
 import { type Column, type RowMenuItem } from '@/src/components/templates/table';
 import { RowMenu } from '@/src/components/templates/table/RowMenu';
 import { SettingsRecordList } from '@/src/components/templates/table/SettingsRecordList';
+import { normalizeTypedDecimal } from '@/src/lib/format';
 type Tab = 'units' | 'warehouses';
 type Table = 'stock_units' | 'stock_warehouses';
 const TABLE: Record<Tab, Table> = { units: 'stock_units', warehouses: 'stock_warehouses' };
@@ -375,7 +376,7 @@ const MasterFormModal: React.FC<FormProps> = ({ which, row, projects, onClose, o
     const e: Partial<Record<keyof Values, string>> = {};
     if (!v.code.trim()) e.code = t(`setup.form.${k}.codeRequired`);
     if (!v.name.trim()) e.name = t(`setup.form.${k}.nameRequired`);
-    if (which === 'warehouses' && v.cover.trim() && !/^\d+(\.\d{1,2})?$/.test(readDecimalText(v.cover.trim(), 2) ?? '?')) e.cover = t('setup.form.warehouse.coverInvalid');
+    if (which === 'warehouses' && v.cover.trim() && !/^\d+(\.\d{1,2})?$/.test(normalizeTypedDecimal(v.cover.trim(), 2) ?? '?')) e.cover = t('setup.form.warehouse.coverInvalid');
     return e;
   };
   const form = useEntityForm<Values>({
@@ -406,7 +407,7 @@ const MasterFormModal: React.FC<FormProps> = ({ which, row, projects, onClose, o
           const input: StockUnitInput = { code: v.code, name: v.name, wholeOnly: v.wholeOnly };
           if (row) await m.updateUnit.mutateAsync({ id: row.id, input }); else await m.createUnit.mutateAsync(input);
         } else {
-          const input: StockWarehouseInput = { code: v.code, name: v.name, kind: v.kind, projectId: v.kind === 'vendor' ? null : v.projectId || null, coverValue: v.cover.trim() ? readDecimalText(v.cover.trim(), 2) : null, ...(v.kind === 'vendor' ? { vendorCompanyId: v.vendorCompanyId || null } : whRow?.kind === 'vendor' ? { vendorCompanyId: null } : {}) };
+          const input: StockWarehouseInput = { code: v.code, name: v.name, kind: v.kind, projectId: v.kind === 'vendor' ? null : v.projectId || null, coverValue: v.cover.trim() ? normalizeTypedDecimal(v.cover.trim(), 2) : null, ...(v.kind === 'vendor' ? { vendorCompanyId: v.vendorCompanyId || null } : whRow?.kind === 'vendor' ? { vendorCompanyId: null } : {}) };
           if (row) await m.updateWarehouse.mutateAsync({ id: row.id, input }); else await m.createWarehouse.mutateAsync(input);
         }
         safeTrack(() => trackJobDone('ADM-4'));

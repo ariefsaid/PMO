@@ -20,14 +20,14 @@ import { useStockItems, useStockUnits } from '@/src/hooks/useStock';
 import { useStandardMatchCounts, useUsageStandardMutations, useUsageStandards } from '@/src/hooks/useUsageStandards';
 import { USAGE_STANDARDS_PAGE_SIZE, type UsageStandardRow, type UsageStandardInput } from '@/src/lib/repositories/usageStandards';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { formatNumberExact } from '@/src/lib/format';
-import { unitCostFieldText, readDecimalText } from '@/src/lib/stockFormat';
+import { formatNumberExact, normalizeTypedDecimal } from '@/src/lib/format';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
 
 import { DataTable, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/templates/table';
 import { usePageSize } from '@/src/hooks/usePageSize';
 /** `0.050000` -> `0.05`; the standard is shown as typed, without trailing zeros. */
 /** Typed text read in the viewer's number convention as the dot string the database takes; null when unreadable. */
-const readDecimal = (text: string, scale: number): string | null => readDecimalText(text.trim(), scale);
+const readDecimal = (text: string, scale: number): string | null => normalizeTypedDecimal(text.trim(), scale);
 const plain = (v: string): string => (v.includes('.') ? v.replace(/0+$/, '').replace(/\.$/, '') : v);
 
 type Values = { itemId: string; workUnit: string; boqCodePrefix: string; qtyPerUnit: string; marginPct: string };

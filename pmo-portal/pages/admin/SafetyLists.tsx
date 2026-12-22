@@ -15,7 +15,8 @@ import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { listConflict, saveListItem } from './settingsListConflict';
 import type { SafetyFigureKey, SafetyTargets as Targets } from '@/src/lib/safetyDay';
-import { unitCostFieldText, readDecimalText } from '@/src/lib/stockFormat';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
+import { normalizeTypedDecimal } from '@/src/lib/format';
 
 type Row = { id: string; label: string; archived_at: string | null };
 type Change =
@@ -281,7 +282,7 @@ function SafetyTargetsContent({ canManage, onDirtyChange }: { canManage: boolean
     // An untouched figure keeps its stored number. Typed text is read in the viewer's number convention and refused in the other one.
     const typed = draft[figure.key]?.trim();
     if (typed === undefined ? existing == null : !typed) continue;
-    const plain = typed === undefined ? String(figure.hours ? (existing as number) / 60 : existing) : readDecimalText(typed, 8);
+    const plain = typed === undefined ? String(figure.hours ? (existing as number) / 60 : existing) : normalizeTypedDecimal(typed, 8);
     const value = plain === null ? Number.NaN : Number(plain) * (figure.hours ? 60 : 1);
     if (!Number.isFinite(value) || value < 0 || value > 2147483647 || Math.abs(value - Math.round(value)) > 1e-8) {
       invalidKey ??= figure.key;

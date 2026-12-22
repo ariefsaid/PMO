@@ -11,7 +11,8 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useAttendanceTarget, useSetAttendanceTarget } from '@/src/hooks/useAttendanceRate';
 import { attendanceTargetIssue } from '@/src/lib/db/attendanceRate';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { unitCostFieldText, readDecimalText } from '@/src/lib/stockFormat';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
+import { normalizeTypedDecimal } from '@/src/lib/format';
 
 /**
  * Administration › Projects › Attendance target (#2706, FR-ATR-001..003).
@@ -41,7 +42,7 @@ function AttendanceEditor() {
     const trimmed = shown.trim();
     if (trimmed === '') return null;
     // Read in the viewer's number convention; text in the other one is refused, never guessed.
-    const plain = readDecimalText(trimmed, 6);
+    const plain = normalizeTypedDecimal(trimmed, 6);
     return plain === null ? Number.NaN : Number(plain);
   };
 

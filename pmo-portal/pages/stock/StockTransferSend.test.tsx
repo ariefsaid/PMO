@@ -134,6 +134,16 @@ describe('StockTransferSend (AC-TST-023)', () => {
     expect(h.send.mock.calls[0][0].lines).toEqual([{ itemId: 'i1', quantity: posted }]);
   });
 
+  it('the confirmation prints an Indonesian 1,125 as typed, never as 1.125', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    await fillValidTransfer('1,125');
+    await userEvent.click(screen.getByRole('button', { name: 'Send stock transfer' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('PIPE - Pipe: 1,125 pc')).toBeInTheDocument();
+  });
+
   it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: a quantity typed in the other convention ("%s") is refused and nothing is sent', async (numberLocale, typed) => {
     setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
     onTestFinished(() => resetActiveLocale());

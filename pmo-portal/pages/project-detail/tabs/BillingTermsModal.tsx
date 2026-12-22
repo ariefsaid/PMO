@@ -15,7 +15,8 @@ import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { BillingStepTemplatesModal } from './BillingStepTemplatesModal';
 import { useProjectBillingTerms, useSaveBillingTerms } from '@/src/hooks/useBillingStages';
 import type { StageTemplateInput } from '@/src/lib/db/billingStages';
-import { unitCostFieldText, readDecimalText } from '@/src/lib/stockFormat';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
+import { normalizeTypedDecimal } from '@/src/lib/format';
 
 /**
  * The project's billing terms (#2522, #1572): the ordered billing stages each new progress claim must pass, the monthly
@@ -97,7 +98,7 @@ export const BillingTermsModal: React.FC<{ projectId: string; onClose: () => voi
     if (rows === null || query.isError || query.isPending) return;
     const dayNum = day.trim() === '' ? null : Number(day);
     const warnNum = Number(warn);
-    const plainRetention = readDecimalText(retention.trim(), 2);
+    const plainRetention = normalizeTypedDecimal(retention.trim(), 2);
     const pct = plainRetention === null ? Number.NaN : Number(plainRetention);
     const next = {
       day: dayNum !== null && !(Number.isInteger(dayNum) && dayNum >= 1 && dayNum <= 31),

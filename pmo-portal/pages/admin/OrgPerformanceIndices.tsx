@@ -11,12 +11,13 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { usePerformanceSettings, useSavePerformanceSettings } from '@/src/hooks/useWorkOrderPerformance';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { unitCostFieldText, readDecimalText } from '@/src/lib/stockFormat';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
 import { bandsValid } from '@/src/lib/workOrderPerformance';
+import { normalizeTypedDecimal } from '@/src/lib/format';
 
 /** Parses a band typed in the viewer's number convention (0,9 in Indonesian, 0.9 in English); null when it is not a number in that convention. */
 function parseBand(raw: string): number | null {
-  const plain = raw.trim() === '' ? null : readDecimalText(raw.trim(), 6);
+  const plain = raw.trim() === '' ? null : normalizeTypedDecimal(raw.trim(), 6);
   return plain === null ? null : Number(plain);
 }
 

@@ -843,4 +843,23 @@ describe('E07 shared FormBar on MaterialRequestNew', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByTestId('mrq-detail')).toBeInTheDocument();
   });
+
+  it('an untouched draft with the stored quantity 2.5 shows "2,5" in Indonesian and is still clean: Cancel asks nothing', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => { resetActiveLocale(); h.existing = null; });
+    h.existing = { projectId: 'p1', workOrderId: 'w1', neededBy: '2026-11-25', note: null, lines: [{ id: 'l1', itemId: 'i1', quantity: 2.5, overPlanReason: null }], events: [] };
+    render(
+      <MemoryRouter initialEntries={['/material-requests/r1/edit']}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/material-requests/:requestId/edit" element={<MaterialRequestNewPage />} />
+            <Route path="/material-requests/:requestId" element={<div data-testid="mrq-detail">Detail</div>} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByDisplayValue('2,5')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByTestId('mrq-detail')).toBeInTheDocument();
+  });
 });

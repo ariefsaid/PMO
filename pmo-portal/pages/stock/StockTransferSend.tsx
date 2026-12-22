@@ -21,7 +21,7 @@ import { useStockKeepers, useKeptLocations, useMyStockLocations, useMySupervised
 import { usePermission } from '@/src/auth/usePermission';
 import { useTransferRefresh, useTransferSettings, useDestinationSupervisor } from '@/src/hooks/useStockTransfers';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
-import { isPositiveDecimal, isWholeQuantity, readQuantity } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, readQuantity, typedQuantityText } from '@/src/lib/stockFormat';
 import { classifyReadError } from '@/src/lib/analytics/openAttribution';
 import { defaultReceiver, receiverCandidates } from '@/src/lib/stockReceivers';
 import { stockTransfersRepository } from '@/src/lib/repositories/stockTransfers';
@@ -157,7 +157,7 @@ const StockTransferSend: React.FC = () => {
   // What the guard names: each line's item with its quantity and unit; the description carries both locations.
   const summary = lines.map((l) => {
     const item = l.itemId ? itemById.get(l.itemId) : undefined;
-    return `${item ? `${item.code} - ${item.name}` : ''}: ${readQuantity(l.quantity)} ${unitCodeOf(l.itemId)}`.trim();
+    return `${item ? `${item.code} - ${item.name}` : ''}: ${typedQuantityText(l.quantity)} ${unitCodeOf(l.itemId)}`.trim();
   });
 
   const submit = async () => {
