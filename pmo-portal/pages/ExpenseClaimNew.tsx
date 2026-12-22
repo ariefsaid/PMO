@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { preventImplicitApproval } from '@/src/components/blocks/form/preventImplicitApproval';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
@@ -155,7 +156,7 @@ const ExpenseClaimNew: React.FC = () => {
     setSubmitted(true);
     if (!title.trim() || invalidLine) {
       setError(t('expenseClaims:new.validation', 'Enter a title and complete any expense line you start.'));
-      window.scrollTo({ top: 0 });
+      focusFirstInvalid();
       return;
     }
     saveInFlight.current = true;
@@ -315,7 +316,7 @@ const ExpenseClaimNew: React.FC = () => {
             : null;
           return (
             <div key={index} role="group" aria-label={t('expenseClaims:new.lineGroup', 'Expense line {{number}}', { number: index + 1 })}
-              className={isDesktop ? `${LINE_GRID} items-center py-1.5` : 'grid grid-cols-2 gap-x-3 gap-y-3 border-b border-border py-3'}>
+              className={isDesktop ? `${LINE_GRID} items-start py-1.5` : 'grid grid-cols-2 gap-x-3 gap-y-3 border-b border-border py-3'}>
               {isDesktop
                 ? <>{dateField}{typeField}{descriptionField}{amountField}{removeButton ?? <span />}</>
                 // Phone: Date and Amount share a row; Type gets the full width so a long Bahasa type is never cut.
