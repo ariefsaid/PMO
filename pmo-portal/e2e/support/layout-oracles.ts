@@ -15,11 +15,19 @@ export async function findBleeders(page: Page, vw: number) {
       return false;
     };
     const inClippedBox = new Function(`return ${hiddenSrc}`)() as (el: Element) => boolean;
+    // Text cut with an ellipsis stays inside its row. Its hidden tail still measures wider than the screen.
+    const cutByEllipsis = (el: Element): boolean => {
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const s = getComputedStyle(p);
+        if (s.textOverflow === 'ellipsis' && s.overflowX !== 'visible' && p.getBoundingClientRect().right <= vw + tol) return true;
+      }
+      return false;
+    };
     const out: { tag: string; cls: string; right: number; text: string }[] = [];
     document.querySelectorAll('body *').forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return;
-      if (r.right > vw + tol && !inScroller(el) && !inClippedBox(el)) {
+      if (r.right > vw + tol && !inScroller(el) && !inClippedBox(el) && !cutByEllipsis(el)) {
         out.push({
           tag: el.tagName.toLowerCase(),
           cls: (el.getAttribute('class') ?? '').slice(0, 60),
