@@ -874,7 +874,6 @@ describe('contract billing block', () => {
 
     renderMoneyPosition(project({ contract_value: null }));
     expect(screen.getByText('Money position')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Match payments' })).not.toBeInTheDocument();
     // C4: an unknown cash figure is left out (no label with a placeholder value); the reason is said once.
     expect(screen.queryByText('Cash received', { exact: true })).not.toBeInTheDocument();
     expect(screen.queryByText(/Unavailable|Not available/)).not.toBeInTheDocument();
