@@ -541,10 +541,6 @@ const ApprovalsPageBody: React.FC = () => {
       ? caughtUpLabels[0]
       : `${caughtUpLabels.slice(0, -1).join(', ')} ${t('approvals.caughtUp.and', 'and')} ${caughtUpLabels[caughtUpLabels.length - 1]}`;
 
-  // The sentence about ERPNext is for an organisation that has an accounting connection. While that is unknown it stays.
-  const erpOwnership = useExternalDomainOwnership();
-  const hasErpConnection = !erpOwnership.data || erpOwnership.data.length > 0;
-
   const excludeKinds = useMemo<WaitingKind[]>(() => {
     const excluded: WaitingKind[] = [];
     if (tsError) excluded.push('timesheets');
@@ -1122,9 +1118,9 @@ const ApprovalsPageBody: React.FC = () => {
                 <div className="text-base font-semibold">
                   {t('approvals.caughtUp.title', 'Nothing is waiting on you.')}
                 </div>
-                {hasErpConnection && <p className="max-w-[60ch] text-control text-muted-foreground">
+                <ErpScopeNote>
                   {t('approvals.caughtUp.sub', 'No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.', { kinds: caughtUpKinds })}
-                </p>}
+                </ErpScopeNote>
                 {canApproveTimesheets && (correctionSheets?.length ?? 0) > 0 && (
                   <Link to={{ hash: '#approvals-history' }} replace className={buttonClasses('ghost', 'sm')}>
                     {t('approvalInbox:openHistory', 'Open approved history')} ›
@@ -1285,6 +1281,16 @@ const ApprovalsPageBody: React.FC = () => {
       </ListPage>
     </ApprovalSearchProvider>
   );
+};
+
+/**
+ * The empty queue's sentence about ERPNext is for an organisation that has an accounting connection.
+ * While that is unknown it stays. It reads the connection only here, so the rest of the page needs no extra read.
+ */
+const ErpScopeNote: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const ownership = useExternalDomainOwnership();
+  if (ownership.data && ownership.data.length === 0) return null;
+  return <p className="max-w-[60ch] text-control text-muted-foreground">{children}</p>;
 };
 
 /** N7: every list below reads its rows from one shared `approvals_inbox()` request (see `useApprovalsInbox`). */

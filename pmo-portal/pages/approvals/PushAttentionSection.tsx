@@ -23,8 +23,8 @@ function PushCount({ rows }: { rows: Array<{ push_state: string }> }) {
   const held = rows.length - failed;
   return (
     <>
-      {held > 0 && <span data-testid="push-held-count" className="text-control font-normal tabular-nums text-muted-foreground">{t('approvals.pushAttention.heldCount', '{{count}} held', { count: held })}</span>}
-      {failed > 0 && <span data-testid="push-failed-count" className="text-control font-medium tabular-nums text-destructive-text">{t('approvals.pushAttention.failedCount', '{{count}} failed', { count: failed })}</span>}
+      {held > 0 && <span data-testid="push-held-count" className="text-control font-normal tabular-nums text-muted-foreground">{t('approvalInbox:pushCount.held', '{{count}} held', { count: held })}</span>}
+      {failed > 0 && <span data-testid="push-failed-count" className="text-control font-medium tabular-nums text-destructive-text">{t('approvalInbox:pushCount.failed', '{{count}} failed', { count: failed })}</span>}
     </>
   );
 }

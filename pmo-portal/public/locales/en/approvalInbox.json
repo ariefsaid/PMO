@@ -101,5 +101,9 @@
   },
   "ownRequestRule": "Approving your own request is not allowed.",
   "evidenceReload": "Evidence has not loaded. Reload it before you decide.",
-  "ownExpense": "You submitted this claim. Another user must approve it."
+  "ownExpense": "You submitted this claim. Another user must approve it.",
+  "pushCount": {
+    "failed": "{{count}} failed",
+    "held": "{{count}} held"
+  }
 }
