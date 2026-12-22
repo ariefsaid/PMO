@@ -1,6 +1,6 @@
 /** #2685 AC-MRI-015 — a decided step leaves the inbox without a reload (the decision refreshes the material-request queries). */
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
@@ -18,6 +18,16 @@ vi.mock('../materialRequests/shared', () => ({ RequestWorkOrder: () => <a href="
 
 import { MaterialRequestApprovalSection } from './MaterialRequestApprovalSection';
 import { MATERIAL_REQUEST_QUERY_ROOT } from '@/src/hooks/useMaterialRequests';
+
+// The first render of this section pays the cold cost of the module graph and the language files, which can pass the
+// one second a find query waits. Render it once here, outside any test's wait, so each test measures only its own work.
+beforeAll(async () => {
+  h.waiting.mockResolvedValue([{ requestId: 'mr-7', stepPosition: 1, role: 'Finance', label: 'Stock check', actingFor: null, submittedAt: '2026-11-20T08:00:00Z' }]);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<MemoryRouter><QueryClientProvider client={qc}><MaterialRequestApprovalSection /></QueryClientProvider></MemoryRouter>);
+  await screen.findByRole('link', { name: 'MR-0007' }, { timeout: 15_000 });
+  cleanup();
+}, 30_000);
 
 describe('AC-MRI-012 row markup', () => {
   it('no link sits inside another link, and the request number is the one link to the request', async () => {
