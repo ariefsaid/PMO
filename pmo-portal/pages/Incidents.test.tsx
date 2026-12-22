@@ -323,7 +323,7 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
     });
     // The block has no separate Clear-all bar: each control clears itself — the pill back to All,
     // the search box empty — and the address returns to the unfiltered list.
-    await userEvent.click(screen.getByRole('button', { name: /^All incidents$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^All incidents\s*\d*$/ }));
     await userEvent.clear(screen.getByLabelText(/Search incidents/i));
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
   });

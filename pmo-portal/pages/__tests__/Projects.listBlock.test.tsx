@@ -162,7 +162,7 @@ describe('Projects on assembled ListPage block (#3278)', () => {
     await user.click(screen.getByRole('tab', { name: 'Ongoing' }));
     expect(within(screen.getByTestId('projects-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('1 of 2 projects');
     expect(screen.queryByText('Alpha Terminal')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: 'All' }));
+    await user.click(screen.getByRole('tab', { name: /^All\s*\d*$/ }));
 
     const getProjectOrder = () =>
       screen.getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('link')[0].textContent);

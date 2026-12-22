@@ -175,7 +175,7 @@ describe('Sales pipeline floor — scope tabs', () => {
     expect(screen.queryByText('Won Deal Alpha')).not.toBeInTheDocument();
     expect(screen.getByText('Northwind ERP Rollout')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('tab', { name: /^All$/ }));
+    await userEvent.click(screen.getByRole('tab', { name: /^All\s*\d*$/ }));
     await waitFor(() => expect(screen.getByText('Won Deal Alpha')).toBeInTheDocument());
   });
 

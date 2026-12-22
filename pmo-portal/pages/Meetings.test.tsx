@@ -765,7 +765,7 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
     await userEvent.click(screen.getByRole('button', { name: 'Archived' }));
     expect(screen.getByTestId('location-probe').dataset.search).toBe('?archived=1');
-    await userEvent.click(screen.getByRole('button', { name: /^All meetings$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^All meetings\s*\d*$/ }));
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
     expect(within(screen.getByTestId('meetings-toolbar-row')).queryByRole('button', { name: /filter by project filter options/i })).not.toBeInTheDocument();
   });

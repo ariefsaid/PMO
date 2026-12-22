@@ -34,7 +34,7 @@ test('AC-CODE-003: PMO Project Number and Client Project Code are separately vis
   const findProjectBy = async (value: string) => {
     await page.goto('/projects');
     await expect(page.getByTestId('projects-loading')).not.toBeVisible({ timeout: 20_000 });
-    await page.getByRole('tab', { name: 'All', exact: true }).click();
+    await page.getByRole('tab', { name: /^All\s*\d*$/ }).click();
     await page.getByRole('tab', { name: 'Table', exact: true }).click();
     const search = page.getByLabel('Search projects');
     await search.fill(value);
