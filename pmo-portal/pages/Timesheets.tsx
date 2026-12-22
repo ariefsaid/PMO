@@ -42,7 +42,7 @@ import { useTimesheetWeekEditor } from './timesheets/useTimesheetWeekEditor';
 import { TimesheetWeekToolbar } from './timesheets/TimesheetWeekToolbar';
 import { TimesheetWeekActions } from './timesheets/TimesheetWeekActions';
 import { TimesheetRowIdentity } from './timesheets/TimesheetRowIdentity';
-import { TimesheetAttributionSummary, TimesheetDisciplineLabel } from './timesheets/TimesheetAttributionSummary';
+import { TimesheetAttributionSummary, TimesheetDisciplineLabel, TimesheetRowEdit } from './timesheets/TimesheetAttributionSummary';
 import { useTimesheetSpkRequirements } from './timesheets/useTimesheetSpkRequirements';
 import { spkBarMessage } from './timesheets/timesheetSpkRequirement';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
@@ -293,7 +293,20 @@ const TimesheetsPage: React.FC = () => {
     project: (
       <>
         {projectsPending ? <span role="status">{t('timesheets:picker.loading', 'Loading projects…')}</span> : projectsError ? (
-          <span role="alert">{t('timesheets:picker.error', 'Projects could not be loaded.')} <Button variant="outline" onClick={() => refetchProjects()}>{t('timesheets:picker.retry', 'Retry projects')}</Button></span>
+          <div role="alert" data-testid="timesheets-picker-error" className="flex flex-col items-start gap-2">
+            <div className="flex items-start gap-2">
+              <Icon name="alert" aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive-text" />
+              <div className="grid gap-0.5">
+                <p className="text-control font-medium text-foreground">{t('timesheets:picker.error', 'Projects could not be loaded.')}</p>
+                <p className="text-control text-muted-foreground">{t('timesheets:picker.errorCause', 'The connection or the server has a problem.')}</p>
+              </div>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => refetchProjects()}>
+              <Icon name="refresh" aria-hidden />
+              {t('timesheets:picker.retry', 'Retry projects')}
+            </Button>
+            <p className="text-control text-muted-foreground">{t('timesheets:picker.loadFirst', 'Load the projects first to add a row.')}</p>
+          </div>
         ) : (
           <Combobox id="ts-add-project" noun="project" label={t('timesheets.addAProject', 'Add a project')} compact hideLabel
             value={chosenProject} onChange={(value) => { setChosenProject(value || null); setChosenAttribution({ workOrderId: null, disciplineId: null }); }}
@@ -442,10 +455,16 @@ const TimesheetsPage: React.FC = () => {
             hideMobileWeekTotal={!isDesktop}
             onAddRow={() => setAddOpen(true)} addRowLabel={t('timesheets:addRow', 'Add row')} draftRow={draftRow}
             emptyContent={
-              // The approved empty week is one compact row: the message, then the copy with its reason. The grid's own "Add row" follows.
-              <div data-testid="timesheets-empty" className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-3">
-                <p className="text-control font-medium text-foreground">{t('timesheets.emptyEdit.title', 'No hours logged this week')}</p>
+              // The approved empty week: one line, then the two ways to fill it, side by side.
+              <div data-testid="timesheets-empty" className="grid justify-items-start gap-3 px-3.5 py-4 text-start">
+                <p className="text-control font-medium text-foreground">{t('timesheets.emptyEdit.title', 'No rows this week yet.')}</p>
                 <div data-testid="timesheets-empty-actions" className="flex flex-wrap items-center gap-2">
+                  <span data-testid="timesheets-add-project-control">
+                    <Button variant="outline" onClick={() => setAddOpen(true)}>
+                      <Icon name="plus" aria-hidden />
+                      {t('timesheets:addRow', 'Add row')}
+                    </Button>
+                  </span>
                   <Button variant="outline" onClick={copyLastWeek} disabled={copyDisabled} title={copyDisabledReason ?? undefined}>
                     <Icon name="clipboard-check" aria-hidden />
                     {copyLabel}
@@ -455,7 +474,8 @@ const TimesheetsPage: React.FC = () => {
                   )}
                 </div>
               </div>}
-            renderAttribution={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetAttributionSummary row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} missing={spk.missing.includes(rowId)} enabled={afterFirstData} /> : null; }}
+            renderAttribution={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetAttributionSummary hideEdit row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} missing={spk.missing.includes(rowId)} enabled={afterFirstData} /> : null; }}
+            renderRowTools={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetRowEdit row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} enabled={afterFirstData} /> : null; }}
             renderDiscipline={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetDisciplineLabel id={row.attribution.disciplineId} enabled={afterFirstData} /> : null; }}
             renderIdentity={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetRowIdentity {...row} enabled={afterFirstData} missing={spk.missing.includes(rowId)} /> : null; }} />
         ) : (

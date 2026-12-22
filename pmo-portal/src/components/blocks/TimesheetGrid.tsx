@@ -77,6 +77,8 @@ export interface TimesheetGridProps {
   renderAttribution?: (rowId: string) => React.ReactNode;
   renderDiscipline?: (rowId: string) => React.ReactNode;
   renderIdentity?: (rowId: string) => React.ReactNode;
+  /** Editable mode: the row's edit control, drawn on one line with the note control under the row's identity. */
+  renderRowTools?: (rowId: string) => React.ReactNode;
   /** Editable mode: shows the "Add row" trigger as the last row inside the grid. */
   onAddRow?: () => void;
   addRowLabel?: string;
@@ -124,6 +126,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
   renderAttribution,
   renderDiscipline,
   renderIdentity,
+  renderRowTools,
   onAddRow,
   addRowLabel,
   draftRow,
@@ -173,6 +176,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
         renderAttribution={renderAttribution}
         renderDiscipline={renderDiscipline}
         renderIdentity={renderIdentity}
+        renderRowTools={renderRowTools}
         onAddRow={onAddRow}
         addRowLabel={addRowLabel}
         draftRow={draftRow}
@@ -199,6 +203,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
       renderAttribution={renderAttribution}
       renderDiscipline={renderDiscipline}
       renderIdentity={renderIdentity}
+      renderRowTools={renderRowTools}
       onAddRow={onAddRow}
       addRowLabel={addRowLabel}
       draftRow={draftRow}
@@ -228,7 +233,7 @@ type GridBodyProps = Omit<TimesheetGridProps, 'hideMobileWeekTotal' | 'editable'
  */
 const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
   days, rows, className, editable, notes, rawHours, invalidCells, editTotals, grandTotal, dailyTotals,
-  onCellChange, onNoteChange, onDeleteRow, renderAttribution, renderDiscipline, renderIdentity,
+  onCellChange, onNoteChange, onDeleteRow, renderAttribution, renderDiscipline, renderIdentity, renderRowTools,
   onAddRow, addRowLabel, draftRow, emptyContent,
 }) => {
   const { t } = useTranslation();
@@ -259,12 +264,7 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
         </>
       )}
       {/* AC-W6-IXD-NOTE (B-4): an empty note is a quiet "+ Note" button; content shows expanded. */}
-      <NoteCell
-        rowId={r.id}
-        project={r.project}
-        value={notes?.[r.id] ?? ''}
-        onNoteChange={onNoteChange}
-      />
+      <RowTools rowId={r.id} project={r.project} note={notes?.[r.id] ?? ''} onNoteChange={onNoteChange} renderRowTools={renderRowTools} />
     </div>
   ) : (
     // Read-only: the project name links to /projects/:id when projectId is present (AC-JR-W1-08).
@@ -311,7 +311,7 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
             )}
           />
           {invalid && (
-            <span role="alert" className="mt-0.5 block text-center text-control leading-tight text-destructive-text">
+            <span role="alert" className="mt-0.5 block whitespace-nowrap text-center text-control leading-tight text-destructive-text">
               {t('timesheets.invalidHours', '0–24 only')}
             </span>
           )}
@@ -349,7 +349,7 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
       aria-label={t('timesheets.deleteProjectRow', 'Delete {{project}} row', { project: r.project })}
       onClick={() => onDeleteRow?.(r.id)}
     >
-      <Icon name="x" />
+      <Icon name="trash" />
     </Button>
   );
 
@@ -424,7 +424,8 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
   });
 
   const columnCount = columns.length;
-  const appendRow = editable && draftRow ? null : editable && onAddRow ? (
+  // An empty week carries its own add-row button in the empty line, so no second trigger follows it.
+  const appendRow = editable && (draftRow || (rows.length === 0 && emptyContent)) ? null : editable && onAddRow ? (
     <tr data-testid="timesheets-add-project-control">
       <td className="border-t border-border p-1" colSpan={columnCount}>
         <Button type="button" variant="ghost" className="touch-target justify-start text-muted-foreground" onClick={onAddRow}>
@@ -496,6 +497,7 @@ interface MobileTimesheetStackProps {
   renderAttribution?: (rowId: string) => React.ReactNode;
   renderDiscipline?: (rowId: string) => React.ReactNode;
   renderIdentity?: (rowId: string) => React.ReactNode;
+  renderRowTools?: (rowId: string) => React.ReactNode;
   onAddRow?: () => void;
   addRowLabel?: string;
   draftRow?: TimesheetDraftRow | null;
@@ -520,6 +522,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
   renderAttribution,
   renderDiscipline,
   renderIdentity,
+  renderRowTools,
   onAddRow,
   addRowLabel,
   draftRow,
@@ -607,16 +610,9 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                     {t('timesheets:rowWeekTotal', 'This week {{hours}} hours', { hours: formatNumberExact(rowTotal) })}
                   </span>
                 </div>
-                {/* Row note (editable only) */}
+                {/* The edit control and the note sit on one line (editable only). */}
                 {editable && (
-                  <div className="mt-1">
-                    <NoteCell
-                      rowId={r.id}
-                      project={r.project}
-                      value={notes?.[r.id] ?? ''}
-                      onNoteChange={onNoteChange}
-                    />
-                  </div>
+                  <RowTools rowId={r.id} project={r.project} note={notes?.[r.id] ?? ''} onNoteChange={onNoteChange} renderRowTools={renderRowTools} />
                 )}
               </div>
               <div className="w-28 shrink-0">
@@ -675,7 +671,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                     aria-label={t('timesheets.deleteProjectRow', 'Delete {{project}} row', { project: r.project })}
                     onClick={() => onDeleteRow?.(r.id)}
                   >
-                    <Icon name="x" aria-hidden />
+                    <Icon name="trash" aria-hidden />
                     {t('timesheets:deleteRowLabel', 'Delete')}
                   </Button>
                 )}
@@ -692,7 +688,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
           {draftRow.discipline}
           <div className="flex flex-wrap justify-end gap-2">{draftRow.actions}</div>
         </div>
-      ) : editable && onAddRow ? (
+      ) : editable && onAddRow && !(rows.length === 0 && emptyContent) ? (
         <div data-testid="timesheets-add-project-control" className="px-1 py-1">
           <Button type="button" variant="ghost" className="touch-target justify-start text-muted-foreground" onClick={onAddRow}>
             <Icon name="plus" aria-hidden />
@@ -716,6 +712,20 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
     </div>
   );
 };
+
+/** The row's edit control (when the page gives one) and its note, side by side. */
+const RowTools: React.FC<{
+  rowId: string;
+  project: string;
+  note: string;
+  onNoteChange?: (rowId: string, note: string) => void;
+  renderRowTools?: (rowId: string) => React.ReactNode;
+}> = ({ rowId, project, note, onNoteChange, renderRowTools }) => (
+  <div data-testid={`tsgrid-row-tools-${rowId}`} className="mt-1 flex flex-wrap items-start gap-x-3 gap-y-1">
+    {renderRowTools?.(rowId)}
+    <NoteCell rowId={rowId} project={project} value={note} onNoteChange={onNoteChange} />
+  </div>
+);
 
 /**
  * AC-W6-IXD-NOTE (B-4): the demoted per-row note cell.
@@ -773,7 +783,7 @@ const NoteCell: React.FC<{
           focusOnExpand.current = true;
           setExpanded(true);
         }}
-        className="touch-target mt-1 inline-flex items-center gap-1 text-control font-semibold text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="touch-target inline-flex items-center gap-1 text-control text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <Icon name="plus" className="size-3" />
         {t('timesheets.note', 'Note')}
@@ -782,6 +792,8 @@ const NoteCell: React.FC<{
   }
 
   return (
+    <div className="flex min-w-[11rem] flex-1 items-baseline gap-1.5">
+    <span className="shrink-0 text-control text-muted-foreground">{t('timesheets.note', 'Note')}:</span>
     <TextArea
       ref={noteRef}
       rows={2}
@@ -798,7 +810,8 @@ const NoteCell: React.FC<{
       onChange={(next) => onNoteChange?.(rowId, next)}
       // Demoted to a single bottom hairline (Single-Border Rule) so the note reads
       // quieter than the bordered hour cells; touch-target keeps a ≥44px hit-area.
-      className="touch-target mt-1 min-h-12 w-full resize-none overflow-hidden rounded-none border-0 border-b border-border bg-transparent px-0 py-3 md:py-1 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-ring md:text-control"
+      className="touch-target min-h-12 w-full resize-none overflow-hidden rounded-none border-0 border-b border-border bg-transparent px-0 py-3 md:py-1 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-ring md:text-control"
     />
+    </div>
   );
 };

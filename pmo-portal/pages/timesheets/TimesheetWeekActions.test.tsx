@@ -39,7 +39,7 @@ describe('timesheet week actions', () => {
   });
   it('names the missing row and honours the work order guard', () => {
     const { rerender } = render(<TimesheetWeekActions {...base} total={0} hasRows={false} hasHours={false} canSubmit={false} />);
-    expect(screen.getByRole('button', { name: 'Submit 0 hours for week 51' })).toHaveAccessibleDescription('Add a row and enter hours to submit');
+    expect(screen.getByRole('button', { name: 'Submit week 51' })).toHaveAccessibleDescription('Add a row and enter hours to submit');
     rerender(<TimesheetWeekActions {...base} editValid={false} canSubmit={false} spkMessage="Choose a work order." />);
     expect(screen.getByRole('button', { name: 'Submit 38 hours for week 51' })).toHaveAccessibleDescription('Choose a work order.');
   });
@@ -50,5 +50,20 @@ describe('timesheet week actions', () => {
   it('uses the ISO week across a year boundary', () => {
     render(<TimesheetWeekActions {...base} weekStartDate={new Date(2024, 11, 30)} />);
     expect(screen.getByRole('button', { name: 'Submit 38 hours for week 1' })).toBeEnabled();
+  });
+  it.each(['desktop', 'mobile'] as const)('with no hours the bar names only the week, in Indonesian as drawn (%s)', async (mode) => {
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng: 'id', resources: { id: { common: commonId, timesheets: timesheetsId } }, defaultNS: 'common' });
+    render(<I18nextProvider i18n={i18n}><TimesheetWeekActions {...base} mode={mode} total={0} hasRows={false} hasHours={false} canSubmit={false} /></I18nextProvider>);
+    expect(screen.getByRole('button', { name: 'Kirim minggu 51' })).toBeDisabled();
+  });
+  it.each(['desktop', 'mobile'] as const)('a failed save turns the save button into "Retry save" and keeps the hours message (%s)', (mode) => {
+    render(<TimesheetWeekActions {...base} mode={mode} saveFailed statusText="Save failed. Your hours are kept." />);
+    expect(screen.getByRole('button', { name: 'Retry save' })).toBeEnabled();
+    expect(screen.getByTestId('timesheets-save-status')).toHaveTextContent('Save failed. Your hours are kept.');
+  });
+  it.each(['desktop', 'mobile'] as const)('while saving the save button says "Saving" (%s)', (mode) => {
+    render(<TimesheetWeekActions {...base} mode={mode} saving />);
+    expect(screen.getByRole('button', { name: 'Saving' })).toBeDisabled();
   });
 });

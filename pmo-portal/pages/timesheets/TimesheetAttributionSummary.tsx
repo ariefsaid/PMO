@@ -16,15 +16,16 @@ import type { WorkOrderRequirement } from './timesheetSpkRequirement';
  * work order and does not says "No work order selected" beside the remedy. The compact
  * `[pencil] Edit` control keeps the full accessible name for existing journeys.
  */
-export function TimesheetAttributionSummary({ row, onChange, requirement, missing, enabled }: {
+export function TimesheetAttributionSummary({ row, onChange, requirement, missing, enabled, hideEdit = false }: {
   row: { rowId?: string; projectId: string; project?: string; projectLegalName?: string; code?: string | null; attribution: CostAttribution };
   onChange: (id: string, value: CostAttribution) => void;
   requirement: WorkOrderRequirement;
   missing: boolean;
   enabled: boolean;
+  /** The page draws the edit control itself, on one line with the note (`TimesheetRowEdit`). */
+  hideEdit?: boolean;
 }) {
   const { t } = useTranslation(['timesheets', 'workOrderCost']);
-  const [open, setOpen] = useState(false);
   const orders = useProjectWorkOrders(row.projectId, enabled);
   const order = orders.data?.find((item) => item.id === row.attribution.workOrderId);
   return <div data-testid="timesheets-row-attribution" className="min-w-0 text-control">
@@ -37,9 +38,12 @@ export function TimesheetAttributionSummary({ row, onChange, requirement, missin
       </>
     ) : missing ? (
       <>
-        <div title={row.projectLegalName} className="break-words font-medium">{row.project}</div>
-        <span role="alert" className="text-destructive-text">{t('timesheets:spkRequired', 'Choose a work order. This project uses work orders.')}</span>
-        <div className="break-words text-control text-muted-foreground">{t('timesheets:identityMissingWorkOrder', 'No work order selected')}</div>
+        <div className="break-words font-medium text-foreground">{t('timesheets:identityMissingWorkOrder', 'No work order selected')}</div>
+        <div title={row.projectLegalName} className="break-words text-control text-muted-foreground">{[row.code, row.project].filter(Boolean).join(' · ')}</div>
+        <span role="alert" className="mt-1 flex items-center gap-1.5 font-medium text-destructive-text">
+          <Icon name="alert" aria-hidden className="size-4 shrink-0" />
+          {t('timesheets:spkRequired', 'Choose a work order. This project uses work orders.')}
+        </span>
       </>
     ) : (
       <>
@@ -47,22 +51,36 @@ export function TimesheetAttributionSummary({ row, onChange, requirement, missin
         {row.code && <div className="min-w-0"><span className="record-id">{row.code}</span></div>}
       </>
     )}
+    {!hideEdit && <TimesheetRowEdit row={row} onChange={onChange} requirement={requirement} enabled={enabled} />}
+  </div>;
+}
+
+/** The row's `[pencil] Edit` control and the panel it opens (work order and discipline). */
+export function TimesheetRowEdit({ row, onChange, requirement, enabled }: {
+  row: { rowId?: string; projectId: string; attribution: CostAttribution };
+  onChange: (id: string, value: CostAttribution) => void;
+  requirement: WorkOrderRequirement;
+  enabled: boolean;
+}) {
+  const { t } = useTranslation(['timesheets', 'workOrderCost']);
+  const [open, setOpen] = useState(false);
+  return <>
     <Button
       variant="ghost"
       size="sm"
-      className="touch-target mt-0.5 -ml-1 px-1.5"
+      className="touch-target -ml-1 px-1.5"
       aria-label={t('timesheets:editAttribution', 'Edit work order and discipline')}
       onClick={() => setOpen(true)}
     >
       <Icon name="pencil" aria-hidden className="size-3.5" />
       {t('timesheets:editShort', 'Edit')}
     </Button>
-    {open && <div role="group" aria-label={t('timesheets:editAttribution', 'Edit work order and discipline')} className="grid gap-2">
+    {open && <div role="group" aria-label={t('timesheets:editAttribution', 'Edit work order and discipline')} className="grid basis-full gap-2">
         <h3>{t('timesheets:editAttribution', 'Edit work order and discipline')}</h3>
         <CostAttributionFields idPrefix={`ts-${row.rowId ?? row.projectId}`} projectId={row.projectId} value={row.attribution} onChange={(value) => onChange(row.rowId ?? row.projectId, value)} enabled={enabled} requireWorkOrder={requirement !== 'optional'} />
         <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>{t('timesheets:doneEditing', 'Done')}</Button>
     </div>}
-  </div>;
+  </>;
 }
 
 /**

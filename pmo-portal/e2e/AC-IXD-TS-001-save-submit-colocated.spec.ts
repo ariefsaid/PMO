@@ -75,7 +75,7 @@ test('AC-IXD-TS-001 engineer saves (stays editable) then submits a week — Save
   const footer = page.getByTestId('timesheets-footer');
   await expect(footer).toBeVisible({ timeout: 10_000 });
   const saveBtn = footer.getByRole('button', { name: /^save draft$/i });
-  const submitBtn = footer.getByRole('button', { name: /submit .* hours for week/i });
+  const submitBtn = footer.getByRole('button', { name: /^submit (.* hours for )?week/i });
   await expect(saveBtn).toBeVisible();
   await expect(submitBtn).toBeVisible();
   await expect(submitBtn).toBeDisabled();
@@ -128,5 +128,5 @@ test('AC-IXD-TS-001 engineer saves (stays editable) then submits a week — Save
   await expect(page.locator('tbody input[type="text"]')).toHaveCount(0, { timeout: 10_000 });
   await expect(page.getByTestId('timesheets-add-project-control')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^save draft$/i })).not.toBeVisible({ timeout: 5_000 });
-  await expect(page.getByRole('button', { name: /submit .* hours for week/i })).not.toBeVisible({ timeout: 5_000 });
+  await expect(page.getByRole('button', { name: /^submit (.* hours for )?week/i })).not.toBeVisible({ timeout: 5_000 });
 });

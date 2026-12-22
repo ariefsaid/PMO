@@ -317,16 +317,18 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
       <PageHeader title={heading} />
       <div className="max-w-5xl">
 
-      {headerPending && <ListState variant="loading" rows={4} framed frameTestId="stock-header-region" />}
+      {(headerPending || headerError || usable.length === 0) && <div data-testid="stock-form-card" className="rounded-card border border-border bg-surface-canvas"><div className="p-4 sm:p-6">
+      {headerPending && <ListState variant="loading" rows={4} frameTestId="stock-header-region" />}
       {!headerPending && headerError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={retryHeader} />}
       {!headerPending && !headerError && usable.length === 0 && (
         <ListState variant="empty" icon="folder" title={t('form.noWarehouse.title')} sub={t('form.noWarehouse.sub')} />
       )}
-      {(headerPending || headerError || usable.length === 0) && <FormBar
+      </div><FormBar
+        placement="card"
         submitLabel={kind === 'receive' ? t('form.receiveBar.disabled') : t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')}
         onCancel={() => guardLeave(() => navigate('/stock/documents'))} onSubmit={() => {}} disabled
         reason={viewOnly ? t('form.viewOnly') : headerPending ? t('form.bar.loadDetails') : headerError ? t('form.bar.retryDetails') : t('form.noWarehouse.sub')}
-      />}
+      /></div>}
       {!headerPending && !headerError && usable.length > 0 && (
         <form
           data-testid="stock-movement-form"
@@ -336,8 +338,10 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
             else if (canSubmit && linesSettled && !create.isPending && !movementReason) askToPost();
           }}
           noValidate
-          className={kind === 'receive' ? 'space-y-4 pb-24 sm:pb-0 max-sm:[&_button]:min-h-11' : 'space-y-4'}
+          className={kind === 'receive' ? 'max-sm:[&_button]:min-h-11' : undefined}
         >
+          <div data-testid="stock-form-card" className="rounded-card border border-border bg-surface-canvas">
+          <div className="space-y-4 p-4 sm:p-6">
           {viewOnly && <p className="text-sm text-muted-foreground">{t('form.viewOnly')}</p>}
           {!insufficient && <FormErrorStrip
             action={kind === 'receive' && submitError ? <Button type="button" variant="outline" disabled={create.isPending || Boolean(receiveReason)} onClick={() => {
@@ -346,7 +350,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
               if (failedSnapshot.current !== snapshot) askToPost();
               else void submit();
             }}>{t('actions.retry')}</Button> : undefined}
-          >{submitError ? (receiveUnnamedFailure ? `${t('form.receiveBar.notSaved')} ${t('form.receiveBar.inputKept')} ${t('form.receiveBar.cause')}` : `${receiptConnectionLost ? t('form.receiveBar.connectionLost') : errorText(submitError)}${kind === 'receive' ? ` ${t('form.receiveBar.inputKept')}` : ''}`) : null}</FormErrorStrip>}
+          >{submitError ? (receiveUnnamedFailure ? <><strong className="font-semibold">{t('form.receiveBar.notSaved')}</strong>{' '}{`${t('form.receiveBar.inputKept')} ${t('form.receiveBar.cause')}`}</> : `${receiptConnectionLost ? t('form.receiveBar.connectionLost') : errorText(submitError)}${kind === 'receive' ? ` ${t('form.receiveBar.inputKept')}` : ''}`) : null}</FormErrorStrip>}
           <div data-testid="stock-movement-header">
           <FormSection legend={t('form.sections.where')}>
             <FormGrid className={kind === 'receive' || (kind === 'issue' && !needsProject) ? 'sm:max-w-[40%] sm:grid-cols-[minmax(0,1fr)]!' : undefined}>
@@ -393,15 +397,15 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
           {kind === 'receive' && aboveLines && <div data-testid="stock-receive-above-lines">{aboveLines}</div>}
           <FormSection legend={t('form.sections.lines')}>
             <div data-testid="stock-lines-region">
-            {linesPending && <StockLinesLoading reserve={MOVEMENT_LINES_RESERVE[kind] ?? MOVEMENT_LINES_RESERVE.receive} />}
-            {!linesPending && linesError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={retryLines} />}
+            {linesPending && <StockLinesLoading reserve={MOVEMENT_LINES_RESERVE[kind] ?? MOVEMENT_LINES_RESERVE.receive} section={t('form.sections.linesName')} />}
+            {!linesPending && linesError && <ListState variant="error" section={t('form.sections.linesName')} title={t('form.sections.linesFailed')} retryLabel={t('actions.retry')} onRetry={retryLines} />}
             {linesSettled && <div className="space-y-4">
               {lines.map((l, idx) => {
                 const n = lines.length > 1 ? ` ${idx + 1}` : '';
                 const src = pickedSources[l.sourceLineId] ?? (chosenSources.data ?? []).find((r) => r.id === l.sourceLineId);
                 return (
                   <FormLine key={l.key} surface="card" className="relative">
-                    <FormGrid className="sm:grid-cols-[repeat(2,minmax(0,1fr))]!">
+                    <FormGrid className="grid-cols-2 gap-x-3 sm:grid-cols-2 sm:gap-x-4">
                       {kind === 'return' ? (
                         <div className="col-span-full"><StockReturnSourcePicker
                           key={projectId}
@@ -421,7 +425,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                       )}
                       <NumberField
                         suffix={unitCodeOfLine(l) ? stockUnitCode(unitCodeOfLine(l), t) : t('form.unitPlaceholder')}
-                        label={`${t('form.quantity')}${n}`}
+                        label={<>{t('form.quantity')}{n && <span className="sr-only">{n}</span>}</>}
                         required
                         inputMode="decimal"
                         autoComplete="off"
@@ -441,7 +445,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                       )}
                       {kind === 'receive' && !clientTag(l) && (
                         <NumberField
-                          label={`${t('form.unitCost')}${n}`}
+                          label={<>{t('form.unitCost')}{n && <span className="sr-only">{n}</span>}</>}
                           helper={!canSeeCost ? t('form.unitCostBlindHelper') : undefined}
                           required
                           prefix={currency}
@@ -459,7 +463,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                       </div>
                     )}
                     {lines.length > 1 && (
-                      <Button type="button" variant="ghost" size="sm" className="mt-2 sm:absolute sm:right-2 sm:top-1.5 sm:mt-0" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                      <Button type="button" variant="ghost" size="sm" className="absolute end-2 top-1.5 max-sm:min-h-11" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
                         <Icon name="trash" />
                         {t('form.removeLine')}
                       </Button>
@@ -483,8 +487,10 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
           </FormSection>
 
 
+          </div>
           {kind === 'receive' ? (
             <FormBar
+              placement="card"
               submitLabel={receiveSubmitLabel ?? t('form.receiveBar.disabled')}
               cancelLabel={t('actions.cancel')}
               reason={receiveReason}
@@ -493,8 +499,9 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
               onCancel={() => guardLeave(() => navigate('/stock/documents'))}
             />
           ) : (
-            <FormBar submitLabel={canSubmit && linesSettled && !movementReason ? t(`form.submitCount.${kind}`, { count: lines.length }) : t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/documents'))} loading={create.isPending} disabled={!canSubmit || !linesSettled || Boolean(movementReason)} reason={movementReason} extraActions={kind === 'transfer' && canSubmit ? <Button type="button" variant="outline" disabled={!linesSettled || create.isPending} onClick={() => void submit(false)}>{t('form.saveDraft')}</Button> : undefined} />
+            <FormBar placement="card" submitLabel={canSubmit && linesSettled && !movementReason ? t(`form.submitCount.${kind}`, { count: lines.length }) : t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/documents'))} loading={create.isPending} disabled={!canSubmit || !linesSettled || Boolean(movementReason)} reason={movementReason} extraActions={kind === 'transfer' && canSubmit ? <Button type="button" variant="outline" disabled={!linesSettled || create.isPending} onClick={() => void submit(false)}>{t('form.saveDraft')}</Button> : undefined} />
           )}
+          </div>
         </form>
       )}
       <ConfirmDialog

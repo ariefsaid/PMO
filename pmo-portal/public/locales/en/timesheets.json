@@ -70,7 +70,9 @@
   "picker": {
     "loading": "Loading projects…",
     "error": "Projects could not be loaded.",
-    "retry": "Retry projects"
+    "retry": "Retry projects",
+    "errorCause": "The connection or the server has a problem.",
+    "loadFirst": "Load the projects first to add a row."
   },
   "copyLastWeek": {
     "buttonWithCount": "Copy last week ({{count}})",
@@ -90,8 +92,9 @@
   "saveState": {
     "stale": "This week changed elsewhere. Reload the page, then review your changes.",
     "saving": "Saving…",
+    "savingShort": "Saving",
     "invalid": "Fix the hours marked in red to save",
-    "failed": "Save failed. Your hours are kept: try again."
+    "failed": "Save failed. Your hours are kept."
   },
   "submitConfirm": {
     "descriptionTo": "This sends {{hours}} hours for {{week}} to {{name}} for approval. You can't edit the week again until it's returned."
@@ -144,6 +147,7 @@
   "cancelRow": "Cancel",
   "doneEditing": "Done",
   "submitHoursWeek": "Submit {{hours}} hours for week {{week}}",
+  "submitWeekNamed": "Submit week {{week}}",
   "identityProjectLevel": "Project level",
   "identityMissingWorkOrder": "No work order selected",
   "identityNoDiscipline": "No discipline",

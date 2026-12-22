@@ -41,7 +41,12 @@ export function TimesheetWeekActions({ mode, total, weekStartDate, hasRows, stat
     ? duplicateRows ? t('timesheets:duplicateRows', 'Choose a different work order or discipline for each row.') : t('timesheets:footer.fixHoursToSubmit', 'Fix the hours marked in red first')
     : !hasRows ? t('timesheets:footer.addHoursToSubmit', 'Add a row and enter hours to submit')
     : !canSubmit ? t('timesheets.enterHoursToSubmit', 'Enter hours to submit') : undefined);
-  const label = t('timesheets:submitHoursWeek', { defaultValue: 'Submit {{hours}} hours for week {{week}}', hours: formatNumberExact(total), week: getISOWeek(weekStartDate) });
+  const week = getISOWeek(weekStartDate);
+  // With no hours yet the button names only the week: "Submit week 51" (a count of zero names nothing).
+  const label = total > 0
+    ? t('timesheets:submitHoursWeek', { defaultValue: 'Submit {{hours}} hours for week {{week}}', hours: formatNumberExact(total), week })
+    : t('timesheets:submitWeekNamed', { defaultValue: 'Submit week {{week}}', week });
+  const saveLabel = saveFailed ? t('timesheets:retrySave', 'Retry save') : saving ? t('timesheets:saveState.savingShort', 'Saving') : t('timesheets.saveDraft', 'Save draft');
   if (mode === 'mobile') return (
     <MobileActionStrip
       total={total}
@@ -75,11 +80,11 @@ export function TimesheetWeekActions({ mode, total, weekStartDate, hasRows, stat
           {saveFailed && statusText != null && <Icon name="alert" aria-hidden className="mr-1 inline-block size-3.5" />}
           {statusText ?? ''}
         </span>
-        {reason != null && reason !== statusText && <span id={reasonId}>{reason}</span>}
+        {reason != null && reason !== statusText && <>{statusText ? <span aria-hidden="true"> · </span> : null}<span id={reasonId}>{reason}</span></>}
       </>}
     >
       <Button variant="outline" onClick={onSave} disabled={!dirty || !editValid || saving || deleting || isReconciling} loading={saving}>
-        {t('timesheets.saveDraft', 'Save draft')}
+        {saveLabel}
       </Button>
       <Button variant="primary" onClick={onSubmit} disabled={!canSubmit || submitting || deleting || isReconciling} loading={submitting} aria-describedby={reason ? reasonId : undefined}>
         {label}

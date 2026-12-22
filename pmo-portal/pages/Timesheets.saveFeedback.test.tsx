@@ -159,7 +159,7 @@ async function enterHours(labels = { addRow: 'Add row', addRowConfirm: 'Add this
 }
 
 async function confirmSubmit(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: /submit .* hours for week/i }));
+  await user.click(screen.getByRole('button', { name: /^submit (.* hours for )?week/i }));
   const dialog = screen.getByRole('dialog');
   await user.click(within(dialog).getByRole('button', { name: /^Submit week$/i }));
 }
