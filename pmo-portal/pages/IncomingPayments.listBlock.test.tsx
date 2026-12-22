@@ -111,6 +111,26 @@ describe('a Finance Officer runs the payments-received list', () => {
     await userEvent.type(screen.getByLabelText('Search incoming payments'), 'acme');
     await waitFor(() => expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2'));
   });
+  it('embedded in Receivables: the status tabs sit on their own row and the count is in the footer', async () => {
+    mount('/finance/receivables?view=payments', true);
+    expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('tab', { name: 'Received' }).closest('.basis-full')).not.toBeNull();
+    expect(screen.queryByTestId('list-page-count')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Rows per page' })).toBeInTheDocument();
+  });
+  it('on a phone the payment card shows the payment code, then the invoice number, both muted and small', async () => {
+    vi.stubGlobal('matchMedia', vi.fn((media: string) => ({ matches: false, media, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    mount('/finance/receivables?view=payments', true);
+    const code = (await screen.findAllByTestId('payment-card-code'))[0];
+    const invoice = screen.getAllByTestId('payment-card-invoice')[0];
+    for (const line of [code, invoice]) {
+      expect(line.className).toContain('text-xs');
+      expect(line.className).toContain('text-muted-foreground');
+      expect(line.className).toContain('font-normal');
+      expect(line.className).not.toMatch(/font-(semi)?bold/);
+    }
+    expect(code).toHaveTextContent('RCV-2610070001');
+  });
   it('finds a receipt and shows only the paid ones', async () => {
     mount();
     expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);

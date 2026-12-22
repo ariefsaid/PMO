@@ -2438,6 +2438,19 @@ describe('budget paste rows dialog (#1473 C)', () => {
     expect(mockBudgetRepository.createLineItem).not.toHaveBeenCalled();
   });
 
+  it('rows that are all wrong keep Save on; a press says so at the pasted text, focuses it and saves nothing', async () => {
+    setup();
+    const dialog = await openPaste();
+    await paste(dialog, tsv(['Materials', 'Bad', '12.345'], ['', 'No category', '5']));
+    const save = within(dialog).getByRole('button', { name: /^Save 0 valid rows$/ });
+    expect(save).toBeEnabled();
+    await userEvent.click(save);
+    expect(mockBudgetRepository.createLineItem).not.toHaveBeenCalled();
+    const box = within(dialog).getByRole('textbox', { name: /Rows pasted from a spreadsheet/i });
+    expect(box).toHaveAccessibleDescription(expect.stringContaining('No row can be saved yet'));
+    await waitFor(() => expect(box).toHaveFocus());
+  });
+
   it('AC-003 treats the first row as data unless the header box is ticked, and calculates Quantity × Rate exactly', async () => {
     setup();
     const dialog = await openPaste();

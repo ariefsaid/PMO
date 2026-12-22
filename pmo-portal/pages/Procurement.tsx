@@ -12,7 +12,8 @@ import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
-import { ListState, useListStateCopy } from '@/src/components/blocks/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
+import { useListStateCopy } from '@/src/components/blocks/useListStateCopy';
 import { ListFilterChips, type ListFilterDef } from './lists/ListFilterChips';
 import { useUpdateQuery } from '@/src/hooks/useUrlFilters';
 import { ExportButton } from '@/src/components/export';
@@ -657,6 +658,12 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   return (
     <FigureScope>
     <ListPage
+      headerActionBesideOnPhone
+      headerSubtitle={!mayOrder && !mayReadAllCases && (isEngineer || ownProjectsOnly)
+        ? (isEngineer
+          ? t('description.engineer', 'Track the procurements you raised, from request through payment.')
+          : t('description.projectManager', 'Procurements for projects you manage, from request through payment.'))
+        : undefined}
       title={title}
       embedded={embedded}
       headingLevel={embedded ? 2 : 1}
@@ -667,11 +674,12 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         defaultValue: '{{count}} purchases, {{approval}} need approval',
       }) : initialHeadline ? tProcurement('listCountSummary', { count: initialHeadline.total, approval: initialHeadline.approval, defaultValue: '{{count}} purchases, {{approval}} need approval' }) : undefined}
       total={ready && tab === 'orphans' && orphanQuery.data !== undefined ? orphanRows.length : undefined}
-      toolbarCount={ready && tab !== 'orphans' ? tProcurement('listCountSummary', {
+      footerCount={ready && tab !== 'orphans' ? tProcurement('listCountSummary', {
         count: filtered.length,
         approval: filtered.filter((row) => groupKeyForStatus(row.status) === 'needs-approval').length,
         defaultValue: '{{count}} purchases, {{approval}} need approval',
-      }) : ready && tab === 'orphans' && orphanQuery.data !== undefined
+      }) : undefined}
+      toolbarCount={ready && tab !== 'orphans' ? tProcurement('listCountShort', { count: filtered.length, defaultValue: '{{count}} purchases' }) : ready && tab === 'orphans' && orphanQuery.data !== undefined
         ? listCountText(tProcurement, { shown: orphanRows.length, total: orphanRows.length, noun: tProcurement('orphanCountNoun', { count: orphanRows.length, defaultValue_one: 'document', defaultValue_other: 'documents' }) })
         : undefined}
       help={help}
@@ -691,6 +699,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
           </>
         ),
       } : undefined}
+      layoutsInHeader
       layouts={tab !== 'orphans' && ready ? {
         options: routeViewOptions,
         value: currentView,
@@ -719,6 +728,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       ) : undefined}
       viewsConfig={{
         semantics: 'menu',
+        compact: tab !== 'orphans',
         ariaLabel: t('tabs.label', 'Procurement lists'),
         value: tab,
         onChange: (value: string) => setTab(value as ProcurementTab),
@@ -743,13 +753,6 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     >
       <div className="space-y-4" data-first-content={(tab === 'orphans' ? orphanQuery.isPending : isPending && !initialHeadline) ? 'loading' : 'ready'}>
         <FigureHiddenLine />
-        {!mayOrder && !mayReadAllCases && (isEngineer || ownProjectsOnly) && (
-          <p className="text-sm text-muted-foreground">
-            {isEngineer
-              ? t('description.engineer', 'Track the procurements you raised, from request through payment.')
-              : t('description.projectManager', 'Procurements for projects you manage, from request through payment.')}
-          </p>
-        )}
         {/* #2497: one filter row for all three views — now the block's own toolbar above. */}
         {tab !== 'orphans' && ready && selectedStageLabel && currentView !== 'table' && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">{t('stage.filterActive', { stage: selectedStageLabel, defaultValue: '{{stage}} stage' })}<Button variant="ghost" size="sm" onClick={() => updateQuery({ stage: null })}>{t('clear', 'Clear')}</Button></div>
@@ -767,7 +770,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
           {ready && tab === 'orphans' && (
             orphanQuery.isPending ? <ListState variant="loading" shape="table" rows={5} framed />
               : orphanQuery.isError ? <ListState variant="error" title={t('orphans.error', 'Documents not in a procurement could not be loaded.')} onRetry={() => void orphanQuery.refetch()} />
-                : orphanRows.length === 0 ? <ListState variant="empty" icon="table" title={t('orphans.empty.title', 'Every accounting-system document is in a procurement')} sub={t('orphans.empty.sub', 'New documents appear here after the next sync.')} action={{ label: t('tab.needsYou', 'Needs you'), onClick: () => setTab('needs-you') }} />
+                : orphanRows.length === 0 ? <ListState variant="empty" icon="table" title={t('orphans.empty.title', 'Every accounting-system document is in a procurement')} sub={t('orphans.empty.sub', 'New documents appear here after the next sync.')} action={{ label: t('tab.needsYou', 'Needs you'), onClick: () => setTab('needs-you') }} actionVariant="ghost" />
                   : projectQueryForOrphans.isPending ? <ListState variant="loading" shape="table" rows={5} framed />
                     : projectQueryForOrphans.isError || projectQueryForOrphans.data === undefined
                       ? <ListState

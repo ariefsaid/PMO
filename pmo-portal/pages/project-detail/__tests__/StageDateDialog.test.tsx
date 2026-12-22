@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 import StageDateDialog from '../StageDateDialog';
@@ -14,9 +14,13 @@ describe('StageDateDialog (#1638)', () => {
     await userEvent.clear(field);
     await userEvent.type(field, '2026-10-25');
     const saveButton = screen.getByRole('button', { name: 'Save date' });
-    expect(saveButton).toBeDisabled();
+    expect(saveButton.closest('form')).toHaveAttribute('novalidate'); // the browser's own range check never stops the press
+    expect(saveButton).toBeEnabled(); // an impossible date never turns the primary off: the press shows the message and sends nothing
+    await userEvent.click(saveButton);
     // #2088: the range message formats its dates through the app's date vocabulary, never raw ISO.
-    expect(saveButton).toHaveAccessibleDescription(/Pick a date between 1 Oct 2026 and 20 Oct 2026/);
+    expect(field).toHaveAccessibleDescription(/Pick a date between 1 Oct 2026 and 20 Oct 2026/);
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(onConfirm).not.toHaveBeenCalled();
     await userEvent.clear(field);
     await userEvent.type(field, '2026-10-05');
     expect(onConfirm).not.toHaveBeenCalled();

@@ -88,6 +88,9 @@ export interface EntityFormModalProps {
   onClose: () => void;
   /** Disable the submit (e.g. while the form is invalid). */
   submitDisabled?: boolean;
+  /** The form checks its own values and shows the message at the field, so the browser's own check (which blocks the press
+   *  before the handler runs for a required or out-of-range field) is switched off. Empty required values must then keep the submit off. */
+  appValidates?: boolean;
   /** Drop the primary submit from the footer (Cancel/Done only). */
   hideSubmit?: boolean;
   /** A second footer action between Cancel and the submit (e.g. "Save draft" beside "Submit"). */
@@ -139,6 +142,7 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
   onSubmit,
   onClose,
   submitDisabled,
+  appValidates,
   hideSubmit,
   extraActions,
   disabledReason,
@@ -250,6 +254,9 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
   // save failure (the user is retrying — the old outcome is no longer the current one).
   const handleFormSubmit = useCallback(
     (e: React.FormEvent) => {
+      // A number or date the browser cannot read arrives as an empty value, so the form would save it as blank or zero.
+      const unreadable = Array.from((e.currentTarget as HTMLFormElement).querySelectorAll('input')).find((el) => el.validity.badInput);
+      if (unreadable) { e.preventDefault(); unreadable.reportValidity(); return; }
       setSubmitSeq((n) => n + 1);
       setVisibleSaveError(null);
       onSubmit(e);
@@ -326,7 +333,7 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
               </div>
 
               {/* Body (the form) */}
-              <form onSubmit={handleFormSubmit} className="flex min-h-0 flex-1 flex-col">
+              <form onSubmit={handleFormSubmit} noValidate={appValidates} className="flex min-h-0 flex-1 flex-col">
                 <div className={cn('min-h-0 flex-1 overflow-y-auto', overlayBodyClassName)}>
                   {visibleSaveError && (
                     <div

@@ -2,7 +2,6 @@ import { QueueSummary } from '@/src/components/blocks/AttentionRow';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
-import { Button } from '@/src/components/blocks/ActionButton';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -29,8 +28,10 @@ import { SalesInvoiceApprovalSection } from './approvals/SalesInvoiceApprovalSec
 import { PushAttentionSection } from './approvals/PushAttentionSection';
 import { EmployeeLinkConfirmSection } from './approvals/EmployeeLinkConfirmSection';
 import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection';
-import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
+import { DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { DecisionKindRule, DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
+import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
+import { DecisionRecordBar } from './approvals/DecisionRecordBar';
 import { isBulkKind } from './approvals/isBulkKind';
 import { DecisionOutcomeBanner } from '@/src/components/blocks/DecisionOutcomeBanner';
 import { DecisionOutcomeCtx, type DecisionOutcome } from '@/src/components/blocks/decisionOutcomeContext';
@@ -45,6 +46,7 @@ import { ApprovalKindChips, type KindChipOption } from './approvals/ApprovalKind
 import {
   DECISION_QUEUE_PAGE_SIZE,
   buildDecisionQueueItems,
+  buildOwnClaimQueueItems,
   formatWeekLabel,
   isDecisionQueueKind,
   paginateDecisionQueueItems,
@@ -67,7 +69,7 @@ import { ProcurementApprovalPreview } from './approvals/ProcurementApprovalRow';
 import { usePageSize } from '@/src/hooks/usePageSize';
 import { pendingProcurementApprovals, type ApprovalPopulationEntry, type ApprovalScope } from '@/src/lib/selectors/approvals';
 import { useExpenseClaimsAwaitingDecision } from '@/src/hooks/useExpenseClaims';
-import { claimsAwaitingViewer } from '@/src/lib/expenses/expenseRules';
+import { claimsAwaitingViewer, ownClaimsForViewer } from '@/src/lib/expenses/expenseRules';
 import { ApprovalSearchProvider } from './approvals/ApprovalSearchProvider';
 import { matchesApprovalSearch } from './approvals/approvalSearch';
 
@@ -274,6 +276,11 @@ const ApprovalsPageBody: React.FC = () => {
     () => canApproveExpenses
       ? claimsAwaitingViewer(expenseQuery.data ?? [], selfId, realRole)
       : [],
+    [canApproveExpenses, expenseQuery.data, selfId, realRole],
+  );
+
+  const ownExpenseRows = useMemo(
+    () => canApproveExpenses ? ownClaimsForViewer(expenseQuery.data ?? [], selfId, realRole) : [],
     [canApproveExpenses, expenseQuery.data, selfId, realRole],
   );
 
@@ -548,18 +555,21 @@ const ApprovalsPageBody: React.FC = () => {
   }, [tsError, procError]);
 
   const filteredQueueItems = useMemo<DecisionQueueItem[]>(
-    () => buildDecisionQueueItems({
-      entries: decisionEntries,
-      scope: activeScope ?? 'all',
-      allowedKinds: availableKinds,
-      search,
-      scopeLabels,
-      t: translate,
-      excludeKinds,
-      materialHeadersById,
-      invoiceProjectNames,
-    }),
-    [decisionEntries, activeScope, availableKinds, search, scopeLabels, translate, excludeKinds, materialHeadersById, invoiceProjectNames],
+    () => [
+      ...buildDecisionQueueItems({
+        entries: decisionEntries,
+        scope: activeScope ?? 'all',
+        allowedKinds: availableKinds,
+        search,
+        scopeLabels,
+        t: translate,
+        excludeKinds,
+        materialHeadersById,
+        invoiceProjectNames,
+      }),
+      ...buildOwnClaimQueueItems(ownExpenseRows, { scope: activeScope ?? 'all', search, scopeLabels, t: translate }),
+    ],
+    [decisionEntries, activeScope, availableKinds, search, scopeLabels, translate, excludeKinds, materialHeadersById, invoiceProjectNames, ownExpenseRows],
   );
 
   const materialSearchWaiting = Boolean(search.trim()) && materialHeadersPending && (!activeScope || activeScope === 'all' || activeScope === 'material');
@@ -694,6 +704,8 @@ const ApprovalsPageBody: React.FC = () => {
   const kindRuleId = React.useId();
   const pendingRestoreKeyRef = useRef<string | null>(null);
   const pendingFocusKeyRef = useRef<string | null>(null);
+  // The item the page opened by itself. While the kinds are still arriving it follows the top of the queue.
+  const autoKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     const pendingKey = pendingRestoreKeyRef.current;
@@ -718,10 +730,16 @@ const ApprovalsPageBody: React.FC = () => {
       setSelectedKey(null);
       return;
     }
+    // The page never opens the person's own claim by itself.
+    const autoItem = visibleQueueItems.find((item) => !item.own);
     if (!selectedKey || !visibleQueueItems.some((item) => item.key === selectedKey)) {
       // FN4: below `lg` the preview sits after the whole list, so a pre-picked item's buttons would read as the one
       // the person was looking at. There, nothing is previewed until they pick it.
-      setSelectedKey(isLargeScreen ? visibleQueueItems[0].key : null);
+      autoKeyRef.current = isLargeScreen ? autoItem?.key ?? null : null;
+      setSelectedKey(autoKeyRef.current);
+    } else if (autoKeyRef.current === selectedKey) {
+      autoKeyRef.current = activeScopePending ? autoItem?.key ?? null : null;
+      if (autoItem && autoItem.key !== selectedKey) setSelectedKey(autoItem.key);
     }
   }, [visibleQueueItems, filteredQueueItems, selectedKey, isLargeScreen, activeScopePending, location.key, orgId, selfId, realRole, effectiveRole]);
 
@@ -748,6 +766,7 @@ const ApprovalsPageBody: React.FC = () => {
     if (kind === 'procurement' || kind === 'expense') beginDecision();
     pendingRestoreKeyRef.current = null;
     pendingFocusKeyRef.current = null;
+    autoKeyRef.current = null;
     setSelectedKey(key);
   };
   const selectedItem = visibleQueueItems.find((item) => item.key === selectedKey) ?? null;
@@ -893,13 +912,14 @@ const ApprovalsPageBody: React.FC = () => {
   const bulkAmounts = [...currencies].map(([currency, amount]) => amount === null
     ? `${currency} —`
     : formatExactMoney(formatExactCents(amount), currency, getNumberLocale(), {
-      currencyDisplay: 'code', wholeUnits: amount === 0n || amount <= -100n || amount >= 100n,
+      wholeUnits: amount === 0n || amount <= -100n || amount >= 100n,
     }) ?? `${currency} —`);
   if (unknownAmount) bulkAmounts.push('—');
+  let bulkHours: string | undefined;
   if (sheetCount) {
     const hours = timesheetRows.filter((row) => timesheetBulk.effectiveSelected.has(row.id))
       .reduce((sum, row) => sum + (row.entries ?? []).reduce((total, entry) => total + entry.hours, 0), 0);
-    bulkAmounts.push(`${formatNumberExact(hours)} ${t('approvals.bulk.hoursUnit', 'h')}`);
+    bulkHours = `${formatNumberExact(hours)} ${t('approvals.bulk.hoursUnit', 'h')}`;
   }
   const startBulk = () => {
     if (procCount) { beginDecision(); procurementBulk.setConfirmOpen(true); }
@@ -918,6 +938,7 @@ const ApprovalsPageBody: React.FC = () => {
     && visibleQueueItems.every((entry) => entry.kind === activeScope) && !isBulkKind(visibleQueueItems[0].kind)
     ? visibleQueueItems[0].kind
     : null;
+  const queueRule = singleKindRule;
   const showWaitingError = (!activeScope || activeScope === 'all')
     ? hasDecisionWaitingError
     : activeFailedSources.some((source) => source.id !== 'material-headers');
@@ -981,7 +1002,7 @@ const ApprovalsPageBody: React.FC = () => {
   };
 
   const advanceAfterDecision = (item: DecisionQueueItem) => {
-    const next = nextDecisionItem(filteredQueueItems.map((entry) => entry.key), item.key, pageSize);
+    const next = nextDecisionItem(filteredQueueItems.filter((entry) => !entry.own).map((entry) => entry.key), item.key, pageSize);
     if (!next) { setSelectedKey(null); return; }
     pendingRestoreKeyRef.current = next.key;
     setSelectedKey(next.key);
@@ -1037,7 +1058,7 @@ const ApprovalsPageBody: React.FC = () => {
   const previewRegion = (
     <Card variant="bare" role="region" aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
       id="approvals-preview" data-return-row={selectedItem?.key} data-testid="approvals-preview-region"
-      onClickCapture={handlePreviewClickCapture} className="min-w-0 max-lg:px-4 max-lg:pb-4">
+      onClickCapture={handlePreviewClickCapture} className="min-w-0 max-lg:border-l-2 max-lg:border-primary max-lg:px-4 max-lg:pb-4 max-lg:pt-3">
       {selectedItem && <DecisionEvidenceHeader
         item={selectedItem}
         returnState={returnState}
@@ -1051,14 +1072,15 @@ const ApprovalsPageBody: React.FC = () => {
         <p className="text-sm text-muted-foreground">{t('procurement:approvalQueue.pickItem', 'Pick an item above to see it and decide.')}</p>
       )}
       {selectedItem?.href && !['procurement', 'timesheets', 'expense', 'invoice', 'leave'].includes(selectedItem.kind) && (
-        <DecisionBar><div className="flex w-full justify-end gap-2">
-          {recordEvidenceBlocked ? <div className="flex flex-col items-end gap-2">
-            {materialEvidenceBlocked && !materialHeadersPending && !sourceEvidenceFailed && !sourceEvidencePending && <p role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</p>}
-            <Button variant="primary" size="sm" disabled>{t('approvalInbox:openRecord', 'Open record')}</Button>
-          </div> : <Link data-return-open="record" to={selectedItem.href} state={returnState} className={buttonClasses('primary', 'sm')}>
-            {t('approvalInbox:openRecord', 'Open record')}
-          </Link>}
-        </div></DecisionBar>
+        <DecisionRecordBar
+          kind={selectedItem.kind}
+          href={selectedItem.href}
+          state={returnState}
+          blocked={recordEvidenceBlocked}
+          note={materialEvidenceBlocked && !materialHeadersPending && !sourceEvidenceFailed && !sourceEvidencePending
+            ? <p role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded. Reload it before you decide.')}</p>
+            : undefined}
+        />
       )}
     </Card>
   );
@@ -1102,25 +1124,31 @@ const ApprovalsPageBody: React.FC = () => {
           )}
 
           <div className="min-w-0 px-3 pt-3">
-            {allCaughtUp ? (
+            {allCaughtUp && ownExpenseRows.length === 0 ? (
               <QueueSummary tone="empty" data-testid="approvals-caught-up">
                 <div className="text-base font-semibold">
                   {t('approvals.caughtUp.title', 'Nothing is waiting on you.')}
                 </div>
-                <p className="max-w-[60ch] text-control text-muted-foreground">
+                <ErpScopeNote>
                   {t('approvals.caughtUp.sub', 'No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.', { kinds: caughtUpKinds })}
-                </p>
+                </ErpScopeNote>
                 {canApproveTimesheets && (correctionSheets?.length ?? 0) > 0 && (
-                  <Link to={{ hash: '#approvals-history' }} replace className={buttonClasses('ghost', 'sm')}>
+                  <Link to={{ hash: '#approvals-history' }} replace className={buttonClasses('ghost', 'sm', 'text-primary-text')}>
                     {t('approvalInbox:openHistory', 'Open approved history')} ›
                   </Link>
                 )}
               </QueueSummary>
             ) : (
+              <>
+              {allCaughtUp && (
+                <QueueSummary tone="empty" data-testid="approvals-caught-up">
+                  <div className="text-base font-semibold">{t('approvals.caughtUp.title', 'Nothing is waiting on you.')}</div>
+                </QueueSummary>
+              )}
               <DecisionBarProvider target={decisionBarTarget} blocked={sourceEvidenceFailed || sourceEvidencePending}>
               <DecisionOutcomeCtx.Provider value={publishOutcome}>
               <DecisionOutcomeBanner outcome={outcome} onDismiss={() => setOutcome(null)} />
-              <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start">
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)] lg:items-start">
                 <Card
                   variant="bare"
                   role="region"
@@ -1134,6 +1162,9 @@ const ApprovalsPageBody: React.FC = () => {
                         testId="approvals-waiting-error"
                         tone="amber"
                         label={t('approvalInbox:waitingCountLabel', 'Waiting on your decision')}
+                        sublabel={activeFailedSources.length > 0
+                          ? `${t('approvals.queue.loadError', "Couldn't load {{queue}}", { queue: activeFailedSources.map((source) => source.label.toLowerCase()).join(', ') })}. ${t('approvals.queue.loadErrorSub', 'Try again to refresh this queue.')}`
+                          : undefined}
                         onRetry={retryFailedWaiting}
                         retrying={retryingWaiting}
                       />
@@ -1159,7 +1190,8 @@ const ApprovalsPageBody: React.FC = () => {
                     <ul>{timesheetRows.filter((row) => timesheetBulk.failedIds.includes(row.id) && timesheetBulk.effectiveSelected.has(row.id)).map((row) => <li key={row.id}>{row.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown')} · {formatWeekLabel(row.week_start_date, translate)}</li>)}</ul>
                   </div>}
 
-                  {activeFailedSources.length > 0 && (
+                  {/* While the waiting-count tile is shown it carries the reason and the one retry, so the failed sources draw no second block. */}
+                  {activeFailedSources.length > 0 && !showWaitingError && (
                     <div className="mb-3 space-y-2">
                       {activeFailedSources.map((source) => (
                         <ListState
@@ -1179,7 +1211,7 @@ const ApprovalsPageBody: React.FC = () => {
                     <ListState variant="loading" rows={3} framed="compact" />
                   ) : visibleQueueItems.length > 0 ? (
                     <div>
-                      {singleKindRule && <DecisionKindRule id={kindRuleId} kind={singleKindRule} />}
+                      {queueRule && <DecisionKindRule id={kindRuleId} kind={queueRule} />}
                       <div className="mt-2 divide-y divide-border" data-testid="approvals-queue-list">
                         {visibleQueueItems.map((item, index) => (
                           <React.Fragment key={item.key}>
@@ -1190,7 +1222,7 @@ const ApprovalsPageBody: React.FC = () => {
                             emphasizeWait={paginatedQueue.page === 1 && index === 0}
                             bulk={timesheetBulk}
                             procurementBulk={procurementBulk}
-                            ruleId={singleKindRule ? kindRuleId : undefined}
+                            ruleId={queueRule ? kindRuleId : undefined}
                           />
                             {!isLargeScreen && selectedKey === item.key && previewRegion}
                           </React.Fragment>
@@ -1228,26 +1260,29 @@ const ApprovalsPageBody: React.FC = () => {
                         : t('approvalInbox:queue.emptyScope', 'No items waiting in this kind.')}
                     </p>
                   ) : null}
+                  {selectedCount > 0 && (
+                    <div data-testid="approvals-bulk-bar" className="sticky bottom-0 z-20 -mx-px border-t border-border bg-background px-2 py-3 max-lg:bottom-[var(--phone-nav-height)]">
+                      <DecisionBulkBar count={selectedCount} amounts={bulkAmounts} hours={bulkHours} onApprove={startBulk} onClear={clearBulk} running={procurementBulk.running || timesheetBulk.running} />
+                    </div>
+                  )}
                 </Card>
 
                 {isLargeScreen && previewRegion}
                 <DecisionBarFrame
-                  visible={Boolean(selectedItem || selectedCount)}
+                  visible={Boolean(selectedItem) && selectedCount === 0}
                   title={selectedItem?.title ?? null}
                   evidenceFailed={sourceEvidenceFailed}
-                  bulk={selectedCount > 0 ? <DecisionBulkBar count={selectedCount} amounts={bulkAmounts} onApprove={startBulk} onClear={clearBulk} running={procurementBulk.running || timesheetBulk.running} /> : null}
+                  bulk={null}
                   targetRef={setDecisionBarTarget}
                 />
               </div>
               </DecisionOutcomeCtx.Provider>
               </DecisionBarProvider>
+              </>
             )}
 
             {/* E06-REQ-20: the four non-decision sections stay below the queue with all gates and actions intact. */}
             <div className="mt-5 pb-3 empty:hidden">
-              <MedicalReleaseSection />
-              {hasTimesheetRole && <PushAttentionSection />}
-              {hasTimesheetRole && <EmployeeLinkConfirmSection />}
               {canApproveTimesheets && (
                 <ReopenableApprovedSection
                   hasPending={
@@ -1259,12 +1294,25 @@ const ApprovalsPageBody: React.FC = () => {
                   }
                 />
               )}
+              {hasTimesheetRole && <PushAttentionSection />}
+              {hasTimesheetRole && <EmployeeLinkConfirmSection />}
+              <MedicalReleaseSection />
             </div>
           </div>
         </div>
       </ListPage>
     </ApprovalSearchProvider>
   );
+};
+
+/**
+ * The empty queue's sentence about ERPNext is for an organisation that has an accounting connection.
+ * While that is unknown it stays. It reads the connection only here, so the rest of the page needs no extra read.
+ */
+const ErpScopeNote: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const ownership = useExternalDomainOwnership();
+  if (ownership.data && ownership.data.length === 0) return null;
+  return <p className="max-w-[60ch] text-control text-muted-foreground">{children}</p>;
 };
 
 /** N7: every list below reads its rows from one shared `approvals_inbox()` request (see `useApprovalsInbox`). */

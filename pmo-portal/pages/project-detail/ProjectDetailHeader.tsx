@@ -110,6 +110,12 @@ export interface ProjectDetailHeaderProps {
   /** Place compact canonical budget figures beside the desktop project facts when the page owns that row. */
   /** Increment to open the contract-value editor from elsewhere on the page. */
   editValueRequest?: number;
+  /** The project's incident register, offered in the header menu when the organisation has incidents. */
+  incidentsHref?: string;
+  /** Who holds the record now, from the data the page reads. Omit when no one is named. */
+  holder?: React.ReactNode;
+  /** A short note at the end of the identity line (the last update, shown on a phone). */
+  metaEnd?: React.ReactNode;
   /** Extra quiet action beside Edit (the Activity drawer button). */
   secondaryAction?: React.ReactNode;
   /** Existing project detail content mounted from the header's single overflow menu. */
@@ -306,6 +312,9 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   primaryAction,
   compact = false,
   editValueRequest = 0,
+  incidentsHref,
+  holder,
+  metaEnd,
   secondaryAction,
   menuContent,
   facts,
@@ -595,6 +604,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     ...(editInMenu ? [{ key: 'edit', label: t('projectDetail.header.action.edit', 'Edit'), onSelect: () => onEditProject?.() }] : []),
     ...(compact && (menuContent || (canViewMoney && project.tax_treatment) || showCompactContractLock) ? [{ key: 'details', label: t('projectDetail.header.projectDetails', 'Project details'), onSelect: () => setDetailsOpen(true) }] : []),
     ...(compact && canChangeValue ? [{ key: 'change-value', label: t('projectDetail.header.changeContractValue', 'Change contract value'), onSelect: () => beginValueEdit() }] : []),
+    ...(incidentsHref ? [{ key: 'incidents', label: t('projectDetail.projectIncidents', 'Project incidents'), onSelect: () => navigate(incidentsHref) }] : []),
     ...(canArchive ? [{ key: 'archive', label: t('projectDetail.header.action.archive', 'Archive'), onSelect: () => setArchiveOpen(true) }] : []),
     ...(canDelete ? [{ key: 'delete', label: t('projectDetail.header.action.delete', 'Delete'), onSelect: () => setDeleteOpen(true), danger: true }] : []),
   ];
@@ -647,8 +657,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // The days past the end date sit under the project's dates in the facts row, not in a second pill.
   const statusWithEndDate = statusPill;
   const compactMeta = <div className="flex min-w-0 flex-col gap-1">
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && <span>{orderReference}</span>}</div>
-    {facts}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && <span>{orderReference}</span>}{metaEnd}</div>
   </div>;
   /** Existing explicit editor + role explanation; the idle value lives only in the metric. */
   const sodRow = isDelivery ? (
@@ -785,6 +794,8 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         primaryAction={headerPrimary}
         menuItems={menuItems}
         menuLabel={t('projectDetail.header.projectActions', 'Project actions')}
+        holder={holder}
+        factsRow={compact ? facts : undefined}
       /></div>
       {detailsPanel}
       {compact && secondaryAction}

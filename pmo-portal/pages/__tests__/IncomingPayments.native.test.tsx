@@ -397,9 +397,8 @@ describe('Incoming Payments while PMO owns revenue (#784)', () => {
     const date = screen.getByLabelText(/payment date/i);
     fireEvent.change(date, { target: { value: '2999-01-01' } });
     const submit = screen.getByRole('button', { name: 'Record payment' });
-    // A native max-date constraint suppresses browser click-submit before React can validate;
-    // dispatch the form's submit event to exercise the page's own summary and focus behavior.
-    fireEvent.submit(submit.closest('form')!);
+    // The form checks its own values (the browser's max-date check is off), so a real press reaches the page's own summary and focus.
+    await user.click(submit);
 
     const summary = document.querySelector<HTMLElement>('[aria-label="Form errors"]');
     expect(summary).not.toBeNull();

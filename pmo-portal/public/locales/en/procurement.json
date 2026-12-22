@@ -2,6 +2,7 @@
   "recordPlural": "procurements",
   "orphanCountNoun_one": "document",
   "orphanCountNoun_other": "documents",
+  "listCountShort": "{{count}} purchases",
   "listCountSummary": "{{count}} purchases, {{approval}} need approval",
   "quoteComparison": {
     "selected": "Selected",
@@ -372,7 +373,7 @@
     "attachments": "Attachments",
     "decisionFor": "Decision for {{title}}",
     "ownRequest": "You submitted this request. Another user must approve it.",
-    "evidenceNotLoaded": "Evidence has not loaded.",
+    "evidenceNotLoaded": "Evidence has not loaded. Reload it before you decide.",
     "approve": "Approve",
     "unknownRequester": "Unknown requester",
     "loadErrorSub": "Something went wrong fetching the budget impact and line items.",
@@ -389,7 +390,8 @@
     "returnShort": "Return",
     "returned": "Procurement returned",
     "returnedDetail": "{{title}} has been returned",
-    "details": "Details"
+    "details": "Details",
+    "noAttachments": "No attachments"
   },
   "decisionSupport": {
     "projectBudget": "Project budget",
@@ -1000,7 +1002,7 @@
     "allCollectors": "All named collectors",
     "date": "Order date",
     "procurementRef": "Procurement reference",
-    "vendor": "Supplier / Vendor",
+    "vendor": "Supplier",
     "project": "Project",
     "workOrder": "Work order",
     "reference": "Reference number",

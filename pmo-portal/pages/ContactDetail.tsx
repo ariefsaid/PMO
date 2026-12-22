@@ -1,6 +1,6 @@
 import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
-import { HistorySection } from '@/src/components/history/HistorySection';
+import { RecordHistoryLink } from '@/src/components/history/RecordHistoryLink';
 import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -202,6 +202,8 @@ const ContactDetail: React.FC = () => {
         trail={[{ label: t('contactDetail.backToContacts', 'Contacts'), href: '/contacts' }, { label: contact.full_name }]}
         back={{ label: t('contactDetail.backToContacts', 'Contacts'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
         header={<RecordHeader
+        // The record's change history opens from the header (#719), at the end of the held row.
+        holderEnd={<RecordHistoryLink entityType="contact" entityId={contact.id} />}
         panelInset
         showAllStats
         dockPrimaryOnMobile
@@ -300,8 +302,6 @@ const ContactDetail: React.FC = () => {
 
         </div>
 
-      {/* #719 (spec D5): read-only change history — record-wide, so it sits under the tabs on every one. */}
-      <HistorySection entityType="contact" entityId={contact.id} className="mt-0" />
       </RecordStack>
 
       {/* Edit modal — the ONE shared contact form (PGA02-005/OE02R01-001): same fields,

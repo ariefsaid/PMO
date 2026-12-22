@@ -157,6 +157,7 @@ const ApprovalDecisionConfirm: React.FC<{
       <ReasonDialog
         open
         kind="return"
+        actionsInlineOnMobile
         {...reasonCopy}
         subject={t('timesheets:approvalQueue.returnSubject', "{{name}}'s timesheet", { name: pending.name })}
         loading={loading}

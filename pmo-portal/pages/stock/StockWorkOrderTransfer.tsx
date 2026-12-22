@@ -2,7 +2,7 @@ import { FramedListItem } from '@/src/components/blocks/FramedList';
 import React, { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FormBar } from '@/src/components/blocks/form/FormBar';
+import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -23,7 +23,7 @@ import { useProjectWorkOrdersForStock, useReturnable, useWoTransferRefresh } fro
 import { useTransferSettings } from '@/src/hooks/useStockTransfers';
 import { useQueueBack } from '@/src/hooks/useRowReturn';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
-import { formatQuantity, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, isPositiveDecimal, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { stockWorkOrderTransferRepository } from '@/src/lib/repositories/stockWorkOrderTransfer';
 
@@ -86,7 +86,7 @@ const StockWorkOrderTransfer: React.FC = () => {
             : paperRequired && !paper ? t('form.bar.addPaper')
               : lines.map((line) => !line.itemId ? t('form.receiveBar.pickItem')
                 : !line.quantity.trim() ? t('form.receiveBar.enterQuantity') : undefined).find(Boolean);
-  const frame = (body: React.ReactNode) => <ListPage forceFrame bodyClassName="p-3" sectionNavigation={<StockTabs />}
+  const frame = (body: React.ReactNode, plain = false) => <ListPage hideHeader={plain} forceFrame={!plain} bodyClassName={plain ? undefined : 'p-3'} sectionNavigation={<StockTabs />}
     title={t('workOrderTransfer.title')} help={<p>{t('workOrderTransfer.intro')}</p>}>{body}</ListPage>;
   if (!enabled) return frame(<ListState variant="empty" icon="folder" title={t('workOrderTransfer.off.title')} sub={t('workOrderTransfer.off.sub')} />);
   if (realRole !== effectiveRole) return frame(<><ListState variant="empty" icon="folder" title={t('transfers.viewOnly')} /><FormBar submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={cancelMove} onSubmit={() => {}} disabled reason={t('transfers.viewOnly')} /></>);
@@ -104,7 +104,7 @@ const StockWorkOrderTransfer: React.FC = () => {
       if (!l.itemId) next[`item${l.key}`] = t('form.errors.item');
       else if (seen.has(l.itemId)) next[`item${l.key}`] = t('workOrderTransfer.errors.duplicate');
       seen.add(l.itemId);
-      const q = normalizeDecimal(l.quantity);
+      const q = readQuantity(l.quantity);
       if (!isPositiveDecimal(q)) next[`qty${l.key}`] = t('form.errors.quantity');
       else if (l.itemId && held.has(l.itemId) && Number(q) > Number(held.get(l.itemId)!.quantity)) {
         next[`qty${l.key}`] = t('workOrderTransfer.errors.exceeds', { qty: formatQuantity(held.get(l.itemId)!.quantity, loc) });
@@ -118,7 +118,7 @@ const StockWorkOrderTransfer: React.FC = () => {
     setBusy(true); setError('');
     const input = {
       warehouseId: location, fromWorkOrderId: from, toWorkOrderId: to, note, disciplineId: null,
-      lines: lines.map((l) => ({ itemId: l.itemId, quantity: normalizeDecimal(l.quantity), boqItemId: held.get(l.itemId)?.boqItemId ?? null })),
+      lines: lines.map((l) => ({ itemId: l.itemId, quantity: readQuantity(l.quantity), boqItemId: held.get(l.itemId)?.boqItemId ?? null })),
     };
     try {
       const id = paper
@@ -132,7 +132,10 @@ const StockWorkOrderTransfer: React.FC = () => {
 
   return frame(
     <>
-      <form className="max-w-3xl space-y-4 pb-24 md:pb-0" onSubmit={(e) => { e.preventDefault(); if (!barReason && validate()) setConfirm(true); }} noValidate>
+      <form className="max-w-3xl" onSubmit={(e) => { e.preventDefault(); if (!barReason && validate()) setConfirm(true); }} noValidate>
+      <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
+      <FormCardTitle>{t('workOrderTransfer.title')}</FormCardTitle>
+      <p className="text-control text-muted-foreground">{t('workOrderTransfer.intro')}</p>
         <FormErrorStrip>{error || undefined}</FormErrorStrip>
         {settings.isError && <Button type="button" variant="outline" onClick={() => void settings.refetch()}>{t('actions.retry')}</Button>}
         <FormGrid>
@@ -173,7 +176,9 @@ const StockWorkOrderTransfer: React.FC = () => {
             {errors.paper && <p role="alert" className="text-control text-destructive">{errors.paper}</p>}
           </div>
         )}
-        <FormBar submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={cancelMove} loading={busy} disabled={Boolean(barReason)} reason={barReason} />
+      </div>
+        <FormBar placement="card" submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={cancelMove} loading={busy} disabled={Boolean(barReason)} reason={barReason} />
+      </div>
       </form>
       <ConfirmDialog
         open={confirm}
@@ -185,6 +190,6 @@ const StockWorkOrderTransfer: React.FC = () => {
         onCancel={() => { if (!busy) setConfirm(false); }}
       />
     </>
-  );
+  , true);
 };
 export default StockWorkOrderTransfer;

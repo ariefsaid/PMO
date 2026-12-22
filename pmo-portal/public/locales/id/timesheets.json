@@ -1,4 +1,11 @@
 {
+  "saveToast": {
+    "none": "Tidak ada yang perlu disimpan",
+    "noneDetail": "Tidak ada perubahan sejak penyimpanan terakhir",
+    "saved": "Lembar waktu tersimpan",
+    "count_one": "{{count}} perubahan tersimpan",
+    "count_other": "{{count}} perubahan tersimpan"
+  },
   "dailyTotal": "Total harian (jam)",
   "totalColumn": "Total (jam)",
   "projectColumn": "SPK dan proyek",
@@ -70,16 +77,18 @@
   "picker": {
     "loading": "Memuat proyek…",
     "error": "Proyek tidak dapat dimuat.",
-    "retry": "Coba muat proyek lagi"
+    "retry": "Coba lagi",
+    "errorCause": "Koneksi atau server bermasalah.",
+    "loadFirst": "Muat proyek dulu untuk menambah baris."
   },
   "copyLastWeek": {
-    "buttonWithCount": "Salin pekan lalu ({{count}})",
-    "button": "Salin pekan lalu",
-    "reasonNotDraft": "Pekan ini bukan lagi draf",
-    "reasonEmpty": "Tidak ada yang bisa disalin — tidak ada jam tercatat pekan lalu",
-    "reasonNothingNew": "Proyek pekan lalu sudah ada di pekan ini",
-    "toastHeadline": "Baris disalin dari pekan lalu",
-    "toastDetail": "Periksa jam yang disalin, lalu simpan pekan ini."
+    "buttonWithCount": "Salin minggu lalu ({{count}})",
+    "button": "Salin minggu lalu",
+    "reasonNotDraft": "Minggu ini bukan lagi draf",
+    "reasonEmpty": "Tidak ada yang bisa disalin — tidak ada jam tercatat minggu lalu",
+    "reasonNothingNew": "Proyek minggu lalu sudah ada di minggu ini",
+    "toastHeadline": "Baris disalin dari minggu lalu",
+    "toastDetail": "Periksa jam yang disalin, lalu simpan minggu ini."
   },
   "footer": {
     "fixHoursToSubmit": "Perbaiki jam bertanda merah dulu",
@@ -90,8 +99,9 @@
   "saveState": {
     "stale": "Minggu ini berubah di tempat lain. Muat ulang halaman, lalu periksa perubahan Anda.",
     "saving": "Menyimpan…",
+    "savingShort": "Menyimpan",
     "invalid": "Perbaiki jam yang ditandai merah agar bisa disimpan",
-    "failed": "Gagal menyimpan. Jam Anda tetap ada: coba lagi."
+    "failed": "Gagal menyimpan. Jam Anda tetap ada."
   },
   "submitConfirm": {
     "descriptionTo": "Ini mengirim {{hours}} jam untuk {{week}} kepada {{name}} untuk disetujui. Anda tidak dapat mengubah minggu ini lagi sampai dikembalikan."
@@ -144,8 +154,9 @@
   "cancelRow": "Batal",
   "doneEditing": "Selesai",
   "submitHoursWeek": "Kirim {{hours}} jam minggu {{week}}",
+  "submitWeekNamed": "Kirim minggu {{week}}",
   "identityProjectLevel": "Tingkat proyek",
-  "identityMissingWorkOrder": "SPK belum dipilih",
+  "identityMissingWorkOrder": "Tanpa SPK dipilih",
   "identityNoDiscipline": "Tanpa disiplin",
   "newRow": "Baris baru",
   "addRowConfirm": "Tambahkan baris"

@@ -151,7 +151,7 @@ describe('floor: the balance filters and the item drill still work', () => {
 
   it('the item code opens the ledger for that item', async () => {
     renderPage('/stock');
-    const link = await screen.findByRole('link', { name: 'CEM' });
+    const link = await screen.findByRole('link', { name: 'Cement 50kg' });
     expect(link).toHaveAttribute('href', '/stock/ledger?item=i1');
   });
 

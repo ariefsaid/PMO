@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
@@ -239,6 +240,31 @@ describe('StockCount', () => {
     expect(screen.getAllByLabelText(/^Counted/)[0]).toHaveValue('');
   });
 
+  it.each([['id-ID', '1.000,5', '1000.5'], ['id-ID', '1,5', '1.5'], ['en-US', '1,000.5', '1000.5']])('%s: a counted quantity typed "%s" is saved as %s', async (numberLocale, typed, posted) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), typed);
+    await userEvent.type(screen.getByLabelText(/^Reason/), 'recount');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
+    expect(documents.create.mock.calls[0][0].lines[0].countedQuantity).toBe(posted);
+  });
+
+  it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: a counted quantity typed in the other convention ("%s") is refused beside the field', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Enter the counted quantity (0 or more, up to 3 decimals).')).toBeInTheDocument();
+    expect(documents.create).not.toHaveBeenCalled();
+  });
+
   it('FR-STK-062 the author sees "Another person must post this" and no Post button when there is a variance', async () => {
     renderAt('/stock/new/count');
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
@@ -358,6 +384,57 @@ describe('StockCount', () => {
     expect(cost.parentElement).not.toHaveTextContent('IDR');
   });
 
+  it.each([['id-ID', '70,000'], ['en-US', '70.000']])('an untouched count draft with the stored counted quantity 70.000 opens in %s as "%s" and saves the same number', async (numberLocale, shown) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'UTC' });
+    onTestFinished(() => resetActiveLocale());
+    documents.get.mockResolvedValue(draft({ reason: 'recount', lines: [{ ...draft().lines[0], counted_quantity: '70.000' }] }));
+    renderAt('/stock/documents/d1/edit', 'Project Manager');
+    expect(await screen.findByLabelText(/^Counted/)).toHaveValue(shown);
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(documents.saveDraft).toHaveBeenCalled());
+    expect(documents.saveDraft.mock.calls[0][1].lines).toEqual([{ itemId: 'i2', countedQuantity: '70' }]);
+  });
+  it.each([['id-ID', '70,500'], ['en-US', '70.500']])('an untouched adjust draft with the stored quantity 70.500 opens in %s as "%s" and saves the same number', async (numberLocale, shown) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'UTC' });
+    onTestFinished(() => resetActiveLocale());
+    documents.get.mockResolvedValue(draft({ number: 'ADJ-1', kind: 'adjustment', reason: 'found', lines: [{ ...draft().lines[0], quantity: '70.500', counted_quantity: null, direction: 'out' }] }));
+    renderAt('/stock/documents/d1/edit', 'Project Manager');
+    expect(await screen.findByDisplayValue(shown)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(documents.saveDraft).toHaveBeenCalled());
+    expect(documents.saveDraft.mock.calls[0][1].lines).toEqual([{ itemId: 'i2', quantity: '70.5', direction: 'out' }]);
+  });
+
+  const adjInDraft = () => draft({ number: 'ADJ-1', kind: 'adjustment', reason: 'found',
+    lines: [{ ...draft().lines[0], quantity: '10', counted_quantity: null, direction: 'in' }] });
+  it.each([['id-ID', '70,0000'], ['en-US', '70.0000']])('an untouched adjust-in draft with a stored unit cost opens in %s as "%s" and saves with that same cost', async (numberLocale, shown) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'UTC' });
+    try {
+      documents.get.mockResolvedValue(adjInDraft());
+      documents.costs.mockResolvedValue([{ lineId: 'l1', hasCost: true, unitCost: '70.0000' }]);
+      renderAt('/stock/documents/d1/edit', 'Project Manager');
+      expect(await screen.findByDisplayValue(shown)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      await waitFor(() => expect(documents.saveDraft).toHaveBeenCalled());
+      expect(documents.saveDraft.mock.calls[0][1].lines).toEqual([{ itemId: 'i2', quantity: '10', direction: 'in', unitCost: '70' }]);
+    } finally { resetActiveLocale(); }
+  });
+
+  it.each([['id-ID', '1250,1250'], ['en-US', '1250.1250']])('an untouched count draft with stored cost 1250.1250 opens in %s as "%s" and saves the same value, so nothing is lost on a later post', async (numberLocale, shown) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'UTC' });
+    try {
+      reports.onHand.mockResolvedValue([]); // nothing on hand: the count line carries a cost
+      documents.get.mockResolvedValue(draft({ reason: 'recount' }));
+      documents.costs.mockResolvedValue([{ lineId: 'l1', hasCost: true, unitCost: '1250.1250' }]);
+      renderAt('/stock/documents/d1/edit', 'Project Manager');
+      expect(await screen.findByDisplayValue(shown)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      await waitFor(() => expect(documents.saveDraft).toHaveBeenCalled());
+      expect(documents.saveDraft.mock.calls[0][1].lines).toEqual([{ itemId: 'i2', countedQuantity: '92', unitCost: '1250.125' }]);
+      expect(Number(documents.saveDraft.mock.calls[0][1].lines[0].unitCost)).toBe(Number('1250.1250'));
+    } finally { resetActiveLocale(); }
+  });
+
   it('a Draft can be saved, reopened and edited, then posted (save first, then post)', async () => {
     renderAt('/stock/documents/d1/edit');
     const counted = await screen.findByLabelText(/^Counted/);
@@ -372,8 +449,6 @@ describe('StockCount', () => {
     expect(await screen.findByText('document page')).toBeInTheDocument();
   });
 
-  const adjInDraft = () => draft({ number: 'ADJ-1', kind: 'adjustment', reason: 'found',
-    lines: [{ ...draft().lines[0], quantity: '10', counted_quantity: null, direction: 'in' }] });
   it('FR-STK-024 a reopened adjust-in with a cost on file says so and keeps it (the save sends no cost, the server keeps the stored one)', async () => {
     documents.get.mockResolvedValue(adjInDraft());
     documents.costs.mockResolvedValue([{ lineId: 'l1', hasCost: true }]);             // below rank 20: the cost itself is not sent

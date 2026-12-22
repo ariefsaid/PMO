@@ -8,7 +8,7 @@ import { pinHomeLayout } from '@/test/homeLayout';
 
 pinHomeLayout('focused');
 
-const { projectsRefetch } = vi.hoisted(() => ({ projectsRefetch: vi.fn() }));
+const { projectsRefetch, needsItems } = vi.hoisted(() => ({ projectsRefetch: vi.fn(), needsItems: { current: [] as unknown[] } }));
 
 
 // FR-L10N-020: this tree reads useOrgCurrency (org-denominated aggregates). Pinned here rather
@@ -33,7 +33,7 @@ vi.mock('@/src/hooks/useProcurements', () => ({
   useProcurements: () => ({ data: [], isPending: false, refetch: vi.fn() }),
 }));
 vi.mock('../restructure/useNeedsYou', () => ({
-  useNeedsYou: () => ({ items: [], pmOverdueTasksByProject: {}, isPending: false, isError: false }),
+  useNeedsYou: () => ({ items: needsItems.current, pmOverdueTasksByProject: {}, isPending: false, isError: false }),
 }));
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole: 'Project Manager' }),
@@ -61,5 +61,13 @@ describe('PMDashboard follows the hub order (E11-REQ-07)', () => {
     expect(before(waits, projects)).toBe(true);
     expect(before(projects, position)).toBe(true);
     expect(before(position, lists)).toBe(true);
+  });
+  it('draws the waiting panel in the calmer beige, not the director yellow', () => {
+    needsItems.current = [{ id: 'overdue-invoices', label: 'client invoices overdue', href: '/finance/receivables?overdue=true', count: 3, tone: 'lost' }];
+    renderPMDashboard();
+    const panel = screen.getByTestId('waits-on-you');
+    expect(panel.className).toContain('bg-waiting-surface-calm');
+    expect(panel.className).not.toMatch(/(^|\s)bg-waiting-surface(\s|$)/);
+    needsItems.current = [];
   });
 });

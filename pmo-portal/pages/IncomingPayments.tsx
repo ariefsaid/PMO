@@ -9,6 +9,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ExportButton } from '@/src/components/export';
@@ -66,6 +67,7 @@ interface IncomingPaymentsProps {
 
 const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, secondaryAction: _secondaryAction, selectedKeys, onSelectionChange, onPaidFromInvoice }) => {
   const { t } = useTranslation();
+  const isDesktop = useIsDesktop();
   const may = usePermission();
   const { realRole } = useEffectiveRole();
   const navigate = useNavigate();
@@ -409,34 +411,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
     ? <BulkBar count={effectiveSelectedKeys.size} onClear={() => handleSelectionChange(new Set())} />
     : undefined;
 
-  return (
-    <ListPage
-      title={receiptId ? t('financeHub:nav.paymentRecord', 'Payment record') : embedded ? t('finance:area.paymentsList', 'Payments received') : t('financeCopy.incomingPayments', "Incoming Payments")}
-      count={data ? filtered.length : undefined}
-      toolbarCount={!receiptId && data && !isError && !isPending ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: filtered.length, total: all.length }) : undefined}
-      total={data ? all.length : undefined}
-      headingLevel={embedded ? 2 : 1}
-      hideHeader={embedded}
-      searchConfig={state !== 'loading' ? {
-        value: search,
-        onChange: (value) => setQueryValue('q', value),
-        placeholder: t('financeCopy.searchPayments', 'Search payments…'),
-        ariaLabel: t('financeCopy.searchIncomingPayments', 'Search incoming payments'),
-        searchSurface: 'incoming-payments-list',
-        module: 'incomingPayments',
-        resultCount: displayed.length,
-      } : undefined}
-      viewsConfig={state !== 'loading' && mode !== undefined ? {
-        options: statusFilters.map((f) => ({ value: f, label: incomingPaymentStatusLabel(f, t) })),
-        value: statusFilter,
-        onChange: (v) => {
-          setStatusFilter(v as StatusFilter);
-          trackFilterApplied('status', statusFilters.length, 'incomingPayments');
-        },
-        ariaLabel: t('financeCopy.filterByStatus', 'Filter by status'),
-        semantics: 'tabs',
-      } : undefined}
-      filterBuilder={state !== 'loading' ? (
+  const paymentFilters = (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {filtersPendingNode}
           <ListFilterChips
@@ -458,7 +433,38 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
             testId="incoming-payments-filters"
           />
         </div>
-      ) : undefined}
+  );
+
+  return (
+    <ListPage
+      title={receiptId ? t('financeHub:nav.paymentRecord', 'Payment record') : embedded ? t('finance:area.paymentsList', 'Payments received') : t('financeCopy.incomingPayments', "Incoming Payments")}
+      count={data ? filtered.length : undefined}
+      toolbarCount={!embedded && !receiptId && data && !isError && !isPending ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: filtered.length, total: all.length }) : undefined}
+      total={data ? all.length : undefined}
+      headingLevel={embedded ? 2 : 1}
+      hideHeader={embedded}
+      viewsOwnRow={embedded}
+      searchConfig={state !== 'loading' ? {
+        value: search,
+        onChange: (value) => setQueryValue('q', value),
+        placeholder: t('financeCopy.searchPayments', 'Search payments…'),
+        ariaLabel: t('financeCopy.searchIncomingPayments', 'Search incoming payments'),
+        searchSurface: 'incoming-payments-list',
+        module: 'incomingPayments',
+        resultCount: displayed.length,
+      } : undefined}
+      viewsConfig={state !== 'loading' && mode !== undefined ? {
+        options: statusFilters.map((f) => ({ value: f, label: incomingPaymentStatusLabel(f, t) })),
+        value: statusFilter,
+        onChange: (v) => {
+          setStatusFilter(v as StatusFilter);
+          trackFilterApplied('status', statusFilters.length, 'incomingPayments');
+        },
+        ariaLabel: t('financeCopy.filterByStatus', 'Filter by status'),
+        semantics: 'tabs',
+      } : undefined}
+      filterBuilder={state !== 'loading' && !(embedded && !isDesktop) ? paymentFilters : undefined}
+      mobilePrimaryFilter={state !== 'loading' && embedded && !isDesktop ? paymentFilters : undefined}
       groupConfig={state !== 'loading' ? {
         label: t('finance:receivables.groupBy', 'Group by'),
         value: groupMode,
@@ -528,12 +534,12 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
           rowLabel={embedded ? (payment) => t('table.openRow', 'Open {{name}}', { name: receiptNumber(payment) ?? payment.customer_name ?? payment.id }) : undefined}
           mobileCardTitle={embedded ? (payment) => <span className="flex min-w-0 flex-col gap-0.5">
             <span className="min-w-0 truncate text-control font-semibold">{payment.customer_name ?? '—'}</span>
-            <span className="min-w-0 truncate record-id">{receiptNumber(payment) ?? '—'}</span>
-            <span className="text-control text-muted-foreground">{displayAllocations(payment, (id) => invoiceNumberById.get(id) ?? null)?.map((a) => a.invoice_number).join(' · ') || (payment.sales_invoice_id ? invoiceNumberById.get(payment.sales_invoice_id) : null) || '—'}</span>
+            <span data-testid="payment-card-code" className="min-w-0 truncate record-id text-xs font-normal text-muted-foreground">{receiptNumber(payment) ?? '—'}</span>
+            <span data-testid="payment-card-invoice" className="text-xs font-normal text-muted-foreground">{t('finance:receivables.invoiceColumn', 'Invoice')} {displayAllocations(payment, (id) => invoiceNumberById.get(id) ?? null)?.map((a) => a.invoice_number).join(' · ') || (payment.sales_invoice_id ? invoiceNumberById.get(payment.sales_invoice_id) : null) || '—'}</span>
           </span> : undefined}
           mobileCardDetails={embedded ? (payment) => {
             const state = displayStatus(payment);
-            const fallbackStatus = <StatusPill variant={statusVariantOf('receipt', state)}>{incomingPaymentStatusLabel(state, t)}</StatusPill>;
+            const fallbackStatus = <StatusPill dot variant={statusVariantOf('receipt', state)}>{incomingPaymentStatusLabel(state, t)}</StatusPill>;
             const receivedAmount = payment.received_amount ?? payment.amount;
             const total = payment.amount;
             // ponytail: wrap instead of overlap, same as the invoice cards.

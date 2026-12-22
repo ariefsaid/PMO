@@ -54,7 +54,7 @@ describe('DailyTargetView (#2672)', () => {
     render(<DailyTargetView workOrderId="w" monthOnly />);
     expect(screen.queryByTestId('wo-daily-chart')).toBeNull();
     expect(screen.getByTestId('wo-daily-row-2026-12-27').textContent).toContain(money('100.00'));
-    expect(screen.getByRole('region', { name: 'Daily target' })).toContainElement(screen.getByTestId('wo-daily-row-2026-12-27'));
+    expect(screen.getByRole('region', { name: /^Daily target/  })).toContainElement(screen.getByTestId('wo-daily-row-2026-12-27'));
   });
   it('the chart visible range includes the full period and late-month targets', () => {
     state.query = ok(target({ days: Array.from({ length: 31 }, (_, i) => day({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, working: i % 7 !== 0, hasTarget: [0, 14, 26].includes(i), target: [0, 14, 26].includes(i) ? '100.00' : '0.00', actual: '0.00' })) }));
@@ -149,8 +149,8 @@ describe('DailyTargetView (#2672)', () => {
   it('#1126 month summary and daily evidence share one section; quiet days get a count instead of zero rows', () => {
     state.query = ok(target({ days: [day({}), day({ date: '2026-12-02', hasTarget: false, target: '0.00', actual: '0.00', gap: '0.00' }), day({ date: '2026-12-03', hasTarget: false, target: '0.00', actual: '0.00', gap: '0.00' })] }));
     render(<DailyTargetView workOrderId="w" />);
-    expect(screen.getByRole('region', { name: 'Daily target' })).toContainElement(screen.getByTestId('wo-daily-mtd-target'));
-    expect(screen.getByRole('region', { name: 'Daily target' })).toContainElement(screen.getByTestId('wo-daily-row-2026-12-01'));
+    expect(screen.getByRole('region', { name: /^Daily target/  })).toContainElement(screen.getByTestId('wo-daily-mtd-target'));
+    expect(screen.getByRole('region', { name: /^Daily target/  })).toContainElement(screen.getByTestId('wo-daily-row-2026-12-01'));
     expect(screen.queryByTestId('wo-daily-row-2026-12-02')).toBeNull();
     expect(screen.getByTestId('wo-daily-quiet').textContent).toBe('2 days with nothing on them');
   });

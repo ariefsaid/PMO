@@ -94,8 +94,8 @@ describe('a Finance Officer runs the journals list', () => {
     mount();
     expect(await screen.findByText('Bank fee November')).toBeInTheDocument();
     expect(screen.getByText('Payroll run November')).toBeInTheDocument();
-    expect(within(screen.getByTestId('list-page-toolbar')).getByTestId('list-page-count')).toHaveTextContent('2 journals');
-    expect(within(screen.getByTestId('list-page-header')).queryByTestId('list-page-count')).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('list-page-header')).getByTestId('list-page-count')).toHaveTextContent('2 journals');
+    expect(within(screen.getByTestId('list-page-toolbar')).queryByTestId('list-page-count')).not.toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText('Search journals'), 'payroll');
     expect(screen.queryByText('Bank fee November')).not.toBeInTheDocument();

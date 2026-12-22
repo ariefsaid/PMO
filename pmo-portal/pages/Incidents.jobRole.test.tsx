@@ -54,6 +54,7 @@ vi.mock('@/src/auth/usePermission', async () => {
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
 
 import Incidents from './Incidents';
+import { pickView } from '@/src/test/pickView';
 
 const incident = (id: string, status: string, severity = 'Low') => ({
   id, org_id: 'o1', incident_date: '2026-03-15', type: `Incident ${id}`, severity, location: 'Site B',
@@ -86,9 +87,9 @@ describe('#3284 the Safety Officer finds, filters and exports on /incidents', ()
     h.rows = [incident('i1', 'Open')];
     renderPage();
     // The block's view pills are toggle buttons (no tabpanel behind them).
-    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+    await pickView(/filter by status/i, 'Open');
     await waitFor(() => expect(h.pageCalls.at(-1)).toMatchObject({ status: 'Open' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Overdue' }));
+    await pickView(/filter by status/i, 'Overdue');
     await waitFor(() => expect(h.pageCalls.at(-1)).toMatchObject({ overdue: true }));
   });
 

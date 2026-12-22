@@ -12,9 +12,9 @@
     "tableView": "Tampilan tabel",
     "columns": "Kolom",
     "sort": "Urutkan",
-    "sortDefault": "Urutkan",
+    "sortDefault": "Urut",
     "resetColumns": "Setel ulang kolom",
-    "group": "Kelompokkan",
+    "group": "Kelompokkan menurut",
     "export": "Ekspor",
     "exportImport": "Ekspor & impor",
     "options": "Opsi",
@@ -76,6 +76,7 @@
     "more": "Pilihan pemulihan lain"
   },
   "recordShell": {
+    "loading": "Memuat catatan ini…",
     "trail": "Jejak catatan",
     "back": "Kembali",
     "overview": "Ikhtisar",

@@ -1,3 +1,4 @@
+import { SettingFieldRow } from '@/src/components/admin/SettingFieldRow';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { useSettingsSaveEntry, useSettingsSaveBusy } from '@/src/components/admin/settingsSaveContext';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -9,6 +10,7 @@ import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { parseThreshold } from '@/src/lib/workOrderIssueThreshold';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
 import { workOrderMaterialProgressRepository } from '@/src/lib/repositories/workOrderMaterialProgress';
 
 /** Admin sets or clears the issued-versus-progress warning threshold (#2674, FR-MIP-023). Empty = off. The database refuses non-Admins. */
@@ -19,7 +21,7 @@ export function WorkOrderIssueThresholdPanel({ deferred = false, readOnly = fals
   const qc = useQueryClient();
   const current = useQuery({
     queryKey: ['wo-issue-threshold'],
-    queryFn: async () => { const v = await workOrderMaterialProgressRepository.threshold(); return v === null ? '' : String(v); },
+    queryFn: async () => { const v = await workOrderMaterialProgressRepository.threshold(); return v === null ? '' : unitCostFieldText(String(v)); },
   });
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -36,13 +38,16 @@ export function WorkOrderIssueThresholdPanel({ deferred = false, readOnly = fals
   });
   useSettingsSaveEntry(deferred ? { dirty: !readOnly && draft !== null && draft !== current.data, invalid: !parsed.ok, busy: save.isPending, reset: () => { setDraft(null); setError(''); }, save: async () => { if (!readOnly) await save.mutateAsync(); } } : null);
   if (current.isError) return <ListState variant="error" title={t('siteWork.materialProgress.setting.saveError')} onRetry={() => void current.refetch()} />;
+  const field = <TextField id="wo-issue-threshold" label={t('siteWork.materialProgress.setting.label')} hideLabel={deferred} helper={deferred ? undefined : t('siteWork.materialProgress.setting.help')}
+    inputMode="decimal" value={value} onChange={(v) => { setDraft(v); setSaved(false); setError(''); }}
+    error={error || (!parsed.ok ? t('siteWork.materialProgress.setting.range') : undefined)} disabled={current.isPending || readOnly || (deferred && pageSaving)} />;
+  const mark = <SettingsChangedMark changed={deferred && draft !== null && draft !== current.data} />;
+  if (deferred) return <SettingFieldRow label={t('siteWork.materialProgress.setting.label')} help={t('siteWork.materialProgress.setting.help')} mark={mark}>{field}</SettingFieldRow>;
   return (
     <InsetSection aria-label={t('siteWork.materialProgress.setting.manage')}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (deferred || readOnly || current.isPending || save.isPending) return; setSaved(false); if (!parsed.ok) { setError(t('siteWork.materialProgress.setting.range')); return; } save.mutate(); }}>
-        <TextField id="wo-issue-threshold" label={t('siteWork.materialProgress.setting.label')} helper={t('siteWork.materialProgress.setting.help')}
-          inputMode="decimal" value={value} onChange={(v) => { setDraft(v); setSaved(false); setError(''); }}
-          error={error || (!parsed.ok ? t('siteWork.materialProgress.setting.range') : undefined)} disabled={current.isPending || readOnly || (deferred && pageSaving)} />
-        <SettingsChangedMark changed={deferred && draft !== null && draft !== current.data} />
+        {field}
+        {mark}
         {saved && <p role="status" className="text-sm text-muted-foreground">{t('siteWork.materialProgress.setting.saved')}</p>}
         {!deferred && <Button variant="primary" type="submit" disabled={!parsed.ok || save.isPending || current.isPending}>{t('siteWork.materialProgress.setting.save')}</Button>}
       </form>

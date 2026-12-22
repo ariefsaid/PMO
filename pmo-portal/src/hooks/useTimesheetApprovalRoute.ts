@@ -75,7 +75,7 @@ function isAssignedManager(approver: TimesheetApprovalRouteApprover): boolean {
  * Words the route for the requester. A named manager is spoken with their actual name and the line-
  * manager role; Admin/Executive alternatives are spoken with their real role names, never a flat
  * mislabel. When NO manager is assigned, the signed root ruling requires the actual people the DB
- * returned to be named — so each Admin/Executive is spoken as "<name>, <role>" (a blank server name
+ * returned to be named — so each Admin/Executive is spoken as "<name> (<role>)" (a blank server name
  * falls back to the role word alone; no name is invented and no profile read is added here).
  *
  * Loading/pending is the caller's concern; this only turns COMPLETE server facts into the shared
@@ -109,6 +109,7 @@ export function timesheetWaitingForText(
       names: name ? [name] : [],
       role: labels.lineManager,
       alternativeRoles,
+      roleInBrackets: true,
     }, t);
   }
 
@@ -119,7 +120,7 @@ export function timesheetWaitingForText(
   for (const approver of others) {
     const role = labels.role(approver.role);
     const name = approver.name.trim();
-    const who = name ? (role ? `${name}, ${role}` : name) : role;
+    const who = name ? (role ? `${name} (${role})` : name) : role;
     if (who && !people.includes(who)) people.push(who);
   }
   if (people.length === 0) {

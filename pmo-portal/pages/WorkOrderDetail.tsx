@@ -9,7 +9,7 @@ import { cn } from '@/src/components/shadcn/cn';
 import { buttonVariants } from '@/src/components/shadcn/button';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
-import { RecordShell } from '@/src/components/templates/RecordShell';
+import { RecordShell, RecordShellSkeleton } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -29,6 +29,7 @@ import { useWorkOrderBilledMonths, useWorkOrderBilling } from '@/src/hooks/useWo
 import { useWorkOrderDocuments } from '@/src/hooks/useDocuments';
 import { useCostDisciplines, useWorkOrderCostLines, useWorkOrderCostMoney, useWorkOrderCostLinks, useWorkOrderTimesheetLabels } from '@/src/hooks/useWorkOrderCosts';
 import { useProjectPlanVsActual } from '@/src/hooks/useWorkOrderPlanVsActual';
+import { useWorkOrderCategoryRollup } from '@/src/hooks/useWorkOrderCostCategoryMaps';
 import { PERFORMANCE_SETTINGS_KEY } from '@/src/hooks/useWorkOrderPerformance';
 import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq, useWorkOrderClaimDocuments, workOrderIssuesQuery } from '@/src/hooks/useWorkOrderRecord';
 import { useOperationalWaitingRoute } from '@/src/hooks/useOperationalWaitingRoute';
@@ -163,6 +164,12 @@ const WorkOrderDetail: React.FC = () => {
   // starting the panels and the scope reads those panels need.
   const [machineSelection, setMachineSelection] = useState<{ workOrderId: string; machine: string } | null>(null);
   const machineFilter = machineSelection && machineSelection.workOrderId === id ? machineSelection.machine : null;
+  // The cost ledger is not drawn under the breakdown. It opens from a "view lines in cost ledger" link and stays open until the work order changes.
+  const [ledgerOpenFor, setLedgerOpenFor] = useState<string | null>(null);
+  const ledgerOpen = ledgerOpenFor === id;
+  useEffect(() => {
+    if (ledgerOpen) document.getElementById('work-order-cost-ledger')?.scrollIntoView?.({ block: 'start' });
+  }, [ledgerOpen, machineFilter]);
   useEffect(() => {
     setMachineSelection((selection) => selection && selection.workOrderId !== id ? null : selection);
   }, [id]);
@@ -259,6 +266,8 @@ const WorkOrderDetail: React.FC = () => {
   const disciplines = useCostDisciplines(area === 'cost');
   const costRecords = new URLSearchParams(location.search).get('costRecords') === '1';
   const pva = useProjectPlanVsActual(projectId, canPlanView && Boolean(wo.data) && area === 'cost' && !costGatePending, planScope);
+  // MP3.12: the database's per-category rollup of this work order, read once the cost read shows the money is readable.
+  const categoryRollup = useWorkOrderCategoryRollup(id ?? '', Boolean(id) && area === 'cost' && pva.data?.rollup.restricted === false);
   // A hover before the module setting resolves starts the same scoped prefetch once it settles.
   useEffect(() => {
     if (!costPrefetchPending) return;
@@ -314,7 +323,7 @@ const WorkOrderDetail: React.FC = () => {
     return (docs.data ?? []).filter((d) => (d.work_order_id === id && !isMicrosoftFolder(d)) || ids.has(d.id));
   }, [docs.data, acceptances, claimDocs.data, id]);
 
-  if (wo.isPending || (wo.data && wo.data.id !== id)) return <><BackBar label={backLabel} phoneOnly onBack={goBack} /><ListState variant="loading" shape="detail" rows={5} /></>;
+  if (wo.isPending || (wo.data && wo.data.id !== id)) return <><BackBar label={backLabel} phoneOnly onBack={goBack} /><RecordShellSkeleton /></>;
   if (wo.isError) {
     return <><BackBar label={backLabel} phoneOnly onBack={goBack} />
       <ListState variant="error" title={t('errorTitle', "Couldn't load this work order")} onRetry={() => void wo.refetch()} /></>;
@@ -355,7 +364,7 @@ const WorkOrderDetail: React.FC = () => {
   } else if (issueWaitingApplies) {
     holderProps = issueWaiting.isError ? { state: 'failed', onRetry: () => void issueWaiting.refetch() }
       : issueWaiting.isPending || !checksReady ? { state: 'loading' }
-        : { holder: waitingHolder || undefined, next: t('holder.nextIssue', 'issue work order.'), whoCanAct };
+        : { holder: waitingHolder || project?.pm?.full_name?.trim() || undefined, role: waitingHolder || !project?.pm?.full_name?.trim() ? undefined : t('holder.roleManager', 'project manager'), next: t('holder.nextIssue', 'issue work order.'), whoCanAct };
   } else if (row.status === 'Closed' || row.status === 'Cancelled') {
     holderProps = row.status === 'Cancelled' && may('create', 'workOrder')
       ? { noHolder: true, next: t('holder.nextReplace', 'create a replacement work order if the work continues.') }
@@ -397,6 +406,10 @@ const WorkOrderDetail: React.FC = () => {
     const count = countForArea(key);
     return { value: key, label: areaLabels[key], count: count ? count : null, countPresentation: 'inline' as const };
   });
+  const headerFactHelp = [
+    { id: 'header-progress', title: t('headerFacts.helpProgressTitle', 'Progress'), body: t('headerFacts.helpProgressBody', 'The share of contract lines accepted so far, weighted by the value of each line.') },
+    ...(maySeePrices ? [{ id: 'header-value', title: t('headerFacts.helpValueTitle', 'Order value'), body: t('headerFacts.helpValueBody', 'The agreed value of this work order. It is hidden for roles that may not see prices.') }] : []),
+  ];
   const areasLabel = t('pageIndex.label', 'Sections of this work order');
   // The record's own lines sit between the header and the section navigation: what the record is
   // waiting for, why it was cancelled, its supply risk, and today's safety doorway.
@@ -438,7 +451,7 @@ const WorkOrderDetail: React.FC = () => {
             className="[&>[data-slot=separator]]:mt-2 [&>[data-slot=separator]+div]:mt-2"
             hiddenFix={t('headerFacts.hiddenFix', 'Ask an administrator for access')}
             stats={[
-              { label: t('project', 'Project'), title: project?.name, value: <span className="line-clamp-2"><Link className={cn(buttonVariants({ variant: 'link' }), 'inline h-auto whitespace-normal p-0 text-left font-semibold text-primary-text')} to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link></span> },
+              { label: t('project', 'Project'), wide: true, title: project?.name, value: <span className="line-clamp-2"><Link className={cn(buttonVariants({ variant: 'link' }), 'inline h-auto whitespace-normal p-0 text-left font-semibold text-primary-text underline underline-offset-4')} to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link></span> },
               { label: t('client', 'Client'), value: project?.client?.name ?? '—' },
               !maySeePrices
                 ? { label: t('orderValue', 'Order value'), value: null, state: 'hidden' as const }
@@ -446,12 +459,12 @@ const WorkOrderDetail: React.FC = () => {
                   ? { label: t('orderValue', 'Order value'), value: null, state: 'unknown' as const, caption: t('headerFacts.unknown', 'Not yet known') }
                   : { label: t('orderValue', 'Order value'), figure: true, value: <span data-testid="wo-order-value">{formatTableMoney(row.order_value, row.currency ?? '') ?? '—'}</span>, caption: Number(row.order_value) === 0 ? t('headerFacts.zeroValue', 'No order value recorded') : undefined },
               allocations.isError || boq.isError || bastList.isError
-                ? { label: t('complete', 'Complete'), value: null, state: 'failed' as const }
+                ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'failed' as const, onRetry: () => { void allocations.refetch(); void bastList.refetch(); } }
                 : allocations.isPending || boq.isPending || bastList.isPending || !checksReady
-                  ? { label: t('complete', 'Complete'), value: null, state: 'loading' as const }
+                  ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'loading' as const }
                   : progress?.overallPercent == null
-                    ? { label: t('complete', 'Complete'), value: null, state: 'unknown' as const, caption: t('headerFacts.unknown', 'Not yet known') }
-                    : { label: t('complete', 'Complete'), figure: true, value: <span data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span>, caption: progress.overallPercent === 0 ? t('headerFacts.zeroProgress', 'No progress recorded') : t('headerFacts.progressBasis', 'By contract value') },
+                    ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'unknown' as const, caption: t('headerFacts.unknown', 'Not yet known') }
+                    : { label: t('headerFacts.progress', 'Progress'), figure: true, value: <span data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span>, caption: progress.overallPercent === 0 ? t('headerFacts.zeroProgress', 'No progress accepted yet') : t('headerFacts.progressBasis', 'Weighted by contract line value') },
             ]}></RecordHeader></div>
         }
         beforeTabs={
@@ -461,7 +474,8 @@ const WorkOrderDetail: React.FC = () => {
           </div>
         }
         back={{ label: backLabel, onBack: goBack }}
-        tabsEnd={help.length > 0 ? <AreaHelpButton subject={areaLabels[area]} entries={help} /> : undefined}
+        // Every tab keeps the help at the end of the row: a tab with no definitions of its own defines the header facts.
+        tabsEnd={<AreaHelpButton subject={areaLabels[area]} entries={help.length > 0 ? help : headerFactHelp} />}
         items={tabItems}
         value={area}
         onChange={setArea}
@@ -506,17 +520,18 @@ const WorkOrderDetail: React.FC = () => {
           </>}
           {area === 'cost' && <PlanFiguresProvider key={row.id}>
             {/* Is it costing what we planned? first; the records behind the actual follow. */}
-            {!maySeePrices && <p role="status" className="text-control text-muted-foreground">{t('costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')} {' '}<Link className="text-primary-text underline" to={costRecords ? location.pathname : `${location.pathname}?costRecords=1`}>{costRecords ? t('costs.backToCost', 'Back to cost') : t('costs.openRecords', 'Open cost records')}</Link></p>}
-            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={{ ...pva, refetch: () => refreshCostInput().then(() => pva.refetch()) }} disciplines={disciplines.data ?? []} ledgerGroups={groups} links={links.data ?? {}} labels={labels.data ?? {}} onOpenMachineLedger={(machine) => { setMachineSelection({ workOrderId: row.id, machine }); document.getElementById('work-order-cost-ledger')?.scrollIntoView({ block: 'start' }); }} idleScope={{ key: costScope.key, read: costScope.read.idle, invalidate: costScope.read.invalidate }} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} />}
-            {(maySeePrices || costRecords) && <div id="work-order-cost-ledger"><CostSection machineFilter={machineFilter} onClearMachineFilter={() => setMachineSelection(null)} reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
+            {(!maySeePrices || !canPlanView) && <p role="status" className="text-control text-muted-foreground">{t('costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')} {' '}<Link className="text-primary-text underline" to={costRecords ? location.pathname : `${location.pathname}?costRecords=1`}>{costRecords ? t('costs.backToCost', 'Back to cost') : t('costs.openRecords', 'Open cost records')}</Link></p>}
+            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={{ ...pva, refetch: () => refreshCostInput().then(() => pva.refetch()) }} disciplines={disciplines.data ?? []} ledgerGroups={groups} links={links.data ?? {}} labels={labels.data ?? {}} onOpenMachineLedger={(machine) => { setMachineSelection({ workOrderId: row.id, machine }); setLedgerOpenFor(row.id); }} onOpenLedger={() => { setMachineSelection(null); setLedgerOpenFor(row.id); }} idleScope={{ key: costScope.key, read: costScope.read.idle, invalidate: costScope.read.invalidate }} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} categoryRollup={categoryRollup.data ?? null} categoryRead={categoryRollup} />}
+            {(ledgerOpen || costRecords) && <div id="work-order-cost-ledger"><CostSection machineFilter={machineFilter} onClearMachineFilter={() => setMachineSelection(null)} reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
               onRetry={() => { void costLines.refetch(); void refreshCostInput().then(() => money.refetch()); void disciplines.refetch(); void links.refetch(); void labels.refetch(); }} moneyPending={money.isPending && flatLines.length > 0} /></div>}
-            <WorkOrderCostVariations workOrderId={row.id} currency={row.currency ?? ''} />
             <PlanFiguresStrip />
             {/* #2671: the dated revenue plan; renders nothing unless the organisation switched it on. */}
             <RevenuePlanGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={row.status === 'Cancelled' || row.status === 'Closed'} />
             {!costGatePending && <PerformanceIndices projectId={row.project_id} workOrderId={row.id} recordedProgress={progress?.overallPercent} scope={{ key: costScope.key, read: costScope.read.performance, invalidate: costScope.read.invalidate }} />}
             {/* #2672: the daily target view; same switch and role gate as the plan above. */}
             <DailyTargetGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={row.status === 'Cancelled' || row.status === 'Closed'} costGroups={groups} />
+            {/* Last under the table, as the approved picture orders it. */}
+            <WorkOrderCostVariations card workOrderId={row.id} currency={row.currency ?? ''} />
           </PlanFiguresProvider>}
           {area === 'billing' && <>
             <BillingSection contractHref={canBilling ? `/projects/${row.project_id}/contract?wo=${row.id}` : null} billing={canBilling ? { row: billingRow, isPending: billing.isPending, isError: billing.isError, onRetry: () => void billing.refetch() } : null}

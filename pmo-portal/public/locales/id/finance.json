@@ -8,7 +8,7 @@
   "budgetCategoryCount_other": "{{count}} kategori anggaran",
   "invoice": {
     "holder": {
-      "none": "Tidak ada pemegang.",
+      "none": "Tidak dipegang siapa pun.",
       "nextPayment": "tunggu pembayaran."
     },
     "waiting": {
@@ -130,6 +130,12 @@
     "dueNext30": "Jatuh tempo dalam 30 hari",
     "receivedThisMonth": "Diterima bulan ini",
     "invoiceTotal": "Total invoice",
+    "draftNoteApproval": "Untuk disetujui",
+    "draftNoteSecond": "Perlu penyetuju kedua",
+    "dueShort": "Jatuh tempo",
+    "groupStepShort": "Langkah",
+    "invoiceTotalLabel": "Total invoice",
+    "totalDueLabel": "Total tagihan",
     "invoiceTotalAmount": "Total invoice {{amount}}",
     "receivedVsLastMonth": "dibanding bulan lalu",
     "otherCurrencies": "{{amounts}} dalam mata uang lain",
@@ -151,7 +157,7 @@
     "overdueHelp": "Saldo terlambat yang diketahui dibagi saldo piutang yang diketahui dalam mata uang yang sama. Jumlah invoice mencakup invoice dengan saldo yang tidak diketahui.",
     "dueHelp": "Invoice terbuka yang jatuh tempo dari hari ini hingga 30 hari ke depan, berdasarkan tanggal invoice, termin klien, dan tanggal jatuh tempo ERP.",
     "receivedHelp": "Kas yang diterima dari pembayaran yang tidak dibatalkan pada bulan kalender ini, dibandingkan dengan bulan kalender sebelumnya.",
-    "groupBy": "Kelompokkan",
+    "groupBy": "Kelompokkan menurut",
     "groupNone": "Tidak ada",
     "groupClient": "Klien",
     "groupProject": "Proyek",
@@ -237,6 +243,7 @@
     "businessDayUnavailable": "Hari kerja tidak tersedia; hasil jatuh tempo tidak dapat dihitung.",
     "retryBusinessDay": "Coba lagi hari kerja",
     "overdueUnavailable": "Hasil jatuh tempo tidak tersedia",
+    "parentName": "Piutang",
     "evidenceLoadError": "Baris invoice tidak dapat dimuat.",
     "amount": "Jumlah",
     "outstandingUnknown": "Saldo terutang belum diketahui: sistem akuntansi belum melaporkannya untuk invoice ini.",
@@ -904,7 +911,7 @@
       "cost-account-missing": "Satu baris yang sudah diposting tidak memiliki akun biaya untuk proyek.",
       "money-unreadable": "PMO tidak dapat membaca jumlah dari Odoo.",
       "lines-unreadable": "PMO tidak dapat membaca baris invoice dari Odoo.",
-      "advance-account-mismatch": "Uang muka pelanggan diposting ke akun yang berbeda dari yang dipilih di pengaturan."
+      "advance-account-mismatch": "Uang muka klien diposting ke akun yang berbeda dari yang dipilih di pengaturan."
     },
     "sentTotal": "PMO mengirim {{amount}}."
   },
@@ -1100,6 +1107,7 @@
     "save_other": "Simpan {{count}} baris valid",
     "done": "Selesai",
     "disabledReason": "Tempel baris dengan kolom kategori dan jumlah terpetakan, dengan minimal satu baris valid.",
+    "noValidRows": "Belum ada baris yang bisa disimpan. Perbaiki baris yang ditandai tidak valid di bawah, atau tempel ulang.",
     "discardTitle": "Tutup tanpa menyelesaikan?",
     "discardBody": "Baris tempelan yang belum disimpan dan baris yang belum terkonfirmasi akan dibuang. Periksa baris anggaran setelahnya.",
     "discardConfirm": "Tutup",

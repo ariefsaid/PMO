@@ -22,7 +22,7 @@ test('E12-REQ-01 Finance finds one paid invoice in tab, list row, drawer, record
   // 1. Desktop receivables list: tab, filter URL, row pill, and drawer header all read "Lunas".
   await page.goto('/finance/receivables');
   const paidTab = page.getByRole('tab', { name: 'Lunas', exact: true });
-  await expect(paidTab).toBeVisible();
+  await expect(paidTab).toBeVisible({ timeout: 30_000 }); // first load of the page: every chunk, then the invoices
   await expect(page.getByRole('tab', { name: 'Dibayar', exact: true })).toHaveCount(0);
 
   await paidTab.click();
@@ -59,9 +59,13 @@ test('E12-REQ-01 Finance finds one paid invoice in tab, list row, drawer, record
   await expect(statusSelect).toBeVisible();
   await expect(statusSelect.locator('option[value="Paid"]')).toContainText('Lunas');
   await expect(page.locator('[data-slot="badge"]', { hasText: 'Lunas' }).first()).toBeVisible();
+});
 
-  // 3. Payment tab, list row, and payment record header read "Diterima".
+test('E12-REQ-03 Finance finds one received payment in tab, list row and record header, all reading Diterima', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await overrideProfile(page, localePatch('id'));
+  await signIn(page, 'finance@acme.test');
+
   await page.goto('/finance/receivables?view=payments');
   const receivedTab = page.getByRole('tab', { name: 'Diterima', exact: true });
   await expect(receivedTab).toBeVisible();

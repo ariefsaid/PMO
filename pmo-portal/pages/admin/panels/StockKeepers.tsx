@@ -1,3 +1,4 @@
+import { SettingFieldRow } from '@/src/components/admin/SettingFieldRow';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React from 'react';
 import { useSettingsSaveBusy } from '@/src/components/admin/settingsSaveContext';
@@ -22,5 +23,5 @@ export default function StockKeepers({ readOnly = false }: { readOnly?: boolean 
   const reads = [warehouses, keepers, people];
   if (reads.some((q) => q.isError)) return <ListState variant="error" title={t('setup.keepersPanel.error')} onRetry={() => reads.forEach((q) => { if (q.isError) void q.refetch(); })} />;
   if (reads.some((q) => q.isPending)) return <ListState variant="loading" rows={2} />;
-  return <section><h3 className="text-sm font-semibold">{t('setup.keepersPanel.title')}</h3>{(warehouses.data ?? []).map((warehouse) => <div key={warehouse.id} className="mt-3"><h4 className="text-sm font-medium">{warehouse.code} · {warehouse.name}</h4><ul className="space-y-1">{(people.data ?? []).map((person) => <KeeperRow key={person.id} warehouseId={warehouse.id} personId={person.id} name={person.full_name ?? ''} assigned={(keepers.data ?? []).some((keeper) => keeper.warehouse_id === warehouse.id && keeper.user_id === person.id)} readOnly={readOnly} />)}</ul></div>)}</section>;
+  return <>{(warehouses.data ?? []).map((warehouse) => <SettingFieldRow key={warehouse.id} label={`${t('setup.keepersPanel.title')} · ${warehouse.code}`} help={warehouse.name}><ul className="space-y-1">{(people.data ?? []).map((person) => <KeeperRow key={person.id} warehouseId={warehouse.id} personId={person.id} name={person.full_name ?? ''} assigned={(keepers.data ?? []).some((keeper) => keeper.warehouse_id === warehouse.id && keeper.user_id === person.id)} readOnly={readOnly} />)}</ul></SettingFieldRow>)}</>;
 }

@@ -1294,6 +1294,7 @@
     "archiveRate": "Archive rate",
     "save": "Save",
     "renameTitle": "Rename class",
+    "classCodeInvalid": "Use lower case letters, digits and _, up to 40 characters.",
     "classCode": "Code (lower case letters, digits, _)",
     "className": "Name",
     "saveRate": "Save rate",
@@ -1340,6 +1341,7 @@
       "amount": "Enter an amount above 0 with at most 2 decimals.",
       "multiplier": "Use a number from 1 to 5.",
       "dayHours": "Use 1 to 24 hours.",
+      "dates": "The end date cannot be before the start date.",
       "monthHours": "Use 1 to 744 hours."
     },
     "unnamedPerson": "Unnamed person",
@@ -1406,6 +1408,7 @@
       "errTarget": "Use a whole number of days from 1 to 365, or leave it blank.",
       "required": "Required to be cleared",
       "heading": "Checklist items",
+      "manage": "Set the checklist items",
       "add": "Add item",
       "loadError": "The checklist items could not be loaded.",
       "emptyTitle": "No checklist items yet",
@@ -1552,7 +1555,7 @@
     },
     "workLinks": {
       "crewTools": "Crew tool reports",
-      "billingPlan": "Billing target and currency",
+      "billingPlan": "Billing target and steps",
       "billingSteps": "Billing steps",
       "purchaseTypes": "Purchase types",
       "materialRequests": "Material requests",
@@ -1605,6 +1608,7 @@
     "readOnly": "Only an Admin, an Equipment Manager or a Project Manager can change these targets."
   },
   "setupWorkflows": {
+    "admins": "Admin to ask: {{names}}.",
     "title": "Work order import and opening balances",
     "settings": "Settings",
     "label": "Work order import and opening balances",

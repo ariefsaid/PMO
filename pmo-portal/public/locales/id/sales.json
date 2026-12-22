@@ -11,7 +11,7 @@
   "chanceShort": "Peluang {{pct}}",
   "chanceValue": "{{pct}}%",
   "chanceBadgeAria": "Peluang untuk menang {{chance}}; % Go {{go}}, % Get {{get}}",
-  "exclusiveTaxSummary": "tidak termasuk PPN",
+  "exclusiveTaxSummary": "Nilai tidak termasuk PPN",
   "boardBasisAndChanceCaption": "Nilai tidak termasuk PPN · % = peluang menang",
   "boardChanceCaption": "% = peluang menang",
   "statusChange": {
@@ -34,6 +34,7 @@
     "won": "Menang"
   },
   "results": {
+    "footer": "Menampilkan {{from}}–{{to}} dari {{total}}",
     "one": "{{count}} proyek",
     "many": "{{count}} proyek",
     "showing": "Menampilkan {{shown}} dari {{total}} proyek",
@@ -62,7 +63,7 @@
     "onHold": "Ditunda",
     "closedOut": "Ditutup",
     "internal": "Internal",
-    "daysShort": "h"
+    "daysShort": "hari"
   },
   "options": {
     "dealPanel": "Proyek",
@@ -101,7 +102,7 @@
     "unavailable": "Tidak tersedia"
   },
   "group": {
-    "label": "Kelompokkan",
+    "label": "Kelompokkan menurut",
     "noneOption": "Kelompokkan menurut: Tidak ada",
     "stage": "Kelompokkan menurut: Tahap",
     "client": "Kelompokkan menurut: Klien",

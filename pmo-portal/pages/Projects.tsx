@@ -9,7 +9,8 @@ import { ListBody, CardGrid } from '@/src/components/templates/ListBody';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
-import { ListState, useListStateCopy } from '@/src/components/blocks/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
+import { useListStateCopy } from '@/src/components/blocks/useListStateCopy';
 import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
@@ -298,13 +299,13 @@ const Projects: React.FC = () => {
   const toolbar = projectsToolbar({ model, prepareExport, t, canViewMoney, moreOpen, setMoreOpen });
 
   return (
+    <>
     <ListPage
       title={t('projects.title', 'Projects')}
       count={all.length}
       primaryAction={primaryAction}
       toolbarBreakpoint={1280}
       summaryFlush
-      phoneSummaryAfterList
       toolbarCount={displayFiltered.length === all.length
         ? t('projects:listCount', { count: all.length, defaultValue_one: '{{count}} project', defaultValue_other: '{{count}} projects' })
         : t('projects:listCountFiltered', { matching: displayFiltered.length, total: all.length, count: all.length, defaultValue_one: '{{matching}} of {{total}} project', defaultValue_other: '{{matching}} of {{total}} projects' })}
@@ -348,7 +349,6 @@ const Projects: React.FC = () => {
             {sharedManager && <p>{t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager })}</p>}
           </>
         )}
-        after={<WorkInHandSummary testId="projects-work-in-hand" />}
       >
       {projectScopeRead && tasksError && (
         <ListState variant="error" title={t('projectDetail.tasks.errorTitle', 'Tasks could not be loaded.')} onRetry={() => void refetchTasks()} />
@@ -465,6 +465,9 @@ const Projects: React.FC = () => {
       /></React.Suspense>}
       </ListBody>
     </ListPage>
+    {/* Work in hand is its own card on the page background, not a panel inside the list card. */}
+    <WorkInHandSummary testId="projects-work-in-hand" className="mt-4" />
+    </>
   );
 };
 

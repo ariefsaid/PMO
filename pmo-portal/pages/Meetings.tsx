@@ -235,6 +235,7 @@ const Meetings: React.FC = () => {
           : undefined
       }
       searchConfig={{
+        wide: true,
         value: searchInput,
         onChange: setSearch,
         placeholder: t('meetings.search.placeholder', 'Search notes and titles…'),

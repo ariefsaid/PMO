@@ -125,6 +125,8 @@
   --status-success-surface: 154.2857 36.8421% 96.2745%;
   --status-warning-surface: 46.875 88.8889% 92.9412%;
   --waiting-surface: var(--status-warning-surface);
+  /* The project manager's queue: the same job as the director's, a calmer beige. */
+  --waiting-surface-calm: 37 36% 91%;
   --status-danger-surface: 4 71.4286% 95.8824%;
   --status-violet-surface: 250.9091 64.7059% 96.6667%;
   --violet: 250.5495 39.738% 55.098%;
@@ -457,6 +459,7 @@
   --status-success-surface: 155.7143 65.625% 12.549%;
   --status-warning-surface: 45.7895 54.2857% 13.7255%;
   --waiting-surface: var(--status-warning-surface);
+  --waiting-surface-calm: 38 22% 16%;
   --status-danger-surface: 4.2105 57.5758% 19.4118%;
   --status-violet-surface: 250 32.7273% 21.5686%;
   --violet: 250.2439 59.4203% 72.9412%;
@@ -605,6 +608,7 @@
   --color-status-success-surface: hsl(var(--status-success-surface));
   --color-status-warning-surface: hsl(var(--status-warning-surface));
   --color-waiting-surface: hsl(var(--waiting-surface));
+  --color-waiting-surface-calm: hsl(var(--waiting-surface-calm));
   --color-status-danger-surface: hsl(var(--status-danger-surface));
   --color-status-violet-surface: hsl(var(--status-violet-surface));
   --color-tooltip-muted: hsl(var(--tooltip-muted));

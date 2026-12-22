@@ -68,7 +68,7 @@ test('JOB-E13 ENG-1 an Engineer enters hours and submits the week: start, then d
     const jobs = ['ENG-1', 'CF-FC-6'];
     await expectJobEvents(page, jobs);
 
-    const submit = page.getByTestId('timesheets-mobile-action-strip').getByRole('button', { name: /submit .* hours for week/i });
+    const submit = page.getByTestId('timesheets-mobile-action-strip').getByRole('button', { name: /^submit (.* hours for )?week/i });
     await expect(submit).toBeEnabled({ timeout: 10_000 });
     await submit.click();
     const dialog = page.getByRole('dialog');

@@ -69,6 +69,7 @@
     "workOrder": "Work order"
   },
   "holder": {
+    "authorRole": "author",
     "author": "the author",
     "nextSend": "send the report.",
     "nextFix": "fix the report and send it again.",
@@ -213,6 +214,7 @@
     "workOrderUnavailable": "Work order unavailable",
     "workOrderNoun": "work order",
     "workOrdersError": "Couldn't load work orders.",
+    "dateFuture": "The work date cannot be in the future.",
     "noWorkOrders": "No open work orders",
     "loadingPeople": "Loading people…",
     "peopleError": "People could not be loaded.",

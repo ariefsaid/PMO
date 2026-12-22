@@ -36,7 +36,7 @@ import { useOperationalWaitingRoute } from '@/src/hooks/useOperationalWaitingRou
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { formatDecisionDateTime } from '@/src/lib/format';
 import { TRANSFER_VARIANT, openShortfalls } from './transferStatus';
-import { formatQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, parseQuantity, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { SHORT_REASONS } from '@/src/lib/stockShortReasons';
 import { stockTransfersRepository as repo, type HandoverStage, type ProofRule, type QualityResult, type ShortReasonCode, type ShortResolution, type StockTransfer, type StockTransferLine } from '@/src/lib/repositories/stockTransfers';
@@ -116,7 +116,7 @@ const StockTransferDetail: React.FC = () => {
   const myCount = siteCounts.find((c) => c.countedBy === me?.id);
   const siteLine = (l: StockTransferLine) => siteCounts.at(-1)?.lines.find((x) => x.lineId === l.id);
   const countOf = (l: StockTransferLine): Count => counts[l.id]
-    ?? { counted: siteLine(l)?.counted ?? l.qtySent, accepted: siteLine(l)?.accepted ?? l.qtySent, reason: '', quality: '' };
+    ?? { counted: unitCostFieldText(String(siteLine(l)?.counted ?? l.qtySent)), accepted: unitCostFieldText(String(siteLine(l)?.accepted ?? l.qtySent)), reason: '', quality: '' };
   const setCount = (l: StockTransferLine, patch: Partial<Count>) => {
     if (!countOnly && !jobStarted.current) { jobStarted.current = true; safeTrack(() => trackJobStarted('STO-3', 'CF-SK-2')); }
     setCounts((c) => ({ ...c, [l.id]: { ...countOf(l), ...patch } }));
@@ -159,14 +159,17 @@ const StockTransferDetail: React.FC = () => {
   };
   const receiveRun = () => run(async () => {
     const confirmation = withHandover ? await buildConfirmation(me!.org_id, transfer.id, handover, 'receive') : null;
-    await repo.receive(transfer.id, transfer.lines.map((l) => { const c = countOf(l); return { lineId: l.id, counted: normalizeDecimal(c.counted), accepted: normalizeDecimal(c.accepted), rejectReason: c.reason, qualityResult: c.quality === '' ? null : c.quality }; }), confirmation);
+    await repo.receive(transfer.id, transfer.lines.map((l) => { const c = countOf(l); return { lineId: l.id, counted: readQuantity(c.counted), accepted: readQuantity(c.accepted), rejectReason: c.reason, qualityResult: c.quality === '' ? null : c.quality }; }), confirmation);
   }, countOnly ? t('transfers.countRecordedToast') : t('transfers.receivedToast'));
   const lateStage: HandoverStage = transfer.status === 'Sent' ? 'send' : 'receive';
   const addProof = () => run(async () => {
     const stage = lateStage;
     await repo.recordHandover(transfer.id, { ...(await buildConfirmation(me!.org_id, transfer.id, late, stage)), stage });
   }, t('transfers.proofAddedToast'));
-  const valid = transfer.lines.every((l) => { const c = countOf(l); return c.counted !== '' && c.accepted !== '' && (!(l.needsQualityCheck ?? flagged(itemById.get(l.itemId))) || c.quality !== ''); });
+  // Text that is not a quantity in the viewer's number convention blocks the receipt and is named at its field.
+  const readable = (v: string) => { const p = parseQuantity(v); return p !== null && p !== ''; };
+  const refused = (v: string) => v.trim() !== '' && parseQuantity(v) === null ? t('form.errors.quantity') : undefined;
+  const valid = transfer.lines.every((l) => { const c = countOf(l); return readable(c.counted) && readable(c.accepted) && (!(l.needsQualityCheck ?? flagged(itemById.get(l.itemId))) || c.quality !== ''); });
   const canSubmit = valid && !busy && (countOnly || ((!withHandover || isHandoverComplete(handover, photosRequired)) && (!blocking || (withHandover && isHandoverComplete(handover, photosRequired)))));
 
   const unitOf = (l: StockTransferLine) => unitCode.get(itemById.get(l.itemId)?.unit_id ?? '') ?? '';
@@ -174,8 +177,8 @@ const StockTransferDetail: React.FC = () => {
     ? <span className="text-muted-foreground">—</span>
     : <span className="whitespace-nowrap tabular-nums">{formatQuantity(v, loc)}{unitOf(l) && <span className="text-muted-foreground"> {unitOf(l)}</span>}</span>;
   const receiving = transfer.status === 'Sent' && !viewOnly && canCount && !(countOnly && myCount);
-  const rejectedOf = (c: Count) => Number(normalizeDecimal(c.counted) || 0) - Number(normalizeDecimal(c.accepted) || 0);
-  const shortOf = (l: StockTransferLine, c: Count) => Number(l.qtySent) - Number(normalizeDecimal(c.counted) || 0);
+  const rejectedOf = (c: Count) => Number(readQuantity(c.counted) || 0) - Number(readQuantity(c.accepted) || 0);
+  const shortOf = (l: StockTransferLine, c: Count) => Number(l.qtySent) - Number(readQuantity(c.counted) || 0);
   const flaggedLine = (l: StockTransferLine) => l.needsQualityCheck ?? flagged(itemById.get(l.itemId));
   const unitSlot = (l: StockTransferLine) => <span className="w-8 shrink-0 text-left text-control text-muted-foreground">{unitOf(l)}</span>;
   const lineColumn: Column<StockTransferLine> = { key: 'item', header: t('form.item'), rowHeader: true, cell: (l) => <span className="break-words font-medium text-foreground">{item(l)}</span> };
@@ -183,10 +186,10 @@ const StockTransferDetail: React.FC = () => {
   // Receiving: one row per line, the two counts as inputs on one right edge; the unit sits after each input.
   const receiveColumns: Column<StockTransferLine>[] = [lineColumn, sentColumn,
     { key: 'counted', header: t('transfers.counted'), align: 'num', keepWhenBlank: true, size: 168, cell: (l) => { const c = countOf(l); return <span className="inline-flex flex-nowrap items-center justify-end gap-2 align-middle">
-      <TextField id={`counted-${l.id}`} hideLabel label={t('transfers.counted')} inputMode="decimal" value={c.counted} onChange={(v) => setCount(l, { counted: v, accepted: c.accepted === c.counted ? v : c.accepted })} required wrapperClassName="w-24" className="text-right tabular-nums" />
+      <TextField id={`counted-${l.id}`} hideLabel label={t('transfers.counted')} inputMode="decimal" value={c.counted} error={refused(c.counted)} onChange={(v) => setCount(l, { counted: v, accepted: c.accepted === c.counted ? v : c.accepted })} required wrapperClassName="w-24" className="text-right tabular-nums" />
       {unitSlot(l)}</span>; } },
     { key: 'accepted', header: t('transfers.accepted'), align: 'num', keepWhenBlank: true, size: 168, cell: (l) => { const c = countOf(l); return <span className="inline-flex flex-nowrap items-center justify-end gap-2 align-middle">
-      <TextField id={`accepted-${l.id}`} hideLabel label={t('transfers.accepted')} inputMode="decimal" value={c.accepted} onChange={(v) => setCount(l, { accepted: v })} required wrapperClassName="w-24" className="text-right tabular-nums" />
+      <TextField id={`accepted-${l.id}`} hideLabel label={t('transfers.accepted')} inputMode="decimal" value={c.accepted} error={refused(c.accepted)} onChange={(v) => setCount(l, { accepted: v })} required wrapperClassName="w-24" className="text-right tabular-nums" />
       {unitSlot(l)}</span>; } },
   ];
   // On record: sent, counted, accepted and rejected each in their own column; the reason and the shortfall's outcome as text.

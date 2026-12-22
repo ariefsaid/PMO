@@ -188,6 +188,8 @@ interface DataTablePropsBase<Row> {
   hiddenColumns?: ReadonlySet<string>;
   /** Render a built-in column chooser strip above the table when used standalone without `ListPage`. */
   showColumnChooser?: boolean;
+  /** Drawn at the start of the standalone column chooser strip, so search and Columns share one toolbar row. */
+  toolbarStart?: React.ReactNode;
   emptyTitle?: string;
   emptySub?: string;
   emptyAction?: { label: string; onClick: () => void };
@@ -231,7 +233,7 @@ interface DataTablePropsBase<Row> {
   groupLabel?: (key: string) => React.ReactNode;
   /** Optional fixed group order; every listed key gets a heading row even when it has no rows. */
   groupOrder?: readonly string[];
-  /** Let the group heading cell span every data column instead of only the first. */
+  /** The group heading cell spans every data column. Pass false to keep it in the first. */
   groupHeaderSpan?: boolean;
   /** Aligned subtotal/total rows rendered in a semantic <tfoot>; values are keyed by column key. */
   totals?: Array<{ key: string; label: React.ReactNode; values?: Record<string, React.ReactNode> }>;
@@ -321,6 +323,7 @@ export function DataTable<Row>({
   defaultSort,
   hiddenColumns: controlledHiddenColumns,
   showColumnChooser = false,
+  toolbarStart,
   state,
   emptyTitle: emptyTitleProp,
   emptySub,
@@ -349,7 +352,7 @@ export function DataTable<Row>({
   groupHeader,
   groupLabel,
   groupOrder,
-  groupHeaderSpan = false,
+  groupHeaderSpan = true,
   totals,
   total,
   hasMore = false,
@@ -544,7 +547,7 @@ export function DataTable<Row>({
   const phoneSortable = !isDesktop && phoneSortTarget && (!isControlledSort || onSortChange)
     ? columns.filter((column) => !column.exportOnly && isColumnSortable(column, isControlledSort && !onSortChange, sortable)) : [];
   const phoneSort = phoneSortable.length > 0 && phoneSortTarget ? createPortal(
-    <NativeSelect aria-label={t('ui:table.sort', 'Sort')} size="sm" className="w-full min-w-0 max-w-full font-medium [&>select]:min-h-11"
+    <NativeSelect aria-label={t('ui:table.sort', 'Sort')} size="sm" className="w-full min-w-0 max-w-full font-medium [&>select]:min-h-11 [&>select]:pl-2.5 [&>select]:pr-7 [&>select]:text-ellipsis"
       value={activeSort ? `${activeSort.key}:${activeSort.dir}` : ''}
       onChange={(event) => {
         const value = event.target.value;
@@ -608,8 +611,9 @@ export function DataTable<Row>({
       className,
     )}>
       {phoneSort}
-      {showColumnChooser && isDesktop && !state && (
-        <div className="flex justify-end border-b border-border bg-card px-[var(--table-cell-inset)] py-1.5 print:hidden">
+      {showColumnChooser && isDesktop && (!state || toolbarStart) && (
+        <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-[var(--table-cell-inset)] py-1.5 print:hidden">
+          {toolbarStart ?? <span />}
           <ColumnChooser {...internalVisibility.columnsConfig} />
         </div>
       )}

@@ -126,7 +126,7 @@ describe('FR-WAIT-006 a Submitted week names who it waits for', () => {
     renderPage();
 
     expect(await screen.findByTestId('timesheet-waiting-for'))
-      .toHaveTextContent('Waiting for Ani, line manager or Admin');
+      .toHaveTextContent('Waiting for Ani (line manager) or Admin');
     // Existing status rendering is untouched.
     expect(within(screen.getByTestId('timesheets-entry-header')).getByText('Submitted')).toBeInTheDocument();
   });
@@ -141,7 +141,7 @@ describe('FR-WAIT-006 a Submitted week names who it waits for', () => {
     };
     renderPage();
     expect(await screen.findByTestId('timesheet-waiting-for'))
-      .toHaveTextContent('Waiting for Budi, Admin or Cici, Executive');
+      .toHaveTextContent('Waiting for Budi (Admin) or Cici (Executive)');
   });
 
   it('a blank server manager name falls back to the role word, not a fabricated name or error', async () => {

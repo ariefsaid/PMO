@@ -4,7 +4,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/src/auth/useAuth';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
-import { formatDay, formatInstantTime } from '@/src/lib/format';
+import { formatDay, formatInstantTime, normalizeTypedDecimal } from '@/src/lib/format';
 import { clearMaterialRequestDraft, loadMaterialRequestDraft, saveMaterialRequestDraft, watchSignOutForMaterialRequestDrafts } from './materialRequests/materialRequestDraftStore';
 import { safeTrack, trackFormOutcome, trackFormRetried, trackFormValidationFailed, trackJobStarted } from '@/src/lib/analytics';
 import { PlanFigures } from './materialRequests/PlanFigures';
@@ -16,6 +16,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { FormBar, FormErrorStrip, FormLine } from '@/src/components/blocks/form';
+import { FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useOrgFxContext } from '@/src/hooks/useOrgFxContext';
@@ -31,14 +32,14 @@ import { useMaterialRequestMinLead, useLinePlans, useMaterialRequest, useMateria
 import { useLiveSections, useSectionLinePlans } from '@/src/hooks/useWorkOrderSectionMaterials';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { draftLineErrors, hasNoPlan, linePlanStatus } from '@/src/lib/repositories/materialRequests';
-import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, parseQuantity, readQuantity, unitCostFieldText } from '@/src/lib/stockFormat';
 import { useRefusalText } from './materialRequests/useMaterialRequestText';
 import { UsageWarning } from './materialRequests/UsageWarning';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 
 interface FormLine { key: string; itemId: string; quantity: string; reason: string }
-/** A typed quantity (dot or decimal comma, 3 decimals at most) as the number to send; 0 when it is not a positive quantity. */
-const quantityOf = (raw: string): number => { const v = normalizeDecimal(raw); return isPositiveDecimal(v) ? Number(v) : 0; };
+/** A typed quantity read in the viewer's number convention (3 decimals at most) as the number to send; 0 when it is not a positive quantity. */
+const quantityOf = (raw: string): number => { const v = readQuantity(raw); return isPositiveDecimal(v) ? Number(v) : 0; };
 const newLine = (): FormLine => ({ key: crypto.randomUUID(), itemId: '', quantity: '', reason: '' });
 
 /**
@@ -93,7 +94,7 @@ const MaterialRequestNewPage: React.FC = () => {
   if (requestId && req && !seeded) {
     setSeeded(true);
     setProjectId(req.projectId); setWorkOrderId(req.workOrderId); setSectionId(req.sectionId ?? ''); setNeededBy(req.neededBy); setNote(req.note ?? ''); setToWarehouseId(req.toWarehouseId ?? '');
-    setLines(req.lines.map((l) => ({ key: l.id, itemId: l.itemId, quantity: String(l.quantity), reason: l.overPlanReason ?? '' })));
+    setLines(req.lines.map((l) => ({ key: l.id, itemId: l.itemId, quantity: unitCostFieldText(String(l.quantity)), reason: l.overPlanReason ?? '' })));
   }
 
   const dirty = !saved && (requestId
@@ -105,7 +106,7 @@ const MaterialRequestNewPage: React.FC = () => {
       || toWarehouseId !== (req.toWarehouseId ?? '')
       || note !== (req.note ?? '')
       || lines.length !== req.lines.length
-      || lines.some((l, i) => l.itemId !== req.lines[i]?.itemId || l.quantity !== String(req.lines[i]?.quantity ?? '') || l.reason !== (req.lines[i]?.overPlanReason ?? ''))
+      || lines.some((l, i) => l.itemId !== req.lines[i]?.itemId || parseQuantity(l.quantity) !== String(req.lines[i]?.quantity ?? '') || l.reason !== (req.lines[i]?.overPlanReason ?? ''))
     ))
     : Boolean(projectId || workOrderId || sectionId || pickedNeededBy || toWarehouseId || note || lines.some((l) => l.itemId || l.quantity || l.reason)));
   const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: (leave) => setBlockedLeave(() => leave) });
@@ -193,9 +194,10 @@ const MaterialRequestNewPage: React.FC = () => {
   }));
   // Checks the server also makes (MRQ_INVALID), caught here so the person sees which line and why.
   const extraErrors = lines.map((l, i): 'duplicateItem' | 'quantityDecimals' | 'wholeOnly' | undefined => {
-    const v = normalizeDecimal(l.quantity);
+    const v = readQuantity(l.quantity);
     if (l.itemId && lines.findIndex((x) => x.itemId === l.itemId) !== i) return 'duplicateItem';
-    if (/^\d+\.\d{4,}$/.test(v)) return 'quantityDecimals';
+    const wide = normalizeTypedDecimal(l.quantity.trim(), 12);
+    if (wide !== null && /^\d+\.\d{4,}$/.test(wide)) return 'quantityDecimals';
     const unitId = items?.find((x) => x.id === l.itemId)?.unit_id;
     if (isPositiveDecimal(v) && unitId && wholeByUnit.get(unitId) && !isWholeQuantity(v)) return 'wholeOnly';
     return undefined;
@@ -260,7 +262,6 @@ const MaterialRequestNewPage: React.FC = () => {
   const cancelTarget = requestId ? `/material-requests/${requestId}` : '/material-requests';
   return (
     <div className="pb-24 sm:pb-8">
-      <h1 className="mb-4 text-xl font-semibold">{requestId ? t('form.editTitle', 'Edit request') : t('form.title', 'New material request')}</h1>
       {error && <FormErrorStrip>{error}</FormErrorStrip>}
       {restoredAt !== null && (
         <StatusNotice tone="neutral" foreground layout="row" role="status" className="mb-4 items-center justify-between" data-testid="mrq-restored">
@@ -273,6 +274,8 @@ const MaterialRequestNewPage: React.FC = () => {
           title={t('form.returnedTitle', 'Sent back to you')} reason={<span className="break-words">{returnedReason}</span>} />
       )}
       <form onKeyDown={preventImplicitApproval} onSubmit={(e) => { e.preventDefault(); if (!busy && !barReason) void save(true); }} noValidate>
+    <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
+      <FormCardTitle>{requestId ? t('form.editTitle', 'Edit request') : t('form.title', 'New material request')}</FormCardTitle>
       <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2 lg:items-start">
       <div className="min-w-0 space-y-4">
         <ProjectSearchField label={t('form.project', 'Project')} required inlineOnPhone value={projectId} selected={pickedProject}
@@ -380,7 +383,10 @@ const MaterialRequestNewPage: React.FC = () => {
 
         <div className="min-w-0 space-y-4 lg:col-span-2">
         <TextArea label={t('form.note', 'Note (optional)')} rows={2} value={note} onChange={setNote} />
-        <FormBar
+        </div>
+      </div>
+    </div>
+      <FormBar placement="card"
           submitLabel={t('form.submit', 'Send for approval')}
           onCancel={() => guardLeave(() => navigate(cancelTarget))}
           disabled={busy || Boolean(barReason)}
@@ -388,8 +394,7 @@ const MaterialRequestNewPage: React.FC = () => {
           reason={barReason}
           extraActions={<Button type="button" variant="outline" disabled={busy} onClick={() => void save(false)}>{t('form.saveDraft', 'Save draft')}</Button>}
         />
-        </div>
-      </div>
+    </div>
       </form>
       <UnsavedChangesDialog open={blockedLeave !== null} onKeepEditing={() => setBlockedLeave(null)} onDiscard={() => { const leave = blockedLeave; setBlockedLeave(null); leave?.(); }} />
     </div>

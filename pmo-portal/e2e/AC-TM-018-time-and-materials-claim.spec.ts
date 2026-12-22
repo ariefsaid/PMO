@@ -312,7 +312,7 @@ test('AC-TM-018 the engineer submits the rated hours for the week', async ({ pag
   await expect(page.getByTestId('tsgrid-grand-total')).toContainText(String(HOURS));
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(visibleToast(page, /timesheet saved/i)).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('timesheets-footer').getByRole('button', { name: /submit .* hours for week/i }).click();
+  await page.getByTestId('timesheets-footer').getByRole('button', { name: /^submit (.* hours for )?week/i }).click();
   const submitDialog = page.getByRole('dialog');
   await expect(submitDialog).toBeVisible();
   await submitDialog.getByRole('button', { name: 'Submit week' }).click();

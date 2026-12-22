@@ -98,7 +98,8 @@
     "allQuiet": "No day in {{month}} has a target, revenue or cost yet.",
     "quiet_one": "1 day with nothing on it",
     "quiet_other": "{{count}} days with nothing on them",
-    "waiting": "Waiting for validation"
+    "waiting": "Waiting for validation",
+    "sectionTitle": "Daily target · {{month}}"
   },
   "dailyRollup": {
     "title": "Daily target, month to date",
@@ -139,6 +140,8 @@
     "dailyTargetSelectedBasis": "{{month}}, daily targets summed",
     "dailyTargetSelected": "Daily target in {{month}}",
     "stripTitle": "Plan and targets",
-    "scheduleBasis": "Revenue plan to date"
-  }
+    "scheduleBasis": "Revenue plan to date",
+    "stripAsOf": "As of {{date}}"
+  },
+  "sectionTitle": "Revenue plan curve against actual"
 }

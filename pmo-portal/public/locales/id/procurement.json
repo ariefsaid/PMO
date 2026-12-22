@@ -2,6 +2,7 @@
   "recordPlural": "pengadaan",
   "orphanCountNoun_one": "dokumen",
   "orphanCountNoun_other": "dokumen",
+  "listCountShort": "{{count}} pembelian",
   "listCountSummary": "{{count}} pembelian, {{approval}} perlu persetujuan",
   "quoteComparison": {
     "selected": "Dipilih",
@@ -372,7 +373,7 @@
     "attachments": "Lampiran",
     "decisionFor": "Putusan untuk {{title}}",
     "ownRequest": "Anda yang mengajukan permintaan ini. Pengguna lain yang menyetujuinya.",
-    "evidenceNotLoaded": "Bukti belum dimuat.",
+    "evidenceNotLoaded": "Bukti belum dimuat. Muat ulang sebelum memutuskan.",
     "approve": "Setujui",
     "unknownRequester": "Pemohon tidak diketahui",
     "loadErrorSub": "Dampak anggaran dan rincian barang gagal dimuat.",
@@ -389,7 +390,8 @@
     "returnShort": "Kembalikan",
     "returned": "Pengadaan dikembalikan",
     "returnedDetail": "{{title}} telah dikembalikan",
-    "details": "Rincian"
+    "details": "Rincian",
+    "noAttachments": "Tidak ada lampiran"
   },
   "decisionSupport": {
     "projectBudget": "Anggaran proyek",
@@ -726,8 +728,8 @@
       "goods-receipt": "Penerimaan barang",
       "purchase-invoice": "Invoice supplier",
       "payment": "Pembayaran",
-      "sales-invoice": "Invoice pelanggan",
-      "incoming-payment": "Kuitansi pelanggan"
+      "sales-invoice": "Invoice klien",
+      "incoming-payment": "Kuitansi klien"
     },
     "waiting": {
       "title": "Menunggu Odoo"
@@ -988,7 +990,7 @@
     "number": "Nomor",
     "preparedBy": "Disiapkan oleh",
     "approvedBy": "Disetujui oleh",
-    "vendorAcceptance": "Penerimaan pemasok",
+    "vendorAcceptance": "Penerimaan supplier",
     "printAction": "Cetak pesanan pembelian",
     "title": "Pesanan Pembelian",
     "print": "Cetak",
@@ -1000,7 +1002,7 @@
     "allCollectors": "Semua pengambil yang ditunjuk",
     "date": "Tanggal pesanan",
     "procurementRef": "Referensi pengadaan",
-    "vendor": "Pemasok / Vendor",
+    "vendor": "Supplier",
     "project": "Proyek",
     "workOrder": "$t(common:terms.clientWorkOrder)",
     "reference": "Nomor referensi",
@@ -1028,7 +1030,7 @@
     "loadError": "Pengaturan pesanan pembelian tidak dapat dimuat.",
     "enablePrintHelp": "Menampilkan aksi cetak pada pesanan pembelian dan memungkinkan salinan cetak menyebut siapa yang boleh mengambil barang.",
     "collectorsHeading": "Pengambil berwenang",
-    "collectorsHelp": "Orang yang ditunjuk untuk mengambil barang yang dibeli dari pemasok. Jika daftar kosong, dokumen mencetak baris terbuka untuk diisi dengan tangan.",
+    "collectorsHelp": "Orang yang ditunjuk untuk mengambil barang yang dibeli dari supplier. Jika daftar kosong, dokumen mencetak baris terbuka untuk diisi dengan tangan.",
     "noCollectors": "Belum ada pengambil yang ditunjuk (dokumen mencetak baris terbuka).",
     "newCollectorLabel": "Pengambil berwenang baru",
     "addCollector": "Tambah pengambil",
@@ -1164,7 +1166,7 @@
   "orderNeededBy": {
     "orderDate": "Pesanan dibutuhkan pada",
     "settingHeading": "Tanggal dibutuhkan pada pesanan",
-    "settingHelp": "Bila aktif, pesanan tidak dapat dikirim ke pemasok sebelum punya tanggal dibutuhkan. Pesanan yang dibuat sebelum ini diaktifkan tidak diblokir.",
+    "settingHelp": "Bila aktif, pesanan tidak dapat dikirim ke supplier sebelum punya tanggal dibutuhkan. Pesanan yang dibuat sebelum ini diaktifkan tidak diblokir.",
     "settingLabel": "Wajibkan tanggal dibutuhkan sebelum pesanan dikirim",
     "loadError": "Pengaturan ini tidak dapat dimuat.",
     "valueLoadError": "Tanggal kebutuhan pesanan ini tidak dapat dimuat."

@@ -83,6 +83,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useAgentContextPublisher } from '@/src/lib/agent/context/useAgentContext';
 import { useListReturn } from '@/src/hooks/useListReturn';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
+import { RecordHistoryLink } from '@/src/components/history/RecordHistoryLink';
 import { RecordHistory } from '@/src/components/history/RecordHistory';
 import { ProcurementOverview } from './procurement/ProcurementOverview';
 import { PanelCard } from '@/src/components/blocks/PanelCard';
@@ -925,7 +926,7 @@ const ProcurementDetails: React.FC = () => {
         ) : (
           <RecordStack>
             <TimelineWithOrders procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer={isEngineer} canWriteFiles={false} uploadedById={currentUserId} onFullHistory={() => setHistoryOpen((open) => !open)} />
-            {historyOpen && <RecordSection title={t('procurementRecord:timeline.fullHistory', 'Full history')}><RecordHistory entityType="procurement" entityId={p.id} includeChildren /></RecordSection>}
+            {historyOpen && <RecordSection title={t('procurementRecord:timeline.fullHistory', 'Full history')}><RecordHistory entityType="procurement" entityId={p.id} includeChildren hideAmounts={!maySeePrices} /></RecordSection>}
           </RecordStack>
         )}
       </div>
@@ -940,6 +941,7 @@ const ProcurementDetails: React.FC = () => {
         panelInset showAllStats dockPrimaryOnMobile
         icon={null}
         holder={holderProps ? <RecordHolderLine testId="procurement-holder" {...holderProps} /> : undefined}
+        holderEnd={<RecordHistoryLink entityType="procurement" entityId={p.id} includeChildren hideAmounts={!maySeePrices} />}
         stats={keyFacts}
         hiddenFix={t('procurementRecord:facts.hiddenFix', 'Ask an administrator for access')}
         name={p.title}
@@ -1062,7 +1064,7 @@ const ProcurementDetails: React.FC = () => {
         data-testid={`procurement-tabpanel-${tab}`}
       >
         {tab === 'overview' && <ProcurementOverview p={p} detailRows={detailRows} onAddLine={canEditItems ? () => setTab('items') : undefined}>
-          {historyOpen && <RecordSection data-testid="procurement-full-history" title={t('procurementRecord:timeline.fullHistory', 'Full history')} actions={<Button variant="outline" size="sm" onClick={() => setHistoryOpen(false)}>{t('procurementRecord:close', 'Close')}</Button>}><RecordHistory entityType="procurement" entityId={p.id} includeChildren /></RecordSection>}
+          {historyOpen && <RecordSection data-testid="procurement-full-history" title={t('procurementRecord:timeline.fullHistory', 'Full history')} actions={<Button variant="outline" size="sm" onClick={() => setHistoryOpen(false)}>{t('procurementRecord:close', 'Close')}</Button>}><RecordHistory entityType="procurement" entityId={p.id} includeChildren hideAmounts={!maySeePrices} /></RecordSection>}
         </ProcurementOverview>}
 
         {tab === 'items' && <RecordStack><ItemsTabWithStock readOnly={readOnlyDecision} p={p} ownership={ownership} ownershipReady={ownershipReady} casePushInFlight={casePushInFlight} canEditItems={canEditItems} canEditItemValues={canEditItemValues} itemEligibility={itemEligibility} erpItems={erpItems} crud={crud} onMutationError={onMutationError} currentUserId={currentUserId} managerId={managerId} /><OrderReceivingProgress orderId={primaryPo?.id} />

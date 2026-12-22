@@ -21,6 +21,7 @@ const detailRead = { isError: false, refetch: vi.fn() };
 // FR-L10N-020: this tree reads useOrgCurrency (org-denominated aggregates). Pinned here rather
 // than left to a real query. ⚑ At LINE-START — inside a neighbouring vi.mock it parses as a
 // syntax error and hides every real error beneath it.
+vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwnership: () => ({ data: undefined }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/hooks/useMedicalRelease', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useMedicalRelease')>()), useMedicalReleases: () => ({ data: [], isPending: false, isError: false, refetch: () => undefined }) }));
 vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => 'native' }));
@@ -254,7 +255,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     }];
     renderAs('Project Manager');
 
-    const queue = screen.getByRole('heading', { name: /waiting on your decision/i });
+    const queue = screen.getByRole('heading', { name: /^\d+ waiting$/ });
     const history = screen.getByText('Approved history and corrections');
     expect(queue.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(history.closest('details')).not.toHaveAttribute('open');
@@ -407,9 +408,9 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
   });
 
   it.each([
-    { amounts: [0.12, 0.95, 0.43], total: /USD\s*2$/ },
-    { amounts: [0.12, 0.38], total: /USD\s*0[.]50$/ },
-    { amounts: [9007199254740991, 1, 1], total: /USD\s*9,007,199,254,740,993$/ },
+    { amounts: [0.12, 0.95, 0.43], total: /\$2$/ },
+    { amounts: [0.12, 0.38], total: /\$0[.]50$/ },
+    { amounts: [9007199254740991, 1, 1], total: /\$9,007,199,254,740,993$/ },
   ])('rounds the exact sum of selected purchases: $amounts', async ({ amounts, total }) => {
     procState.data = amounts.map((amount, index) => ({ ...procRows[0], id: `sum-${index}`, title: `Sum ${index}`, total_value: amount }));
     const user = userEvent.setup();
@@ -429,8 +430,8 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     renderAs('Project Manager', '/approvals?scope=procurement');
     await user.click(screen.getByRole('checkbox', { name: 'Select all eligible items' }));
     const bar = screen.getByRole('group', { name: 'Bulk approve' });
-    expect(within(bar).getByText(/USD\s*0[.]50$/)).toBeVisible();
-    expect(within(bar).getByText(/IDR\s*1$/)).toBeVisible();
+    expect(within(bar).getByText(/\$0[.]50$/)).toBeVisible();
+    expect(within(bar).getByText(/IDR\s*1$|Rp\s*1$/)).toBeVisible();
     expect(within(bar).getByText('EUR —')).toBeVisible();
   });
 
@@ -483,6 +484,93 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     renderAs('Project Manager', '/approvals?scope=expense');
     await user.click(screen.getByRole('link', { name: /Open claim/i }));
     expect(screen.getByTestId('approval-location')).toHaveTextContent('/expenses/ex1');
+  });
+
+  describe('E06-REQ-13: an approver\'s own submitted claim', () => {
+    const ownClaim = { claim: { id: 'own1', created_at: '2026-06-03', status: 'Submitted', claimant_id: 'me', claim_number: 'EXP-9', title: 'My taxi', amount: 90, currency: 'USD', claimant: { full_name: 'Me' } }, route: { route: 'flat', approvers: [] } };
+    const otherClaim = { claim: { id: 'ex2', created_at: '2026-06-04', status: 'Submitted', claimant_id: 'other', claim_number: 'EXP-2', title: 'Colleague hotel', amount: 300, currency: 'USD', claimant: { full_name: 'Colleague' } }, route: { route: 'flat', approvers: [] } };
+
+    it('lists the claim, opens it locked with the reason, and leaves nothing else waiting', async () => {
+      procState.data = [];
+      tsState.data = [];
+      expenseState.data = [ownClaim];
+      const user = userEvent.setup();
+      renderAs('Project Manager');
+      expect(screen.getByTestId('approvals-caught-up')).toBeInTheDocument();
+      const queue = screen.getByRole('region', { name: /Approvals queue/i });
+      const row = within(queue).getByRole('button', { name: /My taxi/i });
+      expect(within(queue).getByText('You submitted this claim')).toBeInTheDocument();
+      expect(within(queue).getByRole('checkbox', { name: /My taxi/i })).toBeDisabled();
+      await user.click(row);
+      // The decision bar sits in its own frame below the preview, so these read the whole page.
+      expect(screen.getByText('You submitted this claim. Another user must approve it.')).toBeInTheDocument();
+      expect(screen.getByText('Approving your own request is not allowed.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Reject$/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
+    });
+
+    it('select-all and bulk approval never take it: no box is ticked for it and no decision call names it', async () => {
+      expenseState.data = [ownClaim];
+      const user = userEvent.setup();
+      renderAs('Project Manager', '/approvals?scope=all');
+      const own = screen.getByRole('checkbox', { name: /My taxi/i });
+      await user.click(screen.getByRole('checkbox', { name: 'Select all eligible items' }));
+      expect(own).toBeDisabled();
+      expect(own).not.toBeChecked();
+      await user.click(screen.getByRole('button', { name: 'Approve 2 items' }));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Approve 1$/i }));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Approve 1$/i }));
+      expect(JSON.stringify([...bulkPurchase.mock.calls, ...bulkSheet.mock.calls])).not.toContain('own1');
+    });
+
+    it('has no keyboard decision: pressing Enter or A on the opened claim decides nothing', async () => {
+      procState.data = [];
+      tsState.data = [];
+      expenseState.data = [ownClaim];
+      const user = userEvent.setup();
+      renderAs('Project Manager');
+      await user.click(screen.getByRole('button', { name: /My taxi/i }));
+      await user.keyboard('{Enter}a');
+      expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /^Reject$/i })).toBeDisabled();
+    });
+
+    it('the page does not open it by itself when it is the only item', async () => {
+      procState.data = [];
+      tsState.data = [];
+      expenseState.data = [ownClaim];
+      renderAs('Project Manager');
+      expect(screen.queryByTestId('approvals-preview-region')?.getAttribute('data-return-row') ?? null).not.toBe('expense:own1');
+    });
+
+    it('on the phone the opened claim shows both buttons off with the reason', async () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() })) as typeof window.matchMedia;
+      try {
+        procState.data = [];
+        tsState.data = [];
+        expenseState.data = [ownClaim];
+        const user = userEvent.setup();
+        renderAs('Project Manager');
+        expect(screen.queryByText('Approving your own request is not allowed.')).not.toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: /My taxi/i }));
+        expect(screen.getByText('Approving your own request is not allowed.')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Reject$/i })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
+      } finally { window.matchMedia = original; }
+    });
+
+    it('lists it after the items that wait for the person and never counts it', () => {
+      procState.data = [];
+      expenseState.data = [ownClaim, otherClaim];
+      renderAs('Project Manager');
+      const queue = screen.getByRole('region', { name: /Approvals queue/i });
+      const names = within(queue).getAllByRole('button').map((b) => b.textContent ?? '');
+      const own = names.findIndex((n) => /My taxi/.test(n));
+      expect(own).toBeGreaterThan(names.findIndex((n) => /Colleague hotel/.test(n)));
+      expect(own).toBeGreaterThan(names.findIndex((n) => /Anita Rao/.test(n)));
+      expect(screen.getByText('2 approvals waiting')).toBeInTheDocument();
+    });
   });
 
   it('L3-APPROVALS: ?scope=timesheets deep-links straight to the timesheets queue with neutral policy guidance', () => {

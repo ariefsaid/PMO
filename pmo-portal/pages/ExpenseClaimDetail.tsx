@@ -157,7 +157,7 @@ const ExpenseClaimDetail: React.FC = () => {
   const money = (v: number) => formatCurrency(v, claim.currency, { precision: 'minor' });
   // Keep the total visible beside the decision before the reader reaches the lines.
   const projectValue = claim.project_id
-    ? <Link to={`/projects/${claim.project_id}`} className="text-primary-text underline underline-offset-4" title={claim.project?.name}>{claim.project ? projectDisplayName(claim.project) : '—'}</Link>
+    ? <Link to={`/projects/${claim.project_id}`} className="text-primary-text hover:underline" title={claim.project?.name}>{claim.project ? projectDisplayName(claim.project) : '—'}</Link>
     : t('expenses.overhead', 'Overhead');
   const stats: PageStat[] = [
     { label: t('expenses.detail.amount', 'Amount'), value: <span data-testid="expense-amount">{money(amount)}</span>, figure: true },

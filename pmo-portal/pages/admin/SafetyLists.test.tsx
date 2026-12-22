@@ -1,5 +1,6 @@
 import React from 'react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
@@ -27,6 +28,7 @@ beforeEach(() => {
   });
   h.add.mockResolvedValue(undefined); h.rename.mockResolvedValue(undefined); h.archive.mockResolvedValue(undefined); h.targets.mockResolvedValue(undefined);
 });
+afterEach(() => resetActiveLocale());
 function mount() { return render(<SettingsSaveProvider><SafetyLists /><SettingsSaveAction /></SettingsSaveProvider>); }
 
 it('holds list and target changes until shared save', async () => {
@@ -78,6 +80,31 @@ it('resets staged list operations and target changes without writing', async () 
   expect(screen.getByText(/Old · Archived/)).toBeInTheDocument();
   expect(screen.getByLabelText('Worked hours')).toHaveValue('20');
   expect(h.archive).not.toHaveBeenCalled(); expect(h.targets).not.toHaveBeenCalled();
+});
+
+it.each([['id-ID', '12,5'], ['en-US', '12.5']])('%s: worked hours typed "%s" are saved as 750 minutes', async (numberLocale, typed) => {
+  setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+  mount(); const user = userEvent.setup();
+  await user.clear(screen.getByLabelText('Worked hours'));
+  await user.type(screen.getByLabelText('Worked hours'), typed);
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(h.targets).toHaveBeenCalledWith({ workedMinutes: 750 }));
+});
+
+it.each([['id-ID', '12.5'], ['en-US', '12,5']])('%s: worked hours typed in the other convention ("%s") are refused at the field', async (numberLocale, typed) => {
+  setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+  mount(); const user = userEvent.setup();
+  await user.clear(screen.getByLabelText('Worked hours'));
+  await user.type(screen.getByLabelText('Worked hours'), typed);
+  expect(screen.getByLabelText('Worked hours')).toHaveAttribute('aria-invalid', 'true');
+  expect(h.targets).not.toHaveBeenCalled();
+});
+
+it.each([['id-ID', '12,5'], ['en-US', '12.5']])('%s: a stored 750 minutes is shown as "%s" hours', async (numberLocale, shown) => {
+  setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+  h.workedMinutes = 750;
+  mount();
+  expect(screen.getByLabelText('Worked hours')).toHaveValue(shown);
 });
 
 it('blocks saving invalid targets and explains the invalid field', async () => {

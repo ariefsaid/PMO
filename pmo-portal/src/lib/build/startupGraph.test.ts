@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstPaintDataModules, isPageCommonModule, isRouteTableModule, isStartupModule, PAGE_COMMON_MAX_MODULE_BYTES, pageCommonModules, routeTableModules, startupGraph, startupModules } from './startupGraph';
+import { firstPaintDataModules, isPageCommonModule, isRouteTableModule, isStartupModule, PAGE_COMMON_MAX_MODULE_BYTES, PAGE_COMMON_SHARE, pageCommonModules, routeTableModules, startupGraph, startupModules } from './startupGraph';
 import { codeSplittingGroups } from './vendorChunk';
 
 type Info = { importedIds: string[]; dynamicallyImportedIds?: string[]; code?: string };
@@ -49,28 +49,31 @@ describe('#3428 startup graph', () => {
     expect(routes.test?.('/app/routePreload.ts')).toBe(true);
   });
 
-  it('#3617 groups small modules that a quarter of the pages reach, and only when their imports are already loaded', () => {
+  it('#3617 groups small modules that half of the pages reach, and only when their imports are already loaded', () => {
     const small = 'x'.repeat(100);
     const table = '/app/src/components/templates/table/DataTable.tsx'; // the app-shared-table group
     run({
       '/app/startupApp.tsx': { importedIds: [] },
       '/app/appRoutes.tsx': { importedIds: ['/app/routePreload.ts'] },
       '/app/routePreload.ts': { importedIds: [], dynamicallyImportedIds: ['/app/pages/A.tsx', '/app/pages/B.tsx', '/app/pages/C.tsx', '/app/pages/D.tsx', '/app/pages/E.tsx'] },
-      '/app/pages/A.tsx': { importedIds: ['/app/tiny.ts', '/app/big.ts', '/app/needsBig.ts', '/app/nearTable.ts', '/app/rare.ts'] },
-      '/app/pages/B.tsx': { importedIds: ['/app/tiny.ts', '/app/big.ts', '/app/needsBig.ts', '/app/nearTable.ts'] },
-      '/app/pages/C.tsx': { importedIds: [] },
+      '/app/pages/A.tsx': { importedIds: ['/app/tiny.ts', '/app/big.ts', '/app/needsBig.ts', '/app/nearTable.ts', '/app/rare.ts', '/app/twoOfFive.ts'] },
+      '/app/pages/B.tsx': { importedIds: ['/app/tiny.ts', '/app/big.ts', '/app/needsBig.ts', '/app/nearTable.ts', '/app/twoOfFive.ts'] },
+      '/app/pages/C.tsx': { importedIds: ['/app/tiny.ts'] },
       '/app/pages/D.tsx': { importedIds: [] },
       '/app/pages/E.tsx': { importedIds: [] },
-      '/app/tiny.ts': { importedIds: ['/x/node_modules/react/index.js'], code: small }, // 2 of 5 pages, imports a vendor: grouped
+      '/app/tiny.ts': { importedIds: ['/x/node_modules/react/index.js'], code: small }, // 3 of 5 pages, imports a vendor: grouped
       '/app/big.ts': { importedIds: [], code: 'x'.repeat(PAGE_COMMON_MAX_MODULE_BYTES + 1) }, // too large
       '/app/needsBig.ts': { importedIds: ['/app/big.ts'], code: small }, // would drag big.ts along
       '/app/nearTable.ts': { importedIds: [table], code: small }, // would drag the table chunk to every page
       [table]: { importedIds: [], code: small },
       '/app/rare.ts': { importedIds: [], code: small }, // 1 of 5 pages
+      '/app/twoOfFive.ts': { importedIds: [], code: small }, // 40%: under the half share (0.25 would have grouped it)
       '/x/node_modules/react/index.js': { importedIds: [] },
     });
     expect([...pageCommonModules]).toEqual(['/app/tiny.ts']);
     expect(isPageCommonModule('/app/rare.ts')).toBe(false);
+    expect(isPageCommonModule('/app/twoOfFive.ts')).toBe(false);
+    expect(PAGE_COMMON_SHARE).toBe(0.5);
   });
 
   it('#3617 keeps the first-paint hint modules and their imports out of the common chunk', () => {

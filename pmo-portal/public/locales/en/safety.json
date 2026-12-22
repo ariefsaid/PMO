@@ -46,6 +46,7 @@
     "title": "Correct this safety day"
   },
   "day": {
+    "dateFuture": "The date cannot be after today.",
     "complete": "Complete",
     "date": "Date",
     "draft": "Draft",
@@ -134,6 +135,12 @@
     "title": "Daily safety records"
   },
   "summary": {
+    "groupOffTrack": "Off track",
+    "groupPosition": "Position",
+    "noIncidents": "No incidents recorded this month.",
+    "noOpenIncidents": "No open incidents.",
+    "allIncidents": "All incidents",
+    "openTimesheets": "Open timesheets",
     "allProjects": "All projects",
     "backToFull": "Back to the full summary",
     "clientSubtitle": "Figures for the month",
@@ -197,7 +204,7 @@
     "visitor": "Named visitor (optional)"
   },
   "today": {
-    "title": "Today's safety record",
+    "title": "Safety today",
     "none": "Not started"
   },
   "lock": {

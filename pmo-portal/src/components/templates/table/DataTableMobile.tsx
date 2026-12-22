@@ -206,13 +206,13 @@ function DataTableMobileCardInner<Row>({
           (null/undefined/false — e.g. a fact that only one record type carries) is left out of
           the card: a label with no value is noise, and a <dt> without its <dd> is invalid. */}
       {mobileCardDetails ? mobileCardDetails(row) : dlCols.length > 0 && (
-        <dl className="grid grid-cols-[minmax(6.5rem,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
           {dlCols.map((col) => {
             const content = col.cell(row);
             if (isBlankCell(content)) return null;
             return (
-              <React.Fragment key={col.key}>
-                <dt className={cn('text-control font-semibold text-muted-foreground self-start', stripHiddenClasses(col.colClassName))}>
+              <div key={col.key} className="min-w-0">
+                <dt className={cn('text-label font-normal text-muted-foreground', stripHiddenClasses(col.colClassName))}>
                   {col.header}
                 </dt>
                 <dd
@@ -233,7 +233,7 @@ function DataTableMobileCardInner<Row>({
                 >
                   {content}
                 </dd>
-              </React.Fragment>
+              </div>
             );
           })}
         </dl>
@@ -375,7 +375,7 @@ export function DataTableMobile<Row>({
       ) : (
         groupedRows.map((entry, entryIndex) => {
           if (entry.type === 'heading' && !complete && shown >= limit) return null;
-          if (entry.type === 'heading') return <li key={`group-${entry.label}-${entryIndex}`} className="flex min-h-[var(--table-row-min-height)] flex-nowrap items-center justify-between gap-x-3 [&>button]:min-w-0 [&>button]:overflow-hidden [&>button]:text-left [&>*:last-child]:shrink-0 bg-secondary/40 px-[var(--table-cell-inset)] py-3 max-sm:py-2 text-control font-semibold text-foreground">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</li>;
+          if (entry.type === 'heading') return <li key={`group-${entry.label}-${entryIndex}`} className="flex min-h-[var(--table-row-min-height)] flex-nowrap items-center justify-between gap-x-3 [&>button]:min-w-0 [&>button]:overflow-hidden [&>button]:text-ellipsis [&>button]:text-left [&>*:last-child]:shrink-0 bg-secondary/40 px-[var(--table-cell-inset)] py-3 max-sm:py-2 text-control font-semibold text-foreground">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</li>;
           if (entry.group && collapsedGroups.has(entry.group)) return null;
           if (shown++ >= limit) return null;
           const modelRow = entry.modelRow;

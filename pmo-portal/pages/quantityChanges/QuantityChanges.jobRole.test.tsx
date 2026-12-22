@@ -43,6 +43,7 @@ vi.mock('./RaiseQuantityChangeDialog', () => ({ RaiseQuantityChangeDialog: () =>
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
 
 import QuantityChanges from './QuantityChanges';
+import { pickView } from '@/src/test/pickView';
 
 const row = (id: string, status: QcrListRow['status']): QcrListRow => ({
   id, org_id: 'o1', project_id: 'p1', work_order_id: 'w1', status, withdrawn_from: null, note: null,
@@ -78,7 +79,7 @@ describe('#3284 the Project Manager finds, filters and exports on /quantity-chan
     h.rows = [row('q1', 'draft')];
     renderPage('/quantity-changes?project=p1');
     // The status pills are the block's toggle strip; the project chip rides the address.
-    await userEvent.click(screen.getByRole('button', { name: 'Pending approval' }));
+    await pickView(/^Status$/, 'Pending approval');
     await waitFor(() => expect(h.listArgs).toEqual({ filter: { status: 'pending_approval', projectId: 'p1' }, page: 0 }));
   });
 

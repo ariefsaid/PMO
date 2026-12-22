@@ -27,7 +27,7 @@ import { useCertificateMutations, useCertificates, useRateLines } from '@/src/ho
 import { useSubcontractPoById, useSubcontractPoSearch } from '@/src/hooks/useSubcontractPoSearch';
 import { repositories } from '@/src/lib/repositories';
 import { useQuery } from '@tanstack/react-query';
-import { formatCurrencyCents, formatMonthYearShort } from '@/src/lib/format';
+import { formatCurrencyCents, formatMonthYearShort, parseTypedMoneyAtScale } from '@/src/lib/format';
 import { useCertificateErrorText } from './useCertificateErrorText';
 import { CERTIFICATE_PAGE_SIZE, type CertificateRow, type CertificateStatus, type RateLineRow, type SubcontractPoOption } from '@/src/lib/db/subcontractCertificates';
 import { STATUSES, monthStart } from './certificateUi';
@@ -167,14 +167,15 @@ const RateModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   });
   const item = (position.data ?? []).find((r) => r.boq_item_id === boqItemId);
   const itemOptions = (position.data ?? []).map((r) => ({ value: r.boq_item_id, label: `${r.item_code} · ${r.description}` }));
-  const amount = Number(rate);
-  const valid = Boolean(po?.vendor_id && item && monthStart(month) && rate !== '' && Number.isFinite(amount) && amount >= 0);
+  const amount = parseTypedMoneyAtScale(rate, 2); // numeric(14,2), read in the viewer's number convention
+  const [rateSeen, setRateSeen] = useState(false);
+  const valid = Boolean(po?.vendor_id && item && monthStart(month) && amount !== null && amount >= 0);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
     const start = monthStart(month);
     if (!po?.vendor_id || !item || !start) return;
-    setRate.mutate({ vendorId: po.vendor_id, boqItemId: item.boq_item_id, unit: item.unit, rate: amount, currency: po.currency, effectiveFrom: start }, {
+    setRate.mutate({ vendorId: po.vendor_id, boqItemId: item.boq_item_id, unit: item.unit, rate: amount as number, currency: po.currency, effectiveFrom: start }, {
       onSuccess: () => { toast(t('subcontractCertificates:rateSaved', 'Rate saved'), undefined, 'success'); onClose(); },
       onError: (err) => setSubmitError({ headline: t('subcontractCertificates:notSaved', 'Not saved'), detail: errorText(err) }),
     });
@@ -189,7 +190,8 @@ const RateModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           placeholder={t('subcontractCertificates:chooseItem', 'Choose an item')} selectedOption={itemOptions.find((o) => o.value === boqItemId) ?? null}
           statusOverride={poId && position.isPending ? 'loading' : position.isError ? 'error' : undefined} onRetry={() => void position.refetch()}
           loadOptions={() => Promise.resolve(itemOptions)} onChange={setBoqItemId} />
-        <TextField label={t('subcontractCertificates:rate', 'Rate')} required inputMode="decimal" value={rate} onChange={setRateValue}
+        <TextField label={t('subcontractCertificates:rate', 'Rate')} required inputMode="decimal" value={rate} onChange={setRateValue} onBlur={() => setRateSeen(true)}
+          error={rateSeen && rate.trim() !== '' && amount === null ? t('subcontractCertificates:rateInvalid', "Enter a rate in your number format, with at most 2 decimals.") : undefined}
           helper={item ? t('subcontractCertificates:rateHelper', { defaultValue: 'Per {{unit}}, {{currency}}. The purchase order rate is {{po}}.', unit: item.unit, currency: po?.currency ?? '', po: item.rate }) : undefined} />
         <TextField label={t('subcontractCertificates:effectiveFrom', 'From month')} required type="month" value={month} onChange={setMonth} />
       </FormGrid>
@@ -253,8 +255,18 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
       mobileToolbarTestId="spc-certificates-mobile-toolbar"
       desktopToolbarTestId="spc-certificates-toolbar-row"
       mobileCountTestId="spc-certificates-mobile-count"
+      // The read is 50 rows and `hasMore`: Export covers the rows loaded (the read has no export-everything variant).
+      exportImport={{
+        content: (
+          <ExportButton
+            rows={rows}
+            columns={columns}
+            entity={t('subcontractCertificates:title', 'Progress certificates')}
+          />
+        ),
+      }}
     >
-      <IndividualDecisionNotice />
+      {rows.length > 0 && <IndividualDecisionNotice />}
       {rows.length === 0 && status ? (
         <ListState variant="empty" icon="reports" title={t('subcontractCertificates:emptyFiltered', 'No certificates in this status')}
           action={{ label: t('subcontractCertificates:clearFilter', 'Show all'), onClick: () => onStatus('') }} />
@@ -416,24 +428,18 @@ const SubcontractCertificatesPage: React.FC = () => {
       : undefined;
   return (
     <ListPage
+      forceFrame
       title={t('subcontractCertificates:title', 'Progress certificates')}
       count={view === 'certificates' && certificatesQuery.data && !certificatesQuery.data.hasMore ? offset + certificatesQuery.data.rows.length : undefined}
       countLine={view === 'certificates' && certificatesQuery.data?.hasMore ? t('subcontractCertificates:loadedCount', { count: certificatesQuery.data.rows.length, defaultValue: '{{count}} certificates loaded, more available' }) : undefined}
       sectionNavigation={tabs.length > 1 && <Tabs kind="section" items={tabs} value={view} onChange={(v) => setFilter('view', v === 'certificates' ? '' : v)}
         ariaLabel={t('subcontractCertificates:tabsLabel', 'Certificate views')} idBase="spc" className="mb-4" />}
       primaryAction={primary}
-      // The read is 50 rows and `hasMore`: Export covers the rows loaded (the read has no
-      // export-everything variant). The rate card is a line list and takes no export.
-      exportImport={view === 'certificates' && !certificatesQuery.isPending && !certificatesQuery.isError ? {
-        content: (
-          <ExportButton
-            rows={certificatesQuery.data?.rows ?? []}
-            columns={certificateColumnsMemo}
-            entity={t('subcontractCertificates:title', 'Progress certificates')}
-          />
-        ),
-      } : undefined}
+      // The certificates list owns the Export & import menu and portals it into this header.
+      embeddedExportToHeader
+      headerActionBesideOnPhone={false}
     >
+      {/* The title, count and tabs sit in the same white card as the list (the inner list draws no card of its own). */}
       <div id={tabPanelId('spc', view)} role="tabpanel" aria-labelledby={tabId('spc', view)}>
         {view === 'certificates'
           ? <CertificateList canPrepare={canPrepare} onNew={() => setDialog('certificate')} slice={certificatesSlice} />

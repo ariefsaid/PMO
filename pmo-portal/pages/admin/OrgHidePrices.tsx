@@ -44,7 +44,7 @@ const OrgHidePrices: React.FC = () => {
   const enabled = setting.value === true;
 
   return (
-    <section id="org-hide-prices" tabIndex={-1} className="scroll-mt-4 mt-8 border-t border-border pt-6" aria-labelledby="org-hide-prices-heading">
+    <section id="org-hide-prices" tabIndex={-1} className="scroll-mt-4" aria-labelledby="org-hide-prices-heading">
       <h2 id="org-hide-prices-heading" className="text-group font-semibold tracking-[-0.01em]">
         {t('admin.hidePrices.title', 'Hide prices from requesters')}
       </h2>

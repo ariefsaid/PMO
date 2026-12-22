@@ -1,5 +1,7 @@
 import React from 'react';
 import { AuthContext } from '@/src/auth/AuthContext';
+import { BackBar } from '@/src/components/shell';
+import { RecordHistoryDrawer } from '@/src/components/history/RecordHistoryLink';
 import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
 import { Link } from 'react-router';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
@@ -105,6 +107,7 @@ interface Props {
   dialogs: React.ReactNode;
 }
 export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organizationToday, onBack, refetch, recordPrimaryAction, invoiceDisplayLabel, projectName = null, receiptAwaitingOdoo = false, odoo = false, may, pdfDownload, dialogs }: Props) {
+  const [historyOpen, setHistoryOpen] = React.useState(false);
   const breadcrumbRole = React.useContext(AuthContext)?.role ?? null;
   const { t } = useTranslation();
   const viewTargetNumber = viewTarget ? invoiceNumber(viewTarget) : null;
@@ -141,10 +144,7 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
     : null;
     return (
       <main data-testid="invoice-record" className="w-full">
-        <Button variant="ghost" onClick={onBack} className="mb-4 -ml-3 sm:hidden">
-          <Icon name="back" className="size-4" />
-          {t('financeCopy.backToInvoices', 'Back to Receivables')}
-        </Button>
+        <div className="sm:hidden"><BackBar label={t('finance:receivables.parentName', 'Receivables')} onBack={onBack} /></div>
         {isPending && !viewTarget ? (
           <ListState variant="loading" rows={3} />
         ) : !viewTarget && (isError || !data) ? (
@@ -171,7 +171,7 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
               panelInset
               showAllStats
               dockPrimaryOnMobile
-              holder={isWaitingApproval ? <InvoiceWaitingNote invoiceId={viewTarget.id} /> : holderProps ? <RecordHolderLine testId="invoice-holder" {...holderProps} /> : undefined}
+              holder={isWaitingApproval ? <InvoiceWaitingNote invoiceId={viewTarget.id} /> : holderProps ? <RecordHolderLine testId="invoice-holder" {...holderProps} onHistory={() => setHistoryOpen(true)} /> : undefined}
               className={cn(viewTargetNumber && '[&_h1]:whitespace-normal [&_h1]:overflow-visible [&_h1]:text-clip')}
               icon={null}
               name={viewTargetNumber ? (
@@ -250,6 +250,7 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
                 className="[&_[data-testid=stepper-scroll-container]>[role=list]]:gap-0 [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep]:min-w-0 [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep>span:first-child]:rounded-none [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep:first-child>span:first-child]:rounded-l-full [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep:last-child>span:first-child]:rounded-r-full [&_[data-testid=stepper-fade]]:hidden [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep>span:nth-child(2)]:pr-2"
               /> : undefined}
             >
+              {historyOpen && viewTarget && <RecordHistoryDrawer entityType="sales_invoice" entityId={viewTarget.id} onClose={() => setHistoryOpen(false)} />}
             </RecordHeader>}
             >
             {/* hideLines: the Bill evidence section is the record page's single lines render (AC-991-001's accessible

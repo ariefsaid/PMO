@@ -98,7 +98,7 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
         { days: String(REOPENABLE_WINDOW_DAYS) },
       )}
     >
-      <DisclosurePanel open={!hasPending} label={<>
+      <DisclosurePanel endArrow open={!hasPending} label={<>
         {t('approvals.reopen.heading', 'Approved history and corrections')} <span className="tabular text-muted-foreground">{data.length}</span> <span className="text-control font-normal text-muted-foreground">({t('approvals.reopen.window', 'last {{days}} days', { days: String(REOPENABLE_WINDOW_DAYS) })})</span>
       </>}>
         <div className="mt-2 space-y-1.5">

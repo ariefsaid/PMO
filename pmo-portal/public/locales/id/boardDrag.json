@@ -31,7 +31,7 @@
     "moveConfirm": "Pindah ke {{status}}"
   },
   "win": {
-    "contractRef": "Ref. kontrak pelanggan",
+    "contractRef": "Ref. kontrak klien",
     "contractRefPlaceholder": "mis. CPO-2026-001",
     "contractDate": "Tanggal kontrak"
   },

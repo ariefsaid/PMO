@@ -343,7 +343,8 @@ process.stdout.write(String(code));
       if (override !== '') fs.writeFileSync(env.TABLES_JSON, JSON.stringify(override === 'matching' ? denominator.tables : override));
     }
     if (runner) Object.assign(env, { SMOKE_EMAIL: 'synthetic', SMOKE_PASSWORD: 'synthetic' });
-    const result = spawnSync('bash', [runner ? 'scripts/post-deploy-probes.sh' : 'scripts/isolation-probe.sh'], {env, encoding: 'utf8', timeout: 300000});
+    // Only a guard against a hang: a full probe starts one shell per table and passed 300 s on a busy machine.
+    const result = spawnSync('bash', [runner ? 'scripts/post-deploy-probes.sh' : 'scripts/isolation-probe.sh'], {env, encoding: 'utf8', timeout: 900000});
     result.captured = fs.existsSync(env.PROBE_CAPTURE) ? fs.readFileSync(env.PROBE_CAPTURE, 'utf8') : '';
     return result;
   } finally { fs.rmSync(dir, {recursive:true, force:true}); }

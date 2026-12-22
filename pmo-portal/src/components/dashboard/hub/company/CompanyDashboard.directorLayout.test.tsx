@@ -294,13 +294,17 @@ describe('quiet group labels (hub order)', () => {
 });
 
 describe('director dashboard, phone order (AC-4)', () => {
-  it('the health and waits row moves above the KPI cards, waits first inside it', async () => {
+  it('on a phone the waits card comes first, then the finding chips, then Project health, then the KPI cards', async () => {
     h.needs = { items: [followUp], approvals: [approval(1)], availableApprovals: [approval(1)] };
     renderDashboard('Executive');
-    await screen.findByTestId('project-health', {}, { timeout: 15_000 });
-    expect(classOf(rowOf(screen.getByTestId('health-waits-row')))).toContain('max-sm:order-first');
-    expect(classOf(screen.getByTestId('waits-slot'))).toContain('max-sm:order-first');
-    expect(classOf(rowOf(screen.getByRole('region', { name: 'Company figures' })))).not.toContain('max-sm:order-first');
+    const health = await screen.findByTestId('project-health', {}, { timeout: 15_000 });
+    // The row dissolves below 1100px so each block takes its own place in the phone order.
+    expect(classOf(screen.getByTestId('health-waits-row'))).toContain('max-[1099px]:contents');
+    expect(classOf(rowOf(screen.getByTestId('health-waits-row')))).toContain('max-[1099px]:contents');
+    expect(classOf(screen.getByTestId('waits-slot'))).toContain('max-sm:order-[-3]');
+    expect(classOf(rowOf(screen.getByTestId('finding-chips')))).toContain('max-sm:order-[-2]');
+    expect(classOf(health)).toContain('max-sm:order-[-1]');
+    expect(classOf(rowOf(screen.getByRole('region', { name: 'Company figures' })))).not.toMatch(/max-sm:order/);
   });
 });
 
@@ -373,7 +377,7 @@ describe('picture gaps (gate items 6 to 8)', () => {
   it('7: the Status pill wraps, so no status is clipped', async () => {
     renderDashboard('Executive');
     const health = await screen.findByTestId('project-health', {}, { timeout: 15_000 });
-    const pill = within(health).getAllByText('Ongoing').map((node) => node.closest('[title]') ?? node)[0];
+    const pill = within(health).getAllByText(/^(On track|At risk)$/).map((node) => node.closest('[title]') ?? node)[0];
     expect(pill.className).toContain('whitespace-normal');
     expect(pill.className).not.toContain('whitespace-nowrap');
     expect(pill.className).toContain('h-auto');

@@ -5,7 +5,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { StockLinesLoading } from '@/src/components/stock/LinesLoading';
 import { writeOffLinesReserve } from '@/src/components/stock/linesLoadingHeights';
-import { FormBar } from '@/src/components/blocks/form/FormBar';
+import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
@@ -28,7 +28,7 @@ import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useStockDocument, useStockDocumentCosts, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockOnHand, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
-import { isPositiveDecimal, isWholeQuantity, normalizeDecimal, subtractDecimal } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, quantityText, readQuantity, parseUnitCost, subtractDecimal, unitCostFieldText } from '@/src/lib/stockFormat';
 import type { StockDocumentDetail, StockDocumentInput, StockLineCost, StockLineInput } from '@/src/lib/db/stockDocuments';
 
 type WriteOffKind = 'adjustment' | 'count';
@@ -36,7 +36,6 @@ type WriteOffKind = 'adjustment' | 'count';
 interface Line { key: number; itemId: string | null; counted: string; quantity: string; direction: 'in' | 'out'; unitCost: string; costOnFile?: boolean }
 const blank = (key: number, itemId: string | null = null): Line => ({ key, itemId, counted: '', quantity: '', direction: 'out', unitCost: '' });
 const COUNTED = /^\d+(\.\d{1,3})?$/;
-const COST = /^\d+(\.\d{1,4})?$/;
 
 /**
  * One count/adjustment line. Memoised on primitives (#2103): a 500-line count used to re-render every
@@ -86,10 +85,10 @@ const CountLineCard = React.memo(function CountLineCard({
       </FormGrid>
       {system !== undefined && (
         <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-          <div className="flex gap-2"><dt className="text-muted-foreground">{t('count.systemNow')}</dt><dd className="tabular-nums" data-testid={`system-${index}`}>{system} {unitCode}</dd></div>
+          <div className="flex gap-2"><dt className="text-muted-foreground">{t('count.systemNow')}</dt><dd className="tabular-nums" data-testid={`system-${index}`}>{quantityText(system)} {unitCode}</dd></div>
           {kind === 'count' && variance !== undefined && (
             <div className="flex gap-2"><dt className="text-muted-foreground">{t('count.variance')}</dt>
-              <dd className="font-semibold tabular-nums" data-testid={`variance-${index}`}>{variance === '0' || variance.startsWith('-') ? variance : `+${variance}`} {unitCode}</dd></div>
+              <dd className="font-semibold tabular-nums" data-testid={`variance-${index}`}>{variance === '0' || variance.startsWith('-') ? quantityText(variance) : `+${quantityText(variance)}`} {unitCode}</dd></div>
           )}
         </dl>
       )}
@@ -158,7 +157,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
   const [lines, setLines] = useState<Line[]>(() => draft?.lines.length
     ? draft.lines.map((l, i) => {
       const c = costs?.find((x) => x.lineId === l.id);
-      return { key: i + 1, itemId: l.item_id, counted: l.counted_quantity ?? '', quantity: l.quantity ?? '', direction: l.direction ?? 'out', unitCost: c?.unitCost ?? '', costOnFile: Boolean(c?.hasCost && !c.unitCost) };
+      return { key: i + 1, itemId: l.item_id, counted: l.counted_quantity ? unitCostFieldText(l.counted_quantity) : '', quantity: l.quantity ? unitCostFieldText(l.quantity) : '', direction: l.direction ?? 'out', unitCost: c?.unitCost ? unitCostFieldText(c.unitCost) : '', costOnFile: Boolean(c?.hasCost && !c.unitCost) };
     })
     : [blank(1)]);
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -216,7 +215,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
     return onHandByItem.get(itemId) ?? '0';
   };
   const varianceOf = (l: Line): string | undefined => {
-    const c = normalizeDecimal(l.counted); const s = systemOf(l.itemId);
+    const c = readQuantity(l.counted); const s = systemOf(l.itemId);
     return s !== undefined && COUNTED.test(c) ? subtractDecimal(c, s) : undefined;
   };
 
@@ -236,7 +235,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
   // A nonempty malformed count still submits to inline validation; only a valid variance
   // requires another person to post, and submit validates before any write.
   const countHasFormatError = kind === 'count' && lines.some((line) => {
-    const count = normalizeDecimal(line.counted);
+    const count = readQuantity(line.counted);
     const item = line.itemId ? itemById.get(line.itemId) : undefined;
     return Boolean(line.itemId && line.counted.trim()) && (!COUNTED.test(count)
       || (item && wholeByUnit.get(item.unit_id) && !isWholeQuantity(count)));
@@ -256,7 +255,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
               : kind === 'count' && !line.counted.trim() ? t('form.bar.enterCount')
                 : kind !== 'count' && !line.quantity.trim() ? t('form.receiveBar.enterQuantity')
                   : systemOf(line.itemId) === '0' && !line.unitCost.trim() && !line.costOnFile
-                    && (kind === 'count' ? COUNTED.test(normalizeDecimal(line.counted)) && /[1-9]/.test(normalizeDecimal(line.counted)) : line.direction === 'in')
+                    && (kind === 'count' ? COUNTED.test(readQuantity(line.counted)) && /[1-9]/.test(readQuantity(line.counted)) : line.direction === 'in')
                     ? t('form.receiveBar.enterUnitCost') : undefined).find(Boolean);
   const countBarReason = countMissingReason ?? (!canTryCountPost ? t('count.anotherPerson') : undefined);
 
@@ -274,17 +273,18 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
       if (!l.itemId) e[`item${l.key}`] = t('form.errors.item');
       else if (kind === 'count' && seen.has(l.itemId)) e[`item${l.key}`] = t('count.errors.duplicate');
       if (l.itemId) seen.add(l.itemId);
-      const cost = normalizeDecimal(l.unitCost);
+      const parsedCost = parseUnitCost(l.unitCost);
+      const cost = parsedCost ?? '';
       const sys = systemOf(l.itemId);
-      if (cost && !COST.test(cost)) e[`cost${l.key}`] = t('form.errors.unitCost');
+      if (parsedCost === null) e[`cost${l.key}`] = t('form.errors.unitCost');
       if (kind === 'count') {
-        const c = normalizeDecimal(l.counted);
+        const c = readQuantity(l.counted);
         if (!COUNTED.test(c)) e[`qty${l.key}`] = t('count.errors.counted');
         else if (whole(l) && !isWholeQuantity(c)) e[`qty${l.key}`] = t('errors.STK_FRACTION');
         else if (sys === '0' && c !== '0' && /[1-9]/.test(c) && !cost && !l.costOnFile) e[`cost${l.key}`] = t('count.errors.costNeeded');
         return { itemId: l.itemId ?? '', countedQuantity: c, ...(cost ? { unitCost: cost } : {}) };
       }
-      const q = normalizeDecimal(l.quantity);
+      const q = readQuantity(l.quantity);
       if (!isPositiveDecimal(q)) e[`qty${l.key}`] = t('form.errors.quantity');
       else if (whole(l) && !isWholeQuantity(q)) e[`qty${l.key}`] = t('errors.STK_FRACTION');
       if (l.direction === 'in' && sys === '0' && !cost && !l.costOnFile) e[`cost${l.key}`] = t('count.errors.costNeeded');
@@ -352,7 +352,6 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
 
   return (
     <div>
-      <PageHeader title={heading} />
       <StockTabs />
       <div className="max-w-5xl">
       {draft && <p className="mb-4 text-control text-muted-foreground">{t('count.editingDraft', 'Editing a saved draft: nothing changes in stock until you post it.')}</p>}
@@ -361,6 +360,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
       {headerPending && <ListState variant="loading" rows={4} framed frameTestId="stock-header-region" />}
       {!headerPending && headerError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={retryHeader} />}
       {!headerPending && !headerError && usable.length === 0 && <ListState variant="empty" icon="folder" title={t('form.noWarehouse.title')} sub={t('form.noWarehouse.sub')} />}
+      {(headerPending || headerError || usable.length === 0) && <FormCardTitle>{heading}</FormCardTitle>}
       {(headerPending || headerError || usable.length === 0) && <FormBar
         submitLabel={t(kind === 'count' ? 'count.post' : 'count.saveDraft')} cancelLabel={t('actions.cancel')}
         onCancel={() => guardLeave(() => navigate('/stock/documents'))} onSubmit={() => {}} disabled
@@ -368,6 +368,8 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
       />}
       {!headerPending && !headerError && usable.length > 0 && (
         <form data-testid="stock-count-form" onSubmit={(e) => { e.preventDefault(); if (canAuthor && linesSettled && (kind !== 'count' || (canTryCountPost && !countMissingReason))) void submit(kind === 'count'); }} noValidate className="space-y-4">
+      <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
+      <FormCardTitle>{heading}</FormCardTitle>
           {viewOnly && <p className="text-sm text-muted-foreground">{t('form.viewOnly')}</p>}
           {kind === 'count' && <StatusNotice tone="plain" density="inset" flow role="note" data-testid="stock-count-who-posts">{t('count.whoPosts')}</StatusNotice>}
           <div data-testid="stock-count-header">
@@ -466,15 +468,17 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
           <StockError error={submitError} />
 
           {canAuthor && !selfPostable && !countHasFormatError && countBarReason !== t('count.anotherPerson') && <p className="text-sm text-muted-foreground">{t('count.anotherPerson')}</p>}
-          <FormBar
+      </div>
+          <FormBar placement="card"
             submitLabel={kind !== 'count' ? t('count.saveDraft') : canAuthor && linesSettled && canTryCountPost && !countMissingReason ? t('count.postCount', { count: lines.length }) : t('count.post')}
             cancelLabel={t('actions.cancel')}
             onCancel={() => guardLeave(() => navigate('/stock/documents'))}
-            disabled={!canAuthor || !linesSettled || (kind === 'count' && (!canTryCountPost || Boolean(countMissingReason)))}
+            disabled={!canAuthor || !linesSettled || (kind === 'count' ? (!canTryCountPost || Boolean(countMissingReason)) : !warehouseId)}
             loading={busy}
             reason={countBarReason}
             extraActions={canAuthor && kind === 'count' ? <Button type="button" variant="outline" disabled={!linesSettled || busy} onClick={() => void submit(false)}>{t('count.saveDraft')}</Button> : undefined}
           />
+      </div>
         </form>
       )}
       <UnsavedChangesDialog

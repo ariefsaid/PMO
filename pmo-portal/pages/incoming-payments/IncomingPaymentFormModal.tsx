@@ -379,6 +379,7 @@ export const IncomingPaymentFormModal: React.FC<IncomingPaymentFormModalProps> =
       onClose={onClose}
       loading={form.isSubmitting}
       dirty={form.isDirty}
+      appValidates
       submitDisabled={!form.isComplete || (odoo && unreachable)}
       errorSummary={errorSummary}
     >

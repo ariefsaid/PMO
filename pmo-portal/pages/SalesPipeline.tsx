@@ -6,7 +6,7 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { AWARD_TYPES, BIDDING_ENTITIES, classificationValueOptions } from '@/src/lib/projectClassification';
-import { FigureContent, KPIRow, KPITile } from '@/src/components/blocks/figures';
+import { FigureContent } from '@/src/components/blocks/figures';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 import { SalesKanbanBoardTaxBasisContext } from '../components/salesKanbanBoardTaxBasis';
 import { PipelineFunnel } from './sales-pipeline/PipelineFunnel';
@@ -29,16 +29,6 @@ export const FigureLinesView: React.FC<{ figures: FigureLines; testId?: string }
     ))}
   </span>
 );
-
-const PipelineFigures: React.FC<{ figures: ReturnType<typeof pipelineFigures>; openCount: number; attentionCount: number; unavailable: string; t: ReturnType<typeof useSalesModel>['t'] }> = ({ figures, openCount, attentionCount, unavailable, t }) => {
-  return (
-    <KPIRow dashboardCount={3} aria-label={t('sales:options.figuresLabel', 'Pipeline figures')}>
-      <KPITile icon="reports" tone="blue" label={t('sales:options.weightedForecast', 'Weighted forecast')} value={figures.weighted === null ? null : <FigureLinesView figures={figures.weighted} testId="pipeline-weighted-total" />} unavailableReason={figures.weighted === null ? unavailable : undefined} />
-      <KPITile icon="doc" tone="violet" label={t('sales:options.openValue', 'Open value')} testId="pipeline-open-value" value={figures.open === null ? null : <span data-testid="pipeline-open-value-figure"><FigureLinesView figures={figures.open} /></span>} unavailableReason={figures.open === null ? unavailable : undefined} footerContent={<span data-testid="pipeline-open-count">{t('sales:options.openCountShort', '{{n}} projects', { n: openCount })}</span>} />
-      <KPITile icon="clock" tone="amber" label={t('sales:options.needsYou', 'Needs attention')} value={attentionCount} />
-    </KPIRow>
-  );
-};
 
 /** The CRM pipeline: figures on top, the funnel as stage filter, a board or table, and a quick-view drawer. */
 const SalesPipeline: React.FC = () => {
@@ -90,20 +80,36 @@ const SalesPipeline: React.FC = () => {
   const unavailable = t('sales:funnel.unavailable', 'Not available');
   // The band sums open projects, so its summary condition also governs desktop card labels.
   const summarizesOpenExclusiveTaxBasis = canSummarizeExclusiveTaxBasis(m.openProjects);
-  const boardCaption = summarizesOpenExclusiveTaxBasis
+  // The note under the summary says it once for whichever view is open: the board reads the open deals, the table every deal.
+  const noteSaysExclusive = m.view === 'table' ? m.tableSummarizesExclusiveTaxBasis : summarizesOpenExclusiveTaxBasis;
+  const boardCaption = noteSaysExclusive
     ? t('sales:boardBasisAndChanceCaption', 'Amounts excl. PPN · % = chance to win')
     : t('sales:boardChanceCaption', '% = chance to win');
-  const figures = <PipelineFigures figures={pf} openCount={m.openProjects.length} attentionCount={attentionDeals(m).length} unavailable={unavailable} t={t} />;
+  // The three figures are the shared figure strip of the page card.
+  const figureStrip = {
+    tilesLabel: t('sales:options.figuresLabel', 'Pipeline figures'),
+    figures: [
+      { iconName: 'reports' as const, iconTone: 'info' as const, label: t('sales:options.weightedForecast', 'Weighted forecast'), value: pf.weighted === null ? null : <FigureLinesView figures={pf.weighted} testId="pipeline-weighted-total" />, unavailableReason: pf.weighted === null ? unavailable : undefined },
+      { iconName: 'doc' as const, iconTone: 'accent' as const, label: t('sales:options.openValue', 'Open value'), testId: 'pipeline-open-value', value: pf.open === null ? null : <span data-testid="pipeline-open-value-figure"><FigureLinesView figures={pf.open} /></span>, unavailableReason: pf.open === null ? unavailable : undefined, sub: <span data-testid="pipeline-open-count">{t('sales:options.openCountShort', '{{n}} projects', { n: m.openProjects.length })}</span> },
+      { iconName: 'clock' as const, iconTone: 'warning' as const, label: t('sales:options.needsYou', 'Needs attention'), value: attentionDeals(m).length },
+    ],
+  };
+  // Won and Lost stay one tap away on the summary's title line, whether or not any deal waits.
+  const outcomeLinks = <>
+    <button type="button" className="whitespace-nowrap font-medium text-primary-text hover:underline" onClick={() => m.setScope('Won')}>{t('sales:options.wonCount', 'Won {{n}} all time', { n: m.wonState === 'ready' ? m.won.length : '—' })}</button>
+    <button type="button" className="whitespace-nowrap font-medium text-primary-text hover:underline" onClick={() => m.setScope('Lost')}>{t('sales:options.lostCount', 'Lost {{n}} all time', { n: m.lostState === 'ready' ? m.lost.length : '—' })}</button>
+  </>;
   return (
     <div data-first-content={m.open.isPending || (m.scope === 'Won' && m.wonQ.isPending) || ((m.scope === 'Lost' || m.scope === 'Needs attention') && m.lostQ.isPending) ? 'pending' : 'ready'}>
     <FigureScope>
     <ListPage
-      dashboard
       forceFrame
+      headerActionBesideOnPhone
       title={t('shell.nav.sales', 'Sales Pipeline')}
       // Reserve the translated count width so Options does not wrap when Won and Lost arrive.
       toolbarCount={ready ? (
-        <span aria-live="polite" aria-busy={m.resultsPending} className="inline-block min-w-[15ch] text-end">
+        // The table view says the count in its tab and footer, so only screen readers get it there.
+        <span aria-live="polite" aria-busy={m.resultsPending} className={m.view === 'table' ? 'sr-only' : 'inline-block min-w-[15ch] text-end'}>
           {m.resultsComplete ? (
             m.filtered.length === 1
               ? t('sales:results.one', { count: 1, defaultValue: '{{count}} project' })
@@ -117,18 +123,14 @@ const SalesPipeline: React.FC = () => {
       banner={m.state === 'loading' && m.isDesktop ? (
         <div className="panel-card mb-4 p-[var(--panel-inset)]"><ListState variant="loading" rows={2} /></div>
       ) : null}
-      summary={ready && m.isDesktop ? (
-        <div className="space-y-4">
-          {figures}
-          <div className="grid items-start gap-4">
-          <div className="min-w-0 xl:max-w-sm"><NeedsAttentionCard m={m} onOpen={setPreview} compact omitCount /></div>
-          <div className="min-w-0">
-            <PipelineFunnel projection={m.funnel} selectedIndex={m.stageIndex} stageLabel={m.stageLabel} onSelectStage={(s) => m.selectStage(s)} />
-            {m.view === 'kanban' && <p className="mt-2 text-control text-muted-foreground">{boardCaption}</p>}
-          </div>
-          </div>
-        </div>
-      ) : undefined}
+      summary={ready && m.isDesktop ? {
+        ...figureStrip,
+        after: <>
+          {attentionDeals(m).length > 0 && <div className="min-w-0 border-b px-3 py-3"><NeedsAttentionCard m={m} onOpen={setPreview} compact omitCount omitLinks /></div>}
+          <PipelineFunnel bare titleActions={outcomeLinks} projection={m.funnel} selectedIndex={m.stageIndex} stageLabel={m.stageLabel} onSelectStage={(s) => m.selectStage(s)} />
+          <p className="border-b px-3 py-2 text-control text-muted-foreground">{boardCaption}</p>
+        </>,
+      } : undefined}
       layouts={{
         options: [
           { value: 'kanban', label: t('sales.view.board', 'Board'), icon: 'cards' },
@@ -138,6 +140,7 @@ const SalesPipeline: React.FC = () => {
         onChange: (value) => m.setView(value as 'kanban' | 'table'),
         ariaLabel: t('sales.viewToggleLabel', 'Pipeline view'),
         variant: 'segmented',
+        iconOnly: true,
       }}
       exportImport={m.state !== 'loading' && m.resultsComplete ? { content: <SalesExport m={m} /> } : undefined}
       searchConfig={m.state !== 'loading' ? {
@@ -175,6 +178,7 @@ const SalesPipeline: React.FC = () => {
         </div>
       ) : undefined}
       groupConfig={m.state !== 'loading' && m.view === 'table' ? {
+        className: 'w-[190px]',
         label: t('sales:group.label', 'Group by'),
         value: groupMode,
         onChange: (next) => setGroupMode(next as typeof groupMode),
@@ -186,6 +190,9 @@ const SalesPipeline: React.FC = () => {
         ],
       } : undefined}
       columnsConfig={m.state !== 'loading' && m.view === 'table' ? columnVisibility.columnsConfig : undefined}
+      footerCount={ready && m.isDesktop && m.view === 'table' && m.resultsComplete && m.filtered.length > 0
+        ? t('sales:results.footer', { from: 1, to: m.filtered.length, total: m.filtered.length, defaultValue: 'Showing {{from}}–{{to}} of {{total}}' })
+        : undefined}
       showing={m.state !== 'loading' && m.allResultsComplete ? { shown: m.filtered.length, total: m.allDeals.length } : undefined}
     >
       <SalesKanbanBoardTaxBasisContext.Provider value={summarizesOpenExclusiveTaxBasis}>

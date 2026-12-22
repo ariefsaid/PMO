@@ -23,7 +23,7 @@
     "planShort": "Plan",
     "actualShort": "Actual",
     "cost": "Cost",
-    "difference": "Left or over"
+    "difference": "Difference"
   },
   "costUnknown": "Cost unknown",
   "crewHours": "Crew hours",
@@ -57,6 +57,11 @@
     "format": "Enter a number of zero or more, with up to 2 decimals.",
     "indirect": "Indirect budget ({{currency}})",
     "save": "Save plan",
+    "splitFull": "The direct budget is fully split.",
+    "splitNeedsTotal": "Enter a direct budget before you split it.",
+    "splitNoTotal": "No direct budget yet.",
+    "splitOver": "The category portions exceed the direct budget. Lower them first.",
+    "splitTitle": "Direct budget by cost category",
     "title": "Plan for {{number}}"
   },
   "planLabel": "Plan",
@@ -214,7 +219,8 @@
     "recordCostsNext": "Record actual costs or enter a cost plan to see performance.",
     "recordNext": "Record progress or costs to see performance.",
     "scheduledWork": "Scheduled work value",
-    "scheduledBasis": "Straight line from start to finish"
+    "scheduledBasis": "Straight line from start to finish",
+    "sectionTitle": "Cost and schedule performance index"
   },
   "earnedBilled": {
     "title": "Earned and billed revenue",
@@ -286,6 +292,7 @@
   "categories": {
     "section": "Cost by category",
     "atPlan": "At plan",
+    "directTotal": "Total direct cost",
     "comparableSubtotal": "Comparable categories subtotal",
     "noComparable": "No comparable categories",
     "title": "Cost by category",
@@ -312,8 +319,28 @@
     "moreLines_one": "Show {{count}} more line",
     "moreLines_other": "Show {{count}} more lines",
     "moreLinesBatch": "Show {{shown}} more ({{remaining}} left)",
+    "unclassified": "Uncategorised",
+    "unallocated": "Unallocated",
+    "archived": "archived",
     "notCounted": "Not counted yet",
-    "allocated": "allocated"
+    "allocated": "allocated",
+    "unknownPlan": "Not known yet",
+    "count": {
+      "equipment_one": "{{count}} machine",
+      "equipment_other": "{{count}} machines",
+      "labour_one": "{{count}} person",
+      "labour_other": "{{count}} people",
+      "material_one": "{{count}} item",
+      "material_other": "{{count}} items",
+      "invoice_one": "{{count}} invoice",
+      "invoice_other": "{{count}} invoices",
+      "claims_one": "{{count}} claim",
+      "claims_other": "{{count}} claims",
+      "other_one": "{{count}} item",
+      "other_other": "{{count}} items"
+    },
+    "viewAllLedger_one": "View all {{count}} line in cost ledger",
+    "viewAllLedger_other": "View all {{count}} lines in cost ledger"
   },
   "figures": {
     "plan": "Cost plan",
@@ -322,7 +349,7 @@
     "revenue": "Billed revenue",
     "margin": "Direct margin",
     "result": "After shared cost",
-    "planBasis": "Direct cost for this work order",
+    "planBasis": "Direct cost, whole work order",
     "actualBasis": "Recorded direct cost",
     "overBasis": "Over the direct cost plan",
     "leftBasis": "Remaining direct cost plan",
@@ -341,7 +368,9 @@
     "noPlanReason": "No direct cost plan is recorded",
     "noCostReason": "Direct cost cannot be determined",
     "currencyReason": "Costs include another currency",
-    "fixPlan": "Enter plan"
+    "fixPlan": "Enter plan",
+    "overCategories_one": "Over plan, {{count}} category",
+    "overCategories_other": "Over plan, {{count}} categories"
   },
   "views": {
     "label": "Cost breakdown view",

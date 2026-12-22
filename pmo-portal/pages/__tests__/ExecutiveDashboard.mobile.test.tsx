@@ -34,7 +34,7 @@ describe('AC-MOBILE-1 and AC-MOBILE-3 responsive dashboard reading order', () =>
     expect(within(finding()).getByRole('link', { name: 'No checked project is off track' })).toBeInTheDocument();
     expect(within(finding()).queryByText('No project is off track')).not.toBeInTheDocument();
     await openHiddenReasons();
-    expect(await screen.findByText('Budget check unavailable for 5 projects')).toBeInTheDocument();
+    expect(await screen.findByText(/Budget check unavailable for 5 projects/i)).toBeInTheDocument();
     unchecked.unmount();
 
     dashboardHarness.dashboard!.risk_unchecked_projects = 0;

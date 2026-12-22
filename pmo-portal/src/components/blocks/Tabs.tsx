@@ -144,9 +144,11 @@ export function Tabs<V extends string = string>({
       // Only a tab the strip itself cuts off is covered; a whole tab stays readable.
       const leftPartial = bounds.find((rect) => rect.left < track.left - 1 && rect.right > track.left + 1);
       const rightPartial = bounds.find((rect) => rect.left < track.right - 1 && rect.right > track.right + 1);
-      const lw = leftPartial ? Math.max(32, Math.ceil(leftPartial.right - track.left)) : 44;
-      const rw = rightPartial ? Math.max(32, Math.ceil(track.right - rightPartial.left)) : 44;
-      const leftCut = Boolean(leftPartial), rightCut = Boolean(rightPartial);
+      // The record picture draws the next tab cut at the edge before the arrow, so the cue keeps its own width.
+      const lw = 44;
+      const rw = 44;
+      const leftCut = false, rightCut = false;
+      void leftPartial; void rightPartial;
       setCueWidths((c) => (c.left === lw && c.right === rw && c.leftCut === leftCut && c.rightCut === rightCut ? c : { left: lw, right: rw, leftCut, rightCut }));
     }
   }, []);
@@ -348,7 +350,7 @@ export const sectionLinkClass = ({ isActive }: { isActive: boolean }) => cn(
 
 /** Route sections stay links, including normal browser navigation and deep linking. */
 export function SectionNavigation({ items, ariaLabel, children }: {
-  items: Array<{ to: string; label: string; end?: boolean; active?: boolean }>;
+  items: Array<{ to: string; label: string; end?: boolean; active?: boolean; /** Shown after the label as a quiet number; the accessible name reads "label · count". */ count?: number | null }>;
   ariaLabel: string;
   children?: React.ReactNode;
 }) {
@@ -377,8 +379,10 @@ export function SectionNavigation({ items, ariaLabel, children }: {
         const crosses = (edge: number) => bounds.find((rect) => rect.left < edge - 1 && rect.right > edge + 1);
         const leftPartial = crosses(track.left + 44);
         const rightPartial = crosses(track.right - 44);
-        const left = Math.max(44, Math.ceil((leftPartial?.right ?? track.left + 44) - track.left));
-        const right = Math.max(44, Math.ceil(track.right - (rightPartial?.left ?? track.right - 44)));
+        // The section strip sits on the page canvas: its cues keep their own width and fade, with no solid block over a cut tab.
+        void leftPartial; void rightPartial;
+        const left = 44;
+        const right = 44;
         setCueWidths((current) => current.left === left && current.right === right ? current : { left, right });
       }
     };
@@ -398,16 +402,20 @@ export function SectionNavigation({ items, ariaLabel, children }: {
   }, [hasOverflow]);
   return (
     <div className="relative mb-4 min-w-0">
-      {before && <TabScrollCue direction="left" surface="card" className="bg-card bg-none" width={cueWidths.left} onClick={() => ref.current?.scrollBy({ left: -Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
+      {before && <TabScrollCue direction="left" surface="canvas" width={cueWidths.left} onClick={() => ref.current?.scrollBy({ left: -Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
       <nav ref={ref} aria-label={ariaLabel} data-tab-kind="section"
         style={{ scrollPaddingInline: '44px' }}
         className={cn(sectionTrackClass, more && 'scroll-fade-x', hasOverflow && "after:w-[calc(100%-44px)] after:shrink-0 after:content-[''] sm:after:hidden")}>
-        {items.map((item) => item.active === undefined
-          ? <NavLink key={item.to} to={item.to} end={item.end} className={sectionLinkClass}>{item.label}</NavLink>
-          : <Link key={item.to} to={item.to} aria-current={item.active ? 'page' : undefined} className={sectionLinkClass({ isActive: item.active })}>{item.label}</Link>)}
+        {items.map((item) => {
+          const name = item.count != null ? `${item.label} · ${item.count}` : undefined;
+          const content = <>{item.label}{item.count != null && <span aria-hidden className="ms-2 tabular-nums text-muted-foreground">{item.count}</span>}</>;
+          return item.active === undefined
+            ? <NavLink key={item.to} to={item.to} end={item.end} aria-label={name} className={sectionLinkClass}>{content}</NavLink>
+            : <Link key={item.to} to={item.to} aria-label={name} aria-current={item.active ? 'page' : undefined} className={sectionLinkClass({ isActive: item.active })}>{content}</Link>;
+        })}
         {children}
       </nav>
-      {more && <TabScrollCue surface="card" className="bg-card bg-none" width={cueWidths.right} onClick={() => ref.current?.scrollBy({ left: Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
+      {more && <TabScrollCue surface="canvas" width={cueWidths.right} onClick={() => ref.current?.scrollBy({ left: Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
     </div>
   );
 }

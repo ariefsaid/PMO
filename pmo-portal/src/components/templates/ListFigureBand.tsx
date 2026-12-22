@@ -109,7 +109,7 @@ function BandCellError({ item }: { item: ListBandItem }) {
 }
 
 /** Equal list figures wrap on phones and share one row on wider screens. */
-export function ListFigureBand({ items, className, framed = false }: { items: ListBandItem[]; className?: string; framed?: boolean }) {
+export function ListFigureBand({ items, className, framed = false, phoneRows = false, oneLineCaptions = false }: { items: ListBandItem[]; className?: string; framed?: boolean; oneLineCaptions?: boolean; /** On a phone draw one line per figure: label left, value right. */ phoneRows?: boolean }) {
   // A failed cell is not an unknown figure: it stays visible with its Retry.
   const { t: tr } = useTranslation();
   const unknown = (item: ListBandItem) => !item.error && !item.loading && (item.unavailableReason != null || item.value == null);
@@ -127,11 +127,12 @@ export function ListFigureBand({ items, className, framed = false }: { items: Li
   // the last cell span both columns instead of standing alone. Wide: one row up to six cells, then even rows.
   const count = visible.length;
   const wideColumns = count <= 6 ? count : Math.ceil(count / 2);
-  const phoneColumns = 2;
-  const lastSpansPhone = count % 2 === 1;
-  return <ListFigureBandFrame data-testid="list-figure-band" className={cn('border-b-0 grid-cols-[repeat(var(--band-phone),minmax(0,1fr))]! sm:grid-flow-row! sm:grid-cols-[repeat(var(--band-wide),minmax(0,1fr))]!', className)} style={{ '--band-phone': phoneColumns, '--band-wide': wideColumns } as React.CSSProperties} framed={framed}>
+  const phoneColumns = phoneRows ? 1 : 2;
+  const lastSpansPhone = !phoneRows && count % 2 === 1;
+  return <ListFigureBandFrame data-testid="list-figure-band" data-phone-rows={phoneRows || undefined} className={cn('border-b-0 grid-cols-[repeat(var(--band-phone),minmax(0,1fr))]! sm:grid-flow-row! sm:grid-cols-[repeat(var(--band-wide),minmax(0,1fr))]!', phoneRows && 'max-sm:grid-cols-1!', className)} style={{ '--band-phone': phoneColumns, '--band-wide': wideColumns } as React.CSSProperties} framed={framed}>
     {visible.map((item, index) => {
       const span = lastSpansPhone && index === count - 1 && 'max-sm:col-span-2';
+      const rowCell = phoneRows && 'max-sm:min-h-11 max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:border-r-0 max-sm:py-2';
       const content = item.error ? <>
         {item.iconName && <span aria-hidden className={cn('absolute left-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[item.iconTone ?? 'info'])}><Icon name={item.iconName} /></span>}
         <span className="text-label font-normal text-muted-foreground">{item.label}</span>
@@ -139,15 +140,15 @@ export function ListFigureBand({ items, className, framed = false }: { items: Li
       </> : <>
         {item.iconName && <span aria-hidden className={cn('absolute left-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[item.iconTone ?? 'info'])}><Icon name={item.iconName} /></span>}
         <span className="text-label font-normal text-muted-foreground">{item.label}</span>
-        <span className="flex min-w-0 w-full flex-wrap items-baseline gap-x-2">
+        <span className={cn('flex min-w-0 w-full flex-wrap items-baseline gap-x-2', phoneRows && 'max-sm:w-auto max-sm:flex-wrap max-sm:justify-end max-sm:text-right')}>
           <span data-testid={item.valueTestId} className={cn(LIST_BAND_VALUE_CLASS, item.tone === 'neg' && 'text-destructive-text', item.tone === 'pos' && 'text-success-text', item.valueClassName)}>{item.loading ? <Skeleton data-testid="stat-skeleton" className="h-6 w-20" /> : kept(item) ? '—' : <FigureContent value={item.value} exactValue={item.exactValue} unavailableReason={item.unavailableReason} unavailableShort={item.unavailableShort} />}</span>
-          {!item.loading && (kept(item) ? <span className="min-w-0 break-words text-label text-muted-foreground">{tr('status:figures.unknownCaption', 'Unknown')}</span> : item.sub != null && <span className="min-w-0 break-words text-label text-muted-foreground">{item.sub}</span>)}
+          {!item.loading && (kept(item) ? <span className="min-w-0 break-words text-label text-muted-foreground">{tr('status:figures.unknownCaption', 'Unknown')}</span> : item.sub != null && <span className={cn('min-w-0 text-label text-muted-foreground', oneLineCaptions ? 'whitespace-nowrap' : 'break-words')}>{item.sub}</span>)}
           {!item.loading && !kept(item) && item.bar?.line != null && <span className="min-w-0 break-words text-label text-muted-foreground">{item.bar.line}</span>}
         </span>
       </>;
       // A failed cell is never a filter button: its recovery is Retry, not a view.
-      return item.onClick && !item.error ? <button key={item.key} type="button" data-testid={item.testId} aria-label={item.ariaLabel} aria-pressed={item.active} onClick={item.onClick} className={cn(LIST_BAND_CELL_CLASS, 'border-b', span, item.iconName && 'pl-12', 'hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted')}>{content}</button>
-        : <div key={item.key} data-testid={item.testId} className={cn(LIST_BAND_CELL_CLASS, 'border-b', span, item.iconName && 'pl-12')}>{content}</div>;
+      return item.onClick && !item.error ? <button key={item.key} type="button" data-testid={item.testId} aria-label={item.ariaLabel} aria-pressed={item.active} onClick={item.onClick} className={cn(LIST_BAND_CELL_CLASS, 'border-b', span, rowCell, item.iconName && 'pl-12', 'hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted')}>{content}</button>
+        : <div key={item.key} data-testid={item.testId} className={cn(LIST_BAND_CELL_CLASS, 'border-b', span, rowCell, item.iconName && 'pl-12')}>{content}</div>;
     })}
   </ListFigureBandFrame>;
 }

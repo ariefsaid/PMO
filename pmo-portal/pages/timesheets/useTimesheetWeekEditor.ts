@@ -11,7 +11,7 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { type EditRow, computeTotals, diffEntries, editRowId, hasDuplicateRowKeys, timesheetRowKey, rebaseSavedRows, gridIsValid, parseHourCell, saveToastForChangeCount } from '@/src/lib/timesheet-edit';
 import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { formatDayRange, formatNumberExact, formatNumberMax2 } from '@/src/lib/format';
+import { formatDayRange, formatDayYear, formatNumberExact, formatNumberMax2 } from '@/src/lib/format';
 import { timesheetActions } from '@/src/lib/db/timesheetTransition';
 import { dayKey, planCopyLastWeekRows, weekSaveState } from './timesheetWeekModel';
 import { TimesheetStatus } from '../../types';
@@ -398,7 +398,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
     // Suppress the no-op: 0 changes never toasts a fake "0 changes saved" success — it reports an
     // honest info "Nothing to save", and we skip the write entirely (AC-IXD-TS-003, OD-UX-1).
     if (changeCount === 0) {
-      toast(...saveToastForChangeCount(0));
+      toast(...saveToastForChangeCount(0, t));
       return;
     }
     const savedBuffer = editRows;
@@ -413,7 +413,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
           safeTrack(() => trackJobDone('CF-PM-2'));
           setEditRows((rows) => rebaseSavedRows(rows, savedBuffer, diff));
           setSavedRows(savedBuffer);
-          toast(...saveToastForChangeCount(changeCount));
+          toast(...saveToastForChangeCount(changeCount, t));
         },
         // The edits stay in the buffer; the status line says so and the toast names the reason.
         onError: (err: unknown) => {
@@ -504,7 +504,11 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
     else moveWeek(delta);
   };
 
-  const weekRangeLabel = formatDayRange(weekStartDate, weekDates[6]);
+  // One month and the year, as drawn: "21 – 27 Dec 2026". A week across two months names both: "29 Dec – 4 Jan 2027".
+  const weekEnd = weekDates[6];
+  const weekRangeLabel = weekStartDate.getMonth() === weekEnd.getMonth() && weekStartDate.getFullYear() === weekEnd.getFullYear()
+    ? `${weekStartDate.getDate()} – ${formatDayYear(weekEnd)}`
+    : `${formatDayRange(weekStartDate, weekEnd).split(' – ')[0]} – ${formatDayYear(weekEnd)}`;
 
   // Submit affordance (FR-TS-004): only the owner of a Draft sheet for this week.
   const isOwner = currentTimesheet?.user_id === signedInUserId;

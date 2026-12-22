@@ -82,7 +82,7 @@ export function approvalItem(entry: ApprovalPopulationEntry, t: (key: string, fa
       if (!isDatabaseListedKind(entry.kind)) throw new Error(`approvalItem: kind ${entry.kind} has no row mapping`);
       const row = entry.row as WaitingDecisionRow;
       const meta = WAITING_KIND_META[entry.kind];
-      return { key: entry.key, what: `${scopeLabelText(entry.kind, (key, fallback) => t(key.includes(':') ? key : `common:${key}`, fallback))}: ${row.title}`, who: null, amount: null, days, href: meta.href ? meta.href(row.recordId) : '/approvals' };
+      return { key: entry.key, what: `${scopeLabelText(entry.kind, (key, fallback) => t(key.includes(':') ? key : `common:${key}`, fallback))}: ${row.title.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (day) => formatDay(day))}`, who: null, amount: null, days, href: meta.href ? meta.href(row.recordId) : '/approvals' };
     }
   }
 }

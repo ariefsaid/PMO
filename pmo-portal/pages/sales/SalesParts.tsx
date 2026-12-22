@@ -124,7 +124,7 @@ export const PhoneFigures: React.FC<{ m: SalesModel }> = ({ m, m: { t } }) => {
 };
 
 /** Desktop: what waits on the person: stale deals as rows that open the deal, then the decided counts. */
-export const NeedsAttentionCard: React.FC<{ m: SalesModel; onOpen: (p: PipelineProject) => void; compact?: boolean; omitCount?: boolean }> = ({ m, onOpen, compact = false, omitCount = false, m: { t } }) => {
+export const NeedsAttentionCard: React.FC<{ m: SalesModel; onOpen: (p: PipelineProject) => void; compact?: boolean; omitCount?: boolean; /** The Won and Lost links live elsewhere (the summary title line on desktop). */ omitLinks?: boolean }> = ({ m, onOpen, compact = false, omitCount = false, omitLinks = false, m: { t } }) => {
   const deals = attentionDeals(m);
   const shown = deals.slice(0, 5);
   return (
@@ -153,14 +153,14 @@ export const NeedsAttentionCard: React.FC<{ m: SalesModel; onOpen: (p: PipelineP
           ))}
         </ul>
       )}
-      <div className={`${compact ? 'mt-2 flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-2' : 'mt-2 grid grid-cols-1 divide-y divide-border/70 border-t border-border pt-2'} text-control`}>
+      {!omitLinks && <div className={`${compact ? 'mt-2 flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-2' : 'mt-2 grid grid-cols-1 divide-y divide-border/70 border-t border-border pt-2'} text-control`}>
         <button type="button" className={`whitespace-nowrap font-medium text-primary-text hover:underline ${compact ? '' : 'flex min-h-8 items-center text-left'}`} onClick={() => m.setScope('Won')}>
           {compact && !m.isDesktop ? t('sales:options.wonCountShort', 'Won {{n}}', { n: m.wonState === 'ready' ? m.won.length : dash }) : t('sales:options.wonCount', 'Won {{n}} all time', { n: m.wonState === 'ready' ? m.won.length : dash })}
         </button>
         <button type="button" className={`whitespace-nowrap font-medium text-primary-text hover:underline ${compact ? '' : 'flex min-h-8 items-center text-left'}`} onClick={() => m.setScope('Lost')}>
           {compact && !m.isDesktop ? t('sales:options.lostCountShort', 'Lost {{n}}', { n: m.lostState === 'ready' ? m.lost.length : dash }) : t('sales:options.lostCount', 'Lost {{n}} all time', { n: m.lostState === 'ready' ? m.lost.length : dash })}
         </button>
-      </div>
+      </div>}
       </CardPad>
     </Card>
   );

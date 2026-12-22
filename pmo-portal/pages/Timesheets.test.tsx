@@ -193,7 +193,7 @@ describe('Timesheets states', () => {
     tsState.isError = false;
     renderPage();
     expect(screen.getByTestId('timesheets-empty')).toBeInTheDocument();
-    expect(screen.getByTestId('timesheets-empty')).toHaveClass('items-center');
+    expect(screen.getByTestId('timesheets-empty')).toHaveClass('grid');
     expect(screen.getByTestId('page-header')).toHaveTextContent('0 rows');
     expect(screen.getByTestId('page-header').closest('[data-slot="card"]')).toBeNull();
     tsState.data = pmSheet as unknown as TimesheetWithEntries[];
@@ -212,9 +212,14 @@ describe('Timesheets states', () => {
     expect(screen.getByTestId('timesheets-empty')).toBeInTheDocument();
     // One compact row: the message and the copy action together, no tall icon block.
     const row = screen.getByTestId('timesheets-empty');
-    expect(row).toHaveTextContent('No hours logged this week');
+    expect(row).toHaveTextContent('No rows this week yet.');
     expect(row.querySelector('svg.size-8, [data-testid="list-state-icon"]')).toBeNull();
     expect(within(screen.getByTestId('timesheets-empty-actions')).getByRole('button', { name: /Copy last week/ })).toBeInTheDocument();
+    // The empty line offers both ways to fill the week, side by side, and no second Add row follows it.
+    expect(within(screen.getByTestId('timesheets-empty-actions')).getByRole('button', { name: 'Add row' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Add row' })).toHaveLength(1);
+    // With no hours the bar names only the week, never "0 hours".
+    expect(screen.getByRole('button', { name: /^Submit week \d+$/ })).toBeDisabled();
     tsState.data = pmSheet as unknown as TimesheetWithEntries[];
   });
 });
@@ -392,7 +397,7 @@ describe('Timesheets submit button', () => {
 
     renderPage();
 
-    const submitBtn = screen.getByRole('button', { name: /submit .* hours for week/i });
+    const submitBtn = screen.getByRole('button', { name: /^submit (.* hours for )?week/i });
     expect(submitBtn).toBeInTheDocument();
     await waitFor(() => expect(submitBtn).not.toBeDisabled());
 
@@ -434,7 +439,7 @@ describe('Timesheets submit button', () => {
     renderPage();
 
     // Submit button should NOT be present for Submitted status
-    expect(screen.queryByRole('button', { name: /submit .* hours for week/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^submit (.* hours for )?week/i })).toBeNull();
 
     tsState.data = pmSheet as unknown as TimesheetWithEntries[];
   });
@@ -957,7 +962,7 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     await userEvent.type(mon, '8');
 
     const footer = screen.getByTestId('timesheets-footer');
-    const submitBtn = within(footer).getByRole('button', { name: /submit .* hours for week/i });
+    const submitBtn = within(footer).getByRole('button', { name: /^submit (.* hours for )?week/i });
     // OD-W3-1: Submit must be ENABLED (buffer has valid hours).
     expect(submitBtn).toBeEnabled();
   });
@@ -969,7 +974,7 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     renderPage();
 
     const footer = screen.getByTestId('timesheets-footer');
-    expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
+    expect(within(footer).getByRole('button', { name: /^submit (.* hours for )?week/i })).toBeDisabled();
   });
 
   it('AC-W3-O1: Submit is DISABLED when the edit buffer has only invalid hours (e.g. 25)', async () => {
@@ -982,7 +987,7 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     await userEvent.type(mon, '25');
 
     const footer = screen.getByTestId('timesheets-footer');
-    expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
+    expect(within(footer).getByRole('button', { name: /^submit (.* hours for )?week/i })).toBeDisabled();
   });
 
   it('AC-W3-O1: on a fresh (no-prior-Save) week, Submit+confirm calls saveWeek THEN submit (in order)', async () => {
@@ -1004,7 +1009,7 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     await userEvent.type(mon, '8');
 
     const footer = screen.getByTestId('timesheets-footer');
-    await userEvent.click(within(footer).getByRole('button', { name: /submit .* hours for week/i }));
+    await userEvent.click(within(footer).getByRole('button', { name: /^submit (.* hours for )?week/i }));
 
     // The confirm dialog opens (consequential action, still needs confirmation).
     const dialog = screen.getByRole('dialog');
@@ -1053,7 +1058,7 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     renderPage();
 
     const footer = screen.getByTestId('timesheets-footer');
-    await userEvent.click(within(footer).getByRole('button', { name: /submit .* hours for week/i }));
+    await userEvent.click(within(footer).getByRole('button', { name: /^submit (.* hours for )?week/i }));
 
     const dialog = screen.getByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: /^Submit week$/i }));
@@ -1084,7 +1089,7 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     await userEvent.type(screen.getByLabelText('Acme Internal Platform, Mon hours'), '8');
 
     const footer = screen.getByTestId('timesheets-footer');
-    await userEvent.click(within(footer).getByRole('button', { name: /submit .* hours for week/i }));
+    await userEvent.click(within(footer).getByRole('button', { name: /^submit (.* hours for )?week/i }));
     const dialog = screen.getByRole('dialog');
     const confirmBtn = within(dialog).getByRole('button', { name: /^Submit week$/i });
 
@@ -1115,7 +1120,7 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     renderPage();
     const footer = screen.getByTestId('timesheets-footer');
     // Persisted valid entry → Submit starts enabled.
-    await waitFor(() => expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeEnabled());
+    await waitFor(() => expect(within(footer).getByRole('button', { name: /^submit (.* hours for )?week/i })).toBeEnabled());
 
     // Type an invalid value (25) into the persisted Monday cell.
     const mon = screen.getByLabelText('Innovate Corp HQ Fit-Out, Mon hours');
@@ -1123,7 +1128,7 @@ describe('AC-W3-O1: Submit auto-saves valid dirty rows first, then submits', () 
     await userEvent.type(mon, '25');
 
     // Submit must now be DISABLED — fix the invalid cell first; never silently submit stale data.
-    expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
+    expect(within(footer).getByRole('button', { name: /^submit (.* hours for )?week/i })).toBeDisabled();
   });
 });
 
@@ -1186,7 +1191,7 @@ describe('#596: delete-row race', () => {
     entryMutations.deleteRow.isPending = true;
     renderPage();
     expect(screen.getByRole('button', { name: /^save draft$/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^submit (.* hours for )?week/i })).toBeDisabled();
   });
 
   it('#596b: a failed delete does NOT append a second row for a project the user re-added meanwhile', async () => {
@@ -1261,7 +1266,7 @@ describe('S-28: saved / unsaved state and Save (UX-063)', () => {
     renderPage();
     expect(screen.getByRole('button', { name: /^save draft$/i })).toBeDisabled();
     await waitFor(() => expect(screen.getByTestId('timesheets-save-status')).toHaveTextContent(/all changes saved/i));
-    expect(screen.getByRole('button', { name: /submit .* hours for week/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^submit (.* hours for )?week/i })).toBeEnabled();
   });
 
   it('UX-063: editing an hour flips to "Unsaved changes" and enables Save; reverting returns to saved', async () => {
@@ -1391,7 +1396,7 @@ describe('Week safety', () => {
     renderPage();
     expect(screen.getByRole('button', { name: /next week/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /^save draft$/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^submit (.* hours for )?week/i })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: /retry week refresh/i }));
     expect(entryMutations.retryDeleteRefresh).toHaveBeenCalled();
   });

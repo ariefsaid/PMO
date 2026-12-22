@@ -523,7 +523,7 @@ const BudgetAccountMap: React.FC = () => {
           <details className="text-left">
             <summary
               aria-label={t('uxs10.rowOptions', 'Account options')}
-              className="touch-target ml-auto grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="touch-target ml-auto grid size-7 list-none cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
             >
               <span aria-hidden className="text-base leading-none">⋯</span>
             </summary>

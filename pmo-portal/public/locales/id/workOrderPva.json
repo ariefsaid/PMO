@@ -23,7 +23,7 @@
     "planShort": "Rencana",
     "actualShort": "Aktual",
     "cost": "Biaya",
-    "difference": "Sisa atau lebih"
+    "difference": "Selisih"
   },
   "costUnknown": "Biaya tidak diketahui",
   "crewHours": "Jam kru",
@@ -46,7 +46,7 @@
   "notComparable": "Tidak dapat dibandingkan (mata uang lain)",
   "orderValue": "Nilai pesanan (batas)",
   "otherCurrency": "Biaya dalam {{currency}}, dicatat terpisah",
-  "overPlan": "Melebihi rencana {{amount}}",
+  "overPlan": "Lebih {{amount}}",
   "overPlanHours": "Melebihi rencana {{hours}} jam",
   "pageEmpty": "Belum ada rencana atau realisasi untuk $t(common:terms.clientWorkOrder) ini.",
   "pendingCrewHours": "{{hours}} jam pada timesheet yang belum disetujui tidak dihitung.",
@@ -57,6 +57,11 @@
     "format": "Masukkan angka nol atau lebih, paling banyak 2 desimal.",
     "indirect": "Anggaran tidak langsung ({{currency}})",
     "save": "Simpan rencana",
+    "splitFull": "Anggaran langsung sudah terbagi seluruhnya.",
+    "splitNeedsTotal": "Isi anggaran langsung sebelum membaginya.",
+    "splitNoTotal": "Belum ada anggaran langsung.",
+    "splitOver": "Bagian kategori melebihi anggaran langsung. Turunkan bagian kategori lebih dulu.",
+    "splitTitle": "Anggaran langsung per kategori biaya",
     "title": "Rencana untuk {{number}}"
   },
   "planLabel": "Rencana",
@@ -214,7 +219,8 @@
     "recordCostsNext": "Catat biaya aktual atau isi rencana biaya untuk melihat kinerja.",
     "recordNext": "Catat kemajuan atau biaya untuk melihat kinerja.",
     "scheduledWork": "Nilai kerja terjadwal",
-    "scheduledBasis": "Garis lurus mulai ke selesai"
+    "scheduledBasis": "Garis lurus mulai ke selesai",
+    "sectionTitle": "Indeks kinerja biaya dan jadwal"
   },
   "earnedBilled": {
     "title": "Pendapatan yang dihasilkan dan yang ditagih",
@@ -286,6 +292,7 @@
   "categories": {
     "section": "Biaya per kategori",
     "atPlan": "Sesuai rencana",
+    "directTotal": "Total biaya langsung",
     "comparableSubtotal": "Subtotal kategori yang dapat dibandingkan",
     "noComparable": "Tidak ada kategori yang dapat dibandingkan",
     "title": "Biaya per kategori",
@@ -299,9 +306,9 @@
     "claims": "Klaim biaya",
     "other": "Biaya lainnya",
     "over": "Melebihi rencana",
-    "near": "Mendekati batas",
-    "within": "Sesuai rencana",
-    "empty": "Belum ada biaya tercatat untuk SPK ini.",
+    "near": "Hampir habis",
+    "within": "Dalam rencana",
+    "empty": "Belum ada biaya tercatat untuk $t(common:terms.clientWorkOrder) ini.",
     "openCosts": "Buka biaya",
     "emptyWithRecords": "Tidak ada biaya langsung dalam {{currency}} yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain.",
     "unnamed": "Item tanpa nama",
@@ -312,8 +319,28 @@
     "moreLines_one": "Tampilkan {{count}} baris lagi",
     "moreLines_other": "Tampilkan {{count}} baris lagi",
     "moreLinesBatch": "Tampilkan {{shown}} lagi ({{remaining}} tersisa)",
+    "unclassified": "Tanpa kategori",
+    "unallocated": "Belum dialokasikan",
+    "archived": "diarsipkan",
     "notCounted": "Belum dihitung",
-    "allocated": "dialokasikan"
+    "allocated": "dialokasikan",
+    "unknownPlan": "Belum diketahui",
+    "count": {
+      "equipment_one": "{{count}} alat",
+      "equipment_other": "{{count}} alat",
+      "labour_one": "{{count}} orang",
+      "labour_other": "{{count}} orang",
+      "material_one": "{{count}} barang",
+      "material_other": "{{count}} barang",
+      "invoice_one": "{{count}} invoice",
+      "invoice_other": "{{count}} invoice",
+      "claims_one": "{{count}} klaim",
+      "claims_other": "{{count}} klaim",
+      "other_one": "{{count}} item",
+      "other_other": "{{count}} item"
+    },
+    "viewAllLedger_one": "Lihat semua {{count}} baris di buku biaya",
+    "viewAllLedger_other": "Lihat semua {{count}} baris di buku biaya"
   },
   "figures": {
     "plan": "Rencana biaya",
@@ -322,7 +349,7 @@
     "revenue": "Pendapatan ditagih",
     "margin": "Margin langsung",
     "result": "Setelah biaya bersama",
-    "planBasis": "Biaya langsung untuk SPK ini",
+    "planBasis": "Biaya langsung, seluruh $t(common:terms.clientWorkOrder)",
     "actualBasis": "Biaya langsung tercatat",
     "overBasis": "Melebihi rencana biaya langsung",
     "leftBasis": "Sisa rencana biaya langsung",
@@ -341,7 +368,9 @@
     "noPlanReason": "Rencana biaya langsung belum dicatat",
     "noCostReason": "Biaya langsung tidak dapat ditentukan",
     "currencyReason": "Biaya memakai mata uang lain",
-    "fixPlan": "Isi rencana"
+    "fixPlan": "Isi rencana",
+    "overCategories_one": "Di atas rencana, {{count}} kategori",
+    "overCategories_other": "Di atas rencana, {{count}} kategori"
   },
   "views": {
     "label": "Tampilan rincian biaya",

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
@@ -22,6 +23,48 @@ const renderIt = (catalogueItemId: string | null = null, currency?: string) => r
 beforeEach(() => { h.may = true; h.set = vi.fn().mockResolvedValue(undefined); h.rates = [{ areaId: 'a1', rate: '8.5' }]; });
 
 describe('BoqAreaRates', () => {
+  it.each([
+    ['id-ID', '85.000', '85000'], ['id-ID', '85.000,5', '85000.5'], ['id-ID', '0,12345678', '0.12345678'],
+    ['en-US', '85,000.50', '85000.5'], ['en-US', '85,000', '85000'], ['en-US', '0.12345678', '0.12345678'],
+  ])('saves a rate typed in %s as "%s" as the exact string %s', async (numberLocale, typed, sent) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      const user = userEvent.setup();
+      renderIt();
+      const south = await screen.findByRole('textbox', { name: 'Rate for South' });
+      await user.type(south, typed);
+      await user.click(within(south.closest('li') as HTMLElement).getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(h.set).toHaveBeenCalledWith('b1', 'a2', sent));
+    } finally { resetActiveLocale(); }
+  });
+
+  it.each([['id-ID', '85,000.50'], ['id-ID', '85.5'], ['en-US', '85.000,50'], ['en-US', '85,5']])('refuses a rate typed in %s as "%s"', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      const user = userEvent.setup();
+      renderIt();
+      const south = await screen.findByRole('textbox', { name: 'Rate for South' });
+      await user.type(south, typed);
+      await user.click(within(south.closest('li') as HTMLElement).getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText(/Enter a rate above 0/)).toBeInTheDocument();
+      expect(h.set).not.toHaveBeenCalled();
+    } finally { resetActiveLocale(); }
+  });
+
+  it.each([['id-ID', '85000,5', '85000.5'], ['en-US', '85000.5', '85000.5'], ['id-ID', '1000000000,12345678', '1000000000.12345678']])(
+    'opens a stored rate in %s as "%s" and saves it back as the same exact string', async (numberLocale, shown, stored) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+      try {
+        h.rates = [{ areaId: 'a1', rate: stored }];
+        const user = userEvent.setup();
+        renderIt();
+        const north = await screen.findByRole('textbox', { name: 'Rate for North' });
+        await waitFor(() => expect(north).toHaveValue(shown));
+        await user.click(within(north.closest('li') as HTMLElement).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(h.set).toHaveBeenCalledWith('b1', 'a1', stored));
+      } finally { resetActiveLocale(); }
+    });
+
   it('preserves another area draft when a saved rate refreshes', async () => {
     const user = userEvent.setup();
     renderIt();

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import React from 'react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -206,6 +206,20 @@ describe('BillingStepsSection', () => {
     await user.click(screen.getByRole('button', { name: 'Update Only' }));
     await user.click(screen.getByRole('button', { name: 'Mark Only done' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('refused: WBS_DATE_FUTURE: nope');
+  });
+
+  it('a done date after today keeps Mark done on; a press shows the message at the field, focuses it and completes nothing', async () => {
+    h.steps = [step({ id: 's9', position: 1, name: 'Only', ownerRoleKey: 'billing_officer', startedOn: '2026-03-10' })];
+    const user = renderIt();
+    await user.click(screen.getByRole('button', { name: 'Update Only' }));
+    const date = screen.getByLabelText('Done on');
+    fireEvent.change(date, { target: { value: '2099-01-01' } });
+    const done = screen.getByRole('button', { name: 'Mark Only done' });
+    expect(done).toBeEnabled();
+    await user.click(done);
+    expect(h.complete).not.toHaveBeenCalled();
+    expect(screen.getAllByText('The done date cannot be after today.').length).toBeGreaterThan(0);
+    await waitFor(() => expect(date).toHaveFocus());
   });
 
   describe('editing the list (wo-checklist-edit.spec.md)', () => {

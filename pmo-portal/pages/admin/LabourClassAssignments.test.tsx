@@ -78,6 +78,25 @@ describe('AC-NLL-014 crew member classes', () => {
     await waitFor(() => expect(h.repo.saveAssignment).toHaveBeenCalledWith({ workerId: 'w2', classId: 'c1', effectiveFrom: '2026-11-10', effectiveTo: null }));
   });
 
+  it('an assignment ending before it starts keeps Save enabled, says so at the end date, moves focus there and saves nothing', async () => {
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'Assign a class' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('combobox', { name: /Person/ }));
+    await user.click(await screen.findByRole('option', { name: /Sari Dewi/ }));
+    await user.selectOptions(within(dialog).getByLabelText(/^Class/), 'c1');
+    await user.type(within(dialog).getByLabelText(/^From/), '2026-11-10');
+    const to = within(dialog).getByLabelText(/^To/);
+    await user.type(to, '2026-11-01');
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    expect(save).toBeEnabled();
+    expect(save.closest('form')).toHaveAttribute('novalidate');
+    await user.click(save);
+    expect(to).toHaveAccessibleDescription(/end date cannot be before the start date/);
+    await waitFor(() => expect(to).toHaveFocus());
+    expect(h.repo.saveAssignment).not.toHaveBeenCalled();
+  });
+
   it('ends an assignment on a chosen last day', async () => {
     const user = setup();
     await user.click(screen.getByRole('button', { name: 'End Budi Santoso' }));

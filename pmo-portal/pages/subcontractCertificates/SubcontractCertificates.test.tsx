@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
@@ -63,6 +64,23 @@ const renderPage = (url = '/subcontract-certificates') => render(
     <MemoryRouter initialEntries={[url]}><ToastProvider><SubcontractCertificatesPage /></ToastProvider></MemoryRouter>
   </QueryClientProvider>,
 );
+
+async function setRateFlow(typed: string, save = true) {
+  h.rates = [];
+  h.setRate.mutate.mockReset();
+  h.getPoPosition.mockResolvedValue([
+    { boq_item_id: 'b1', item_code: 'A.1', description: 'Excavation', unit: 'm3', rate: 10, po_qty: 5, revision: 1, verified: 0, verified_not_on_po: 0, verified_at: null, disputed: 0, billed: null, payable: null },
+  ]);
+  renderPage('/subcontract-certificates?view=rates');
+  await userEvent.click(screen.getAllByRole('button', { name: 'Set a rate' })[0]);
+  const modal = within(await screen.findByRole('dialog', { name: 'Set a rate' }));
+  await pickOption(modal.getByRole('combobox', { name: /Subcontract purchase order/ }), /PO-1 · Earthworks/);
+  await pickOption(modal.getByRole('combobox', { name: /Contract item/ }), /A\.1 · Excavation/);
+  await userEvent.type(modal.getByLabelText(/^Rate/), typed);
+  await userEvent.type(modal.getByLabelText(/From month/), '2026-03');
+  if (save) await userEvent.click(modal.getByRole('button', { name: 'Save rate' }));
+  return modal;
+}
 
 beforeEach(() => {
   h.rows = [];
@@ -188,6 +206,32 @@ describe('subcontract certificate list', () => {
       { vendorId: 'v1', boqItemId: 'b1', unit: 'm3', rate: 12.5, currency: 'IDR', effectiveFrom: '2026-03-01' },
       expect.any(Object),
     ));
+  });
+
+  it.each([
+    ['id-ID', '85.000', 85000], ['id-ID', '85.000,50', 85000.5], ['en-US', '85,000.50', 85000.5], ['en-US', '85,000', 85000],
+  ])('saves a rate typed in %s as "%s" for %d', async (numberLocale, typed, rate) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    try { await setRateFlow(typed); } finally { resetActiveLocale(); }
+    await waitFor(() => expect(h.setRate.mutate).toHaveBeenCalledWith(expect.objectContaining({ rate }), expect.any(Object)));
+  });
+
+  it.each([['en-US', '1e5'], ['en-US', '0x10'], ['id-ID', '85,000.50']])('shows a message at the rate field for %s typed as "%s"', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      const modal = await setRateFlow(typed, false);
+      const field = modal.getByLabelText(/^Rate/);
+      expect(field).toHaveAccessibleDescription(/Enter a rate/); // typing the month after it left the rate field
+    } finally { resetActiveLocale(); }
+  });
+
+  it.each([['id-ID', '85,000.50'], ['id-ID', '85.5'], ['en-US', '85.000,50']])('does not allow a rate typed in %s as "%s"', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      const modal = await setRateFlow(typed, false);
+      expect(modal.getByRole('button', { name: 'Save rate' })).toBeDisabled();
+      expect(h.setRate.mutate).not.toHaveBeenCalled();
+    } finally { resetActiveLocale(); }
   });
 
   it('offers a Project Manager who manages an eligible project the New certificate action and lawful PO selection', async () => {
@@ -355,7 +399,21 @@ describe('subcontract certificate list', () => {
   });
 });
 
-it('explains that bulk decisions are unavailable', () => {
+it('explains that bulk decisions are unavailable, only when the list has rows', () => {
+  h.rows = [row('c1', 'billed', 538.3)];
   renderPage();
   expect(screen.getByText('Bulk decisions are unavailable. Review each item separately.')).toBeInTheDocument();
+});
+
+it('shows no bulk decision line on the empty list', () => {
+  renderPage();
+  expect(screen.getByText('No certificates yet')).toBeInTheDocument();
+  expect(screen.queryByText('Bulk decisions are unavailable. Review each item separately.')).not.toBeInTheDocument();
+});
+
+it('keeps the title and the Certificates and Rate card tabs inside the list card', () => {
+  renderPage();
+  const card = screen.getByRole('heading', { name: 'Progress certificates' }).closest('[data-slot="card"]');
+  expect(card).not.toBeNull();
+  expect(card!).toContainElement(screen.getByRole('tab', { name: 'Certificates' }));
 });

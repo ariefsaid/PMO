@@ -16,6 +16,7 @@ import { bupotRefusal, type CorrectSlipInput, type VoidSlipInput } from '@/src/l
 import { formatCurrencyCents, formatDay } from '@/src/lib/format';
 import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
 import { DateField } from '@/src/components/blocks/fields';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 
 interface Header { id: string; slip_number: string; slip_date: string; tax_period: string; pph_type: string; currency: string; tax_base: string; withheld_amount: string; status: string; validation_state: string; revision: number; void_reason?: string | null; linked_withheld_at_record?: string | null; linked_withheld_current?: string | null; difference?: string | null; }
 interface Bill { invoice_id: string; procurement_id: string; project_id?: string | null; reference_number?: string | null; vi_number?: string | null; invoice_date?: string | null; withheld_at_record: string; withheld_current?: string | null; difference?: string | null; currency: string; released_at?: string | null; coverage_state?: string; }
@@ -52,7 +53,8 @@ export function VendorWithholdingSlipDetails({ slipId, canWrite, canVoid = canWr
   const header = query.data.header as unknown as Header;
   const correct = async (event: React.FormEvent) => {
     event.preventDefault(); setError(null); setCorrectionError(null); setCorrectionDatesTouched(true);
-    if (!isCorrectionDateValid || !isCorrectionPeriodValid) return;
+    // A date after today or a bad month is a format fault: the message is at the field and nothing is sent.
+    if (!isCorrectionDateValid || !isCorrectionPeriodValid) { focusFirstInvalid(); return; }
     try { await mutations.correct.mutateAsync({ slipId, expectedRevision: header.revision, slipNumber: number, slipDate: date, taxPeriod: period, reason } satisfies CorrectSlipInput); setShowCorrection(false); }
     catch (e) {
       const refusal = bupotRefusal(e);
@@ -110,7 +112,7 @@ export function VendorWithholdingSlipDetails({ slipId, canWrite, canVoid = canWr
       </div>}
       <div className="mt-5"><RecordHistory entityType="vendor_withholding_slip" entityId={slipId} includeChildren /></div>
     </CardPad>
-    <EntityFormModal open={showCorrection} title={t('bupot.correct', 'Correct metadata')} submitLabel={t('bupot.save', 'Save changes')} onSubmit={correct} onClose={() => setShowCorrection(false)} loading={mutations.correct.isPending} dirty submitDisabled={correctionDatesTouched && (!isCorrectionDateValid || !isCorrectionPeriodValid)} submitError={correctionError}>
+    <EntityFormModal open={showCorrection} title={t('bupot.correct', 'Correct metadata')} submitLabel={t('bupot.save', 'Save changes')} onSubmit={correct} onClose={() => setShowCorrection(false)} loading={mutations.correct.isPending} dirty appValidates submitDisabled={!number.trim() || !date || !reason.trim()} submitError={correctionError}>
       <TextField label={t('bupot.slipNumber', 'Issued slip number')} value={number} onChange={setNumber} required />
       <DateField label={t('bupot.slipDate', 'Slip date')} max={today} value={date} onChange={setDate} onBlur={() => setCorrectionDatesTouched(true)} error={correctionDatesTouched && !isCorrectionDateValid ? t('bupot.invalidSlipDate', 'Choose a slip date no later than today.') : undefined} required />
       <TextField label={t('bupot.taxPeriodMonth', 'Tax period (month)')} type="month" max={today.slice(0, 7)} value={period.slice(0, 7)} onChange={(value) => setPeriod(`${value}-01`)} onBlur={() => setCorrectionDatesTouched(true)} error={correctionDatesTouched && !isCorrectionPeriodValid ? t('bupot.invalidTaxPeriod', 'Choose a tax month no later than the current month.') : undefined} required />

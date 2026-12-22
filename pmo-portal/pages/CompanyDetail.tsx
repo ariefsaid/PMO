@@ -1,13 +1,13 @@
 import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { useCompanyPartyMappings } from '@/src/hooks/useCompanyPartyMappings';
-import { HistorySection } from '@/src/components/history/HistorySection';
+import { RecordHistoryLink } from '@/src/components/history/RecordHistoryLink';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
-import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
 import { RecordStack } from '@/src/components/blocks/RecordSection';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -234,6 +234,10 @@ const CompanyDetail: React.FC = () => {
     ...(procurementTabVisible ? [{ value: 'procurement' as const, label: t('companyDetail.relatedProcurement.heading', 'Procurement'), count: answered(procurementOfCompany) ? procurementOfCompany.data?.length ?? 0 : undefined }] : []),
   ];
   const knownTab: CompanyTab = tabs.some((item) => item.value === tabParam) ? (tabParam as CompanyTab) : 'overview';
+  const countFact = <Row,>(label: string, read: { data?: Row[]; isPending: boolean; isError: boolean; refetch?: () => unknown }, count: (rows: Row[]) => number): PageStat =>
+    read.isError ? { label, value: null, state: 'failed', onRetry: read.refetch ? () => void read.refetch?.() : undefined }
+      : !answered(read) ? { label, value: null, state: 'loading' }
+        : { label, value: String(count(read.data ?? [])) };
   const goTab = (next: string) => navigate(`/companies/${company.id}${next === 'overview' ? '' : `/${next}`}`);
 
   return (
@@ -245,11 +249,16 @@ const CompanyDetail: React.FC = () => {
       trail={[{ label: t('companyDetail.backToCompanies', 'Companies'), href: '/companies' }, { label: companyDisplayName(company) }]}
       back={{ label: t('companyDetail.backToCompanies', 'Companies'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
+        // The record's change history opens from the header (#719), at the end of the held row.
+        holderEnd={<RecordHistoryLink entityType="company" entityId={company.id} />}
         panelInset
         showAllStats
         dockPrimaryOnMobile
         meta={<><span>{t('crm:companyRecord.caption', 'Company')}</span><PrimaryContactField companyId={company.id} /></>}
         stats={[
+          // Key facts from the two lists this page already reads. A list still loading or failed never shows as zero.
+          countFact(t('crm:companyRecord.facts.contacts', 'Active contacts'), contactsInCompany, (rows) => rows.filter((c) => c.archived_at === null).length),
+          countFact(t('crm:companyRecord.facts.projects', 'Projects'), projectsOfCompany, (rows) => rows.length),
           ...(company.short_name ? [{ label: t('companies.form.shortName.label', 'Short name'), value: company.short_name }] : []),
           ...(company.client_number_segment ? [{ label: t('companyDetail.field.clientNumberSegment', 'Client number segment'), value: <span className="record-id text-foreground">{company.client_number_segment}</span> }] : []),
           // #3025: the PMO-native vendor master data, shown when the record carries it.
@@ -329,8 +338,6 @@ const CompanyDetail: React.FC = () => {
 
       </div>
 
-      {/* #719 (spec D5): read-only change history — record-wide, so it sits under the tabs on every one. */}
-      <HistorySection entityType="company" entityId={company.id} className="mt-0" />
       </RecordStack>
 
       {/* T14: Add contact modal — the ONE shared contact form in its locked-company mode

@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render as rtlRender, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
@@ -282,6 +283,34 @@ describe('WorkOrderStockBalance return flow (#3105)', () => {
       input: { kind: 'return', warehouseId: 'w', lines: [{ itemId: 'i', sourceLineId: 's1', quantity: '2' }] },
     });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  const typeReturn = async (typed: string) => {
+    h.data = [row({ issuedQty: '2000', onSiteQty: '2000' })];
+    h.sources = [{ sourceLineId: 's1', itemId: 'i', warehouseId: 'w', remainingQty: '2000' }];
+    const user = userEvent.setup();
+    rtlRender(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />, {
+      wrapper: ({ children }) => <QueryClientTestProvider><ToastProvider>{children}</ToastProvider></QueryClientTestProvider>,
+    });
+    await user.click(screen.getByRole('button', { name: 'siteWork.balance.returnAction' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('siteWork.balance.returnQty', { exact: false }), typed);
+    await user.click(within(dialog).getByRole('button', { name: 'siteWork.balance.returnSubmit' }));
+    return dialog;
+  };
+  it.each([['id-ID', '1.000', '1000'], ['id-ID', '1,5', '1.5'], ['en-US', '1,000.5', '1000.5']])('%s: a returned quantity typed "%s" is posted as %s', async (numberLocale, typed, posted) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    await typeReturn(typed);
+    await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
+    expect(h.create.mock.calls[0][0].input.lines[0].quantity).toBe(posted);
+  });
+  it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: a returned quantity typed in the other convention ("%s") is refused at the field', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    const dialog = await typeReturn(typed);
+    await waitFor(() => expect(within(dialog).getByText('siteWork.balance.returnErrQuantity')).toBeTruthy());
+    expect(h.create).not.toHaveBeenCalled();
   });
 
   it('refuses a quantity above what the balance can give back, before posting', async () => {

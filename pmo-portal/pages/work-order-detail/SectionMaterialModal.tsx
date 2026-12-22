@@ -16,12 +16,16 @@ import { parseDecimal } from '@/src/lib/exactDecimal';
 import { allocationHeadroom } from '@/src/lib/workOrderSections';
 import { useSectionRefusal } from './useSectionRefusal';
 import type { SectionRollupRow } from '@/src/lib/repositories/workOrderSections';
+import { normalizeTypedDecimal } from '@/src/lib/format';
+import { quantityText } from '@/src/lib/stockFormat';
 
 interface Props { workOrderId: string; section: SectionRollupRow; onClose: () => void }
 
 type ReadState = { data?: unknown; isPending?: boolean; isError?: boolean; fetchStatus?: string; refetch?: () => unknown };
 
 const QTY = /^\d{1,11}(\.\d{1,3})?$/;
+/** The typed quantity in the viewer's number convention as the dot string the database takes; null when unreadable. */
+const readQty = (text: string): string | null => { const plain = normalizeTypedDecimal(text.trim(), 3); return plain !== null && QTY.test(plain) ? plain : null; };
 
 /**
  * A section's planned material quantities (FR-WOS-013): an allocation of the work order's planned quantity for each
@@ -79,7 +83,8 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
   const plan = plans.data?.find((p) => p.itemId === itemId)?.planQty;
   const elsewhere = (allocations.data ?? []).filter((a) => a.itemId === itemId && a.sectionId !== sectionId).map((a) => a.quantity);
   const headroom = plan === undefined ? null : allocationHeadroom(plan.toFixed(3), elsewhere);
-  const invalid = qty.trim() !== '' && (!QTY.test(qty.trim()) || parseDecimal(qty.trim(), 3) === 0n);
+  const typedQty = readQty(qty);
+  const invalid = qty.trim() !== '' && (typedQty === null || parseDecimal(typedQty, 3) === 0n);
 
   const write = async (id: string, quantity: string | null) => {
     setSubmitError(null);
@@ -96,7 +101,7 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
     e.preventDefault();
     setTried(true);
     if (!itemId || qty.trim() === '' || invalid) return;
-    if (!await write(itemId, qty.trim())) return;
+    if (!await write(itemId, typedQty)) return;
     setItemId(''); setQty(''); setTried(false);
   };
 
@@ -118,7 +123,7 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
           {mine.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
               <span className="min-w-0 flex-[1_1_8rem]">{nameOf(a.itemId)}</span>
-              <span className="tabular-nums">{a.quantity} {unit(a.itemId)}</span>
+              <span className="tabular-nums">{quantityText(a.quantity)} {unit(a.itemId)}</span>
               <Button type="button" variant="ghost" size="sm" onClick={() => void write(a.itemId, null)}>{t('materials.remove', 'Remove')}</Button>
             </li>
           ))}
@@ -128,7 +133,7 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
         <MaterialItemCombobox label={t('materials.item', 'Item')} value={itemId || null} onChange={setItemId} scope={scope} mayAddMaterial={may('create', 'stockItem')} />
         <TextField label={t('materials.quantity', 'Planned quantity')} inputMode="decimal" value={qty} onChange={setQty}
           helper={planWaiting ? t('materials.planLoading', 'Loading the work-order plan…') : headroom ? t('materials.headroom', 'Work-order plan {{plan}}; planned on other {{sections}} {{other}}; room {{room}}', {
-            plan: plan?.toFixed(3), other: headroom.allocated, room: headroom.remaining, sections: terms.sections.toLowerCase() }) : undefined}
+            plan: plan === undefined ? '' : quantityText(plan.toFixed(3)), other: quantityText(headroom.allocated), room: quantityText(headroom.remaining), sections: terms.sections.toLowerCase() }) : undefined}
           error={tried && (qty.trim() === '' || invalid) ? t('materials.format', 'Enter a quantity above zero, with up to 3 decimals.') : undefined} />
       </div>
     </EntityFormModal>

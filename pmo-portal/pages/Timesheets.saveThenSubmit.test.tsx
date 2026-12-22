@@ -1,9 +1,11 @@
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [] }) }));
-// These fixtures use internal projects with no linked work orders.
+// These fixtures use internal projects with no linked work orders, except the draft-without-SPK case.
+const spkState = vi.hoisted(() => ({ missing: false }));
 vi.mock('@/pages/timesheets/useTimesheetSpkRequirements', () => ({
   useTimesheetSpkRequirements: (_user: unknown, rows: Array<{ projectId: string }>) => ({
-    requirements: Object.fromEntries(rows.map((row) => [row.projectId, 'optional'])), missing: [], unavailable: false,
+    requirements: Object.fromEntries(rows.map((row) => [row.projectId, spkState.missing ? 'required' : 'optional'])),
+    missing: spkState.missing ? rows.map((row) => row.projectId) : [], unavailable: false,
   }),
 }));
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -155,7 +157,7 @@ async function enterHours() {
 }
 
 async function confirmSubmit(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: /submit .* hours for week/i }));
+  await user.click(screen.getByRole('button', { name: /^submit (.* hours for )?week/i }));
   const dialog = screen.getByRole('dialog');
   await user.click(within(dialog).getByRole('button', { name: /^Submit week$/i }));
 }
@@ -172,6 +174,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  spkState.missing = false;
   cleanup();
   vi.useRealTimers();
 });
@@ -237,13 +240,42 @@ describe('AC-TM-018: save a new week before submitting it', () => {
   });
 });
 
+describe('A row without its SPK can be saved as a draft', () => {
+  it('keeps Save draft active and saves, while Submit stays off with its reason', async () => {
+    spkState.missing = true;
+    emptySheetRepository();
+    renderPage();
+    const user = await enterHours();
+    const footer = screen.getByTestId('timesheets-footer');
+    const submit = within(footer).getByRole('button', { name: /submit .* hours for week/i });
+    expect(submit).toBeDisabled();
+    expect(footer).toHaveTextContent('Choose a work order for 1 row first');
+    await user.click(within(footer).getByRole('button', { name: /^Save draft$/i }));
+    await waitFor(() => expect(repositoryMocks.saveWeek).toHaveBeenCalledTimes(1));
+    expect(repositoryMocks.submit).not.toHaveBeenCalled();
+  });
+
+  it('says that the draft save failed beside the missing SPK, and offers a retry', async () => {
+    spkState.missing = true;
+    emptySheetRepository();
+    repositoryMocks.saveWeek.mockRejectedValue(new Error('network'));
+    renderPage();
+    const user = await enterHours();
+    const footer = screen.getByTestId('timesheets-footer');
+    await user.click(within(footer).getByRole('button', { name: /^Save draft$/i }));
+    await waitFor(() => expect(footer).toHaveTextContent('Save failed. Your hours are kept: try again.'));
+    expect(footer).toHaveTextContent('Choose a work order for 1 row first');
+    expect(within(footer).getByRole('button', { name: 'Retry save' })).toBeEnabled();
+  });
+});
+
 describe('JOB-TS-SUBMIT: submitting the week says what is sent and to whom', () => {
   it('the confirmation and the result name the hours, the week and the line manager', async () => {
     emptySheetRepository();
     repositoryMocks.listManagerChoices.mockResolvedValue([{ id: 'm1', full_name: 'Bu Sari', role: 'Project Manager' }]);
     renderPage();
     const user = await enterHours();
-    await user.click(screen.getByRole('button', { name: /submit .* hours for week/i }));
+    await user.click(screen.getByRole('button', { name: /^submit (.* hours for )?week/i }));
     const dialog = screen.getByRole('dialog');
     expect(await within(dialog).findByText(/This sends 8 hours for .* to Bu Sari for approval/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: /^Submit week$/i }));

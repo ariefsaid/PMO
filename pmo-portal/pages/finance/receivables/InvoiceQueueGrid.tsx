@@ -1,16 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTable, type ColumnDef, type ExpandedState, type SortingState, type Updater } from '@tanstack/react-table';
-import { ArrowUpDownIcon, ChevronRightIcon } from 'lucide-react';
+import { ChevronRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
 import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
 import { NextStepButton } from '@/src/components/blocks/ActionButton/NextStepButton';
 import type { Tone } from '@/src/components/blocks/tone';
-import { Button } from '@/src/components/blocks/ActionButton';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/src/components/shadcn/dropdown-menu';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { cn } from '@/src/components/shadcn/cn';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { headerMinWidth, useUnwrappedColumnWidths } from '@/src/components/templates/table/useUnwrappedColumnWidths';
 
 /**
@@ -32,8 +31,6 @@ export interface QueueColumn<Row> {
   /** The row's main figure reads in bold. */
   strong?: boolean;
   sortKey?: string;
-  /** A second sort offered in this header (the invoice code shown under the client name). */
-  alsoSortBy?: { key: string; label: string };
 }
 export interface QueueGroup<Row> { key: string; label: string; tone: 'amber' | 'violet' | 'green' | 'grey'; rows: Row[]; summary?: React.ReactNode }
 export interface QueueAction { label: string; onClick: () => void }
@@ -77,45 +74,19 @@ const STEP = '__next-step';
 const MENU = '__row-menu';
 
 /** The customer and its project context share the compact two-line row. */
-export function QueueClientCell({ name, project, manager, code }: { name: string; project: string | null; manager: string; /** The invoice code, a muted second line. */ code?: React.ReactNode }) {
-  const projectShort = project?.startsWith(`${name} `) ? project.slice(name.length).replace(/^[\s—–-]+/, '') : project;
+export function QueueClientCell({ name, project, manager }: { name: string; project: string | null; manager: string }) {
+  // The project line leaves out the words it shares with the client name (a project that repeats the client adds nothing).
+  const nameWords = name.split(/\s+/);
+  const projectWords = (project ?? '').split(/\s+/);
+  let shared = 0;
+  while (shared < nameWords.length && shared < projectWords.length && nameWords[shared].toLowerCase() === projectWords[shared].toLowerCase()) shared += 1;
+  const projectShort = project && (shared >= 2 || shared === nameWords.length) ? projectWords.slice(shared).join(' ').replace(/^[\s—–-]+/, '') : project;
   const context = [projectShort, manager].filter(Boolean).join(' · ');
   return (
     <span className="flex min-w-0 max-w-[16rem] flex-col">
-      <span className="min-w-0 whitespace-normal break-words font-medium text-foreground" title={name}>{name}</span>
-      {code != null && <span data-testid="queue-invoice-code" className="min-w-0 whitespace-normal break-all font-normal text-muted-foreground">{code}</span>}
-      {context && <span className="min-w-0 whitespace-normal break-words font-normal text-muted-foreground" title={context}>{context}</span>}
+      <span className="line-clamp-2 min-w-0 whitespace-normal break-words font-medium text-foreground" title={name}>{name}</span>
+      {context && <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-normal text-muted-foreground" title={context}>{context}</span>}
     </span>
-  );
-}
-
-/** The sort menu of a merged header (client name over invoice number): one button that says "Sort" and a menu that names every order in words. */
-function SortMenu({ spec, clientKey, clientTitle, sort, onSortChange }: { spec: { key: string; label: string }; clientKey: string; clientTitle: string; sort?: { key: string; dir: 'asc' | 'desc' }; onSortChange: (next: { key: string; dir: 'asc' | 'desc' } | undefined) => void }) {
-  const { t } = useTranslation();
-  const invoiceName = t('finance:receivables.invoiceNumberName', 'Invoice number');
-  const options = [
-    { key: clientKey, dir: 'asc' as const, label: t('finance:receivables.sortAsc', '{{name}}, A to Z', { name: clientTitle }) },
-    { key: clientKey, dir: 'desc' as const, label: t('finance:receivables.sortDesc', '{{name}}, Z to A', { name: clientTitle }) },
-    { key: spec.key, dir: 'asc' as const, label: t('finance:receivables.sortLow', '{{name}}, low to high', { name: invoiceName }) },
-    { key: spec.key, dir: 'desc' as const, label: t('finance:receivables.sortHigh', '{{name}}, high to low', { name: invoiceName }) },
-  ];
-  const current = options.find((option) => option.key === sort?.key && option.dir === sort?.dir);
-  const value = current ? `${current.key}:${current.dir}` : '';
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="sm" data-testid="queue-sort-menu" aria-label={t('finance:receivables.sortMenu', 'Sort order')} onClick={(event) => event.stopPropagation()}
-        className="h-auto min-h-6 gap-1 px-1.5 text-muted-foreground" />}>
-        <ArrowUpDownIcon aria-hidden className="size-3.5" />{t('finance:receivables.sort', 'Sort')}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-56">
-        <DropdownMenuRadioGroup value={value} onValueChange={(next) => {
-          const chosen = options.find((option) => `${option.key}:${option.dir}` === next);
-          if (chosen) onSortChange({ key: chosen.key, dir: chosen.dir });
-        }}>
-          {options.map((option) => <DropdownMenuRadioItem key={`${option.key}:${option.dir}`} value={`${option.key}:${option.dir}`} data-testid={`sort-by-${option.key}-${option.dir}`}>{option.label}</DropdownMenuRadioItem>)}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 
@@ -134,9 +105,12 @@ export function InvoiceQueueGrid<Row>({
   nextStep, nextStepHeader, rowMenu, sort, onSortChange, empty, className,
 }: InvoiceQueueGridProps<Row>) {
   const { t } = useTranslation();
+  // Below 1360 px the step button gives up its arrow so the whole label fits its column.
+  const roomForArrow = useIsDesktop(1360);
+  const stepWidth = roomForArrow ? 156 : 132;
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.align === 'num' || col.kind === 'date' || col.kind === 'money' || col.kind === 'number' || col.kind === 'percent' })), [columns]);
+  const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.align === 'num' || col.kind === 'date' || col.kind === 'status' || col.kind === 'money' || col.kind === 'number' || col.kind === 'percent' })), [columns]);
   const { least: contentWidths } = useUnwrappedColumnWidths(scrollerRef, measuredColumns, groups, t, 1);
   // The columns that may wrap give back width when the table is wider than its card, so no column is cut off.
   const [available, setAvailable] = useState<number>();
@@ -148,13 +122,13 @@ export function InvoiceQueueGrid<Row>({
     return () => observer.disconnect();
   }, []);
   const columnSizes = useMemo(() => {
-    const base = columns.map((col, index) => Math.max(col.size ?? 150, contentWidths[col.key] ?? 0, headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)), index === 0 ? 0 : 0));
+    const base = columns.map((col) => Math.max(col.size ?? 150, contentWidths[col.key] ?? 0, Math.min(headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)), 120)));
     const floors = columns.map((col, index) => measuredColumns[index].unwrapped ? base[index] : Math.min(base[index], Math.max(110, headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)))));
-    const total = base.reduce((sum, size) => sum + size, 0) + 36 + 188 + 36;
+    const total = base.reduce((sum, size) => sum + size, 0) + 40 + stepWidth + 40;
     const room = base.reduce((sum, size, index) => sum + size - floors[index], 0);
     const factor = available && total > available && room > 0 ? Math.min(1, (total - available) / room) : 0;
     return base.map((size, index) => Math.floor(size - (size - floors[index]) * factor));
-  }, [columns, measuredColumns, contentWidths, available]);
+  }, [columns, measuredColumns, contentWidths, available, stepWidth]);
   const grouped = groups.some((group) => group.label !== '');
   const allIds = useMemo(() => selectionRows ? selectionRows.map(rowId) : groups.flatMap((group) => group.rows.map(rowId)), [groups, selectionRows, rowId]);
 
@@ -189,7 +163,7 @@ export function InvoiceQueueGrid<Row>({
       accessorFn: (datum) => datum,
       enableSorting: false,
       enableResizing: false,
-      size: 36, minSize: 36, maxSize: 36,
+      size: 40, minSize: 40, maxSize: 40,
       meta: { headerTitle: t('table.selectAllRows', 'Select all rows') },
       header: () => (
         <Checkbox
@@ -229,9 +203,7 @@ export function InvoiceQueueGrid<Row>({
         header: ({ column }) => (col.headerNote
           // The note sits under the name, so a narrow money column keeps both whole.
           ? <span className="flex flex-col items-end leading-tight"><DataGridColumnHeader column={column} title={title} />{col.headerNote}</span>
-          : col.alsoSortBy
-            ? <span className="flex items-center gap-2"><DataGridColumnHeader column={column} title={title} /><SortMenu spec={col.alsoSortBy} clientKey={col.sortKey ?? col.key} clientTitle={title} sort={sort} onSortChange={onSortChange} /></span>
-            : <DataGridColumnHeader column={column} title={title} />),
+          : <DataGridColumnHeader column={column} title={title} />),
         cell: ({ row }) => {
           const datum = row.original;
           if (datum.kind === 'group') {
@@ -274,7 +246,7 @@ export function InvoiceQueueGrid<Row>({
       accessorFn: (datum) => datum,
       enableSorting: false,
       enableResizing: false,
-      size: 188, minSize: 188,
+      size: stepWidth, minSize: stepWidth,
       meta: { headerTitle: nextStepHeader, headerMenu: false },
       header: () => <span className="font-normal text-secondary-foreground/80">{nextStepHeader}</span>,
       cell: ({ row }) => {
@@ -282,9 +254,9 @@ export function InvoiceQueueGrid<Row>({
         const record = row.original.row;
         const action = nextStep(record);
         return action ? (
-          <NextStepButton tone={GROUP_TONE[groupToneById.get(rowId(record)) ?? 'grey']} aria-label={`${action.label}: ${rowName(record)}`} onClick={(event) => { stop(event); action.onClick(); }}>
+          <span className="block pe-2"><NextStepButton icon={roomForArrow ? undefined : <></>} tone={GROUP_TONE[groupToneById.get(rowId(record)) ?? 'grey']} aria-label={`${action.label}: ${rowName(record)}`} onClick={(event) => { stop(event); action.onClick(); }}>
             {action.label}
-          </NextStepButton>
+          </NextStepButton></span>
         ) : null;
       },
     }, {
@@ -292,7 +264,7 @@ export function InvoiceQueueGrid<Row>({
       accessorFn: (datum) => datum,
       enableSorting: false,
       enableResizing: false,
-      size: 36, minSize: 36, maxSize: 36,
+      size: 40, minSize: 40, maxSize: 40,
       meta: { headerTitle: t('projects:table.rowActions', 'Row actions') },
       header: () => <span className="sr-only">{t('projects:table.rowActions', 'Row actions')}</span>,
       cell: ({ row }) => {
@@ -302,7 +274,7 @@ export function InvoiceQueueGrid<Row>({
       },
     });
     return defs;
-  }, [columns, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, rowId, groupToneById, nextStep, nextStepHeader, rowMenu, t, columnSizes, sort, onSortChange]);
+  }, [columns, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, rowId, groupToneById, nextStep, nextStepHeader, rowMenu, t, columnSizes, roomForArrow, stepWidth]);
 
   const table = useTable<DataGridFeatures, Datum<Row>>({
     features: dataGridFeatures,
@@ -334,7 +306,7 @@ export function InvoiceQueueGrid<Row>({
         data-testid="dt-table-branch"
         className={cn(
           'w-full overflow-auto border-t border-border',
-          '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:whitespace-nowrap [&_th]:h-10',
+          '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:whitespace-normal [&_th_*]:whitespace-normal [&_th_button]:max-w-24 [&_th[data-col-key=due_date]_button]:max-w-20 [&_th]:h-10 [&_th]:px-2 [&_td]:px-2',
           '[&_tbody_tr:not(:has([aria-expanded]))>td]:h-14 [&_tbody_tr:has([aria-expanded])>td]:h-[41px]',
           // A group header row reads as a band, like the reference.
           '[&_tr:has([aria-expanded])]:bg-muted/50',

@@ -42,7 +42,7 @@ import { useTimesheetWeekEditor } from './timesheets/useTimesheetWeekEditor';
 import { TimesheetWeekToolbar } from './timesheets/TimesheetWeekToolbar';
 import { TimesheetWeekActions } from './timesheets/TimesheetWeekActions';
 import { TimesheetRowIdentity } from './timesheets/TimesheetRowIdentity';
-import { TimesheetAttributionSummary, TimesheetDisciplineLabel } from './timesheets/TimesheetAttributionSummary';
+import { TimesheetAttributionSummary, TimesheetDisciplineLabel, TimesheetRowEdit } from './timesheets/TimesheetAttributionSummary';
 import { useTimesheetSpkRequirements } from './timesheets/useTimesheetSpkRequirements';
 import { spkBarMessage } from './timesheets/timesheetSpkRequirement';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
@@ -164,6 +164,7 @@ const TimesheetsPage: React.FC = () => {
   useEffect(() => {
     if (pendingPrefill && prefillOrders) editor.actions.resolvePrefillDefault(pendingPrefill.projectId, prefillOrders);
   }, [pendingPrefill, prefillOrders, editor.actions]);
+  // A missing SPK blocks Submit only: the database accepts a Draft row without one. Unknown requirements block both.
   const spkReady = !spk.unavailable && spk.missing.length === 0;
   // The row says why ("Pilih SPK. Proyek ini memakai SPK."); the bar names the next step and how many rows it covers.
   const spkMessage = spkBarMessage(spk, t);
@@ -221,13 +222,15 @@ const TimesheetsPage: React.FC = () => {
     saved: t('uxs28.save.saved', 'All changes saved'),
     idle: null,
   }[saveState];
-  const shownSaveStatus = spkMessage ?? (staleWeek ? t('timesheets:saveState.stale', 'This week changed elsewhere. Reload the page, then review your changes.') : saveStatusText);
+  // The missing SPK replaces only a status that needs no action; a stale week, a failed save and a finished save still show, with the SPK reason after them.
+  const spkOnly = spkMessage && (saveState === 'unsaved' || saveState === 'idle' || saveState === 'invalid');
+  const shownSaveStatus = staleWeek ? t('timesheets:saveState.stale', 'This week changed elsewhere. Reload the page, then review your changes.') : spkOnly ? spkMessage : saveStatusText;
 
   const actionProps = {
     total: editTotals.weekly, weekStartDate, hasRows: editGridRows.length > 0, statusText: shownSaveStatus, saveFailed: saveState === 'failed',
-    invalidHours: invalidCells.size > 0, dirty, editValid: editValid && spkReady, duplicateRows, canSubmit: canSubmit && spkReady, spkMessage, hasHours: editBufferHasHours,
+    invalidHours: invalidCells.size > 0, dirty, editValid: editValid && !spk.unavailable, duplicateRows, canSubmit: canSubmit && spkReady, spkMessage, hasHours: editBufferHasHours,
     hasEntries: currentWeekEntries.length > 0, saving: saveWeek.isPending, submitting: submit.isPending,
-    deleting: deleteRow.isPending, isReconciling, onSave: () => { if (spkReady) commitSave(); }, onSubmit: () => { if (spkReady) requestSubmit(); },
+    deleting: deleteRow.isPending, isReconciling, onSave: () => { if (!spk.unavailable) commitSave(); }, onSubmit: () => { if (spkReady) requestSubmit(); },
   };
 
   // T1 confirm dialog — shared across the grid-view renders below.
@@ -293,7 +296,20 @@ const TimesheetsPage: React.FC = () => {
     project: (
       <>
         {projectsPending ? <span role="status">{t('timesheets:picker.loading', 'Loading projects…')}</span> : projectsError ? (
-          <span role="alert">{t('timesheets:picker.error', 'Projects could not be loaded.')} <Button variant="outline" onClick={() => refetchProjects()}>{t('timesheets:picker.retry', 'Retry projects')}</Button></span>
+          <div role="alert" data-testid="timesheets-picker-error" className="flex flex-col items-start gap-2">
+            <div className="flex items-start gap-2">
+              <Icon name="alert" aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive-text" />
+              <div className="grid gap-0.5">
+                <p className="text-control font-medium text-foreground">{t('timesheets:picker.error', 'Projects could not be loaded.')}</p>
+                <p className="text-control text-muted-foreground">{t('timesheets:picker.errorCause', 'The connection or the server has a problem.')}</p>
+              </div>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => refetchProjects()}>
+              <Icon name="refresh" aria-hidden />
+              {t('timesheets:picker.retry', 'Retry projects')}
+            </Button>
+            <p className="text-control text-muted-foreground">{t('timesheets:picker.loadFirst', 'Load the projects first to add a row.')}</p>
+          </div>
         ) : (
           <Combobox id="ts-add-project" noun="project" label={t('timesheets.addAProject', 'Add a project')} compact hideLabel
             value={chosenProject} onChange={(value) => { setChosenProject(value || null); setChosenAttribution({ workOrderId: null, disciplineId: null }); }}
@@ -353,12 +369,14 @@ const TimesheetsPage: React.FC = () => {
     return (
       <div>
         {head}
-        <ListState
-          variant="error"
-          title={t('timesheets.error.title', "Couldn't load timesheets")}
-          sub={t('timesheets.error.sub', 'Something went wrong fetching your hours.')}
-          onRetry={() => refetch()}
-        />
+        <Card>
+          <ListState
+            variant="error"
+            title={t('timesheets.error.title', "Couldn't load timesheets")}
+            sub={t('timesheets.error.sub', 'Something went wrong fetching your hours.')}
+            onRetry={() => refetch()}
+          />
+        </Card>
       </div>
     );
   }
@@ -411,14 +429,23 @@ const TimesheetsPage: React.FC = () => {
         />
       )}
 
-      <Card clip>
-        {/* An empty draft week offers the copy once, on its empty line inside the grid. */}
-        {canEnterTimesheet && !emptyDraftWeek && <div className="border-b border-border px-3.5 py-2.5">
-          <div data-testid="timesheets-entry-actions" className="flex min-w-0 flex-wrap items-center gap-2">
+      <Card clip={isDesktop} variant={isDesktop ? 'framed' : 'bare'}>
+        {/* An empty draft week offers the copy once, on its empty line inside the grid. On a phone "Add row" and "Copy last week" sit side by side above the days. */}
+        {canEnterTimesheet && editable && (!emptyDraftWeek || !isDesktop) && <div className="border-b border-border px-3.5 py-2.5 max-md:border-0 max-md:px-0 max-md:pt-0">
+          <div data-testid="timesheets-entry-actions" className="flex min-w-0 flex-wrap items-center gap-2 max-md:grid max-md:grid-cols-2">
+            {!isDesktop && editable && (
+              <span data-testid="timesheets-add-project-control" className="contents">
+                <Button variant="outline" className="min-h-11 w-full" onClick={() => setAddOpen(true)}>
+                  <Icon name="plus" aria-hidden />
+                  {t('timesheets:addRow', 'Add row')}
+                </Button>
+              </span>
+            )}
             {(
-              <div data-testid="timesheets-copy-last-week" className="inline-flex items-center gap-2">
+              <div data-testid="timesheets-copy-last-week" className="inline-flex items-center gap-2 max-md:contents">
                 <Button
                   variant="outline"
+                  className="max-md:min-h-11 max-md:w-full"
                   onClick={copyLastWeek}
                   disabled={copyDisabled}
                   title={copyDisabledReason ?? undefined}
@@ -427,7 +454,7 @@ const TimesheetsPage: React.FC = () => {
                   {copyLabel}
                 </Button>
                 {copyDisabledReason && (
-                  <span data-testid="timesheets-copy-reason" className="text-control text-muted-foreground">
+                  <span data-testid="timesheets-copy-reason" className="text-control text-muted-foreground max-md:col-span-2 max-md:px-1">
                     {copyDisabledReason}
                   </span>
                 )}
@@ -439,13 +466,19 @@ const TimesheetsPage: React.FC = () => {
         {editable ? (
           <TimesheetGrid days={gridDays} rows={editGridRows} editable notes={editNotes} rawHours={editRawHours}
             invalidCells={invalidCells} onCellChange={setCell} onNoteChange={setNote} onDeleteRow={requestDelete}
-            hideMobileWeekTotal={!isDesktop}
+            hideMobileWeekTotal={!isDesktop} hideMobileAddRow
             onAddRow={() => setAddOpen(true)} addRowLabel={t('timesheets:addRow', 'Add row')} draftRow={draftRow}
             emptyContent={
-              // The approved empty week is one compact row: the message, then the copy with its reason. The grid's own "Add row" follows.
-              <div data-testid="timesheets-empty" className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-3">
-                <p className="text-control font-medium text-foreground">{t('timesheets.emptyEdit.title', 'No hours logged this week')}</p>
-                <div data-testid="timesheets-empty-actions" className="flex flex-wrap items-center gap-2">
+              // The approved empty week: one line, then the two ways to fill it, side by side.
+              <div data-testid="timesheets-empty" className="grid justify-items-start gap-3 px-3.5 py-4 text-start">
+                <p className="text-control font-medium text-foreground">{t('timesheets.emptyEdit.title', 'No rows this week yet.')}</p>
+                {isDesktop && <div data-testid="timesheets-empty-actions" className="flex flex-wrap items-center gap-2">
+                  <span data-testid="timesheets-add-project-control">
+                    <Button variant="outline" onClick={() => setAddOpen(true)}>
+                      <Icon name="plus" aria-hidden />
+                      {t('timesheets:addRow', 'Add row')}
+                    </Button>
+                  </span>
                   <Button variant="outline" onClick={copyLastWeek} disabled={copyDisabled} title={copyDisabledReason ?? undefined}>
                     <Icon name="clipboard-check" aria-hidden />
                     {copyLabel}
@@ -453,9 +486,10 @@ const TimesheetsPage: React.FC = () => {
                   {copyDisabledReason && (
                     <span data-testid="timesheets-copy-reason" className="text-control text-muted-foreground">{copyDisabledReason}</span>
                   )}
-                </div>
+                </div>}
               </div>}
-            renderAttribution={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetAttributionSummary row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} missing={spk.missing.includes(rowId)} enabled={afterFirstData} /> : null; }}
+            renderAttribution={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetAttributionSummary hideEdit row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} missing={spk.missing.includes(rowId)} enabled={afterFirstData} /> : null; }}
+            renderRowTools={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetRowEdit row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} enabled={afterFirstData} /> : null; }}
             renderDiscipline={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetDisciplineLabel id={row.attribution.disciplineId} enabled={afterFirstData} /> : null; }}
             renderIdentity={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetRowIdentity {...row} enabled={afterFirstData} missing={spk.missing.includes(rowId)} /> : null; }} />
         ) : (

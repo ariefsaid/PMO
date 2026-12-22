@@ -31,6 +31,7 @@
   "person": "Orang pada langkah ini",
   "personNone": "Belum ada orang yang ditunjuk",
   "doneOn": "Selesai pada",
+  "doneOnFuture": "Tanggal selesai tidak boleh setelah hari ini.",
   "markDoneNamed": "Tandai {{item}} selesai",
   "markDone": "Tandai selesai",
   "skipNamed": "Lewati {{item}}",

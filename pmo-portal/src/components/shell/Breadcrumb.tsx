@@ -81,7 +81,11 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
       : part)
     : parts;
   const resolveCrumb = (part: BreadcrumbPart): string => {
-    if (!part.i18nKey) return part.label;
+    if (!part.i18nKey) {
+      // An incident's crumb is its stored type word, which the record page and its title already localize.
+      const onIncident = typeof window !== 'undefined' && /^\/incidents\/[^/]+$/.test(window.location.pathname) && part === visibleParts[visibleParts.length - 1];
+      return onIncident ? t(`incidents:type.${part.label}`, part.label) : part.label;
+    }
     // The two state crumbs come from the pre-resolved literal references above;
     // every other crumb localizes through its own attached key.
     return STATE_CRUMBS[part.i18nKey] ?? t(part.i18nKey, part.label);
@@ -98,14 +102,17 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
       {visibleParts.map((part, i) => {
         const last = i === visibleParts.length - 1;
         const label = resolveCrumb(part);
-        const parentTruncation = i > 0 ? 'min-w-0 truncate max-w-[10rem]' : 'min-w-0 max-w-[6rem] truncate';
+        // On a record page a phone shows only the last level: the back link under the bar names the parent. A form or list
+        // route (its last crumb is a fixed route label) keeps its parent crumb, since it has no such back link.
+        const onlyLastOnPhone = !visibleParts[visibleParts.length - 1].i18nKey;
+        const parentTruncation = i > 0 ? cn('min-w-0 truncate max-w-[10rem]', onlyLastOnPhone && 'max-sm:hidden') : cn('min-w-0 max-w-[6rem] truncate', onlyLastOnPhone && 'max-sm:hidden');
         return (
           <React.Fragment key={i}>
             {i > 0 && (
               // The parent remains a visible way back at phone widths.
               <span
                 aria-hidden
-                className="shrink-0 opacity-50 [&_svg]:size-3.5"
+                className={cn("shrink-0 opacity-50 [&_svg]:size-3.5", onlyLastOnPhone && "max-sm:hidden")}
               >
                 <Icon name="chev" />
               </span>

@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import React, { useState } from 'react';
 import { CompanyChoice } from '@/src/components/companies/CompanyChoice';
 import { DateField } from '@/src/components/blocks/fields';
@@ -44,7 +45,9 @@ export function EquipmentRentalTerms({ asset }: { asset: Asset }) {
   const vendors = useCompanyOptions({ enabled: (terms.data?.length ?? 0) > 0 || dialog !== null }, 'Vendor');
   const [problem, setProblem] = useState<string | null>(null);
   const [inService, setInService] = useState(asset.in_service_on ?? '');
-  const [vendor, setVendor] = useState(''); const [rate, setRate] = useState('');
+  const [vendor, setVendor] = useState(''); const [rate, setRateText] = useState('');
+  const [rateError, setRateError] = useState<string | undefined>(undefined);
+  const setRate = (next: string) => { setRateText(next); setRateError(undefined); };
   const [basis, setBasis] = useState<Basis>('day'); const [chosen, setChosen] = useState<string | null>(null);
   const currencyText = useEquipmentCurrencyText();
   // A new term takes the organisation currency (or a deliberate foreign choice). A rate change keeps the open term's own currency.
@@ -53,12 +56,13 @@ export function EquipmentRentalTerms({ asset }: { asset: Asset }) {
   const [rentedFrom, setRentedFrom] = useState(''); const [rentedTo, setRentedTo] = useState('');
   const basisName = (b: string) => b === 'hour' ? t('equipment:availability.hour', 'Hour') : b === 'day' ? t('equipment:availability.day', 'Day') : t('equipment:availability.month', 'Month');
   const vendorName = (id: string) => vendors.data?.find((v) => v.id === id)?.name ?? (vendors.isPending ? '…' : id);
-  const open = (next: Dialog) => { setProblem(null); setDialog(next); };
-  const close = () => { setProblem(null); setDialog(null); };
+  const open = (next: Dialog) => { setProblem(null); setRateError(undefined); setDialog(next); };
+  const close = () => { setProblem(null); setRateError(undefined); setDialog(null); };
   // The typed rate is read in the viewer's number convention and sent as a canonical decimal (#2618).
   const canonicalRate = () => {
     const value = normalizeLocalizedDecimal(rate, 2);
-    if (value === null) setProblem(t('equipment:availability.amountInvalid', 'Enter the amount as a number with at most 2 decimals'));
+    // A wrong format is shown at the rate field, which takes focus; nothing is sent.
+    if (value === null) { setRateError(t('equipment:availability.amountInvalid', 'Enter the amount as a number with at most 2 decimals')); focusFirstInvalid(); }
     return value;
   };
   const done = (message: string) => { toast(message, undefined, 'success'); setRate(''); close(); };
@@ -84,8 +88,11 @@ export function EquipmentRentalTerms({ asset }: { asset: Asset }) {
     catch (err) { setProblem(classifyMutationError(err).headline); }
   };
 
+  const endStart = (termId: string) => rows.find((term) => term.id === termId)?.rented_from ?? '';
   const submitEnd = async (termId: string) => {
     setProblem(null);
+    if (!lastRentalDay) return;
+    if (lastRentalDay < endStart(termId)) { focusFirstInvalid(); return; } // the message is at the date field; nothing is sent
     try {
       await endTerm.mutateAsync({ termId, date: lastRentalDay });
       setEndingTermId(null);
@@ -110,8 +117,8 @@ export function EquipmentRentalTerms({ asset }: { asset: Asset }) {
   ];
   const openTermCurrency = rows.find((term) => term.rented_to === null)?.currency;
   const rateField = dialog === 'terms'
-    ? <CurrencyAmountField label={t('equipment:availability.rate', 'Rate')} value={rate} onChange={setRate} governing={governing} chosen={chosen} onChoose={setChosen} text={currencyText} />
-    : <NumberField localeAware label={t('equipment:availability.rate', 'Rate')} value={rate} onChange={setRate} prefix={openTermCurrency} />;
+    ? <CurrencyAmountField label={t('equipment:availability.rate', 'Rate')} value={rate} onChange={setRate} governing={governing} chosen={chosen} onChoose={setChosen} text={currencyText} error={rateError} />
+    : <NumberField localeAware label={t('equipment:availability.rate', 'Rate')} value={rate} onChange={setRate} prefix={openTermCurrency} error={rateError} />;
 
   return (
     <RecordSection title={t('equipment:availability.terms', 'Rental terms')} flush
@@ -128,9 +135,10 @@ export function EquipmentRentalTerms({ asset }: { asset: Asset }) {
 
       {endingTermId && <EntityFormModal open title={t('equipment:availability.endPeriod', 'End rental period')} submitLabel={t('equipment:availability.confirmEnd', 'Confirm end date')}
         onSubmit={(e) => { e.preventDefault(); void submitEnd(endingTermId); }} onClose={() => { setEndingTermId(null); setProblem(null); }}
-        submitDisabled={!lastRentalDay || lastRentalDay < (rows.find((term) => term.id === endingTermId)?.rented_from ?? '') || endTerm.isPending}
+        submitDisabled={!lastRentalDay || endTerm.isPending} appValidates
         loading={endTerm.isPending} submitError={problem ? { headline: problem } : null}>
-        <DateField label={t('equipment:availability.lastRentalDay', 'Last rental day')} value={lastRentalDay} onChange={setLastRentalDay} min={rows.find((term) => term.id === endingTermId)?.rented_from} disabled={endTerm.isPending} />
+        <DateField label={t('equipment:availability.lastRentalDay', 'Last rental day')} value={lastRentalDay} onChange={setLastRentalDay} min={rows.find((term) => term.id === endingTermId)?.rented_from} disabled={endTerm.isPending}
+          error={lastRentalDay && lastRentalDay < endStart(endingTermId) ? t('equipment:availability.endBeforeStart', 'The last rental day cannot be before the rental start.') : undefined} />
       </EntityFormModal>}
       {dialog === 'terms' && (
         <EntityFormModal open title={t('equipment:availability.terms', 'Rental terms')} submitLabel={t('equipment:availability.saveTerms', 'Save rental terms')}

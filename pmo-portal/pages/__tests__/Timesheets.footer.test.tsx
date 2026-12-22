@@ -121,7 +121,7 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
 
     const footer = screen.getByTestId('timesheets-footer');
     const saveBtn = within(footer).getByRole('button', { name: /^save draft$/i });
-    const submitBtn = within(footer).getByRole('button', { name: /submit .* hours for week/i });
+    const submitBtn = within(footer).getByRole('button', { name: /^submit (.* hours for )?week/i });
     expect(saveBtn).toBeInTheDocument();
     expect(submitBtn).toBeInTheDocument();
 
@@ -141,9 +141,9 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
     // The h1 header region must NOT contain a Submit affordance.
     const heading = screen.getByRole('heading', { name: /timesheets/i });
     const headerRegion = heading.closest('div')?.parentElement as HTMLElement;
-    expect(within(headerRegion).queryByRole('button', { name: /submit .* hours for week/i })).toBeNull();
+    expect(within(headerRegion).queryByRole('button', { name: /^submit (.* hours for )?week/i })).toBeNull();
     // Exactly one Submit control overall (it lives only in the footer).
-    expect(screen.getAllByRole('button', { name: /submit .* hours for week/i })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^submit (.* hours for )?week/i })).toHaveLength(1);
   });
 
   it('AC-IXD-TS-002 + AC-W3-O1: Submit shows from FIRST PAINT but disabled with "Enter hours to submit" on a brand-new empty week', () => {
@@ -155,7 +155,7 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
     renderPage();
 
     const footer = screen.getByTestId('timesheets-footer');
-    const submitBtn = within(footer).getByRole('button', { name: /submit .* hours for week/i });
+    const submitBtn = within(footer).getByRole('button', { name: /^submit (.* hours for )?week/i });
     expect(submitBtn).toBeInTheDocument();
     expect(submitBtn).toBeDisabled();
     // The first click does not submit (disabled affordance, not hidden).
@@ -169,7 +169,7 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
     renderPage();
 
     const footer = screen.getByTestId('timesheets-footer');
-    expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
+    expect(within(footer).getByRole('button', { name: /^submit (.* hours for )?week/i })).toBeDisabled();
   });
 
   it('AC-IXD-TS-002: Submit becomes ENABLED once the Draft has at least one persisted entry', async () => {
@@ -181,7 +181,7 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
     renderPage();
 
     const footer = screen.getByTestId('timesheets-footer');
-    await waitFor(() => expect(within(footer).getByRole('button', { name: /submit .* hours for week/i })).toBeEnabled());
+    await waitFor(() => expect(within(footer).getByRole('button', { name: /^submit (.* hours for )?week/i })).toBeEnabled());
   });
 
   it('AC-IXD-TS-002: the footer Save is secondary and Submit is the primary action', () => {
@@ -193,7 +193,7 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
     renderPage();
 
     const footer = screen.getByTestId('timesheets-footer');
-    const submitBtn = within(footer).getByRole('button', { name: /submit .* hours for week/i });
+    const submitBtn = within(footer).getByRole('button', { name: /^submit (.* hours for )?week/i });
     // The primary blue One-Blue variant renders bg-primary; the secondary Save does not.
     expect(submitBtn.className).toMatch(/bg-primary/);
     const saveBtn = within(footer).getByRole('button', { name: /^save draft$/i });
@@ -215,7 +215,7 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
     expect(footer.className).toContain('bg-background');
     // Primary first from the right: Save precedes Submit in DOM order.
     const saveBtn = within(footer).getByRole('button', { name: /^save draft$/i });
-    const submitBtn = within(footer).getByRole('button', { name: /submit .* hours for week/i });
+    const submitBtn = within(footer).getByRole('button', { name: /^submit (.* hours for )?week/i });
     expect(saveBtn.compareDocumentPosition(submitBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Outside the clipped card, so the sticky pin engages against the viewport, not the card.
     expect(footer.closest('.overflow-hidden')).toBeNull();

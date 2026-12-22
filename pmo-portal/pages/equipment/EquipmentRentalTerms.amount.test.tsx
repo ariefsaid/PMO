@@ -1,7 +1,7 @@
 import React from 'react';
 import { pickOption } from '@/src/test/pickCombobox';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
@@ -68,6 +68,8 @@ describe('#2618 rental rate is read in the viewer\'s number convention', () => {
     await userEvent.type(dlg().getByLabelText('Rate'), '1.234');
     await userEvent.click(screen.getByRole('button', { name: 'Save rental terms' }));
     expect(await screen.findByText(/at most 2 decimals/)).toBeInTheDocument();
+    expect(dlg().getByLabelText('Rate')).toHaveAccessibleDescription(/at most 2 decimals/);
+    await waitFor(() => expect(dlg().getByLabelText('Rate')).toHaveFocus());
     expect(h.saveTerm).not.toHaveBeenCalled();
   });
 });
@@ -87,6 +89,18 @@ it('AC-EQM-010 ends only an open period on the selected date', async () => {
 });
 
 const openPeriod = () => { h.terms = [{ id: 'open', vendor_id: 'v1', rate: 100, basis: 'day', currency: 'USD', rented_from: '2026-02-01', rented_to: null }]; };
+it('a last rental day before the rental start keeps Confirm end date enabled, says so at the date and sends nothing', async () => {
+  openPeriod();
+  render(<ToastProvider><EquipmentRentalTerms asset={{ id: 'a1', ownership: 'rented' }} /></ToastProvider>);
+  await userEvent.click(screen.getByRole('button', { name: 'End rental period' }));
+  await userEvent.type(dlg().getByLabelText('Last rental day'), '2026-01-10');
+  const confirm = dlg().getByRole('button', { name: 'Confirm end date' });
+  expect(confirm).toBeEnabled();
+  expect(confirm.closest('form')).toHaveAttribute('novalidate');
+  await userEvent.click(confirm);
+  expect(dlg().getByLabelText('Last rental day')).toHaveAccessibleDescription(/cannot be before the rental start/);
+  expect(h.endTerm).not.toHaveBeenCalled();
+});
 it('an end-rental failure is announced once inside the dialog and keeps the date', async () => {
   openPeriod();
   h.endTerm.mockRejectedValue(new Error('Could not end rental'));

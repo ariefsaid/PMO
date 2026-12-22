@@ -4,6 +4,7 @@ const ap2Test = vi.hoisted(() => ({ realMutations: false, transition: vi.fn(), c
 const itemEligibility = vi.hoisted(() => ({ data: true, isPending: false, isError: false, isFetching: false, refetch: vi.fn() }));
 const recordPush = vi.hoisted(() => ({ status: 'idle' as string, error: null }));
 const linkedDocumentModule = vi.hoisted(() => ({ loaded: false }));
+vi.mock('@/src/components/history/RecordHistoryLink', () => ({ RecordHistoryLink: ({ entityType, entityId, hideAmounts }: { entityType: string; entityId: string; hideAmounts?: boolean }) => <button type="button" data-testid="history-link" data-entity={`${entityType}:${entityId}`} data-hide={String(Boolean(hideAmounts))}>History</button> }));
 vi.mock('./procurement/LinkErpDocumentsDialog', async (importOriginal) => {
   linkedDocumentModule.loaded = true;
   return importOriginal<typeof import('./procurement/LinkErpDocumentsDialog')>();
@@ -2676,6 +2677,25 @@ describe('procurement record header: held line, key facts, hidden figures', () =
       expect(header.getByTestId('record-header-hidden-line')).toHaveTextContent('2 figures hidden for your role: Supplier, Total value · Ask an administrator for access');
       expect(header.queryByTestId('procurement-total-fact')).toBeNull();
       expect(header.getByText('Project')).toBeVisible();
+    } finally { setPricesHidden(false, true); }
+  });
+
+  it('shows History in the header, reading the purchase history with amounts shown when the role may see prices', () => {
+    mockEffectiveRole = 'Finance';
+    detailState.data = { ...baseProcurement, status: 'Draft', requested_by_id: 'u-other', requested_by: { full_name: 'Rina Requester' } };
+    renderPage();
+    const link = within(screen.getByTestId('record-header')).getByTestId('history-link');
+    expect(link).toHaveAttribute('data-entity', `procurement:${baseProcurement.id}`);
+    expect(link).toHaveAttribute('data-hide', 'false');
+  });
+
+  it('keeps amounts hidden in the header History when the role may not see prices', () => {
+    mockEffectiveRole = 'Finance';
+    detailState.data = { ...baseProcurement, status: 'Draft', requested_by_id: 'u-other', requested_by: { full_name: 'Rina Requester' } };
+    setPricesHidden(true, true);
+    try {
+      renderPage();
+      expect(within(screen.getByTestId('record-header')).getByTestId('history-link')).toHaveAttribute('data-hide', 'true');
     } finally { setPricesHidden(false, true); }
   });
 });

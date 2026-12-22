@@ -132,7 +132,9 @@ describe('Work orders dashboard', () => {
     expect(screen.queryByRole('columnheader', { name: 'Billed' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Direct cost' })).toBeNull();
     expect(screen.queryByText(/\$/)).toBeNull();
-    expect(screen.getByTestId('work-orders-tile-late')).toBeInTheDocument();
+    // This role reads only some billing steps, so a late count would be a wrong number. The hidden line names it instead.
+    expect(screen.queryByTestId('work-orders-tile-late')).toBeNull();
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('6 figures hidden: order value, billed, left to bill, over budget, late, still missing.');
     expect(screen.queryByRole('button', { name: /over budget/ })).toBeNull();
   });
 

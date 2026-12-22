@@ -32,7 +32,7 @@
   "billDate": "Tanggal tagihan",
   "billReference": "Referensi",
   "billRefused": "Tagihan ditolak",
-  "billTitle": "Buat tagihan pemasok?",
+  "billTitle": "Buat invoice supplier?",
   "cancelTitle": "Batalkan sertifikat ini?",
   "cap": {
     "ok": "Tercakup",
@@ -131,6 +131,8 @@
   "rateEmpty": "Belum ada tarif",
   "rateError": "Daftar tarif tidak dapat dimuat.",
   "rateHelper": "Per {{unit}}, {{currency}}. Tarif purchase order adalah {{po}}.",
+  "rateInvalid": "Masukkan tarif dengan format angka Anda, paling banyak 2 desimal.",
+  "amountInvalid": "Masukkan jumlah dengan format angka Anda, paling banyak 2 desimal.",
   "rateSaved": "Tarif tersimpan",
   "rateTitle": "Tetapkan tarif",
   "reason": {

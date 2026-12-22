@@ -113,6 +113,7 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     costError: projectTable.isError || projectTable.data?.costError === true,
     disciplinePending: projectTable.isPending,
     disciplineError: projectTable.isError,
+    progressError: projectTable.isError,
     figuresError: projectTable.isError || projectTable.data?.costError === true,
     retryFigures: projectTable.refetch,
     canBilling,
@@ -134,6 +135,7 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     billingError: canBilling && billing.isError,
     disciplinePending: allProgress.isPending || disciplines.isPending,
     disciplineError: allProgress.isError || disciplines.isError,
+    progressError: allProgress.isError,
     figuresError: lines.isError || items.isError || acceptances.isError || (canBilling && billing.isError) || steps.isError || closeout.isError || (readCosts && costRead.isError),
     retryFigures: () => {
       for (const q of [lines, items, acceptances, billing, steps, closeout]) void q.refetch();

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -60,6 +61,7 @@ vi.mock('./RaiseQuantityChangeDialog', () => ({
 
 import { removeBuilderFilter } from '../__tests__/projectFilterBuilder.helpers';
 import QuantityChanges from './QuantityChanges';
+import { pickView } from '@/src/test/pickView';
 
 const overRow = (o: Partial<OverContractRow> = {}): OverContractRow => ({
   boq_item_id: 'b1', item_code: 'EXC', description: 'Excavation', unit: 'm3', rate: 50000, earning_basis: 'unit_rate',
@@ -105,7 +107,7 @@ describe('QuantityChanges hub', () => {
       <Route path="/quantity-changes/:id" element={<p>Request record</p>} />
     </Routes></ToastProvider></MemoryRouter></QueryClientProvider>);
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: /^Approved/i }));
+    await pickView(/^Status$/, 'Approved');
     await waitFor(() => expect(h.listArgs.filter).toEqual({ status: 'approved' }));
     await user.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByRole('link', { name: 'Journey 50' })).toBeInTheDocument();
@@ -207,7 +209,11 @@ describe('QuantityChanges hub', () => {
     const save = screen.getByRole('button', { name: 'Save forecast' });
     expect(save).toBeDisabled();
     await user.type(screen.getByLabelText(/Expected final quantity/), '0');
-    expect(save).toBeDisabled();
+    expect(save).toBeEnabled(); // a wrong format never disables the primary: the press shows the message and sends nothing
+    await user.click(save);
+    expect(screen.getByLabelText(/Expected final quantity/)).toHaveAccessibleDescription(/Enter a quantity above 0/);
+    await waitFor(() => expect(screen.getByLabelText(/Expected final quantity/)).toHaveFocus());
+    expect(h.m.recordForecast.mutateAsync).not.toHaveBeenCalled();
     await user.clear(screen.getByLabelText(/Expected final quantity/));
     await user.type(screen.getByLabelText(/Expected final quantity/), '1050.5');
     await user.type(screen.getByLabelText('Note'), 'Rain delay');
@@ -216,7 +222,9 @@ describe('QuantityChanges hub', () => {
     expect(screen.queryByText('Forecast quantity at completion')).not.toBeInTheDocument();
   });
 
-  it('the forecast dialog takes a decimal comma, names a pasted word as invalid and saves the corrected figure', async () => {
+  it('the forecast dialog takes a decimal comma in Indonesian, names a pasted word as invalid and saves the corrected figure', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
     h.over = [overRow()];
     const user = userEvent.setup();
     view('/quantity-changes?project=p1');
@@ -224,12 +232,37 @@ describe('QuantityChanges hub', () => {
     const field = screen.getByLabelText(/Expected final quantity/);
     await user.click(field);
     await user.paste('about 1050');
-    expect(screen.getByRole('button', { name: 'Save forecast' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save forecast' })).toBeEnabled();
     expect(screen.getByText(/Enter a quantity above 0, up to 3 decimals/)).toBeInTheDocument();
     await user.clear(field);
     await user.paste('1050,5');
     await user.click(screen.getByRole('button', { name: 'Save forecast' }));
     await waitFor(() => expect(h.m.recordForecast.mutateAsync).toHaveBeenCalledWith({ boqItemId: 'b1', quantity: '1050.5', note: null }));
+  });
+
+  it.each([['id-ID', '1.050', '1050'], ['id-ID', '1.050,5', '1050.5'], ['en-US', '1,050.5', '1050.5']])('%s: a forecast typed "%s" is sent as %s', async (numberLocale, typed, sent) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    h.over = [overRow()];
+    const user = userEvent.setup();
+    view('/quantity-changes?project=p1');
+    await user.click(screen.getByRole('button', { name: 'Record forecast' }));
+    await user.type(screen.getByLabelText(/Expected final quantity/), typed);
+    await user.click(screen.getByRole('button', { name: 'Save forecast' }));
+    await waitFor(() => expect(h.m.recordForecast.mutateAsync).toHaveBeenCalledWith({ boqItemId: 'b1', quantity: sent, note: null }));
+  });
+
+  it.each([['id-ID', '1050.5'], ['en-US', '1.050,5']])('%s: a forecast typed in the other convention ("%s") is refused', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    h.over = [overRow()];
+    const user = userEvent.setup();
+    view('/quantity-changes?project=p1');
+    await user.click(screen.getByRole('button', { name: 'Record forecast' }));
+    await user.type(screen.getByLabelText(/Expected final quantity/), typed);
+    await user.click(screen.getByRole('button', { name: 'Save forecast' }));
+    expect(screen.getByText('Enter a quantity above 0, up to 3 decimals.')).toBeInTheDocument();
+    expect(h.m.recordForecast.mutateAsync).not.toHaveBeenCalled();
   });
 
   it('a refused forecast shows the classifier words in the dialog', async () => {
@@ -283,10 +316,9 @@ describe('QuantityChanges hub', () => {
   });
 
   it('the status pills narrow the list query', async () => {
-    const user = userEvent.setup();
     view();
     // The block's view pills are toggle buttons (no tabpanel behind them).
-    await user.click(screen.getByRole('button', { name: /^Approved/i }));
+    await pickView(/^Status$/, 'Approved');
     await waitFor(() => expect(h.listArgs.filter).toEqual({ status: 'approved' }));
   });
 

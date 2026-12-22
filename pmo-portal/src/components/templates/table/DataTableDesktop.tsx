@@ -549,7 +549,7 @@ function DataTableTableBodyInner<Row>({
           if (entry.type === 'heading') return (
             <tr key={`group-${entry.label}-${entryIndex}`} className={GROUP_ROW_CLASS}>
               {selection && <td className="px-2" />}
-              <th scope="row" colSpan={groupHeaderSpan ? columns.length : undefined} className="px-[var(--table-cell-inset)] text-left text-control font-semibold text-foreground"><div className="flex flex-wrap items-center justify-between gap-x-4">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</div></th>
+              <th scope="row" colSpan={groupHeaderSpan ? columns.length : undefined} className="px-[var(--table-cell-inset)] text-left text-control font-semibold text-foreground"><div className="flex flex-wrap items-center justify-between gap-x-4 [&>button]:text-left">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</div></th>
               {!groupHeaderSpan && columns.slice(1).map((column) => <td key={column.key} className={cn('px-[var(--table-cell-inset)]', columnAlignmentClass(column), numericColumnClass(column))} />)}
               {rowMenu && <td className={cn(ROW_MENU_STICKY_CLASS, 'bg-inherit')} />}
             </tr>

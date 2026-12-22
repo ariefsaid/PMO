@@ -383,7 +383,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   );
   const billingCard = (
     <Card>
-      <CardHead level={2} actions={billingActions}>{t('home.billing', 'Billing')}</CardHead>
+      <CardHead level={2} shortTitle actions={billingActions}>{t('home.billing', 'Billing')}</CardHead>
       <CardPad className="grid gap-3">
         <InvoicedTrendCard bare trend={figures.invoicedTrend} pending={figures.trendPending} error={figures.trendError} onRetry={figures.trendRetry} />
       </CardPad>
@@ -468,7 +468,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   );
   // Each tile carries its own error, so one failed read never hides the healthy figures beside it.
   /** A quiet label over a group of the hub (Position, Lists): small capitals, no heading level, no frame. */
-  const groupLabel = (id: string, text: string) => <p data-testid={`group-label-${id}`} className="mb-2 text-control font-medium uppercase tracking-wide text-muted-foreground">{text}</p>;
+  // The director dashboard (approved 21 Dec picture) draws no visible Position label: it stays for screen readers so the figures keep their group name.
+  const groupLabel = (id: string, text: string, quiet = false) => <p data-testid={`group-label-${id}`} className={cn('mb-2 text-control font-medium uppercase tracking-wide text-muted-foreground', quiet && 'sr-only')}>{text}</p>;
   const tilesRow = (tileList: React.ReactNode[]) => <KPIRow panelInset dashboardCount={tileList.length} className="max-[639px]:grid-cols-2" aria-label={t('dashboard:hub.company.keyFigures', 'Company figures')}>{tileList}</KPIRow>;
 
   if (overview) {
@@ -520,15 +521,15 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         retry={retryOwed} />
     );
     // 900px and wider: Project health is the work queue, one table across the page. A phone keeps the list.
-    const positionLabel = groupLabel('position', t('home.groupPosition', 'Position · {{period}}', { period: periodLabel }));
+    const positionLabel = groupLabel('position', t('home.groupPosition', 'Position · {{period}}', { period: periodLabel }), !finance);
     const healthState = !afterFirstData || projectsPending ? <ListState variant="loading" shape="rows" rows={5} section={t('home.projectHealth', 'Project health')} waiting={dashboardWaiting} readKey={dashboardReadKey} />
       : projectsError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} holdClass="min-h-[480px]" retrying={dashboardHold.retrying} onRetry={figures.dashboardRetry} quiet /> : undefined;
     // Director: the table sits in two thirds of the page, so the contract column shows only where it fits (1440px and wider, or below 1100px).
-    const healthClass = finance ? 'min-w-0 min-[900px]:col-span-12' : 'min-w-0';
+    const healthClass = finance ? 'min-w-0 min-[900px]:col-span-12' : 'min-w-0 max-sm:order-[-1]';
     const healthCard = wide
       ? <React.Suspense fallback={<div className={healthClass}>{tableHold}</div>}><ProjectHealthTable className={healthClass} showContract={finance || contractFits} rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} headerFigure={marginFigure} /></React.Suspense>
       : (
-        <ProjectHealthCard className="min-w-0" rows={healthRows} delivery={healthDelivery.data}
+        <ProjectHealthCard className="min-w-0 max-sm:order-[-1]" total={activeProjectCount} rows={healthRows} delivery={healthDelivery.data}
           pending={projectsPending} error={projectsError} retry={figures.dashboardRetry}
           budgetLinkOnOverBudget={finance} headerFigure={marginFigure} />
       );
@@ -540,13 +541,18 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     const waitingTotal = approvalsTotal + otherWaits.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
     // A final total needs every contributing read finished: the approval sources and every follow-up source (needs.isPending / isError), not approvals alone.
     const queueComplete = !needs.isPending && !needs.isError && !needs.approvalsPending && !needs.approvalsError && !(needs.approvalsPendingKinds?.length);
+    // The helper line under a lower-bound count names what is still missing: each approval source still loading, and the follow-up read when it is loading or failed.
+    const missingSources = [
+      ...(needs.approvalsPendingKinds ?? []).map((kind) => scopeLabelText(kind, (key, fallback) => t(key, fallback))),
+      ...(needs.isPending || needs.isError ? [t('home.groupFollowUp', 'Follow-up work')] : []),
+    ];
     const waits = (
-      <DashboardWaitsOnYou queueComplete={queueComplete} count={waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits} tasksEnabled={afterFirstData && !figures.dashboardPending}
+      <DashboardWaitsOnYou queueComplete={queueComplete} missingSources={missingSources} emptyLink={{ to: '/approvals', label: t('home.allApprovalsBare', 'All approvals') }} count={waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits} tasksEnabled={afterFirstData && !figures.dashboardPending}
         waiting={needsWaiting} readKey={needsReadKey}
         pending={needs.approvalsPending || (nothingYet && needs.isPending)} error={needs.approvalsError || (nothingYet && needs.isError)} onRetry={needs.refetch}
         lead={availableApprovals?.length || (needsEnabled && needs.approvalsPendingKinds?.length) ? <>
           {availableApprovals && <ApprovalItems entries={availableApprovals} />}
-          {needs.approvalsPendingKinds?.map((kind) => <li key={kind} role="status" className="py-2.5 text-control text-muted-foreground">{scopeLabelText(kind, (key, fallback) => t(key, fallback))}: {t('common:loading', 'Loading…')}</li>)}
+          {needsEnabled && needs.approvalsPendingKinds?.length ? <li className="py-2"><ListState variant="loading" shape="items" rows={2} waiting section={t('home.waits', 'Waits on you')} /></li> : null}
         </> : undefined}
         actions={!needs.approvalsPending && !needs.approvalsError && approvalsTotal > 0 ? cardLink('/approvals', t('home.allApprovals', { count: approvalsTotal, defaultValue_one: 'All {{count}} approvals', defaultValue_other: 'All {{count}} approvals' })) : undefined} />
     );
@@ -554,7 +560,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     const billingBand = (
       <div ref={billingRef}>
       <Card data-testid="billing">
-        <CardHead level={2} actions={billingActions}>{t('home.billing', 'Billing')}</CardHead>
+        <CardHead level={2} shortTitle actions={billingActions}>{t('home.billing', 'Billing')}</CardHead>
         {/* The main block is 8 columns: the chart takes the card's width, with what is left to bill under it. */}
         <CardPad data-testid="billing-body" className={cn('grid gap-y-5', !finance && 'min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] min-[1100px]:gap-x-6')}>
           <InvoicedCollectedCard className={cn('min-w-0', !finance && 'min-[1100px]:h-full')} fill={!finance} embedded chartHeight={188} months={figures.trendInvoicedByMonth} periodMonths={trendMonths} collectedByMonth={figures.collectedByMonth} collectedUnsynced={collectedUnsynced} pending={figures.trendPending || figures.collectedPending} error={figures.trendError} retry={figures.trendRetry} currency={orgCurrency} />
@@ -581,6 +587,15 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
           aside={<LossReasonsCard embedded range={lossRange} refreshToken={refreshToken} enabled={salesReads} />} />
       </div>,
     ];
+    // The finding chips: the director's sit in the grid so a phone can show what waits first, then the chips; Finance keeps them in the header.
+    const findingStrip = (
+              <div className="flex min-h-7 flex-wrap items-center justify-start gap-x-6 gap-y-2">
+                <FindingLine offTrack={figures.dashboardPending || figures.dashboardError ? undefined : { count: offTrackCount, atLeast: offTrackSaturated, total: activeProjectCount, unchecked }} overdue={overdue /* undefined until its own invoices read and the org day resolve */} approvals={needs.approvals?.length}
+                  failed={!figures.dashboardPending && !needs.approvalsPending && (figures.dashboardError || needs.isError)} onRetry={refresh} />
+                {figures.dashboardPending || needs.approvalsPending ? <div aria-hidden className="flex gap-2"><div className="skel h-7 w-52 rounded-full" /><div className="skel h-7 w-64 rounded-full max-[639px]:hidden" /></div> : null}
+              </div>
+            
+    );
     return (
       <FigureScope>
         <UncheckedReport count={unchecked} />
@@ -593,30 +608,24 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
               <PageHeader
                 className="mb-1"
                 title={t('dashboard:hub.company.title', 'Dashboard')}
-                subtitleLine={<><span>{periodLabel}</span><FigureHiddenLine compact /></>}
+                subtitleLine={<FigureHiddenLine compact />}
                 help={t('home.help.basis', 'Position today in each record currency. Invoiced, collected and won cover the period chosen.')}
                 action={refreshAction}
               />
             )}
-            /* The summary keeps its row in every state: a skeleton while it loads, one line and Retry when it fails. */
-            summary={(
-              <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-6 gap-y-2">
-                {figures.dashboardPending || needs.approvalsPending ? <div aria-hidden className="flex gap-2"><div className="skel h-7 w-52 rounded-full" /><div className="skel h-7 w-64 rounded-full max-[639px]:hidden" /></div> : null}
-                <FindingLine offTrack={figures.dashboardPending || figures.dashboardError ? undefined : { count: offTrackCount, atLeast: offTrackSaturated, total: activeProjectCount, unchecked }} overdue={overdue /* undefined until its own invoices read and the org day resolve */} approvals={needs.approvals?.length}
-                  failed={!figures.dashboardPending && !needs.approvalsPending && (figures.dashboardError || needs.isError)} onRetry={refresh} />
-              </div>
-            )}
+            summary={finance ? findingStrip : undefined}
             figuresLabel={t('dashboard:hub.company.keyFigures', 'Company figures')}
             tiles={[]}
             testId="home-grid"
-            rowClasses={{ main: 'max-sm:order-first' }}
+            rowClasses={{ main: 'max-[1099px]:contents', chips: 'max-sm:order-[-2]' }}
           >
             {/* Director: the four figure tiles first, then Project health (two thirds) beside Waits on you (one third). */}
+            {!finance && <div key="chips" data-testid="finding-chips" className="min-[640px]:-mb-1 min-[640px]:-mt-2.5">{findingStrip}</div>}
             {!finance && <div ref={bandRef}>{positionLabel}{tilesRow(bandTiles)}</div>}
             {!finance && (
-              <div key="main" data-testid="health-waits-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              <div key="main" data-testid="health-waits-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] max-[1099px]:contents min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 {healthCard}
-                <div data-testid="waits-slot" className="min-w-0 max-sm:order-first">{waits}</div>
+                <div data-testid="waits-slot" className="min-w-0 max-sm:order-[-3]">{waits}</div>
               </div>
             )}
             {/* Finance: Menunggu Anda first at full width, then Kesehatan proyek, then the position figures. */}

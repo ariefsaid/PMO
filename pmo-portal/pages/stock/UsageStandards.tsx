@@ -20,11 +20,14 @@ import { useStockItems, useStockUnits } from '@/src/hooks/useStock';
 import { useStandardMatchCounts, useUsageStandardMutations, useUsageStandards } from '@/src/hooks/useUsageStandards';
 import { USAGE_STANDARDS_PAGE_SIZE, type UsageStandardRow, type UsageStandardInput } from '@/src/lib/repositories/usageStandards';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { formatNumberExact } from '@/src/lib/format';
+import { formatNumberExact, normalizeTypedDecimal } from '@/src/lib/format';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
 
 import { DataTable, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/templates/table';
 import { usePageSize } from '@/src/hooks/usePageSize';
 /** `0.050000` -> `0.05`; the standard is shown as typed, without trailing zeros. */
+/** Typed text read in the viewer's number convention as the dot string the database takes; null when unreadable. */
+const readDecimal = (text: string, scale: number): string | null => normalizeTypedDecimal(text.trim(), scale);
 const plain = (v: string): string => (v.includes('.') ? v.replace(/0+$/, '').replace(/\.$/, '') : v);
 
 type Values = { itemId: string; workUnit: string; boqCodePrefix: string; qtyPerUnit: string; marginPct: string };
@@ -233,13 +236,14 @@ const StandardForm: React.FC<{
     if (!v.workUnit.trim()) e.workUnit = t('form.workUnitRequired', 'Enter the unit of work, for example dia-inch.');
     else if (v.workUnit.trim().length > 40) e.workUnit = t('form.workUnitLong', 'Keep it under 40 characters.');
     if (v.boqCodePrefix.trim().length > 40) e.boqCodePrefix = t('form.prefixLong', 'Keep it under 40 characters.');
-    if (!/^\d{1,8}(\.\d{1,6})?$/.test(v.qtyPerUnit.trim()) || Number(v.qtyPerUnit) <= 0) e.qtyPerUnit = t('form.qtyInvalid', 'Enter a quantity above zero, up to 6 decimals.');
-    const mg = v.marginPct.trim() === '' ? '0' : v.marginPct.trim();
-    if (!/^\d{1,3}(\.\d{1,2})?$/.test(mg) || Number(mg) > 100) e.marginPct = t('form.marginInvalid', 'Enter 0 to 100, up to 2 decimals.');
+    const perUnit = readDecimal(v.qtyPerUnit, 6);
+    if (perUnit === null || !/^\d{1,8}(\.\d{1,6})?$/.test(perUnit) || Number(perUnit) <= 0) e.qtyPerUnit = t('form.qtyInvalid', 'Enter a quantity above zero, up to 6 decimals.');
+    const mg = v.marginPct.trim() === '' ? '0' : readDecimal(v.marginPct, 2);
+    if (mg === null || !/^\d{1,3}(\.\d{1,2})?$/.test(mg) || Number(mg) > 100) e.marginPct = t('form.marginInvalid', 'Enter 0 to 100, up to 2 decimals.');
     return e;
   };
   const form = useEntityForm<Values>({
-    initialValues: { itemId: row?.itemId ?? '', workUnit: row?.workUnit ?? '', boqCodePrefix: row?.boqCodePrefix ?? '', qtyPerUnit: row ? plain(row.qtyPerUnit) : '', marginPct: row ? plain(row.marginPct) : '' },
+    initialValues: { itemId: row?.itemId ?? '', workUnit: row?.workUnit ?? '', boqCodePrefix: row?.boqCodePrefix ?? '', qtyPerUnit: row ? unitCostFieldText(plain(row.qtyPerUnit)) : '', marginPct: row ? unitCostFieldText(plain(row.marginPct)) : '' },
     validate, idPrefix: 'usage-standard-form', requiredFields: ['itemId', 'workUnit', 'qtyPerUnit'], module: 'stock',
   });
   const f = { item: form.fieldProps('itemId'), unit: form.fieldProps('workUnit'), prefix: form.fieldProps('boqCodePrefix'), qty: form.fieldProps('qtyPerUnit'), margin: form.fieldProps('marginPct') };
@@ -250,7 +254,7 @@ const StandardForm: React.FC<{
     e.preventDefault();
     void form.handleSubmit(async (v) => {
       try {
-        await onSave({ itemId: v.itemId, workUnit: v.workUnit, boqCodePrefix: v.boqCodePrefix.trim() || null, qtyPerUnit: v.qtyPerUnit, marginPct: v.marginPct });
+        await onSave({ itemId: v.itemId, workUnit: v.workUnit, boqCodePrefix: v.boqCodePrefix.trim() || null, qtyPerUnit: readDecimal(v.qtyPerUnit, 6) ?? v.qtyPerUnit, marginPct: v.marginPct.trim() === '' ? v.marginPct : readDecimal(v.marginPct, 2) ?? v.marginPct });
       } catch (err) { setSaveError(errorCopy(err, isEdit ? 'update' : 'create')); }
     });
   };

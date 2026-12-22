@@ -53,7 +53,7 @@ const EXPECTED_ORGANIZATION_LINKS = [
   'Site clearance',
   'Quantity change limit',
   'Crew tool reports',
-  'Billing target and currency',
+  'Billing target and steps',
   'Billing steps',
   'Email notifications',
   'Scheduled reports',

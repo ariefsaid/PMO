@@ -194,6 +194,9 @@
     "workInHand": "Work in hand",
     "waitingForYou": "Waiting for your decision",
     "figures": "Finance figures",
+    "groupOffTrack": "Off track",
+    "groupLinks": "Links",
+    "waitingAllBare": "All approvals",
     "waitingNone": "Nothing is waiting for your decision.",
     "waitingAll_one": "All {{count}} approval",
     "waitingAll_other": "All {{count}} approvals",
@@ -224,6 +227,8 @@
     "overview": "Overview"
   },
   "managementPack": {
+    "projectCount_one": "{{count}} project",
+    "projectCount_other": "{{count}} projects",
     "basisEarned": "Earned value",
     "search": "Search projects",
     "projectManager": "Project manager",
@@ -273,7 +278,7 @@
       "invoicedToDateZeroCaption": "No invoices yet",
       "leftToBillZeroCaption": "Contract fully invoiced",
       "zeroMixed": "Nothing recognised yet",
-      "zeroProgress": "Recorded progress 0%",
+      "zeroProgress": "By progress 0%, {{month}}",
       "zeroEarned": "Earned value 0",
       "leftToBillCaveat": "unreconciled foreign-currency invoices are not included",
       "unpricedCaveat": "an invoice with no amount yet is not included",
@@ -407,7 +412,7 @@
     "noAccessDescription": "Opening balances are available to Finance and Admin roles."
   },
   "setupWorkflows": {
-    "help": "Allow work-order imports and show the opening balances overview for this organisation.",
+    "help": "When on: work-order import from a file and the opening balances overview in Finance.",
     "loading": "Checking setup workflow access",
     "error": "Could not load or save this setting. Try again.",
     "configure": "Set up in Administration"

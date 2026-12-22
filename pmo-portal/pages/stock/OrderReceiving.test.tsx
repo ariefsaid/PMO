@@ -1,5 +1,6 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -82,6 +83,24 @@ describe('receive against order workflow', () => {
     expect(within(bar).getByRole('button', { name: 'Record receipt of 1 line' })).toBeEnabled();
     await user.click(within(bar).getByRole('button', { name: 'Cancel' }));
     expect(screen.getByTestId('receipt-path')).toHaveTextContent('/stock/documents');
+  });
+  it.each(['abc', '1.2345', '-3'])('keeps the primary enabled for a counted quantity typed as "%s", shows the message beside the field on the press and records nothing', async (typed) => {
+    const user = await mount();
+    const bar = screen.getByTestId('form-bar');
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
+    const counted = screen.getByLabelText('Counted quantity · Goods (pc)');
+    await user.type(counted, typed);
+    const primary = within(bar).getByRole('button', { name: /^Record receipt/ });
+    expect(primary).toBeEnabled();
+    await user.click(primary);
+    expect(await screen.findByText(/Enter a quantity above zero/)).toBeInTheDocument();
+    expect(counted).toHaveAccessibleDescription(/Enter a quantity above zero/);
+    await waitFor(() => expect(counted).toHaveFocus());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(h.receive).not.toHaveBeenCalled();
+    await user.clear(counted);
+    await user.type(counted, '4');
+    expect(screen.queryByText(/Enter a quantity above zero/)).not.toBeInTheDocument();
   });
   it('shows the shared action bar', async () => {
     await mount();
@@ -254,14 +273,55 @@ describe('receive against order workflow', () => {
     await user.click(screen.getByRole('button', { name: 'Post approved count' }));
     expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ requestId: 'r', lines: [{ item_id: 'line', quantity: '7' }] }));
   });
-  it('accepts a decimal comma count and sends an exact decimal string', async () => {
+  it.each([['id-ID', '1,5', '1.5'], ['id-ID', '1.000', '1000'], ['en-US', '1,000.5', '1000.5']])('%s: a counted quantity typed "%s" is sent as the exact decimal string %s', async (numberLocale, typed, sent) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
     const user = await mount();
     await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
-    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '1,5');
+    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), typed);
     expect(screen.getByRole('button', { name: /^Record receipt/ })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
-    expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ item_id: 'line', quantity: '1.5' }] }));
+    expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ item_id: 'line', quantity: sent }] }));
+  });
+  it('D4 in Indonesian a count of 1,5 with passed 1 and rejected 0,5 adds up once and is sent with points', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    h.flagged = true;
+    const user = await mount();
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
+    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '1,5');
+    await user.type(screen.getByLabelText(/^Passed/), '1');
+    await user.type(screen.getByLabelText(/^Rejected/), '0,5');
+    await user.type(screen.getByLabelText(/Why is some rejected/), 'wet');
+    await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
+    expect(screen.queryByText('Passed and rejected must add up to the quantity received.')).not.toBeInTheDocument();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
+    expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ item_id: 'line', quantity: '1.5', rejected: '0.5', reject_note: 'wet' }] }));
+  });
+  it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: a counted quantity typed in the other convention ("%s") is refused and nothing is recorded', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    const user = await mount();
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
+    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), typed);
+    await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(h.receive).not.toHaveBeenCalled();
+  });
+  it('D4 passed and rejected quantities are read in the Indonesian convention and sent with a point', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    h.flagged = true;
+    const user = await mount();
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
+    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '1.000');
+    await user.type(screen.getByLabelText(/^Passed/), '999,5');
+    await user.type(screen.getByLabelText(/^Rejected/), '0,5');
+    await user.type(screen.getByLabelText(/Why is some rejected/), 'wet');
+    await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
+    expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ item_id: 'line', quantity: '1000', rejected: '0.5', reject_note: 'wet' }] }));
   });
   it('gives purchasing progress and the stock mapping control', async () => {
     h.purchaser = true; const user = await mount();

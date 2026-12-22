@@ -5,10 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useSettingsSaveEntry, useSettingsSaveBusy } from '@/src/components/admin/settingsSaveContext';
-import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { SwitchState } from '@/src/components/admin/SwitchState';
+import { Switch } from '@/src/components/blocks/Switch';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
-import { SettingSlot } from '../SettingSlot';
+import { SettingFieldRow } from '@/src/components/admin/SettingFieldRow';
 import { useOrderReceivingEnabled } from '@/src/hooks/useOrderReceiving';
 import { orderReceivingRepository } from '@/src/lib/repositories/orderReceiving';
 import { useRefusalLine } from '@/src/lib/refusals';
@@ -29,12 +30,10 @@ export default function StockReceiving() {
     try { await orderReceivingRepository.setEnabled(draft); await qc.invalidateQueries({ queryKey: ['order-receiving-enabled'] }); setDraft(null); setError(''); }
     catch (e) { setError(refusal(e)); throw e; }
   } });
-  return <SettingsSection title={t('administration:adminShell.settingsCard', 'Settings')}><SettingSlot>
-    {flag.isPending ? <ListState variant="loading" rows={1} /> : flag.isError ? <ListState variant="error" title={t('receiving.loadError')} onRetry={() => void flag.refetch()} /> : <>
-      <Checkbox checked={draft ?? flag.data === true} disabled={!canEdit || pageSaving} label={t('receiving.enable')} onChange={(value) => { setDraft(value === true); setError(''); }}>{t('receiving.enable')}</Checkbox>
-      <SettingsChangedMark changed={draft !== null && draft !== flag.data} />
-      {!canEdit && <SettingsReadOnlyNotice>{t('administration:stockReceiving.readOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
-      {error && <p role="alert">{error}</p>}
-    </>}
-  </SettingSlot></SettingsSection>;
+  return <SettingsSection title={t('administration:adminShell.settingsCard', 'Settings')} notice={!canEdit ? <SettingsReadOnlyNotice>{t('administration:stockReceiving.readOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice> : undefined}>
+    {flag.isPending ? <ListState variant="loading" rows={1} /> : flag.isError ? <ListState variant="error" title={t('receiving.loadError')} onRetry={() => void flag.refetch()} /> :
+      <SettingFieldRow label={t('receiving.enable')} error={error} mark={<SettingsChangedMark changed={draft !== null && draft !== flag.data} />}>
+        <span className="flex items-center gap-3"><Switch checked={draft ?? flag.data === true} disabled={!canEdit || pageSaving} label={t('receiving.enable')} onChange={(value) => { setDraft(value); setError(''); }} /><SwitchState checked={draft ?? flag.data === true} /></span>
+      </SettingFieldRow>}
+  </SettingsSection>;
 }

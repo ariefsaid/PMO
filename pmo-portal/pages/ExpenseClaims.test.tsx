@@ -118,13 +118,21 @@ describe('ExpenseClaims page', () => {
     const row = screen.getByRole('row', { name: /Site visit/ });
     const copies = within(row).getAllByText(/EXP-2610060001/);
     expect(copies).toHaveLength(2);
-    expect(copies.filter((el) => el.classList.contains('xl:hidden'))).toHaveLength(1);
+    expect(copies.filter((el) => el.closest('[class~="2xl:hidden"]'))).toHaveLength(1);
+  });
+
+  it('shows the claim type under the title only where the Type column is hidden', () => {
+    renderPage();
+    const row = screen.getByRole('row', { name: /Site visit/ });
+    const copies = within(row).getAllByText(/Expense claim/);
+    expect(copies).toHaveLength(2);
+    expect(copies.filter((el) => el.closest('[class~="xl:hidden"]'))).toHaveLength(1);
   });
 
   it('AC-EXP-060 lists records with number, claimant, project, amount and status', () => {
     renderPage();
     const row = screen.getByRole('row', { name: /Site visit/ });
-    expect(within(row).getByText('EXP-2610060001')).toBeInTheDocument();
+    expect(within(row).getAllByText('EXP-2610060001').length).toBeGreaterThan(0);
     expect(within(row).getByText('Budi Field')).toBeInTheDocument();
     expect(within(row).getByText('Harbour Upgrade')).toBeInTheDocument();
     expect(within(row).getByText(money(750000, 'IDR'))).toBeInTheDocument();

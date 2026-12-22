@@ -1,10 +1,11 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { CrewChoice } from '@/src/components/crews/CrewChoice';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
-import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { CardHead, CardPad } from '@/src/components/blocks/Card';
 import { FormGrid } from '@/src/components/blocks/form';
 import { Combobox, NumberField, SelectField, TextArea, TextField, personOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -100,8 +101,13 @@ const LineModal: React.FC<{ crewId: string; line: ToolLineRow | null; onClose: (
   const [problem, setProblem] = useState<string | null>(null);
   const qty = serial.trim() ? 1 : Number(held);
   const valid = name.trim() !== '' && Number.isInteger(qty) && qty >= 1;
+  // A blank name or count keeps the primary off. A wrong count (0, 1.5, letters) keeps it on: the press shows the message at the field.
+  const missing = name.trim() === '' || (!serial.trim() && held.trim() === '');
+  const heldError = !serial.trim() && held.trim() !== '' && !(Number.isInteger(qty) && qty >= 1) ? t('crewTools:heldInvalid', 'Enter a whole number, 1 or more.') : undefined;
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (missing) return;
+    if (!valid) { focusFirstInvalid(); return; } // nothing is sent
     setProblem(null);
     void (async () => {
       const input = { crew_id: crew, name: name.trim(), code: code.trim() || null, serial: serial.trim() || null, held_qty: qty, note: note.trim() || null };
@@ -116,13 +122,13 @@ const LineModal: React.FC<{ crewId: string; line: ToolLineRow | null; onClose: (
   return (
     <EntityFormModal open title={line ? t('crewTools:editTitle', 'Edit {{tool}}', { tool: line.name }) : t('crewTools:addTitle', 'Add a tool')}
       submitLabel={line ? t('crewTools:save', 'Save') : t('crewTools:add', 'Add tool')} onSubmit={submit} onClose={onClose}
-      loading={addLine.isPending || updateLine.isPending} dirty submitDisabled={!valid}
+      loading={addLine.isPending || updateLine.isPending} dirty submitDisabled={missing}
       submitError={problem ? { headline: t('crewTools:notSaved', 'Not saved'), detail: problem } : null}>
       <FormGrid>
         <TextField label={t('crewTools:name', 'Tool')} required value={name} onChange={setName} />
         <TextField label={t('crewTools:code', 'Code')} code value={code} onChange={setCode} />
         <TextField label={t('crewTools:serial', 'Serial number')} code value={serial} onChange={setSerial} helper={t('crewTools:serialHelp', 'A tool with a serial number counts as 1.')} />
-        <NumberField label={t('crewTools:held', 'Held')} required value={serial.trim() ? '1' : held} onChange={setHeld} inputMode="numeric" disabled={Boolean(serial.trim())} />
+        <NumberField label={t('crewTools:held', 'Held')} required value={serial.trim() ? '1' : held} onChange={setHeld} inputMode="numeric" disabled={Boolean(serial.trim())} error={heldError} />
         {line && (
           <CrewChoice label={t('crewTools:crew', 'Crew')} value={crew} onChange={setCrew} crews={crews.data ?? []} />
         )}
@@ -263,7 +269,7 @@ const SettingsCard: React.FC = () => {
     })();
   };
   return (
-    <Card className="mt-6">
+    <section className="mt-4 border-t border-border pt-4">
       <CardHead>{t('crewTools:settingsTitle', 'Equipment coordinator')}</CardHead>
       <CardPad>
         {settingsRetry.visible && <ListState variant="error" title={t('crewTools:settingsError', "Couldn't load coordinator settings")} retrying={settingsRetry.retrying} onRetry={retry(settingsRetry)} retryLabel={t('crewTools:retry', 'Retry')} />}
@@ -281,7 +287,7 @@ const SettingsCard: React.FC = () => {
         </div>
         {problem && <p role="alert" className="mt-2 text-sm text-destructive-text">{problem}</p>}
       </CardPad>
-    </Card>
+    </section>
   );
 };
 
@@ -322,7 +328,7 @@ const KitCard: React.FC = () => {
     { key: 'rm', header: '', cell: (k) => <Button variant="ghost" size="sm" onClick={() => remove(k.id)}>{t('crewTools:kitRemove', 'Remove')}</Button> },
   ];
   return (
-    <Card seam className="mt-6">
+    <section className="mt-4 border-t border-border pt-4">
       <CardHead>{t('crewTools:kitTitle', 'Standard tool kit')}</CardHead>
       {kit.isPending ? <CardPad><ListState variant="loading" shape="table" rows={2} /></CardPad> : kit.isError ? (
         <CardPad><ListState variant="error" title={t('crewTools:kitError', 'The kit could not be loaded.')} onRetry={() => void kit.refetch()} retryLabel={t('crewTools:retry', 'Retry')} /></CardPad>
@@ -339,7 +345,7 @@ const KitCard: React.FC = () => {
         </div>
         {problem && <p role="alert" className="mt-2 text-sm text-destructive-text">{problem}</p>}
       </CardPad>
-    </Card>
+    </section>
   );
 };
 
@@ -485,12 +491,12 @@ export const CrewTools: React.FC = () => {
   if (crewRows.length === 0) return <ListState variant="empty" title={t('crewTools:noCrews', 'No crews yet. Add a crew first.')} />;
 
   return (
-    <>
+    <div className="px-4 py-4">
       <div className="mb-4 max-w-sm">
         <CrewChoice label={t('crewTools:crew', 'Crew')} value={crewId ?? ''} onChange={setCrewId} crews={crewRows} />
       </div>
       {problem && <p role="alert" className="mb-3 text-sm text-destructive-text">{problem}</p>}
-      <Card seam>
+      <section>
         <CardHead actions={canManage ? (
           <span className="flex gap-2">
             <Button variant="outline" size="sm" onClick={applyStandardKit} disabled={applyKit.isPending || (kitItems.data?.length ?? 0) === 0}>{t('crewTools:kitApply', 'Add standard kit')}</Button>
@@ -507,8 +513,8 @@ export const CrewTools: React.FC = () => {
               state={lineRows.length === 0 ? 'empty' : undefined} emptyTitle={t('crewTools:noTools', 'No tools registered for this crew')}
               emptyAction={canManage ? { label: t('crewTools:add', 'Add tool'), onClick: () => setEditing('new') } : undefined} emptyActionVariant="outline" />
           )}
-      </Card>
-      <Card seam className="mt-6">
+      </section>
+      <section className="mt-4 border-t border-border pt-4">
         <CardHead>{t('crewTools:openReports', 'Open reports')}</CardHead>
           {reports.isPending ? <CardPad><ListState variant="loading" shape="table" rows={2} /></CardPad> : reports.isError ? (
             <CardPad><ListState variant="error" title={t('crewTools:reportsError', 'The open reports could not be loaded.')} onRetry={() => void reports.refetch()} retryLabel={t('crewTools:retry', 'Retry')} /></CardPad>
@@ -516,7 +522,7 @@ export const CrewTools: React.FC = () => {
             <DataTable<ToolReportRow> embedded rows={reportRows} columns={reportColumns} rowKey={(r) => r.id} tableId="crew-tool-reports-table"
               state={reportRows.length === 0 ? 'empty' : undefined} emptyTitle={t('crewTools:noReports', 'Nothing damaged or lost right now')} />
           )}
-      </Card>
+      </section>
       {canConfigure && <KitCard />}
       {canConfigure && <SettingsCard />}
       {reporting && (
@@ -540,6 +546,6 @@ export const CrewTools: React.FC = () => {
       <ConfirmDialog open={archiving !== null} title={t('crewTools:archiveTitle', 'Archive this tool?')}
         description={t('crewTools:archiveBody', '{{name}} leaves the crew\'s list. Its history stays.', { name: archiving?.name ?? '' })}
         confirmLabel={t('crewTools:archive', 'Archive')} onCancel={() => setArchiving(null)} onConfirm={archive} />
-    </>
+    </div>
   );
 };

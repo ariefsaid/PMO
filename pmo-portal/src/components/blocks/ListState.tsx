@@ -99,6 +99,15 @@ interface ListStateBaseProps {
   module?: string;
 }
 
+/** The name of the labelled panel around an element: its aria-label, its labelling heading, or null. */
+function nearestPanelName(el: HTMLElement | null): string | null {
+  const panel = el?.parentElement?.closest('[aria-labelledby], [aria-label]');
+  if (!panel) return null;
+  const ids = panel.getAttribute('aria-labelledby');
+  const text = ids ? ids.split(/\s+/).map((id) => document.getElementById(id)?.textContent?.trim()).filter(Boolean).join(' ') : panel.getAttribute('aria-label')?.trim();
+  return text || null;
+}
+
 /** A failed read must always be recoverable from the state that explains it. */
 export type ListStateProps = ListStateBaseProps & (
   | { variant: 'error'; onRetry: () => void; retrying?: boolean }
@@ -355,7 +364,10 @@ export const ListState: React.FC<ListStateProps> = ({
   // The slow copy belongs to the wait that earned it, so a new read never renders the old read's copy.
   const [slowWait, setSlowWait] = useState<string | null>(null);
   const slowLoading = wait !== null && slowWait === wait;
-  const slowCopy = section ? fillCopy(loadingCopy(ready ? i18n.language : undefined).sectionSlowNamed, { section }) : loadingCopy().sectionSlow;
+  // A caller that passes no section still gets a named wait where the panel around it names itself.
+  const [inferredSection, setInferredSection] = useState<string | null>(null);
+  const slowName = section ?? inferredSection;
+  const slowCopy = slowName ? fillCopy(loadingCopy(ready ? i18n.language : undefined).sectionSlowNamed, { section: slowName }) : loadingCopy().sectionSlow;
   const resolvedRetryLabel = retryLabel ?? (ready ? t('ui.listState.retry', 'Retry') : 'Retry');
   useEffect(() => {
     const el = loadingRef.current;
@@ -366,7 +378,10 @@ export const ListState: React.FC<ListStateProps> = ({
   }, [variant]);
   useEffect(() => {
     if (wait === null) return;
-    const timer = setTimeout(() => setSlowWait(wait), 5_000);
+    const timer = setTimeout(() => {
+      setInferredSection(nearestPanelName(loadingRef.current));
+      setSlowWait(wait);
+    }, 5_000);
     return () => {
       clearTimeout(timer);
       setSlowWait(null);
@@ -399,7 +414,7 @@ export const ListState: React.FC<ListStateProps> = ({
       >
         <span className="sr-only">{slowLoading ? slowCopy : loadingLabel ?? (ready ? t('ui.listState.loading', 'Loading…') : 'Loading…')}</span>
         <SkeletonBody shape={shape} rows={rows} columns={columns} />
-        {slowLoading && <span aria-hidden="true" className="mt-2 block text-control text-muted-foreground">{slowCopy}</span>}
+        {slowLoading && <span aria-hidden="true" className="mt-2 block px-3 pb-3 text-control text-muted-foreground">{slowCopy}</span>}
       </div>
     );
     return framed ? <div data-testid={frameTestId} className={cn('rounded-card border', framed === 'compact' ? 'border-border/70' : 'border-border bg-card')}>{body}</div> : body;
@@ -441,7 +456,7 @@ export const ListState: React.FC<ListStateProps> = ({
       ? fillCopy(copy.causeTimeout, { seconds: timeoutSeconds ?? READ_TIMEOUT_MS / 1000 })
       : copy.causeError;
     const callerSub = withoutTryAgain(safeErrorBody(sub), t('ui.listState.tryAgainSentence', 'Try again.'), t('ui.listState.andTryAgain', ' and try again.'));
-    const safeSub = callerSub ?? (quiet || section ? defaultCause : null);
+    const safeSub = callerSub ?? defaultCause;
     // One failure treatment app-wide: a warning icon (the only red) beside the message and its cause, then an
     // outline Retry button under the text. On a phone the button is at least 44px tall. Inside a panel (`quiet`) the
     // state is plain. Standing alone it is the same plain state with a dark headline: no tint and no red frame.
@@ -516,16 +531,3 @@ export const ListState: React.FC<ListStateProps> = ({
     </div>
   );
 };
-
-/**
- * The shared empty and no-match lines (approved list picture): the record name is the only parameter.
- * "No <record> match these filters." with "Clear all filters", and "No <record> yet.".
- */
-export function useListStateCopy() {
-  const { t } = useTranslation('ui');
-  return {
-    noMatch: (record: string) => t('listState.noMatch', { record, defaultValue: 'No {{record}} match these filters.' }),
-    empty: (record: string) => t('listState.empty', { record, defaultValue: 'No {{record}} yet.' }),
-    clearAll: t('listState.clearAllFilters', 'Clear all filters'),
-  };
-}

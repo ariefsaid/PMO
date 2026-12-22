@@ -50,7 +50,7 @@
     "emptyDefault": "Belum ada data"
   },
   "groupBy": {
-    "label": "Kelompokkan",
+    "label": "Kelompokkan menurut",
     "none": "Kelompokkan menurut: Tidak ada",
     "status": "Kelompokkan menurut: Status",
     "pm": "Kelompokkan menurut: PM",
@@ -94,7 +94,7 @@
     "atLeast": "minimal",
     "atMost": "maksimal",
     "status": "Status",
-    "customer": "Pelanggan",
+    "customer": "Klien",
     "endCustomer": "Pelanggan akhir",
     "manager": "Manajer proyek",
     "startDate": "Tanggal mulai",
@@ -159,6 +159,8 @@
     "lateFilter": "Terlambat",
     "statusOverBudget": "{{status}} · melebihi anggaran",
     "statusAtRisk": "{{status}} · berisiko",
+    "lineOverBudget": "Melebihi anggaran",
+    "lineAtRisk": "Berisiko",
     "pastEnd_one": "{{count}} hari lewat tenggat",
     "pastEnd_other": "{{count}} hari lewat tenggat",
     "ofProjects_one": "dari {{count}} proyek",
@@ -173,7 +175,7 @@
     "noBudget": "belum ada anggaran"
   },
   "listOptions": "Opsi",
-  "exportImport": "Ekspor dan impor",
+  "exportImport": "Ekspor & impor",
   "pagination": {
     "label": "Halaman",
     "previous": "Sebelumnya",

@@ -102,6 +102,7 @@
   "form": {
     "addLine": "Add item",
     "back": "Material requests",
+    "crumb": "New request",
     "blocked": {
       "crumb": "New request",
       "destination": "Choose where the material goes.",
@@ -215,6 +216,8 @@
     "open": "Open request"
   },
   "list": {
+    "searchPlaceholder": "Search material requests…",
+    "search": "Search material requests",
     "all": "All requests",
     "anyStatus": "Any status",
     "columns": {

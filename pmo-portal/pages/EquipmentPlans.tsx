@@ -293,7 +293,7 @@ const EquipmentPlansPage: React.FC = () => {
             selectedOption={(projects.data ?? []).find((o) => o.value === projectId) ?? null} onChange={setProjectId} loadOptions={async () => projects.data ?? []} disabled={projects.isPending} /></div>
           <div className="w-44"><SelectField label={t('month', 'Month')} value={month} onChange={setMonth} options={months.some((o) => o.value === month) ? months : [...months, { value: month, label: month }]} /></div>
         </div> : undefined}
-        view={settings.data?.enabled && isAdmin ? <Link className={buttonClasses('outline', 'sm')} to="/equipment-plans/settings">{t('settingsLink', 'Plan settings')}</Link> : undefined}>
+        view={settings.data?.enabled && isAdmin ? <Link className={buttonClasses('outline', 'sm')} to="/equipment-plans/settings">{t('settingsLink', 'Set up in Administration')}</Link> : undefined}>
         {settings.isError && <ListState variant="error" title={t('loadError', 'The plans could not be loaded.')} onRetry={() => void settings.refetch()} />}
         {settings.data && !settings.data.enabled && (
           <ListState variant="empty" icon="folder" testId="plan-off"

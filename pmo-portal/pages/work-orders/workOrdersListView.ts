@@ -210,6 +210,8 @@ export function workOrderSummaryConfig(
     canBilling: boolean;
     costShown: boolean;
     exceptionTone?: boolean;
+    /** The reader cannot see every step, so a late count would be a wrong number: the figure is left out. */
+    lateHidden?: boolean;
     exceptionPending?: boolean;
     costPending?: boolean;
     exceptionError?: boolean;
@@ -229,7 +231,8 @@ export function workOrderSummaryConfig(
     billed.reduce((total, billing) => total + pick(billing), 0);
 
   const context = t('workOrders:all.tile.ofWorkOrders', { count: rows.length, defaultValue_one: 'of {{count}} work order', defaultValue_other: 'of {{count}} work orders' });
-  const billedContext = t('workOrders:all.tile.ofWorkOrders', { count: billed.length, defaultValue_one: 'of {{count}} work order', defaultValue_other: 'of {{count}} work orders' });
+  // The money figures carry the short caption so it stays on the figure's own line in a longer language.
+  const billedContext = t('workOrders:all.tile.ofCount', { count: billed.length, defaultValue: 'of {{count}}' });
   const figures = options.canBilling && currency && !billed.some((b) => b.currency !== currency)
     ? [
       { label: t('workOrders:all.tile.orderValue', 'Order value'), value: options.billingError ? undefined : formatBandMoney(sum((b) => b.orderNet), currency), exactValue: options.billingError ? undefined : formatCurrency(sum((b) => b.orderNet), currency, { precision: 'minor' }), sub: billedContext, error: Boolean(options.billingError), ...(options.billingError && options.onRetryFigures ? { onRetry: options.onRetryFigures } : {}) },
@@ -239,7 +242,7 @@ export function workOrderSummaryConfig(
     : [];
 
   const exceptions = [
-    { key: 'late', label: t('workOrders:all.tile.late', 'Late'), value: rows.filter((row) => row.late > 0).length, view: LATE_VIEW },
+    ...(options.lateHidden ? [] : [{ key: 'late', label: t('workOrders:all.tile.late', 'Late'), value: rows.filter((row) => row.late > 0).length, view: LATE_VIEW }]),
     ...(options.costShown
       ? [{ key: 'over', label: t('workOrders:all.tile.over', 'Over budget'), value: rows.filter(isOverBudget).length, view: OVER_VIEW }]
       : []),
@@ -263,7 +266,22 @@ export function workOrderSummaryConfig(
     };
   });
 
-  return { exceptions, figures };
+  return { exceptions, figures, oneLineCaptions: true };
+}
+
+/**
+ * The strip while the rows load: the same labels with grey blocks, so the toolbar and the table do not
+ * jump down when the figures arrive (picture state 4).
+ */
+export function workOrderLoadingSummary(t: TFunction, options: { canBilling: boolean; costShown: boolean; lateShown: boolean }): ListSummaryConfig {
+  const exceptions = [
+    ...(options.lateShown ? [{ key: 'late', label: t('workOrders:all.tile.late', 'Late') }] : []),
+    ...(options.costShown ? [{ key: 'over', label: t('workOrders:all.tile.over', 'Over budget') }] : []),
+  ].map((figure) => ({ ...figure, value: '', testId: `work-orders-tile-${figure.key}` }));
+  const figures = options.canBilling
+    ? [t('workOrders:all.tile.orderValue', 'Order value'), t('workOrders:all.tile.billed', 'Billed'), t('workOrders:all.tile.toBill', 'Left to bill')].map((label) => ({ label, value: '' }))
+    : [];
+  return { pending: true, exceptions, figures, oneLineCaptions: true };
 }
 
 /**

@@ -40,6 +40,7 @@
     "loanOverlap": "This person is already on loan on some of these days."
   },
   "from": "From",
+  "endBeforeStart": "The end date cannot be before the start date.",
   "headcount": "Headcount",
   "hours": "Hours",
   "overtime": "Overtime",
@@ -235,7 +236,7 @@
     "saved": "Settings saved",
     "sectionLabel": "Leave requests awaiting you",
     "send": "Send request",
-    "settings": "Leave settings",
+    "settings": "Set up in Administration",
     "status": {
       "pending": "Pending",
       "approved": "Approved",
@@ -487,6 +488,8 @@
   "newPersonChip": "{{name}} (new person)",
   "personPickOrType": "Choose a person, or type a new name",
   "personPick": "Choose a person",
+  "noMatch": "No crew matches this search.",
+  "search": "Search crews",
   "personSearch": "Search or type a name",
   "tickReadOnly": "Only this crew's Foreman or a crew manager ticks this roster.",
   "reportedAbsent": "Reported absent: {{reason}}",

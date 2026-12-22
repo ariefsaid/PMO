@@ -138,7 +138,8 @@ describe('Expense claim one-page capture (AC-EXP1-001..005)', () => {
   expect(bar).toHaveAttribute('data-mobile-action-bar');
   expect(bar).toContainElement(drafts[0]);
   expect(bar).toContainElement(submits[0]);
-  expect(bar.className).toContain('fixed');
+  // The foot of the claim card: sticky to the screen foot above the phone navigation.
+  expect(bar.className).toContain('sticky');
   expect(bar.className).toContain('bottom-[var(--phone-nav-height)]');
   const cancel = screen.getByRole('button', { name: 'Cancel' });
   expect(bar).toContainElement(cancel);
@@ -555,6 +556,21 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     expect(h.capture).not.toHaveBeenCalled();
     expect(h.transition).not.toHaveBeenCalled();
   });
+  it.each(['abc', '1.2.3', '-5'])('keeps Submit claim enabled for an amount typed as "%s", shows the message beside the field on the press and saves nothing', async (typed) => {
+    renderPage(); fillOneLine();
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: typed } });
+    const submit = screen.getByRole('button', { name: 'Submit claim' });
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    const message = await screen.findByText('Enter an amount greater than zero.');
+    expect(screen.getByLabelText(/^Amount/)).toHaveAccessibleDescription(/Enter an amount greater than zero/);
+    expect(message).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText(/^Amount/)).toHaveFocus());
+    // a field fault has its message at the field: no strip repeats it at the top
+    expect(screen.queryByText(/Enter a title and complete any expense line/)).not.toBeInTheDocument();
+    expect(h.capture).not.toHaveBeenCalled();
+    expect(h.transition).not.toHaveBeenCalled();
+  });
   it('saves the claim, submits it for approval and lands on the claim', async () => {
     h.transition.mockResolvedValueOnce(undefined);
     renderPage(); fillOneLine();
@@ -575,7 +591,7 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     renderPage(); fillOneLine();
     fireEvent.click(screen.getByRole('button', { name: 'Submit claim' }));
     await waitFor(() => expect(h.capture).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText(/Update failed: network down/)).toHaveAttribute('role', 'alert');
+    expect((await screen.findByText(/Update failed: network down/)).closest('[role="alert"]')).not.toBeNull();
     expect(h.transition).not.toHaveBeenCalled();
     expect(h.navigate).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/^Description/)).toHaveValue('Generator diesel');

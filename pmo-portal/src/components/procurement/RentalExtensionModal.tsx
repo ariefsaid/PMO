@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
@@ -54,7 +55,7 @@ const RentalExtensionModal: React.FC<RentalExtensionModalProps> = ({ title, rent
       else out.push({ id: lineIds.current.get(l.id) as string, name: l.name, description: l.description, quantity: q, originalLineId: l.id, ...(keepRate || r === null ? {} : { rate: r }) });
     }
     setErrors(next);
-    if (Object.keys(next).length) return;
+    if (Object.keys(next).length) { focusFirstInvalid(); return; }
     setBusy(true);
     setSaveError(null);
     void onSave({ id: newId.current, from, to, lines: out })
@@ -68,7 +69,7 @@ const RentalExtensionModal: React.FC<RentalExtensionModalProps> = ({ title, rent
 
   return (
     <EntityFormModal open width="lg" title={t('extend.title', 'Extend rental')} submitLabel={t('extend.submit', 'Create extension order')}
-      onSubmit={submit} submitError={saveError} onClose={onClose} loading={busy} dirty={from !== initial.from || to !== initial.to}>
+      onSubmit={submit} submitError={saveError} onClose={onClose} loading={busy} appValidates dirty={from !== initial.from || to !== initial.to}>
       <p className="mb-3 text-sm text-foreground">{t('extend.intro', '{{title}} runs {{from}} to {{to}}. This creates a new order for the extra period. It goes through approval like any other order.', { title, from: formatDay(rentalFrom), to: formatDay(rentalTo) })}</p>
       <FormSection legend={t('extend.periodLegend', 'New rental period')}>
         <FormGrid>

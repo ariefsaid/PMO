@@ -26,7 +26,7 @@ it('names the rule once for a kind view, and every disabled box points to that o
     <DecisionQueueRow item={claim('1')} selected={false} onSelect={vi.fn()} emphasizeWait={false} ruleId="rule-expense" />
     <DecisionQueueRow item={claim('2')} selected={false} onSelect={vi.fn()} emphasizeWait={false} ruleId="rule-expense" />
   </>);
-  const rule = 'Check each claim’s receipt separately.';
+  const rule = 'Expense claims are decided one by one. Each claim’s receipt is checked first.';
   expect(screen.getAllByText(rule)).toHaveLength(1);
   for (const title of ['Site expense 1', 'Site expense 2']) {
     const box = screen.getByRole('checkbox', { name: `Select ${title}` });
@@ -40,10 +40,15 @@ it('keeps the rule line under each row when kinds are mixed in one view', () => 
     <DecisionQueueRow item={claim('1')} selected={false} onSelect={vi.fn()} emphasizeWait={false} />
     <DecisionQueueRow item={claim('2')} selected={false} onSelect={vi.fn()} emphasizeWait={false} />
   </>);
-  expect(screen.getAllByText('Check each claim’s receipt separately.')).toHaveLength(2);
+  expect(screen.getAllByText('Expense claims are decided one by one. Each claim’s receipt is checked first.')).toHaveLength(2);
 });
 
 it('uses the general rule for other kinds', () => {
   render(<DecisionKindRule id="rule-leave" kind="leave" />);
   expect(screen.getByText('Review each item separately.')).toHaveAttribute('id', 'rule-leave');
+});
+
+it('names the expense wording for a claims view', () => {
+  render(<DecisionKindRule id="rule-expense" kind="expense" />);
+  expect(screen.getByTestId('decision-kind-rule')).toHaveTextContent('Expense claims are decided one by one. Each claim’s receipt is checked first.');
 });

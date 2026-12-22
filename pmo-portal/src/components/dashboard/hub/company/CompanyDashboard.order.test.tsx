@@ -6,6 +6,7 @@
 import React from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -203,6 +204,8 @@ describe('director dashboard order (E11-REQ-01, overview layout)', () => {
   it('shows the figures, project health beside Menunggu Anda, then the cards, then the list links', async () => {
     h.managementViews = true;
     h.needs = { items: [followUp], approvals: [approval(1)], availableApprovals: [approval(1)] };
+    // The table is a lazy chunk: load it first so the default wait only covers the render.
+    await Promise.all([import('./ProjectHealthTable'), import('./ProjectPortfolioTable')]);
     renderDashboard('Executive');
     // The health table and the portfolio load as their own chunks: let them settle before comparing order.
     const health = await screen.findByTestId('project-health');
@@ -220,8 +223,9 @@ describe('director dashboard order (E11-REQ-01, overview layout)', () => {
       () => screen.getByTestId('dashboard-work-in-hand'),
       () => portfolio,
     );
-    // E11-REQ-02: a waiting row keeps its link to the fix (both groups show at once, no tabs).
+    // E11-REQ-02: a waiting row keeps its link to the fix (the follow-up rows sit under their tab).
     const queue = screen.getByTestId('waits-on-you');
+    await userEvent.click(within(queue).getByRole('tab', { name: /Follow-up work/ }));
     expect(within(queue).getByRole('link', { name: /7 client invoices overdue/ })).toHaveAttribute('href', '/finance/receivables?overdue=true');
   });
 
@@ -270,14 +274,14 @@ describe('partial waiting count (E11-REQ-04)', () => {
     h.needs = { items: [{ ...followUp, count: 1 }], approvals: [approval(1), approval(2), approval(3)], availableApprovals: [approval(1), approval(2), approval(3)], isPending: true };
     renderDashboard('Executive');
     expect(screen.queryByTestId('waits-count')).toBeNull();
-    expect(screen.getByRole('heading', { name: /To decide.*at least 3/ })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Follow-up work.*at least 1/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /To decide.*at least 3/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Follow-up work.*at least 1/ })).toBeInTheDocument();
   });
 
   it('every source finished shows exact column counts', () => {
     h.needs = { items: [{ ...followUp, count: 1 }], approvals: [approval(1), approval(2), approval(3)], availableApprovals: [approval(1), approval(2), approval(3)] };
     renderDashboard('Executive');
-    expect(screen.getByRole('heading', { name: /To decide\s*3$/ })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Follow-up work\s*1$/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /To decide\s*3$/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Follow-up work\s*1$/ })).toBeInTheDocument();
   });
 });

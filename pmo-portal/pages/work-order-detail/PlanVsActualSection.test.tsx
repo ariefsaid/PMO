@@ -6,10 +6,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { I18nextProvider } from 'react-i18next';
 import { createInstance } from 'i18next';
 import idPva from '../../public/locales/id/workOrderPva.json';
+import idCommon from '../../public/locales/id/common.json';
 import enPva from '../../public/locales/en/workOrderPva.json';
 import { formatTableMoney } from '@/src/lib/format';
 import { setActiveLocale } from '@/src/lib/locale/activeLocale';
-import { rollupProject, type CostAmountLine, type PvaWorkOrder, type PlanLine } from '@/src/lib/workOrderPlanVsActual';
+import { rollupProject, UNCLASSIFIED_CATEGORY_ID, type CostAmountLine, type PvaWorkOrder, type PlanLine, type WorkOrderCategoryGrouping } from '@/src/lib/workOrderPlanVsActual';
 import { PlanVsActualSection, CategoryBreakdown } from './PlanVsActualSection';
 
 const viewport = vi.hoisted(() => ({ desktop: true }));
@@ -64,7 +65,8 @@ describe('PlanVsActualSection', () => {
     void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, interpolation: { escapeValue: false },
       resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     render(<I18nextProvider i18n={i18n}><PlanVsActualSection workOrderId="A" query={ok(data([wo('A', 'WO-1')], [line({ workOrderId: 'A', amount: '1500000.00' })]))} disciplines={discs} /></I18nextProvider>);
-    expect(screen.getAllByText('Biaya langsung').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Total biaya langsung').length).toBeGreaterThan(0);
+    expect(screen.getByRole('columnheader', { name: 'Selisih' })).toBeInTheDocument();
     expect(screen.getAllByText('Biaya bersama').length).toBeGreaterThan(0);
     expect(screen.getByTestId('wo-page-pva-direct').textContent).toMatch(/1\.500\.000/);
   });
@@ -88,9 +90,9 @@ describe('PlanVsActualSection', () => {
     render(<PlanVsActualSection workOrderId="ZZ" query={ok(data([wo('A', 'WO-1')], []))} disciplines={[]} />);
     expect(screen.getByText(/No plan or actuals/)).toBeTruthy();
   });
-  it('says "No plan" rather than 0 when nothing is planned, and unknown revenue as such', () => {
+  it('says "—, not known yet" rather than 0 when nothing is planned, and unknown revenue as such', () => {
     render(<PlanVsActualSection workOrderId="A" query={ok(data([wo('A', 'WO-1', { revenue: null, revenueComplete: false })], [line({ workOrderId: 'A', amount: '10.00' })]))} disciplines={[]} />);
-    expect(screen.getByTestId('wo-page-pva-plan-direct').textContent).toBe('No plan');
+    expect(screen.getByTestId('wo-page-pva-plan-direct').textContent).toBe('—Not known yet');
     expect(screen.getByTestId('wo-page-pva-revenue').textContent).toContain('—');
     expect(screen.getByTestId('wo-cost-figures-recovery')).toHaveTextContent('Revenue unknown');
   });
@@ -153,12 +155,12 @@ describe('category breakdown', () => {
     const d = data([wo('A', '1')], [line({ workOrderId: 'A', source: 'equipment_usage', amount: '10.00' }), line({ workOrderId: 'A', source: 'vendor_bill', amount: '20.00' })]);
     render(<PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} />);
     const rows = within(screen.getByTestId('wo-page-pva-categories')).getAllByRole('row');
-    // The shared cost row now sits under the subtotal, inside the breakdown table.
-    expect(rows).toHaveLength(6);
-    expect(rows[5].textContent).toContain('Shared cost');
-    expect(rows[1].textContent).toContain('Direct cost');
+    // No category has a plan, so there is no comparable subtotal row. The shared cost row closes the table.
+    expect(rows).toHaveLength(5);
+    expect(rows[4].textContent).toContain('Shared cost');
+    expect(rows[1].textContent).toContain('Total direct cost');
     expect(rows[2].textContent).toContain('No plan');
-    expect(rows[2].textContent).toContain('Unknown');
+    expect(rows[2].textContent).toContain('Not known yet');
   });
 });
 
@@ -176,7 +178,7 @@ describe('CategoryBreakdown renderer', () => {
     expect(rows[2].textContent).toContain('At plan');
     expect(rows[2].querySelector('.text-destructive')).toBeTruthy();
     expect(rows.slice(3, 6).every((r) => !r.querySelector('.text-destructive'))).toBe(true);
-    expect(rows[3].textContent).toContain('Unknown');
+    expect(rows[3].textContent).toContain('Not known yet');
     expect(rows[3].textContent).toContain('No plan');
     expect(rows[4].textContent).toContain('Near limit');
     expect(rows[5].textContent).toContain('Within plan');
@@ -187,8 +189,9 @@ describe('category actual basis', () => {
   it('shows the empty state and a working costs destination when no direct category exists', () => {
     render(<MemoryRouter><CategoryBreakdown hasRecords={false} currency="IDR" directPlan={null} directActual="0.00" rows={[]} /></MemoryRouter>);
     expect(screen.getByText('No costs are recorded for this work order yet.')).toBeTruthy();
-    // The total row stays, so a real zero is never hidden behind the empty line.
-    expect(screen.getByTestId('wo-page-pva-direct')).toBeTruthy();
+    // Empty with no plan is one message and its link: no table of empty rows.
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByTestId('wo-page-pva-direct')).toBeNull();
     expect(screen.getByRole('link', { name: 'Open costs' })).toHaveAttribute('href', '/expenses');
   });
   it('keeps a real zero when a counted category exists', () => {
@@ -208,13 +211,13 @@ it('keeps labelled plan, actual and difference in the phone card when plans are 
   const row = screen.getByTestId('wo-category-equipment');
   expect(within(row).getByText('Plan')).toBeVisible();
   expect(within(row).getByText('Actual')).toBeVisible();
-  expect(within(row).getByText('Left or over')).toBeVisible();
+  expect(within(row).getByText('Difference')).toBeVisible();
 });
 
 
 describe.each([
   { lang: 'en', numberLocale: 'en-US', noRecords: 'No costs are recorded for this work order yet.', noDirect: 'No direct costs in IDR are included in this breakdown. Other records may be excluded or use another currency.' },
-  { lang: 'id', numberLocale: 'id-ID', noRecords: 'Belum ada biaya tercatat untuk SPK ini.', noDirect: 'Tidak ada biaya langsung dalam IDR yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain.' },
+  { lang: 'id', numberLocale: 'id-ID', noRecords: 'Belum ada biaya tercatat untuk Perintah kerja ini.', noDirect: 'Tidak ada biaya langsung dalam IDR yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain.' },
 ])('empty basis in $lang', ({ lang, numberLocale, noRecords, noDirect }) => {
   const cases: Array<{ name: string; entries: () => CostAmountLine[]; message: 'none' | 'other'; margin: 'known' | 'foreign' }> = [
     { name: 'no records', entries: () => [line({ workOrderId: 'B', amount: '40.00' })], message: 'none', margin: 'known' },
@@ -225,7 +228,7 @@ describe.each([
   it.each(cases)('$name keeps canonical direct cost, variance and margin', ({ entries, message, margin }) => {
     setActiveLocale({ locale: lang, numberLocale, timezone: 'UTC' });
     const i18n = createInstance();
-    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'common'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva, common: idCommon }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     const d = data([wo('A', '1'), wo('B', '2')], entries(), [{ id: 'p', workOrderId: 'A', disciplineId: null, kind: 'direct_budget', value: '500.00', note: null }]);
     render(<MemoryRouter><I18nextProvider i18n={i18n}><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} /></I18nextProvider></MemoryRouter>);
     expect(screen.getByTestId('wo-page-pva-categories-empty')).toHaveTextContent(message === 'none' ? noRecords : noDirect);
@@ -240,7 +243,7 @@ describe.each([
   ] as const)('$name keeps the category and canonical values', ({ amount, reason, direct, margin }) => {
     setActiveLocale({ locale: lang, numberLocale, timezone: 'UTC' });
     const i18n = createInstance();
-    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'common'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva, common: idCommon }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     const d = data([wo('A', '1')], [line({ workOrderId: 'A', source: 'equipment_usage', reason, amount })]);
     render(<MemoryRouter><I18nextProvider i18n={i18n}><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} /></I18nextProvider></MemoryRouter>);
     expect(screen.queryByTestId('wo-page-pva-categories-empty')).toBeNull();
@@ -253,12 +256,12 @@ describe.each([
 
 describe.each([
   { lang: 'en', locale: 'en-US', subtotal: 'Comparable categories subtotal', none: 'No comparable categories', left: 'left', over: 'Over plan by' },
-  { lang: 'id', locale: 'id-ID', subtotal: 'Subtotal kategori yang dapat dibandingkan', none: 'Tidak ada kategori yang dapat dibandingkan', left: 'Sisa', over: 'Melebihi rencana' },
+  { lang: 'id', locale: 'id-ID', subtotal: 'Subtotal kategori yang dapat dibandingkan', none: 'Tidak ada kategori yang dapat dibandingkan', left: 'Sisa', over: 'Lebih' },
 ])('comparable categories in $lang', ({ lang, locale, subtotal, none, left, over }) => {
   function renderCategories(rows: React.ComponentProps<typeof CategoryBreakdown>['rows']) {
     setActiveLocale({ locale: lang, numberLocale: locale, timezone: 'UTC' });
     const i18n = createInstance();
-    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'common'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva, common: idCommon }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     render(<I18nextProvider i18n={i18n}><CategoryBreakdown hasRecords currency="USD" directPlan="100.00" directActual="120.00" rows={rows} /></I18nextProvider>);
   }
   it('does not show a subtotal to a restricted reader', () => {
@@ -282,11 +285,10 @@ describe.each([
     expect(direct.textContent).toContain(formatTableMoney('120.00', 'USD'));
     expect(direct.textContent).toContain(formatTableMoney('20.00', 'USD'));
   });
-  it('distinguishes no comparable pairs from a real zero', () => {
+  it('draws no subtotal row when no category has a comparable pair', () => {
     renderCategories([{ id: 'labour', plan: null, actual: '0.00' }, { id: 'equipment', plan: '0.00', actual: null }]);
-    const row = screen.getByTestId('wo-category-subtotal');
-    expect(row.textContent).toContain(none);
-    expect(row.textContent).not.toContain(formatTableMoney('0.00', 'USD'));
+    expect(screen.queryByTestId('wo-category-subtotal')).toBeNull();
+    expect(screen.queryByText(none)).toBeNull();
   });
   it('shows a known zero pair as a real subtotal', () => {
     renderCategories([{ id: 'labour', plan: '0.00', actual: '0.00' }]);
@@ -313,5 +315,186 @@ describe.each([{ lang: 'en', word: 'At plan' }, { lang: 'id', word: 'Sesuai renc
     expect(row.textContent).toContain(word);
     expect(row.textContent).not.toMatch(/Over plan|Melebihi rencana/);
     expect(row.querySelector('.text-destructive')).toBeTruthy();
+  });
+});
+
+describe('configured category breakdown on the work order page', () => {
+  const grouped = (lines: CostAmountLine[], categoryGroups: WorkOrderCategoryGrouping[]) => {
+    const workOrders = [wo('A', 'WO-1')];
+    return { workOrders, plans: [], split: null, rollup: rollupProject({ workOrders, lines, plans: [], split: null, restricted: false, categoryGroups }) };
+  };
+
+  it('shows display names, planned-only and actual-only categories and unclassified actuals in accessible drilldowns', () => {
+    const lines = [
+      line({ workOrderId: 'A', source: 'vendor_bill', recordId: 'vb-1', amount: '10.00', categoryId: 'cat-site' }),
+      line({ workOrderId: 'A', source: 'equipment_usage', recordId: 'eq-1', amount: '5.00', categoryId: 'cat-site', reference: 'EQ-1' }),
+      line({ workOrderId: 'A', source: 'expense_claim', recordId: 'cl-1', amount: '3.00' }),
+    ];
+    const d = grouped(lines, [{
+      workOrderId: 'A', currency: 'IDR', categories: [
+        { categoryId: 'cat-plan', name: 'Mobilization', plan: '40.00', actual: null },
+        { categoryId: 'cat-site', name: 'Site works', plan: '12.00', actual: '15.00' },
+        { categoryId: 'cat-only', name: 'Actual only', plan: null, actual: '3.00' },
+      ],
+    }]);
+    const i18n = createInstance();
+    void i18n.init({ lng: 'en', fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false,
+      resources: { en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    render(<I18nextProvider i18n={i18n}><MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} /></MemoryRouter></I18nextProvider>);
+    const table = screen.getByTestId('wo-page-pva-categories');
+    expect(within(table).getByText(/Site works/)).toBeTruthy();
+    expect(within(table).getByText(/Mobilization/)).toBeTruthy();
+    expect(within(table).queryByText('Supplier invoices')).toBeNull();
+    expect(screen.getByTestId('wo-category-cat-plan').textContent).toContain(formatTableMoney('40.00', 'IDR'));
+    expect(screen.getByTestId('wo-category-cat-plan').textContent).toContain('Unknown');
+    expect(screen.getByTestId('wo-category-cat-only').textContent).toContain('No plan');
+    expect(screen.getByTestId(`wo-category-${UNCLASSIFIED_CATEGORY_ID}`).textContent).toContain('Uncategorised');
+    expect(screen.getByTestId(`wo-category-${UNCLASSIFIED_CATEGORY_ID}`).textContent).toContain(formatTableMoney('3.00', 'IDR'));
+    // The whole direct comparison and known-pairs subtotal remain separate and exact.
+    expect(screen.getByTestId('wo-category-direct-total').textContent).toContain(formatTableMoney('18.00', 'IDR'));
+    expect(screen.getByTestId('wo-category-subtotal').textContent).toContain(formatTableMoney('12.00', 'IDR'));
+    expect(screen.getByTestId('wo-category-subtotal').textContent).toContain(formatTableMoney('15.00', 'IDR'));
+    // Expanding the organisation category shows both source lines assigned to it, and nothing unassigned.
+    const toggle = within(screen.getByTestId('wo-category-cat-site')).getByRole('button', { name: /Site works/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('wo-category-item-cat-site-0')).toBeVisible();
+    expect(screen.getByTestId('wo-category-item-cat-site-1')).toBeVisible();
+    expect(screen.queryByTestId('wo-category-item-cat-site-2')).toBeNull();
+    expect(screen.queryByText('CL-1')).toBeNull();
+  });
+
+  it('hides configured category figures from a restricted reader', () => {
+    const workOrders = [wo('A', 'WO-1')];
+    const lines = [line({ workOrderId: 'A', amount: '10.00', categoryId: 'cat-site' })];
+    const d = { workOrders, plans: [], split: null, rollup: rollupProject({ workOrders, lines, plans: [], split: null, restricted: true,
+      categoryGroups: [{ workOrderId: 'A', currency: 'IDR', categories: [{ categoryId: 'cat-site', name: 'Site works', plan: '5.00', actual: '10.00' }] }] }) };
+    render(<PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} />);
+    expect(screen.getByRole('status').textContent).toMatch(/hidden for your role/i);
+    expect(screen.queryByTestId('wo-page-pva-categories')).toBeNull();
+  });
+});
+
+describe('MP3.12 the database category rollup on the work order page', () => {
+  const rollup = {
+    categories: [
+      { id: 'mat', name: 'Materials', archived: false, plan: '200.00', actual: '150.00' },
+      { id: 'old', name: 'Old works', archived: true, plan: null, actual: '10.00' },
+    ],
+    uncategorised: { actual: '50.00' },
+    unallocated: { plan: '300.00' },
+    lines: [{ source: 'expense_claim', recordId: 'claim-1', categoryId: 'mat' }],
+  };
+  const lines = () => [
+    line({ workOrderId: 'A', source: 'expense_claim', recordId: 'claim-1', amount: '150.00' }),
+    line({ workOrderId: 'A', source: 'expense_claim', recordId: 'claim-2', amount: '50.00' }),
+    line({ workOrderId: 'A', source: 'expense_claim', recordId: 'claim-3', amount: '10.00' }),
+  ];
+
+  it('shows the organisation categories, Uncategorised with its amount and the Unallocated plan', () => {
+    const d = data([wo('A', 'WO-1')], lines(), [{ id: 'p', workOrderId: 'A', disciplineId: null, kind: 'direct_budget', value: '500.00', note: null }]);
+    render(<MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} categoryRollup={rollup} /></MemoryRouter>);
+    expect(screen.getByTestId('wo-category-mat').textContent).toContain('Materials');
+    expect(screen.getByTestId('wo-category-mat').textContent).toContain(formatTableMoney('150.00', 'IDR'));
+    expect(screen.getByTestId('wo-category-old').textContent).toContain('Old works (archived)');
+    const unc = screen.getByTestId(`wo-category-${UNCLASSIFIED_CATEGORY_ID}`);
+    expect(unc.textContent).toContain('Uncategorised');
+    expect(unc.textContent).toContain(formatTableMoney('50.00', 'IDR'));
+    const una = screen.getByTestId('wo-category-unallocated');
+    expect(una.textContent).toContain('Unallocated');
+    expect(una.textContent).toContain(formatTableMoney('300.00', 'IDR'));
+    // Unallocated has a plan only: it stays out of the comparable subtotal (Materials 200 against 150 only).
+    expect(screen.getByTestId('wo-category-subtotal').textContent).toContain(formatTableMoney('200.00', 'IDR'));
+    // The source grouping is replaced, not shown beside it.
+    expect(screen.queryByText('Claims')).toBeNull();
+  });
+
+  it('compares each category with its own plan, in the difference card, the rows and their items, in Bahasa Indonesia', () => {
+    const i18n = createInstance();
+    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'common'], initImmediate: false, interpolation: { escapeValue: false },
+      resources: { id: { workOrderPva: idPva, common: idCommon }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    const d = data([wo('A', 'WO-1')], lines(), [{ id: 'p', workOrderId: 'A', disciplineId: null, kind: 'direct_budget', value: '200.00', note: null }]);
+    const over = { ...rollup, categories: [{ ...rollup.categories[0], plan: '100.00' }, rollup.categories[1]], unallocated: { plan: '100.00' } };
+    render(<I18nextProvider i18n={i18n}><MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} categoryRollup={over} /></MemoryRouter></I18nextProvider>);
+    // One category is over its plan. Uncategorised and Unallocated have only one of the two amounts, so they do not count.
+    expect(screen.getByTestId('wo-cost-figure-difference')).toHaveTextContent('Di atas rencana, 1 kategori');
+    const mat = screen.getByTestId('wo-category-mat');
+    expect(mat.textContent).toContain(`Lebih ${formatTableMoney('50.00', 'IDR')}`);
+    // The count noun follows the kind of the lines: the one line in Materials is a claim.
+    expect(mat).toHaveTextContent('1 klaim');
+    expect(mat).not.toHaveTextContent('claim');
+    // An unknown plan reads as not known yet, never as zero.
+    expect(screen.getByTestId('wo-category-old')).toHaveTextContent('—Belum diketahui');
+    const unc = screen.getByTestId(`wo-category-${UNCLASSIFIED_CATEGORY_ID}`);
+    expect(unc).toHaveTextContent('Tanpa kategori');
+    expect(unc).toHaveTextContent('—Belum diketahui');
+    // The two claims without a category are counted in Indonesian, not with the English fallback.
+    expect(unc).toHaveTextContent('2 klaim');
+    expect(unc).not.toHaveTextContent('claims');
+    expect(screen.getByTestId('wo-category-unallocated')).toHaveTextContent('Belum dialokasikan');
+    // Only the claim the database put in Materials opens under Materials.
+    fireEvent.click(within(mat).getByRole('button', { name: /Materials/ }));
+    fireEvent.click(within(screen.getByTestId('wo-category-item-mat-0')).getByRole('button'));
+    expect(screen.getByTestId('wo-category-line-claim-1')).toBeInTheDocument();
+    expect(screen.queryByTestId('wo-category-line-claim-2')).toBeNull();
+  });
+
+  describe('while the category read has no answer', () => {
+    const plan: PlanLine[] = [{ id: 'p', workOrderId: 'A', disciplineId: null, kind: 'direct_budget', value: '500.00', note: null }];
+    const show = (categoryRead: React.ComponentProps<typeof PlanVsActualSection>['categoryRead'], restricted = false) =>
+      render(<MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(data([wo('A', 'WO-1')], lines(), plan, restricted))} disciplines={[]} categoryRollup={null} categoryRead={categoryRead} /></MemoryRouter>);
+    const otherFiguresStay = () => {
+      expect(screen.getByTestId('wo-cost-figure-plan').textContent).toContain(formatTableMoney('500.00', 'IDR'));
+      expect(screen.getByTestId('wo-cost-figure-actual').textContent).toContain(formatTableMoney('210.00', 'IDR'));
+      // Neither the table nor the source grouping stands in for the missing answer.
+      expect(screen.queryByTestId('wo-page-pva-categories')).toBeNull();
+      expect(screen.queryByTestId('wo-category-claims')).toBeNull();
+    };
+
+    it('shows the loading state in place of the table while it loads', () => {
+      show({ isPending: true, isError: false, error: null, refetch: vi.fn() });
+      expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+      otherFiguresStay();
+    });
+
+    it('shows the read error with a retry when it fails', () => {
+      const refetch = vi.fn();
+      show({ isPending: false, isError: true, error: new Error('network'), refetch });
+      expect(screen.getByText('Cost by category could not be loaded.')).toBeInTheDocument();
+      otherFiguresStay();
+      fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+      expect(refetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the hidden-figures line, not an error, when the category read is refused', () => {
+      show({ isPending: false, isError: true, error: Object.assign(new Error('not authorized'), { code: '42501' }), refetch: vi.fn() });
+      expect(screen.getByTestId('wo-page-pva-categories-hidden')).toHaveTextContent(/hidden for your role/i);
+      expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+      otherFiguresStay();
+    });
+
+    it('keeps the hidden-figures line for a caller who may not read costs, whose category read never starts', () => {
+      show({ isPending: true, isError: false, error: null, refetch: vi.fn() }, true);
+      expect(screen.getByTestId('wo-page-pva-hidden')).toHaveTextContent(/hidden for your role/i);
+      expect(screen.queryByTestId('liststate-loading')).toBeNull();
+      expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+    });
+  });
+
+  it('shows no Uncategorised and no Unallocated row when the database returns none', () => {
+    const d = data([wo('A', 'WO-1')], [lines()[0]]);
+    render(<MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]}
+      categoryRollup={{ ...rollup, categories: [rollup.categories[0]], uncategorised: null, unallocated: null }} /></MemoryRouter>);
+    expect(screen.queryByTestId(`wo-category-${UNCLASSIFIED_CATEGORY_ID}`)).toBeNull();
+    expect(screen.queryByTestId('wo-category-unallocated')).toBeNull();
+  });
+
+  it('keeps the source grouping while the organisation has no category on this work order', () => {
+    const d = data([wo('A', 'WO-1')], [line({ workOrderId: 'A', source: 'vendor_bill', amount: '40.00' })]);
+    render(<MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]}
+      categoryRollup={{ categories: [], uncategorised: { actual: '40.00' }, unallocated: null, lines: [] }} /></MemoryRouter>);
+    expect(screen.getByTestId('wo-category-invoice')).toBeTruthy();
+    expect(screen.queryByTestId(`wo-category-${UNCLASSIFIED_CATEGORY_ID}`)).toBeNull();
   });
 });

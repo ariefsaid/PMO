@@ -1,4 +1,3 @@
-import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
@@ -22,7 +21,7 @@ import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useBelowReorder, useReorderSuggestion, useSetReorderLevel, useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
-import { formatQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useRequestPurchase } from '@/src/components/stock/useRequestPurchase';
@@ -83,7 +82,7 @@ const StockReorder: React.FC = () => {
     if (dirty && (after !== undefined || nextItem !== itemId || nextWarehouse !== warehouseId)) guardLeave(apply);
     else apply();
   };
-  const startEdit = (lv: string, qty: string | null) => { const values = { level: lv, quantity: qty ?? '' }; setLevel(values.level); setQuantity(values.quantity); setEditBaseline(values); setFormErrors({}); setSubmitError(null); setEditing(true); };
+  const startEdit = (lv: string, qty: string | null) => { const values = { level: unitCostFieldText(lv), quantity: qty ? unitCostFieldText(qty) : '' }; setLevel(values.level); setQuantity(values.quantity); setEditBaseline(values); setFormErrors({}); setSubmitError(null); setEditing(true); };
 
   const save = async (a: { level: string | null; quantity?: string | null }, okKey: 'saved' | 'cleared', target = { warehouseId, itemId }) => {
     setSubmitError(null);
@@ -102,9 +101,9 @@ const StockReorder: React.FC = () => {
 
   const submitEdit = () => {
     const errs: { level?: string; quantity?: string } = {};
-    // A decimal-comma locale types "45,5"; the RPC takes the point form.
-    const lv = normalizeDecimal(level);
-    const qty = normalizeDecimal(quantity);
+    // The typed text is read in the viewer's convention; the RPC takes the point form.
+    const lv = readQuantity(level);
+    const qty = readQuantity(quantity);
     if (!LEVEL_RE.test(lv)) errs.level = t('reorder.errors.levelInvalid');
     if (qty !== '' && !isPositive(qty)) errs.quantity = t('reorder.errors.quantityInvalid');
     setFormErrors(errs);
@@ -193,7 +192,6 @@ const StockReorder: React.FC = () => {
       exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('reorder.worklist.title')} /> }}
       showing={unknown ? undefined : { shown: rows.length, total: loaded.length }}
     >
-      <IndividualDecisionNotice purchase />
       {!canEdit && <p className="mb-3 text-control text-muted-foreground">{t('reorder.readOnlyHint')}</p>}
 
       <h2 className="mb-2 px-3 text-base font-semibold">{t('reorder.worklist.title')}</h2>

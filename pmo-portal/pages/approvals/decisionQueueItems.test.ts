@@ -497,4 +497,12 @@ describe('decisionQueueItems — unified mapping, ordering, search, and paginati
     const ts = items.find((i) => i.key === 'timesheets:ts-fmt')!;
     expect(ts.amountLabel).toBe('12.5 hours');
   });
+
+  it('writes an ISO day inside a database-listed title as a plain date', () => {
+    const items = buildDecisionQueueItems({
+      entries: [{ key: 'daily_report:d9', kind: 'daily_report', createdAt: '2026-12-20T07:00:00Z', row: { kind: 'daily_report', recordId: 'd9', projectId: null, title: 'WO-1 · Piling · 2026-12-20', createdAt: '2026-12-20T07:00:00Z' } }] as unknown as ApprovalPopulationEntry[],
+      scope: 'all', allowedKinds: allAllowed, search: '', scopeLabels, t, now: NOW, materialHeadersById: new Map(),
+    });
+    expect(items[0].title).toBe('WO-1 · Piling · 20 Dec 2026');
+  });
 });

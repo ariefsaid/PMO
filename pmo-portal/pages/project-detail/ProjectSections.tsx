@@ -22,6 +22,7 @@ import {
   IssuesTab, ProcurementTab, OverviewContent, TasksTab, WorkOrdersTab, preloadProjectTab,
 } from './lazyProjectChunks';
 import { useOverdueReceivables } from '@/src/hooks/useProjectPosition';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { useBudgetFirstContent } from './BudgetFirstContentContext';
 
 import { AREAS, type Area } from './projectDetailAreas';
@@ -54,6 +55,8 @@ interface Props {
   isPipeline: boolean;
   header: React.ReactNode;
   afterHeader?: React.ReactNode;
+  /** A muted note at the end of the section tab row (the record's last update). */
+  tabsEnd?: React.ReactNode;
   back?: { label: string; onBack: () => void };
   /** The overview's shared read has not answered: the shell shows, the overview content loads. */
   overviewPending?: boolean;
@@ -133,7 +136,7 @@ function useVisibleAreas(isPipeline: boolean): Area[] {
 }
 
 /** The project's areas as tabs under one header (owner pick A+C, #1402); activity opens from the Overview foot. */
-const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, afterHeader, back, overviewPending = false, openExternalActivity }) => {
+const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, afterHeader, tabsEnd, back, overviewPending = false, openExternalActivity }) => {
   const lens = useLens();
   const firstContentReady = useAfterFirstData();
   const { ready: budgetContentReady } = useBudgetFirstContent();
@@ -205,6 +208,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
         ]}
         header={header}
         afterHeader={afterHeader}
+        tabsEnd={tabsEnd}
         back={back}
         items={items}
         value={panel}
@@ -220,7 +224,12 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
       <div role="tabpanel" id={tabPanelId('project-detail', panel)} aria-labelledby={tabId('project-detail', panel)} data-testid={tabPanelId('project-detail', panel)} className="pt-0">
         <Suspended>
           {panel === 'overview' && overviewPending
-            ? <ListState variant="loading" shape="detail" rows={6} className="min-h-80" testId="project-detail-panel-loading" />
+            // The waiting sections carry their real titles, so the page keeps its shape and a slow one names itself.
+            ? <div data-testid="project-detail-panel-loading" className="flex flex-col gap-[var(--space-panel-gap)]">
+              {[t('projectDetail.money.positionTitle', 'Money position'), t('projectDetail.cost.title', 'Budget'), t('projectDetail.delivery.timelineTitle', 'Phase timeline')].map((title) => (
+                <RecordSection key={title} title={title}><ListState variant="loading" rows={3} section={title} holdClass="min-h-24" /></RecordSection>
+              ))}
+            </div>
             : panel === 'overview'
             ? <OverviewContent project={project} isPipeline={isPipeline} onOpen={setArea} lens={lens}
                 activity={isPipeline ? null : <ActivityFooter projectId={project.id} initialOpen={area === 'activity' && !openExternalActivity} openExternal={openExternalActivity} />} />

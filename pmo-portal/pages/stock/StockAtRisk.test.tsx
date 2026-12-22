@@ -61,7 +61,7 @@ describe('StockAtRisk (#2694)', () => {
     expect(within(first).getAllByText(/3,000/).length).toBeGreaterThan(0);
     expect(within(first).getAllByText(/2,500/).length).toBeGreaterThan(0);
     expect(within(first).getAllByText(/500/).length).toBeGreaterThan(0);
-    expect(within(table).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(['SITE-ASite A', 'SITE-CSite C']);
+    expect(within(table).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(['Site ASITE-A', 'Site CSITE-C']);
   });
 
   it('pages locations without changing the count or summary', async () => {
@@ -85,7 +85,9 @@ describe('StockAtRisk (#2694)', () => {
     expect(summary).toHaveTextContent(/3,750/);   // 3,000 + 750
     expect(screen.getByText('1 above cover')).toBeInTheDocument();
     expect(screen.getByText('1 no cover recorded')).toBeInTheDocument();
-    expect(screen.getByText('The risk amount includes the whole stock value at locations with no cover recorded.')).toBeInTheDocument();
+    // The scope sentences sit behind the page help, not above the table.
+    await userEvent.click(screen.getByRole('button', { name: /^About/ }));
+    expect(await screen.findByText(/The risk amount includes the whole stock value at locations with no cover recorded\./)).toBeInTheDocument();
     expect(screen.getAllByText('2 locations').length).toBeGreaterThan(0);
   });
 
@@ -108,7 +110,8 @@ describe('StockAtRisk (#2694)', () => {
       reports.atRisk.mockResolvedValue([row({ coverValue: null, atRisk: '3000.00' })]);
       renderPage();
       expect(await screen.findByText('1 tanpa perlindungan tercatat')).toBeInTheDocument();
-      expect(screen.getByText(stockId.atRisk.noCoverRiskBasis)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: /^(About|Tentang)/ }));
+      expect(await screen.findByText(new RegExp(stockId.atRisk.noCoverRiskBasis.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBeInTheDocument();
       expect(screen.queryByText(/di atas perlindungan/)).not.toBeInTheDocument();
     } finally {
       await i18next.changeLanguage('en');

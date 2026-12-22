@@ -14,11 +14,11 @@ it('shows who asks, how much and how long the item has waited at the top of the 
   expect(screen.getByTestId('decision-evidence-age')).toHaveTextContent(/21 days · since 27 Nov/);
 });
 
-it('shows a dash for a missing requester or amount and Today for a same-day item', () => {
+it('leaves out a missing requester or amount and says Today for a same-day item', () => {
   render(<DecisionEvidenceFacts item={{ requester: null, amountLabel: null, ageDays: 0, createdAt: '2026-12-21T08:00:00Z' }} />);
   const facts = screen.getByRole('list', { name: 'Decision facts' });
-  expect(within(facts).getByText('Requested by').nextSibling).toHaveTextContent('—');
-  expect(within(facts).getByText('Amount').nextSibling).toHaveTextContent('—');
+  expect(within(facts).queryByText('Requested by')).toBeNull();
+  expect(within(facts).queryByText('Amount')).toBeNull();
   expect(screen.getByTestId('decision-evidence-age')).toHaveTextContent(/^Today/);
 });
 
@@ -74,4 +74,25 @@ it('names each kind\'s open link the same way and draws none for a kind with no 
   expect(screen.getByRole('link', { name: 'Open claim' })).toHaveAttribute('href', '/expenses/e1');
   view.rerender(<MemoryRouter><DecisionEvidenceHeader item={{ ...(headerItem as object), kind: 'timesheets', href: null } as never} /></MemoryRouter>);
   expect(screen.queryByRole('link')).toBeNull();
+});
+
+it('tells the approver to reload the evidence before deciding', () => {
+  render(<DecisionBarFrame visible title="P25" evidenceFailed bulk={null}><span /></DecisionBarFrame>);
+  expect(within(screen.getByRole('region', { name: 'Decision bar' })).getByRole('status')).toHaveTextContent('Evidence has not loaded. Reload it before you decide.');
+});
+
+it('draws the record code at the same small size as the kind badge line', () => {
+  render(<MemoryRouter><DecisionEvidenceHeader item={{ kind: 'procurement', kindLabel: 'Procurement', code: 'PR-1', title: 'T', href: '/procurement/1', projectName: null, ...item }} /></MemoryRouter>);
+  expect(screen.getByTestId('decision-evidence-code')).toHaveClass('text-xs');
+});
+
+it('leaves out the requester fact for a timesheet, whose title already names the person, instead of showing its week there', () => {
+  render(<MemoryRouter><DecisionEvidenceHeader item={{ kind: 'timesheets', kindLabel: 'Timesheets', code: null, title: 'Tomas Beck', href: null, projectName: null, ...item, requester: 'Week of 14 Dec' }} /></MemoryRouter>);
+  expect(screen.queryByText('Requested by')).toBeNull();
+  expect(screen.queryByText('Week of 14 Dec')).toBeNull();
+});
+
+it('keeps the evidence title at base size on a phone and large from desktop width', () => {
+  render(<MemoryRouter><DecisionEvidenceHeader item={{ kind: 'procurement', kindLabel: 'Procurement', code: 'PR-1', title: 'T', href: null, projectName: null, ...item }} /></MemoryRouter>);
+  expect(screen.getByRole('heading', { name: 'T' }).className).toMatch(/text-base.*lg:text-lg/);
 });

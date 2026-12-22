@@ -66,7 +66,7 @@ describe('TimesheetGrid localized operational copy', () => {
     expect(screen.getByText('Minggu ini 8 jam')).toBeInTheDocument();
     expect(screen.getByLabelText('Jam North Annex, Sen')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tambahkan catatan untuk North Annex' })).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('Hanya 0–24 jam');
+    expect(screen.getByRole('alert')).toHaveTextContent('0-24 saja');
   });
 
   it('keeps the same grid copy in English', async () => {

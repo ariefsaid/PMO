@@ -3,7 +3,8 @@ import { useOptionalPageParam } from '@/src/hooks/usePageParam';
 import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { ListFooterContext } from '@/src/components/templates/table/ListFooterContext';
 import { useTranslation } from 'react-i18next';
-import { ListState, useListStateCopy } from '@/src/components/blocks/ListState';
+import { ListState } from '@/src/components/blocks/ListState';
+import { useListStateCopy } from '@/src/components/blocks/useListStateCopy';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 import SalesKanbanBoard from '../../components/SalesKanbanBoard';
 import DraggableSalesBoard from './DraggableSalesBoard';
@@ -267,7 +268,7 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
   return (
     <>
       <p
-        className="mb-2 px-[var(--space-content-inset)] text-sm text-muted-foreground"
+        className="sr-only"
         role="status"
         data-testid="pipeline-result-count"
       >
