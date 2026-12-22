@@ -170,9 +170,13 @@ const Materials: React.FC = () => {
 
   const columns: Column<StockItemPageRow>[] = useMemo(() => [
     {
-      key: 'code', header: t('setup.columns.code'), label: t('setup.columns.code'), kind: 'primary', rowHeader: true, sortKey: 'code',
+      key: 'identity', header: t('setup.columns.name'), label: t('setup.columns.name'), kind: 'primary', rowHeader: true, sortKey: 'identity',
       cell: (r) => <RecordNameCell name={r.name} code={r.code} strong className={r.archived_at ? 'opacity-60' : undefined} />,
-      exportValue: (r) => r.code,
+      exportValue: (r) => r.name,
+    },
+    {
+      key: 'code', header: t('setup.columns.code'), label: t('setup.columns.code'), sortKey: 'code', defaultHidden: true,
+      cell: (r) => <span className="record-id">{r.code}</span>, exportValue: (r) => r.code,
     },
     { key: 'unit', header: t('setup.columns.unit'), label: t('setup.columns.unit'), cell: (r) => <span>{unitName.get(r.unit_id) ?? ''}</span> },
     { key: 'category', header: t('materialList.columns.category', 'Category'), label: t('materialList.columns.category', 'Category'), cell: (r) => (r.material_category_id ? <span>{categoryName.get(r.material_category_id) ?? '–'}</span> : <span className="text-muted-foreground">–</span>) },

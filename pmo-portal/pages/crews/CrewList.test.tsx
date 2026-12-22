@@ -55,7 +55,7 @@ describe('crew master', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create crew' }));
     expect(h.create).toHaveBeenCalledWith(expect.objectContaining({ roles: [{ name: 'Welder', headcount: 2 }] }));
   });
-  beforeEach(() => { h.members = []; h.roles = []; h.workers = []; h.setRole.mockClear(); h.crews = []; h.role = 'Admin'; h.jobRole = null; h.create.mockClear(); h.placeNew.mockClear(); });
+  beforeEach(() => { window.localStorage.clear(); h.members = []; h.roles = []; h.workers = []; h.setRole.mockClear(); h.crews = []; h.role = 'Admin'; h.jobRole = null; h.create.mockClear(); h.placeNew.mockClear(); });
   it('#2812 retries a failed people lookup from the picker', async () => {
     h.crews = [{ id: 'crew', code: 'C1', name: 'Crew one', kind: 'own', field_controller_id: null, vendor_company_id: null }];
     h.workersFailed = true;
@@ -98,6 +98,22 @@ describe('crew master', () => {
     expect(screen.getByRole('button', { name: 'Create crew' })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Create crew' }));
     await waitFor(() => expect(h.create).toHaveBeenCalledWith(expect.objectContaining({ input: expect.objectContaining({ discipline_id: 'd1' }) })));
+  });
+  it('keeps the code as an optional column that shows from the chooser and sorts the rows', async () => {
+    const user = userEvent.setup();
+    h.crews = [
+      { id: 'c2', code: 'C2', name: 'Alpha crew', kind: 'own', field_controller_id: null, vendor_company_id: null },
+      { id: 'c1', code: 'C1', name: 'Beta crew', kind: 'own', field_controller_id: null, vendor_company_id: null },
+    ];
+    render(<ToastProvider><CrewList creating={false} onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
+    expect(screen.queryByRole('columnheader', { name: /Code/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /columns/i }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Code' }));
+    await user.keyboard('{Escape}');
+    await user.click(within(screen.getByRole('columnheader', { name: /Code/ })).getByRole('button'));
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent('Beta crew');
+    expect(rows[1]).toHaveTextContent('Alpha crew');
   });
   it('fix/walk-people item 7: one field picks someone or types a new name, and places them with one atomic action; no login field here', async () => {
     const user = userEvent.setup();

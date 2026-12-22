@@ -335,7 +335,7 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
   };
   const columns: Column<CrewRow>[] = [
     { key: 'name', header: t('crews:name', 'Name'), kind: 'primary', rowHeader: true, primaryTitle: (c) => c.name, cell: (c) => <RecordNameCell name={c.name} code={c.code} strong />, exportValue: (c) => c.name },
-    { key: 'code', header: t('crews:code', 'Code'), exportOnly: true, cell: (c) => c.code, exportValue: (c) => c.code },
+    { key: 'code', header: t('crews:code', 'Code'), defaultHidden: true, cell: (c) => <span className="record-id">{c.code}</span>, sortValue: (c) => c.code, exportValue: (c) => c.code },
     { key: 'kind', header: t('crews:kind', 'Crew type'), size: 150, cell: (c) => (c.kind === 'vendor' ? t('crews:kindVendor', 'Vendor crew') : t('crews:kindOwn', 'Own staff')) },
     { key: 'controller', header: t('crews:controller', 'Field controller'), minSize: 190, cell: (c) => controllerName(c.field_controller_id) },
   ];
@@ -347,7 +347,7 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
         <ListState variant="error" title={t('crews:error', "Couldn't load crews")} onRetry={() => void crews.refetch()} retryLabel={t('crews:retry', 'Retry')} />
       )}
       {!crews.isPending && !crews.isError && (
-        <DataTable<CrewRow> rows={rows} columns={columns} paginateRows total={rows.length} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }} rowKey={(c) => c.id} tableId="crews-table"
+        <DataTable<CrewRow> rows={rows} columns={columns} showColumnChooser paginateRows total={rows.length} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }} rowKey={(c) => c.id} tableId="crews-table"
           onActivate={(c) => setSelected(c.id)}
           rowLabel={(c) => t('crews:rowLabel', 'Show the people in {{name}}', { name: c.name })}
           rowMenu={(c) => (canManage ? [{ label: t('crews:archive', 'Archive'), onClick: () => setArchiving(c) }] : [])}
