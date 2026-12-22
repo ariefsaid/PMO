@@ -168,6 +168,7 @@ export default function ReceivablesPage() {
     <ListPage
       forceFrame
       embeddedExportToHeader
+      headerActionBesideOnPhone={false}
       title={t('finance:receivables.title', 'Receivables')}
       countLine={(view === 'invoices' ? pagePosition.invoiceCount : pagePosition.paymentCount) == null ? undefined
         : view === 'invoices' ? t('finance:receivables.invoiceCount', { count: pagePosition.invoiceCount, defaultValue: '{{count}} invoices' })
