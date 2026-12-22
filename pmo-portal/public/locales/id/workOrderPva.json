@@ -310,7 +310,9 @@
     "viewLedger_one": "Lihat {{count}} baris di buku biaya",
     "moreLines_one": "Tampilkan {{count}} baris lagi",
     "moreLines_other": "Tampilkan {{count}} baris lagi",
-    "moreLinesBatch": "Tampilkan {{shown}} lagi ({{remaining}} tersisa)"
+    "moreLinesBatch": "Tampilkan {{shown}} lagi ({{remaining}} tersisa)",
+    "notCounted": "Belum dihitung",
+    "allocated": "dialokasikan"
   },
   "figures": {
     "plan": "Rencana biaya",

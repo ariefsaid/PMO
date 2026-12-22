@@ -2,9 +2,7 @@ import React, { useState } from 'react';
 import { breakdownTotals } from '@/src/lib/breakdownTotals';
 import { formatQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
-import { DataTable, type Column } from '@/src/components/templates/table';
-
-interface BreakdownRow { key: string; head: React.ReactNode; quantity: React.ReactNode; actual?: React.ReactNode }
+import { BreakdownTable, type BreakdownTableRow } from '@/src/components/blocks/BreakdownTable';
 
 export interface BreakdownItem {
   key: string;
@@ -37,22 +35,19 @@ export const ExpandableBreakdown: React.FC<{
   const [showAll, setShowAll] = useState<string[]>([]);
   const toggle = (key: string, setter: React.Dispatch<React.SetStateAction<string[]>>) =>
     setter((old) => old.includes(key) ? old.filter((value) => value !== key) : [...old, key]);
-  const rows: BreakdownRow[] = [{ key: 'category', head: <button type="button" className="min-h-11 text-left" aria-expanded={categoryOpen} onClick={() => setCategoryOpen(!categoryOpen)}><span aria-hidden="true">{categoryOpen ? '▾' : '▸'} </span>{title}</button>, quantity: categoryQuantity, actual: categoryActual }];
+  const rows: BreakdownTableRow[] = [{ key: 'category', label: title, expandable: true, expanded: categoryOpen, onToggle: () => setCategoryOpen(!categoryOpen), cells: { quantity: categoryQuantity, actual: categoryActual } }];
   if (categoryOpen) for (const item of items) {
     const open = openItems.includes(item.key);
-    rows.push({ key: item.key, head: <button type="button" className="min-h-11 pl-4 text-left" aria-expanded={open} onClick={() => toggle(item.key, setOpenItems)}><span aria-hidden="true">{open ? '▾' : '▸'} </span>{item.label}</button>, quantity: item.quantity, actual: item.actual });
+    rows.push({ key: item.key, depth: 1, label: item.label, expandable: true, expanded: open, onToggle: () => toggle(item.key, setOpenItems), cells: { quantity: item.quantity, actual: item.actual } });
     if (open) {
       const allLines = item.lines ?? [];
       const lines = showAll.includes(item.key) ? allLines : allLines.slice(0, 4);
-      if (item.detail) rows.push({ key: `${item.key}:detail`, head: <div className="pl-8">{item.detail}</div>, quantity: null });
-      rows.push(...lines.map((line) => ({ key: `${item.key}:${line.key}`, head: <span className="block pl-8">{line.content}</span>, quantity: null })));
-      if (allLines.length > 4 && !showAll.includes(item.key)) rows.push({ key: `${item.key}:more`, head: <button type="button" className="min-h-11 pl-8 text-left text-primary-text underline" onClick={() => toggle(item.key, setShowAll)}>{showAllLabel}</button>, quantity: null });
+      if (item.detail) rows.push({ key: `${item.key}:detail`, depth: 2, label: item.detail, cells: {} });
+      rows.push(...lines.map((line): BreakdownTableRow => ({ key: `${item.key}:${line.key}`, depth: 2, label: line.content, cells: {} })));
+      if (allLines.length > 4 && !showAll.includes(item.key)) rows.push({ key: `${item.key}:more`, depth: 2, label: <button type="button" className="min-h-11 text-left text-primary-text underline" onClick={() => toggle(item.key, setShowAll)}>{showAllLabel}</button>, cells: {} });
     }
   }
-  const columns: Column<BreakdownRow>[] = [
-    { key: 'head', header: itemLabel, rowHeader: true, cell: (row) => row.head },
-    { key: 'quantity', header: quantityLabel, align: 'num', cell: (row) => row.quantity },
-    ...(actualLabel ? [{ key: 'actual', header: actualLabel, keepWhenBlank: true, align: 'num' as const, cell: (row: BreakdownRow) => row.actual ?? null }] : []),
-  ];
-  return <div data-testid={testId}><DataTable<BreakdownRow> embedded sortable={false} compactRows rows={rows} columns={columns} rowKey={(row) => row.key} tableId={testId ?? 'expandable-breakdown'} accessibleName={title} /></div>;
+  return <BreakdownTable testId={testId} tableId={testId ?? 'expandable-breakdown'} caption={title} firstColumn={itemLabel}
+    columns={actualLabel ? ['quantity', 'actual'] : ['quantity']}
+    columnLabels={{ plan: '', difference: '', status: '', quantity: quantityLabel, actual: actualLabel ?? '' }} rows={rows} />;
 };

@@ -48,6 +48,13 @@ describe('receivables queue: the client and invoice code share one cell', () => 
     expect(button.querySelector('svg')).not.toBeNull();
   });
 
+  it('has no separate "#" column: the header row holds only the Client column and the grid\'s own columns', () => {
+    grid();
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim());
+    expect(headers).not.toContain('#');
+    expect(screen.queryByRole('columnheader', { name: '#' })).not.toBeInTheDocument();
+  });
+
   it('keeps the open control on the cell, named by the invoice', async () => {
     const { onOpen } = grid();
     await userEvent.click(screen.getByRole('button', { name: 'Open DEMO-SI-240-0001' }));

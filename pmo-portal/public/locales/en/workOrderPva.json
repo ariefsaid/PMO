@@ -310,7 +310,9 @@
     "showAllCosts": "Show all costs",
     "moreLines_one": "Show {{count}} more line",
     "moreLines_other": "Show {{count}} more lines",
-    "moreLinesBatch": "Show {{shown}} more ({{remaining}} left)"
+    "moreLinesBatch": "Show {{shown}} more ({{remaining}} left)",
+    "notCounted": "Not counted yet",
+    "allocated": "allocated"
   },
   "figures": {
     "plan": "Cost plan",
