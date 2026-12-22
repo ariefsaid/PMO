@@ -13,9 +13,8 @@
 --
 -- The map. One row per cost type and start date: from that date the cost type belongs to that category (or to none).
 -- The first mapping of a cost type applies from the start ('-infinity'), because no cost had a category before it.
--- Every later change starts today or later, in the organisation's time zone, so a cost already dated keeps its category.
--- A change dated after today may be replaced before it starts. A started row (dated today or earlier) never changes: a
--- later change to it becomes a new row from tomorrow. Only an active Admin
+-- Every later change starts tomorrow at the earliest, in the organisation's time zone, so no cost dated today or earlier
+-- ever moves; a change dated today or earlier is refused. A change that has not started may be replaced. Only an active Admin
 -- writes, through set_work_order_cost_category_map; members read their own organisation's rows.
 --
 -- The rollup. work_order_cost_category_rollup(work order) returns one work order's direct cost per category in the
@@ -109,25 +108,18 @@ begin
                   where m.org_id = v_org and m.budget_category is not distinct from v_type
                     and m.labour_class_id is not distinct from p_labour_class_id)
     into v_mapped;
-  v_from := coalesce(p_effective_from, case when v_mapped then v_today else '-infinity'::date end);
-  -- Ruling 6: a change never reaches a cost already dated before today. Only the first mapping reaches back.
-  if v_from < v_today and not (v_from = '-infinity'::date and not v_mapped) then
-    raise exception 'WOCC_MAP_PAST: a mapping change starts today or later; past costs keep their category' using errcode = '22023';
+  v_from := coalesce(p_effective_from, case when v_mapped then v_today + 1 else '-infinity'::date end);
+  -- Ruling 6: a change to a mapped cost type never reaches a cost dated today or earlier. The first mapping keeps its
+  -- rule: from the start, or from a date of today or later.
+  if (v_mapped and v_from <= v_today) or (not v_mapped and v_from < v_today and v_from <> '-infinity'::date) then
+    raise exception 'WOCC_MAP_PAST: a mapping change starts tomorrow or later; costs dated today or earlier keep their category' using errcode = '22023';
   end if;
 
+  -- Only a row that has not started can be found here, so replacing it moves no cost.
   select * into v_row from public.work_order_cost_category_maps m
    where m.org_id = v_org and m.budget_category is not distinct from v_type
      and m.labour_class_id is not distinct from p_labour_class_id and m.effective_from = v_from
    for update;
-  -- A row that has started (dated today or earlier) never changes: costs dated today keep the category it gave them.
-  -- The change becomes a new row from tomorrow, which may itself be replaced until it starts.
-  if found and v_row.effective_from <= v_today then
-    v_from := v_today + 1;
-    select * into v_row from public.work_order_cost_category_maps m
-     where m.org_id = v_org and m.budget_category is not distinct from v_type
-       and m.labour_class_id is not distinct from p_labour_class_id and m.effective_from = v_from
-     for update;
-  end if;
   if found then
     if v_row.category_id is not distinct from p_category_id then
       return v_row;

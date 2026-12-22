@@ -64,7 +64,7 @@ describe('CostCategoryMapping', () => {
     await waitFor(() => expect(h.set).toHaveBeenCalledWith({ type: { labourClassId: 'cls-1' }, categoryId: 'lab', effectiveFrom: null }));
   });
 
-  it('dates a later change today by default and offers only live categories', async () => {
+  it('dates a later change tomorrow by default and offers only live categories', async () => {
     h.maps = [map({})];
     const user = setup();
     await user.click(screen.getByRole('button', { name: 'Change Materials' }));
@@ -73,7 +73,7 @@ describe('CostCategoryMapping', () => {
     expect([...select.options].map((o) => o.textContent)).toEqual(['No category', 'Materials', 'Labour']);
     await user.selectOptions(select, 'lab');
     await user.click(screen.getByRole('button', { name: 'Save mapping' }));
-    await waitFor(() => expect(h.set).toHaveBeenCalledWith({ type: { budgetCategory: 'Materials' }, categoryId: 'lab', effectiveFrom: '2026-12-22' }));
+    await waitFor(() => expect(h.set).toHaveBeenCalledWith({ type: { budgetCategory: 'Materials' }, categoryId: 'lab', effectiveFrom: '2026-12-23' }));
   });
 
   it('shows a database refusal in the form', async () => {
@@ -83,7 +83,7 @@ describe('CostCategoryMapping', () => {
     await user.click(screen.getByRole('button', { name: 'Change Materials' }));
     await user.selectOptions(screen.getByLabelText('Cost category'), 'lab');
     await user.click(screen.getByRole('button', { name: 'Save mapping' }));
-    expect(await screen.findByText(/Costs before it keep their category/)).toBeTruthy();
+    expect(await screen.findByText(/Costs dated today or earlier keep their category/)).toBeTruthy();
   });
 
   it('is read-only for everyone but an Admin', () => {
@@ -99,5 +99,18 @@ describe('CostCategoryMapping', () => {
     expect(screen.getByText('Cost category mapping could not be loaded.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(h.refetch).toHaveBeenCalled();
+  });
+
+  it('refuses a change dated today for a mapped cost type and saves nothing', async () => {
+    h.maps = [map({})];
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'Change Materials' }));
+    const date = screen.getByLabelText('Applies from') as HTMLInputElement;
+    expect(date.value).not.toBe('');
+    await user.clear(date);
+    await user.type(date, '2026-12-22');
+    expect(screen.getAllByText(/Costs dated today or earlier keep their category/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Save mapping' })).toBeDisabled();
+    expect(h.set).not.toHaveBeenCalled();
   });
 });

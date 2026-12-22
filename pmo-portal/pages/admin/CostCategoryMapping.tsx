@@ -9,6 +9,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { formatDate } from '@/src/lib/format';
+import { addDays } from '@/src/lib/reports/months';
 import { Constants } from '@/src/lib/supabase/database.types';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -21,7 +22,7 @@ import { costTypeKey, mappingInForce, nextMappingChange, type CostType } from '@
 /**
  * MP 3.12: map the organisation's cost types to its cost categories. A cost type is what a cost record says about
  * itself: the budget category of a purchase, claim or equipment hire rate, or the labour class of priced labour.
- * The first mapping of a cost type applies to every cost. A later change starts today or later (owner ruling 6):
+ * The first mapping of a cost type applies to every cost. A later change starts tomorrow at the earliest (owner ruling 6):
  * a cost dated before it keeps its category. The database (migration 3043) enforces both; this screen is UX.
  */
 interface Row { type: CostType; label: string }
@@ -116,20 +117,22 @@ const MappingForm: React.FC<{
 }> = ({ row, today, mapped, current, options, onClose, onSave }) => {
   const { t } = useTranslation(['common', 'workOrderCost']);
   const [category, setCategory] = useState(current ?? NONE);
-  const [from, setFrom] = useState(today);
+  // Owner decision of 22 Dec: a change to a mapped cost type starts tomorrow at the earliest, so no cost dated today moves.
+  const earliest = addDays(today, 1);
+  const [from, setFrom] = useState(earliest);
   const [pending, setPending] = useState(false);
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   const refusals: Record<string, string> = {
     '42501': t('workOrderCost:mapping.adminOnly', 'Only an Admin can change the cost category mapping.'),
-    '22023': t('workOrderCost:mapping.pastDate', 'A change starts today or later. Costs before it keep their category.'),
+    '22023': t('workOrderCost:mapping.pastDate', 'A change starts tomorrow or later. Costs dated today or earlier keep their category.'),
     '23514': t('workOrderCost:mapping.liveCategory', 'Choose a live cost category.'),
   };
-  const pastDate = mapped && from < today;
+  const pastDate = mapped && from < earliest;
   const invalid = pastDate || (mapped && !from);
   return <EntityFormModal open
     title={t('workOrderCost:mapping.formTitle', 'Map {{name}}', { name: row.label })}
     submitLabel={t('workOrderCost:mapping.save', 'Save mapping')} submitDisabled={invalid || pending} loading={pending}
-    dirty={category !== (current ?? NONE) || from !== today} submitError={submitError}
+    dirty={category !== (current ?? NONE) || from !== earliest} submitError={submitError}
     onClose={onClose}
     onSubmit={(e) => {
       e.preventDefault();
@@ -143,8 +146,8 @@ const MappingForm: React.FC<{
     <FormGrid>
       <SelectField id="cost-category-mapping-category" label={t('workOrderCost:mapping.category', 'Cost category')} value={category} onChange={setCategory}
         options={[{ value: NONE, label: t('workOrderCost:mapping.none', 'No category') }, ...options]} />
-      {mapped && <DateField id="cost-category-mapping-from" label={t('workOrderCost:mapping.from', 'Applies from')} value={from} onChange={setFrom} min={today}
-        error={pastDate ? t('workOrderCost:mapping.pastDate', 'A change starts today or later. Costs before it keep their category.') : undefined} />}
+      {mapped && <DateField id="cost-category-mapping-from" label={t('workOrderCost:mapping.from', 'Applies from')} value={from} onChange={setFrom} min={earliest}
+        error={pastDate ? t('workOrderCost:mapping.pastDate', 'A change starts tomorrow or later. Costs dated today or earlier keep their category.') : undefined} />}
     </FormGrid>
     <p className="mt-3 text-control text-muted-foreground">
       {mapped

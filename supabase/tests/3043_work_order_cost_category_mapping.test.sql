@@ -1,7 +1,7 @@
 -- 3043_work_order_cost_category_mapping.test.sql — MP3.12: cost type mapping and the work order category rollup.
 -- Migration under test: 3043_work_order_cost_category_mapping.sql (3039 catalogue, 3040 plan portions).
 -- Proves: the map table shape, read policy and no client write; Admin-only, own-organisation, live-category writes;
--- owner ruling 6 (the first mapping applies from the start, every later change starts today or later, a cost dated
+-- owner ruling 6 (the first mapping applies from the start, every later change starts tomorrow at the earliest, a cost dated
 -- before a change keeps its category, a pending change may be replaced, an archived category stays on past costs);
 -- ruling 7 (the whole work order: section figures are not portions); ruling 9 (Uncategorised with its amount, Unallocated
 -- plan, never a zero row); every counted cost is counted once; the cost read's gate decides who reads the rollup.
@@ -162,7 +162,7 @@ select throws_ok($q$ select * from public.set_work_order_cost_category_map('Mate
 select throws_ok($q$ select * from public.set_work_order_cost_category_map('Materials', null, (select id from cat where label = 'arc'), null) $q$,
   '23514', null, 'an archived category is refused for a new mapping');
 
--- ── ruling 6: the first mapping reaches back, every change starts today or later ─────────────────
+-- ── ruling 6: the first mapping reaches back, every change starts tomorrow at the earliest ────────
 select is((select effective_from::text from public.set_work_order_cost_category_map('Materials', null, (select id from cat where label = 'mat'), null)),
   '-infinity', 'the first mapping of a cost type applies from the start');
 select is((select count(*)::int from public.audit_events where action = 'work_order_cost_category_map.set'
@@ -188,42 +188,29 @@ select is((select (select sum((c->>'actual')::numeric) from jsonb_array_elements
 select pg_temp.act_as('30430000-0000-0000-0000-0000000000a1');
 select throws_ilike($q$ select * from public.set_work_order_cost_category_map('Materials', null, (select id from cat where label = 'con'), public.org_today('30430000-0000-0000-0000-00000000000a') - 1) $q$,
   'WOCC_MAP_PAST%', 'a change dated before today is refused: past costs keep their category');
+-- Owner decision of 22 Dec: a change to a mapped cost type starts tomorrow at the earliest, so no cost dated today moves.
+select throws_ilike($q$ select * from public.set_work_order_cost_category_map('Materials', null, (select id from cat where label = 'con'), public.org_today('30430000-0000-0000-0000-00000000000a')) $q$,
+  'WOCC_MAP_PAST%', 'a change dated today is refused for a mapped cost type');
 select is((select effective_from from public.set_work_order_cost_category_map('Materials', null, (select id from cat where label = 'con'), null)),
-  public.org_today('30430000-0000-0000-0000-00000000000a'), 'a later change starts today by default');
+  public.org_today('30430000-0000-0000-0000-00000000000a') + 1, 'a later change starts tomorrow by default');
 select pg_temp.act_as('30430000-0000-0000-0000-0000000000a2');
 select is((select jsonb_object_agg(c->>'code', c->>'actual')
              from jsonb_array_elements(public.work_order_cost_category_rollup('30430000-0000-0000-0000-000000000401')->'categories') c),
-  '{"MAT": "100.00", "CON": "50.00"}'::jsonb,
-  'the January cost keeps Materials; the cost dated today follows the change');
+  '{"MAT": "150.00"}'::jsonb,
+  'the January cost and the cost dated today both keep Materials');
 
 select pg_temp.act_as('30430000-0000-0000-0000-0000000000a1');
 select lives_ok($q$ select public.set_work_order_cost_category_map('Materials', null, null, public.org_today('30430000-0000-0000-0000-00000000000a') + 10) $q$,
-  'an Admin plans a future change to no category');
+  'an Admin plans a further change to no category');
 select is((select count(*)::int from public.work_order_cost_category_maps where budget_category = 'Materials'), 3,
-  'the map keeps every dated row: from the start, today and the future date');
--- Security review S1: today's row has started, so a second change today never rewrites it.
-select is((select effective_from from public.set_work_order_cost_category_map('Materials', null, (select id from cat where label = 'mat'), null)),
-  public.org_today('30430000-0000-0000-0000-00000000000a') + 1,
-  'a second change on the day a row started becomes a new row from tomorrow');
-select is((select count(*)::int from public.work_order_cost_category_maps where budget_category = 'Materials'), 4,
-  'the started row stays and the change adds a dated row');
-select is((select category_id from public.work_order_cost_category_maps
-            where budget_category = 'Materials' and effective_from = public.org_today('30430000-0000-0000-0000-00000000000a')),
-  (select id from cat where label = 'con'), 'today''s row still names the category it started with');
-select pg_temp.act_as('30430000-0000-0000-0000-0000000000a2');
-select is((select jsonb_object_agg(c->>'code', c->>'actual')
-             from jsonb_array_elements(public.work_order_cost_category_rollup('30430000-0000-0000-0000-000000000401')->'categories') c),
-  '{"MAT": "100.00", "CON": "50.00"}'::jsonb,
-  'the cost dated today keeps the category it had');
-select pg_temp.act_as('30430000-0000-0000-0000-0000000000a1');
-select lives_ok($q$ select public.set_work_order_cost_category_map('Materials', null, (select id from cat where label = 'mat'),
-  public.org_today('30430000-0000-0000-0000-00000000000a') + 10) $q$,
+  'the map keeps every dated row: from the start, tomorrow and the later date');
+select lives_ok($q$ select public.set_work_order_cost_category_map('Materials', null, (select id from cat where label = 'lab'), public.org_today('30430000-0000-0000-0000-00000000000a') + 1) $q$,
   'a change that has not started yet may be replaced');
-select is((select count(*)::int from public.work_order_cost_category_maps where budget_category = 'Materials'), 4,
-  'replacing a future change adds no row');
+select is((select count(*)::int from public.work_order_cost_category_maps where budget_category = 'Materials'), 3,
+  'replacing a change that has not started adds no row');
 select is((select category_id from public.work_order_cost_category_maps
-            where budget_category = 'Materials' and effective_from = public.org_today('30430000-0000-0000-0000-00000000000a') + 10),
-  (select id from cat where label = 'mat'), 'the future row now names Materials');
+            where budget_category = 'Materials' and effective_from = public.org_today('30430000-0000-0000-0000-00000000000a') + 1),
+  (select id from cat where label = 'lab'), 'tomorrow''s row now names the new category');
 
 -- An archived category stays on the costs that already have it.
 update cat set updated_at = r.updated_at
@@ -233,7 +220,7 @@ update cat set updated_at = r.updated_at
 select pg_temp.act_as('30430000-0000-0000-0000-0000000000a2');
 select is((select jsonb_agg(jsonb_build_array(c->>'code', c->>'archived', c->>'actual'))
              from jsonb_array_elements(public.work_order_cost_category_rollup('30430000-0000-0000-0000-000000000401')->'categories') c),
-  '[["CON", "false", "50.00"], ["MAT", "true", "100.00"]]'::jsonb, 'an archived category keeps its costs and plan in the rollup');
+  '[["MAT", "true", "150.00"]]'::jsonb, 'an archived category keeps its costs and plan in the rollup');
 
 -- ── ruling 9: never a zero row ──────────────────────────────────────────────────────────────────
 select is(public.work_order_cost_category_rollup('30430000-0000-0000-0000-000000000402'),

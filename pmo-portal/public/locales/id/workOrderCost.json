@@ -111,7 +111,7 @@
     "formTitle": "Petakan {{name}}",
     "save": "Simpan pemetaan",
     "from": "Berlaku mulai",
-    "pastDate": "Perubahan dimulai hari ini atau sesudahnya. Biaya sebelumnya tetap memakai kategorinya.",
+    "pastDate": "Perubahan dimulai besok atau sesudahnya. Biaya bertanggal hari ini atau sebelumnya tetap memakai kategorinya.",
     "liveCategory": "Pilih kategori biaya yang aktif.",
     "changeHelp": "Biaya bertanggal sebelum hari ini tetap memakai kategorinya.",
     "firstHelp": "Pemetaan pertama ini berlaku untuk semua biaya jenis ini, lama maupun baru."

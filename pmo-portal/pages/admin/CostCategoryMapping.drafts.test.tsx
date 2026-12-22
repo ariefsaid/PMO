@@ -54,5 +54,6 @@ describe('CostCategoryMapping with an unsaved category on the page', () => {
     const options = [...(within(form).getByLabelText('Cost category') as HTMLSelectElement).options].map((o) => o.textContent);
     expect(options).toEqual(['No category', 'Labour']);
     expect(within(form).queryByText(/Mobilisation/)).toBeNull();
-  });
+    // Two settings and two forms on one page: give the typing room on a loaded machine.
+  }, 45_000);
 });

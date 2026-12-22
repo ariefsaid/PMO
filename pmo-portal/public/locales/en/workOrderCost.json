@@ -111,7 +111,7 @@
     "formTitle": "Map {{name}}",
     "save": "Save mapping",
     "from": "Applies from",
-    "pastDate": "A change starts today or later. Costs before it keep their category.",
+    "pastDate": "A change starts tomorrow or later. Costs dated today or earlier keep their category.",
     "liveCategory": "Choose a live cost category.",
     "changeHelp": "Costs dated before this day keep the category they have.",
     "firstHelp": "This first mapping applies to every cost of this kind, past and future."
