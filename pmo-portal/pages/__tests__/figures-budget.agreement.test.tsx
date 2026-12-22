@@ -130,7 +130,8 @@ describe('S01 budget figure agreement on real screens', () => {
     home.unmount();
 
     const overview = renderFigureAgreementRoute(projectOverviewRoute);
-    await waitFor(() => expect(overview.container.textContent).toContain('Budget used'));
+    // The project record's first draw takes 0.5 to 0.8 s on its own, close to the default 1 s wait.
+    await waitFor(() => expect(overview.container.textContent).toContain('Budget used'), { timeout: 3000 });
     await waitFor(() => expect(overview.container.querySelector('[data-testid="project-budget-figures"]')).toHaveTextContent('50%'));
     expect(overview.container.textContent).not.toContain('Spent (% of budget before tax)');
     await waitFor(() => expect(overview.container.textContent).toContain('Committed'));
