@@ -90,7 +90,6 @@
     "notFound": "Site cash not found",
     "notFoundSub": "It doesn't exist, or you don't have access to it.",
     "position": "Position",
-    "positionError": "Couldn't load the cash position",
     "positionErrorSub": "No figure is shown and actions are paused until the position loads.",
     "archived": "Archived",
     "floatRef": "Ref. {{id}}",

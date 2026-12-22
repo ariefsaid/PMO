@@ -286,7 +286,7 @@ const ImprestFloatDetail: React.FC = () => {
         </RecordSection>
       )}
       {!position.isPending && (position.isError || !pos) && (
-        <ListState variant="error" title={t('imprest:detail.positionError', "Couldn't load the cash position")}
+        <ListState variant="error" section={t('imprest:detail.position', 'Position')}
           sub={t('imprest:detail.positionErrorSub', 'No figure is shown and actions are paused until the position loads.')}
           onRetry={() => void position.refetch()} />
       )}
