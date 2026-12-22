@@ -111,10 +111,12 @@ select ok(
   (select is_nullable from information_schema.columns
     where table_schema = 'public' and table_name = 'work_order_plan_lines' and column_name = 'category_id') = 'YES',
   'the plan-line category column (added by 3040) is nullable: 3039 adds none of its own');
+-- 0001 created seven labels, 0229 added Special expenses and 0366 added Travel & accommodation and Vehicle: ten.
 select is(
-  (select count(*)::int from pg_enum e join pg_type t on t.oid = e.enumtypid
+  (select array_agg(e.enumlabel::text order by e.enumlabel::text collate "C") from pg_enum e join pg_type t on t.oid = e.enumtypid
     where t.typnamespace = 'public'::regnamespace and t.typname = 'budget_category'),
-  8,
+  array['Contingency', 'Equipment', 'Labor', 'Materials', 'Overheads', 'Permits & Fees', 'Special expenses',
+        'Subcontractors', 'Travel & accommodation', 'Vehicle'],
   'the existing budget_category enum is unchanged');
 
 -- Table validation is the last line of defence for direct trusted writes.
