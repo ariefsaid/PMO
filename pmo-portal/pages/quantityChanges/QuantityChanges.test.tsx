@@ -284,7 +284,6 @@ describe('QuantityChanges hub', () => {
   });
 
   it('the status pills narrow the list query', async () => {
-    const user = userEvent.setup();
     view();
     // The block's view pills are toggle buttons (no tabpanel behind them).
     await pickView(/^Status$/, 'Approved');
