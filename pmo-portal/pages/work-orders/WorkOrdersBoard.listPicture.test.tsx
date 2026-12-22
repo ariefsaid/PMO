@@ -95,7 +95,7 @@ describe('plain states', () => {
     expect(id.all.empty).toContain('Belum ada');
     expect(id.all.noMatch).toContain('yang cocok dengan filter ini');
     expect(id.all.clearAllFilters).toBe('Hapus semua filter');
-    expect(id.projectBoard.groupBy.label).toBe('Kelompokkan');
+    expect(id.projectBoard.groupBy.label).toBe('Kelompokkan menurut');
   });
 });
 
@@ -151,5 +151,51 @@ describe('Still missing, as the picture draws it', () => {
       expect(card).not.toHaveTextContent('Tower A');
       expect(card).toHaveTextContent('2 late · 1 open');
     } finally { window.matchMedia = old; }
+  });
+});
+
+describe('rows and strip as the picture draws them', () => {
+  it('shows the title on one truncated line above the number, and the project on one truncated line', () => {
+    renderBoard();
+    const title = screen.getAllByTitle('Bridge work')[0];
+    expect(title).toHaveClass('truncate');
+    expect(title).not.toHaveClass('line-clamp-2');
+    expect(title.closest('tr')).toHaveTextContent('WO-1');
+    const project = screen.getAllByTitle('Tower A')[0];
+    expect(project).toHaveClass('truncate');
+    expect(project).not.toHaveClass('line-clamp-2');
+  });
+  it('words the money figures as "of n" so the caption stays on the figure line, and keeps the work order noun on the counts', () => {
+    renderBoard();
+    const tiles = screen.getAllByTestId('stat-tile');
+    expect(tiles.length).toBeGreaterThan(0);
+    for (const tile of tiles) expect(tile).toHaveTextContent(/of 3(?! work)/);
+    expect(screen.getByTestId('work-orders-tile-late')).toHaveTextContent('of 3 work orders');
+  });
+  it('puts the status pill at the right of the title on the phone card and left-aligns the progress figure', () => {
+    const old = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      render(<MemoryRouter><ToastProvider><WorkOrdersBoard /></ToastProvider></MemoryRouter>);
+      const card = within(screen.getByTestId('dt-card-branch')).getAllByRole('listitem')[0];
+      const head = within(card).getByTestId('wo-card-head');
+      expect(head).toHaveTextContent('Bridge work');
+      expect(head).toHaveTextContent('Draft');
+      expect(within(card).getByTestId('wo-progress-wo-1')).toHaveClass('justify-start');
+    } finally { window.matchMedia = old; }
+  });
+  it('right-aligns the count on the phone and keeps the figure strip after the list', () => {
+    const old = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      render(<MemoryRouter><ToastProvider><WorkOrdersBoard /></ToastProvider></MemoryRouter>);
+      expect(screen.getByTestId('list-page-count')).toHaveClass('text-end');
+      expect(screen.getByTestId('list-figure-band')).toHaveAttribute('data-phone-rows', 'true');
+      expect(screen.getByTestId('list-page-header')).toHaveClass('flex-nowrap');
+    } finally { window.matchMedia = old; }
+  });
+  it('shows "3 of 16" style counts with the chips when a filter applies', async () => {
+    renderBoard('/work-orders?status=Issued');
+    expect(await screen.findByTestId('list-page-count')).toHaveTextContent('2 of 3 work orders');
   });
 });

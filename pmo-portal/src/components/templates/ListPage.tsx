@@ -122,6 +122,8 @@ export interface ListPageProps {
   /** Optional phone-only controls and placement for a list-specific layout. */
   phoneListControls?: React.ReactNode;
   phoneSummaryAfterList?: boolean;
+  /** On a phone the primary action stays at the right of the title. */
+  headerActionBesideOnPhone?: boolean;
   /** Page H1 (the entity noun — "Companies", "Projects", "Pipeline", …). */
   title: React.ReactNode;
   /** Embedded pages use a compact h2 while standalone list routes remain h1. */
@@ -303,6 +305,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   summaryFlush = false,
   phoneListControls,
   phoneSummaryAfterList = false,
+  headerActionBesideOnPhone = false,
   searchConfig,
   viewsConfig,
   viewsOwnRow = false,
@@ -416,6 +419,8 @@ export const ListPage: React.FC<ListPageProps> = ({
       ariaLabel={layouts.ariaLabel}
       variant={layouts.variant ?? 'segmented'}
       semantics={layouts.semantics}
+      // Three or more icon layouts draw as icons: their names stay for screen readers, and the toolbar keeps one row.
+      labelClassName={layouts.options.length >= 3 && layouts.options.every((option) => option.icon) ? 'sr-only' : undefined}
     />
   ) : null;
 
@@ -547,10 +552,11 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   const renderGroupControl = () =>
     showGroup && groupConfig ? (
-      <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+      <div className="flex min-w-0 shrink items-center gap-1.5">
         <NativeSelect
           id="list-page-group-by"
           size="sm"
+          className="max-w-48 [&>select]:text-ellipsis"
           aria-label={groupConfig.label}
           value={groupConfig.value}
           onChange={(e) => groupConfig.onChange(e.target.value)}
@@ -639,7 +645,7 @@ export const ListPage: React.FC<ListPageProps> = ({
                 ) : viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 max-w-full">
                   {renderViewPills(viewsConfig.options.length > 3)}
                 </div>}
-                {toolbarCount != null && <span data-testid="list-page-count" className={cn('text-control text-muted-foreground tabular-nums', phoneRow ? 'w-full text-end' : cn('shrink-0', !optionsMenu && 'ms-auto'))}>{toolbarCount}</span>}
+                {toolbarCount != null && <span data-testid="list-page-count" className={cn('text-control text-muted-foreground tabular-nums', phoneRow || (phone && phoneListControls) ? 'w-full text-end' : cn('shrink-0', !optionsMenu && 'ms-auto'))}>{toolbarCount}</span>}
                 {!phoneRow && !(phone && phoneListControls) && optionsMenu}
               </Toolbar>
             )}
@@ -658,7 +664,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           <Toolbar flat className={desktopToolbarClassName}>
             <div data-testid={desktopToolbarTestId} className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2 [&_[data-slot=button]]:h-8 [&_[data-slot=native-select]]:h-8">
               {viewsConfig && (viewsOwnRow ? <div className="basis-full">{renderViewPills()}</div> : renderViewPills())}
-              {!searchInHeader && renderSearchField(busyToolbar ? 'w-40 shrink-0' : 'w-56 shrink-0')}
+              {!searchInHeader && renderSearchField(busyToolbar ? 'w-40 shrink-0' : 'w-56 min-w-36 shrink')}
               {/* Floor at the slot's own fit-content width (the widest control inside, e.g. a longer
                   locale's `+ Tambah filter` button): flex-basis 0 with a `min-w-0` floor let the row
                   shrink the slot under the Group select instead of wrapping it (#1202). The row is
@@ -800,6 +806,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       action={headerAction}
       countAsLine
       keepActionBeside={headerKeepsAction}
+      actionBesideOnPhone={headerActionBesideOnPhone && phone}
       count={dashboard ? undefined : headerCount}
     />
   );
@@ -844,7 +851,7 @@ export const ListPage: React.FC<ListPageProps> = ({
         )}
       </div>
       </Card>
-      {!dashboard && phone && phoneSummaryAfterList && summaryInCard && <div className="mt-3 overflow-hidden rounded-card border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} /></div>}
+      {!dashboard && phone && phoneSummaryAfterList && summaryInCard && <div className="mt-3 overflow-hidden rounded-card border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} phoneRows /></div>}
     </>
   );
 

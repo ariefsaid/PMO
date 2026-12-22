@@ -120,7 +120,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     </div>
   );
   const newButton = canCreate ? (
-    <Button ref={newOrderRef} id="new-work-order" variant="primary" aria-disabled={waitingForChoices || undefined}
+    <Button ref={newOrderRef} id="new-work-order" variant="primary" className={projectId ? undefined : 'max-sm:px-2.5 max-sm:text-control'} aria-disabled={waitingForChoices || undefined}
       onClick={() => { if (!waitingForChoices) setCreating(true); }}>
       <Icon name="plus" />
       {t('new.action', 'New work order')}
@@ -247,14 +247,14 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const columns = useMemo<Column<DashboardRow>[]>(() => [
     { key: 'number', header: t('all.col.workOrder', 'Work order'), kind: 'primary', rowHeader: true,
       // A work order with no number leads with its title, so unnumbered rows do not all read the same.
-      cell: (r) => projectId ? (r.wo_number ?? <span className="line-clamp-2" title={r.title}>{r.title}</span>) : <span className="line-clamp-2 [overflow-wrap:anywhere]" title={r.title}>{r.title}</span>,
+      cell: (r) => projectId ? (r.wo_number ?? <span className="line-clamp-2" title={r.title}>{r.title}</span>) : <span className="block truncate" title={r.title}>{r.title}</span>,
       secondaryCell: (r) => <>
         {r.wo_number && (projectId ? <span className="line-clamp-2" title={r.title}>{r.title}</span> : <span className="text-muted-foreground [overflow-wrap:anywhere]">{r.wo_number}</span>)}
         {projectId && r.status === 'Draft' && may('transition', 'workOrder')
           && projectOrderMetadata.get(r.id)?.issue_eligibility !== 'allowed' && issueGate(r.id)}
       </>, size: 200,
       primaryTitle: (r) => `${r.wo_number ?? ''} ${r.title}`.trim(), sortValue: (r) => projectId ? (r.wo_number ?? r.title).toLowerCase() : r.title.toLowerCase(), exportValue: (r) => r.wo_number ?? '' },
-    ...(projectId ? [] : [{ key: 'project', header: t('project', 'Project'), size: 200, minSize: 96, colClassName: '[overflow-wrap:anywhere]', cell: (r: DashboardRow) => (r.project_name ? <span className="line-clamp-2" title={r.project_name}>{r.project_name}</span> : '—'), exportValue: (r: DashboardRow) => r.project_name ?? '' }]),
+    ...(projectId ? [] : [{ key: 'project', header: t('project', 'Project'), size: 200, minSize: 96, colClassName: '[overflow-wrap:anywhere]', cell: (r: DashboardRow) => (r.project_name ? <span className="block truncate" title={r.project_name}>{r.project_name}</span> : '—'), exportValue: (r: DashboardRow) => r.project_name ?? '' }]),
     { key: 'status', header: t('common:projects.columns.status', 'Status'), kind: 'status', size: 122, cell: (r) => <div className="flex flex-wrap items-center gap-1">
       <StatusPill record="workOrder" state={r.status} />
       {billingMilestonePill(r)}
@@ -550,6 +550,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       headerSecondaryActions={workInHand}
       summary={rows.length > 0 ? summary : undefined}
       phoneSummaryAfterList={!projectId}
+      headerActionBesideOnPhone={!projectId}
       phoneListControls={!projectId ? <>
         <MobileToolbarDisclosure label={t('ui:filters', 'Filters')} className="relative shrink-0 [&>[role=region]]:absolute! [&>[role=region]]:left-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:w-[min(20rem,calc(100vw-2rem))]" panelClassName="mt-1 shadow-md">
           <React.Suspense fallback={<span role="status">{ts('common:ui.listState.loading', 'Loading…')}</span>}>
@@ -638,9 +639,12 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         sort={sort}
         onSort={onSort}
         mobileCardTitle={(row) => <div className="space-y-1.5">
-          <span className="block font-semibold">{projectId ? (row.wo_number ?? row.title) : row.title}</span>
+          <div data-testid="wo-card-head" className="flex items-start justify-between gap-2">
+            <span className="min-w-0 font-semibold">{projectId ? (row.wo_number ?? row.title) : row.title}</span>
+            {!projectId && <span className="shrink-0"><StatusPill record="workOrder" state={row.status} /></span>}
+          </div>
           {row.wo_number && <span className="block text-control text-muted-foreground">{projectId ? row.title : row.wo_number}</span>}
-          <StatusPill record="workOrder" state={row.status} />
+          {projectId && <StatusPill record="workOrder" state={row.status} />}
           {billingMilestonePill(row)}
           {projectId && row.status === 'Draft' && may('transition', 'workOrder')
             && projectOrderMetadata.get(row.id)?.issue_eligibility !== 'allowed' && issueGate(row.id)}
@@ -650,7 +654,12 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
             <dt className="text-muted-foreground">{column.header}</dt>
             <dd className={projectId ? "min-w-0 text-right tabular-nums" : "min-w-0 tabular-nums"}>{!projectId && column.key === 'missing' && !all.exceptionPending && !all.exceptionError && (row.late > 0 || row.openSteps > 0)
               ? [row.late > 0 ? t('all.late', '{{count}} late', { count: row.late }) : null, row.openSteps > 0 ? t('all.openSteps', '{{count}} open', { count: row.openSteps }) : null].filter(Boolean).join(' · ')
-              : column.cell(row)}</dd>
+              : !projectId && column.key === 'progress' && row.progress !== null
+                ? <span className="flex items-center justify-start gap-2" data-testid={`wo-progress-${row.id}`}>
+                  <ProgressBar value={row.progress} tone="primary" compact widthless className="w-14" aria-label={t('all.col.progress', 'Progress')} />
+                  <span className="tabular-nums">{Math.round(row.progress)}%</span>
+                </span>
+                : column.cell(row)}</dd>
           </div>)}
         </dl>}
         rowKey={(r) => r.id}

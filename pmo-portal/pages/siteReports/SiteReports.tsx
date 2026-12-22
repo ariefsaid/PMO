@@ -114,7 +114,7 @@ const SiteReports: React.FC = () => {
         value: status ?? '',
         onChange: (next) => setParam('status', next || null),
         ariaLabel: t('list.status', 'Status'),
-        semantics: 'toggle',
+        semantics: 'menu',
       }}
       filterBuilder={crewOptions.length === 0 ? undefined : (
         <ListFilterChips

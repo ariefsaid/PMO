@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -264,6 +264,65 @@ describe('ListPage template', () => {
       renderPage(chrome);
       expect(within(screen.getByTestId('list-page-toolbar-row')).queryByTestId('list-page-count')).toBeNull();
       expect(screen.getByTestId('list-page-count')).toHaveTextContent('16 orders, 3 need approval');
+    });
+  });
+  describe('the picture\'s one toolbar row and phone list', () => {
+    const phoneOn = () => vi.stubGlobal('matchMedia', vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('keeps the group select as narrow as its label, not as wide as its longest option', () => {
+      renderPage({ groupConfig: { label: 'Group by', value: 'none', onChange: () => {}, options: [{ value: 'none', label: 'None' }, { value: 'next', label: 'Group by: Next step in the flow' }] } });
+      expect(screen.getByRole('combobox', { name: 'Group by' }).parentElement).toHaveClass('max-w-48');
+    });
+
+    it('draws search, views menu, filters, group, columns, layout and count in one row', () => {
+      renderPage({
+        searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' },
+        viewsConfig: { semantics: 'menu', ariaLabel: 'Views', value: 'all', onChange: () => {}, options: [{ value: 'all', label: 'All', count: 7 }, { value: 'late', label: 'Late', count: 2 }] },
+        filterBuilder: <button type="button">Add filter</button>,
+        groupConfig: { label: 'Group by', value: 'none', onChange: () => {}, options: [{ value: 'none', label: 'None' }] },
+        layouts: { ariaLabel: 'Layout', value: 'table', onChange: () => {}, options: [{ value: 'table', label: 'Table' }, { value: 'cards', label: 'Cards' }] },
+        toolbarCount: '7 projects',
+      });
+      const row = screen.getByTestId('list-page-toolbar-row');
+      expect(row.parentElement?.children).toHaveLength(1);
+      expect(within(row).getByRole('combobox', { name: 'Views' })).toBeInTheDocument();
+      // Every view and its count stays reachable from the one menu.
+      expect(within(row).getByRole('option', { name: 'Late 2' })).toBeInTheDocument();
+      expect(within(row).getByTestId('list-page-count')).toHaveTextContent('7 projects');
+    });
+
+    it('draws three or more icon layouts as icons that keep their names, so the row does not wrap', () => {
+      renderPage({ layouts: { ariaLabel: 'Layout', value: 'table', onChange: () => {}, options: [
+        { value: 'table', label: 'Table', icon: 'table' }, { value: 'cards', label: 'Cards', icon: 'cards' }, { value: 'board', label: 'Board', icon: 'cal' },
+      ] }, toolbarCount: '7 projects' });
+      expect(screen.getByRole('tab', { name: 'Cards' })).toBeInTheDocument();
+      expect(screen.getByText('Cards')).toHaveClass('sr-only');
+    });
+
+    it('right-aligns the count on a phone list that has its own controls', () => {
+      phoneOn();
+      renderPage({ toolbarCount: '16 orders', phoneListControls: <button type="button">Sort</button>, searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' } });
+      expect(screen.getByTestId('list-page-count')).toHaveClass('w-full', 'text-end');
+    });
+
+    it('keeps the primary action beside the title on a phone when the page asks for it', () => {
+      phoneOn();
+      renderPage({ primaryAction: <button type="button">New order</button>, headerActionBesideOnPhone: true, searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' } });
+      expect(screen.getByTestId('list-page-header')).toHaveClass('flex-nowrap');
+    });
+
+    it('keeps a figure caption on one line', () => {
+      renderPage({ summary: { exceptions: [{ key: 'a', label: 'Order value', value: 'Rp 1,92 M', sub: 'of 16 orders' }] } });
+      expect(screen.getByText('of 16 orders')).toHaveClass('whitespace-nowrap');
+    });
+
+    it('draws the figure strip after a phone list as one line per figure, label left and value right', () => {
+      phoneOn();
+      renderPage({ phoneSummaryAfterList: true, summary: { exceptions: [{ key: 'a', label: 'Late', value: 5, sub: 'of 16' }, { key: 'b', label: 'Billed', value: 'Rp 687 jt', sub: 'of 16' }] } });
+      const band = screen.getByTestId('list-figure-band');
+      expect(band).toHaveAttribute('data-phone-rows', 'true');
+      expect(band.textContent).toContain('Late');
     });
   });
 });
