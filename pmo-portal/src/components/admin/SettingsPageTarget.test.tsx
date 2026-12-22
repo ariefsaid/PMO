@@ -38,7 +38,9 @@ describe('Settings page: held changes', () => {
     // The mark sits beside the switch, as drawn, not under the helper text.
     expect(screen.getByRole('switch', { name: 'Transfer stock' }).parentElement).toContainElement(mark as HTMLElement);
     expect(screen.getByTestId('form-footer')).toHaveTextContent('1 unsaved change');
-    expect(screen.getByTestId('form-footer')).toHaveClass('sticky');
+    const bar = screen.getByTestId('form-footer');
+    expect(bar).toHaveClass('sticky', 'mt-4', 'px-4');
+    expect(within(bar).getByText(/^1 unsaved change/).tagName).toBe('STRONG');
   });
 
   it('saving locks both buttons and shows Saving…', async () => {

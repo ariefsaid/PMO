@@ -1,6 +1,6 @@
 import { CheckIcon } from 'lucide-react';
 import React, { useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormFooter } from '@/src/components/blocks/form';
 import { useOptionalToast } from '@/src/components/blocks/Toast';
@@ -93,7 +93,7 @@ export const SettingsSaveAction: React.FC<{ describedBy?: string }> = ({ describ
   if (!context.entries.size) return interrupted;
   if (context.administration) {
     if (!pending.length) return interrupted;
-    return <FormFooter hint={<span>{t('administration:pageSave.count', '{{count}} unsaved changes', { count: pending.reduce<number>((sum, entry) => sum + (entry.count ?? 1), 0) })}{context.error && <span role="alert" className="block text-destructive-text">{t('administration:pageSave.failed', 'Some changes were not saved. Try again.')}</span>}</span>}><Button variant="outline" disabled={context.saving || pending.some((entry) => entry.busy || !entry.reset)} onClick={context.resetAll}>{t('administration:pageSave.reset', 'Reset')}</Button><Button variant="primary" disabled={context.saving || pending.some((entry) => entry.invalid || entry.busy)} onClick={() => void context.saveAll()}>{context.saving ? t('administration:pageSave.saving', 'Saving…') : t('administration:pageSave.save', 'Save changes')}</Button></FormFooter>;
+    return <FormFooter className="mt-4 rounded-xl border px-4" hint={<span><Trans i18nKey="administration:pageSave.count" defaults="<strong>{{count}} unsaved changes</strong>" count={pending.reduce<number>((sum, entry) => sum + (entry.count ?? 1), 0)} components={{ strong: <strong className="font-semibold text-foreground" /> }} />{context.error && <span role="alert" className="block text-destructive-text">{t('administration:pageSave.failed', 'Some changes were not saved. Try again.')}</span>}</span>}><Button variant="outline" disabled={context.saving || pending.some((entry) => entry.busy || !entry.reset)} onClick={context.resetAll}>{t('administration:pageSave.reset', 'Reset')}</Button><Button variant="primary" disabled={context.saving || pending.some((entry) => entry.invalid || entry.busy)} onClick={() => void context.saveAll()}>{context.saving ? t('administration:pageSave.saving', 'Saving…') : t('administration:pageSave.save', 'Save changes')}</Button></FormFooter>;
   }
   return (
     <div className="flex flex-wrap items-center gap-3">
