@@ -32,6 +32,8 @@ import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection
 import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { DecisionKindRule, DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
 import { isBulkKind } from './approvals/isBulkKind';
+import { DecisionOutcomeBanner } from '@/src/components/blocks/DecisionOutcomeBanner';
+import { DecisionOutcomeCtx, type DecisionOutcome } from '@/src/components/blocks/decisionOutcomeContext';
 import { DecisionBulkBar, DecisionSelectionHeader } from './approvals/DecisionBulkBar';
 import { DecisionQueueHeader } from './approvals/DecisionQueueHeader';
 import { DecisionBarFrame, DecisionEvidenceFacts } from './approvals/DecisionEvidence';
@@ -229,6 +231,8 @@ const ApprovalsPageBody: React.FC = () => {
   const orgId = currentUser?.org_id;
   const { realRole, effectiveRole } = useEffectiveRole();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [outcome, setOutcome] = useState<DecisionOutcome | null>(null);
+  const publishOutcome = useCallback((next: Omit<DecisionOutcome, 'id'>) => setOutcome({ ...next, id: Date.now() }), []);
   const search = searchParams.get('q') ?? '';
   const urlPage = parsePageParam(searchParams.get('page') ?? '');
   const [pageSize, setPageSize] = usePageSize(DECISION_QUEUE_PAGE_SIZE);
@@ -1095,7 +1099,7 @@ const ApprovalsPageBody: React.FC = () => {
             {allCaughtUp ? (
               <QueueSummary tone="empty" data-testid="approvals-caught-up">
                 <div className="text-base font-semibold">
-                  {t('approvals.caughtUp.title', 'You’re all caught up')}
+                  {t('approvals.caughtUp.title', 'Nothing is waiting on you.')}
                 </div>
                 <p className="max-w-[60ch] text-control text-muted-foreground">
                   {t('approvals.caughtUp.sub', 'No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.', { kinds: caughtUpKinds })}
@@ -1108,6 +1112,8 @@ const ApprovalsPageBody: React.FC = () => {
               </QueueSummary>
             ) : (
               <DecisionBarProvider target={decisionBarTarget} blocked={sourceEvidenceFailed || sourceEvidencePending}>
+              <DecisionOutcomeCtx.Provider value={publishOutcome}>
+              <DecisionOutcomeBanner outcome={outcome} onDismiss={() => setOutcome(null)} />
               <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start">
                 <Card
                   variant="bare"
@@ -1227,6 +1233,7 @@ const ApprovalsPageBody: React.FC = () => {
                   targetRef={setDecisionBarTarget}
                 />
               </div>
+              </DecisionOutcomeCtx.Provider>
               </DecisionBarProvider>
             )}
 

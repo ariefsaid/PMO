@@ -1,3 +1,4 @@
+import { useDecisionSuccess } from '@/src/components/blocks/decisionOutcomeContext';
 import { DecisionBar } from '@/src/components/blocks/DecisionBar';
 import { useDecisionEvidenceBlocked } from '@/src/components/blocks/decisionBarContext';
 import { EvidenceFrame } from '@/src/components/blocks/InlinePreviewPanel';
@@ -63,6 +64,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
   const { currentUser } = useAuth();
   const may = usePermission();
   const { toast } = useToast();
+  const decided = useDecisionSuccess();
   const queryClient = useQueryClient();
   const detail = useProcurementDetail(row.id, { lean: true });
   const { transition } = useProcurementMutations(row.id);
@@ -111,12 +113,11 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
       const decisionDetail = action === 'Approved'
         ? t('approvalRow.approvedDetail', '{{title}} has been approved', { title: row.title })
         : t('approvalRow.returnedDetail', '{{title}} has been returned', { title: row.title });
-      toast(
+      decided(
         action === 'Approved'
           ? t('approvalRow.approved', 'Procurement approved')
           : t('approvalRow.returned', 'Procurement returned'),
         nextTitle ? `${decisionDetail}. ${t('approvalRow.nextItem', 'Next: {{title}}', { title: nextTitle })}` : decisionDetail,
-        'success',
       );
     } catch (err) {
       const { headline, detail: errDetail } = classifyMutationError(err);

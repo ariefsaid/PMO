@@ -1,3 +1,4 @@
+import { useDecisionSuccess } from '@/src/components/blocks/decisionOutcomeContext';
 import { DecisionBar } from '@/src/components/blocks/DecisionBar';
 import { useDecisionEvidenceBlocked } from '@/src/components/blocks/decisionBarContext';
 import { InlinePreviewPanel } from '@/src/components/blocks/InlinePreviewPanel';
@@ -94,6 +95,7 @@ function useApprovalDecision(onDecided?: () => string | void, blocked = false, i
   const { t } = useTranslation(['common', 'timesheets']);
   const { approve, reject } = useTimesheetMutations();
   const { toast } = useToast();
+  const decided = useDecisionSuccess();
   const [pending, setPending] = useState<PendingApproval | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const pendingBlocked = blocked || Boolean(pending && isIdBlocked?.(pending.id));
@@ -124,7 +126,7 @@ function useApprovalDecision(onDecided?: () => string | void, blocked = false, i
       );
       setPending(null);
       const nextTitle = onDecided?.();
-      toast(okHeadline, nextTitle ? `${okDetail}. ${t('timesheets:approvalQueue.nextItem', 'Next: {{title}}', { title: nextTitle })}` : okDetail, 'success');
+      decided(okHeadline, nextTitle ? `${okDetail}. ${t('timesheets:approvalQueue.nextItem', 'Next: {{title}}', { title: nextTitle })}` : okDetail);
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
       setDecisionError(detail ? joinSentences(headline, detail) : headline);

@@ -1,3 +1,4 @@
+import { useDecisionSuccess } from '@/src/components/blocks/decisionOutcomeContext';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DecisionBar } from '@/src/components/blocks/DecisionBar';
@@ -31,6 +32,7 @@ export const SalesInvoiceApprovalSection: React.FC<{ selectedInvoiceId?: string;
   const sourceBlocked = useDecisionEvidenceBlocked();
   const userId = useAuth().currentUser?.id;
   const { toast } = useToast();
+  const decided = useDecisionSuccess();
   const { rows, isPending, isError, refetch } = useInvoicesAwaitingViewer();
   const search = useApprovalSearch();
   const projectOptions = useInvoiceProjectOptions();
@@ -74,7 +76,7 @@ export const SalesInvoiceApprovalSection: React.FC<{ selectedInvoiceId?: string;
       intents.release(key);
       const nextTitle = onDecided?.();
       const name = target.customer_name ?? target.id;
-      toast(t('financeCopy.invoiceApproved', 'Invoice approved'), nextTitle ? `${name}. ${t('approvalInbox:nextItem', 'Next: {{title}}', { title: nextTitle })}` : name, 'success');
+      decided(t('financeCopy.invoiceApproved', 'Invoice approved'), nextTitle ? `${name}. ${t('approvalInbox:nextItem', 'Next: {{title}}', { title: nextTitle })}` : name);
       setTarget(null);
     } catch (err) {
       const { headline, detail } = classifyMutationError(err, nativeRevenueHeadlines(t));

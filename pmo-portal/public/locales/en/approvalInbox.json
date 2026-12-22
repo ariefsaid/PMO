@@ -57,5 +57,8 @@
     "since": "since {{date}}",
     "factsLabel": "Decision facts"
   },
-  "openHistory": "Open approved history"
+  "openHistory": "Open approved history",
+  "outcome": {
+    "dismiss": "Dismiss"
+  }
 }

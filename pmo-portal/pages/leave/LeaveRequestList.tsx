@@ -1,3 +1,4 @@
+import { useDecisionSuccess } from '@/src/components/blocks/decisionOutcomeContext';
 import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +35,7 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
   const blocked = decisionDisabled || sourceBlocked;
   const writeError = useLeaveErrorText();
   const { toast } = useToast();
+  const outcome = useDecisionSuccess();
   const { decide, cancel } = useLeaveMutations();
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
@@ -49,7 +51,7 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
   const run = async (fn: () => Promise<unknown>, done: string, decided?: LeaveRequestRow) => {
     if (decided && (blocked || (decisionInBar && decided.is_mine))) return;
     setProblem(null);
-    try { await fn(); const next = decided ? onDecided?.() : undefined; const detail = decided ? [decided.person_name, decided.type_name, next ? t('crews:leave.nextItem', 'Next: {{title}}', { title: next }) : null].filter(Boolean).join(' · ') : undefined; toast(done, detail, 'success'); } catch (err) { setProblem(writeError(err)); }
+    try { await fn(); const next = decided ? onDecided?.() : undefined; const detail = decided ? [decided.person_name, decided.type_name, next ? t('crews:leave.nextItem', 'Next: {{title}}', { title: next }) : null].filter(Boolean).join(' · ') : undefined; if (decided) outcome(done, detail); else toast(done, detail, 'success'); } catch (err) { setProblem(writeError(err)); }
   };
   const statusLabel: Record<LeaveRequestRow['status'], string> = {
     Pending: t('crews:leave.status.pending', 'Pending'), Approved: t('crews:leave.status.approved', 'Approved'),

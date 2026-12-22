@@ -322,7 +322,7 @@ describe('Approvals page states', () => {
     queryState.data = [];
     procState.data = [];
     renderPage();
-    expect(screen.getByText(/all caught up/i)).toBeInTheDocument();
+    expect(screen.getByText(/nothing is waiting on you/i)).toBeInTheDocument();
   });
 
   it('AC-NAR-002 (C-1) a customer invoice awaiting the viewer keeps the page out of "all caught up" and counts in the All tab', () => {
@@ -703,7 +703,8 @@ describe('Approvals page actions', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: /^Approve$/i }));
     expect(approveMutation.mutateAsync).toHaveBeenCalledTimes(1);
     expect(approveMutation.mutateAsync).toHaveBeenCalledWith({ id: 'ts-1' });
-    expect(await findToastAnnouncement('status', /.+/)).toBeInTheDocument();
+    // One decision, one message: inside the queue it is the in-page banner, not a toast.
+    expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(/approved/i);
   });
 
   it('T3: Return requires a reason and the reject mutation fires only on Confirm', async () => {

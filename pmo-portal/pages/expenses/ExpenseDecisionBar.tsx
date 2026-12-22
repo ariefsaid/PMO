@@ -1,3 +1,4 @@
+import { useDecisionSuccess } from '@/src/components/blocks/decisionOutcomeContext';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DecisionBar } from '@/src/components/blocks/DecisionBar';
@@ -39,6 +40,7 @@ export interface ExpenseDecisionBarProps {
 export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, actions, advanceOutstanding, hideReopen = false, returnedToastLabel, cancelOpen = false, onCancelOpenChange, submitBlockedReason, renderHeader, decisionDisabled = false, onDecided }) => {
   const { t } = useTranslation(['common', 'expenseClaims']);
   const { toast } = useToast();
+  const decided = useDecisionSuccess();
   const { transition, recordReturn } = useExpenseClaimMutations();
   const sourceBlocked = useDecisionEvidenceBlocked();
   const decisionsBlocked = decisionDisabled || sourceBlocked;
@@ -58,7 +60,8 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
     try {
       await work();
       const nextTitle = advance ? onDecided?.() : undefined;
-      toast(success, nextTitle ? `${claim.title}. ${t('expenseClaims:approvals.nextItem', 'Next: {{title}}', { title: nextTitle })}` : claim.title, 'success');
+      if (advance) decided(success, nextTitle ? `${claim.title}. ${t('expenseClaims:approvals.nextItem', 'Next: {{title}}', { title: nextTitle })}` : claim.title);
+      else toast(success, claim.title, 'success');
       close();
       return true;
     } catch (err) {

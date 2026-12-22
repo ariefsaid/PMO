@@ -57,5 +57,8 @@
     "since": "sejak {{date}}",
     "factsLabel": "Fakta keputusan"
   },
-  "openHistory": "Buka riwayat disetujui"
+  "openHistory": "Buka riwayat disetujui",
+  "outcome": {
+    "dismiss": "Tutup"
+  }
 }
