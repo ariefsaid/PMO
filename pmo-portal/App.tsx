@@ -65,6 +65,7 @@ import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext'
 import { useDeferredRoutePreload } from '@/src/components/shell/useDeferredRoutePreload';
 import { afterPaintIdle } from '@/src/lib/afterPaintIdle';
 import { usePriceVisibilitySync } from '@/src/hooks/useHidePrices';
+import { withAccountingGroupCrumb } from '@/pages/admin/settingsGroups';
 
 type RouteTable = typeof import('./appRoutes');
 type RouteDataContext = import('./appRoutes').RouteDataContext;
@@ -390,7 +391,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
           meeting: taskMeeting ? { id: taskMeeting.id, title: taskMeeting.title } : undefined,
         }
       : undefined;
-    const parts = breadcrumbForPath(
+    const routeParts = breadcrumbForPath(
       pathname,
       recordLabel,
       breadcrumbNavigate,
@@ -404,6 +405,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
       safetyDay ? { id: safetyDay.work_order_id, label: order?.wo_number ?? order?.title } : undefined,
       taskTrail,
     );
+    const parts = withAccountingGroupCrumb(routeParts, pathname, location.hash, t);
     const contractualName = recordContractualNameForPath(pathname, cachedLists);
     const stageGroup = recordStatusGroupForPath(pathname, { projects, opportunities });
     if ((stageGroup === 'pipeline' || stageGroup === 'lost') && /^\/projects\/[^/]+/.test(pathname) && parts.length > 0) {
@@ -416,6 +418,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
     table,
     pathname,
     location.search,
+    location.hash,
     location.state,
     contextualParent,
     t,

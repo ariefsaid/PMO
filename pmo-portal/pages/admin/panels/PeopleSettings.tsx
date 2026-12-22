@@ -62,7 +62,7 @@ export default function PeopleSettings() {
    if (!latestRef.current.canPhone || !latestRef.current.phoneReady) throw new Error('Phone check-in settings are not ready');
    try { await setRole.mutateAsync(choice || null); setChoice(null); setRoleProblem(false); } catch (error) { setRoleProblem(true); throw error; }
  }});
- return <SettingsSection title={t('administration:peopleSite.leavePhone', 'Leave and phone check-in')}><div className="space-y-3 p-4"><h3 className="font-semibold">{t('leave.switchHeading', 'Leave requests')}</h3>
+ return <SettingsSection title={t('administration:adminShell.settingsCard', 'Settings')}><div className="space-y-3 p-4"><h3 className="font-semibold">{t('leave.switchHeading', 'Leave requests')}</h3>
    {!canLeave && <SettingsReadOnlyNotice>{t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
    {!canLeave && leaveDirty && <p role="status">{t('leave.draftHeld', 'Your leave settings draft is kept. Reset it or resume editing when access returns.')}</p>}
    <p>{t('leave.approvalRouting', 'A pending request goes to the active manager on the person record. If missing or inactive, it goes to an HR Manager, then an Admin. The person on leave and the person who entered the request cannot decide it.')}</p>

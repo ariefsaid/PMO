@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { readFileSync } from 'node:fs';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 
 const h = vi.hoisted(() => ({ role: 'Admin', get: vi.fn(), set: vi.fn() }));
 vi.mock('@/src/lib/repositories/materialRequests', async (importOriginal) => {
@@ -37,10 +38,26 @@ describe('AC-MRI-017 approvals inbox toggle', () => {
   it('an Admin sees it off by default and turning it on calls the server function', async () => {
     h.role = 'Admin';
     renderCard(); // it sits in the Stock module card in Administration (#2746)
-    const box = await screen.findByRole('checkbox', { name: /Show material request approvals in the approvals inbox/ });
+    const box = await screen.findByRole('switch', { name: 'Approvals inbox and notifications' });
     await waitFor(() => expect(box).not.toBeDisabled());
-    expect(box).not.toBeChecked();
+    expect(box).toHaveAttribute('aria-checked', 'false');
     await userEvent.click(box);
+    await waitFor(() => expect(h.set).toHaveBeenCalledWith(true));
+  });
+
+  it('on the Administration page the switch is a flat row held by the one Save bar', async () => {
+    h.role = 'Admin';
+    const { container } = render(
+      <MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ToastProvider><SettingsSaveProvider administration><ApproverInboxSetting /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+    const sw = await screen.findByRole('switch', { name: 'Approvals inbox and notifications' });
+    await waitFor(() => expect(sw).not.toBeDisabled());
+    expect(screen.getByText(/each approver is also notified in the app/)).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="card"], [data-slot="record-section"]')).toBeNull();
+    await userEvent.click(sw);
+    expect(h.set).not.toHaveBeenCalled();
+    expect(screen.getByText('Changed')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(h.set).toHaveBeenCalledWith(true));
   });
 
@@ -49,7 +66,7 @@ describe('AC-MRI-017 approvals inbox toggle', () => {
     renderPage();
     expect(screen.queryByText('Approvals inbox and notifications')).toBeNull();
     // The switch arrives with the page's one shared settings read; the page offers no control for it.
-    expect(screen.queryByRole('checkbox', { name: /Show material request approvals in the approvals inbox/ })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Approvals inbox and notifications' })).toBeNull();
   });
 
   it('has English and Bahasa Indonesia text for every new key', () => {

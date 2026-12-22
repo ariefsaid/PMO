@@ -66,3 +66,8 @@ it('marks a staged limit and clears the mark on Reset without writing', async ()
  expect(input).toHaveValue('3');
  expect(h.save).not.toHaveBeenCalled();
 });
+it('keeps the limit field inside a padded setting row', () => {
+  h.limit = 3;
+  render(<MemoryRouter><SettingsSaveProvider administration><QuantityLimit /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>);
+  expect(screen.getByLabelText('Limit per work order').closest('[data-slot="setting-row"]')).not.toBeNull();
+});

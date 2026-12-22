@@ -148,7 +148,6 @@ const CategoryList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
     <SettingsSection
       id="categories"
       title={t('settings.categoriesTitle', 'Plan categories')}
-      description={t('settings.categoriesSub', 'Your own list. Rename, add or retire them.')}
       notice={<>
         {categories.isPending && <ListState variant="loading" rows={3} />}
         {categories.isError && <ListState variant="error" title={t('settings.loadError', "Couldn't load the plan settings")} onRetry={() => void categories.refetch()} />}

@@ -17,7 +17,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { SelectField } from '@/src/components/blocks/fields';
 import type { TFunction } from 'i18next';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
-import { SETTINGS_GROUPS, settingsGroupForHash, settingsGroupLabel } from './admin/settingsGroups';
+import { SETTINGS_GROUPS, settingsGroupForHash, settingsGroupLabel, type SettingsGroupId } from './admin/settingsGroups';
 import { ORG_SETTING_GROUPS, ORG_SETTINGS } from '@/src/lib/orgSettingsCatalogue';
 import { orgSettingGroupLabels } from '@/src/lib/orgSettingsText';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
@@ -33,16 +33,6 @@ export type { AdministrationSection } from './admin/sectionLabels';
 /** Group the existing destinations without changing their section gates. */
 type NavGroup = 'access' | 'finance' | 'purchasing' | 'stock' | 'projects' | 'equipment' | 'general' | 'connections' | 'plan';
 const NAV_GROUPS: readonly NavGroup[] = ['access', 'finance', 'purchasing', 'stock', 'projects', 'equipment', 'general', 'connections', 'plan'];
-const SECTION_GROUP: Partial<Record<AdministrationSection, NavGroup>> = {
-  'leave-phone': 'access', 'site-clearance': 'access', users: 'access', people: 'access', 'document-types': 'access',
-  'setup-workflows': 'finance', accounting: 'finance', 'exchange-rates': 'finance', 'cost-attribution': 'finance',
-  'purchase-types': 'purchasing', 'material-requests': 'purchasing',
-  'stock-receiving': 'stock', 'stock-transfers': 'stock',
-  'equipment-plan': 'equipment', 'equipment-targets': 'equipment',
-  'quantity-limit': 'projects', projects: 'projects', 'task-templates': 'projects',
-  modules: 'general', terminology: 'general', 'document-categories': 'general',
-  'email-notifications': 'connections', integrations: 'connections', 'scheduled-reports': 'connections', plan: 'plan', credits: 'plan',
-};
 const navGroupLabel = (t: TFunction, id: NavGroup): string => {
   switch (id) {
     case 'access': return t('administration:adminShell.navGroups.access', 'People and access');
@@ -58,12 +48,30 @@ const navGroupLabel = (t: TFunction, id: NavGroup): string => {
 };
 
 /** Billing and crew tools stay on their work pages so their existing editors keep access. */
-const workLinks = (t: TFunction): { group: NavGroup; path: string; label: string }[] => [
-  { group: 'access', path: ORG_SETTINGS.crewTools.route, label: t('administration:adminShell.workLinks.crewTools', 'Crew tool reports') },
-  { group: 'finance', path: ORG_SETTINGS.billingPlan.route, label: t('administration:adminShell.workLinks.billingPlan', 'Billing target and currency') },
-  { group: 'finance', path: ORG_SETTINGS.billingSteps.route, label: t('administration:adminShell.workLinks.billingSteps', 'Billing steps') },
-  // Temporary destinations until the purchasing, stock and equipment settings move.
+const workLinks = (t: TFunction): { key: string; group: NavGroup; path: string; label: string }[] => [
+  { key: 'work:crewTools', group: 'access', path: ORG_SETTINGS.crewTools.route, label: t('administration:adminShell.workLinks.crewTools', 'Crew tool reports') },
+  { key: 'work:billingPlan', group: 'finance', path: ORG_SETTINGS.billingPlan.route, label: t('administration:adminShell.workLinks.billingPlan', 'Billing target and currency') },
+  { key: 'work:billingSteps', group: 'finance', path: ORG_SETTINGS.billingSteps.route, label: t('administration:adminShell.workLinks.billingSteps', 'Billing steps') },
 ];
+
+/**
+ * The menu in the approved order. A section is its own item. An accounting group is a flat item that opens that part of the
+ * accounting page, so the old addresses still work. A work link goes to its work page.
+ */
+type AccountingGroup = Extract<SettingsGroupId, `accounting-${string}`>;
+const NAV_LAYOUT: Record<NavGroup, readonly string[]> = {
+  access: ['users', 'people', 'document-types', 'leave-phone', 'site-clearance', 'work:crewTools'],
+  finance: ['accounting-tax', 'accounting-approvals', 'accounting-posting', 'setup-workflows', 'work:billingPlan', 'work:billingSteps', 'exchange-rates', 'cost-attribution'],
+  purchasing: ['purchase-types', 'material-requests', 'stock-receiving', 'accounting-orders'],
+  stock: ['stock-transfers'],
+  projects: ['projects', 'quantity-limit', 'task-templates'],
+  equipment: ['equipment-plan', 'equipment-targets'],
+  general: ['modules', 'terminology', 'document-categories'],
+  connections: ['integrations', 'email-notifications', 'scheduled-reports'],
+  plan: ['plan', 'credits'],
+};
+const isAccountingGroup = (key: string): key is AccountingGroup => key.startsWith('accounting-');
+const accountingHref = (group: AccountingGroup) => group === SETTINGS_GROUPS.accounting![0] ? '/administration/accounting' : `/administration/accounting#${group}`;
 
 function administrationSectionForPath(pathname: string): AdministrationSection | undefined {
   const prefix = '/administration/';
@@ -116,7 +124,15 @@ export const AdministrationNavigation: React.FC<{
   const navigate = useNavigate();
   const saveContext = useContext(SettingsSaveContext);
   const selectedGroup = section === 'accounting' || section === 'projects' ? settingsGroupForHash(section, hash) : undefined;
-  const selectedValue = selectedGroup ? `/administration/${section}#${selectedGroup}` : section ?? '';
+  const selectedValue = section === 'accounting' && selectedGroup ? accountingHref(selectedGroup as AccountingGroup) : selectedGroup ? `/administration/${section}#${selectedGroup}` : section ?? '';
+  // One ordered list feeds the side menu and the phone picker, so both offer the same items.
+  type MenuItem = { key: string; group: NavGroup; label: string; to: string; current: boolean; section?: AdministrationSection; preload?: AdministrationSection };
+  const menu: MenuItem[] = NAV_GROUPS.flatMap((group) => NAV_LAYOUT[group].flatMap((key): MenuItem[] => {
+    if (isAccountingGroup(key)) return listed.includes('accounting') ? [{ key, group, label: settingsGroupLabel(t, key), to: accountingHref(key), current: section === 'accounting' && selectedGroup === key, preload: 'accounting' }] : [];
+    if (key.startsWith('work:')) { const link = external.find((entry) => entry.key === key); return link ? [{ key, group, label: link.label, to: link.path, current: false }] : []; }
+    const id = key as AdministrationSection;
+    return listed.includes(id) ? [{ key, group, label: label(id), to: `/administration/${id}`, current: section === id && (id !== 'projects' || !selectedGroup || !hash), section: id, preload: id }] : [];
+  }));
   const ariaLabel = t('admin.nav.ariaLabel', 'Administration sections');
 
   if (narrow) {
@@ -131,9 +147,9 @@ export const AdministrationNavigation: React.FC<{
           onChange={(value) => { if (value.startsWith('#')) document.getElementById(value.slice(1))?.scrollIntoView(); else (saveContext?.guard ?? ((leave: () => void) => leave()))(() => navigate(value.startsWith('/') ? value : `/administration/${value}`)); }}
           placeholder={ariaLabel}
           options={[
-            ...[...new Set([...listed, ...operatorListed, ...(section && section !== 'all-settings' ? [section] : [])])].map((id) => ({ value: id, label: label(id) })),
-            ...listed.flatMap((id) => (SETTINGS_GROUPS[id] ?? []).map((group) => ({ value: `/administration/${id}#${group}`, label: settingsGroupLabel(t, group) }))),
-            ...external.map(({ path, label: text }) => ({ value: path, label: text })),
+            ...menu.map((entry) => ({ value: entry.section ?? entry.to, label: entry.label })),
+            ...[...new Set([...operatorListed, ...(section && section !== 'all-settings' && section !== 'accounting' && !listed.includes(section) ? [section] : [])])].map((id) => ({ value: id, label: label(id) })),
+            ...(listed.includes('projects') ? SETTINGS_GROUPS.projects!.map((group) => ({ value: `/administration/projects#${group}`, label: settingsGroupLabel(t, group) })) : []),
             ...(showAllSettings ? [{ value: 'all-settings', label: t('allSettings.title', 'All settings') }] : []),
             ...(section === 'all-settings' ? ORG_SETTING_GROUPS.map((group) => ({ value: `#all-settings-${group}`, label: orgSettingGroupLabels(t)[group] })) : []),
           ]}
@@ -145,27 +161,25 @@ export const AdministrationNavigation: React.FC<{
 
   // Wider screens: one list down the side, grouped by the job each section serves; the open section lists its own
   // setting groups under it, so a setting is found by what it does without scrolling a long page (#1126).
-  const groups = NAV_GROUPS
-    .map((id) => ({ id, items: ADMINISTRATION_SECTIONS.filter((entry) => SECTION_GROUP[entry.id] === id && listed.includes(entry.id)).map((entry) => entry.id), links: external.filter((entry) => entry.group === id) }))
-    .filter((g) => g.items.length > 0 || g.links.length > 0);
+  const groups = NAV_GROUPS.map((id) => ({ id, items: menu.filter((entry) => entry.group === id) })).filter((g) => g.items.length > 0);
   const groupHeading = 'px-3 pb-1 text-control font-medium text-muted-foreground';
-  const item = (id: AdministrationSection) => (
-    <li key={id}>
+  const item = (entry: MenuItem) => (
+    <li key={entry.key}>
       <Link
-        to={`/administration/${id}`}
-        aria-current={section === id && (!selectedGroup || !hash) ? 'page' : undefined}
-        className={sideLinkClass(section === id)}
+        to={entry.to}
+        aria-current={entry.current ? 'page' : undefined}
+        className={sideLinkClass(entry.current || entry.section === section)}
         // Speculation starts only after first content and an idle frame.
-        onPointerOver={() => preloadOnIntent(id)}
-        onFocus={() => preloadOnIntent(id)}
+        onPointerOver={() => entry.preload && preloadOnIntent(entry.preload)}
+        onFocus={() => entry.preload && preloadOnIntent(entry.preload)}
       >
-        {label(id)}
+        {entry.label}
       </Link>
-      {(SETTINGS_GROUPS[id]?.length ?? 0) > 0 && (
+      {entry.section && (SETTINGS_GROUPS[entry.section]?.length ?? 0) > 0 && (
         <ul className="mb-1 mt-0.5 space-y-0.5 border-l border-border pl-2 ml-3">
-          {SETTINGS_GROUPS[id]!.map((g) => (
+          {SETTINGS_GROUPS[entry.section]!.map((g) => (
             <li key={g}>
-              <Link to={`/administration/${id}#${g}`} aria-current={section === id && !!hash && selectedGroup === g ? 'page' : undefined} className="touch-target flex min-h-8 min-w-0 items-center rounded-md px-2 text-control text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+              <Link to={`/administration/${entry.section}#${g}`} aria-current={section === entry.section && !!hash && selectedGroup === g ? 'page' : undefined} className="touch-target flex min-h-8 min-w-0 items-center rounded-md px-2 text-control text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                 {settingsGroupLabel(t, g)}
               </Link>
             </li>
@@ -180,7 +194,7 @@ export const AdministrationNavigation: React.FC<{
       {groups.map((g) => (
         <div key={g.id} className="mt-5 first:mt-0">
           <p className={groupHeading}>{navGroupLabel(t, g.id)}</p>
-          <ul className="space-y-0.5">{g.items.map(item)}{g.links.map((link) => <li key={link.path}><Link to={link.path} className={sideLinkClass(false)}>{link.label}</Link></li>)}</ul>
+          <ul className="space-y-0.5">{g.items.map(item)}</ul>
         </div>
       ))}
       {showAllSettings && (
@@ -193,7 +207,7 @@ export const AdministrationNavigation: React.FC<{
       {operatorListed.length > 0 && (
         <div className="mt-5">
           <p className={groupHeading}>{t('admin.nav.platform', 'Platform')}</p>
-          <ul className="space-y-0.5">{operatorListed.map(item)}</ul>
+          <ul className="space-y-0.5">{operatorListed.map((id) => item({ key: id, group: 'general', label: label(id), to: `/administration/${id}`, current: section === id, section: id, preload: id }))}</ul>
         </div>
       )}
     </nav>
@@ -205,7 +219,7 @@ const sideLinkClass = (active: boolean) =>
   cn(
     'touch-target flex min-h-8 min-w-0 items-center rounded-md px-3 py-1 text-control leading-tight transition-colors',
     'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
-    active ? 'bg-secondary font-semibold text-nav-active-text' : 'text-foreground hover:bg-accent hover:text-accent-foreground',
+    active ? 'bg-card font-semibold text-nav-active-text ring-1 ring-border' : 'text-foreground hover:bg-accent hover:text-accent-foreground',
   );
 
 /** The frame every Administration section shares: the side navigation beside the section's content (#1126). */
@@ -215,6 +229,13 @@ const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.Reac
   const section = administrationSectionForPath(pathname);
   const title = section === 'accounting' || section === 'projects' ? settingsGroupLabel(t, settingsGroupForHash(section, hash)) : section ? buildSectionLabels(t)[section] : undefined;
   const contentRef = useRef<HTMLDivElement>(null);
+  // The browser tab names the open page, as the menu item and the page title do.
+  useEffect(() => {
+    if (!title) return;
+    const previous = document.title;
+    document.title = `${title} · PMO Portal`;
+    return () => { document.title = previous; };
+  }, [title]);
   const save = <SettingsSaveAction />;
   const content = <div className="min-w-0">{!headerFromChild && <AdministrationHeader section={section} title={title} />}<SettingsContentFrame ref={contentRef} framed={framedContent}>{children}{save}</SettingsContentFrame></div>;
   return !nav ? content : <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6">{nav}{content}</div>;

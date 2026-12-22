@@ -1522,6 +1522,7 @@
     "readOnly": "Only an Admin can change this."
   },
   "adminShell": {
+    "settingsCard": "Settings",
     "navGroups": {
       "access": "People and access",
       "setup": "Setup",
@@ -1540,8 +1541,8 @@
       "workOrdersDescription": "Manage work order settings.",
       "issuesDescription": "Manage issue types and reporting.",
       "accountingTax": "Tax and fiscal year",
-      "accountingApprovals": "Approvals and checks",
-      "accountingOrders": "Purchase orders",
+      "accountingApprovals": "Spend approvals",
+      "accountingOrders": "Purchasing rules",
       "accountingPosting": "Costs and account mapping",
       "projectsNumbering": "Numbering and project lists",
       "projectsSite": "Daily site reports",
@@ -1582,8 +1583,8 @@
     "listConflict": "This entry changed or was removed. Reset the draft and review the current list.",
     "listUnavailable": "This change cannot be saved while the list or permission is unavailable.",
     "pendingArchive": "Will be archived",
-    "count_one": "{{count}} unsaved change",
-    "count_other": "{{count}} unsaved changes",
+    "count_one": "<strong>{{count}} unsaved change</strong>",
+    "count_other": "<strong>{{count}} unsaved changes</strong>",
     "saved": "Changes saved",
     "failed": "Some changes were not saved. Try again.",
     "reset": "Reset",
@@ -1592,19 +1593,23 @@
     "changed": "Changed",
     "draftHeld": "Your unsaved change is kept. Reset it or resume editing when access returns.",
     "remoteChanged": "The saved setting changed. Your edit is kept; reset to load the saved value.",
-    "confirmTitle": "Discard your changes?",
-    "confirmBody": "Your unsaved changes will be lost.",
+    "confirmTitle": "Leave this page?",
+    "confirmBody_one": "{{count}} unsaved change will be lost.",
+    "confirmBody": "{{count}} unsaved changes will be lost.",
+    "rowFailed": "This setting was not saved. Try again.",
     "discard": "Discard changes",
     "stay": "Stay on this page"
   },
   "equipmentTargets": {
     "loadError": "Could not load equipment targets",
-    "readOnly": "Only authorised equipment managers can change these targets."
+    "readOnly": "Only an Admin, an Equipment Manager or a Project Manager can change these targets."
   },
   "setupWorkflows": {
     "title": "Work order import and opening balances",
     "settings": "Settings",
     "label": "Work order import and opening balances",
+    "loadError": "{{section}} could not be loaded.",
+    "loadErrorSub": "Check the connection or the server.",
     "on": "On",
     "off": "Off"
   },

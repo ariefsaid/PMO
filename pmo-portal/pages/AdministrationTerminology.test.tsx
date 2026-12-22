@@ -37,6 +37,12 @@ const wrap = () =>
 
 describe('AC-TERM-004 Administration › Terminology', () => {
   beforeEach(() => { vi.clearAllMocks(); permissions.write = true; });
+  it('no sentence under the title explains the terms', async () => {
+    wrap();
+    await screen.findByTestId('term-card-workOrder');
+    expect(screen.queryByText(/Rename terms across the portal/)).not.toBeInTheDocument();
+  });
+
   it('shows one shared set of language headers and four fields per term', async () => {
     wrap();
     const card = await screen.findByTestId('term-card-workOrder');

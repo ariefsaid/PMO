@@ -1522,6 +1522,7 @@
     "readOnly": "Hanya Admin yang dapat mengubah ini."
   },
   "adminShell": {
+    "settingsCard": "Pengaturan",
     "navGroups": {
       "access": "Orang dan akses",
       "setup": "Penyiapan",
@@ -1540,8 +1541,8 @@
       "workOrdersDescription": "Kelola pengaturan perintah kerja.",
       "issuesDescription": "Kelola jenis masalah dan pelaporan.",
       "accountingTax": "Pajak dan tahun buku",
-      "accountingApprovals": "Persetujuan dan pemeriksaan",
-      "accountingOrders": "Pesanan pembelian",
+      "accountingApprovals": "Persetujuan pengeluaran",
+      "accountingOrders": "Aturan pembelian",
       "accountingPosting": "Biaya dan pemetaan akun",
       "projectsNumbering": "Penomoran dan daftar proyek",
       "projectsSite": "Laporan harian lapangan",
@@ -1582,8 +1583,8 @@
     "listConflict": "Entri ini telah berubah atau dihapus. Setel ulang perubahan dan periksa daftar saat ini.",
     "listUnavailable": "Perubahan ini tidak dapat disimpan saat daftar atau izin tidak tersedia.",
     "pendingArchive": "Akan diarsipkan",
-    "count_one": "{{count}} perubahan belum disimpan",
-    "count_other": "{{count}} perubahan belum disimpan",
+    "count_one": "<strong>{{count}} perubahan</strong> belum disimpan",
+    "count_other": "<strong>{{count}} perubahan</strong> belum disimpan",
     "saved": "Perubahan disimpan",
     "failed": "Sebagian perubahan belum disimpan. Coba lagi.",
     "reset": "Setel ulang",
@@ -1592,19 +1593,23 @@
     "changed": "Diubah",
     "draftHeld": "Perubahan yang belum disimpan tetap dipertahankan. Setel ulang atau lanjutkan mengedit saat akses kembali tersedia.",
     "remoteChanged": "Pengaturan tersimpan berubah. Perubahan Anda tetap ada; setel ulang untuk memuat nilai tersimpan.",
-    "confirmTitle": "Buang perubahan?",
-    "confirmBody": "Perubahan yang belum disimpan akan hilang.",
+    "confirmTitle": "Tinggalkan halaman ini?",
+    "confirmBody_one": "{{count}} perubahan belum disimpan akan hilang.",
+    "confirmBody": "{{count}} perubahan belum disimpan akan hilang.",
+    "rowFailed": "Pengaturan ini belum tersimpan. Coba lagi.",
     "discard": "Buang perubahan",
     "stay": "Tetap di halaman ini"
   },
   "equipmentTargets": {
     "loadError": "Target peralatan tidak dapat dimuat",
-    "readOnly": "Hanya pengelola peralatan yang berwenang dapat mengubah target ini."
+    "readOnly": "Hanya Admin, Manajer Peralatan, atau Manajer Proyek yang dapat mengubah target ini."
   },
   "setupWorkflows": {
     "title": "Impor SPK dan saldo awal",
     "settings": "Pengaturan",
     "label": "Impor SPK dan ringkasan saldo awal",
+    "loadError": "{{section}} tidak dapat dimuat.",
+    "loadErrorSub": "Koneksi atau server bermasalah.",
     "on": "Aktif",
     "off": "Nonaktif"
   },

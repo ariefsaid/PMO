@@ -28,6 +28,12 @@ describe('Stock receiving settings', () => {
     await waitFor(() => expect(h.setEnabled).toHaveBeenCalledTimes(2));
     expect(h.setEnabled).toHaveBeenLastCalledWith(true);
   });
+  it('draws one Settings card with the control in a padded setting row and a shared read-only line', () => {
+    h.can = false; mount();
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox').closest('[data-slot="setting-row"]')).not.toBeNull();
+    expect(screen.getByText('Only an Admin can change this.')).toHaveAttribute('data-slot', 'settings-readonly-notice');
+  });
   it('keeps the control read-only without the existing manage gate', () => {
     h.can = false; mount(); expect(screen.getByRole('checkbox')).toBeDisabled();
   });
