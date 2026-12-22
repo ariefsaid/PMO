@@ -90,3 +90,22 @@ describe('the phone toolbar row', () => {
     expect(names[2]).toContain('Alpha');
   });
 });
+
+describe('a list that owns its sort still gets the phone sort', () => {
+  it('draws the sort when the list passes onSortChange, and reports the exact choice', async () => {
+    viewport(false);
+    const onSortChange = vi.fn();
+    const plain: Column<Row>[] = [
+      { key: 'name', header: 'Name', kind: 'primary', cell: (r) => r.name },
+      { key: 'amount', header: 'Amount', cell: (r) => String(r.amount) },
+    ];
+    render(
+      <ListPage title="Invoices" viewsConfig={{ options: views, value: '', onChange: vi.fn(), ariaLabel: 'Status', semantics: 'toggle' }}>
+        <DataTable<Row> rows={rows} columns={plain} rowKey={(r) => r.id} cardBelow={640} sort={undefined} onSort={vi.fn()} onSortChange={onSortChange} />
+      </ListPage>,
+    );
+    const sort = await within(screen.getByTestId('list-page-phone-controls')).findByRole('combobox', { name: 'Sort' });
+    await userEvent.selectOptions(sort, 'amount:desc');
+    expect(onSortChange).toHaveBeenCalledWith({ key: 'amount', dir: 'desc' });
+  });
+});

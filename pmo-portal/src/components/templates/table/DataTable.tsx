@@ -543,7 +543,7 @@ export function DataTable<Row>({
   // A list's phone toolbar row has a slot for the sort: cards carry no sort headers, so the table draws its sort there.
   const phoneSortTarget = useContext(ListPhoneSortContext);
   const phoneSortable = !isDesktop && phoneSortTarget && (!isControlledSort || onSortChange)
-    ? columns.filter((column) => !column.exportOnly && isColumnSortable(column, isControlledSort, sortable)) : [];
+    ? columns.filter((column) => !column.exportOnly && isColumnSortable(column, isControlledSort && !onSortChange, sortable)) : [];
   const phoneSort = phoneSortable.length > 0 && phoneSortTarget ? createPortal(
     <NativeSelect aria-label={t('ui:table.sort', 'Sort')} size="sm" className="min-w-0 max-w-full font-medium [&>select]:min-h-11"
       value={activeSort ? `${activeSort.key}:${activeSort.dir}` : ''}
