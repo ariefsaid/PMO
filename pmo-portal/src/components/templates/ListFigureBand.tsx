@@ -5,6 +5,7 @@ import { FigureContent } from '@/src/components/blocks/figures/FigureContent';
 import { useFigureReport, type HiddenFigure } from '@/src/components/blocks/figures/useFigureScope';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { loadingCopy } from '@/src/lib/i18n/loading';
 import { ICON_TONE } from '@/src/components/blocks/figures/iconTone';
 import type { StatTile } from '@/src/components/blocks/figures/StatTiles';
@@ -110,12 +111,16 @@ function BandCellError({ item }: { item: ListBandItem }) {
 /** Equal list figures wrap on phones and share one row on wider screens. */
 export function ListFigureBand({ items, className, framed = false }: { items: ListBandItem[]; className?: string; framed?: boolean }) {
   // A failed cell is not an unknown figure: it stays visible with its Retry.
-  const unknown = (item: ListBandItem) => !item.error && (item.unavailableReason != null || item.value == null);
-  const inScope = useFigureReport(items.filter(unknown).map<HiddenFigure>((item) => ({
+  const { t: tr } = useTranslation();
+  const unknown = (item: ListBandItem) => !item.error && !item.loading && (item.unavailableReason != null || item.value == null);
+  // An unknown figure marked keepWhenUnknown stays on its cell as "—" with "Unknown"; the page's one line still names it.
+  const kept = (item: ListBandItem) => unknown(item) && item.keepWhenUnknown === true;
+  const inScope = useFigureReport(items.filter((item) => unknown(item) && (!kept(item) || item.unavailableReason)).map<HiddenFigure>((item) => ({
     label: typeof item.label === 'string' ? item.label : '', reason: item.unavailableReason ?? '',
     ...(item.hiddenLink ? { link: item.hiddenLink } : {}),
+    ...(kept(item) ? { unknown: true } : {}),
   })), items.filter((item) => item.help && !unknown(item)).map((item) => ({ label: typeof item.label === 'string' ? item.label : '', text: item.help! })));
-  const visible = inScope ? items.filter((item) => !unknown(item)) : items;
+  const visible = inScope ? items.filter((item) => !unknown(item) || kept(item)) : items;
   if (!visible.length) return null;
   // Cells never cut their text and never leave one cell alone on a row: the columns are chosen from the count.
   // Phone: always two columns, so the figures stay short and the first record stays on screen; an odd count lets
@@ -135,9 +140,9 @@ export function ListFigureBand({ items, className, framed = false }: { items: Li
         {item.iconName && <span aria-hidden className={cn('absolute left-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[item.iconTone ?? 'info'])}><Icon name={item.iconName} /></span>}
         <span className="text-label font-normal text-muted-foreground">{item.label}</span>
         <span className="flex min-w-0 w-full flex-wrap items-baseline gap-x-2">
-          <span data-testid={item.valueTestId} className={cn(LIST_BAND_VALUE_CLASS, item.tone === 'neg' && 'text-destructive-text', item.tone === 'pos' && 'text-success-text', item.valueClassName)}><FigureContent value={item.value} exactValue={item.exactValue} unavailableReason={item.unavailableReason} unavailableShort={item.unavailableShort} /></span>
-          {item.sub != null && <span className="min-w-0 break-words text-label text-muted-foreground">{item.sub}</span>}
-          {item.bar?.line != null && <span className="min-w-0 break-words text-label text-muted-foreground">{item.bar.line}</span>}
+          <span data-testid={item.valueTestId} className={cn(LIST_BAND_VALUE_CLASS, item.tone === 'neg' && 'text-destructive-text', item.tone === 'pos' && 'text-success-text', item.valueClassName)}>{item.loading ? <Skeleton data-testid="stat-skeleton" className="h-6 w-20" /> : kept(item) ? '—' : <FigureContent value={item.value} exactValue={item.exactValue} unavailableReason={item.unavailableReason} unavailableShort={item.unavailableShort} />}</span>
+          {!item.loading && (kept(item) ? <span className="min-w-0 break-words text-label text-muted-foreground">{tr('status:figures.unknownCaption', 'Unknown')}</span> : item.sub != null && <span className="min-w-0 break-words text-label text-muted-foreground">{item.sub}</span>)}
+          {!item.loading && !kept(item) && item.bar?.line != null && <span className="min-w-0 break-words text-label text-muted-foreground">{item.bar.line}</span>}
         </span>
       </>;
       // A failed cell is never a filter button: its recovery is Retry, not a view.
