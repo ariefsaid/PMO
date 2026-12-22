@@ -19,6 +19,10 @@ test('JOB-PU3 a request without a needed-by date is refused; with one it is save
   await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);
   await page.getByLabel(/^quantity/i).fill('2');
 
+  // A project with several locations asks where the material goes before it asks for the date.
+  const deliverTo = page.getByRole('combobox', { name: /^Deliver to/ });
+  if (await deliverTo.isVisible() && /choose a location/i.test((await deliverTo.textContent()) ?? '')) await pickComboboxOption(page, page, /^Deliver to/, 'first');
+
   const neededBy = page.getByLabel(/needed by/i);
   await neededBy.fill('');
   await neededBy.blur();
