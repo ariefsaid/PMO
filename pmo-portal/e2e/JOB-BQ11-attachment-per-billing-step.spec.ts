@@ -8,6 +8,7 @@ import { ORG_ID, need, runId, serviceClient } from './support/jobFixtures';
 import { createJobRoleUser } from './support/jobRoleUser';
 import { cleanupBilling, createBillingFixture, setStageTemplate, type BillingFixture } from './support/billingFixture';
 import { raiseClaimAndOpenViaPicker as raiseClaimAndOpen } from './support/billingClaimPicker';
+import { showFollowUp } from './support/waitsOnYou';
 
 test.setTimeout(180_000);
 
@@ -66,7 +67,7 @@ test('JOB-BQ11 a step with a required file is refused without it, ticks once att
     await pm.signIn(page);
     await page.goto('/');
     const pointer = page.getByRole('link', { name: /billing step waiting on your role/i });
-    await expect(pointer).toBeVisible({ timeout: 15_000 });
+    await showFollowUp(page, pointer);
     await pointer.click();
     await expect(page).toHaveURL(new RegExp(`open=${claimId}&openType=billingClaim$`));
     const claim = page.getByRole('dialog');

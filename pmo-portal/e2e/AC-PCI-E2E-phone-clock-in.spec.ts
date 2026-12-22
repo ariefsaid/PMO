@@ -18,6 +18,7 @@ import { signIn, requireServiceRoleKey } from './helpers';
 import { inDays } from './support/jobJourney';
 import { jobRoleUser } from './support/jobRole';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
+import { showFollowUp } from './support/waitsOnYou';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 const PM_ID = '00000000-0000-0000-0000-0000000000a2';
@@ -173,8 +174,10 @@ test('AC-PCI-E2E inside the area records attendance; outside goes to the supervi
     const adminPage = await supervisor.newPage();
     await signIn(adminPage, 'admin@acme.test');
     await adminPage.goto('/');
-    // The Home queue shows decisions and Follow-up work side by side; waiting check-ins sit in Follow-up work.
-    await adminPage.getByText(/check-ins? waiting for your decision/).first().click();
+    // The Home queue has a tab for decisions and one for follow-up work; waiting check-ins sit in the second.
+    const waitingCheckIns = adminPage.getByText(/check-ins? waiting for your decision/).first();
+    await showFollowUp(adminPage, waitingCheckIns);
+    await waitingCheckIns.click();
     await expect(adminPage).toHaveURL(/\/crews/);
     await expect(adminPage.getByRole('heading', { name: 'Check-ins waiting for you' })).toBeVisible();
     // The decision is made on this run's own request, not on whatever else the organisation happens to be waiting for.

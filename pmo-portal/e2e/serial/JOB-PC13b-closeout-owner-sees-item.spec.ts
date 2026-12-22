@@ -7,6 +7,7 @@ import { test, expect } from '@playwright/test';
 import { ok, ORG_ID, PM_ID, projectWithWorkOrders, runId, serviceClient } from '../support/jobFixtures';
 import { roleJobUser } from '../support/roleJobUser';
 import { openRowUpdate, openWorkOrderArea } from '../support/workOrderArea';
+import { showFollowUp } from '../support/waitsOnYou';
 
 test.setTimeout(120_000);
 
@@ -54,7 +55,8 @@ test('JOB-PC13b the owner job role sees the close-out item under waits-on-you an
     await page.goto('/');
     const waits = page.getByTestId('waits-on-you');
     const waiting = waits.getByRole('link', { name: /close-out items? waiting on your role/ });
-    await expect(waiting).toContainText('1', { timeout: 30_000 });
+    await showFollowUp(page, waiting, 30_000);
+    await expect(waiting).toContainText('1');
     // Opening it lands on the work order with the item still open on its checklist.
     await waiting.click();
     await expect(page).toHaveURL(new RegExp(`/work-orders/${woId}$`), { timeout: 20_000 });
