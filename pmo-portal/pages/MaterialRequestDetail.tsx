@@ -208,6 +208,7 @@ const MaterialRequestDetailPage: React.FC = () => {
   return (
     <RecordShell
       parentInBreadcrumb={!fromQueue}
+      backOnPhone
       trail={[{ label: t('form.back', 'Material requests'), href: '/material-requests' }, { label: req.number }]}
       back={{ label: fromQueue ? t('detail.approvals', 'Approvals') : t('form.back', 'Material requests'), onBack: back, phoneOnly: !fromQueue, className: fromQueue ? undefined : 'hidden max-[920px]:block' }}
       header={<RecordHeader panelInset showAllStats dockPrimaryOnMobile name={req.number} status={<RequestStatusPill status={req.status} />}

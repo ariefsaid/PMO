@@ -184,6 +184,7 @@ const ExpenseClaimDetail: React.FC = () => {
           {activityEvents.length === 0 && <StatusPill record="expense" state={claim.status} />}
         </ActivityPanel>}
         parentInBreadcrumb
+        backOnPhone
         trail={[{ label: backLabel, href: '/expenses' }, { label: claim.title }]}
         back={{ label: backLabel, onBack: goBack, className: 'hidden max-[920px]:block', phoneOnly: false }}
         items={[{ value: 'overview', label: t('expenseClaims:detail.overview', 'Overview') }]}

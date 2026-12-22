@@ -262,6 +262,7 @@ const ImprestFloatDetail: React.FC = () => {
       headerCard
       sidePanel={<RecordDateActivity title={t('imprest:recordActivity.title')} description={t('imprest:recordActivity.description')} label={t('imprest:recordActivity.created')} date={formatDay(flt.created_at)} />}
       parentInBreadcrumb={canOpenBreadcrumbParent('/imprest', breadcrumbRole)}
+      backOnPhone
       trail={[{ label: t('imprest:list.title', 'Site cash'), href: '/imprest' }, { label: flt.project?.name ?? t('imprest:detail.unknownProject', 'Site cash') }]}
       back={{ label: backLabel, onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader panelInset showAllStats dockPrimaryOnMobile name={flt.project?.name ?? '—'}
