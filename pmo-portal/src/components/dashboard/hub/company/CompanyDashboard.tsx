@@ -150,9 +150,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   // Finance's billing chart grows to the ageing list beside it on a wide screen; on a phone it is the usual chart height.
   const wide = useIsDesktop(900);
   const atLeast1100 = useIsDesktop(1100);
-  // The director table sits in two thirds of the page beside the sidebar: its five columns (800px) need a window of 1680px or more.
-  const atLeast1680 = useIsDesktop(1680);
-  const contractFits = !atLeast1100 || atLeast1680;
+  const atLeast1440 = useIsDesktop(1440);
+  const contractFits = !atLeast1100 || atLeast1440;
   const unpaidOf = useSupplierUnpaid(purchaseReads, procurements.data);
   const financePosition = useFinancePosition(financeReads, { purchases: false });
   // Finance only: the Ready to pay list's linked accounting documents; present so Retry can re-run it.
@@ -524,7 +523,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     const positionLabel = groupLabel('position', t('home.groupPosition', 'Position · {{period}}', { period: periodLabel }));
     const healthState = !afterFirstData || projectsPending ? <ListState variant="loading" shape="rows" rows={5} section={t('home.projectHealth', 'Project health')} waiting={dashboardWaiting} readKey={dashboardReadKey} />
       : projectsError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} holdClass="min-h-[480px]" retrying={dashboardHold.retrying} onRetry={figures.dashboardRetry} quiet /> : undefined;
-    // Director: the table sits in two thirds of the page, so the contract column shows only where it fits (1680px and wider, or below 1100px).
+    // Director: the table sits in two thirds of the page, so the contract column shows only where it fits (1440px and wider, or below 1100px).
     const healthClass = finance ? 'min-w-0 min-[900px]:col-span-12' : 'min-w-0';
     const healthCard = wide
       ? <React.Suspense fallback={<div className={healthClass}>{tableHold}</div>}><ProjectHealthTable className={healthClass} showContract={finance || contractFits} rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} headerFigure={marginFigure} /></React.Suspense>

@@ -14,20 +14,20 @@ describe('ProjectHealthTable status column', () => {
   it('gives the Status column room for the wrapped pill and lets the pill shrink to its cell', () => {
     render(<MemoryRouter><ProjectHealthTable rows={[project()]} delivery={{ p1: 10 }} /></MemoryRouter>);
     const header = screen.getByRole('columnheader', { name: /Status/ });
-    expect(Number.parseInt(header.style.width, 10)).toBeGreaterThanOrEqual(150);
+    expect(Number.parseInt(header.style.width, 10)).toBeGreaterThanOrEqual(120);
     const pill = screen.getByText('Won, pending kickoff').closest('[title]') ?? screen.getByText('Won, pending kickoff').parentElement!;
     expect(pill.className).toContain('max-w-full');
     expect(pill.className).toContain('min-w-0');
     expect(pill.className).toContain('whitespace-normal');
   });
 
-  it('the director table (no Contract column) fits the two-thirds card at 1440px, so the Status column is never pushed past the card edge', () => {
-    render(<MemoryRouter><ProjectHealthTable showContract={false} rows={[project()]} delivery={{ p1: 10 }} /></MemoryRouter>);
+  it('every column, Contract included, fits the two-thirds card at 1440px (about 726px), so Status is never pushed past the card edge', () => {
+    render(<MemoryRouter><ProjectHealthTable rows={[project()]} delivery={{ p1: 10 }} /></MemoryRouter>);
     const widths = screen.getAllByRole('columnheader').map((header) => Number.parseInt(header.style.width, 10));
-    // About 740px is the card at a 1440px window beside the 264px sidebar and the one third waiting column.
-    expect(widths.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(740);
+    // About 726px is the card at a 1440px window beside the 264px sidebar and the one third waiting column.
+    expect(widths.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(720);
     const status = screen.getByRole('columnheader', { name: /Status/ });
-    expect(Number.parseInt(status.style.width, 10)).toBeGreaterThanOrEqual(150);
+    expect(Number.parseInt(status.style.width, 10)).toBeGreaterThanOrEqual(120);
   });
 
   it('the pill wraps in its cell: no ellipsis, no single line', () => {

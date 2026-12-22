@@ -252,19 +252,19 @@ describe('Project health Contract column by window width', () => {
   const original = window.matchMedia;
   afterEach(() => { window.matchMedia = original; });
 
-  it('at 1440px the two-thirds table leaves Contract out, so its Status pill is not cut at the card edge', async () => {
+  it('at 1440px the Contract column stays, and the Status pill wraps instead of truncating', async () => {
     setWidth(1440);
     renderDashboard('Executive');
     const health = await screen.findByTestId('project-health', {}, { timeout: 15_000 });
-    expect(within(health).queryByRole('columnheader', { name: /Contract/ })).toBeNull();
+    expect(within(health).getByRole('columnheader', { name: /Contract/ })).toBeInTheDocument();
     expect(within(health).getByRole('columnheader', { name: /Status/ })).toBeInTheDocument();
   });
 
-  it('on a wide window (1680px and up) the table shows Contract again', async () => {
-    setWidth(1680);
+  it('between 1100px and 1439px Contract stays hidden, as before', async () => {
+    setWidth(1300);
     renderDashboard('Executive');
     const health = await screen.findByTestId('project-health', {}, { timeout: 15_000 });
-    expect(within(health).getByRole('columnheader', { name: /Contract/ })).toBeInTheDocument();
+    expect(within(health).queryByRole('columnheader', { name: /Contract/ })).toBeNull();
   });
 });
 
