@@ -388,7 +388,8 @@
       },
       "errors": {
         "companyRequired": "Perusahaan wajib diisi.",
-        "nameRequired": "Nama kontak wajib diisi."
+        "nameRequired": "Nama kontak wajib diisi.",
+        "emailInvalid": "Masukkan alamat email seperti nama@contoh.com."
       },
       "fullName": {
         "label": "Nama lengkap",

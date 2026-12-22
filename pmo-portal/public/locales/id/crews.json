@@ -40,6 +40,7 @@
     "loanOverlap": "Orang ini sudah dipinjamkan pada sebagian hari ini."
   },
   "from": "Dari",
+  "endBeforeStart": "Tanggal akhir tidak boleh sebelum tanggal mulai.",
   "headcount": "Jumlah orang",
   "hours": "Jam",
   "overtime": "Lembur",

@@ -110,7 +110,11 @@ describe('CostCategoryMapping', () => {
     await user.clear(date);
     await user.type(date, '2026-12-22');
     expect(screen.getAllByText(/Costs dated today or earlier keep their category/).length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'Save mapping' })).toBeDisabled();
+    // A date that is too early is a wrong value, not a missing one: Save stays on, a press shows the message, focuses the field and saves nothing.
+    const save = screen.getByRole('button', { name: 'Save mapping' });
+    expect(save).toBeEnabled();
+    await user.click(save);
     expect(h.set).not.toHaveBeenCalled();
+    await waitFor(() => expect(date).toHaveFocus());
   });
 });

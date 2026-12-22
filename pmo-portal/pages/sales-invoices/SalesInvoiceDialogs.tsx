@@ -90,6 +90,7 @@ const ReceivedDateModal: React.FC<{
       }}
       onClose={onClose}
       loading={loading}
+      appValidates
       dirty={value !== (invoice.received_date ?? '')}
       submitError={saveError}
     >

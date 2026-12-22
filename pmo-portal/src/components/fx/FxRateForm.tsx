@@ -87,6 +87,7 @@ const FxRateForm: React.FC<FxRateFormProps> = ({
       cancelLabel={t('entityForm.cancel', 'Cancel')}
       onSubmit={handleSubmit}
       onClose={onClose}
+      appValidates
       submitDisabled={!form.isComplete || loading}
       disabledReason={t(
         'fx.invalidRate',

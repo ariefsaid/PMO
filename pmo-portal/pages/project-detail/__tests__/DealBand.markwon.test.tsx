@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient } from '@tanstack/react-query';
@@ -177,6 +177,20 @@ describe('DealBand — mark-won shows the booked value (AC-IXD-DASH-005)', () =>
     expect(probabilityToast).toHaveBeenLastCalledWith('Opportunity estimate updated', '% Get: 40%', 'success');
     expect(invalidateQueries).toHaveBeenCalledTimes(2);
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['sales-pipeline', 'org-1'] });
+  });
+
+  it('a chance that is not a whole number from 0 to 100 is refused at the field on Enter: message there, focus there, nothing sent', async () => {
+    const user = userEvent.setup();
+    repositoryUpdateGoProbability.mockClear();
+    renderLens();
+    const goInput = screen.getByLabelText('Chance the project proceeds (%)');
+    await user.clear(goInput);
+    await user.type(goInput, '150');
+    fireEvent.submit(goInput.closest('form')!);
+    expect(repositoryUpdateGoProbability).not.toHaveBeenCalled();
+    expect(await within(goInput.closest('form')!).findByRole('alert')).toHaveTextContent('Enter a whole number from 0 to 100.');
+    expect(goInput).toHaveAttribute('aria-invalid', 'true');
+    await vi.waitFor(() => expect(goInput).toHaveFocus());
   });
 
   it.each([

@@ -1,4 +1,5 @@
 import React, { useContext, useState } from 'react';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -75,8 +76,8 @@ const SafetySectionBody: React.FC<{ workOrderId: string; projectManagerId: strin
       actions={<Link to="/safety" className="shrink-0 whitespace-nowrap text-control text-primary-text hover:underline">{t('section.summary', 'Monthly summary')}</Link>}
     >
       {mayEnter && status === 'Issued' && (
-        <form className="mb-4 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void open({ work_date: date, day_id: days.data?.find((d) => d.work_date === date)?.day_id ?? null }); }}>
-          <DateField label={t('day.date', 'Date')} value={date} onChange={setDate} max={today} />
+        <form noValidate className="mb-4 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (date > today) { focusFirstInvalid(); return; } void open({ work_date: date, day_id: days.data?.find((d) => d.work_date === date)?.day_id ?? null }); }}>
+          <DateField label={t('day.date', 'Date')} value={date} onChange={setDate} max={today} error={date > today ? t('day.dateFuture', 'The date cannot be after today.') : undefined} />
           <Button type="submit" variant="primary" disabled={!date || m.createDay.isPending} data-testid="safety-new-day">{t('day.record', 'Record safety day')}</Button>
         </form>
       )}

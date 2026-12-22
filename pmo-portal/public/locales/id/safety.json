@@ -46,6 +46,7 @@
     "title": "Koreksi hari keselamatan ini"
   },
   "day": {
+    "dateFuture": "Tanggal tidak boleh setelah hari ini.",
     "complete": "Lengkap",
     "date": "Tanggal",
     "draft": "Draf",

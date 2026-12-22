@@ -388,7 +388,8 @@
       },
       "errors": {
         "companyRequired": "A company is required.",
-        "nameRequired": "Contact name is required."
+        "nameRequired": "Contact name is required.",
+        "emailInvalid": "Enter an email address like name@example.com."
       },
       "fullName": {
         "label": "Full name",

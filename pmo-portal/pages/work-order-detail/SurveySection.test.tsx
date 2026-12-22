@@ -1,7 +1,7 @@
 import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -153,6 +153,23 @@ describe('AC-SCR-013 SurveySection', () => {
     expect(h.record).toHaveBeenCalledWith(expect.objectContaining({
       workOrderId: 'w1', boqItemId: 'b1', surveyedQuantity: 4, qualityReadyQuantity: 2, participants: [{ name: 'Typed Person', company: undefined, role: undefined }], documentIds: ['d1'],
     }));
+  });
+
+  it('a survey date after today keeps Save on; a press shows the message at the field, focuses it and sends nothing', async () => {
+    const user = renderIt();
+    await user.click(screen.getByRole('button', { name: 'Record a survey' }));
+    const dialog = screen.getByRole('dialog');
+    await pickOption(within(dialog).getByRole('combobox', { name: /Contract line/ }), /CODE1/);
+    await user.type(within(dialog).getByLabelText(/Surveyed quantity/), '4');
+    await user.type(within(dialog).getByLabelText('Name'), 'Typed Person');
+    const date = within(dialog).getByLabelText(/Survey date/);
+    fireEvent.change(date, { target: { value: '2099-01-01' } });
+    const save = within(dialog).getByRole('button', { name: 'Save draft' });
+    expect(save).toBeEnabled();
+    await user.click(save);
+    expect(await within(dialog).findByText('The survey date cannot be after today.')).toBeInTheDocument();
+    expect(h.record).not.toHaveBeenCalled();
+    await waitFor(() => expect(date).toHaveFocus());
   });
 
   it('#3558 two lines with the same description are told apart by code and unit; search by code saves that line id and keeps the typed quantity', async () => {

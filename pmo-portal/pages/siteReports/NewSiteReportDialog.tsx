@@ -17,6 +17,7 @@ import { useCrews } from '@/src/hooks/useCrews';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { safeTrack, trackFormOutcome, trackFormRetried, trackJobStarted } from '@/src/lib/analytics';
 import { orgDayNow as todayIso } from '@/src/hooks/useOrgToday';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { clearNewReportChoices, clearNewReportRequestId, loadNewReportChoices, newReportRequestId, saveNewReportChoices } from './siteReportDraftStore';
 
 const orderOption = (order: DsrWorkOrderChoice) => ({
@@ -131,6 +132,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!workOrderId || !workDate) return;
+    if (workDate > todayIso()) { focusFirstInvalid(); return; } // the message is at the field; nothing is sent
     if (error) trackFormRetried('new-site-report', 'site-reports');
     setError(null);
     const scope = orgId && currentUser?.id ? { orgId, userId: currentUser.id, workOrderId, workDate } : null;
@@ -157,6 +159,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
       onClose={onClose}
       formSurface="new-site-report"
       module="site-reports"
+      appValidates
       submitDisabled={!workOrderId || !workDate}
       loading={save.isPending}
       submitError={error ? { headline: error } : null}
@@ -199,7 +202,8 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
             moreLabel: t('new.moreWorkOrders', 'Show more work orders'),
           }}
         />
-        <DateField label={t('new.date', 'Work date')} required value={workDate} onChange={setWorkDate} max={todayIso()} />
+        <DateField label={t('new.date', 'Work date')} required value={workDate} onChange={setWorkDate} max={todayIso()}
+          error={workDate > todayIso() ? t('new.dateFuture', 'The work date cannot be in the future.') : undefined} />
         {/* A loaded empty list hides the picker (no crews to choose); a pending or failed read keeps it, with its own loading or Retry. */}
         {(crews.isPending || crews.isError || (crews.data ?? []).length > 0) && (<>
           <CrewPicker id={crewField} value={crewId} crews={crews.data ?? []}

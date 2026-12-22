@@ -646,6 +646,7 @@
       "saveProbability": "Save",
       "getProbabilitySaved": "Opportunity estimate updated",
       "probabilityFailed": "Couldn't save this probability. Check your access and retry.",
+      "probabilityRange": "Enter a whole number from 0 to 100.",
       "nextStage": {
         "quotation": "Quotation",
         "preQualification": "Pre-Qualification",
