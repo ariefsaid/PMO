@@ -83,7 +83,7 @@ const ExpenseClaims: React.FC = () => {
     { key: 'kind', header: t('expenses.columns.kind', 'Type'), colClassName: 'hidden xl:table-cell', cell: (r) => expenseKindLabel(r.kind, t), exportValue: (r) => r.kind, sortValue: (r) => r.kind },
     { key: 'claimant', header: t('expenses.columns.claimant', 'Claimant'),
       cell: (r) => r.claimant?.full_name ?? '—', exportValue: (r) => r.claimant?.full_name ?? '', sortValue: (r) => r.claimant?.full_name },
-    { key: 'project', header: t('expenses.columns.project', 'Project'), colClassName: 'xl:min-w-[16rem]',
+    { key: 'project', header: t('expenses.columns.project', 'Project'),
       cell: (r) => r.project ? <span title={r.project.name}>{projectDisplayName(r.project)}</span> : t('expenses.overhead', 'Overhead'), exportValue: (r) => r.project?.name ?? '', sortValue: (r) => r.project?.name ?? t('expenses.overhead', 'Overhead') },
     { key: 'budget_category', header: t('expenses.columns.category', 'Budget category'),
       cell: (r) => (r.budget_category ? budgetCategoryLabel(r.budget_category, t) : '—'), exportValue: (r) => r.budget_category ?? '', sortValue: (r) => r.budget_category },
