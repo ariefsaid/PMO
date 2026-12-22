@@ -330,3 +330,9 @@ export function buildCategoryItems(
     return (a.label ?? '').localeCompare(b.label ?? '');
   });
 }
+
+/** The noun for "3 machines": the one kind all items share (by their source), or "other" when they mix. Never read from a name. */
+export function countNounKey(items: ReadonlyArray<Pick<CategoryBreakdownItem, 'source'>>): DirectCategory {
+  const kinds = new Set(items.map((item) => categoryOfSource(item.source)));
+  return kinds.size === 1 ? [...kinds][0] : 'other';
+}

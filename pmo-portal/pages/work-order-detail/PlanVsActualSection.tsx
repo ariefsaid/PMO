@@ -17,7 +17,7 @@ import { LabourByClass } from './LabourByClass';
 import { IdleCostBlock } from './IdleCostBlock';
 import { CostLeftOutBlock } from './CostLeftOutBlock';
 import { CostFigures } from './CostFigures';
-import { buildCategoryItems, filterCostGroupsByMachine, INITIAL_DATED_LINES, type SourceGroup } from '@/src/lib/workOrderCostView';
+import { buildCategoryItems, countNounKey, filterCostGroupsByMachine, INITIAL_DATED_LINES, type SourceGroup } from '@/src/lib/workOrderCostView';
 import type { CostAmountLine } from '@/src/lib/workOrderPlanVsActual';
 import { moneyText, moneyUnits } from '@/src/lib/projectFinances';
 
@@ -87,12 +87,12 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
   };
   const commitmentLedgerCount = (ledgerGroups ?? []).filter((group) => ['purchase_request', 'purchase_order', 'goods_receipt'].includes(group.source)).reduce((sum, group) => sum + group.lines.length, 0);
   // "3 machines · 184 days": how many items a category holds and, when they share one unit, their total quantity.
-  const categoryMeta = (row: CategoryBreakdownRow, items: ReturnType<typeof buildCategoryItems>): React.ReactNode => {
+  const categoryMeta = (items: ReturnType<typeof buildCategoryItems>): React.ReactNode => {
     if (items.length === 0) return undefined;
     const units = new Set(items.map((item) => item.quantityUnit ?? ''));
     const sum = items.every((item) => item.quantity !== null) && units.size === 1 ? items.reduce((total, item) => total + Number(item.quantity), 0) : null;
-    // An organisation category or Uncategorised can mix kinds of cost, so it counts plain items.
-    const countKey = row.kind === 'category' || row.kind === 'unclassified' ? 'other' : row.id;
+    // The noun follows the kind of the cost lines: machines, invoices, items, people, claims. Mixed kinds count plain items.
+    const countKey = countNounKey(items);
     const count = t(`categories.count.${countKey}`, { count: items.length, defaultValue_one: '{{count}} item', defaultValue_other: '{{count}} items' });
     return sum === null ? count : `${count} · ${formatQuantityUnit(Math.round(sum * 100) / 100, items[0].quantityUnit)}`;
   };
@@ -106,7 +106,7 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
       const danger = index === 0 && status === 'over';
       const atPlan = status === 'over' && variance.state === 'within';
       const items = buildCategoryItems(row, lines, currency, labels, ledgerGroups ?? [], links, lineCategoryIds);
-      const category: BreakdownTableRow = { key: row.id, testId: `wo-category-${row.id}`, label: labelOf(row), meta: categoryMeta(row, items), expandable: items.length > 0, expanded: openCategories.includes(row.id), onToggle: () => toggle(row.id, setOpenCategories), danger, cells: {
+      const category: BreakdownTableRow = { key: row.id, testId: `wo-category-${row.id}`, label: labelOf(row), meta: categoryMeta(items), expandable: items.length > 0, expanded: openCategories.includes(row.id), onToggle: () => toggle(row.id, setOpenCategories), danger, cells: {
         plan: row.plan === null ? <span className="grid justify-items-end leading-tight"><span className="text-muted-foreground">—</span><span className="text-label text-muted-foreground">{t('categories.unknownPlan', 'Not known yet')}</span></span> : money(row.plan),
         actual: money(row.actual),
         difference: variance.by === null ? <span className="text-muted-foreground">—</span> : atPlan ? t('categories.atPlan', 'At plan') : status === 'over' ? t('overPlan', 'Over plan by {{amount}}', { amount: money(variance.by) }) : t('underPlan', '{{amount}} left', { amount: money(variance.by) }),
