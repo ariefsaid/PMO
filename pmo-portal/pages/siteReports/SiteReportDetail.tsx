@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
@@ -223,6 +224,13 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
       : knownRoute
         ? dsrWaitingForText(knownRoute, t, waitingLabels)
         : null;
+
+  // Held line: the author holds a draft or a returned report, the validators hold a submitted one, nobody holds a validated one.
+  let holderProps: RecordHolderLineProps | null = null;
+  if (report.status === 'draft') holderProps = { holder: t('holder.author', 'the author'), next: t('holder.nextSend', 'send the report.') };
+  else if (report.status === 'returned') holderProps = { holder: t('holder.author', 'the author'), next: t('holder.nextFix', 'fix the report and send it again.') };
+  else if (report.status === 'submitted') holderProps = waitingLine ? { unavailable: waitingLine, next: t('holder.nextValidate', 'validate the report.') } : null;
+  else if (report.status === 'validated') holderProps = {};
 
   const lookups = useDsrLookups(report.work_order_id, report.id, { idle: editable || detail.idle.length > 0, weather: editable || Boolean(report.weather_id), items: false });
   const revenue = useDailySiteReportRevenue(report.id, seeRevenue);
@@ -520,23 +528,35 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{formatDay(report.work_date)}</span>
-            {project && <Link to={`/projects/${project.id}`} className="text-primary-text hover:underline">{project.name}</Link>}
             {report.version > 1 && <span>{t('detail.version', { defaultValue: 'Version {{n}}', n: report.version })}</span>}
           </span>
         }
         leading={report.status === 'returned' ? <DecisionNotice tone="returned" data-testid="dsr-returned"
           title={<>{t('status:siteReport.returned', 'Returned')}{lastReturn ? ` · ${formatDay(lastReturn.at)}` : ''}</>}
           reason={report.returned_reason} /> : undefined}
+        holder={holderProps ? <RecordHolderLine testId="dsr-waiting-for" {...holderProps} /> : undefined}
+        hiddenFix={t('holder.hiddenFix', 'Ask an administrator for access')}
+        showAllStats
         stats={[
-          ...(seeRevenue ? [{ label: t('revenue.day', 'Day revenue'), value: ratesReady ? <span data-testid="dsr-total">{money(lineRevenue.total)}</span> : revenue.isError ? t("common:ui.errorBoundary.title", "Something went wrong") : t("common:ui.listState.loading", "Loading…") }] : []),
-          ...(seeWorkOrderRevenue && woRevenue.data !== undefined && detail.workOrder ? [{ label: t('revenue.toDate', 'Validated to date'), value: `${money(woRevenue.data)} / ${money(detail.workOrder.orderValue)}` }] : []),
+          ...(project ? [{ label: t('holder.project', 'Project'), title: project.name, value: <Link to={`/projects/${project.id}`} className="text-primary-text hover:underline">{project.name}</Link> }] : []),
+          seeRevenue
+            ? ratesReady ? { label: t('revenue.day', 'Day revenue'), figure: true, value: <span data-testid="dsr-total">{money(lineRevenue.total)}</span> }
+              : revenue.isError ? { label: t('revenue.day', 'Day revenue'), value: null, state: 'failed' as const, onRetry: () => void revenue.refetch() }
+                : { label: t('revenue.day', 'Day revenue'), value: null, state: 'loading' as const }
+            : { label: t('revenue.day', 'Day revenue'), value: null, state: 'hidden' as const },
+          ...(detail.workOrder
+            ? [seeWorkOrderRevenue
+              ? woRevenue.data !== undefined
+                ? { label: t('revenue.toDate', 'Validated to date'), figure: true, value: `${money(woRevenue.data)} / ${money(detail.workOrder.orderValue)}` }
+                : null
+              : { label: t('revenue.toDate', 'Validated to date'), value: null, state: 'hidden' as const }].filter((x): x is NonNullable<typeof x> => x !== null)
+            : []),
         ]}
         dockPrimaryOnMobile mobilePrimaryHidden={dialog !== null || confirmDiscard}
         primaryAction={primaryDecision && <Button variant={primaryDecision.variant ?? 'primary'} onClick={primaryDecision.onSelect} loading={primaryDecision.loading} disabled={primaryDecision.disabled}><Icon name={decisionIcon(primaryDecision.key)} />{primaryDecision.label}</Button>}
         menuItems={decisionActions.filter((a) => a !== primaryDecision).map((a) => ({ key: a.key, label: a.label, onSelect: a.onSelect, disabled: a.disabled || a.loading }))}
         menuLabel={t('actions.label', 'Report actions')}
       >
-        {waitingLine && <p className="font-medium text-foreground" role="status" data-testid="dsr-waiting-for">{waitingLine}</p>}
         {stockUnavailable ? (
           <p role="alert" className="text-control text-warning-foreground">
             {t('stock.preview.unavailable', 'Stock could not be checked. You can still validate the report. Check Stock afterward to confirm any deductions.')}

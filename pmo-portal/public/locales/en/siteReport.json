@@ -68,6 +68,14 @@
     "truncated": "Showing the first 200 crews, lowest share on time first.",
     "workOrder": "Work order"
   },
+  "holder": {
+    "author": "the author",
+    "nextSend": "send the report.",
+    "nextFix": "fix the report and send it again.",
+    "nextValidate": "validate the report.",
+    "project": "Project",
+    "hiddenFix": "Ask an administrator for access"
+  },
   "detail": {
     "correction": "Correction: {{reason}}",
     "error": "Couldn't load this report",
