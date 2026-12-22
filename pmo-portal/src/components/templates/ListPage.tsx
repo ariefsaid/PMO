@@ -38,6 +38,8 @@ export interface ListLayoutConfig<L extends string = string> {
   ariaLabel: string;
   variant?: 'segmented' | 'line';
   semantics?: 'tabs' | 'toggle';
+  /** Draw every option as its icon only (names stay for screen readers). */
+  iconOnly?: boolean;
 }
 
 export interface ListSearchConfig {
@@ -440,7 +442,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       variant={layouts.variant ?? 'segmented'}
       semantics={layouts.semantics}
       // Three or more icon layouts draw as icons: their names stay for screen readers, and the toolbar keeps one row.
-      labelClassName={layouts.options.length >= 3 && layouts.options.every((option) => option.icon) ? 'sr-only' : undefined}
+      labelClassName={layouts.iconOnly || (layouts.options.length >= 3 && layouts.options.every((option) => option.icon)) ? 'sr-only' : undefined}
     />
   ) : null;
 

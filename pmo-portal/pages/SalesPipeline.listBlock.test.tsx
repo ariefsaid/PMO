@@ -111,8 +111,8 @@ describe('a Project Manager runs the sales pipeline list', () => {
   it('heads the dashboard page above the list card, which holds the table', async () => {
     mount();
     const table = await screen.findByRole('table');
-    // The sales pipeline is a dashboard page: its title and figures sit on the page, the list sits in a card.
-    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toBeNull();
+    // The sales pipeline uses the shared list frame (E09-REQ-23): its title and figures sit in the same card as the list.
+    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).not.toBeNull();
     expect(screen.getByTestId('list-page-header')).toHaveTextContent('Sales Pipeline');
     expect(within(screen.getByTestId('list-page-toolbar')).getByTestId('list-page-count')).toHaveTextContent('3 projects');
     expect(within(screen.getByTestId('list-page-header')).queryByTestId('list-page-count')).not.toBeInTheDocument();

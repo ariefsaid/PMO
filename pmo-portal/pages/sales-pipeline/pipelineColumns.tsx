@@ -47,7 +47,7 @@ export function buildPipelineColumns({
       key: 'opp',
       header: t('sales.column.project', 'Project'),
       kind: 'primary',
-      size: 280,
+      size: 240,
       cell: (r) => <span title={r.name}>{projectDisplayName(r)}</span>,
       primaryTitle: (r) => r.name,
       secondaryCell: (r) =>
@@ -62,7 +62,7 @@ export function buildPipelineColumns({
       key: 'customer',
       header: t('sales.column.customer', 'Customer'),
       kind: 'text',
-      size: 160,
+      size: 140,
       cell: (r) => (
         <span className="block min-w-0">
           <span className="block truncate" title={r.client_name ?? undefined}>
@@ -81,7 +81,7 @@ export function buildPipelineColumns({
       key: 'stage',
       header: t('sales.column.stage', 'Stage'),
       kind: 'status',
-      size: 132,
+      size: 120,
       cell: (r) => (
         <span className="inline-flex flex-wrap items-center gap-1.5">
           <StatusPill record="project" state={r.status} />
@@ -98,7 +98,7 @@ export function buildPipelineColumns({
       key: 'value',
       header: t('sales.column.value', 'Value'),
       kind: 'money',
-      size: 184,
+      size: 150,
       align: 'num',
       cell: (r) => (
         <span className="inline-flex items-baseline gap-1.5">
@@ -118,7 +118,7 @@ export function buildPipelineColumns({
       key: 'weighted',
       header: t('sales.column.weighted', 'Weighted'),
       kind: 'money',
-      size: 152,
+      size: 130,
       align: 'num',
       cell: (r) => (
         <span className="text-muted-foreground">{r.contract_value == null || (r.go_probability ?? r.win_probability) == null ? '—' : formatCurrency(weightedValue(r), r.currency)}</span>
@@ -129,7 +129,7 @@ export function buildPipelineColumns({
       key: 'go',
       header: t('sales:column.goPct', '% Go'),
       kind: 'percent',
-      size: 96,
+      size: 80,
       align: 'num',
       cell: (r) => {
         const pct = Math.round((r.go_probability ?? r.win_probability) * 100);
@@ -149,7 +149,7 @@ export function buildPipelineColumns({
       key: 'get',
       header: t('sales:column.getPct', '% Get'),
       kind: 'percent',
-      size: 96,
+      size: 80,
       align: 'num',
       cell: (r) => {
         const pct = Math.round((r.get_probability ?? 1) * 100);
@@ -169,7 +169,7 @@ export function buildPipelineColumns({
       key: 'owner',
       header: t('sales.column.owner', 'Owner'),
       kind: 'meta',
-      size: 128,
+      size: 110,
       cell: (r) => {
         if (!r.pm_name) {
           return (
@@ -190,7 +190,7 @@ export function buildPipelineColumns({
     {
       key: 'last_touch',
       header: t('sales.column.lastTouch', 'Last touch'),
-      size: 104,
+      size: 96,
       align: 'num',
       cell: (r) => {
         const days = daysSinceLatestTouch(r);
