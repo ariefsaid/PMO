@@ -50,7 +50,7 @@
     "emptyDefault": "Belum ada data"
   },
   "groupBy": {
-    "label": "Kelompokkan",
+    "label": "Kelompokkan menurut",
     "none": "Kelompokkan menurut: Tidak ada",
     "status": "Kelompokkan menurut: Status",
     "pm": "Kelompokkan menurut: PM",

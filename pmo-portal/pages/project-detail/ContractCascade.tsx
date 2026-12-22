@@ -46,7 +46,7 @@ interface UnorderedLine {
 const qty = (n: number) => formatNumberMax2(n);
 
 const BILLABILITY_STATE_ICONS = {
-  done: { icon: CircleCheck, className: 'text-success-foreground' },
+  done: { icon: CircleCheck, className: 'text-success-text' },
   'not-needed': { icon: CircleMinus, className: 'text-muted-foreground' },
   needed: { icon: CircleAlert, className: 'text-warning-foreground' },
 } as const;

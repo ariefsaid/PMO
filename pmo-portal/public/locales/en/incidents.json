@@ -203,6 +203,7 @@
     "total": "Total"
   },
   "closingReport": {
+    "loadFailed": "Report could not be loaded.",
     "title": "Issue closing-time report",
     "subtitle": "Average and median time to close issues by department, highlighting where site issues stall.",
     "backToRegister": "Back to register",

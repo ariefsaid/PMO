@@ -520,7 +520,7 @@ export const ListPage: React.FC<ListPageProps> = ({
             size="sm"
             value={viewsConfig.value}
             onChange={(e) => viewsConfig.onChange(e.target.value)}
-            className="min-w-0 max-w-full font-medium [&>select]:pl-2.5 [&>select]:pr-7"
+            className="min-w-0 max-w-full font-medium [&>select]:pl-2.5 [&>select]:pr-7 [&>select]:text-ellipsis"
           >
             {viewOptions.map((o) => (
               <option key={o.value} value={o.value} data-testid={o.testId} aria-label={o.ariaLabel}>{[(o.count ?? (o.value === viewsConfig.value ? count : undefined)) === undefined ? o.label : `${o.label} ${o.count ?? count}`, o.detail].filter(Boolean).join(' · ')}</option>

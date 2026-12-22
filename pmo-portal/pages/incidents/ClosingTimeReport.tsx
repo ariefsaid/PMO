@@ -309,7 +309,7 @@ export const ClosingTimeReport: React.FC = () => {
       ) : reportQuery.isError ? (
         <ListState
           variant="error"
-          title={t('error.title', "Couldn't load report")}
+          title={t('closingReport.loadFailed', 'Report could not be loaded.')}
           sub={t('error.sub', 'The request failed. Check your connection and try again.')}
           onRetry={() => reportQuery.refetch()}
         />

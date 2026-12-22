@@ -59,7 +59,7 @@
     "open": {
       "procurement": "Buka pengadaan",
       "expense": "Buka klaim",
-      "invoice": "Buka faktur"
+      "invoice": "Buka invoice"
     },
     "project": "Proyek"
   },

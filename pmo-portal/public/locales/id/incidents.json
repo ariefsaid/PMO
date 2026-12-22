@@ -203,6 +203,7 @@
     "total": "Total"
   },
   "closingReport": {
+    "loadFailed": "Laporan gagal dimuat.",
     "title": "Laporan waktu penyelesaian isu",
     "subtitle": "Waktu rata-rata dan median penutupan isu per departemen, menandai isu yang terhenti.",
     "backToRegister": "Kembali ke daftar",

@@ -224,7 +224,7 @@ const StockDocumentDetail: React.FC = () => {
   if (d?.status === 'Draft') {
     holderProps = {
       holder: d.author?.full_name,
-      next: held ? t('detail.holder.nextRelease', 'release the hold.') : settling ? t('detail.holder.nextSettle', 'wait for the posting to finish.') : t('detail.holder.nextPost', 'post this document.'),
+      next: held ? (canRelease ? t('detail.holder.nextRelease', 'release the hold.') : t('detail.holder.nextAskAdmin', 'ask an Admin to check it.')) : settling ? t('detail.holder.nextSettle', 'wait for the posting to finish.') : t('detail.holder.nextPost', 'post this document.'),
     };
   } else if (d?.status === 'Posted' || d?.status === 'Cancelled') {
     holderProps = {};

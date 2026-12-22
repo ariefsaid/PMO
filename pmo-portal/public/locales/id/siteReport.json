@@ -154,7 +154,7 @@
   "list": {
     "loadedCount": "{{count}} laporan dimuat, masih ada lainnya",
     "allStatuses": "Semua status",
-    "allReports": "Semua laporan",
+    "allReports": "Semua",
     "noMatches": "Tidak ada laporan yang sesuai dengan filter ini",
     "showAll": "Tampilkan semua laporan",
     "emptyPage": "Tidak ada laporan di halaman ini",

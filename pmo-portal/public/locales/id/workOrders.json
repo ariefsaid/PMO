@@ -529,7 +529,7 @@
       "performance": "Kinerja"
     },
     "groupBy": {
-      "label": "Kelompokkan",
+      "label": "Kelompokkan menurut",
       "none": "Tidak ada",
       "area": "Wilayah",
       "group": "Grup",

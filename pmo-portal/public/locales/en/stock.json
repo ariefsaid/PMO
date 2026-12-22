@@ -311,6 +311,7 @@
     "holder": {
       "nextPost": "post this document.",
       "nextSettle": "wait for the posting to finish.",
+      "nextAskAdmin": "ask an Admin to check it.",
       "nextRelease": "release the hold.",
       "hiddenFix": "Ask an administrator for access"
     },
