@@ -61,7 +61,7 @@ const renderWithMobile = (mobileToolbar: React.ReactNode) =>
   );
 
 describe('ListPage mobile toolbar seam (AC-PRJUX-001 / AC-PRJUX-006)', () => {
-  it('keeps Options beside search and out of the changing tab strip when counts arrive', () => {
+  it('keeps Options in the phone controls row, with the views as one select, when counts arrive', () => {
     mockViewport(false);
     const list = (count?: number) => (
       <ListPage title="Requests" count={count}
@@ -72,19 +72,17 @@ describe('ListPage mobile toolbar seam (AC-PRJUX-001 / AC-PRJUX-006)', () => {
         ] }} />
     );
     const { rerender } = render(list());
-    const searchRow = screen.getByTestId('list-page-mobile-search-row');
-    const options = within(searchRow).getByRole('button', { name: 'Options' });
-    expect(within(searchRow).getByRole('searchbox')).toHaveValue('FX');
-    expect(within(searchRow).queryByRole('tablist')).toBeNull();
+    const controls = screen.getByTestId('list-page-phone-controls');
+    const options = within(controls).getByRole('button', { name: 'Options' });
+    expect(within(screen.getByTestId('list-page-mobile-search-row')).getByRole('searchbox')).toHaveValue('FX');
+    expect(within(controls).getByRole('combobox', { name: 'Request views' })).toBeInTheDocument();
     options.focus();
     rerender(list(124));
     expect(options).toHaveFocus();
-    expect(screen.getByRole('tablist', { name: 'Request views' })).toHaveClass('flex-wrap');
-    expect(screen.getByRole('tab', { name: /Waiting for me.*124/ })).toBeInTheDocument();
+    expect(within(controls).getByRole('option', { name: 'Waiting for me 124' })).toBeInTheDocument();
     fireEvent.click(options);
     expect(screen.getByRole('button', { name: 'Settings' })).toBeVisible();
   });
-
   it('keeps a long set of views and search reachable on a phone', () => {
     mockViewport(false);
     const onChange = vi.fn();
@@ -93,7 +91,7 @@ describe('ListPage mobile toolbar seam (AC-PRJUX-001 / AC-PRJUX-006)', () => {
     ] }} searchConfig={{ value: '', onChange: vi.fn(), ariaLabel: 'Search' }} />);
     const select = screen.getByRole('combobox', { name: 'Views' });
     expect(select.parentElement).toHaveClass('max-w-full');
-    expect(screen.getByTestId('list-page-mobile-views')).toHaveClass('max-w-full');
+    expect(screen.getByTestId('list-page-mobile-views')).toHaveClass('min-w-0');
     expect(within(select).getByRole('option', { name: 'Waiting to validate 14' })).toBeInTheDocument();
     fireEvent.change(screen.getByRole('combobox', { name: 'Views' }), { target: { value: 'c' } });
     expect(onChange).toHaveBeenCalledWith('c');

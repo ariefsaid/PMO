@@ -9,8 +9,10 @@ const SEARCH_USED_DEBOUNCE_MS = 500;
 
 /** Translation-ready copy and recovery action for a table whose active filters match no rows. */
 export interface FilteredEmptyOptions {
-  message: string;
-  clearFiltersLabel: string;
+  /** Defaults to "No <record> match these filters." from the table's `recordName`. */
+  message?: string;
+  /** Defaults to "Clear all filters". */
+  clearFiltersLabel?: string;
   onClearFilters: () => void;
 }
 

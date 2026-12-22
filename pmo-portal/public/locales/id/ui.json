@@ -11,6 +11,8 @@
     "settingsView": "Tampilan pengaturan",
     "tableView": "Tampilan tabel",
     "columns": "Kolom",
+    "sort": "Urutkan",
+    "sortDefault": "Urutkan",
     "resetColumns": "Setel ulang kolom",
     "group": "Kelompokkan",
     "export": "Ekspor",
@@ -79,5 +81,11 @@
     "overview": "Ikhtisar",
     "openFullPage": "Buka halaman penuh",
     "updated": "Diperbarui {{when}}"
+  },
+  "listState": {
+    "noMatch": "Tidak ada {{record}} yang cocok dengan filter ini.",
+    "noMatchDefault": "Tidak ada yang cocok dengan filter ini.",
+    "empty": "Belum ada {{record}}.",
+    "clearAllFilters": "Hapus semua filter"
   }
 }
