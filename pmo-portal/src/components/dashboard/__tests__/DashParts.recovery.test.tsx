@@ -87,7 +87,7 @@ describe('dashboard personal task recovery (#3546)', () => {
     tasks.isPending = true;
     tasks.fetchStatus = 'fetching';
     const { rerender } = render(queue());
-    expect(screen.getByTestId('waits-count')).toHaveTextContent('3+at least 3');
+    expect(screen.getByTestId('waits-breakdown')).toHaveTextContent('may rise');
     expect(screen.getByRole('link', { name: 'Open request' })).toBeVisible();
     tasks.isPending = false;
     tasks.fetchStatus = 'idle';
@@ -96,13 +96,13 @@ describe('dashboard personal task recovery (#3546)', () => {
       { status: 'Done', end_date: '2026-12-15' }, { status: 'Open', end_date: '2026-12-17' },
     ];
     rerender(queue());
-    expect(screen.getByTestId('waits-count')).toHaveTextContent('5 entries in total');
+    expect(screen.queryByTestId('waits-breakdown')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Your own tasks' })).toBeInTheDocument();
   });
 
   it('never adds a partial row to an exact total', () => {
     render(queue({ rows: [{ id: 'risk', count: '2+', label: 'at risk', href: '/projects', tone: 'lost' }] }));
     expect(screen.queryByTestId('waits-count')).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: /Follow-up work/ }));
     expect(screen.getByRole('link', { name: '2+ at risk' })).toBeVisible();
     expect(screen.queryByTestId('waits-count')).toBeNull();
   });

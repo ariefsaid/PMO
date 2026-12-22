@@ -74,6 +74,38 @@ for (const email of ['exec@acme.test', 'admin@acme.test']) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });
 
+    test('1440: quiet group labels, waits in two columns without tabs, and the Status pill whole', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await overrideProfile(page, { locale: 'en' });
+      await signIn(page, email);
+      await openAppPath(page, '/');
+      await waitForFonts(page);
+      await expect(page.getByTestId('project-health')).toBeVisible();
+      const queue = page.getByTestId('waits-on-you');
+      await expect(queue.getByRole('tab')).toHaveCount(0);
+      // Decisions and follow-up work are both on screen at once. The columns sit side by side when the card is wide, and stack when it is narrow.
+      await expect(queue.getByTestId('waits-col-decide')).toBeVisible();
+      await expect(queue.getByTestId('waits-col-follow')).toBeVisible();
+      await expect(queue.getByTestId('waits-breakdown')).toHaveCount(0);
+      await expect(queue.getByTestId('waits-howcounted')).toHaveCount(0);
+      // The quiet labels sit above the figures (Position) and above the list links (Lists), in that reading order.
+      const position = await box(page, 'group-label-position');
+      const lists = await box(page, 'group-label-lists');
+      const kpi = (await figures(page).boundingBox())!;
+      const billing = await box(page, 'billing');
+      const workOrders = await box(page, 'work-orders-tile');
+      expect(position.y).toBeLessThan(kpi.y);
+      expect(lists.y).toBeGreaterThan(billing.y);
+      expect(lists.y).toBeLessThan(workOrders.y);
+      // Every Status pill in Project health ends inside the card, so none is cut at the cell edge.
+      const health = await box(page, 'project-health');
+      const pills = page.getByTestId('project-health').locator('td [title]');
+      for (const pill of await pills.all()) {
+        const rect = (await pill.boundingBox())!;
+        expect(rect.x + rect.width).toBeLessThanOrEqual(health.x + health.width + 1);
+      }
+    });
+
     test('a waiting row opens its existing destination', async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await overrideProfile(page, { locale: 'en' });

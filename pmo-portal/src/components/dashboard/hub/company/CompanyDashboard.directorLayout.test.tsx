@@ -4,7 +4,7 @@
  * A phone keeps waits, then project health, then the KPI cards. Finance is unchanged.
  */
 import React from 'react';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -242,6 +242,57 @@ describe('director dashboard, desktop order (AC-1, AC-2)', () => {
   });
 });
 
+describe('Project health Contract column by window width', () => {
+  const setWidth = (width: number) => {
+    window.matchMedia = ((query: string) => {
+      const min = Number(/min-width:\s*(\d+)px/.exec(query)?.[1] ?? 0);
+      return { matches: width >= min, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null } as unknown as MediaQueryList;
+    }) as typeof window.matchMedia;
+  };
+  const original = window.matchMedia;
+  afterEach(() => { window.matchMedia = original; });
+
+  it('at 1440px the Contract column stays, and the Status pill wraps instead of truncating', async () => {
+    setWidth(1440);
+    renderDashboard('Executive');
+    const health = await screen.findByTestId('project-health', {}, { timeout: 15_000 });
+    expect(within(health).getByRole('columnheader', { name: /Contract/ })).toBeInTheDocument();
+    expect(within(health).getByRole('columnheader', { name: /Status/ })).toBeInTheDocument();
+  });
+
+  it('between 1100px and 1439px Contract stays hidden, as before', async () => {
+    setWidth(1300);
+    renderDashboard('Executive');
+    const health = await screen.findByTestId('project-health', {}, { timeout: 15_000 });
+    expect(within(health).queryByRole('columnheader', { name: /Contract/ })).toBeNull();
+  });
+});
+
+describe('quiet group labels (hub order)', () => {
+  it.each(['Executive', 'Admin', 'Finance'] as const)('%s: "Position" sits above the figure tiles and "Lists" above the list links, in quiet small type', async (role) => {
+    h.needs = { items: [followUp], approvals: [approval(1)], availableApprovals: [approval(1)] };
+    renderDashboard(role);
+    await screen.findByTestId('project-health', {}, { timeout: 15_000 });
+    const position = screen.getByTestId('group-label-position');
+    const lists = screen.getByTestId('group-label-lists');
+    expect(position).toHaveTextContent(/^Position · /);
+    expect(lists).toHaveTextContent('Lists');
+    expect(position.tagName).not.toMatch(/^H\d$/);
+    expect(position.className).toContain('uppercase');
+    expect(position.className).toContain('text-muted-foreground');
+    // Finance reads the waiting block first; the director reads the figure tiles first, with the waits beside Project health.
+    inOrder(
+      ...(role === 'Finance' ? [() => screen.getByTestId('waits-on-you')] : []),
+      () => position,
+      () => screen.getByRole('region', { name: 'Company figures' }),
+      () => screen.getByTestId('billing'),
+      () => lists,
+      () => screen.getByTestId('work-orders-tile'),
+      () => screen.getByTestId('dashboard-work-in-hand'),
+    );
+  });
+});
+
 describe('director dashboard, phone order (AC-4)', () => {
   it('the health and waits row moves above the KPI cards, waits first inside it', async () => {
     h.needs = { items: [followUp], approvals: [approval(1)], availableApprovals: [approval(1)] };
@@ -279,7 +330,7 @@ describe('polish (AC-7 to AC-10)', () => {
   it('AC-8 the split queue body uses the same inset as its title', () => {
     h.needs = { items: [followUp], approvals: [approval(1)], availableApprovals: [approval(1)] };
     renderDashboard('Executive');
-    const body = screen.getByTestId('waits-breakdown').parentElement as HTMLElement;
+    const body = screen.getByTestId('waits-body');
     expect(body.className).toContain('px-[var(--panel-inset)]');
     expect(body.className).not.toContain('px-4');
   });

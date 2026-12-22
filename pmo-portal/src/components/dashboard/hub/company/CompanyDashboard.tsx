@@ -467,6 +467,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     </div>
   );
   // Each tile carries its own error, so one failed read never hides the healthy figures beside it.
+  /** A quiet label over a group of the hub (Position, Lists): small capitals, no heading level, no frame. */
+  const groupLabel = (id: string, text: string) => <p data-testid={`group-label-${id}`} className="mb-2 text-control font-medium uppercase tracking-wide text-muted-foreground">{text}</p>;
   const tilesRow = (tileList: React.ReactNode[]) => <KPIRow panelInset dashboardCount={tileList.length} className="max-[639px]:grid-cols-2" aria-label={t('dashboard:hub.company.keyFigures', 'Company figures')}>{tileList}</KPIRow>;
 
   if (overview) {
@@ -518,6 +520,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         retry={retryOwed} />
     );
     // 900px and wider: Project health is the work queue, one table across the page. A phone keeps the list.
+    const positionLabel = groupLabel('position', t('home.groupPosition', 'Position · {{period}}', { period: periodLabel }));
     const healthState = !afterFirstData || projectsPending ? <ListState variant="loading" shape="rows" rows={5} section={t('home.projectHealth', 'Project health')} waiting={dashboardWaiting} readKey={dashboardReadKey} />
       : projectsError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} holdClass="min-h-[480px]" retrying={dashboardHold.retrying} onRetry={figures.dashboardRetry} quiet /> : undefined;
     // Director: the table sits in two thirds of the page, so the contract column shows only where it fits (1440px and wider, or below 1100px).
@@ -609,7 +612,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             rowClasses={{ main: 'max-sm:order-first' }}
           >
             {/* Director: the four figure tiles first, then Project health (two thirds) beside Waits on you (one third). */}
-            {!finance && <div ref={bandRef}>{tilesRow(bandTiles)}</div>}
+            {!finance && <div ref={bandRef}>{positionLabel}{tilesRow(bandTiles)}</div>}
             {!finance && (
               <div key="main" data-testid="health-waits-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 {healthCard}
@@ -619,7 +622,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             {/* Finance: Menunggu Anda first at full width, then Kesehatan proyek, then the position figures. */}
             {finance && waits}
             {finance && healthCard}
-            {finance && <div ref={bandRef}>{tilesRow(bandTiles)}</div>}
+            {finance && <div ref={bandRef}>{positionLabel}{tilesRow(bandTiles)}</div>}
             {billingBand}
             {finance ? owedCard : (
               <DashboardPair fit>
@@ -629,6 +632,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             )}
             {lowerRows}
             {/* Group 4: the list links, SPK and work in hand. */}
+            {groupLabel('lists', t('home.groupLists', 'Lists'))}
             <DashboardPair fit>
               <div ref={workOrdersRef}><WorkOrdersTile enabled={near(workOrdersNear)} /></div>
               <div ref={workInHandRef}><WorkInHandSummary testId="dashboard-work-in-hand" enabled={near(workInHandNear)} /></div>
