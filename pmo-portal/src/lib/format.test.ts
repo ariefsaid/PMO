@@ -278,6 +278,11 @@ describe('#477 date variants — all deterministic, TZ-stable (local or UTC-pinn
   it('formatDayMonth: en-GB "14 Jun"', () => {
     expect(formatDayMonth(new Date(2026, 5, 14))).toBe('14 Jun');
   });
+  it('formatDayMonth: an Indonesian reader gets the day and month in Indonesian ("17 Des", "15 Agu")', () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    expect(formatDayMonth(new Date(2026, 11, 17))).toBe('17 Des');
+    expect(formatDayMonth(new Date(2026, 7, 15))).toBe('15 Agu');
+  });
   it('formatUtcMonthYear: "Jun 26"', () => {
     expect(formatUtcMonthYear(new Date(Date.UTC(2026, 5, 14)))).toBe('Jun 26');
   });
