@@ -18,6 +18,7 @@ import {
   hoursVariance,
   planVariance,
   wholeOrderPlanFigures,
+  isPlanPortion,
   type CostAmountLine,
   type PvaWorkOrder,
   type WorkOrderFigures,
@@ -443,6 +444,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
           projectId={projectId}
           workOrder={planFor}
           plans={wholeOrderPlanFigures(data.plans, planFor.id)}
+          portions={data.plans.filter((p) => p.workOrderId === planFor.id && isPlanPortion(p))}
           onClose={() => setPlanFor(null)}
         />
       )}

@@ -57,6 +57,11 @@
     "format": "Enter a number of zero or more, with up to 2 decimals.",
     "indirect": "Indirect budget ({{currency}})",
     "save": "Save plan",
+    "splitFull": "The direct budget is fully split.",
+    "splitNeedsTotal": "Enter a direct budget before you split it.",
+    "splitNoTotal": "No direct budget yet.",
+    "splitOver": "The category portions exceed the direct budget. Lower them first.",
+    "splitTitle": "Direct budget by cost category",
     "title": "Plan for {{number}}"
   },
   "planLabel": "Plan",
@@ -311,7 +316,9 @@
     "moreLines_one": "Show {{count}} more line",
     "moreLines_other": "Show {{count}} more lines",
     "moreLinesBatch": "Show {{shown}} more ({{remaining}} left)",
-    "unclassified": "Unclassified"
+    "unclassified": "Uncategorised",
+    "unallocated": "Unallocated",
+    "archived": "archived"
   },
   "figures": {
     "plan": "Cost plan",

@@ -201,7 +201,7 @@ select is((select jsonb_agg(jsonb_build_array(c->>'code', c->>'archived', c->>'a
 -- ── ruling 9: never a zero row ──────────────────────────────────────────────────────────────────
 select is(public.work_order_cost_category_rollup('30430000-0000-0000-0000-000000000402'),
   jsonb_build_object('work_order_id', '30430000-0000-0000-0000-000000000402', 'currency', 'IDR', 'categories', '[]'::jsonb,
-                     'uncategorised', null, 'unallocated', null, 'lines', '[]'::jsonb),
+                     'uncategorised', null::jsonb, 'unallocated', null::jsonb, 'lines', '[]'::jsonb),
   'a work order with no cost and no plan has no Uncategorised and no Unallocated row');
 select pg_temp.act_as('30430000-0000-0000-0000-0000000000a1');
 select is(public.set_work_order_plan('30430000-0000-0000-0000-0000000000d1', '30430000-0000-0000-0000-000000000402',

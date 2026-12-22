@@ -79,6 +79,8 @@ export interface WorkOrderCategoryGrouping {
 }
 
 export const UNCLASSIFIED_CATEGORY_ID = 'unclassified';
+/** MP3.12 ruling 9: the part of the whole-order direct budget no category portion names. */
+export const UNALLOCATED_CATEGORY_ID = 'unallocated';
 
 /** One breakdown row: legacy source category, organisation category UUID, or the unclassified actuals row. */
 export interface CategoryBreakdownRow {
@@ -89,8 +91,10 @@ export interface CategoryBreakdownRow {
   plan: ExactMoney | null;
   /** Known direct actual or null when unknown. */
   actual: ExactMoney | null;
-  /** Defaults to legacy `source` for existing source-keyed callers. */
-  kind?: 'source' | 'category' | 'unclassified';
+  /** Defaults to legacy `source` for existing source-keyed callers. `unallocated` is plan only (ruling 9). */
+  kind?: 'source' | 'category' | 'unclassified' | 'unallocated';
+  /** A category archived after its costs or plan named it (it stays on them, ruling 6). */
+  archived?: boolean;
 }
 
 export interface WorkOrderCategoryBreakdown {
@@ -653,4 +657,33 @@ export function lineCategoryId(
     if (Object.prototype.hasOwnProperty.call(lineCategoryIds, key)) return lineCategoryIds[key] ?? null;
   }
   return line.categoryId ?? null;
+}
+
+
+/** The database's per-category rollup of one work order (`work_order_cost_category_rollup`, migration 3043). */
+export interface CategoryRollupInput {
+  categories: ReadonlyArray<{ id: string; name: string; archived: boolean; plan: ExactMoney | null; actual: ExactMoney | null }>;
+  uncategorised: { actual: ExactMoney | null } | null;
+  unallocated: { plan: ExactMoney } | null;
+  lines: ReadonlyArray<{ source: string; recordId: string; categoryId: string }>;
+}
+
+/**
+ * MP3.12: the breakdown rows from the database's classification. The screen classifies nothing itself: a line's
+ * category is the one the rollup names for its record, else none. Rows: the categories in read order, then
+ * Uncategorised (actual only) and Unallocated (plan only), each only when the database returned it, so neither is
+ * ever shown as a zero (ruling 9).
+ */
+export function categoryBreakdownFromRollup(rollup: CategoryRollupInput, lines: readonly CostAmountLine[]): WorkOrderCategoryBreakdown {
+  const byRecord = new Map(rollup.lines.map((l) => [`${l.source}|${l.recordId}`, l.categoryId]));
+  const lineCategoryIds: Record<string, string | null> = {};
+  for (const line of lines) {
+    lineCategoryIds[costLineKey(line)] = line.recordId ? byRecord.get(`${line.source}|${line.recordId}`) ?? null : null;
+  }
+  const rows: CategoryBreakdownRow[] = rollup.categories.map((c) => ({
+    id: c.id, name: c.name, plan: c.plan, actual: c.actual, kind: 'category' as const, ...(c.archived ? { archived: true } : {}),
+  }));
+  if (rollup.uncategorised) rows.push({ id: UNCLASSIFIED_CATEGORY_ID, name: null, plan: null, actual: rollup.uncategorised.actual, kind: 'unclassified' });
+  if (rollup.unallocated) rows.push({ id: UNALLOCATED_CATEGORY_ID, name: null, plan: rollup.unallocated.plan, actual: null, kind: 'unallocated' });
+  return { rows, lineCategoryIds };
 }

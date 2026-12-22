@@ -9,7 +9,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import WorkOrderPlanModal from '../project-detail/WorkOrderPlanModal';
 import { formatDay, formatQuantityUnit, formatTableMoney } from '@/src/lib/format';
 import { PvaTable, type PvaCell, type PvaRow } from '../project-detail/PvaTable';
-import { planVariance, sortCategoryRows, categoryStatus, UNCLASSIFIED_CATEGORY_ID, wholeOrderPlanFigures, type CategoryBreakdownRow } from '@/src/lib/workOrderPlanVsActual';
+import { planVariance, sortCategoryRows, categoryStatus, UNCLASSIFIED_CATEGORY_ID, wholeOrderPlanFigures, categoryBreakdownFromRollup, isPlanPortion, type CategoryBreakdownRow, type CategoryRollupInput } from '@/src/lib/workOrderPlanVsActual';
 import type { ProjectPlanVsActual } from '@/src/lib/repositories/workOrderFinance';
 import type { CostDiscipline } from '@/src/lib/db/workOrderCosts';
 import { OtherCurrencyNote } from './AreaHelp';
@@ -35,6 +35,11 @@ interface Props {
   onOpenMachineLedger?: (machine: string) => void;
   ledgerGroups?: SourceGroup[] | null;
   idleScope?: { key: readonly unknown[]; read: (projectId: string) => Promise<import('@/src/lib/db/idleCost').IdleCostRow[]>; invalidate: (projectId: string) => Promise<unknown> };
+  /**
+   * MP3.12: the database's per-category rollup of this work order (migration 3043). When it names a category, the
+   * breakdown shows the organisation's categories, Uncategorised and Unallocated; otherwise the source grouping stays.
+   */
+  categoryRollup?: CategoryRollupInput | null;
 }
 
 const DATED_LINES_BATCH = 20;
@@ -53,9 +58,13 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
   const money = (value: string | null) => value === null ? t('unknown', 'Unknown') : formatTableMoney(value, currency) ?? t('unknown', 'Unknown');
   const labelOf = (row: CategoryBreakdownRow) =>
     row.kind === 'unclassified' || row.id === UNCLASSIFIED_CATEGORY_ID
-      ? t('categories.unclassified', 'Unclassified')
-      : row.name ?? t(`categories.${row.id}`, row.id);
-  const ordered = sortCategoryRows(rows);
+      ? t('categories.unclassified', 'Uncategorised')
+      : row.kind === 'unallocated'
+        ? t('categories.unallocated', 'Unallocated')
+        : row.archived ? `${row.name ?? row.id} (${t('categories.archived', 'archived')})` : row.name ?? t(`categories.${row.id}`, row.id);
+  // MP3.12 ruling 9: the Unallocated plan is not a category; it closes the list, after the sorted categories.
+  const unallocated = rows.filter((row) => row.kind === 'unallocated');
+  const ordered = sortCategoryRows(rows.filter((row) => row.kind !== 'unallocated'));
   const comparable = rows.reduce<{ plan: bigint; actual: bigint; count: number }>((sum, row) => {
     const plan = moneyUnits(row.plan);
     const actual = moneyUnits(row.actual);
@@ -112,6 +121,9 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
         });
         return [category, ...itemRows];
       }),
+      ...unallocated.map((row): PvaRow => ({ key: row.id, testId: `wo-category-${row.id}`, head: labelOf(row), cells: [
+        { text: money(row.plan) }, { text: '—' }, { text: '—' }, { text: '—' },
+      ] })),
       { key: 'subtotal', testId: 'wo-category-subtotal', head: t('categories.comparableSubtotal', 'Comparable categories subtotal'), total: true, cells: comparable.count
         ? [{ text: money(moneyText(comparable.plan)) }, { text: money(moneyText(comparable.actual)) }, { text: difference(moneyText(comparable.plan), moneyText(comparable.actual)) }, { text: '—' }]
         : [{ text: t('categories.noComparable', 'No comparable categories') }, { text: '—' }, { text: '—' }, { text: '—' }] },
@@ -124,7 +136,7 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
  * this work order, so it equals the project tab's row (AC-WPVA-016). Overspend reads in words (FR-WPVA-041); a role
  * that cannot read the money sees "restricted", never a zero (FR-WPVA-013).
  */
-export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disciplines, projectId, canPlan = false, links, labels, onOpenMachineLedger, ledgerGroups, idleScope }) => {
+export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disciplines, projectId, canPlan = false, links, labels, onOpenMachineLedger, ledgerGroups, idleScope, categoryRollup }) => {
   const { t } = useTranslation('workOrderPva');
   useAreaHelp('cost-basis', t('title', 'Plan vs actual'), t('actualBasis', 'Actual follows project financial actuals; the costs below include other records.'));
   const [planning, setPlanning] = useState(false);
@@ -151,12 +163,14 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   const planModal = planning && projectId && w && (
     <WorkOrderPlanModal projectId={projectId} workOrder={w}
       plans={wholeOrderPlanFigures(query.data.plans, w.id)}
+      portions={query.data.plans.filter((p) => p.workOrderId === w.id && isPlanPortion(p))}
       onClose={() => setPlanning(false)} />
   );
   if (!f || !w) {
     return <RecordSection title={title} actions={planAction} data-testid="wo-page-pva"><p className="text-control text-muted-foreground">{t('pageEmpty', 'No plan or actuals for this work order yet.')}</p>{planModal}</RecordSection>;
   }
   const cur = w.currency;
+  const byCategory = categoryRollup && categoryRollup.categories.length > 0 ? categoryBreakdownFromRollup(categoryRollup, f.lines) : null;
   const money = (value: string | null, currency = cur) =>
     value === null ? t('unknown', 'Unknown') : formatTableMoney(value, currency) ?? t('unknown', 'Unknown');
   const nameOf = (id: string | null) => (id === null ? t('noDiscipline', 'No discipline') : disciplines.find((d) => d.id === id)?.name ?? t('unknownDiscipline', 'Archived discipline'));
@@ -180,8 +194,8 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
       {(f.directMargin.reason === 'different-currencies' || f.result.reason === 'different-currencies') && <OtherCurrencyNote />}
       <div hidden={costView !== 'category'}><CategoryBreakdown workOrderId={workOrderId} currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0}
         lines={f.lines} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} ledgerGroups={ledgerGroups}
-        rows={f.categoryBreakdown ? f.categoryBreakdown.rows : Object.entries(f.directByCategory).map(([id, actual]) => ({ id, plan: null, actual: actual ?? null, kind: 'source' as const }))}
-        lineCategoryIds={f.categoryBreakdown?.lineCategoryIds} /></div>
+        rows={byCategory ? byCategory.rows : f.categoryBreakdown ? f.categoryBreakdown.rows : Object.entries(f.directByCategory).map(([id, actual]) => ({ id, plan: null, actual: actual ?? null, kind: 'source' as const }))}
+        lineCategoryIds={byCategory ? byCategory.lineCategoryIds : f.categoryBreakdown?.lineCategoryIds} /></div>
       <section hidden={costView !== 'discipline'} className="mt-4 border-t border-border pt-4" data-testid="wo-page-pva-disciplines">
         <h3 className="mb-1 text-control font-semibold">{t('byDiscipline', 'By discipline')}</h3>
         {f.disciplines.length > 0 ? <PvaTable dense caption={t('byDiscipline', 'By discipline')} firstColumn={t('col.discipline', 'Discipline')} columns={columns}

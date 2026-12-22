@@ -4,6 +4,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 /** #2519 — the split editor's live sum (FR-WPVA-022) and the plan editor's save path (FR-WPVA-001/002). */
 const h = vi.hoisted(() => ({ setSplit: vi.fn(), clearSplit: vi.fn(), saveBatch: vi.fn() }));
+const cats = vi.hoisted(() => ({ rows: [] as Array<{ id: string; code: string; name: string; archived_at: string | null }> }));
+vi.mock('@/src/hooks/useWorkOrderCostCategories', () => ({ useWorkOrderCostCategories: () => ({ data: cats.rows }) }));
 vi.mock('@/src/hooks/useWorkOrderPlanVsActual', () => ({
   useSetSharedSplit: () => ({ mutateAsync: h.setSplit }),
   useClearSharedSplit: () => ({ mutateAsync: h.clearSplit }),
@@ -16,7 +18,7 @@ import { planValueProblem, splitSum } from '@/src/lib/workOrderPlanVsActual';
 
 const wo = (id: string, n: string) => ({ id, woNumber: n, title: n, status: 'Issued' as const, currency: 'IDR', revenue: null, revenueComplete: false });
 
-beforeEach(() => { for (const f of Object.values(h)) f.mockReset(); });
+beforeEach(() => { for (const f of Object.values(h)) f.mockReset(); cats.rows = []; });
 
 describe('splitSum / planValueProblem', () => {
   it('sums exactly in millionths and refuses an unreadable entry', () => {
@@ -85,5 +87,72 @@ describe('WorkOrderPlanModal', () => {
     fireEvent.submit(screen.getByLabelText('Equipment hours').closest('form') as HTMLFormElement);
     await screen.findAllByText(/zero or more/);
     expect(h.saveBatch).not.toHaveBeenCalled();
+  });
+});
+
+describe('WorkOrderPlanModal: MP3.12 direct budget by cost category', () => {
+  const portion = (categoryId: string, value: string) => ({ id: `pp-${categoryId}`, workOrderId: 'A', disciplineId: null, categoryId, kind: 'direct_budget' as const, value, note: null });
+  beforeEach(() => {
+    cats.rows = [
+      { id: 'mat', code: 'MAT', name: 'Materials', archived_at: null },
+      { id: 'lab', code: 'LAB', name: 'Labour', archived_at: null },
+      { id: 'old', code: 'OLD', name: 'Old works', archived_at: '2026-12-01T00:00:00Z' },
+      { id: 'gone', code: 'GON', name: 'Never used', archived_at: '2026-12-01T00:00:00Z' },
+    ];
+  });
+
+  it('offers the live categories and an archived one only when a saved portion names it, with the Unallocated rest', () => {
+    render(<WorkOrderPlanModal projectId="p1" workOrder={wo('A', 'WO-1')} onClose={() => {}}
+      plans={[{ id: 't', workOrderId: 'A', disciplineId: null, kind: 'direct_budget', value: '500.00', note: null }]}
+      portions={[portion('old', '50.00')]} />);
+    expect(screen.getByLabelText('Materials')).toBeTruthy();
+    expect(screen.getByLabelText('Old works (archived)')).toBeTruthy();
+    expect(screen.queryByLabelText(/Never used/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Materials'), { target: { value: '200' } });
+    expect(screen.getByTestId('wo-plan-unallocated').textContent).toMatch(/Unallocated/);
+  });
+
+  it('saves the total and the changed portions in one form, each portion naming its category', async () => {
+    const onClose = vi.fn();
+    render(<WorkOrderPlanModal projectId="p1" workOrder={wo('A', 'WO-1')} onClose={onClose} plans={[]} portions={[]} />);
+    fireEvent.change(screen.getByLabelText('Direct budget (IDR)'), { target: { value: '500' } });
+    fireEvent.change(screen.getByLabelText('Materials'), { target: { value: '200' } });
+    fireEvent.submit(screen.getByLabelText('Materials').closest('form') as HTMLFormElement);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(h.saveBatch).toHaveBeenCalledWith({ workOrderId: 'A', changes: [
+      { kind: 'direct_budget', value: '500', note: null },
+      { kind: 'direct_budget', value: '200', note: null, categoryId: 'mat' },
+    ] });
+  });
+
+  it('refuses a direct budget reduced below its category portions (ruling 8) and saves nothing', async () => {
+    render(<WorkOrderPlanModal projectId="p1" workOrder={wo('A', 'WO-1')} onClose={() => {}}
+      plans={[{ id: 't', workOrderId: 'A', disciplineId: null, kind: 'direct_budget', value: '500.00', note: null }]}
+      portions={[portion('mat', '300.00')]} />);
+    fireEvent.change(screen.getByLabelText('Direct budget (IDR)'), { target: { value: '200' } });
+    expect(screen.getByTestId('wo-plan-unallocated').textContent).toMatch(/exceed the direct budget/);
+    fireEvent.submit(screen.getByLabelText('Materials').closest('form') as HTMLFormElement);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(h.saveBatch).not.toHaveBeenCalled();
+  });
+
+  it('refuses a split with no direct budget', async () => {
+    render(<WorkOrderPlanModal projectId="p1" workOrder={wo('A', 'WO-1')} onClose={() => {}} plans={[]} portions={[]} />);
+    fireEvent.change(screen.getByLabelText('Labour'), { target: { value: '10' } });
+    expect(screen.getByTestId('wo-plan-unallocated').textContent).toMatch(/Enter a direct budget/);
+    fireEvent.submit(screen.getByLabelText('Labour').closest('form') as HTMLFormElement);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(h.saveBatch).not.toHaveBeenCalled();
+  });
+
+  it('clears a portion by removing it', async () => {
+    const onClose = vi.fn();
+    render(<WorkOrderPlanModal projectId="p1" workOrder={wo('A', 'WO-1')} onClose={onClose}
+      plans={[{ id: 't', workOrderId: 'A', disciplineId: null, kind: 'direct_budget', value: '500.00', note: null }]}
+      portions={[portion('mat', '300.00')]} />);
+    fireEvent.change(screen.getByLabelText('Materials'), { target: { value: '' } });
+    fireEvent.submit(screen.getByLabelText('Materials').closest('form') as HTMLFormElement);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(h.saveBatch).toHaveBeenCalledWith({ workOrderId: 'A', changes: [{ kind: 'direct_budget', value: null, note: null, categoryId: 'mat' }] });
   });
 });

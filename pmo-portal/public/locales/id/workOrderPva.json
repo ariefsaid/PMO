@@ -57,6 +57,11 @@
     "format": "Masukkan angka nol atau lebih, paling banyak 2 desimal.",
     "indirect": "Anggaran tidak langsung ({{currency}})",
     "save": "Simpan rencana",
+    "splitFull": "Anggaran langsung sudah terbagi seluruhnya.",
+    "splitNeedsTotal": "Isi anggaran langsung sebelum membaginya.",
+    "splitNoTotal": "Belum ada anggaran langsung.",
+    "splitOver": "Bagian kategori melebihi anggaran langsung. Turunkan bagian kategori lebih dulu.",
+    "splitTitle": "Anggaran langsung per kategori biaya",
     "title": "Rencana untuk {{number}}"
   },
   "planLabel": "Rencana",
@@ -311,7 +316,9 @@
     "moreLines_one": "Tampilkan {{count}} baris lagi",
     "moreLines_other": "Tampilkan {{count}} baris lagi",
     "moreLinesBatch": "Tampilkan {{shown}} lagi ({{remaining}} tersisa)",
-    "unclassified": "Tanpa kategori"
+    "unclassified": "Tanpa kategori",
+    "unallocated": "Belum dialokasikan",
+    "archived": "diarsipkan"
   },
   "figures": {
     "plan": "Rencana biaya",

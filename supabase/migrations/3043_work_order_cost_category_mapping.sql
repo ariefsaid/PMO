@@ -218,17 +218,17 @@ begin
            and m.labour_class_id is not distinct from t.class_id
          order by m.effective_from desc limit 1) end as category_id
       from typed t
-  ), plan as (
+  ), plan_rows as (
     select l.category_id, l.value from public.work_order_plan_lines l
      where l.org_id = v_org and l.work_order_id = p_work_order_id and l.kind = 'direct_budget'
        and l.section_id is null and l.discipline_id is null
   ), figures as (
-    select (select p.value from plan p where p.category_id is null) as total,
-           (select sum(p.value) from plan p where p.category_id is not null) as portions
+    select (select p.value from plan_rows p where p.category_id is null) as total,
+           (select sum(p.value) from plan_rows p where p.category_id is not null) as portions
   ), cats as (
     select category_id from classified where category_id is not null
     union
-    select category_id from plan where category_id is not null
+    select category_id from plan_rows where category_id is not null
   )
   select jsonb_build_object(
     'work_order_id', p_work_order_id,
@@ -236,7 +236,7 @@ begin
     'categories', coalesce((
       select jsonb_agg(jsonb_build_object(
         'id', k.id, 'code', k.code, 'name', k.name, 'archived', k.archived_at is not null,
-        'plan', (select round(p.value, 2)::text from plan p where p.category_id = k.id),
+        'plan', (select round(p.value, 2)::text from plan_rows p where p.category_id = k.id),
         'actual', case when exists (select 1 from classified x where x.category_id = k.id and x.amount is null) then null
                        else round(coalesce((select sum(x.amount::numeric) from classified x where x.category_id = k.id), 0), 2)::text end
       ) order by lower(k.name), k.code, k.id)

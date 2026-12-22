@@ -14,6 +14,7 @@ import OrgProjectClassificationOptions from '../OrgProjectClassificationOptions'
 import OrgStageNames from '../OrgStageNames';
 import CostDisciplines from '../CostDisciplines';
 import CostCategories from '../CostCategories';
+import CostCategoryMapping from '../CostCategoryMapping';
 import SiteReportLists from '../SiteReportLists';
 import DailyReportValidateRoles from '../DailyReportValidateRoles';
 import SiteCheckpointTemplate from '../SiteCheckpointTemplate';
@@ -45,6 +46,7 @@ export default function ProjectsPanel({ label }: PanelProps) {
           <SettingSlot><OrgStageNames /></SettingSlot>
           <SettingSlot><CostDisciplines /></SettingSlot>
           <SettingSlot><CostCategories /></SettingSlot>
+          <SettingSlot><CostCategoryMapping /></SettingSlot>
         </AdminSection>
         <AdminSection hidden={activeGroup !== 'projects-site'} id="projects-site" title={settingsGroupLabel(t, 'projects-site')} description={t('administration:adminShell.settingsGroups.siteDescription', 'Manage daily site report settings.')}>
           <SettingSlot><SiteReportLists /></SettingSlot>

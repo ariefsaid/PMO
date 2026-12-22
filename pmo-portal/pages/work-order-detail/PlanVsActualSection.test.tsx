@@ -321,7 +321,7 @@ describe('configured category breakdown on the work order page', () => {
     expect(screen.getByTestId('wo-category-cat-plan').textContent).toContain(formatTableMoney('40.00', 'IDR'));
     expect(screen.getByTestId('wo-category-cat-plan').textContent).toContain('Unknown');
     expect(screen.getByTestId('wo-category-cat-only').textContent).toContain('No plan');
-    expect(screen.getByTestId(`wo-category-${UNCLASSIFIED_CATEGORY_ID}`).textContent).toContain('Unclassified');
+    expect(screen.getByTestId(`wo-category-${UNCLASSIFIED_CATEGORY_ID}`).textContent).toContain('Uncategorised');
     expect(screen.getByTestId(`wo-category-${UNCLASSIFIED_CATEGORY_ID}`).textContent).toContain(formatTableMoney('3.00', 'IDR'));
     // The whole direct comparison and known-pairs subtotal remain separate and exact.
     expect(screen.getByTestId('wo-category-direct-total').textContent).toContain(formatTableMoney('18.00', 'IDR'));
@@ -346,5 +346,56 @@ describe('configured category breakdown on the work order page', () => {
     render(<PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} />);
     expect(screen.getByRole('status').textContent).toMatch(/restricted/i);
     expect(screen.queryByTestId('wo-page-pva-categories')).toBeNull();
+  });
+});
+
+describe('MP3.12 the database category rollup on the work order page', () => {
+  const rollup = {
+    categories: [
+      { id: 'mat', name: 'Materials', archived: false, plan: '200.00', actual: '150.00' },
+      { id: 'old', name: 'Old works', archived: true, plan: null, actual: '10.00' },
+    ],
+    uncategorised: { actual: '50.00' },
+    unallocated: { plan: '300.00' },
+    lines: [{ source: 'expense_claim', recordId: 'claim-1', categoryId: 'mat' }],
+  };
+  const lines = () => [
+    line({ workOrderId: 'A', source: 'expense_claim', recordId: 'claim-1', amount: '150.00' }),
+    line({ workOrderId: 'A', source: 'expense_claim', recordId: 'claim-2', amount: '50.00' }),
+    line({ workOrderId: 'A', source: 'expense_claim', recordId: 'claim-3', amount: '10.00' }),
+  ];
+
+  it('shows the organisation categories, Uncategorised with its amount and the Unallocated plan', () => {
+    const d = data([wo('A', 'WO-1')], lines(), [{ id: 'p', workOrderId: 'A', disciplineId: null, kind: 'direct_budget', value: '500.00', note: null }]);
+    render(<MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} categoryRollup={rollup} /></MemoryRouter>);
+    expect(screen.getByTestId('wo-category-mat').textContent).toContain('Materials');
+    expect(screen.getByTestId('wo-category-mat').textContent).toContain(formatTableMoney('150.00', 'IDR'));
+    expect(screen.getByTestId('wo-category-old').textContent).toContain('Old works (archived)');
+    const unc = screen.getByTestId(`wo-category-${UNCLASSIFIED_CATEGORY_ID}`);
+    expect(unc.textContent).toContain('Uncategorised');
+    expect(unc.textContent).toContain(formatTableMoney('50.00', 'IDR'));
+    const una = screen.getByTestId('wo-category-unallocated');
+    expect(una.textContent).toContain('Unallocated');
+    expect(una.textContent).toContain(formatTableMoney('300.00', 'IDR'));
+    // Unallocated has a plan only: it stays out of the comparable subtotal (Materials 200 against 150 only).
+    expect(screen.getByTestId('wo-category-subtotal').textContent).toContain(formatTableMoney('200.00', 'IDR'));
+    // The source grouping is replaced, not shown beside it.
+    expect(screen.queryByText('Claims')).toBeNull();
+  });
+
+  it('shows no Uncategorised and no Unallocated row when the database returns none', () => {
+    const d = data([wo('A', 'WO-1')], [lines()[0]]);
+    render(<MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]}
+      categoryRollup={{ ...rollup, categories: [rollup.categories[0]], uncategorised: null, unallocated: null }} /></MemoryRouter>);
+    expect(screen.queryByTestId(`wo-category-${UNCLASSIFIED_CATEGORY_ID}`)).toBeNull();
+    expect(screen.queryByTestId('wo-category-unallocated')).toBeNull();
+  });
+
+  it('keeps the source grouping while the organisation has no category on this work order', () => {
+    const d = data([wo('A', 'WO-1')], [line({ workOrderId: 'A', source: 'vendor_bill', amount: '40.00' })]);
+    render(<MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]}
+      categoryRollup={{ categories: [], uncategorised: { actual: '40.00' }, unallocated: null, lines: [] }} /></MemoryRouter>);
+    expect(screen.getByTestId('wo-category-invoice')).toBeTruthy();
+    expect(screen.queryByTestId(`wo-category-${UNCLASSIFIED_CATEGORY_ID}`)).toBeNull();
   });
 });

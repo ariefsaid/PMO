@@ -412,6 +412,8 @@
   "WOS_WO": "That work order is not in your organisation.",
   "WO_AREA_ARCHIVED": "That work order area is archived. Choose another.",
   "WO_GROUP_ARCHIVED": "That work order group is archived. Choose another.",
+  "WOCC_MAP_CATEGORY": "Choose a live cost category of your organisation.",
+  "WOCC_MAP_PAST": "A mapping change starts today or later. Costs before it keep their category.",
   "WPVA_PLAN_CANCELLED": "This work order is cancelled, so its plan cannot change.",
   "WPVA_PLAN_CATEGORY": "Choose a live cost category of your organisation.",
   "WPVA_PLAN_DISCIPLINE": "That discipline is no longer on your organisation's list.",

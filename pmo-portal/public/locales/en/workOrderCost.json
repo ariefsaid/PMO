@@ -92,5 +92,30 @@
     "save": "Save",
     "cancel": "Cancel",
     "saved": "Work order and discipline saved"
+  },
+  "mapping": {
+    "title": "Cost category mapping",
+    "subline": "Which cost category each kind of cost counts in on work orders",
+    "costType": "Kind of cost",
+    "category": "Cost category",
+    "actions": "Actions",
+    "labourClass": "Labour: {{name}}",
+    "none": "No category",
+    "archived": "archived",
+    "notMapped": "Not mapped: Uncategorised",
+    "nextChange": "From {{date}}: {{category}}",
+    "change": "Change",
+    "changeLabel": "Change {{name}}",
+    "adminOnly": "Only an Admin can change the cost category mapping.",
+    "loadError": "Couldn't load the cost category mapping",
+    "noCategories": "Add cost categories first. Then map each kind of cost to one.",
+    "saved": "Mapping saved",
+    "formTitle": "Map {{name}}",
+    "save": "Save mapping",
+    "from": "Applies from",
+    "pastDate": "A change starts today or later. Costs before it keep their category.",
+    "liveCategory": "Choose a live cost category.",
+    "changeHelp": "Costs dated before this day keep the category they have.",
+    "firstHelp": "This first mapping applies to every cost of this kind, past and future."
   }
 }

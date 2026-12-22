@@ -412,6 +412,8 @@
   "WOS_WO": "$t(common:terms.clientWorkOrder) itu bukan milik organisasi Anda.",
   "WO_AREA_ARCHIVED": "Area $t(common:terms.clientWorkOrder) itu sudah diarsipkan. Pilih yang lain.",
   "WO_GROUP_ARCHIVED": "Grup $t(common:terms.clientWorkOrder) itu sudah diarsipkan. Pilih yang lain.",
+  "WOCC_MAP_CATEGORY": "Pilih kategori biaya aktif milik organisasi Anda.",
+  "WOCC_MAP_PAST": "Perubahan pemetaan dimulai hari ini atau sesudahnya. Biaya sebelumnya tetap memakai kategorinya.",
   "WPVA_PLAN_CANCELLED": "$t(common:terms.clientWorkOrder) ini dibatalkan, jadi rencananya tidak bisa diubah.",
   "WPVA_PLAN_CATEGORY": "Pilih kategori biaya aktif dari organisasi Anda.",
   "WPVA_PLAN_DISCIPLINE": "Disiplin itu tidak lagi ada di daftar organisasi Anda.",
