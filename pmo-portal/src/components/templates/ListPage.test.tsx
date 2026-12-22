@@ -300,6 +300,13 @@ describe('ListPage template', () => {
       expect(screen.getByText('Cards')).toHaveClass('sr-only');
     });
 
+    it('draws two icon layouts as icons when the page asks for icon only', () => {
+      renderPage({ layouts: { ariaLabel: 'Layout', value: 'table', iconOnly: true, onChange: () => {}, options: [
+        { value: 'table', label: 'Table', icon: 'table' }, { value: 'board', label: 'Board', icon: 'cal' },
+      ] }, toolbarCount: '7 projects' });
+      expect(screen.getByText('Board')).toHaveClass('sr-only');
+    });
+
     it('shows the short count in the toolbar and the longer count in the footer', () => {
       renderPage({
         groupConfig: { label: 'Group by', value: 'next', onChange: () => {}, options: [{ value: 'none', label: 'None' }, { value: 'next', label: 'Group by: Next step' }] },
