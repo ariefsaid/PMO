@@ -98,6 +98,8 @@ describe('parseQuantity reads a typed quantity in the viewer number convention',
     expect(parseQuantity(unitCostFieldText('1500.5'), 'en-US')).toBe('1500.5');
     resetActiveLocale();
   });
+});
+
 describe('unitCostFieldText puts a stored cost in the viewer convention and keeps every digit', () => {
   it('id', () => { setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' }); try { expect(unitCostFieldText('70.0000')).toBe('70,0000'); expect(parseUnitCost(unitCostFieldText('1250.5000'))).toBe('1250.5'); } finally { resetActiveLocale(); } });
   it('en', () => { expect(unitCostFieldText('70.0000')).toBe('70.0000'); expect(unitCostFieldText('abc')).toBe('abc'); });

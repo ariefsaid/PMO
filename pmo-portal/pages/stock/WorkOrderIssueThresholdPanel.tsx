@@ -10,6 +10,7 @@ import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { parseThreshold } from '@/src/lib/workOrderIssueThreshold';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
 import { workOrderMaterialProgressRepository } from '@/src/lib/repositories/workOrderMaterialProgress';
 
 /** Admin sets or clears the issued-versus-progress warning threshold (#2674, FR-MIP-023). Empty = off. The database refuses non-Admins. */
@@ -20,7 +21,7 @@ export function WorkOrderIssueThresholdPanel({ deferred = false, readOnly = fals
   const qc = useQueryClient();
   const current = useQuery({
     queryKey: ['wo-issue-threshold'],
-    queryFn: async () => { const v = await workOrderMaterialProgressRepository.threshold(); return v === null ? '' : String(v); },
+    queryFn: async () => { const v = await workOrderMaterialProgressRepository.threshold(); return v === null ? '' : unitCostFieldText(String(v)); },
   });
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState('');

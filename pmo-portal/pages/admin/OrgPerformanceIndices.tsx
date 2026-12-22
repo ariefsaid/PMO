@@ -11,12 +11,13 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { usePerformanceSettings, useSavePerformanceSettings } from '@/src/hooks/useWorkOrderPerformance';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { unitCostFieldText, readDecimalText } from '@/src/lib/stockFormat';
 import { bandsValid } from '@/src/lib/workOrderPerformance';
 
-/** Parses a band typed as 0.9 or 0,9; null when it is not a number. */
+/** Parses a band typed in the viewer's number convention (0,9 in Indonesian, 0.9 in English); null when it is not a number in that convention. */
 function parseBand(raw: string): number | null {
-  const n = Number(raw.trim().replace(',', '.'));
-  return raw.trim() !== '' && Number.isFinite(n) ? n : null;
+  const plain = raw.trim() === '' ? null : readDecimalText(raw.trim(), 6);
+  return plain === null ? null : Number(plain);
 }
 
 /**
@@ -39,8 +40,8 @@ function PerformanceLimits() {
   const [draft, setDraft] = useState<{ low?: string; high?: string }>({});
   const [failure, setFailure] = useState('');
   const bands = query.data?.bands;
-  const low = draft.low ?? bands?.low ?? '';
-  const high = draft.high ?? bands?.high ?? '';
+  const low = draft.low ?? unitCostFieldText(bands?.low ?? '');
+  const high = draft.high ?? unitCostFieldText(bands?.high ?? '');
   const lowN = parseBand(low);
   const highN = parseBand(high);
   const valid = bandsValid(lowN, highN);

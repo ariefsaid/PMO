@@ -13,10 +13,10 @@ import { useStockItemsByIds, useStockUnits } from '@/src/hooks/useStock';
 import { useLinePlans } from '@/src/hooks/useMaterialRequests';
 import { useSectionAllocations, useSetAllocation } from '@/src/hooks/useWorkOrderSectionMaterials';
 import { parseDecimal } from '@/src/lib/exactDecimal';
-import { normalizeLocalizedDecimal } from '@/src/lib/format';
 import { allocationHeadroom } from '@/src/lib/workOrderSections';
 import { useSectionRefusal } from './useSectionRefusal';
 import type { SectionRollupRow } from '@/src/lib/repositories/workOrderSections';
+import { readDecimalText } from '@/src/lib/stockFormat';
 
 interface Props { workOrderId: string; section: SectionRollupRow; onClose: () => void }
 
@@ -24,7 +24,7 @@ type ReadState = { data?: unknown; isPending?: boolean; isError?: boolean; fetch
 
 const QTY = /^\d{1,11}(\.\d{1,3})?$/;
 /** The typed quantity in the viewer's number convention as the dot string the database takes; null when unreadable. */
-const readQty = (text: string): string | null => { const plain = normalizeLocalizedDecimal(text.trim(), 3); return plain !== null && QTY.test(plain) ? plain : null; };
+const readQty = (text: string): string | null => { const plain = readDecimalText(text.trim(), 3); return plain !== null && QTY.test(plain) ? plain : null; };
 
 /**
  * A section's planned material quantities (FR-WOS-013): an allocation of the work order's planned quantity for each

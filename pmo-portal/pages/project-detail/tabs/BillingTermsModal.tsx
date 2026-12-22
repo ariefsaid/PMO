@@ -15,6 +15,7 @@ import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { BillingStepTemplatesModal } from './BillingStepTemplatesModal';
 import { useProjectBillingTerms, useSaveBillingTerms } from '@/src/hooks/useBillingStages';
 import type { StageTemplateInput } from '@/src/lib/db/billingStages';
+import { unitCostFieldText, readDecimalText } from '@/src/lib/stockFormat';
 
 /**
  * The project's billing terms (#2522, #1572): the ordered billing stages each new progress claim must pass, the monthly
@@ -80,7 +81,7 @@ export const BillingTermsModal: React.FC<{ projectId: string; onClose: () => voi
     if (rows !== null || !query.data) return;
     setRows(query.data.stages.map((s) => toRow(s, nextKey.current++)));
     const terms = query.data.terms;
-    if (terms) { setDay(terms.deadlineDay == null ? '' : String(terms.deadlineDay)); setWarn(String(terms.warnDays)); setRetention(String(terms.retentionPct)); }
+    if (terms) { setDay(terms.deadlineDay == null ? '' : String(terms.deadlineDay)); setWarn(String(terms.warnDays)); setRetention(unitCostFieldText(String(terms.retentionPct))); }
   }, [query.data, rows]);
 
   const touch = <T,>(set: (v: T) => void) => (v: T) => { set(v); setDirty(true); };
@@ -96,11 +97,12 @@ export const BillingTermsModal: React.FC<{ projectId: string; onClose: () => voi
     if (rows === null || query.isError || query.isPending) return;
     const dayNum = day.trim() === '' ? null : Number(day);
     const warnNum = Number(warn);
-    const pct = Number(retention.replace(',', '.'));
+    const plainRetention = readDecimalText(retention.trim(), 2);
+    const pct = plainRetention === null ? Number.NaN : Number(plainRetention);
     const next = {
       day: dayNum !== null && !(Number.isInteger(dayNum) && dayNum >= 1 && dayNum <= 31),
       warn: !(Number.isInteger(warnNum) && warnNum >= 0 && warnNum <= 27),
-      retention: !(Number.isFinite(pct) && pct >= 0 && pct < 100 && /^\d+(?:[.,]\d{1,2})?$/.test(retention.trim())),
+      retention: !(Number.isFinite(pct) && pct >= 0 && pct < 100 && /^\d+(?:\.\d{1,2})?$/.test(plainRetention ?? '?')),
       names: (rows ?? []).some((r) => r.name.trim() === ''),
       targets: (rows ?? []).some((r) => r.target.trim() !== '' && !(/^\d+$/.test(r.target.trim()) && Number(r.target) >= 1 && Number(r.target) <= 365)),
     };

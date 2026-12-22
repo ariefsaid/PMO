@@ -41,6 +41,7 @@ import { CostAttributionFields } from '@/src/components/workOrders/CostAttributi
 import { NO_ATTRIBUTION, type CostAttribution } from '@/src/lib/repositories/workOrderCosts';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
+import { unitCostFieldText, readDecimalText } from '@/src/lib/stockFormat';
 type Field = 'quantity' | 'fuel_litres' | 'trips';
 type Kind = 'work' | 'standby';
 /** One grid line: an (asset, project, kind, work order, discipline) slot, or a fuel/trips line opened under it. */
@@ -226,7 +227,9 @@ const EquipmentUsagePage: React.FC = () => {
     const entry = byCell.get(cellKey(row.assetId, row.projectId, row.kind, date, row.attribution));
     const asset = assetById.get(row.assetId);
     const unit = entry?.unit ?? asset?.default_unit ?? 'hours';
-    const raw = text.trim().replace(',', '.');
+    // Typed text is read in the viewer's number convention; text in the other one stays unreadable and is refused below.
+    const typed = text.trim();
+    const raw = typed === '' ? '' : readDecimalText(typed, 2) ?? `?${typed}`;
     setProblem(null);
     setClash(null);
     if (raw !== '') safeTrack(() => trackJobStarted('ENG-10', 'CF-FC-5', 'CF-EQ-4'));
@@ -327,7 +330,7 @@ const EquipmentUsagePage: React.FC = () => {
         const entry = byCell.get(cellKey(r.assetId, r.projectId, r.kind, d, r.attribution));
         const unit = entry?.unit ?? assetById.get(r.assetId)?.default_unit ?? 'hours';
         const suffix = r.field === 'quantity' ? unit : r.field === 'fuel_litres' ? t('equipment:usage.fuelUnit', 'fuel litres') : t('equipment:usage.trips', 'Trips').toLowerCase();
-        const stored = !entry ? '' : r.field === 'quantity' ? String(Number(entry.quantity)) : entry[r.field] == null ? '' : String(Number(entry[r.field]));
+        const stored = !entry ? '' : unitCostFieldText(r.field === 'quantity' ? String(Number(entry.quantity)) : entry[r.field] == null ? '' : String(Number(entry[r.field])));
         const locked = !canLog || !isEditable(entry) || d > today || (r.field !== 'quantity' && !entry);
         return <AttributionLabel projectId={r.projectId} attribution={r.attribution}>{(attributionLabel) =>
           <UsageCell label={[`${assetName(r.assetId)} · ${projectName(r.projectId)} · ${dayLabel(d)}, ${suffix}`, attributionLabel].filter(Boolean).join(' · ')} stored={stored} disabled={locked}
