@@ -8,8 +8,10 @@
  * classification of the two approved claims (ruling 9: never a zero row).
  *
  * Fixtures: a project, a work order with a direct budget of 1,000 and a portion of 400 for the category, and two approved
- * expense claims dated today that name the work order (one Permits & Fees, one with no budget category). The claims are
- * written as the database owner with triggers off: this journey proves the mapping and the rollup, not the claim workflow.
+ * expense claims dated tomorrow that name the work order (one Permits & Fees, one with no budget category). A change to a
+ * mapped cost type starts tomorrow at the earliest (ruling 6), so tomorrow's claims fall inside the new mapping whether or
+ * not the cost type was mapped before. The claims are written as the database owner with triggers off: this journey
+ * proves the mapping and the rollup, not the claim workflow.
  */
 import { test, expect } from '@playwright/test';
 import { signIn } from '../helpers';
@@ -61,9 +63,9 @@ test('AC-312 an Admin maps a kind of cost to a category and reads the work order
     insert into public.work_order_plan_lines (org_id, project_id, work_order_id, kind, value, category_id) values
       ('${ORG_ID}', '${projectId}', '${workOrderId}', 'direct_budget', 1000, null),
       ('${ORG_ID}', '${projectId}', '${workOrderId}', 'direct_budget', 400, '${categoryId}');
-    insert into public.expense_claims (org_id, kind, claimant_id, project_id, work_order_id, budget_category, title, amount, status, claim_number, approved_at, currency) values
-      ('${ORG_ID}', 'claim', '${ENGINEER_ID}', '${projectId}', '${workOrderId}', '${COST_TYPE}', 'AC-312 permit ${run}', 250, 'Approved', 'AC312-A-${run}', now(), '${currency}'),
-      ('${ORG_ID}', 'claim', '${ENGINEER_ID}', '${projectId}', '${workOrderId}', null, 'AC-312 other ${run}', 70, 'Approved', 'AC312-B-${run}', now(), '${currency}');`);
+    insert into public.expense_claims (org_id, kind, claimant_id, project_id, work_order_id, budget_category, title, amount, status, claim_number, approved_at, created_at, currency) values
+      ('${ORG_ID}', 'claim', '${ENGINEER_ID}', '${projectId}', '${workOrderId}', '${COST_TYPE}', 'AC-312 permit ${run}', 250, 'Approved', 'AC312-A-${run}', now(), now() + interval '1 day', '${currency}'),
+      ('${ORG_ID}', 'claim', '${ENGINEER_ID}', '${projectId}', '${workOrderId}', null, 'AC-312 other ${run}', 70, 'Approved', 'AC312-B-${run}', now(), now() + interval '1 day', '${currency}');`);
 
   await signIn(page, 'admin@acme.test');
   await page.goto('/administration/projects#projects-numbering');
