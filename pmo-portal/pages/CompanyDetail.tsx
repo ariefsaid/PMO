@@ -296,7 +296,7 @@ const CompanyDetail: React.FC = () => {
       {company.type === 'Vendor' && <SupplyRiskCard company={company} />}
 
       {/* The customer's aging doorway belongs to the account, not to a collection of its own. */}
-      {company.type === 'Client' && canViewSalesInvoices && <CompanyCollections companyId={company.id} />}
+      {company.type === 'Client' && canViewSalesInvoices && <div className="[&>section]:mb-0"><CompanyCollections companyId={company.id} /></div>}
 
         </>
       )}
