@@ -303,7 +303,8 @@ describe('WorkOrderDetail', () => {
     await renderPage();
     const header = screen.getByTestId('record-header');
     expect(within(header).queryByTestId('wo-order-value')).toBeNull();
-    expect(within(header).getByText(/order value is hidden/i)).toBeVisible();
+    expect(within(header).queryByText('Order value', { selector: 'div.text-xs' })).toBeNull();
+    expect(within(header).getByTestId('record-header-hidden-line')).toHaveTextContent('1 figure hidden for your role: Order value · Ask an administrator for access');
   });
 
   it('distinguishes loading, unknown and zero figures', async () => {
@@ -327,7 +328,7 @@ describe('WorkOrderDetail', () => {
     await renderPage();
     const header = screen.getByTestId('record-header');
     expect(within(header).queryByTestId('wo-complete')).toBeNull();
-    expect(within(header).getByText(/could not load progress/i)).toBeVisible();
+    expect(within(header).getByText('Could not load')).toBeVisible();
   });
 
   it('#3088 waits to read site-location settings until the section approaches the viewport', async () => {
@@ -1051,7 +1052,7 @@ describe('WorkOrderDetail', () => {
       view.unmount();
       issueWaiting.isPending = false; issueWaiting.isError = true;
       await renderPage();
-      expect(within(screen.getByTestId('record-header')).getByText('Could not load who holds this work order.')).toBeVisible();
+      expect(within(screen.getByTestId('record-header')).getByText('Could not load who holds this record.')).toBeVisible();
       await userEvent.setup().click(within(screen.getByTestId('record-header')).getByRole('button', { name: 'Retry' }));
       expect(issueWaiting.refetch).toHaveBeenCalled();
     });

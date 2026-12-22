@@ -98,6 +98,7 @@ until their move lands.
 | `Toast` | Block | Announces brief notices and persistent warnings in a stack | An action needs feedback | `pages/Companies.tsx` |
 | `RecordHeader` | Block | The record name, status, key figures and actions in one header | The top of a record page, inside `RecordShell` | `pages/ImprestFloatDetail.tsx` |
 | `RecordHeaderIcon` | Block | The record identity's decorative icon, with a quiet outlined option | A list row uses the record header's icon | `pages/Companies.tsx` |
+| `RecordHolderLine` | Block | The held line of a record header: "Held by X. Next: Y.", who can act, and a History link | Under the title of a record page that has a holder and a next step | `pages/WorkOrderDetail.tsx` |
 | `ToolbarRow` | Page template | The dividing toolbar row for filters or tabs; `ToolbarPanel` supplies the enclosing library card | A framed list or figure band needs a toolbar | `pages/stock/StockSetup.tsx` |
 | `SettingsContentFrame` | Page template | The settings editor's optional framed content area | Settings content needs a single frame | `pages/Administration.tsx` |
 | `FigureDetailsGrid` | Page template | Responsive definition-list layouts for receipt and contract-to-payment details | A record shows related figure details | `pages/project-detail/ProjectBlocks.tsx` |

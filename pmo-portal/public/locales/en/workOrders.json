@@ -1,7 +1,28 @@
 {
-  "history": {"title": "History"},
-  "holder": {"issued": "Held by {{holder}}. Next: complete close-out checks.", "engineerUnavailable": "Assigned site engineer is not available to show. Next: complete close-out checks.", "managerUnavailable": "Project manager is not available to show. Next: complete close-out checks.", "none": "No site engineer or project manager is assigned. Next: complete close-out checks.", "loading": "Loading holder", "failed": "Could not load who holds this work order.", "assigned": "Held by {{holder}}. Next: issue work order."},
-  "headerFacts": {"progressBasis": "By contract value", "unknown": "Not yet known", "zeroValue": "No order value recorded", "progressFailed": "Could not load progress", "loading": "Loading…", "zeroProgress": "No progress recorded", "hiddenValue": "Order value is hidden for your role. Ask an administrator for access."},
+  "history": {
+    "title": "History"
+  },
+  "holder": {
+    "issued": "Held by {{holder}}.",
+    "engineerUnavailable": "Assigned site engineer is not available to show.",
+    "managerUnavailable": "Project manager is not available to show.",
+    "none": "No site engineer or project manager is assigned.",
+    "loading": "Loading holder",
+    "failed": "Could not load who holds this work order.",
+    "assigned": "Held by {{holder}}. Next: issue work order.",
+    "nextCloseout": "complete close-out checks.",
+    "nextIssue": "issue work order."
+  },
+  "headerFacts": {
+    "progressBasis": "By contract value",
+    "unknown": "Not yet known",
+    "zeroValue": "No order value recorded",
+    "progressFailed": "Could not load progress",
+    "loading": "Loading…",
+    "zeroProgress": "No progress recorded",
+    "hiddenValue": "Order value is hidden for your role. Ask an administrator for access.",
+    "hiddenFix": "Ask an administrator for access"
+  },
   "recordFrame": {
     "reports": "Daily reports for this work order.",
     "responsible": "The person responsible for this work order.",

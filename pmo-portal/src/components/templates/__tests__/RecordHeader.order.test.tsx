@@ -1,0 +1,100 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, it, expect, vi } from 'vitest';
+import { RecordHeader } from '../RecordHeader';
+import { RecordHolderLine } from '../RecordHolderLine';
+
+describe('RecordHeader key facts', () => {
+  it('shows a basis caption under a value', () => {
+    render(<RecordHeader name="WO" status="Draft" stats={[{ label: 'Complete', value: '62%', caption: 'By contract value' }]} />);
+    const fact = screen.getByText('Complete').parentElement!;
+    expect(within(fact).getByText('62%')).toBeInTheDocument();
+    expect(within(fact).getByText('By contract value')).toBeInTheDocument();
+  });
+
+  it('keeps a loading fact in its place as a skeleton while the other facts show', () => {
+    render(<RecordHeader name="WO" status="Draft" stats={[
+      { label: 'Client', value: 'PHR' },
+      { label: 'Complete', value: null, state: 'loading' },
+    ]} />);
+    expect(screen.getByText('Client')).toBeInTheDocument();
+    const fact = screen.getByText('Complete').parentElement!;
+    expect(within(fact).getByRole('status')).toHaveTextContent('Loading');
+    expect(within(fact).queryByText(/\d/)).not.toBeInTheDocument();
+  });
+
+  it('takes the value slot for a failed fact and retries that fact only', async () => {
+    const onRetry = vi.fn();
+    render(<RecordHeader name="WO" status="Draft" stats={[
+      { label: 'Order value', value: 'Rp 1', },
+      { label: 'Complete', value: null, state: 'failed', onRetry },
+    ]} />);
+    expect(screen.getByText('Rp 1')).toBeInTheDocument();
+    const fact = screen.getByText('Complete').parentElement!;
+    expect(within(fact).getByText('Could not load')).toBeInTheDocument();
+    await userEvent.click(within(fact).getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws an unknown fact as a dash with its caption, not a zero', () => {
+    render(<RecordHeader name="WO" status="Draft" stats={[{ label: 'Complete', value: null, state: 'unknown' }]} />);
+    const fact = screen.getByText('Complete').parentElement!;
+    expect(within(fact).getByText('—')).toBeInTheDocument();
+    expect(within(fact).getByText('Not yet known')).toBeInTheDocument();
+  });
+
+  it('does not draw a hidden fact and names it once in one line with the fix', () => {
+    render(<RecordHeader name="WO" status="Draft" hiddenFix="Ask an administrator for access" stats={[
+      { label: 'Client', value: 'PHR' },
+      { label: 'Order value', value: null, state: 'hidden' },
+    ]} />);
+    expect(screen.queryByText('Order value', { selector: 'div.text-xs' })).not.toBeInTheDocument();
+    const line = screen.getByTestId('record-header-hidden-line');
+    expect(line).toHaveTextContent('1 figure hidden for your role: Order value');
+    expect(line).toHaveTextContent('Ask an administrator for access');
+  });
+
+  it('draws no hidden line when no fact is hidden', () => {
+    render(<RecordHeader name="WO" status="Draft" stats={[{ label: 'Client', value: 'PHR' }]} />);
+    expect(screen.queryByTestId('record-header-hidden-line')).not.toBeInTheDocument();
+  });
+});
+
+describe('RecordHolderLine', () => {
+  it('reads "Held by X. Next: Y." with a History link at the end', async () => {
+    const onHistory = vi.fn();
+    render(<RecordHolderLine holder="Depy" next="issue the work order." onHistory={onHistory} />);
+    const line = screen.getByTestId('record-holder-line');
+    expect(line).toHaveTextContent('Held by Depy. Next: issue the work order.');
+    await userEvent.click(within(line).getByRole('button', { name: 'History' }));
+    expect(onHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('names who can act when the role cannot', () => {
+    render(<RecordHolderLine holder="Depy" next="issue the work order." whoCanAct="the project manager or an Admin" />);
+    expect(screen.getByTestId('record-holder-line')).toHaveTextContent('Only the project manager or an Admin can do this.');
+  });
+
+  it('keeps the next step when the holder cannot be shown', () => {
+    render(<RecordHolderLine unavailable="The assigned engineer is not available to show." next="complete checks." />);
+    expect(screen.getByTestId('record-holder-line')).toHaveTextContent('The assigned engineer is not available to show. Next: complete checks.');
+  });
+
+  it('says no one holds a record with no next step', () => {
+    render(<RecordHolderLine />);
+    expect(screen.getByTestId('record-holder-line')).toHaveTextContent('Held by no one. No next step.');
+  });
+
+  it('keeps its height as a skeleton while loading', () => {
+    render(<RecordHolderLine state="loading" />);
+    expect(screen.getByRole('status', { name: 'Loading holder' })).toBeInTheDocument();
+  });
+
+  it('keeps a retry when the read fails', async () => {
+    const onRetry = vi.fn();
+    render(<RecordHolderLine state="failed" onRetry={onRetry} />);
+    expect(screen.getByText('Could not load who holds this record.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
