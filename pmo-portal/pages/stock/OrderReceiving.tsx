@@ -26,7 +26,7 @@ import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { useRefusalLine } from '@/src/lib/refusals';
 import { orderReceivingRepository as repository } from '@/src/lib/repositories/orderReceiving';
 import type { ReceiptCount, ReceivingOrderChoice } from '@/src/lib/db/orderReceiving';
-import { formatQuantity, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, isPositiveDecimal, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { NO_QUALITY, qualityProblem, qualityWire, type QualityProblem, type QualityValue } from '@/src/lib/receiptQuality';
 import { OrderReceivingLines } from './OrderReceivingLines';
@@ -143,7 +143,7 @@ export default function OrderReceiving() {
       lines: count ? count.lines.map((l) => ({ ...l, quantity: String(l.quantity) })) : Object.entries(quantities).filter(([, q]) => q !== '').map(([id, q]) => {
         const flagged = data?.lines.find((l) => l.id === id)?.needs_quality_check;
         const check = flagged ? qualityWire(checks[id] ?? NO_QUALITY) : null;
-        return { item_id: id, quantity: normalizeDecimal(q), ...(check ? { rejected: check.rejected, ...(check.rejectNote ? { reject_note: check.rejectNote } : {}) } : {}) };
+        return { item_id: id, quantity: readQuantity(q), ...(check ? { rejected: check.rejected, ...(check.rejectNote ? { reject_note: check.rejectNote } : {}) } : {}) };
       }),
       requestId: count?.id ?? requestId });
     if (result.status === 'posted') safeTrack(() => trackJobDone('STO-1'));
@@ -154,14 +154,14 @@ export default function OrderReceiving() {
   const askToRecord = () => {
     const found: Record<string, QualityProblem | null> = {};
     for (const line of data?.lines ?? []) {
-      const q = normalizeDecimal(quantities[line.id] ?? '');
-      if (line.needs_quality_check && isPositiveDecimal(q)) found[line.id] = qualityProblem(q, checks[line.id] ?? NO_QUALITY);
+      const q = readQuantity(quantities[line.id] ?? '');
+      if (line.needs_quality_check && isPositiveDecimal(q)) found[line.id] = qualityProblem(quantities[line.id] ?? '', checks[line.id] ?? NO_QUALITY);
     }
     // A wrong format is shown beside its field and nothing is sent; the button itself stays enabled.
     const badFormat: Record<string, string> = {};
     for (const line of data?.lines ?? []) {
       const raw = quantities[line.id] ?? '';
-      if (raw.trim() !== '' && !isPositiveDecimal(normalizeDecimal(raw))) badFormat[line.id] = t('form.errors.quantity');
+      if (raw.trim() !== '' && !isPositiveDecimal(readQuantity(raw))) badFormat[line.id] = t('form.errors.quantity');
     }
     setQtyErrors(badFormat);
     if (Object.keys(badFormat).length > 0) focusFirstInvalid();

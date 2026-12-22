@@ -4,7 +4,7 @@
  * span the oldest issue lines of that item at that location. The database enforces the cap (issued less returned,
  * per cited line); this module only decides which lines to cite, in the same order. Quantities stay decimal strings.
  */
-import { isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
+import { isPositiveDecimal } from '@/src/lib/stockFormat';
 
 export interface ReturnableSource {
   sourceLineId: string;
@@ -20,7 +20,7 @@ export type ReturnAllocation = { lines: ReturnLine[] } | { short: ReturnAllocati
 
 /** A quantity as its thousandths, exact (NFR-STK-007): the client never holds stock quantities as floats. */
 const units = (value: string): bigint => {
-  const text = normalizeDecimal(value);
+  const text = value.trim();
   const negative = text.startsWith('-');
   const [whole = '0', fraction = ''] = text.replace('-', '').split('.');
   const scaled = BigInt(`${whole || '0'}${fraction.padEnd(3, '0').slice(0, 3)}`);
@@ -39,7 +39,7 @@ export function returnableQuantity(itemId: string, warehouseId: string, sources:
     .filter((s) => s.itemId === itemId && s.warehouseId === warehouseId)
     .reduce((total, s) => total + units(s.remainingQty), 0n);
   if (issuedQty === undefined) return quantity(fromSources);
-  const issued = units(normalizeDecimal(issuedQty));
+  const issued = units(issuedQty);
   return quantity(fromSources < issued ? fromSources : issued);
 }
 
@@ -54,7 +54,7 @@ export function allocateReturnLines(sources: readonly ReturnableSource[], picks:
   const pool = sources.map((s) => ({ ...s, left: units(s.remainingQty) }));
   const lines: ReturnLine[] = [];
   for (const pick of picks) {
-    const requested = normalizeDecimal(pick.quantity);
+    const requested = pick.quantity.trim();
     const candidates = pool.filter((s) => s.itemId === pick.itemId && s.warehouseId === pick.warehouseId);
     if (!isPositiveDecimal(requested)) return { short: { itemId: pick.itemId, warehouseId: pick.warehouseId, quantity: requested, available: '0' } };
     const available = candidates.reduce((total, s) => total + s.left, 0n);

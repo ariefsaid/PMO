@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React, { useState } from 'react';
@@ -12,12 +13,25 @@ import { NO_QUALITY, qualityProblem, qualityWire, type QualityValue } from '@/sr
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
 const q = (passed: string, rejected: string, reason = ''): QualityValue => ({ passed, rejected, reason });
 
+afterEach(() => resetActiveLocale());
+
 describe('qualityProblem (D4: one rule for passed + rejected = received)', () => {
   it('accepts passed and rejected that add up, with a reason when something is rejected', () => {
     expect(qualityProblem('10', q('8', '2', 'cracked'))).toBeNull();
     expect(qualityProblem('10', q('10', '0'))).toBeNull();
     expect(qualityProblem('10', q('0', '10', 'all wet'))).toBeNull();
-    expect(qualityProblem('0,3', q('0.1', '0.2', 'dent'))).toBeNull();
+    expect(qualityProblem('0.3', q('0.1', '0.2', 'dent'))).toBeNull();
+  });
+  it('reads passed, rejected and received in the viewer convention, and refuses the other one', () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    expect(qualityProblem('1.000', q('999,5', '0,5', 'dent'))).toBeNull();
+    expect(qualityProblem('1,5', q('1', '0,5', 'dent'))).toBeNull();
+    expect(qualityProblem('1.5', q('1', '0,5', 'dent'))).toBe('add');
+    expect(qualityProblem('3', q('2.5', '0,5', 'dent'))).toBe('passed');
+    expect(qualityWire(q('1', '0,5', 'dent'))).toEqual({ rejected: '0.5', rejectNote: 'dent' });
+    setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'Asia/Jakarta' });
+    expect(qualityProblem('1,000', q('999.5', '0.5', 'dent'))).toBeNull();
+    expect(qualityProblem('1.5', q('1', '0,5', 'dent'))).toBe('rejected');
   });
   it('names what is wrong, in the order the person fixes it', () => {
     expect(qualityProblem('10', NO_QUALITY)).toBe('passed');

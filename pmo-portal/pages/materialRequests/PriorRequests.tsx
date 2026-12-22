@@ -3,6 +3,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import { formatDay } from '@/src/lib/format';
+import { quantityText } from '@/src/lib/stockFormat';
 import { usePriorRequests } from '@/src/hooks/useMaterialRequests';
 
 interface Props {
@@ -43,9 +44,9 @@ export const PriorRequestsList: React.FC<Props & { open: boolean }> = ({ workOrd
           : (
             <ul className="space-y-1">
               {(list.data ?? []).map((r) => (
-                <li key={r.requestId}>{t('form.priorRow', { defaultValue: '{{number}} · {{status}} · {{quantity}} · needed {{date}}', number: r.number, status: statusLabel('materialRequest', r.status, tStatus), quantity: r.quantity, date: formatDay(r.neededBy) })}</li>
+                <li key={r.requestId}>{t('form.priorRow', { defaultValue: '{{number}} · {{status}} · {{quantity}} · needed {{date}}', number: r.number, status: statusLabel('materialRequest', r.status, tStatus), quantity: quantityText(r.quantity), date: formatDay(r.neededBy) })}</li>
               ))}
-              {sent > 0 && <li>{t('form.priorSent', { defaultValue: 'Stock already sent to this work order: {{quantity}}', quantity: sent })}</li>}
+              {sent > 0 && <li>{t('form.priorSent', { defaultValue: 'Stock already sent to this work order: {{quantity}}', quantity: quantityText(sent) })}</li>}
               {(list.data ?? []).length === 0 && sent === 0 && <li>{t('form.priorNone', 'No earlier request for this item')}</li>}
             </ul>
           )}

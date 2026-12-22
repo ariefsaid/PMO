@@ -39,7 +39,7 @@ import {
 import { RaiseQuantityChangeDialog } from './RaiseQuantityChangeDialog';
 
 import { DataTable } from '@/src/components/templates/table';
-import { normalizeDecimal } from '@/src/lib/stockFormat';
+import { readQuantity } from '@/src/lib/stockFormat';
 import { usePageSize } from '@/src/hooks/usePageSize';
 /**
  * `/quantity-changes` (#2578) on the assembled list block (#3278, #3284 phase B): the block draws the header,
@@ -319,7 +319,7 @@ const ForecastDialog: React.FC<{ row: OverContractRow; onClose: () => void }> = 
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   // A decimal-comma locale types "1050,5"; the RPC takes the point form.
-  const typed = normalizeDecimal(quantity);
+  const typed = readQuantity(quantity);
   const valid = /^\d+(\.\d{1,3})?$/.test(typed) && Number(typed) > 0;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

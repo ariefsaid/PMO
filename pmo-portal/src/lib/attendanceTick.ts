@@ -1,4 +1,6 @@
 import type { AttendanceRowInput, AttendanceStatus } from '@/src/lib/db/attendance';
+import { normalizeTypedDecimal } from '@/src/lib/format';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
 
 /**
  * The roster tick screen's model (#2528, FR-CRW-009/010): one crew-wide default hours value, a per-person status
@@ -43,7 +45,7 @@ export interface TickExisting {
   reason: string | null;
 }
 
-const asText = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(Number(n)));
+const asText = (n: number | null | undefined) => (n === null || n === undefined ? '' : unitCostFieldText(String(Number(n))));
 
 /** Start from the crew's members for the day, pre-filled from any records already held. */
 export function initialTickState(members: TickMember[], existing: TickExisting[]): TickState {
@@ -75,7 +77,9 @@ export function addFollower(state: TickState, workerId: string): TickState {
 function parseHours(text: string): number | null | 'bad' {
   const t = text.trim();
   if (t === '') return null;
-  const n = Number(t.replace(',', '.'));
+  // Read in the viewer's number convention; text in the other one is refused.
+  const plain = normalizeTypedDecimal(t, 2);
+  const n = plain === null ? Number.NaN : Number(plain);
   if (!Number.isFinite(n) || n < 0 || n > 24) return 'bad';
   return Math.round(n * 100) / 100;
 }

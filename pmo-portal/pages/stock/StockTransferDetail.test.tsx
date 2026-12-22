@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { jobTap, resetJobTap } from '@/src/test/jobTap';
@@ -123,6 +124,36 @@ describe('StockTransferDetail receive (AC-TST-024)', () => {
     await userEvent.type(await screen.findByLabelText(/Why is some rejected/), 'dented');
     await userEvent.click(screen.getByRole('button', { name: 'Confirm receipt' }));
     await waitFor(() => expect(h.receive).toHaveBeenCalledWith('t1', [{ lineId: 'l1', counted: '8', accepted: '6', rejectReason: 'dented', qualityResult: null }], null));
+  });
+
+  it.each([['id-ID', '8,5', '8.5'], ['en-US', '8.5', '8.5']])('%s: a counted quantity typed "%s" is sent as %s', async (numberLocale, typed, sent) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    const counted = await screen.findByRole('textbox', { name: /^Counted/ });
+    await userEvent.clear(counted); await userEvent.type(counted, typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm receipt' }));
+    await waitFor(() => expect(h.receive).toHaveBeenCalledWith('t1', [expect.objectContaining({ lineId: 'l1', counted: sent, accepted: sent })], null));
+  });
+
+  it.each([['id-ID', '10,000'], ['en-US', '10.000']])('%s: the stored sent quantity 10.000 is shown as "%s" and an untouched receipt confirms the same number', async (numberLocale, shown) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    expect(await screen.findByRole('textbox', { name: /^Counted/ })).toHaveValue(shown);
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm receipt' }));
+    await waitFor(() => expect(h.receive).toHaveBeenCalledWith('t1', [expect.objectContaining({ counted: '10', accepted: '10' })], null));
+  });
+
+  it.each([['id-ID', '8.5'], ['en-US', '8,5']])('%s: a counted quantity typed in the other convention ("%s") is refused at the field and blocks the receipt', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    const counted = await screen.findByRole('textbox', { name: /^Counted/ });
+    await userEvent.clear(counted); await userEvent.type(counted, typed);
+    expect(screen.getByRole('button', { name: 'Confirm receipt' })).toBeDisabled();
+    expect(counted).toBeInvalid();
+    expect(h.receive).not.toHaveBeenCalled();
   });
 
   it('AC-TST-024 a flagged item needs a pass or fail, and a fail accepts nothing', async () => {
@@ -322,7 +353,7 @@ it('AC-SITE-009 an addressed receiver supplies quality even when master items ar
  expect(screen.getByRole('button',{name:'Confirm receipt'})).toBeDisabled();
  await userEvent.selectOptions(screen.getByRole('combobox',{name:/Quality check/}),'pass');
  await userEvent.click(screen.getByRole('button',{name:'Confirm receipt'}));
- await waitFor(()=>expect(h.receive).toHaveBeenCalledWith('t1',[{lineId:'l1',counted:'10.000',accepted:'10.000',rejectReason:'',qualityResult:'pass'}],null));
+ await waitFor(()=>expect(h.receive).toHaveBeenCalledWith('t1',[{lineId:'l1',counted:'10',accepted:'10',rejectReason:'',qualityResult:'pass'}],null));
 });
 
 it("keeps the recall reason open after a failed recall", async () => { h.transfer = transfer({sentBy: "me"}); h.recall.mockRejectedValue(new Error("offline")); renderPage(); await userEvent.click(screen.getByRole("button", {name: "More actions"})); await userEvent.click(screen.getByRole("menuitem", {name: "Recall"})); await userEvent.type(screen.getByRole("textbox", {name: /reason/i}), "Wrong destination"); await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", {name: "Recall"})); expect(await screen.findByRole("textbox", {name: /reason/i})).toHaveValue("Wrong destination"); });
