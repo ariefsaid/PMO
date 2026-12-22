@@ -1,4 +1,5 @@
 {
+  "recordPlural": "procurements",
   "orphanCountNoun_one": "document",
   "orphanCountNoun_other": "documents",
   "listCountSummary": "{{count}} purchases, {{approval}} need approval",

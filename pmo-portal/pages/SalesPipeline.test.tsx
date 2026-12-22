@@ -286,8 +286,8 @@ describe('SalesPipeline phone stage list (AC-S24-001)', () => {
 // only changed paint, so it adds no behaviour to prove here.
 describe.each(['en', 'id'] as const)('SalesPipeline AC-S24-004 synthetic pipeline in %s', (locale) => {
   const word = locale === 'id'
-    ? { stage: 'Tahap pipeline', search: 'Cari proyek', empty: 'Tidak ada proyek pada tahap ini', clear: 'Hapus filter', lost: /Kalah/, summary: /Ringkasan pipeline/i, caption: 'Nilai tidak termasuk PPN · % = peluang menang', chance: /Peluang untuk menang 10%; % Go 10%, % Get 100%/ }
-    : { stage: 'Pipeline stage', search: 'Search projects', empty: 'No projects in this stage', clear: 'Clear filters', lost: /Lost/, summary: /Pipeline summary/i, caption: 'Amounts excl. PPN · % = chance to win', chance: /Chance to win 10%; % Go 10%, % Get 100%/ };
+    ? { stage: 'Tahap pipeline', search: 'Cari proyek', empty: 'Tidak ada proyek pada tahap ini', clear: 'Hapus semua filter', lost: /Kalah/, summary: /Ringkasan pipeline/i, caption: 'Nilai tidak termasuk PPN · % = peluang menang', chance: /Peluang untuk menang 10%; % Go 10%, % Get 100%/ }
+    : { stage: 'Pipeline stage', search: 'Search projects', empty: 'No projects in this stage', clear: 'Clear all filters', lost: /Lost/, summary: /Pipeline summary/i, caption: 'Amounts excl. PPN · % = chance to win', chance: /Chance to win 10%; % Go 10%, % Get 100%/ };
   const stages = [
     { status: 'Leads', count: 1, total_value: 1_250_000_000_000, win_probability: 0.1, weighted_value: 125_000_000_000 },
     { status: 'PQ Submitted', count: 1, total_value: 800_000, win_probability: 0.25, weighted_value: 200_000 },
@@ -661,9 +661,9 @@ describe('SalesPipeline table zero-match', () => {
     expect(screen.getByText('Coastal Depot Bid')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Search projects/i), 'no-such-deal');
     // Lost projects DO exist — the search excluded them, so the scope-empty copy would be false.
-    expect(await screen.findByText(/No projects match your search/i)).toBeInTheDocument();
+    expect(await screen.findByText(/No projects match these filters/i)).toBeInTheDocument();
     expect(screen.queryByText(/No lost projects/i)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Clear filters/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Clear all filters/i }));
     expect(screen.getByText('Northwind ERP Rollout')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /^All$/i })).toHaveAttribute('aria-selected', 'true');
   });

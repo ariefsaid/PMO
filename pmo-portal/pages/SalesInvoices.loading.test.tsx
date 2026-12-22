@@ -130,7 +130,7 @@ describe('AC-NBR-004 receivables invoices: revenue mode holds only the action ce
     hoisted.list.data = undefined;
     hoisted.list.isPending = true;
     renderAt('/finance/receivables');
-    expect(screen.queryByText('No invoices yet')).not.toBeInTheDocument();
+    expect(screen.queryByText('No invoices yet.')).not.toBeInTheDocument();
   });
 });
 

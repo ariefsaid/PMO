@@ -1,4 +1,5 @@
 {
+  "recordPlural": "projects",
   "classification": {
     "serviceLineNoun": "service line",
     "sectorNoun": "sector"

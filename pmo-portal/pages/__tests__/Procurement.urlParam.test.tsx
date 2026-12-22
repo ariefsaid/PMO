@@ -107,8 +107,8 @@ describe('Procurement page — URL param read-on-mount (AC-IXD-DASH-W5-C2A)', ()
   it('AC-IXD-DASH-W5-C2A-PROC-5: a zero-match table offers Clear filters, which clears the URL filters and the search', async () => {
     renderWithUrl('/procurement?view=table&status=Paid');
     await userEvent.type(screen.getByLabelText(/Search procurements/i), 'Invoice');
-    expect(await screen.findByText('No procurement matches these filters.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByText('No procurements match these filters.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
     expect(await screen.findByText('Invoice Request')).toBeInTheDocument();
     expect(screen.getByText('Paid Request')).toBeInTheDocument();
     expect(screen.getByRole('toolbar', { name: /active filters/i })).toBeEmptyDOMElement();

@@ -1,4 +1,5 @@
 {
+  "recordPlural": "invoice",
   "receiptActivity": {
     "description": "Tanggal yang tersedia pada catatan ini.",
     "date": "Tanggal pembayaran"
@@ -146,7 +147,7 @@
     "overdueHelp": "Saldo terlambat yang diketahui dibagi saldo piutang yang diketahui dalam mata uang yang sama. Jumlah invoice mencakup invoice dengan saldo yang tidak diketahui.",
     "dueHelp": "Invoice terbuka yang jatuh tempo dari hari ini hingga 30 hari ke depan, berdasarkan tanggal invoice, termin klien, dan tanggal jatuh tempo ERP.",
     "receivedHelp": "Kas yang diterima dari pembayaran yang tidak dibatalkan pada bulan kalender ini, dibandingkan dengan bulan kalender sebelumnya.",
-    "groupBy": "Kelompokkan menurut",
+    "groupBy": "Kelompokkan",
     "groupNone": "Tidak ada",
     "groupClient": "Klien",
     "groupProject": "Proyek",

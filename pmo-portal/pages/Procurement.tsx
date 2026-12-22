@@ -12,7 +12,7 @@ import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
-import { ListState } from '@/src/components/blocks/ListState';
+import { ListState, useListStateCopy } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from './lists/ListFilterChips';
 import { useUpdateQuery } from '@/src/hooks/useUrlFilters';
 import { ExportButton } from '@/src/components/export';
@@ -171,6 +171,7 @@ const NEXT_GROUPS: ReadonlyArray<{ key: ReturnType<typeof groupKeyForStatus>; la
 export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fixedProjectId, projectName, embedded = false, figureCards: showFigureCards = false, onCountChange }) => {
   const { t } = useTranslation('procurementList');
   const { t: tProcurement } = useTranslation('procurement');
+  const copy = useListStateCopy();
   const navigate = useNavigate();
   const location = useLocation();
   const statusLabel = useProcurementStatusName();
@@ -782,7 +783,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
             <ListState
               variant="empty"
               icon="cart"
-              title={isEngineer ? t('empty.engineer.title', "You haven't raised any procurements yet") : t('empty.title', 'No procurements yet')}
+              title={isEngineer ? t('empty.engineer.title', "You haven't raised any procurements yet") : copy.empty(tProcurement('recordPlural', 'procurements'))}
               sub={t('procurement:procurement.empty.scopeNote', 'Purchases recorded only in the accounting system are not listed here.')}
               action={canCreate ? { label: t('newProcurement', 'New procurement'), onClick: () => navigate(newProcurementPath) } : undefined}
             />
@@ -793,7 +794,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
           )}
 
           {ready && tab !== 'orphans' && currentView !== 'table' && all.length > 0 && tabRows.length > 0 && filtered.length === 0 && (
-            <ListState variant="empty" title={t('noMatch.title', 'No procurements match these filters')} sub={t('noMatch.sub', 'Clear a filter or change the search to see more procurements.')} action={{ label: t('noMatch.clear', 'Clear filters'), onClick: clearFilters }} />
+            <ListState variant="empty" icon="search" title={copy.noMatch(tProcurement('recordPlural', 'procurements'))} action={{ label: copy.clearAll, onClick: clearFilters }} actionVariant="outline" />
           )}
 
           {ready && tab !== 'orphans' && currentView !== 'table' && !maySeePrices && <WithheldPrice />}

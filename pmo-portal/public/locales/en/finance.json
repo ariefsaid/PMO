@@ -1,4 +1,5 @@
 {
+  "recordPlural": "invoices",
   "receiptActivity": { "description": "Dates available on this record.", "date": "Payment date" },
   "budgetCategoryCount_one": "{{count}} budget category",
   "budgetCategoryCount_other": "{{count}} budget categories",
