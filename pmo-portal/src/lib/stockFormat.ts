@@ -58,6 +58,13 @@ export function unitCostFieldText(stored: string): string {
   const text = stored.trim();
   return /^\d+(\.\d+)?$/.test(text) ? text.replace('.', numberSymbols().decimal) : stored;
 }
+/** A typed count read in the viewer's convention ("1.000" is 1000 in Indonesian, 1 in English). Blank is 0 and unreadable text is NaN, as `Number()` gave, so each caller's own range check still refuses it. */
+export function wholeCount(raw: string, locale?: string): number {
+  const text = raw.trim();
+  if (text === '') return 0;
+  const plain = normalizeTypedDecimal(text, 0, locale);
+  return plain === null ? Number.NaN : Number(plain);
+}
 export const isPositiveDecimal = (v: string): boolean => /^\d+(\.\d{1,3})?$/.test(v) && /[1-9]/.test(v);
 
 const scaled = (v: string, places = 3): bigint => { const [i, f = ''] = v.trim().split('.'); const neg = i.startsWith('-'); const n = BigInt(i.replace('-', '') + f.padEnd(places, '0').slice(0, places)); return neg ? -n : n; };

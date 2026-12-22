@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setActiveLocale, resetActiveLocale } from '@/src/lib/locale/activeLocale';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
@@ -143,6 +144,54 @@ describe('crew tools screen', () => {
     const row = screen.getByRole('row', { name: /Hammer x1/ });
     expect(row).toHaveTextContent('Replace: Hammer x1 (Crew one)');
     expect(row).toHaveTextContent('In progress');
+  });
+  describe('tool count is read in the viewer convention', () => {
+    const big = { ...hammer, held_qty: 5000, damaged_qty: 0, lost_qty: 0, usable_qty: 5000 };
+    const cases: [string, string, number | null][] = [
+      ['id', '1,5', null], ['id', '1.5', null], ['id', '1.250', 1250], ['id', '1.000', 1000], ['id', '7', 7], ['id', '', null], ['id', 'abc', null],
+      ['en', '1,5', null], ['en', '1.5', null], ['en', '1.250', null], ['en', '1.000', 1], ['en', '7', 7], ['en', '', null], ['en', 'abc', null],
+    ];
+    it.each(cases)('%s: report count "%s" sends %s', async (loc, typed, sent) => {
+      if (loc === 'id') setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+      h.lines = [big]; h.report.mockClear();
+      try {
+        const user = userEvent.setup();
+        render(<ToastProvider><CrewTools /></ToastProvider>);
+        await user.click(screen.getByRole('button', { name: 'Report a problem' }));
+        await user.selectOptions(screen.getByLabelText('What happened'), 'lost');
+        const qty = screen.getByRole('textbox', { name: /Quantity/ });
+        await user.clear(qty);
+        if (typed) await user.type(qty, typed);
+        expect(qty).toHaveValue(typed);
+        const send = screen.getByRole('button', { name: 'Send report' });
+        if (sent === null) { expect(send).toBeDisabled(); expect(h.report).not.toHaveBeenCalled(); return; }
+        await user.click(send);
+        await waitFor(() => expect(h.report).toHaveBeenCalledWith(expect.objectContaining({ qty: sent })));
+      } finally { resetActiveLocale(); h.lines = []; }
+    });
+  });
+  describe('held count is read in the viewer convention', () => {
+    const cases: [string, string, number | null][] = [
+      ['id', '1.000', 1000], ['id', '1,5', null], ['id', '1.5', null], ['id', '1.250', 1250], ['id', 'abc', null],
+      ['en', '1.000', 1], ['en', '1,5', null], ['en', '1.5', null], ['en', '1.250', null], ['en', 'abc', null],
+    ];
+    it.each(cases)('%s: held "%s" sends %s', async (loc, typed, sent) => {
+      if (loc === 'id') setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+      h.lines = []; h.addLine.mockClear();
+      try {
+        const user = userEvent.setup();
+        render(<ToastProvider><CrewTools /></ToastProvider>);
+        await user.click(screen.getAllByRole('button', { name: 'Add tool' })[0]);
+        await user.type(screen.getByRole('textbox', { name: /^Tool/ }), 'Saw');
+        const held = screen.getByRole('textbox', { name: /Held/ });
+        await user.clear(held);
+        await user.type(held, typed);
+        expect(held).toHaveValue(typed);
+        await user.click(screen.getByRole('button', { name: 'Add tool', hidden: false }).closest('form')?.querySelector('button[type="submit"]') ?? screen.getAllByRole('button', { name: 'Add tool' }).at(-1)!);
+        if (sent === null) { expect(h.addLine).not.toHaveBeenCalled(); return; }
+        await waitFor(() => expect(h.addLine).toHaveBeenCalledWith(expect.objectContaining({ held_qty: sent })));
+      } finally { resetActiveLocale(); }
+    });
   });
   it('#3101 a crew manager adds the standard kit to the crew and is told how many tools were added', async () => {
     h.kit = [{ id: 'k1', name: 'Level', code: null, qty: 2 }];

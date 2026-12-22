@@ -9,6 +9,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { Button as LibButton } from '@/src/components/shadcn/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/src/components/shadcn/dropdown-menu';
+import { parseHours } from '@/src/lib/attendanceTick';
 import { formatDay, formatNumberMax2 } from '@/src/lib/format';
 import { useRefusalLine } from '@/src/lib/refusals';
 import { standingTotal, type ReportDayWorker } from '@/src/lib/db/attendanceSecondRecords';
@@ -41,22 +42,30 @@ export const SiteReportPeopleHours: React.FC<{ reportId: string; workOrderId: st
   const [stand, setStand] = useState<Standing | ''>('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [badField, setBadField] = useState<{ hours?: boolean; overtime?: boolean }>({});
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
   const [openedForDecision, setOpenedForDecision] = useState(false);
 
   if (q.isPending || (q.data && !q.data.detail)) return null;
   const close = () => { setDialog(null); setError(null); };
   const open = (next: Dialog) => {
-    setError(null); setStatus('present'); setHours(''); setOvertime(''); setNote(''); setStand(''); setReason('');
+    setError(null); setBadField({}); setStatus('present'); setHours(''); setOvertime(''); setNote(''); setStand(''); setReason('');
     setDialog(next);
   };
   const fail = (e: unknown) => setError(refusal(e));
 
   const submitEnter = (w: ReportDayWorker) => {
-    const h = Number(hours);
-    if (status === 'present' && (hours.trim() === '' || !Number.isFinite(h) || h < 0 || h > 24)) { setError(t('people.hoursRange', 'Enter hours from 0 to 24.')); return; }
+    // Typed hours are read in the viewer's number convention; text in the other one is refused at its field.
+    const h = parseHours(hours);
+    const ot = parseHours(overtime);
+    if (status === 'present') {
+      const hoursBad = h === null || h === 'bad';
+      const overtimeBad = ot === 'bad';
+      setBadField({ hours: hoursBad, overtime: overtimeBad });
+      if (hoursBad || overtimeBad) return;
+    }
     const row = status === 'present'
-      ? { worker_id: w.workerId, status, hours: h, overtime_hours: overtime.trim() === '' ? null : Number(overtime), note: note.trim() || null }
+      ? { worker_id: w.workerId, status, hours: h as number, overtime_hours: ot as number | null, note: note.trim() || null }
       : { worker_id: w.workerId, status, note: note.trim() || null };
     m.enter.mutate({ workOrderId, workDate, rows: [row] }, {
       onSuccess: () => { toast(t('people.savedSecond', 'Second record saved'), 'success'); close(); },
@@ -187,8 +196,8 @@ export const SiteReportPeopleHours: React.FC<{ reportId: string; workOrderId: st
                 options={[{ value: 'present', label: t('people.present', 'Present') }, { value: 'absent', label: t('people.absent', 'Absent') }]} />
               {status === 'present' ? (
                 <div className="grid grid-cols-2 gap-3">
-                  <NumberField label={t('people.field.hours', 'Hours')} required fullWidth value={hours} onChange={setHours} />
-                  <NumberField label={t('people.field.overtime', 'Overtime hours')} fullWidth value={overtime} onChange={setOvertime} />
+                  <NumberField label={t('people.field.hours', 'Hours')} required fullWidth value={hours} onChange={setHours} error={badField.hours ? t('people.hoursRange', 'Enter hours from 0 to 24.') : undefined} />
+                  <NumberField label={t('people.field.overtime', 'Overtime hours')} fullWidth value={overtime} onChange={setOvertime} error={badField.overtime ? t('people.hoursRange', 'Enter hours from 0 to 24.') : undefined} />
                 </div>
               ) : null}
               <TextArea label={t('people.field.note', 'Note (optional)')} fullWidth rows={2} maxLength={500} value={note} onChange={setNote} />

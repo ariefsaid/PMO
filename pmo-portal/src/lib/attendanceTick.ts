@@ -74,7 +74,7 @@ export function addFollower(state: TickState, workerId: string): TickState {
   };
 }
 
-function parseHours(text: string): number | null | 'bad' {
+export function parseHours(text: string): number | null | 'bad' {
   const t = text.trim();
   if (t === '') return null;
   // Read in the viewer's number convention; text in the other one is refused.
