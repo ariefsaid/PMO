@@ -87,6 +87,24 @@ beforeEach(() => {
 
 afterEach(() => resetActiveLocale());
 
+describe('the Reports header and tile order match the approved picture', () => {
+  it('the subtitle counts projects, then the range, then the tax basis', () => {
+    renderPage();
+    const header = screen.getByTestId('list-page-header');
+    expect(header).toHaveTextContent(/2 projects/);
+    expect(header).not.toHaveTextContent(/[0-9]+ reports/i);
+    const text = header.textContent ?? '';
+    expect(text.indexOf('2 projects')).toBeLessThan(text.indexOf('Mar 2026'));
+    expect(text.indexOf('Mar 2026')).toBeLessThan(text.indexOf('excl. tax'));
+  });
+
+  it('Recognised revenue is the first tile and the Done not yet billed / Billed ahead tile the second', () => {
+    renderPage();
+    const keys = within(screen.getByRole('region', { name: 'Report figures' })).getAllByTestId(/^pack-figure-/).map((el) => el.getAttribute('data-testid'));
+    expect(keys.slice(0, 2)).toEqual(['pack-figure-earnedToDate', 'pack-figure-earnedNotInvoiced']);
+  });
+});
+
 describe('AC-MMP-012 who sees the pack and who records progress', () => {
   it('AC-MMP-015: mounts the Board pack action in the Finance Reports header', () => {
     renderPage();
@@ -608,7 +626,9 @@ describe('revenue by project goals carried over to the report', () => {
 
   it('AC-RF-040: the report states its tax basis — revenue figures exclude tax', () => {
     renderPage();
-    expect(screen.getByRole('heading', { name: /^Projects as at/ })).toHaveTextContent('excl. tax');
+    // The basis rides in the page subtitle once, not over the table: "2 projects · Mar 2026 – Apr 2026 · excl. tax".
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('excl. tax');
+    expect(screen.getByRole('heading', { name: /^Projects as at/ })).not.toHaveTextContent('excl. tax');
     fireEvent.click(screen.getByRole('button', { name: /About Reports/ }));
     expect(screen.getByText('Planned, recognised and invoiced revenue per project and month. All figures exclude tax.')).toBeInTheDocument();
   });

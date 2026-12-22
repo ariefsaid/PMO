@@ -181,7 +181,7 @@ describe('figure states on Reports: names, basis captions and real zeros', () =>
     const tile = tileOf('earnedToDate');
     expect(tile).toHaveTextContent(/IDR 0/);
     expect(tile).not.toHaveTextContent('—');
-    expect(tile).toHaveTextContent('Recorded progress 0%');
+    expect(tile).toHaveTextContent(/By progress 0%, /);
   });
 
   it('every tile carries a caption and the opening figure that is zero says why', () => {
@@ -205,7 +205,7 @@ describe('figure states on Reports: names, basis captions and real zeros', () =>
     h.pack = buildManagementPack({ ...facts, invoiced: [], progress: progress(0) });
     renderPage();
     expect(tileOf('earnedNotInvoiced')).toHaveTextContent('Recognised equals invoiced');
-    expect(tileOf('earnedToDate')).toHaveTextContent('Recorded progress 0%');
+    expect(tileOf('earnedToDate')).toHaveTextContent(/By progress 0%, /);
     expect(tileOf('billedWorkInPeriod')).toHaveTextContent('No invoices in period');
     expect(tileOf('invoicedToDate')).toHaveTextContent('No invoices yet');
     expect(tileOf('openingBilledWork')).toHaveTextContent('No invoices before ');
@@ -216,7 +216,7 @@ describe('figure states on Reports: names, basis captions and real zeros', () =>
     h.pack = buildManagementPack({ ...facts, invoiced: [], progress: progress(0) });
     renderPage();
     const region = within(screen.getByRole('region', { name: 'Angka laporan' }));
-    for (const [key, text] of [['earnedNotInvoiced', 'Diakui sama dengan ditagih'], ['earnedToDate', 'Progres tercatat 0%'], ['billedWorkInPeriod', 'Tidak ada invoice dalam periode'], ['invoicedToDate', 'Belum ada invoice']] as const) {
+    for (const [key, text] of [['earnedNotInvoiced', 'Diakui sama dengan ditagih'], ['earnedToDate', 'Menurut progres 0%,'], ['billedWorkInPeriod', 'Tidak ada invoice dalam periode'], ['invoicedToDate', 'Belum ada invoice']] as const) {
       expect(region.getByTestId(`pack-figure-${key}`)).toHaveTextContent(text);
       expect(text.split(/\s+/).length).toBeLessThanOrEqual(6);
     }

@@ -201,7 +201,7 @@ export const PMDashboard: React.FC = () => {
       <FigureHiddenLine compact />
     </div>
   );
-  const waitsEl = <DashboardWaitsOnYou holdClass={WAITS_HOLD} rows={waitRows} pending={needs.isPending} error={needs.isError} onRetry={needs.refetch} />;
+  const waitsEl = <DashboardWaitsOnYou calm holdClass={WAITS_HOLD} rows={waitRows} pending={needs.isPending} error={needs.isError} onRetry={needs.refetch} />;
   const projectsEl = (
     <ProjectRows
       title={t('home.myProjects', 'My projects')}
@@ -266,7 +266,7 @@ export const PMDashboard: React.FC = () => {
           <div className="grid items-stretch gap-[var(--space-panel-gap)] min-[900px]:grid-cols-12">
             <div className="min-w-0 min-[900px]:col-span-12 min-[900px]:row-start-1">
               {/* Exception colour once per group: a neutral panel where only overdue counts are coloured. */}
-              <DashboardWaitsOnYou holdClass={WAITS_HOLD} className="h-full" band overdueOnly rows={waitRows} pending={needs.isPending} error={needs.isError} onRetry={needs.refetch} />
+              <DashboardWaitsOnYou calm holdClass={WAITS_HOLD} className="h-full" band overdueOnly rows={waitRows} pending={needs.isPending} error={needs.isError} onRetry={needs.refetch} />
             </div>
             <div className="min-w-0 min-[900px]:col-span-12 min-[900px]:row-start-2">{projectsEl}</div>
             <div className="min-w-0 min-[900px]:col-span-12">{positionTitle}</div>

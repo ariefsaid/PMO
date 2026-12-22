@@ -222,4 +222,30 @@ describe('CompanyDashboard queue groups', () => {
     expect(within(queue).queryByRole('tab')).toBeNull();
     expect(within(queue).getByRole('link', { name: /Site lighting/ })).toBeInTheDocument();
   });
+  it('E11-REQ-04: a missing source is named in the helper line, not a generic sentence', async () => {
+    h.needs = { items: [followUp], approvals: [approval], availableApprovals: [approval], approvalsPendingKinds: ['expense'] };
+    renderDashboard('Executive');
+    const queue = await screen.findByTestId('waits-on-you');
+    const line = within(queue).getByTestId('waits-breakdown');
+    expect(line).toHaveTextContent('Expense claims not loaded yet, so the count may rise.');
+    expect(line).not.toHaveTextContent('Some sources');
+  });
+
+  it('E11-REQ-04: a failed follow-up read is named too', async () => {
+    h.needs = { items: [followUp], approvals: [approval], availableApprovals: [approval], isError: true };
+    renderDashboard('Executive');
+    const queue = await screen.findByTestId('waits-on-you');
+    expect(within(queue).getByTestId('waits-breakdown')).toHaveTextContent('Follow-up work not loaded yet, so the count may rise.');
+  });
+
+  it('E11-REQ-03: nothing waiting is one calm line with a check icon and the link to all approvals, no card', async () => {
+    h.needs = { items: [], approvals: [], availableApprovals: [] };
+    renderDashboard('Executive');
+    const line = await screen.findByTestId('waits-on-you');
+    expect(line.tagName).toBe('P');
+    expect(line).toHaveTextContent('Nothing waits on you.');
+    expect(line.querySelector('svg')).not.toBeNull();
+    expect(within(line).getByRole('link', { name: 'All approvals' })).toHaveAttribute('href', '/approvals');
+    expect(line.className).not.toMatch(/bg-waiting-surface/);
+  });
 });

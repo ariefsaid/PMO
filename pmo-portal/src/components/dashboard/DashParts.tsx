@@ -83,7 +83,13 @@ export const WaitsOnYou: React.FC<{
   queueComplete?: boolean;
   /** The body's loaded height as CSS classes. Only the loading and failed states take it; the cells and the empty line keep their natural height. */
   holdClass?: string;
-}> = ({ rows, pending: pendingProp = false, error: errorProp = false, onRetry, errorTitle, retrying: retryingProp, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain = false, count, linkCount, band = false, skeletonRows = 3, waiting = pendingProp, readKey, queueComplete = true, holdClass }) => {
+  /** The sources still missing while the count is a lower bound, named in the helper line ("Expense claims not loaded yet"). */
+  missingSources?: string[];
+  /** The calm line's link when nothing waits ("All approvals"). */
+  emptyLink?: { to: string; label: string };
+  /** The calmer beige surface (the project manager's queue) instead of the director's yellow. */
+  calm?: boolean;
+}> = ({ rows, pending: pendingProp = false, error: errorProp = false, onRetry, errorTitle, retrying: retryingProp, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain = false, count, linkCount, band = false, skeletonRows = 3, waiting = pendingProp, readKey, queueComplete = true, holdClass, missingSources, emptyLink, calm = false }) => {
   // A first-load failure stays on screen, marked as retrying, while Retry re-reads.
   const hold = useHeldFailure(errorProp, pendingProp);
   const { pending, failed: error } = hold;
@@ -106,14 +112,20 @@ export const WaitsOnYou: React.FC<{
   const work = rows.filter((row) => !isPersonalRow(row));
   const split = !band && !pending && !error && Boolean(lead) && (linkCount ?? 0) > 0 && work.length > 0;
   if (split) {
-    return <WaitGroups {...{ title, testId, className, plain, actions, lead, work, personal, decisions: linkCount as number, complete: queueComplete }} />;
+    return <WaitGroups {...{ title, testId, className, plain, actions, lead, work, personal, decisions: linkCount as number, complete: queueComplete, missingSources, calm }} />;
   }
   // E11-REQ-03: nothing waits and nothing is still read: one calm line, no frame around it.
   if (!pending && !error && rows.length === 0 && !lead) {
-    return <p data-testid={testId} className="text-control text-muted-foreground">{emptyLabel ?? t('home.waitsNone', 'Nothing waits on you.')}</p>;
+    return (
+      <p data-testid={testId} className="flex min-h-11 flex-wrap items-center gap-x-2 text-control text-muted-foreground">
+        <Icon name="circle-check" aria-hidden className="size-5 shrink-0" />
+        <span>{emptyLabel ?? t('home.waitsNone', 'Nothing waits on you.')}</span>
+        {emptyLink && <Link to={emptyLink.to} className="font-medium text-primary-text underline-offset-4 hover:underline">{emptyLink.label}</Link>}
+      </p>
+    );
   }
   return (
-    <Card data-testid={testId} aria-label={title ?? t('home.waits', 'Waits on you')} className={cn('flex flex-col', !plain && 'bg-waiting-surface', className)}>
+    <Card data-testid={testId} aria-label={title ?? t('home.waits', 'Waits on you')} className={cn('flex flex-col', !plain && (calm ? 'bg-waiting-surface-calm' : 'bg-waiting-surface'), className)}>
       <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0"
         subline={badge !== undefined ? <WaitsCountBadge count={badge} atLeast={badgeAtLeast} label={t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })} /> : null}
       >
@@ -171,20 +183,22 @@ const GroupCount: React.FC<{ value: number | undefined; atLeast: boolean }> = ({
  */
 const WaitGroups: React.FC<{
   title?: string; testId: string; className?: string; plain: boolean; actions?: React.ReactNode; lead: React.ReactNode;
-  work: WaitRow[]; personal: WaitRow[]; decisions: number; complete: boolean;
-}> = ({ title, testId, className, plain, actions, lead, work, personal, decisions, complete }) => {
+  work: WaitRow[]; personal: WaitRow[]; decisions: number; complete: boolean; missingSources?: string[]; calm?: boolean;
+}> = ({ title, testId, className, plain, actions, lead, work, personal, decisions, complete, missingSources, calm = false }) => {
   const { t } = useTranslation('dashboard');
   const followUp = work.every((row) => typeof row.count === 'number') ? work.reduce((sum, row) => sum + Number(row.count), 0) : undefined;
   const name = title ?? t('home.waits', 'Waits on you');
   const column = 'min-w-0 @xl:px-[var(--panel-inset)] @xl:first:pl-0 @xl:last:pr-0';
   return (
-    <Card data-testid={testId} aria-label={name} className={cn('flex flex-col', !plain && 'bg-waiting-surface', className)}>
+    <Card data-testid={testId} aria-label={name} className={cn('flex flex-col', !plain && (calm ? 'bg-waiting-surface-calm' : 'bg-waiting-surface'), className)}>
       <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0">
         <span className="whitespace-nowrap">{name}</span>
       </CardHead>
       <div data-testid="waits-body" className="@container flex flex-col px-[var(--panel-inset)] pb-2">
         {!(complete && followUp !== undefined) && (
-          <p data-testid="waits-breakdown" className="pb-1 text-control text-muted-foreground">{t('home.queueBreakdownPartial', 'Some sources are still loading or unavailable, so these counts may rise.')}</p>
+          <p data-testid="waits-breakdown" className="pb-1 text-control text-muted-foreground">{missingSources && missingSources.length > 0
+            ? t('home.queueMissingSources', '{{sources}} not loaded yet, so the count may rise.', { sources: missingSources.join(', ') })
+            : t('home.queueBreakdownPartial', 'Some sources are still loading or unavailable, so these counts may rise.')}</p>
         )}
         {/* Two columns from a wide card, one after the other in a narrow one: decide on the left, follow-up work on the right. */}
         <div className="grid gap-y-3 @xl:grid-cols-2 @xl:divide-x @xl:divide-border">
@@ -290,7 +304,10 @@ export const DashboardWaitsOnYou: React.FC<{
   queueComplete?: boolean;
   /** The body's loaded height as CSS classes (see `WaitsOnYou`). */
   holdClass?: string;
-}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId, lead, actions, className, plain, count, linkCount, band, overdueOnly = false, skeletonRows, tasksEnabled = true, retryTasksWithQueue = false, waiting, readKey, queueComplete, holdClass }) => {
+  missingSources?: string[];
+  emptyLink?: { to: string; label: string };
+  calm?: boolean;
+}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId, lead, actions, className, plain, count, linkCount, band, overdueOnly = false, skeletonRows, tasksEnabled = true, retryTasksWithQueue = false, waiting, readKey, queueComplete, holdClass, missingSources, emptyLink, calm }) => {
   const { t } = useTranslation('dashboard');
   const tasks = useMyTasks(tasksEnabled);
   const today = useOrgToday();
@@ -366,6 +383,9 @@ export const DashboardWaitsOnYou: React.FC<{
       band={band}
       skeletonRows={skeletonRows}
       holdClass={holdClass}
+      missingSources={missingSources}
+      emptyLink={emptyLink}
+      calm={calm}
       queueComplete={queueComplete !== false && complete}
     />
   );

@@ -5,6 +5,7 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
+import { GroupLabel } from '@/src/components/blocks/GroupLabel';
 import { KPIRow, KPITile } from '@/src/components/blocks/figures';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -46,7 +47,6 @@ const MachinesView: React.FC = () => {
       dashboard
       forceFrame
       title={t('equipment:usage.title', 'Equipment')}
-      sectionNavigation={<EquipmentNavigation hours={false} />}
       headerSubtitle={formatDay(today)}
       countLine={!assets.isPending && !assets.isError && assets.total != null ? t('equipment:home.countLine', { count: assets.total, defaultValue: '{{count}} machines' }) : undefined}
       pagination={!assets.isPending && !assets.isError && rows.length === 0 ? { page: 1, pageSize: 50, onPageChange: () => {}, allowEmpty: true } : undefined}
@@ -66,6 +66,7 @@ const MachinesView: React.FC = () => {
           action={may('create', 'equipmentAsset', writeCtx) ? { label: t('equipment:home.newEquipment', 'New equipment'), onClick: () => setCreating(true) } : undefined} />
       )}
       {!assets.isError && rows.length > 0 && <MachineStatusSection embedded partial={Boolean(firstPage?.truncated || rows.length >= LIST_LIMIT)} rows={rows} onProblem={setProblem} />}
+      {!assets.isError && <div className="px-3 pt-3"><GroupLabel id="position">{t('equipment:home.groupPosition', 'Position')}</GroupLabel></div>}
       {!assets.isError && <KPIRow dashboardCount={1} aria-label={t('equipment:home.machineCount', 'Machines')}><KPITile icon="equipment" tone="blue" label={t('equipment:home.machineCount', 'Machines')} value={assets.isPending ? t('common:ui.listState.loading', 'Loading…') : assets.total ?? null} testId="equipment-machine-total" /></KPIRow>}
       {canMetrics && <section className="space-y-2 p-3" aria-label={t('equipment:home.availabilityHeading', 'Availability this month')}>
         <h2 className="font-semibold">{t('equipment:home.availabilityHeading', 'Availability this month')}</h2>
@@ -77,6 +78,8 @@ const MachinesView: React.FC = () => {
       </section>}
       {(firstPage?.truncated || rows.length >= LIST_LIMIT) && <p role="status" className="px-3 pb-3 text-sm text-muted-foreground">
         {t('equipment:home.firstPage', 'Showing the first {{count}} machines. The rest are under Availability.', { count: LIST_LIMIT })}</p>}
+      {/* Links last (hub order): the pages the hub opens. */}
+      <div className="p-3"><GroupLabel id="links">{t('equipment:home.groupLinks', 'Links')}</GroupLabel><EquipmentNavigation hours={false} /></div>
       {creating && <AssetFormModal onClose={() => setCreating(false)} />}
     </ListPage>
   );

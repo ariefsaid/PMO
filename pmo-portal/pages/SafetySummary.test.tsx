@@ -66,17 +66,51 @@ describe('SafetySummary', () => {
     expect(screen.getByTestId('safety-figure-toolboxTalks')).toHaveTextContent('4');
     // The month control heads the strip; the joined figures follow it.
     expect(screen.getByLabelText('Month').compareDocumentPosition(screen.getByTestId('safety-figures')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByTestId('safety-figures').firstElementChild).toHaveClass('min-[900px]:grid-cols-6', 'min-[900px]:[&>*:nth-child(n+7)]:col-span-3');
+    expect(screen.getByTestId('safety-position').firstElementChild).toHaveClass('min-[900px]:grid-cols-6');
   });
 
-  it('places nonzero incident figures before the remaining figures in both views', () => {
-    const { unmount } = renderAt();
-    const order = () => Array.from(screen.getByTestId('safety-figures').querySelectorAll('[data-testid^="safety-figure-"]')).map((el) => el.getAttribute('data-testid'));
-    const expected = ['lostTimeIncidents', 'nearMisses', 'workedMinutes', 'safeMinutes', 'recordableIncidents', 'toolboxTalks', 'completeDays', 'daysWithoutRecord'].map((key) => `safety-figure-${key}`);
-    expect(order()).toEqual(expected);
-    unmount();
+  it('groups the hub as waits, off track, position: only incident figures above zero sit under off track', () => {
+    renderAt();
+    const ids = (root: Element) => Array.from(root.querySelectorAll('[data-testid^="safety-figure-"]')).map((el) => el.getAttribute('data-testid'));
+    const off = screen.getByTestId('safety-off-track');
+    const position = screen.getByTestId('safety-position');
+    expect(ids(off)).toEqual(['safety-figure-lostTimeIncidents', 'safety-figure-nearMisses']);
+    expect(ids(position)).toEqual(['workedMinutes', 'safeMinutes', 'toolboxTalks', 'completeDays', 'daysWithoutRecord'].map((key) => `safety-figure-${key}`));
+    // The zero incident figure is not drawn as an alert at all.
+    expect(screen.queryByTestId('safety-figure-recordableIncidents')).toBeNull();
+    const labels = ['safety-open-incidents', 'group-label-off-track', 'safety-off-track', 'group-label-position', 'safety-position'].map((id) => screen.getByTestId(id));
+    labels.slice(1).forEach((el, i) => expect(labels[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+    expect(screen.getByTestId('group-label-off-track')).toHaveTextContent('Off track');
+    expect(screen.getByTestId('group-label-position')).toHaveTextContent('Position');
+  });
+
+  it('with no incident above zero, off track is one calm line and no zero figure', () => {
+    h.summary = { ...base, lostTimeIncidents: 0, recordableIncidents: 0, nearMisses: 0 };
+    renderAt();
+    expect(screen.getByTestId('safety-off-track')).toHaveTextContent('No incidents recorded this month.');
+    for (const key of ['lostTimeIncidents', 'recordableIncidents', 'nearMisses']) expect(screen.queryByTestId(`safety-figure-${key}`)).toBeNull();
+  });
+
+  it('an unknown incident figure still shows its dash under off track, never a zero', () => {
+    h.summary = { ...base, nearMisses: null, hidden: { nearMisses: 'no safety records this month' } };
+    renderAt();
+    expect(within(screen.getByTestId('safety-off-track')).getByTestId('safety-figure-nearMisses')).toHaveTextContent('—');
+  });
+
+  it('with no open incident, the waiting block is one calm line linking to the incident list', () => {
+    h.count.data = 0;
+    renderAt();
+    const line = screen.getByTestId('safety-open-incidents');
+    expect(line.tagName).toBe('P');
+    expect(line).toHaveTextContent('No open incidents.');
+    expect(within(line).getByRole('link', { name: 'All incidents' })).toHaveAttribute('href', '/incidents');
+  });
+
+  it('the client view keeps every figure in one flat grid, nonzero incidents first', () => {
     renderAt('/safety?view=client');
-    expect(order()).toEqual(expected);
+    const order = Array.from(screen.getByTestId('safety-figures').querySelectorAll('[data-testid^="safety-figure-"]')).map((el) => el.getAttribute('data-testid'));
+    expect(order).toEqual(['lostTimeIncidents', 'nearMisses', 'workedMinutes', 'safeMinutes', 'recordableIncidents', 'toolboxTalks', 'completeDays', 'daysWithoutRecord'].map((key) => `safety-figure-${key}`));
+    expect(screen.queryByTestId('group-label-off-track')).toBeNull();
   });
 
   it('keeps a long hour figure on one line and its rows action below the figure', () => {
@@ -103,9 +137,11 @@ describe('SafetySummary', () => {
     renderAt();
     expect(screen.getByTestId('safety-figure-workedMinutes')).toHaveTextContent('—');
     expect(screen.getByTestId('safety-figure-workedMinutes')).not.toHaveTextContent('0 h');
-    expect(screen.getByTestId('safety-hidden')).toHaveTextContent('2 figures hidden');
-    await userEvent.click(within(screen.getByTestId('safety-hidden')).getByRole('button', { name: 'Why' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Worked hours: no locked or approved attendance in this month');
+    const line = screen.getByTestId('safety-hidden');
+    // The line names each figure, its reason and the fix link, with no Why button.
+    expect(line).toHaveTextContent('2 figures hidden: Worked hours, Safe hours. No locked or approved attendance in this month. No attendance to count from');
+    expect(within(line).queryByRole('button', { name: 'Why' })).toBeNull();
+    expect(within(line).getByRole('link', { name: 'Open timesheets' })).toHaveAttribute('href', '/timesheets');
   });
 
   it('AC-DSF-016 opening a count lists the rows behind it', async () => {

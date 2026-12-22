@@ -540,8 +540,13 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     const waitingTotal = approvalsTotal + otherWaits.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
     // A final total needs every contributing read finished: the approval sources and every follow-up source (needs.isPending / isError), not approvals alone.
     const queueComplete = !needs.isPending && !needs.isError && !needs.approvalsPending && !needs.approvalsError && !(needs.approvalsPendingKinds?.length);
+    // The helper line under a lower-bound count names what is still missing: each approval source still loading, and the follow-up read when it is loading or failed.
+    const missingSources = [
+      ...(needs.approvalsPendingKinds ?? []).map((kind) => scopeLabelText(kind, (key, fallback) => t(key, fallback))),
+      ...(needs.isPending || needs.isError ? [t('home.groupFollowUp', 'Follow-up work')] : []),
+    ];
     const waits = (
-      <DashboardWaitsOnYou queueComplete={queueComplete} count={waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits} tasksEnabled={afterFirstData && !figures.dashboardPending}
+      <DashboardWaitsOnYou queueComplete={queueComplete} missingSources={missingSources} emptyLink={{ to: '/approvals', label: t('home.allApprovalsBare', 'All approvals') }} count={waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits} tasksEnabled={afterFirstData && !figures.dashboardPending}
         waiting={needsWaiting} readKey={needsReadKey}
         pending={needs.approvalsPending || (nothingYet && needs.isPending)} error={needs.approvalsError || (nothingYet && needs.isError)} onRetry={needs.refetch}
         lead={availableApprovals?.length || (needsEnabled && needs.approvalsPendingKinds?.length) ? <>

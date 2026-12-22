@@ -460,7 +460,7 @@ describe('company home — executive (one question: is the company OK, what wait
     await renderBahasaPage();
     expect(screen.getByRole('heading', { name: 'Dasbor' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Menunggu Anda' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Proyek menyimpang' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Proyek di luar jalur' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Penjualan' })).toBeInTheDocument();
   });
 });
