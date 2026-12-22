@@ -45,6 +45,7 @@ import {
   type WorkOrderGroupMode,
 } from './workOrdersListView';
 import { isReadTimeout, READ_TIMEOUT_MS } from '@/src/lib/supabase/readTimeoutFetch';
+import { FigureHiddenLine, FigureScope, useFigureReport } from '@/src/components/blocks/figures';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 
 import {
@@ -533,11 +534,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ...(canBilling ? [] : [t('all.tile.orderValue', 'Order value'), t('all.tile.billed', 'Billed'), t('all.tile.toBill', 'Left to bill')]),
     ...(costState === 'shown' ? [] : [t('all.tile.over', 'Over budget')]),
   ].map((name) => name.toLocaleLowerCase()) : [];
-  const hiddenFiguresLine = hiddenFigureNames.length > 0
-    ? <p data-testid="work-orders-hidden-figures" role="status" className="text-control text-muted-foreground">
-      {t('all.hiddenFigures', { count: hiddenFigureNames.length, names: hiddenFigureNames.join(', '), defaultValue_one: '{{count}} figure is hidden for your role: {{names}}. Ask an admin for access.', defaultValue_other: '{{count}} figures are hidden for your role: {{names}}. Ask an admin for access.' })}
-    </p>
-    : null;
+  const hiddenFiguresLine = hiddenFigureNames.length > 0 ? <WorkOrdersHiddenFigures names={hiddenFigureNames} /> : null;
   const state = all.isPending || filterPending ? 'loading' : all.isError || filterError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
   return (
     <ListPage
@@ -725,4 +722,12 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   );
 };
 
-export const WorkOrdersBoard: React.FC<WorkOrdersBoardProps> = (props) => <WorkOrdersBoardContent {...props} />;
+/** The page's one hidden-figures line (the library part), naming the strip figures this role does not see. */
+const WorkOrdersHiddenFigures: React.FC<{ names: string[] }> = ({ names }) => {
+  const { t } = useTranslation('workOrders');
+  const reason = t('all.hiddenReason', 'Your role does not see them. Ask an admin for access.');
+  useFigureReport(names.map((label) => ({ label, reason })));
+  return <FigureHiddenLine named />;
+};
+
+export const WorkOrdersBoard: React.FC<WorkOrdersBoardProps> = (props) => <FigureScope><WorkOrdersBoardContent {...props} /></FigureScope>;

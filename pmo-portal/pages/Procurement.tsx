@@ -1,3 +1,4 @@
+import { listCountText } from '@/src/lib/ui/listCount';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { usePurchaseCaseRead } from '@/src/hooks/usePurchaseCaseRead';
 import { useScopedPurchaseList } from '@/src/hooks/useScopedPurchaseList';
@@ -670,7 +671,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         approval: filtered.filter((row) => groupKeyForStatus(row.status) === 'needs-approval').length,
         defaultValue: '{{count}} purchases, {{approval}} need approval',
       }) : ready && tab === 'orphans' && orphanQuery.data !== undefined
-        ? orphanRows.length === 1 ? t('ui:listPage.singleResult', '1 result') : `${orphanRows.length} ${title.toLocaleLowerCase()}`
+        ? listCountText(tProcurement, { shown: orphanRows.length, total: orphanRows.length, noun: tProcurement('orphanCountNoun', { count: orphanRows.length, defaultValue_one: 'document', defaultValue_other: 'documents' }) })
         : undefined}
       help={help}
       primaryAction={primaryAction}
