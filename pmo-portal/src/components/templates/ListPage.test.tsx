@@ -309,6 +309,14 @@ describe('ListPage template', () => {
       expect(screen.getByTestId('list-page-footer-count')).toHaveTextContent('24 purchases, 3 need approval');
     });
 
+    it('puts the layout switch on the title row, not the toolbar, when the page asks for it', () => {
+      renderPage({ layoutsInHeader: true, searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search' }, layouts: { ariaLabel: 'Layout', value: 'table', onChange: () => {}, options: [
+        { value: 'table', label: 'Table', icon: 'table' }, { value: 'cards', label: 'Cards', icon: 'cards' }, { value: 'board', label: 'Board', icon: 'cal' },
+      ] } });
+      expect(within(screen.getByTestId('list-page-header')).getByRole('tab', { name: 'Cards' })).toBeInTheDocument();
+      expect(within(screen.getByTestId('list-page-toolbar-row')).queryByRole('tab', { name: 'Cards' })).toBeNull();
+    });
+
     it('right-aligns the count on a phone list that has its own controls', () => {
       phoneOn();
       renderPage({ toolbarCount: '16 orders', phoneListControls: <button type="button">Sort</button>, searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' } });

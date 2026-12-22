@@ -658,6 +658,11 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   return (
     <FigureScope>
     <ListPage
+      headerSubtitle={!mayOrder && !mayReadAllCases && (isEngineer || ownProjectsOnly)
+        ? (isEngineer
+          ? t('description.engineer', 'Track the procurements you raised, from request through payment.')
+          : t('description.projectManager', 'Procurements for projects you manage, from request through payment.'))
+        : undefined}
       title={title}
       embedded={embedded}
       headingLevel={embedded ? 2 : 1}
@@ -693,6 +698,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
           </>
         ),
       } : undefined}
+      layoutsInHeader
       layouts={tab !== 'orphans' && ready ? {
         options: routeViewOptions,
         value: currentView,
@@ -745,13 +751,6 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     >
       <div className="space-y-4" data-first-content={(tab === 'orphans' ? orphanQuery.isPending : isPending && !initialHeadline) ? 'loading' : 'ready'}>
         <FigureHiddenLine />
-        {!mayOrder && !mayReadAllCases && (isEngineer || ownProjectsOnly) && (
-          <p className="px-3 py-3 text-sm text-muted-foreground">
-            {isEngineer
-              ? t('description.engineer', 'Track the procurements you raised, from request through payment.')
-              : t('description.projectManager', 'Procurements for projects you manage, from request through payment.')}
-          </p>
-        )}
         {/* #2497: one filter row for all three views — now the block's own toolbar above. */}
         {tab !== 'orphans' && ready && selectedStageLabel && currentView !== 'table' && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">{t('stage.filterActive', { stage: selectedStageLabel, defaultValue: '{{stage}} stage' })}<Button variant="ghost" size="sm" onClick={() => updateQuery({ stage: null })}>{t('clear', 'Clear')}</Button></div>

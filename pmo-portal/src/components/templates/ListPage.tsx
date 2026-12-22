@@ -124,6 +124,8 @@ export interface ListPageProps {
   phoneSummaryAfterList?: boolean;
   /** On a phone the primary action stays at the right of the title. */
   headerActionBesideOnPhone?: boolean;
+  /** On a wide screen the layout switch rides the title row beside the page actions, so a long toolbar keeps one row. */
+  layoutsInHeader?: boolean;
   /** Page H1 (the entity noun — "Companies", "Projects", "Pipeline", …). */
   title: React.ReactNode;
   /** Embedded pages use a compact h2 while standalone list routes remain h1. */
@@ -308,6 +310,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   phoneListControls,
   phoneSummaryAfterList = false,
   headerActionBesideOnPhone = false,
+  layoutsInHeader = false,
   searchConfig,
   viewsConfig,
   viewsOwnRow = false,
@@ -444,7 +447,8 @@ export const ListPage: React.FC<ListPageProps> = ({
     ) : null;
 
   // On a wide screen the layout switch rides the toolbar row's far end; the title band keeps the page actions.
-  const hasDesktopHeaderControls = Boolean(headerSecondaryActions || exportImportMenu || embeddedExportToHeader);
+  const layoutInHeader = Boolean(layoutsInHeader && layoutSwitch && isWideAssembled && !hideHeader);
+  const hasDesktopHeaderControls = Boolean(headerSecondaryActions || exportImportMenu || embeddedExportToHeader || layoutInHeader);
   // The wrapper stays whether or not the controls exist yet: when the Export & import menu appears
   // (after the first read), the primary action must keep its place in the tree, or a click that is
   // already under way lands on a button that has just been replaced.
@@ -454,6 +458,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       {searchInHeader && renderSearchField('w-64 shrink-0')}
       {hasDesktopHeaderControls && (
         <span data-testid="list-page-header-controls" className="flex flex-wrap items-center gap-2">
+          {layoutInHeader && layoutSwitch}
           {headerSecondaryActions}
           {embeddedExportToHeader && <span ref={setExportTarget} />}
           {!hideHeader && exportImportMenu}
@@ -469,7 +474,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   const localExport = hideHeader && parentExportTarget ? undefined : exportImport;
   const hasAssembledToolbar = Boolean(
     (searchConfig && !searchInHeader) || viewsConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || toolbarCount != null
-    || (isWideAssembled && (layoutSwitch || (hideHeader && !parentExportTarget && exportImportMenu)))
+    || (isWideAssembled && ((layoutSwitch && !layoutInHeader) || (hideHeader && !parentExportTarget && exportImportMenu)))
     || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || localExport || embeddedExportToOptions)),
   );
 
@@ -659,7 +664,7 @@ export const ListPage: React.FC<ListPageProps> = ({
     }
 
     const hasControls = Boolean(
-      viewsConfig || (searchConfig && !searchInHeader) || filterBuilder || filterBuilderPending || showGroup || showColumns || layoutSwitch || toolbarCount != null || (hideHeader && !parentExportTarget && exportImportMenu),
+      viewsConfig || (searchConfig && !searchInHeader) || filterBuilder || filterBuilderPending || showGroup || showColumns || (layoutSwitch && !layoutInHeader) || toolbarCount != null || (hideHeader && !parentExportTarget && exportImportMenu),
     );
     return (
       <div data-testid="list-page-toolbar">
@@ -681,9 +686,9 @@ export const ListPage: React.FC<ListPageProps> = ({
               {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} compact={busyToolbar} />}
               {/* An embedded list without a parent header target keeps its export menu here. */}
               {hideHeader && !parentExportTarget && exportImportMenu}
-              {(layoutSwitch || toolbarCount != null) && (
+              {((layoutSwitch && !layoutInHeader) || toolbarCount != null) && (
                 <div className="ms-auto flex shrink-0 items-center gap-x-2">
-                  {layoutSwitch}
+                  {!layoutInHeader && layoutSwitch}
                   {toolbarCount != null && <span data-testid="list-page-count" className="text-control text-muted-foreground tabular-nums">{toolbarCount}</span>}
                 </div>
               )}

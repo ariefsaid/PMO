@@ -565,8 +565,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
             <ListFilterChips defs={filterDefs} values={filterValues} onChange={(next) => setFilters({ status: next.status === ALL_STATUS_OPTION ? '' : next.status ?? '', project: next.project ?? '', discipline: next.discipline ?? '', wo: next.wo ?? '', page: '' })} />
           </React.Suspense>
         </MobileToolbarDisclosure>
-        <div className="relative min-w-0 flex-1"><Icon name="sort" aria-hidden className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
-        <NativeSelect aria-label={t('all.phoneSort', 'Sort work orders')} className="w-full [&>select]:min-h-11 [&>select]:text-control [&>select]:pl-8 [&>select]:pr-2 [&>select]:text-ellipsis [&>svg:last-child]:hidden" value={defaultSort ? 'worst' : sort ? `${sort.key}:${sort.dir}` : 'none'} onChange={(event) => {
+        <div className="relative min-w-0 flex-1"><Icon name="sort" aria-hidden className="pointer-events-none absolute left-2 top-1/2 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <NativeSelect aria-label={t('all.phoneSort', 'Sort work orders')} className="w-full [&>select]:min-h-11 [&>select]:text-control [&>select]:pl-6 [&>select]:pr-1 [&>select]:text-ellipsis [&>svg:last-child]:hidden" value={defaultSort ? 'worst' : sort ? `${sort.key}:${sort.dir}` : 'none'} onChange={(event) => {
           const value = event.target.value;
           if (value === 'worst') { setDefaultSort(true); setSort({ key: 'missing', dir: 'desc' }); }
           else if (value === 'none') { setDefaultSort(false); setSort(undefined); }
