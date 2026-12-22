@@ -307,6 +307,19 @@ describe('AC-CONFIRM-010: desktop — centered dialog layout (≥768px)', () => 
 
 describe('AC-CONFIRM-010: mobile — bottom-sheet layout (<768px)', () => {
 
+  it('stacks Cancel and the action by default, and puts them side by side at the right when asked', () => {
+    mockMatchMedia(false);
+    const view = render(<ConfirmDialog {...baseProps} />);
+    expect(screen.getByTestId('confirm-action-row').className).toMatch(/flex-col/);
+    view.unmount();
+    render(<ConfirmDialog {...baseProps} actionsInlineOnMobile />);
+    const row = screen.getByTestId('confirm-action-row');
+    expect(row.className).not.toMatch(/flex-col/);
+    expect(row.className).toMatch(/justify-end/);
+    const names = [...row.querySelectorAll('button')].map((button) => button.textContent);
+    expect(names[0]).toMatch(/cancel/i);
+  });
+
   it('AC-CONFIRM-010: mobile a11y — role, aria-modal, labelledby, describedby intact on sheet', () => {
     mockMatchMedia(false);
     render(<ConfirmDialog {...baseProps} tone="destructive" />);

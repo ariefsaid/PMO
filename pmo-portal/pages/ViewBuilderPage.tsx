@@ -409,7 +409,8 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
           : undefined;
 
   return (
-    <div className="min-w-0 pb-24 sm:pb-0">
+    <div className="min-w-0">
+      <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
       {/* Page header */}
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
@@ -551,8 +552,9 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
         </div>
       </div>
 
+      </div>
       <FormBar
-        className="mt-6"
+        placement="card"
         submitLabel={mode === 'create' ? t('viewBuilder.saveView', 'Save view') : t('viewBuilder.updateView', 'Update view')}
         cancelLabel={t('viewBuilder.cancel', 'Cancel')}
         onCancel={() => {
@@ -563,6 +565,7 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
         loading={isSaving}
         reason={barReason}
       />
+      </div>
 
       {/* Panel editor modal */}
       <PanelEditorForm

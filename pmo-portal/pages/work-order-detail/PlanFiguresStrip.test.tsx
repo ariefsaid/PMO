@@ -23,6 +23,13 @@ function App({ revenue = true, scheduled = true }: { revenue?: boolean; schedule
   </PlanFiguresProvider></MemoryRouter>;
 }
 describe('shared plan and target strip', () => {
+  it('is one card headed "Plan and targets" with the date its figures stand at', async () => {
+    state.revenueError = false;
+    render(<App />);
+    const strip = await screen.findByTestId('wo-plan-figures');
+    expect(within(strip).getByRole('heading', { name: 'Plan and targets' })).toBeInTheDocument();
+    expect(strip).toHaveTextContent('As of 3 Dec 2026');
+  });
   it('combines the five independently read values in approved order and keeps one visible copy', async () => {
     state.revenueError = false;
     render(<App />);
@@ -53,8 +60,9 @@ describe('shared plan and target strip', () => {
     const revenue = within(strip).getByTestId('wo-plan-figure-revenueTotal');
     expect(revenue).toHaveTextContent('—');
     expect(revenue).toHaveTextContent('Unknown');
-    expect(revenue).toHaveTextContent('Entire schedule to completion');
-    expect(within(strip).getByTestId('wo-plan-figure-targetMonth')).toHaveTextContent('No target entered');
+    // Tile state 10: a dash and the one word, with no second reason line.
+    expect(revenue).not.toHaveTextContent('Entire schedule to completion');
+    expect(within(strip).getByTestId('wo-plan-figure-targetMonth')).toHaveTextContent('Unknown');
     state.revenuePlan = true;
     state.dailyHasTarget = true;
   });

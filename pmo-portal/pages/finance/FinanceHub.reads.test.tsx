@@ -81,8 +81,12 @@ describe('Finance page reads', () => {
     expect(screen.queryByRole('switch', { name: 'Enable setup workflows' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'Work order import and opening balances' })).toBeNull();
     const link = screen.queryByRole('link', { name: 'Set up in Administration' });
-    if (as === 'Admin') expect(link).toHaveAttribute('href', '/administration/setup-workflows');
-    else expect(link).toBeNull();
+    if (as === 'Admin') {
+      expect(link).toHaveAttribute('href', '/administration/setup-workflows');
+      // A gear icon in the header, named for assistive technology only.
+      expect(link?.querySelector('svg')).not.toBeNull();
+      expect(link).toHaveTextContent('');
+    } else expect(link).toBeNull();
   });
 
 });

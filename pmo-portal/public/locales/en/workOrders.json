@@ -17,14 +17,19 @@
     "roleManager": "project manager"
   },
   "headerFacts": {
-    "progressBasis": "By contract value",
+    "progressBasis": "Weighted by contract line value",
     "unknown": "Not yet known",
     "zeroValue": "No order value recorded",
     "progressFailed": "Progress could not be loaded.",
     "loading": "Loading…",
     "zeroProgress": "No progress recorded",
     "hiddenValue": "Order value is hidden for your role. Ask an administrator for access.",
-    "hiddenFix": "Ask an administrator for access"
+    "hiddenFix": "Ask an administrator for access",
+    "progress": "Progress",
+    "helpProgressTitle": "Progress",
+    "helpProgressBody": "The share of contract lines accepted so far, weighted by the value of each line.",
+    "helpValueTitle": "Order value",
+    "helpValueBody": "The agreed value of this work order. It is hidden for roles that may not see prices."
   },
   "recordFrame": {
     "reports": "Daily reports for this work order.",
@@ -542,6 +547,7 @@
     "empty": "No work orders yet.",
     "error": "Work orders couldn't load.",
     "errorTimeout": "No answer in {{seconds}} seconds.",
+    "errorReason": "The list did not arrive. Try again.",
     "hiddenReason": "Your role does not see them. Ask an admin for access.",
     "rowPosition": "Row {{position}} of {{total}}",
     "previousRow": "Previous row",
@@ -586,6 +592,7 @@
       "over": "Over budget",
       "lateShow": "Show late work orders ({{count}})",
       "overShow": "Show work orders over budget ({{count}})",
+      "ofCount": "of {{count}}",
       "ofWorkOrders_one": "of {{count}} work order",
       "ofWorkOrders_other": "of {{count}} work orders"
     },
@@ -595,6 +602,8 @@
     "phoneWorstFirst": "Late first",
     "phoneUnsorted": "Original order",
     "searchShort": "Search",
+    "searchPlaceholder": "Search work orders, titles or projects",
+    "searchPhone": "Search work orders",
     "workInHand": "Work in hand",
     "group": {
       "label": "Group by"

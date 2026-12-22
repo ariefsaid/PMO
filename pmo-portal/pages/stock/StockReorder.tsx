@@ -1,4 +1,3 @@
-import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
@@ -193,7 +192,6 @@ const StockReorder: React.FC = () => {
       exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('reorder.worklist.title')} /> }}
       showing={unknown ? undefined : { shown: rows.length, total: loaded.length }}
     >
-      <IndividualDecisionNotice purchase />
       {!canEdit && <p className="mb-3 text-control text-muted-foreground">{t('reorder.readOnlyHint')}</p>}
 
       <h2 className="mb-2 px-3 text-base font-semibold">{t('reorder.worklist.title')}</h2>

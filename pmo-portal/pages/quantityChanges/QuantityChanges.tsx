@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Card, CardPad } from '@/src/components/blocks/Card';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -86,6 +86,7 @@ const QuantityChanges: React.FC = () => {
   return (
     <ListPage
       title={t('quantityChanges:title', 'Quantity change requests')}
+      headerSecondaryActions={mayLimit ? <Link data-testid="qcr-limit-link" to="/administration/quantity-limit" className={buttonClasses('outline')}>{t('limit.title', 'Request limit')}</Link> : undefined}
       count={list.data && !list.data.hasMore ? page * pageSize + list.data.rows.length : undefined}
       toolbarCount={list.data && !list.data.hasMore && !list.isPending && !list.isError
         ? listCountText(t, { shown: page * pageSize + list.data.rows.length, total: page * pageSize + list.data.rows.length, noun: t('quantityChanges:list.countNoun', { count: page * pageSize + list.data.rows.length, defaultValue_one: 'request', defaultValue_other: 'requests' }) })
@@ -101,7 +102,7 @@ const QuantityChanges: React.FC = () => {
         value: status ?? '',
         onChange: (next) => setParam('status', next || null),
         ariaLabel: t('quantityChanges:list.status', 'Status'),
-        semantics: 'toggle',
+        semantics: 'menu',
       }}
       filterBuilder={(
         <ListFilterChips
@@ -123,7 +124,7 @@ const QuantityChanges: React.FC = () => {
       mobileCountTestId="qcr-mobile-count"
     >
       <div className="space-y-6">
-      <RecordSection title={t('quantityChanges:over.title', 'Over contract')} data-testid="qcr-over">
+      <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('quantityChanges:over.title', 'Over contract')} data-testid="qcr-over">
         {!projectId ? (
           <p className="text-muted-foreground">{t('quantityChanges:over.pickProject', 'Choose a project to see its contract lines')}</p>
         ) : over.isPending ? (
@@ -202,7 +203,7 @@ const QuantityChanges: React.FC = () => {
         )}
       </RecordSection>
 
-      <RecordSection title={t('quantityChanges:list.title', 'Requests')} data-testid="qcr-requests">
+      <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('quantityChanges:list.title', 'Requests')} data-testid="qcr-requests">
         {list.isPending ? (
           <ListState variant="loading" rows={4} />
         ) : list.isError ? (
@@ -241,8 +242,12 @@ const QuantityChanges: React.FC = () => {
         )}
       </RecordSection>
 
-      {mayLimit && <Card data-testid="qcr-limit-link"><CardPad><Link to="/administration/quantity-limit" className="text-control font-medium text-primary-text underline-offset-4 hover:underline">{t('limit.title', 'Request limit')}</Link></CardPad></Card>}
-      {mayLimit && <ApproverRolesSection />}
+      {mayLimit && (
+        <details data-testid="qcr-approver-disclosure" className="group border-t">
+          <summary className="cursor-pointer px-3 py-2.5 text-control font-medium">{t('approvers.disclosure', 'Reviewer settings')}</summary>
+          <ApproverRolesSection />
+        </details>
+      )}
       {raiseOpen && <RaiseQuantityChangeDialog presetProjectId={projectId || undefined} onClose={() => setRaiseOpen(false)} onCreated={(id) => navigate(`/quantity-changes/${id}`)} />}
       {forecastFor && <ForecastDialog row={forecastFor} onClose={() => setForecastFor(null)} />}
       </div>
@@ -273,7 +278,7 @@ const ApproverRolesSection: React.FC = () => {
     }
   };
   return (
-    <RecordSection title={t('approvers.title', 'Who may review requests')} data-testid="qcr-approver-roles">
+    <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('approvers.title', 'Who may review requests')} data-testid="qcr-approver-roles">
       <p className="mb-3 text-foreground">{t('approvers.help', 'Admin, Executive and Finance can always approve or return a request. Tick other roles that may too. Whoever raised, edited or submitted a request still cannot approve it.')}</p>
       {builtInRoles.data === false && (
         <p className="mb-3 text-foreground">

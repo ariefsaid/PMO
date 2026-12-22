@@ -68,7 +68,7 @@ export function TimesheetWeekToolbar({ weekRangeLabel, weekNumber, rowCount, sta
   }, []);
   // ── Page head + toolbar (shared by both views) ──────────────────────────────
   const stepper = (
-        <span className="ml-auto inline-flex items-center gap-0.5">
+        <span className="ml-auto inline-flex items-center gap-0.5 max-sm:flex max-sm:w-full max-sm:justify-between">
           <Button
             variant="outline"
             size="icon"
@@ -78,7 +78,7 @@ export function TimesheetWeekToolbar({ weekRangeLabel, weekNumber, rowCount, sta
           >
             <Icon name="back" />
           </Button>
-          <span className="px-2 text-control font-medium tabular text-foreground">{weekRangeLabel}</span>
+          <span className="px-2 text-control font-medium tabular text-foreground max-sm:flex-1 max-sm:text-center">{weekRangeLabel}</span>
           <Button variant="outline" size="icon" aria-label={t('timesheets.nextWeek', 'Next week')} disabled={busy} onClick={() => stepWeek(1)}>
             <Icon name="chev" />
           </Button>

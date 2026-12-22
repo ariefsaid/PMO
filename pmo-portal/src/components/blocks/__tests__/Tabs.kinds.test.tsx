@@ -43,10 +43,10 @@ describe('shared tab kinds', () => {
     const left = screen.getByRole('button', { name: 'Scroll tabs left' });
     expect(left.style.width).toBe('44px');
     expect(screen.getByRole('button', { name: 'Scroll tabs right' }).style.width).toBe('44px');
-    // A genuinely cropped label still gets masked.
+    // A cropped label stays cut at the edge: the cue keeps its own width and does not widen into a solid block.
     first.mockReturnValue(new DOMRect(60, 0, 91, 44));
     fireEvent.scroll(nav);
-    expect(left.style.width).toBe('114px');
+    expect(left.style.width).toBe('44px');
   });
 
   it('renders view switches as underlined tabs and changes the view', async () => {
@@ -117,5 +117,17 @@ describe('shared tab kinds', () => {
   it('marks toggle-semantics ViewToggle controls as the view kind', () => {
     render(<ViewToggle semantics="toggle" options={items} value="one" onChange={() => {}} ariaLabel="Order by" />);
     expect(screen.getByRole('group', { name: 'Order by' })).toHaveAttribute('data-tab-kind', 'view');
+  });
+});
+
+describe('section navigation count', () => {
+  it('shows the count as a quiet number and keeps "label · count" as the name', async () => {
+    const { render, screen } = await import('@testing-library/react');
+    const { MemoryRouter } = await import('react-router');
+    const { SectionNavigation } = await import('../Tabs');
+    render(<MemoryRouter><SectionNavigation ariaLabel="x" items={[{ to: '/a', label: 'Invoice', active: true, count: 2 }]} /></MemoryRouter>);
+    const link = screen.getByRole('link', { name: 'Invoice · 2' });
+    expect(screen.getByText('2').className).toContain('text-muted-foreground');
+    expect(link).toHaveAttribute('aria-current', 'page');
   });
 });

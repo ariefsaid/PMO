@@ -33,3 +33,8 @@ it('disables existing actions while their source evidence is unavailable', () =>
   render(<Harness />);
   expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
 });
+
+it('shares the full width between the actions on a phone', () => {
+  render(<DecisionBarProvider target={document.body}><DecisionBar><button>A</button></DecisionBar></DecisionBarProvider>);
+  expect(screen.getByRole('button', { name: 'A' }).closest('fieldset')?.className).toMatch(/max-sm:\[&_button\]:flex-1/);
+});

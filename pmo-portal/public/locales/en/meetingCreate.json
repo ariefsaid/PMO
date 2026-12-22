@@ -6,7 +6,7 @@
   "minutesFailed": "Minutes could not be saved.",
   "partialSaveFailed": "Meeting saved, but some details were not saved. Save again to retry.",
   "duplicateGuest": "This guest is already on the list.",
-  "save": "Save",
+  "save": "Save meeting",
   "bar": {
     "enterTitle": "Enter a meeting title first"
   },

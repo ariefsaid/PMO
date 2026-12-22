@@ -30,7 +30,9 @@ test('a project manager reads cost figures, unknown plan and excluded purchase',
   await expect(figures.getByTestId(/^wo-cost-figure-/)).toHaveCount(6, { timeout: 20_000 });
   await expect(page.getByTestId('wo-cost-figure-plan')).toContainText('—');
   await expect(page.getByTestId('wo-cost-figures-recovery')).toContainText(/plan|rencana/i);
-  await expect(page.getByTestId('wo-cost-figures-recovery').getByRole('link')).toHaveAttribute('href', '#work-order-cost-ledger');
+  // The recovery line opens the cost ledger, which the cost tab does not draw by default.
+  await page.getByTestId('wo-cost-figures-recovery').getByRole('button', { name: /review cost records|tinjau/i }).click();
+  await expect(page.locator('#work-order-cost-ledger')).toBeVisible();
   await expect(page.getByTestId('wo-cost-commitments')).toContainText(/supplier bill|invoice supplier/i);
   await expect(page.getByTestId('wo-page-pva-allocated')).toBeVisible();
 });

@@ -36,6 +36,7 @@ function makeI18n(lng: 'en' | 'id') {
 /** #1522 site report record page: what each role is offered, and what the day shows (AC-DSR-004/005/008/011/013). */
 const h = vi.hoisted(() => ({
   detail: null as unknown,
+  names: undefined as unknown as Array<{ id: string; full_name: string }> | undefined,
   observeDetailCache: false,
   revenue: [] as unknown[], revenuePending: false, revenueError: false, retryRevenue: vi.fn(),
   equipment: [] as unknown[],
@@ -125,6 +126,7 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: {
   getContractItems: (workOrderId: string, ids: readonly string[]) => h.getItems(workOrderId, ids),
 } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1', built_in_role: h.builtInRoleKey } }) }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => ({ data: h.names }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.realRole }) }));
 
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.qsRevenue }) }));
@@ -1096,6 +1098,14 @@ describe('#3570 interruption and failed saves on the report form', () => {
 
 describe('SiteReportDetail record header', () => {
   const holder = () => within(screen.getByTestId('record-header')).getByTestId('dsr-waiting-for');
+
+  it('names the author when the org name list has them', () => {
+    h.names = [{ id: 'eng', full_name: 'Ayu Lestari' }];
+    h.detail = make('draft');
+    renderPage();
+    expect(holder()).toHaveTextContent('Held by Ayu Lestari (author). Next: send the report.');
+    h.names = undefined;
+  });
 
   it('holds a draft with its author and says the next step', () => {
     h.detail = make('draft');

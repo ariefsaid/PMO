@@ -82,12 +82,13 @@ for (const email of ['exec@acme.test', 'admin@acme.test']) {
       await waitForFonts(page);
       await expect(page.getByTestId('project-health')).toBeVisible();
       const queue = page.getByTestId('waits-on-you');
-      await expect(queue.getByRole('tab')).toHaveCount(0);
-      // Decisions and follow-up work are both on screen at once. The columns sit side by side when the card is wide, and stack when it is narrow.
+      // Decisions and follow-up work are two tabs (the approved 21 December picture): the decisions show first, the follow-up work after its tab.
+      await expect(queue.getByRole('tab')).toHaveCount(2);
       await expect(queue.getByTestId('waits-col-decide')).toBeVisible();
+      await queue.getByRole('tab', { name: /Follow-up work/ }).click();
       await expect(queue.getByTestId('waits-col-follow')).toBeVisible();
       await expect(queue.getByTestId('waits-breakdown')).toHaveCount(0);
-      await expect(queue.getByTestId('waits-howcounted')).toHaveCount(0);
+      await expect(queue.getByTestId('waits-howcounted')).toHaveCount(1);
       // The quiet labels sit above the figures (Position) and above the list links (Lists), in that reading order.
       const blocks = await layout(page, [FIGURES, byId('project-health'), byId('group-label-position'), byId('group-label-lists'), byId('billing'), byId('work-orders-tile')]);
       const position = blocks[byId('group-label-position')];

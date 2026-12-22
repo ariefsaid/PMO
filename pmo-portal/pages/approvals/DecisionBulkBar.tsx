@@ -15,15 +15,17 @@ export function DecisionSelectionHeader({ eligible, selected, onSelectAll, runni
   </div>;
 }
 
-export function DecisionBulkBar({ count, amounts, onApprove, onClear, running }: {
-  count: number; amounts: string[]; onApprove: () => void; onClear: () => void; running: boolean;
+export function DecisionBulkBar({ count, amounts, hours, onApprove, onClear, running }: {
+  count: number; amounts: string[]; /** Ticked timesheet hours, kept apart from the money: "22 h". */ hours?: string; onApprove: () => void; onClear: () => void; running: boolean;
 }) {
   const { t } = useTranslation('approvalInbox');
-  return <SelectionActionBar label={t('bulk.label', 'Bulk approve')} summary={<>
-    <span className="block">{t('bulk.selected', '{{count}} selected', { count })}{amounts.map((amount, index) => <span key={index} className="inline-block"><span aria-hidden="true" className="mx-1.5">·</span>{amount}</span>)}</span>
+  return <SelectionActionBar className="sm:flex-nowrap" label={t('bulk.label', 'Bulk approve')} summary={<>
+    <span className="block whitespace-nowrap">{t('bulk.selected', '{{count}} selected', { count })}{amounts.map((amount, index) => <span key={index} className="inline-block"><span aria-hidden="true" className="mx-1.5">·</span>{amount}</span>)}{hours && <span className="inline-block">{amounts.length > 0 ? <span className="mx-1.5">{t('bulk.and', 'and')}</span> : <span aria-hidden="true" className="mx-1.5">·</span>}{hours}</span>}</span>
     <span className="block text-xs font-normal text-muted-foreground">{t('bulk.independent', 'Each item is decided on its own. A failed item does not hold the others.')}</span>
   </>}>
-    <Button variant="outline" size="sm" disabled={running} onClick={onClear}>{t('bulk.clear', 'Clear')}</Button>
-    <Button variant="primary" size="sm" disabled={running} loading={running} onClick={onApprove}>{t('bulk.approve', 'Approve {{count}} items', { count })}</Button>
+    <div className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
+      <Button variant="outline" size="sm" disabled={running} onClick={onClear}>{t('bulk.clear', 'Clear')}</Button>
+      <Button variant="primary" size="sm" disabled={running} loading={running} onClick={onApprove}>{t('bulk.approve', 'Approve {{count}} items', { count })}</Button>
+    </div>
   </SelectionActionBar>;
 }

@@ -1,5 +1,5 @@
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
-import { SettingsContentFrame } from '@/src/components/templates/SettingsContentFrame';
+import { SettingsContentFrame, SettingsShellFrame } from '@/src/components/templates/SettingsContentFrame';
 import { SettingsSaveContext } from '@/src/components/admin/settingsSaveContext';
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import React, { Suspense, useContext, useEffect, useLayoutEffect, useRef } from 'react';
@@ -50,7 +50,7 @@ const navGroupLabel = (t: TFunction, id: NavGroup): string => {
 /** Billing and crew tools stay on their work pages so their existing editors keep access. */
 const workLinks = (t: TFunction): { key: string; group: NavGroup; path: string; label: string }[] => [
   { key: 'work:crewTools', group: 'access', path: ORG_SETTINGS.crewTools.route, label: t('administration:adminShell.workLinks.crewTools', 'Crew tool reports') },
-  { key: 'work:billingPlan', group: 'finance', path: ORG_SETTINGS.billingPlan.route, label: t('administration:adminShell.workLinks.billingPlan', 'Billing target and currency') },
+  { key: 'work:billingPlan', group: 'finance', path: ORG_SETTINGS.billingPlan.route, label: t('administration:adminShell.workLinks.billingPlan', 'Billing target and steps') },
   { key: 'work:billingSteps', group: 'finance', path: ORG_SETTINGS.billingSteps.route, label: t('administration:adminShell.workLinks.billingSteps', 'Billing steps') },
 ];
 
@@ -70,6 +70,8 @@ const NAV_LAYOUT: Record<NavGroup, readonly string[]> = {
   connections: ['integrations', 'email-notifications', 'scheduled-reports'],
   plan: ['plan', 'credits'],
 };
+/** The board draws one entry per job. These links stay in the menu as indented links under their parent, so no destination is lost. */
+const NESTED_UNDER: Record<string, string> = { 'work:billingSteps': 'work:billingPlan', 'accounting-posting': 'accounting-approvals' };
 const isAccountingGroup = (key: string): key is AccountingGroup => key.startsWith('accounting-');
 const accountingHref = (group: AccountingGroup) => group === SETTINGS_GROUPS.accounting![0] ? '/administration/accounting' : `/administration/accounting#${group}`;
 
@@ -163,7 +165,8 @@ export const AdministrationNavigation: React.FC<{
   // setting groups under it, so a setting is found by what it does without scrolling a long page (#1126).
   const groups = NAV_GROUPS.map((id) => ({ id, items: menu.filter((entry) => entry.group === id) })).filter((g) => g.items.length > 0);
   const groupHeading = 'px-3 pb-1 text-control font-medium text-muted-foreground';
-  const item = (entry: MenuItem) => (
+  const childrenOf = (entry: MenuItem) => menu.filter((other) => NESTED_UNDER[other.key] === entry.key);
+  const item = (entry: MenuItem): React.ReactNode => (
     <li key={entry.key}>
       <Link
         to={entry.to}
@@ -175,6 +178,18 @@ export const AdministrationNavigation: React.FC<{
       >
         {entry.label}
       </Link>
+      {childrenOf(entry).length > 0 && (
+        <ul className="mb-1 ml-3 mt-0.5 space-y-0.5 border-l border-border pl-2">
+          {childrenOf(entry).map((child) => (
+            <li key={child.key}>
+              <Link to={child.to} aria-current={child.current ? 'page' : undefined} onPointerOver={() => child.preload && preloadOnIntent(child.preload)} onFocus={() => child.preload && preloadOnIntent(child.preload)}
+                className="touch-target flex min-h-8 min-w-0 items-center rounded-md px-2 text-control text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                {child.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       {entry.section && (SETTINGS_GROUPS[entry.section]?.length ?? 0) > 0 && (
         <ul className="mb-1 mt-0.5 space-y-0.5 border-l border-border pl-2 ml-3">
           {SETTINGS_GROUPS[entry.section]!.map((g) => (
@@ -194,7 +209,7 @@ export const AdministrationNavigation: React.FC<{
       {groups.map((g) => (
         <div key={g.id} className="mt-5 first:mt-0">
           <p className={groupHeading}>{navGroupLabel(t, g.id)}</p>
-          <ul className="space-y-0.5">{g.items.map(item)}</ul>
+          <ul className="space-y-0.5">{g.items.filter((entry) => !NESTED_UNDER[entry.key] || !menu.some((other) => other.key === NESTED_UNDER[entry.key])).map(item)}</ul>
         </div>
       ))}
       {showAllSettings && (
@@ -238,7 +253,7 @@ const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.Reac
   }, [title]);
   const save = <SettingsSaveAction />;
   const content = <div className="min-w-0">{!headerFromChild && <AdministrationHeader section={section} title={title} />}<SettingsContentFrame ref={contentRef} framed={framedContent}>{children}{save}</SettingsContentFrame></div>;
-  return !nav ? content : <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6">{nav}{content}</div>;
+  return !nav ? content : <SettingsShellFrame parent={t('shell.nav.administration', 'Administration')} parentTo="/administration" crumb={title}><div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6">{nav}{content}</div></SettingsShellFrame>;
 };
 
 export const AdministrationAllSettingsFrame: React.FC<{ children: React.ReactNode; section?: AdministrationSection | 'all-settings' | null }> = ({ children, section = 'all-settings' }) => {
@@ -260,7 +275,7 @@ export const AdministrationAllSettingsFrame: React.FC<{ children: React.ReactNod
     canManageScheduledReports: may('manage', 'scheduledReport', { record: { viewOnly, pcm_scheduled_reports_enabled: pcmScheduledReportsEnabled } }),
   };
   const labels = buildSectionLabels(t);
-  return <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6"><AdministrationNavigation section={section} sections={administrationNavigationSections(access)} isOperator={isOperator} label={(id) => labels[id]} showAllSettings={access.isAdminViewer} showWorkLinks={access.isAdminViewer} /><div className="min-w-0">{children}</div></div>;
+  return <SettingsShellFrame parent={t('shell.nav.administration', 'Administration')} parentTo="/administration" crumb={t('allSettings.title', 'All settings')}><div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6"><AdministrationNavigation section={section} sections={administrationNavigationSections(access)} isOperator={isOperator} label={(id) => labels[id]} showAllSettings={access.isAdminViewer} showWorkLinks={access.isAdminViewer} /><div className="min-w-0">{children}</div></div></SettingsShellFrame>;
 };
 
 const OperatorMembershipPending: React.FC = () => {
@@ -379,7 +394,7 @@ const Administration: React.FC = () => {
   }
 
   return (
-    <SettingsSaveProvider key={section} administration><div className="min-w-0">
+    <SettingsSaveProvider key={section} administration sectionName={section === 'accounting' || section === 'projects' ? settingsGroupLabel(t, settingsGroupForHash(section, hash)) : label(section)}><div className="min-w-0">
       {operatorMembership.isPending && needsOperatorCheck ? (
         <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings showAllSettingsLink />}><OperatorMembershipPending /></AdministrationFrame>
       ) : operatorMembership.isError && needsOperatorCheck ? (

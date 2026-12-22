@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { I18nextProvider } from 'react-i18next';
 import { createInstance } from 'i18next';
 import idPva from '../../public/locales/id/workOrderPva.json';
+import idCommon from '../../public/locales/id/common.json';
 import enPva from '../../public/locales/en/workOrderPva.json';
 import { formatTableMoney } from '@/src/lib/format';
 import { setActiveLocale } from '@/src/lib/locale/activeLocale';
@@ -64,7 +65,8 @@ describe('PlanVsActualSection', () => {
     void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, interpolation: { escapeValue: false },
       resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     render(<I18nextProvider i18n={i18n}><PlanVsActualSection workOrderId="A" query={ok(data([wo('A', 'WO-1')], [line({ workOrderId: 'A', amount: '1500000.00' })]))} disciplines={discs} /></I18nextProvider>);
-    expect(screen.getAllByText('Biaya langsung').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Total biaya langsung').length).toBeGreaterThan(0);
+    expect(screen.getByRole('columnheader', { name: 'Selisih' })).toBeInTheDocument();
     expect(screen.getAllByText('Biaya bersama').length).toBeGreaterThan(0);
     expect(screen.getByTestId('wo-page-pva-direct').textContent).toMatch(/1\.500\.000/);
   });
@@ -88,9 +90,9 @@ describe('PlanVsActualSection', () => {
     render(<PlanVsActualSection workOrderId="ZZ" query={ok(data([wo('A', 'WO-1')], []))} disciplines={[]} />);
     expect(screen.getByText(/No plan or actuals/)).toBeTruthy();
   });
-  it('says "No plan" rather than 0 when nothing is planned, and unknown revenue as such', () => {
+  it('says "—, not known yet" rather than 0 when nothing is planned, and unknown revenue as such', () => {
     render(<PlanVsActualSection workOrderId="A" query={ok(data([wo('A', 'WO-1', { revenue: null, revenueComplete: false })], [line({ workOrderId: 'A', amount: '10.00' })]))} disciplines={[]} />);
-    expect(screen.getByTestId('wo-page-pva-plan-direct').textContent).toBe('No plan');
+    expect(screen.getByTestId('wo-page-pva-plan-direct').textContent).toBe('—Not known yet');
     expect(screen.getByTestId('wo-page-pva-revenue').textContent).toContain('—');
     expect(screen.getByTestId('wo-cost-figures-recovery')).toHaveTextContent('Revenue unknown');
   });
@@ -153,12 +155,12 @@ describe('category breakdown', () => {
     const d = data([wo('A', '1')], [line({ workOrderId: 'A', source: 'equipment_usage', amount: '10.00' }), line({ workOrderId: 'A', source: 'vendor_bill', amount: '20.00' })]);
     render(<PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} />);
     const rows = within(screen.getByTestId('wo-page-pva-categories')).getAllByRole('row');
-    // The shared cost row now sits under the subtotal, inside the breakdown table.
-    expect(rows).toHaveLength(6);
-    expect(rows[5].textContent).toContain('Shared cost');
-    expect(rows[1].textContent).toContain('Direct cost');
+    // No category has a plan, so there is no comparable subtotal row. The shared cost row closes the table.
+    expect(rows).toHaveLength(5);
+    expect(rows[4].textContent).toContain('Shared cost');
+    expect(rows[1].textContent).toContain('Total direct cost');
     expect(rows[2].textContent).toContain('No plan');
-    expect(rows[2].textContent).toContain('Unknown');
+    expect(rows[2].textContent).toContain('Not known yet');
   });
 });
 
@@ -176,7 +178,7 @@ describe('CategoryBreakdown renderer', () => {
     expect(rows[2].textContent).toContain('At plan');
     expect(rows[2].querySelector('.text-destructive')).toBeTruthy();
     expect(rows.slice(3, 6).every((r) => !r.querySelector('.text-destructive'))).toBe(true);
-    expect(rows[3].textContent).toContain('Unknown');
+    expect(rows[3].textContent).toContain('Not known yet');
     expect(rows[3].textContent).toContain('No plan');
     expect(rows[4].textContent).toContain('Near limit');
     expect(rows[5].textContent).toContain('Within plan');
@@ -187,8 +189,9 @@ describe('category actual basis', () => {
   it('shows the empty state and a working costs destination when no direct category exists', () => {
     render(<MemoryRouter><CategoryBreakdown hasRecords={false} currency="IDR" directPlan={null} directActual="0.00" rows={[]} /></MemoryRouter>);
     expect(screen.getByText('No costs are recorded for this work order yet.')).toBeTruthy();
-    // The total row stays, so a real zero is never hidden behind the empty line.
-    expect(screen.getByTestId('wo-page-pva-direct')).toBeTruthy();
+    // Empty with no plan is one message and its link: no table of empty rows.
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByTestId('wo-page-pva-direct')).toBeNull();
     expect(screen.getByRole('link', { name: 'Open costs' })).toHaveAttribute('href', '/expenses');
   });
   it('keeps a real zero when a counted category exists', () => {
@@ -208,13 +211,13 @@ it('keeps labelled plan, actual and difference in the phone card when plans are 
   const row = screen.getByTestId('wo-category-equipment');
   expect(within(row).getByText('Plan')).toBeVisible();
   expect(within(row).getByText('Actual')).toBeVisible();
-  expect(within(row).getByText('Left or over')).toBeVisible();
+  expect(within(row).getByText('Difference')).toBeVisible();
 });
 
 
 describe.each([
   { lang: 'en', numberLocale: 'en-US', noRecords: 'No costs are recorded for this work order yet.', noDirect: 'No direct costs in IDR are included in this breakdown. Other records may be excluded or use another currency.' },
-  { lang: 'id', numberLocale: 'id-ID', noRecords: 'Belum ada biaya tercatat untuk SPK ini.', noDirect: 'Tidak ada biaya langsung dalam IDR yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain.' },
+  { lang: 'id', numberLocale: 'id-ID', noRecords: 'Belum ada biaya tercatat untuk Perintah kerja ini.', noDirect: 'Tidak ada biaya langsung dalam IDR yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain.' },
 ])('empty basis in $lang', ({ lang, numberLocale, noRecords, noDirect }) => {
   const cases: Array<{ name: string; entries: () => CostAmountLine[]; message: 'none' | 'other'; margin: 'known' | 'foreign' }> = [
     { name: 'no records', entries: () => [line({ workOrderId: 'B', amount: '40.00' })], message: 'none', margin: 'known' },
@@ -225,7 +228,7 @@ describe.each([
   it.each(cases)('$name keeps canonical direct cost, variance and margin', ({ entries, message, margin }) => {
     setActiveLocale({ locale: lang, numberLocale, timezone: 'UTC' });
     const i18n = createInstance();
-    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'common'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva, common: idCommon }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     const d = data([wo('A', '1'), wo('B', '2')], entries(), [{ id: 'p', workOrderId: 'A', disciplineId: null, kind: 'direct_budget', value: '500.00', note: null }]);
     render(<MemoryRouter><I18nextProvider i18n={i18n}><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} /></I18nextProvider></MemoryRouter>);
     expect(screen.getByTestId('wo-page-pva-categories-empty')).toHaveTextContent(message === 'none' ? noRecords : noDirect);
@@ -240,7 +243,7 @@ describe.each([
   ] as const)('$name keeps the category and canonical values', ({ amount, reason, direct, margin }) => {
     setActiveLocale({ locale: lang, numberLocale, timezone: 'UTC' });
     const i18n = createInstance();
-    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'common'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva, common: idCommon }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     const d = data([wo('A', '1')], [line({ workOrderId: 'A', source: 'equipment_usage', reason, amount })]);
     render(<MemoryRouter><I18nextProvider i18n={i18n}><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} /></I18nextProvider></MemoryRouter>);
     expect(screen.queryByTestId('wo-page-pva-categories-empty')).toBeNull();
@@ -253,12 +256,12 @@ describe.each([
 
 describe.each([
   { lang: 'en', locale: 'en-US', subtotal: 'Comparable categories subtotal', none: 'No comparable categories', left: 'left', over: 'Over plan by' },
-  { lang: 'id', locale: 'id-ID', subtotal: 'Subtotal kategori yang dapat dibandingkan', none: 'Tidak ada kategori yang dapat dibandingkan', left: 'Sisa', over: 'Melebihi rencana' },
+  { lang: 'id', locale: 'id-ID', subtotal: 'Subtotal kategori yang dapat dibandingkan', none: 'Tidak ada kategori yang dapat dibandingkan', left: 'Sisa', over: 'Lebih' },
 ])('comparable categories in $lang', ({ lang, locale, subtotal, none, left, over }) => {
   function renderCategories(rows: React.ComponentProps<typeof CategoryBreakdown>['rows']) {
     setActiveLocale({ locale: lang, numberLocale: locale, timezone: 'UTC' });
     const i18n = createInstance();
-    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'common'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva, common: idCommon }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     render(<I18nextProvider i18n={i18n}><CategoryBreakdown hasRecords currency="USD" directPlan="100.00" directActual="120.00" rows={rows} /></I18nextProvider>);
   }
   it('does not show a subtotal to a restricted reader', () => {
@@ -282,11 +285,10 @@ describe.each([
     expect(direct.textContent).toContain(formatTableMoney('120.00', 'USD'));
     expect(direct.textContent).toContain(formatTableMoney('20.00', 'USD'));
   });
-  it('distinguishes no comparable pairs from a real zero', () => {
+  it('draws no subtotal row when no category has a comparable pair', () => {
     renderCategories([{ id: 'labour', plan: null, actual: '0.00' }, { id: 'equipment', plan: '0.00', actual: null }]);
-    const row = screen.getByTestId('wo-category-subtotal');
-    expect(row.textContent).toContain(none);
-    expect(row.textContent).not.toContain(formatTableMoney('0.00', 'USD'));
+    expect(screen.queryByTestId('wo-category-subtotal')).toBeNull();
+    expect(screen.queryByText(none)).toBeNull();
   });
   it('shows a known zero pair as a real subtotal', () => {
     renderCategories([{ id: 'labour', plan: '0.00', actual: '0.00' }]);

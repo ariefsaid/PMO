@@ -6,6 +6,28 @@ import { MemoryRouter, Link } from 'react-router';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 describe('RecordHeader', () => {
+  it('puts the end control at the right of the facts when no held line is drawn, with no line of its own', () => {
+    render(<RecordHeader name="C" status="Klien" stats={[{ label: 'Kontak', value: '2' }]} holderEnd={<button>Riwayat</button>} />);
+    const facts = screen.getByText('Kontak').closest('[data-layout-ignore]')!;
+    expect(facts.parentElement).toContainElement(screen.getByRole('button', { name: 'Riwayat' }));
+    expect(screen.getByRole('button', { name: 'Riwayat' }).parentElement).toHaveClass('shrink-0');
+  });
+
+  it('places a ready-made facts row after the held line, and gives the status pill its leading dot', () => {
+    render(<RecordHeader name="P" status={<span data-slot="badge">Berjalan</span>} holder={<p>Held by A</p>} factsRow={<div>Facts here</div>} />);
+    const held = screen.getByText('Held by A');
+    const facts = screen.getByText('Facts here');
+    expect(held.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('Berjalan').parentElement?.className).toContain('before:rounded-full');
+  });
+
+  it('lets a long fact take the whole row on a phone and stay one column on a wide screen', () => {
+    render(<RecordHeader name="WO" status="Draft" stats={[{ label: 'Project', value: 'A long project name', wide: true }, { label: 'Client', value: 'ACME' }]} />);
+    const wide = screen.getByText('Project').parentElement!;
+    expect(wide).toHaveClass('max-sm:col-span-full');
+    expect(screen.getByText('Client').parentElement).not.toHaveClass('max-sm:col-span-full');
+  });
+
   it('docks the primary on a phone and leaves the menu at the top', () => {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;

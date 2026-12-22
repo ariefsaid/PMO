@@ -477,7 +477,7 @@
       "enterQuantity": "Enter quantity first",
       "enterUnitCost": "Enter unit cost first",
       "linesLoading": "Items are still loading",
-      "linesFailed": "Items could not be loaded.",
+      "linesFailed": "Items have not loaded",
       "notKeeper": "Only a keeper of this warehouse can post",
       "notSaved": "The receipt was not saved.",
       "cause": "The connection or the server has a problem."
@@ -485,7 +485,9 @@
     "sections": {
       "where": "Where",
       "lines": "Lines",
-      "details": "Details"
+      "details": "Details",
+      "linesName": "the item list",
+      "linesFailed": "The item list could not be loaded."
     },
     "warehouse": "Warehouse",
     "fromWarehouse": "From warehouse",

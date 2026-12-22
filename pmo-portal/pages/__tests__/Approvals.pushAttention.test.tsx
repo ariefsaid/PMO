@@ -145,3 +145,21 @@ describe('Approvals — the ERP push retry never speaks the adapter\'s vocabular
     expect(await findToastAnnouncement('alert', /could not be reached/i)).toBeInTheDocument();
   });
 });
+
+describe('Approvals — the push section sits under the queue as a closed card', () => {
+  it('draws the ERP push section as a closed disclosure with its title', async () => {
+    renderPage();
+    const summary = await screen.findByText('ERP pushes needing attention');
+    const card = summary.closest('details');
+    expect(card).not.toBeNull();
+    expect(card).not.toHaveAttribute('open');
+  });
+
+  it('counts the failed pushes in red at the right of the closed card, and no held count when none is held', async () => {
+    renderPage();
+    const count = await screen.findByTestId('push-failed-count');
+    expect(count).toHaveTextContent('1 failed');
+    expect(count.className).toMatch(/destructive/);
+    expect(screen.queryByTestId('push-held-count')).toBeNull();
+  });
+});

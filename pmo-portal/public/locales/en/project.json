@@ -914,6 +914,7 @@
       "updated": "Updated {{when}}"
     },
     "header": {
+      "holderRole": "project manager",
       "toast": {
         "linkCopied": "Project link copied",
         "linkCopyFailed": "Could not copy project link"

@@ -1147,7 +1147,9 @@ export function formatWeekdayLongDayMonth(d: Date): string {
  */
 const DAY_MONTH_SHAPE_LOCALE = 'en-GB';
 export function formatDayMonth(d: Date): string {
-  return dateFormatterFor('dayMonth', DAY_MONTH_SHAPE_LOCALE, {
+  // English keeps its day-before-month shape; any other language writes the day and month in its own words ("17 Des").
+  const locale = getDateLocale();
+  return dateFormatterFor('dayMonth', locale.startsWith('en') ? DAY_MONTH_SHAPE_LOCALE : locale, {
     day: '2-digit',
     month: 'short',
   }).format(d);

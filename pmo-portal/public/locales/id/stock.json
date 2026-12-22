@@ -477,7 +477,7 @@
       "enterQuantity": "Isi kuantitas dulu",
       "enterUnitCost": "Isi biaya satuan dulu",
       "linesLoading": "Barang masih dimuat",
-      "linesFailed": "Barang tidak dapat dimuat.",
+      "linesFailed": "Barang belum termuat",
       "notKeeper": "Hanya penjaga gudang ini yang dapat memposting",
       "notSaved": "Penerimaan belum tersimpan.",
       "cause": "Koneksi atau server bermasalah."
@@ -485,7 +485,9 @@
     "sections": {
       "where": "Lokasi",
       "lines": "Baris",
-      "details": "Detail"
+      "details": "Detail",
+      "linesName": "daftar barang",
+      "linesFailed": "Daftar barang tidak dapat dimuat."
     },
     "warehouse": "Gudang",
     "fromWarehouse": "Dari gudang",
@@ -1353,7 +1355,7 @@
     "order": "Pesanan pembelian",
     "chooseOrder": "Pilih pesanan",
     "orderNoun": "pesanan pembelian",
-    "searchOrders": "Cari berdasarkan nomor pesanan, judul, proyek, atau pemasok",
+    "searchOrders": "Cari berdasarkan nomor pesanan, judul, proyek, atau supplier",
     "moreOrders": "Tampilkan lebih banyak pesanan",
     "orderNameLoading": "Memuat nama pesanan…",
     "orderNameError": "Nama pesanan belum dimuat",

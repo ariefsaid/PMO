@@ -38,12 +38,12 @@ describe('desktop prefilled project work order', () => {
   it('does not replace or later reapply a default after a manual choice or clear', async () => {
     const view = render(app());
     const row = await screen.findByTestId('timesheets-row-attribution');
-    await userEvent.click(within(row).getByRole('button', { name: 'Edit work order and discipline' }));
-    await userEvent.click(within(row).getByRole('button', { name: 'Choose manual' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit work order and discipline' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Choose manual' }));
     state.orders = [order('sole')];
     view.rerender(app());
-    await waitFor(() => expect(within(row).getByTestId('attribution-value')).toHaveTextContent('manual'));
-    await userEvent.click(within(row).getByRole('button', { name: 'Clear order' }));
+    await waitFor(() => expect(screen.getByTestId('attribution-value')).toHaveTextContent('manual'));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear order' }));
     state.orders = [order('sole')];
     view.rerender(app());
     await waitFor(() => expect(row).not.toHaveTextContent('sole title'));
@@ -69,9 +69,9 @@ describe('desktop prefilled project work order', () => {
     state.orders = [order('sole')];
     state.sheets = [{ id: 'sheet', user_id: 'engineer', week_start_date: '2031-01-06', status: 'Draft', entries: [{ id: 'entry', project_id: 'p1', entry_date: '2031-01-06', hours: 2, work_order_id: 'saved', project: { name: 'Project One', code: 'P1' } }] }];
     render(app());
-    const row = await screen.findByTestId('timesheets-row-attribution');
-    await userEvent.click(within(row).getByRole('button', { name: 'Edit work order and discipline' }));
-    expect(within(row).getByTestId('attribution-value')).toHaveTextContent('saved');
+    await screen.findByTestId('timesheets-row-attribution');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit work order and discipline' }));
+    expect(screen.getByTestId('attribution-value')).toHaveTextContent('saved');
   });
 
   it('does not apply a pending default to a row deleted and added again', async () => {
@@ -90,9 +90,9 @@ describe('desktop prefilled project work order', () => {
 
   it('preserves a manual choice when the draft sheet loads after prefill', async () => {
     const view = render(app());
-    const row = await screen.findByTestId('timesheets-row-attribution');
-    await userEvent.click(within(row).getByRole('button', { name: 'Edit work order and discipline' }));
-    await userEvent.click(within(row).getByRole('button', { name: 'Choose manual' }));
+    await screen.findByTestId('timesheets-row-attribution');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit work order and discipline' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Choose manual' }));
     state.orders = [order('sole'), order('manual')];
     state.sheets = [{ id: 'sheet', user_id: 'engineer', week_start_date: '2031-01-06', status: 'Draft', entries: [{ id: 'entry', project_id: 'p2', entry_date: '2031-01-06', hours: 1, project: { name: 'Other project', code: 'P2' } }] }];
     view.rerender(app());

@@ -266,12 +266,13 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     renderPage('/finance/receivables', true);
 
     const expected = [
-      ['DRAFT-APPROVE', 'Draft · to approve'],
-      ['DRAFT-OWN', 'Draft · needs a second approver'],
+      // A draft's pill names the state; who must act is a muted line under it.
+      ['DRAFT-APPROVE', 'Draft'],
+      ['DRAFT-OWN', 'Draft'],
       ['UNPAID', 'Unpaid'],
-      // E12-REQ-01..05: overdue and part-paid-late rows carry their red state-map pill directly (no separate "12d late" badge).
-      ['PARTIAL', 'Partly paid · 12 days overdue'],
-      ['OVERDUE', '104 days overdue'],
+      // E12-REQ-01..05 (picture): a late invoice keeps its own state name and adds a separate red age pill.
+      ['PARTIAL', 'Partly paid'],
+      ['OVERDUE', 'Unpaid'],
       ['SETTLED', 'Paid'],
       ['CANCELLED', 'Cancelled'],
       ['ERP-SUBMITTED', 'Submitted'],
@@ -283,11 +284,15 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
       // status surface (owner ban 2026-10-29: pills are text-only, no dot).
       const pill = within(row).getByText(label).closest('[data-slot="badge"]');
       expect(pill).not.toBeNull();
-      expect(row.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
+      const late = number === 'PARTIAL' || number === 'OVERDUE';
+      expect(row.querySelectorAll('[data-slot="badge"]')).toHaveLength(late ? 2 : 1);
     }
+    expect(within(rowFor('DRAFT-APPROVE')).getByTestId('draft-note')).toHaveTextContent('To approve');
+    expect(within(rowFor('DRAFT-OWN')).getByTestId('draft-note')).toHaveTextContent('Needs a second approver');
     const partlyPaid = rowFor('PARTIAL');
-    // One age text, once: the red status pill carries it, nothing else in the row repeats it.
+    // One age text, once: its own red pill carries it, nothing else in the row repeats it.
     expect(partlyPaid.textContent?.match(/12 days overdue/g)).toHaveLength(1);
+    expect(within(partlyPaid).getByText('12 days overdue').closest('[data-slot="badge"]')?.className).toContain('text-hl-badge-danger-ink');
     expect(within(partlyPaid).queryByText('12d late')).toBeNull();
     expect(rowFor('OVERDUE').textContent?.match(/104 days overdue/g)).toHaveLength(1);
   });
@@ -321,7 +326,9 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     expect(card).toHaveTextContent('INV-MOBILE');
     expect(card).toHaveTextContent('Partly paid');
     expect(card).toHaveTextContent('30 Oct');
-    expect(card).toHaveTextContent(/of/);
+    // Amount, total and balance are three label and value lines.
+    expect(card).toHaveTextContent(/Total due\s*IDR 1,110,000/);
+    expect(card).toHaveTextContent(/Outstanding\s*IDR 500,000/);
     expect(card.querySelector('dl')).toBeNull();
   });
 

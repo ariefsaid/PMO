@@ -11,7 +11,7 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { type EditRow, computeTotals, diffEntries, editRowId, hasDuplicateRowKeys, timesheetRowKey, rebaseSavedRows, gridIsValid, parseHourCell, saveToastForChangeCount } from '@/src/lib/timesheet-edit';
 import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { formatDayRange, formatNumberExact, formatNumberMax2 } from '@/src/lib/format';
+import { formatDayRange, formatDayYear, formatNumberExact, formatNumberMax2 } from '@/src/lib/format';
 import { timesheetActions } from '@/src/lib/db/timesheetTransition';
 import { dayKey, planCopyLastWeekRows, weekSaveState } from './timesheetWeekModel';
 import { TimesheetStatus } from '../../types';
@@ -504,7 +504,11 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
     else moveWeek(delta);
   };
 
-  const weekRangeLabel = formatDayRange(weekStartDate, weekDates[6]);
+  // One month and the year, as drawn: "21 – 27 Dec 2026". A week across two months names both: "29 Dec – 4 Jan 2027".
+  const weekEnd = weekDates[6];
+  const weekRangeLabel = weekStartDate.getMonth() === weekEnd.getMonth() && weekStartDate.getFullYear() === weekEnd.getFullYear()
+    ? `${weekStartDate.getDate()} – ${formatDayYear(weekEnd)}`
+    : `${formatDayRange(weekStartDate, weekEnd).split(' – ')[0]} – ${formatDayYear(weekEnd)}`;
 
   // Submit affordance (FR-TS-004): only the owner of a Draft sheet for this week.
   const isOwner = currentTimesheet?.user_id === signedInUserId;

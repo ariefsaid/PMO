@@ -1,5 +1,4 @@
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
-import { InsetSection } from '@/src/components/blocks/RecordSection';
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -173,7 +172,7 @@ const BillingPlan: React.FC = () => {
       )}
     >
       <div className="min-w-0 p-3">
-      <InsetSection variant="surface" compact radius="compact" aria-label={t('billingPlan.summary', 'Month summary')} data-testid="billing-plan-summary" className="sticky top-0 z-10 mb-4">
+      <section aria-label={t('billingPlan.summary', 'Month summary')} data-testid="billing-plan-summary" className="sticky top-0 z-10 mb-4 bg-background">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="sm" onClick={() => setOffset((o) => o - 1)} aria-label={t('billingPlan.prevMonth', 'Previous month')}>‹</Button>
@@ -182,8 +181,8 @@ const BillingPlan: React.FC = () => {
           </div>
           <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())} disabled={picked.size === 0}>{t('billingPlan.clear', 'Clear picks')}</Button>
         </div>
-        <ListFigureBand framed className="mt-2" items={[
-          { key: 'target', label: t('billingPlan.target', 'Target'), value: target ? fmt(target.amount, target.currency) : t('billingPlan.noTarget', 'No target set'), valueTestId: 'billing-plan-target' },
+        <ListFigureBand className="mt-2" items={[
+          { key: 'target', label: t('billingPlan.target', 'Target'), value: target ? fmt(target.amount, target.currency) : <span className="block min-w-0 whitespace-normal break-words text-base">{t('billingPlan.noTarget', 'No target set')}</span>, valueTestId: 'billing-plan-target' },
           { key: 'picked', label: t('billingPlan.pickedTotal', { defaultValue: 'Picked ({{count}})', count: totals.pickedCount }), value: fmt(totals.counted, totals.countedCurrency), valueTestId: 'billing-plan-picked' },
           { key: 'remaining', label: totals.aboveTarget ? t('billingPlan.aboveTarget', 'Above target by') : t('billingPlan.leftToTarget', 'Left to target'), value: totals.remaining === null ? '—' : fmt(Math.abs(totals.remaining), totals.countedCurrency), valueTestId: 'billing-plan-remaining' },
         ]} />
@@ -197,7 +196,7 @@ const BillingPlan: React.FC = () => {
             {t('billingPlan.otherCurrency', { defaultValue: '{{amount}} picked in {{currency}}, not counted toward the target.', amount: formatCurrency(o.total, o.currency), currency: o.currency })}
           </p>
         ))}
-      </InsetSection>
+      </section>
 
       <div className="mb-4 max-w-sm">
         <Combobox searchSurface="project-picker" module="billing"

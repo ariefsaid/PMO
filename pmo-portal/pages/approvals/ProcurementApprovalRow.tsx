@@ -228,6 +228,10 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
                 currency={detail.data.currency}
               />
 
+              {attachments.length === 0 && <section>
+                <h3 className="mb-2 text-control font-semibold text-muted-foreground">{t('approvalRow.attachments', 'Attachments')}</h3>
+                <p className="text-control text-muted-foreground">{t('approvalRow.noAttachments', 'No attachments')}</p>
+              </section>}
               {attachments.length > 0 && <section>
                 <h3 className="mb-2 text-control font-semibold text-muted-foreground">{t('approvalRow.attachments', 'Attachments')}</h3>
                 {attachments.map(({ phase, parentId, files }) => <ProcurementFilesSubsection key={`${phase}:${parentId}`} phase={phase} parentId={parentId} procurementId={row.id} uploadedById={currentUser?.id ?? null} canWrite={false} files={files} hideHeading />)}
@@ -277,7 +281,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
             >
               {t('approvalRow.open', 'Open procurement')}
             </Link>}
-            {evidenceUnavailable && !detail.isPending && (detail.isError || detailMissing || budgetEvidence === 'error') && <span role="status" className="text-control text-muted-foreground">{t('approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}
+            {evidenceUnavailable && !detail.isPending && (detail.isError || detailMissing || budgetEvidence === 'error') && <span role="status" className="text-control text-muted-foreground">{t('approvalRow.evidenceNotLoaded', 'Evidence has not loaded. Reload it before you decide.')}</span>}
             {actionCluster}
           </div></DecisionBar>
         )}
@@ -302,6 +306,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
       <ReasonDialog
         open={pending === 'Rejected'}
         kind="return"
+        actionsInlineOnMobile
         {...reasonCopy}
         subject={t('approvalRow.rejectSubject', 'purchase request')}
         context={`${row.title} · ${money(row.total_value)}`}

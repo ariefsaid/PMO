@@ -20,7 +20,7 @@ function publishMaxHeight(): void {
  */
 export const MobileActionBar: React.FC<React.HTMLAttributes<HTMLDivElement> & {
   /** Choose the breakpoint and presentation of the shared dock. */
-  dock?: 'medium' | 'small' | 'phone' | 'form';
+  dock?: 'medium' | 'small' | 'phone' | 'form' | 'card';
 }> = ({
   dock,
   children,
@@ -76,7 +76,9 @@ export const MobileActionBar: React.FC<React.HTMLAttributes<HTMLDivElement> & {
       ref={barRef}
       data-mobile-action-bar=""
       className={cn(
-        dock && 'fixed inset-x-0 bottom-[var(--phone-nav-height)] border-t border-border bg-card p-3',
+        dock && dock !== 'card' && 'fixed inset-x-0 bottom-[var(--phone-nav-height)] border-t border-border bg-card p-3',
+        // The foot of a form card: it follows the form and sticks to the screen foot (above the phone navigation) while the card is taller than the screen.
+        dock === 'card' && 'sticky bottom-[var(--phone-nav-height)] z-20 rounded-b-card border-t border-border bg-card p-3 sm:bottom-0',
         dock === 'medium' && 'z-20 md:static md:border-0 md:bg-transparent md:p-0',
         dock === 'small' && 'z-20 sm:static sm:z-auto sm:border-0 sm:bg-transparent sm:p-0',
         // The form bar stays fixed to the window foot at every width, so a short form shows it in the first screen. From sm it spans the content area only.

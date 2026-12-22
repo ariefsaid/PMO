@@ -21,6 +21,7 @@ const detailRead = { isError: false, refetch: vi.fn() };
 // FR-L10N-020: this tree reads useOrgCurrency (org-denominated aggregates). Pinned here rather
 // than left to a real query. ⚑ At LINE-START — inside a neighbouring vi.mock it parses as a
 // syntax error and hides every real error beneath it.
+vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwnership: () => ({ data: undefined }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/hooks/useMedicalRelease', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useMedicalRelease')>()), useMedicalReleases: () => ({ data: [], isPending: false, isError: false, refetch: () => undefined }) }));
 vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => 'native' }));
@@ -254,7 +255,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     }];
     renderAs('Project Manager');
 
-    const queue = screen.getByRole('heading', { name: /waiting on your decision/i });
+    const queue = screen.getByRole('heading', { name: /^\d+ waiting$/ });
     const history = screen.getByText('Approved history and corrections');
     expect(queue.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(history.closest('details')).not.toHaveAttribute('open');
@@ -407,9 +408,9 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
   });
 
   it.each([
-    { amounts: [0.12, 0.95, 0.43], total: /USD\s*2$/ },
-    { amounts: [0.12, 0.38], total: /USD\s*0[.]50$/ },
-    { amounts: [9007199254740991, 1, 1], total: /USD\s*9,007,199,254,740,993$/ },
+    { amounts: [0.12, 0.95, 0.43], total: /\$2$/ },
+    { amounts: [0.12, 0.38], total: /\$0[.]50$/ },
+    { amounts: [9007199254740991, 1, 1], total: /\$9,007,199,254,740,993$/ },
   ])('rounds the exact sum of selected purchases: $amounts', async ({ amounts, total }) => {
     procState.data = amounts.map((amount, index) => ({ ...procRows[0], id: `sum-${index}`, title: `Sum ${index}`, total_value: amount }));
     const user = userEvent.setup();
@@ -429,8 +430,8 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     renderAs('Project Manager', '/approvals?scope=procurement');
     await user.click(screen.getByRole('checkbox', { name: 'Select all eligible items' }));
     const bar = screen.getByRole('group', { name: 'Bulk approve' });
-    expect(within(bar).getByText(/USD\s*0[.]50$/)).toBeVisible();
-    expect(within(bar).getByText(/IDR\s*1$/)).toBeVisible();
+    expect(within(bar).getByText(/\$0[.]50$/)).toBeVisible();
+    expect(within(bar).getByText(/IDR\s*1$|Rp\s*1$/)).toBeVisible();
     expect(within(bar).getByText('EUR —')).toBeVisible();
   });
 

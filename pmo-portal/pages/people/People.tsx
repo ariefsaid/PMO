@@ -238,6 +238,19 @@ const PeoplePage: React.FC = () => {
             pagination={{ page: currentPage, pageSize, onPageChange: setPage, onPageSizeChange: (size: number) => { setPageSize(size); setPage(1); } }}
             tableId="people-list"
             cardBelow={760}
+            // The phone card: the name with the code under it, then the other facts; no "Person code" row.
+            mobileCardTitle={(p) => <span className="block min-w-0">
+              <Link className="block font-semibold text-foreground underline-offset-2 hover:underline" to={`/equipment/people/${p.id}`}>{p.name}</Link>
+              {p.code && <span className="record-id block text-label text-muted-foreground">{p.code}</span>}
+            </span>}
+            mobileCardDetails={(p) => <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-control">
+              {columns.filter((column) => !['name', 'code'].includes(column.key) && !columnVisibility.hiddenColumns.has(column.key)).map((column) => {
+                const value = column.cell(p);
+                return value == null || value === false ? null : (
+                  <div key={column.key} className="min-w-0"><dt className="text-label text-muted-foreground">{column.header}</dt><dd className="min-w-0">{value}</dd></div>
+                );
+              })}
+            </dl>}
           />)}
       {editing && <PersonForm person={editing === 'new' ? undefined : editing} profileNames={profileNames} managerMode={managerMode} onClose={() => setEditing(null)} />}
       <MarkLeftDialog person={leaving} onClose={() => setLeaving(null)} />

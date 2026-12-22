@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { DisclosurePanel } from '@/src/components/blocks/DisclosurePanel';
 import { useTranslation } from 'react-i18next';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
@@ -54,9 +55,7 @@ export function EmployeeLinkConfirmSection() {
       className="mb-4"
       aria-label={t('approvals.employeeLinks.title', 'Employee links awaiting confirmation')}
     >
-      <h2 className="mb-2 text-control font-semibold text-muted-foreground">
-        {t('approvals.employeeLinks.title', 'Employee links awaiting confirmation')}
-      </h2>
+      <DisclosurePanel endArrow label={t('approvals.employeeLinks.title', 'Employee links awaiting confirmation')} trailing={links.data.length > 0 ? <span data-testid="employee-links-count" className="text-control font-normal tabular-nums text-muted-foreground">{links.data.length}</span> : null}>
       <EmployeeLinkConfirm
         links={links.data}
         profileOptions={profileOptions}
@@ -71,6 +70,7 @@ export function EmployeeLinkConfirmSection() {
           }
         }}
       />
+      </DisclosurePanel>
     </section>
   );
 }

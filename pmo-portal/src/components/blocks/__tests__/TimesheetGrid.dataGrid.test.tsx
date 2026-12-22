@@ -67,7 +67,7 @@ describe('timesheet week on the library data grid (owner ruling 21 Dec)', () => 
     expect(screen.getByTestId('tsgrid-grand-total')).toHaveTextContent('0');
   });
 
-  it('keeps the day columns and zero totals for an empty week with the empty line and add row inside the grid', () => {
+  it('keeps the day columns and zero totals for an empty week with the empty line inside the grid and no second add-row trigger', () => {
     viewport.desktop = true;
     render(<TimesheetGrid days={days} rows={[]} editable onAddRow={() => {}} addRowLabel="Add row"
       emptyContent={<div data-testid="timesheets-empty">No rows this week</div>} />);
@@ -76,7 +76,8 @@ describe('timesheet week on the library data grid (owner ruling 21 Dec)', () => 
     for (const i of days.keys()) expect(screen.getByTestId(`tsgrid-daily-total-${i}`)).toHaveTextContent('0');
     expect(screen.getByTestId('tsgrid-grand-total')).toHaveTextContent('0');
     expect(table.contains(screen.getByTestId('timesheets-empty'))).toBe(true);
-    expect(table.contains(screen.getByTestId('timesheets-add-project-control'))).toBe(true);
+    // The empty week carries its own add-row button in the empty line: no second trigger follows it.
+    expect(screen.queryByTestId('timesheets-add-project-control')).toBeNull();
     // Browser journeys find an empty week by "no row totals, empty line shown": the empty line and
     // the add-row line are body rows too, so a bare "tbody tr" count no longer means "has rows".
     expect(table.querySelectorAll('[data-testid^="tsgrid-row-total-"]')).toHaveLength(0);
@@ -89,12 +90,30 @@ describe('timesheet week on the library data grid (owner ruling 21 Dec)', () => 
       emptyContent={<div data-testid="timesheets-empty">No rows this week</div>} />);
     const stack = screen.getByTestId('tsgrid-mobile');
     expect(stack.contains(screen.getByTestId('timesheets-empty'))).toBe(true);
-    expect(within(screen.getByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' })).toBeInTheDocument();
+    expect(screen.queryByTestId('timesheets-add-project-control')).toBeNull();
     rerender(<TimesheetGrid days={days} rows={[]} editable onAddRow={() => {}} addRowLabel="Add row" draftRow={draft}
       emptyContent={<div data-testid="timesheets-empty">No rows this week</div>} />);
     expect(screen.queryByTestId('timesheets-empty')).toBeNull();
     const group = screen.getByRole('group', { name: 'New row' });
     expect(group.id).toBe('timesheets-new-row');
     expect(within(group).getByRole('button', { name: 'Add this row' })).toBeInTheDocument();
+  });
+
+  it.each([['desktop', true], ['phone', false]])('draws the edit control and the note on one line under the row identity (%s)', async (_name, desktop) => {
+    viewport.desktop = desktop as boolean;
+    render(<TimesheetGrid days={days} rows={[row]} editable notes={{ one: 'Pasang spool' }}
+      renderRowTools={() => <button type="button">Edit work order and discipline</button>} />);
+    const tools = screen.getByTestId('tsgrid-row-tools-one');
+    expect(within(tools).getByRole('button', { name: 'Edit work order and discipline' })).toBeInTheDocument();
+    expect(within(tools).getByRole('textbox', { name: /note/i })).toHaveValue('Pasang spool');
+    expect(tools).toHaveTextContent('Note:');
+  });
+
+  it('an empty note is a quiet "+ Note" button on the same line as the edit control', () => {
+    viewport.desktop = true;
+    render(<TimesheetGrid days={days} rows={[row]} editable renderRowTools={() => <button type="button">Edit</button>} />);
+    const tools = screen.getByTestId('tsgrid-row-tools-one');
+    expect(within(tools).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(within(tools).getByRole('button', { name: /Add note/ })).toBeInTheDocument();
   });
 });

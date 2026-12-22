@@ -16,16 +16,17 @@ export function ProjectStatusCell({ state, exception, lateDays, healthPending = 
     <div className="flex min-w-0 flex-col items-start gap-0.5">
       <div className="flex items-center gap-1">
         {exception === null
-          ? <StatusPill record="project" state={state} wrap className="whitespace-normal" />
+          ? <StatusPill record="project" state={state} className="whitespace-nowrap" />
           : (
-            <StatusPill variant={exception === 'overBudget' ? 'overdue' : 'warn'} wrap className="whitespace-normal">
-              {exception === 'overBudget'
-                ? tp('health.statusOverBudget', '{{status}} · over budget', { status: name })
-                : tp('health.statusAtRisk', '{{status}} · at risk', { status: name })}
-            </StatusPill>
+            <StatusPill variant={exception === 'overBudget' ? 'overdue' : 'warn'} className="whitespace-nowrap">{name}</StatusPill>
           )}
         {healthPending && <span aria-label={tp('common:ui.listState.loading', 'Loading…')} className="text-sm text-muted-foreground">…</span>}
       </div>
+      {exception !== null && (
+        <span className="text-control text-muted-foreground">
+          {exception === 'overBudget' ? tp('health.lineOverBudget', 'Over budget') : tp('health.lineAtRisk', 'At risk')}
+        </span>
+      )}
       {state === 'Won, Pending KoM' && <span className="text-control text-muted-foreground">{t('project.kickoffDetail', 'Waiting for kickoff')}</span>}
       {lateDays !== null && (
         // One form in every row: a second pill would read as a second status.

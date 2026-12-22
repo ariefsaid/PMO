@@ -746,8 +746,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         kind: 'text' as const,
         // Below 1280 the amount and status keep their room; project and requester move into the purchase cell.
         colClassName: 'hidden xl:table-cell',
-        size: 230,
-        minSize: 150,
+        size: 190,
+        minSize: 130,
         sortKey: 'project',
         // The budget category belongs to the project's budget, so it rides under the project name.
         cell: (row: ProcurementWithRefs) => (
@@ -775,8 +775,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         header: t('procurement.raisedBy', 'Raised by'),
         kind: 'text' as const,
         colClassName: 'hidden xl:table-cell',
-        size: 160,
-        minSize: 124,
+        size: 210,
+        minSize: 168,
         sortKey: 'owner',
         cell: (row: ProcurementWithRefs) => <OwnerCell name={row.requested_by?.full_name} empty={t('projectDetail.procurement.unassigned', 'Unassigned')} detail={TERMINAL_STATUSES.includes(row.status) ? undefined : ageText(derivationFor(row).age)} detailClassName={waitingLong(row, derivationFor(row).age) ? 'font-medium text-hl-badge-warning-ink' : undefined} />,
         exportValue: (row: ProcurementWithRefs) => row.requested_by?.full_name ?? '',

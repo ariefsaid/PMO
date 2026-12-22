@@ -159,6 +159,8 @@
     "lateFilter": "Late",
     "statusOverBudget": "{{status}} · over budget",
     "statusAtRisk": "{{status}} · at risk",
+    "lineOverBudget": "Over budget",
+    "lineAtRisk": "At risk",
     "pastEnd_one": "{{count}} day past end date",
     "pastEnd_other": "{{count}} days past end date",
     "ofProjects_one": "of {{count}} project",

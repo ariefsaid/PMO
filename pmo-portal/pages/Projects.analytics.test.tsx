@@ -6,6 +6,7 @@ import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import Projects from './Projects';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
+import { pickView } from '@/src/test/pickView';
 
 // project_detail_opened / filter_applied / search_used — 2026-07-13 wiring plan.
 // Mirrors Projects.test.tsx's mock harness; adds the analytics facade mock.
@@ -112,7 +113,7 @@ describe('Projects: project_detail_opened fires with a route PATTERN + source', 
 describe('Projects: filter_applied fires on the status SegFilter', () => {
   it('AC: switching to Ongoing fires filter_applied with the option-set size, never the label', async () => {
     renderPage();
-    fireEvent.click(screen.getByRole('tab', { name: /^Ongoing$/ }));
+    await pickView(/status filter/i, 'Ongoing');
     expect(analytics.trackFilterApplied).toHaveBeenCalledWith('status', 5, 'projects');
   });
 });

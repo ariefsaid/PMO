@@ -153,7 +153,7 @@ const StockDocumentDetail: React.FC = () => {
   };
 
   const lineCols: Column<StockDocumentLine>[] = useMemo(() => [
-    { key: 'no', header: '#', cell: (l) => <span className="tabular-nums">{l.line_no}</span>, exportValue: (l) => l.line_no },
+    { key: 'no', header: '#', size: 56, minSize: 48, cell: (l) => <span className="tabular-nums">{l.line_no}</span>, exportValue: (l) => l.line_no },
     {
       key: 'item', header: t('detail.columns.item'), rowHeader: true,
       cell: (l) => (<div className="min-w-0"><span className="block truncate record-id font-semibold text-foreground">{l.item?.code}</span><span className="block truncate text-sm text-muted-foreground">{l.item?.name}</span><StockItemTag name={l.item?.tag?.name} /></div>),
@@ -283,7 +283,7 @@ const StockDocumentDetail: React.FC = () => {
           ariaLabel={t('tabs.documents')}
           idBase="stock-document"
         >
-        <div className="flex max-w-5xl flex-col gap-[var(--space-panel-gap)]">
+        <div className="flex flex-col gap-[var(--space-panel-gap)]">
           {d.status === 'Draft' && settling && <StatusNotice tone="neutral" role="status">{t('detail.erp.settling')}</StatusNotice>}
           {d.status === 'Draft' && refusal && !settling && !held && (
             <StatusNotice tone="warning" role="alert">
@@ -344,7 +344,7 @@ const StockDocumentDetail: React.FC = () => {
             {entries.isError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void entries.refetch()} />}
             {entries.isPending && <ListState variant="loading" rows={2} />}
             {postedFromOdoo && <p className="text-sm text-muted-foreground">{t('detail.erp.entriesInOdoo')}</p>}
-            {!postedFromOdoo && !awaitingEvidence && !entries.isPending && !entries.isError && entryRows.length === 0 && <p className="text-sm text-muted-foreground">{t('detail.noEntries')}</p>}
+            {!postedFromOdoo && !awaitingEvidence && !entries.isPending && !entries.isError && entryRows.length === 0 && <p className="pb-4 text-sm text-muted-foreground">{t("detail.noEntries")}</p>}
             </div>
             {entryRows.length > 0 && <DataTable<StockLedgerRow> rows={entryRows} columns={entryCols} rowKey={(r) => String(r.seq)} tableId="stock-document-entries" accessibleName={t('detail.entries')} embedded />}
             {d.status === 'Posted' && !postedFromOdoo && !awaitingEvidence && <p className="px-4 py-3 text-sm"><Link className="underline" to={`/stock/ledger?document=${d.id}`}>{t('detail.openInLedger')}</Link></p>}

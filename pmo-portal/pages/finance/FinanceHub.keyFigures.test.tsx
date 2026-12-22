@@ -104,4 +104,19 @@ describe('the Finance hub opens with its key figure cards', () => {
     expect(within(card).getByText('Waiting for your decision (1)')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: /All 1 approval/ })).toHaveAttribute('href', '/approvals');
   });
+  it('draws the waiting block on the tinted surface and labels the groups: figures, waiting, off track, links', async () => {
+    w.list = { ...w.list, count: 1, entries: [entry('daily_report', 'd1', 'WO-7 · Slab')] };
+    renderHub();
+    const waiting = await screen.findByTestId('finance-hub-waiting');
+    expect(waiting.className).toContain('bg-waiting-surface');
+    const figures = screen.getByRole('region', { name: 'Finance areas' });
+    const offTrack = screen.getByTestId('group-label-off-track');
+    const attention = screen.getByRole('region', { name: /Needs attention|Waiting on Finance/ });
+    const ageing = screen.getByRole('region', { name: 'Ageing' });
+    const links = screen.getByTestId('group-label-links');
+    const inOrder = [figures, waiting, offTrack, attention, ageing, links];
+    inOrder.slice(1).forEach((el, i) => expect(inOrder[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+    expect(offTrack).toHaveTextContent('Off track');
+    expect(links).toHaveTextContent('Links');
+  });
 });

@@ -216,11 +216,11 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     spkState.required.add('p-solar-1');
     const view = renderAtUrl();
     expect(within(screen.getByTestId('timesheets-row-attribution')).getByRole('alert')).toHaveTextContent('Choose a work order. This project uses work orders.');
-    expect(within(screen.getByTestId('timesheets-footer')).getByRole('button', { name: /submit .* hours for week/i })).toBeDisabled();
+    expect(within(screen.getByTestId('timesheets-footer')).getByRole('button', { name: /^submit (.* hours for )?week/i })).toBeDisabled();
     view.unmount();
     spkState.required.clear();
     renderAtUrl();
-    expect(within(screen.getByTestId('timesheets-footer')).getByRole('button', { name: /submit .* hours for week/i })).toBeEnabled();
+    expect(within(screen.getByTestId('timesheets-footer')).getByRole('button', { name: /^submit (.* hours for )?week/i })).toBeEnabled();
   });
   it('copies last week rows into the empty draft week with shifted hours + note, and marks the week dirty (no silent write)', async () => {
     const lastMon = lastWeekStr();
@@ -329,7 +329,7 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     expect(screen.getByLabelText('Meridian Solar Phase 1, Mon hours')).toHaveValue('5');
   });
 
-  it('is disabled with a plain reason when the week is not a draft', () => {
+  it('is not offered when the week is not a draft', () => {
     const currentWeek = currentWeekStr();
     const lastWeek = lastWeekStr();
     sheetsState.data = [
@@ -342,10 +342,9 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     ];
     renderAtUrl();
 
-    expect(copyButton()).toBeDisabled();
-    expect(screen.getByTestId('timesheets-copy-reason')).toHaveTextContent(
-      'This week is no longer a draft'
-    );
+    // A week that is not a draft is read-only, as drawn: no copy control and no reason line.
+    expect(screen.queryByRole('button', { name: /^Copy last week/ })).toBeNull();
+    expect(screen.queryByTestId('timesheets-copy-reason')).toBeNull();
   });
 
   it('disables the copy action and shows its reason when last week has no logged time', () => {

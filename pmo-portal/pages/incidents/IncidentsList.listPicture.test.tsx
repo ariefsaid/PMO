@@ -51,6 +51,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1'
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer' }) }));
 
 import { IncidentsList } from './IncidentsList';
+import { expectView } from '@/src/test/pickView';
 
 const makeIncident = (over: Partial<IncidentRow>): IncidentRow => ({
   id: 'i1',
@@ -88,7 +89,7 @@ describe('Incidents list picture', () => {
 
   it('opens on the All view, which carries the count of every incident', () => {
     render(page());
-    expect(screen.getByRole('button', { name: /^All incidents\s*2$/ })).toHaveAttribute('aria-pressed', 'true');
+    expectView(/filter by status/i, 'All incidents');
     expect(screen.getByTestId('list-page-count')).toHaveTextContent(/^2 incidents$/);
     expect(screen.getByText('Leaking flange')).toBeInTheDocument();
   });

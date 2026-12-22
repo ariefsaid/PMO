@@ -115,6 +115,23 @@ describe('crew master', () => {
     expect(rows[0]).toHaveTextContent('Beta crew');
     expect(rows[1]).toHaveTextContent('Alpha crew');
   });
+  it('searches the crews by name or code from the same toolbar row as the column chooser', async () => {
+    const user = userEvent.setup();
+    h.crews = [
+      { id: 'c2', code: 'C2', name: 'Alpha crew', kind: 'own', field_controller_id: null, vendor_company_id: null },
+      { id: 'c1', code: 'C1', name: 'Beta crew', kind: 'own', field_controller_id: null, vendor_company_id: null },
+    ];
+    render(<ToastProvider><CrewList creating={false} onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
+    const search = screen.getByRole('searchbox', { name: /search crews/i });
+    expect(search.closest('div[class*="justify-between"]')).toContainElement(screen.getByRole('button', { name: /columns/i }));
+    await user.type(search, 'beta');
+    expect(screen.getAllByRole('row').slice(1)).toHaveLength(1);
+    expect(screen.getByText('Beta crew')).toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, 'zzz');
+    expect(screen.getByText('No crew matches this search.')).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: /search crews/i })).toBeInTheDocument();
+  });
   it('fix/walk-people item 7: one field picks someone or types a new name, and places them with one atomic action; no login field here', async () => {
     const user = userEvent.setup();
     h.crews = [{ id: 'crew', code: 'C1', name: 'Crew one', kind: 'own', field_controller_id: null, vendor_company_id: null }];

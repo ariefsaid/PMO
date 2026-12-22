@@ -109,7 +109,7 @@ export function projectsToolbar({
         trackFilterApplied('status', FILTERS.length, 'projects');
       },
       ariaLabel: t('projects.filters.ariaLabel', 'Status filter'),
-      semantics: 'tabs',
+      semantics: 'menu',
     },
     filterBuilder: <React.Suspense fallback={<span role="status">{t('common:ui.listState.loading', 'Loading…')}</span>}><ProjectFilterBuilder model={model} t={t} canViewMoney={canViewMoney} /></React.Suspense>,
     activeFilterCount: workingSetToQuery(model.workingSet ?? {}, canViewMoney).rules.length,

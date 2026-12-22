@@ -36,11 +36,22 @@ describe('purchase type settings (#2697)', () => {
     expect(screen.queryByRole('button', { name: 'Retire' })).not.toBeInTheDocument();
   });
 
-  it('an empty list says there are no purchase types yet, with the add form as its fix', () => {
+  it('an empty list says there are no purchase types yet and offers one add button, not an open form', async () => {
     h.empty = true;
     renderPage();
     expect(screen.getByText('No purchase types yet.')).toBeInTheDocument();
-    expect(screen.getByText('Add type')).toBeInTheDocument();
+    expect(screen.queryByTestId('purchase-type-new')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Name (English)')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add purchase type' }));
+    expect(screen.getByLabelText('Name (English)')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add purchase type' })).not.toBeInTheDocument();
+  });
+
+  it('an empty list offers a non-Admin no add button', () => {
+    h.empty = true; h.role = 'Engineer';
+    renderPage();
+    expect(screen.getByText('No purchase types yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add purchase type' })).not.toBeInTheDocument();
   });
 
   it('no sentence under the title explains the list', () => {

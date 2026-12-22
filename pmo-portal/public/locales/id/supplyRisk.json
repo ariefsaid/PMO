@@ -40,7 +40,7 @@
     "projectLevel": "Pesanan tingkat proyek (tanpa $t(common:terms.clientWorkOrder))"
   },
   "warning": {
-    "anonymousSupplier": "Pemasok",
+    "anonymousSupplier": "Supplier",
     "lead": "Peringatan supplier",
     "body": "berstatus {{status}} dan memiliki pesanan terbuka pada $t(common:terms.clientWorkOrder) ini.",
     "purchaseBody": "berstatus {{status}}."

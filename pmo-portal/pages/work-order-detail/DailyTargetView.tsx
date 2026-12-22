@@ -64,6 +64,7 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   const unreadable = shown.filter((d) => !rows.includes(d) && daily?.days[d.date] !== undefined).length;
   const quiet = shown.length - rows.length - unreadable;
   const monthLabel = formatUtcMonthYearFull(new Date(`${month}T00:00:00Z`));
+  const sectionTitle = t('daily.sectionTitle', 'Daily target · {{month}}', { month: monthLabel });
   const targetToDateLabel = t('figures.dailyTargetToDate', 'Daily target to date');
   const targetToDateBasis = month === currentMonth ? t('figures.dailyTargetBasis', 'This month, daily targets summed') : t('figures.dailyTargetSelectedBasis', '{{month}}, daily targets summed', { month: monthLabel });
   const monthTargetLabel = month === currentMonth ? t('figures.dailyTargetMonth', 'Daily target this month') : t('figures.dailyTargetSelected', 'Daily target in {{month}}', { month: monthLabel });
@@ -84,12 +85,12 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
     </div>
   );
 
-  if (q.isPending) return <RecordSection title={title} data-testid="wo-page-daily-target"><ListState variant="loading" rows={3} /></RecordSection>;
+  if (q.isPending) return <RecordSection title={sectionTitle} data-testid="wo-page-daily-target"><ListState variant="loading" rows={3} /></RecordSection>;
   if ((q.error as { code?: string } | null)?.code === '42501') {
-    return <RecordSection title={title} data-testid="wo-page-daily-target"><p role="status" className="text-control text-muted-foreground">{t('restricted', 'The revenue plan is restricted for your role.')}</p></RecordSection>;
+    return <RecordSection title={sectionTitle} data-testid="wo-page-daily-target"><p role="status" className="text-control text-muted-foreground">{t('restricted', 'The revenue plan is restricted for your role.')}</p></RecordSection>;
   }
   if (q.isError) {
-    return <RecordSection title={title} data-testid="wo-page-daily-target"><ListState variant="error" title={t('daily.loadError', 'The daily target could not be loaded.')} retryLabel={t('retry', 'Try again')} onRetry={() => void q.refetch()} /></RecordSection>;
+    return <RecordSection title={sectionTitle} data-testid="wo-page-daily-target"><ListState variant="error" title={t('daily.loadError', 'The daily target could not be loaded.')} retryLabel={t('retry', 'Try again')} onRetry={() => void q.refetch()} /></RecordSection>;
   }
   if (!data) return null;
 
@@ -119,7 +120,7 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   // Nothing to compare yet: no target, nothing earned, nothing waiting and no cost in the month. Say so once and offer the one fix.
   if (!data.hasTarget && rows.length === 0 && undated === null) {
     return (
-      <RecordSection title={title} data-testid="wo-page-daily-target" actions={<>{nav}{plan && <Button variant="outline" size="sm" onClick={() => setEntering(true)}>{t('enter', 'Enter plan')}</Button>}</>}>
+      <RecordSection title={sectionTitle} data-testid="wo-page-daily-target" actions={<>{nav}{plan && <Button variant="outline" size="sm" onClick={() => setEntering(true)}>{t('enter', 'Enter plan')}</Button>}</>}>
         {monthOnly && <dl className="mb-3 grid grid-cols-2 gap-x-6 gap-y-4 text-control">
           {figure('wo-daily-mtd-target', targetToDateLabel, none, targetToDateCaption, inStrip)}
           {figure('wo-daily-month-target', monthTargetLabel, none, monthTargetCaption, inStrip)}
@@ -150,7 +151,7 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   ];
   return (
     <div className="flex flex-col gap-[var(--space-section)]" data-testid="wo-page-daily-target">
-      <RecordSection title={title} actions={nav}>
+      <RecordSection title={sectionTitle} actions={nav}>
         {monthOnly ? (
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-control sm:grid-cols-2">
             {figure('wo-daily-mtd-target', targetToDateLabel, data.hasTarget ? money(data.mtdTarget) : none, targetToDateCaption, inStrip && monthOnly)}

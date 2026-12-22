@@ -12,7 +12,7 @@ import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import type { TaxTreatment } from '@/src/lib/db/procurementLifecycle';
 import { deriveArDueDate } from '@/src/lib/repositories/revenueDisplay';
 import { statusLabel, statusVariantOf, type StatusState } from '@/src/lib/status/statusMap';
-import { invoiceGross, invoiceNumber, isPartlyPaid, overpaidBy, paidToDate } from '@/src/lib/revenue/nativeInvoice';
+import { invoiceGross, invoiceNumber, overpaidBy, paidToDate } from '@/src/lib/revenue/nativeInvoice';
 import { OdooOutcome } from '@/src/components/revenue/OdooOutcome';
 import type { OdooOutcome as OdooOutcomeValue } from '@/src/lib/procurement/odooOutcome';
 
@@ -36,6 +36,12 @@ interface Props {
     variant: StatusVariant;
     partlySettled: boolean;
     receiptAwaitingOdoo?: boolean;
+    /** A late invoice: its age as its own red pill, beside the pill that names its state. */
+    lateLabel?: string;
+    stateLabel?: string;
+    /** A draft's muted line: who must act on it. */
+    noteLabel?: string;
+    stateVariant?: StatusVariant;
     odooOutcome?: OdooOutcomeValue | null;
     odooOffline?: boolean;
   };
@@ -134,10 +140,20 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
       const receiptAwaitingOdoo = status.receiptAwaitingOdoo === true;
       const mappedState: StatusState<'salesInvoice'> = status.partlySettled ? 'PartlyPaid' : inv.status;
       const legacyLabel = statusLabel('salesInvoice', mappedState, t);
-      // Embedded (the receivables list): the desktop table's coloured pill needs its own 8px vertical
-      // inset, or the label sits flush against the tint (impeccable cramped-padding). The shared pill
-      // keeps DESIGN.md's 20px spec elsewhere; the desktop row has room for the taller chip.
-      const pill = <StatusPill wrap={embedded} className={embedded ? 'max-w-full py-2' : undefined} variant={embedded || receiptAwaitingOdoo ? status.variant : statusVariantOf('salesInvoice', mappedState)}>{embedded || receiptAwaitingOdoo ? status.label : legacyLabel}</StatusPill>;
+      // Embedded (the receivables list): a late invoice shows its state and, beside it, a red age pill.
+      const splitLate = embedded && !receiptAwaitingOdoo && status.lateLabel != null && status.stateLabel != null;
+      const draftNote = embedded && status.noteLabel != null && status.stateLabel != null;
+      const pill = draftNote
+        ? <span className="flex min-w-0 flex-col items-start gap-1">
+          <StatusPill dot variant={status.stateVariant ?? 'neutral'}>{status.stateLabel}</StatusPill>
+          <span data-testid="draft-note" className="text-xs text-muted-foreground">{status.noteLabel}</span>
+        </span>
+        : splitLate
+        ? <span className="flex min-w-0 flex-col items-start gap-1">
+          <StatusPill dot variant={status.stateVariant ?? 'neutral'}>{status.stateLabel}</StatusPill>
+          <StatusPill dot variant="overdue">{status.lateLabel}</StatusPill>
+        </span>
+        : <StatusPill dot wrap={embedded} className={embedded ? 'max-w-full' : undefined} variant={embedded || receiptAwaitingOdoo ? status.variant : statusVariantOf('salesInvoice', mappedState)}>{embedded || receiptAwaitingOdoo ? status.label : legacyLabel}</StatusPill>;
       // The invoice keeps its own status; Odoo's word is added only while something is unsettled (a settled invoice is the normal case).
       if (!status.odooOutcome || status.odooOutcome.cls === 'confirmed') return pill;
       return <span className="flex min-w-0 flex-col items-start gap-1">{pill}<OdooOutcome outcome={status.odooOutcome} unreachable={status.odooOffline} compact /></span>;
@@ -295,19 +311,31 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
     const due = deriveArDueDate(inv.invoice_date, inv.erp_payment_terms_days, inv.erp_due_date, inv.received_date);
     const unknown = (inv.status === 'Unpaid' || inv.status === 'Submitted') && inv.erp_outstanding_amount == null;
     const total = invoiceGross(inv);
-    const partial = isPartlyPaid(inv);
     const fullProject = projectLabelOf(inv);
     const project = inv.customer_name && fullProject?.startsWith(`${inv.customer_name} `) ? fullProject.slice(inv.customer_name.length).replace(/^[\s—–-]+/, '') : fullProject;
     return <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <div className="flex w-full min-w-0 flex-col gap-0.5 text-control text-muted-foreground">
         <span className="min-w-0 break-words">{project ? `${project} · ${projectManagerNameOf(inv)}` : projectManagerNameOf(inv)}</span>
-        <span className="min-w-0 break-words">{deliveryLabelOf(inv)}</span>
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         {statusColumn.cell(inv)}
         <span className="shrink-0 text-control text-muted-foreground">{due ? formatDay(due) : '—'}</span>
+        {/* The delivery text sits beside the due date. */}
+        <span data-testid="invoice-card-delivery" className="min-w-0 text-control text-muted-foreground">{deliveryLabelOf(inv)}</span>
       </div>
-      <span className="text-right text-control tabular">{inv.tax_treatment === 'inclusive' ? t('finance:receivables.mobileInvoiceAmountInclusive', 'Invoice total incl. PPN') : inv.tax_treatment === 'exclusive' ? t('finance:receivables.mobileInvoiceAmount', 'Invoice total excl. PPN') : t('finance:receivables.mobileInvoiceAmountUnspecified', 'Invoice amount')}: {inv.amount == null ? '—' : listMoney(inv.amount, inv.currency)}{total != null && total !== inv.amount && <span className="block">{inv.status === 'Paid' ? t('finance:receivables.invoiceTotalAmount', 'Invoice total {{amount}}', { amount: listMoney(total, inv.currency) }) : t('financeCopy.totalDueAmount', 'Total due {{amount}}', { amount: listMoney(total, inv.currency) })}</span>}{unknown ? null : inv.erp_outstanding_amount != null && inv.status !== 'Paid' && inv.status !== 'Cancelled' && <span className="block text-muted-foreground">{t('financeCopy.outstanding', 'Outstanding')}: {listMoney(inv.erp_outstanding_amount, inv.currency)}{partial && total != null && <span> {t('finance:receivables.ofTotal', 'of {{total}}', { total: listMoney(total, inv.currency) })}</span>}</span>}</span>
+      {/* Three label and value lines, the values aligned right (amount, total, balance). */}
+      <div className="grid w-full min-w-0 grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-xs tabular">
+        <span className="whitespace-nowrap text-muted-foreground">{inv.tax_treatment === 'inclusive' ? t('finance:receivables.mobileInvoiceAmountInclusive', 'Invoice total incl. PPN') : inv.tax_treatment === 'exclusive' ? t('finance:receivables.mobileInvoiceAmount', 'Invoice total excl. PPN') : t('finance:receivables.mobileInvoiceAmountUnspecified', 'Invoice amount')}</span>
+        <span className="text-right">{inv.amount == null ? '—' : listMoney(inv.amount, inv.currency)}</span>
+        {total != null && total !== inv.amount && <>
+          <span className="whitespace-nowrap text-muted-foreground">{inv.status === 'Paid' ? t('finance:receivables.invoiceTotalLabel', 'Invoice total') : t('finance:receivables.totalDueLabel', 'Total due')}</span>
+          <span className="text-right">{listMoney(total, inv.currency)}</span>
+        </>}
+        {!unknown && inv.erp_outstanding_amount != null && inv.status !== 'Paid' && inv.status !== 'Cancelled' && <>
+          <span className="text-muted-foreground">{t('financeCopy.outstanding', 'Outstanding')}</span>
+          <span className="whitespace-nowrap text-right">{listMoney(inv.erp_outstanding_amount, inv.currency)}</span>
+        </>}
+      </div>
     </div>;
   };
 
