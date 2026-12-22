@@ -456,7 +456,7 @@ const WorkOrderDetail: React.FC = () => {
                   ? { label: t('orderValue', 'Order value'), value: null, state: 'unknown' as const, caption: t('headerFacts.unknown', 'Not yet known') }
                   : { label: t('orderValue', 'Order value'), figure: true, value: <span data-testid="wo-order-value">{formatTableMoney(row.order_value, row.currency ?? '') ?? '—'}</span>, caption: Number(row.order_value) === 0 ? t('headerFacts.zeroValue', 'No order value recorded') : undefined },
               allocations.isError || boq.isError || bastList.isError
-                ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'failed' as const }
+                ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'failed' as const, onRetry: () => { void allocations.refetch(); void bastList.refetch(); } }
                 : allocations.isPending || boq.isPending || bastList.isPending || !checksReady
                   ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'loading' as const }
                   : progress?.overallPercent == null

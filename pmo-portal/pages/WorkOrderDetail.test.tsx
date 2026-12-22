@@ -458,7 +458,7 @@ describe('WorkOrderDetail', () => {
     const acceptances = q(undefined, { isError: true });
     h.alloc = allocations; h.boq = boq; h.basts = acceptances;
     await renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: 'Retry' }));
     expect(allocations.refetch).toHaveBeenCalledTimes(1);
     expect(boq.refetch).not.toHaveBeenCalled();
     expect(acceptances.refetch).toHaveBeenCalledTimes(1);
@@ -987,7 +987,7 @@ describe('WorkOrderDetail', () => {
     h.basts = q(undefined, { isError: true, refetch });
     await renderPage();
     expect(screen.queryByTestId('scope-pct-b1')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
+    await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
     await openArea(/Documents and safety/);
     expect(screen.queryByText('No visible documents are linked to this work order yet.')).toBeNull();

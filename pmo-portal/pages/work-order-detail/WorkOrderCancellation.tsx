@@ -24,5 +24,5 @@ export function WorkOrderCancellation({ id, reason, at }: { id: string; reason: 
   const loading = history.isPending || Boolean(actorId && profiles.isPending);
   const person = loading ? t('decision.cancelActorLoading', 'Loading person…')
     : (!history.isError && !profiles.isError && profiles.data?.[0]?.full_name?.trim()) || null;
-  return <ReturnedBanner record="workOrder" reason={reason} person={person} at={at} className="-mx-4 -mt-3 mb-3 rounded-none border-x-0 border-t-0" />;
+  return <ReturnedBanner dateOnly record="workOrder" reason={reason} person={person} at={at} className="-mx-4 -mt-3 mb-3 rounded-none border-x-0 border-t-0" />;
 }

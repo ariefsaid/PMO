@@ -252,7 +252,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             {recordNumber != null && <span className="record-id shrink-0 text-sm text-muted-foreground">{recordNumber}</span>}
             {status != null && status !== false && <span className={cn(
               // The pill is never cut: its words wrap before they would ellipsize.
-              'min-w-0 max-w-full self-baseline [overflow-wrap:anywhere] [&_[data-slot=badge]]:gap-1 [&_[data-slot=badge]]:before:size-1.5 [&_[data-slot=badge]]:before:shrink-0 [&_[data-slot=badge]]:before:rounded-full [&_[data-slot=badge]]:before:bg-current [&_[data-slot=badge]]:before:content-[\'\'] [&>*]:h-auto [&>*]:min-h-5 [&>*]:whitespace-normal [&>*>span]:overflow-visible [&>*>span]:break-words',
+              'min-w-0 max-w-full self-baseline [overflow-wrap:anywhere] [&>*]:h-auto [&>*]:min-h-5 [&>*]:whitespace-normal [&>*>span]:overflow-visible [&>*>span]:break-words',
               statusNoShrinkOnMobile && 'max-sm:shrink-0',
               statusBelowMetaOnMobile && 'col-span-2 row-start-3 justify-self-start sm:col-span-1 sm:row-start-auto',
             )}><StatusDotProvider>{status}</StatusDotProvider></span>}
