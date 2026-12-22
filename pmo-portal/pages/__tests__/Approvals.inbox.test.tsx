@@ -276,7 +276,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     expect(queryScopeButton(/Customer invoices/i)).not.toBeInTheDocument();
 
     await userEvent.click(scopeButton(/Expense claims/i));
-    expect(screen.getByRole('link', { name: 'EXP-1' })).toHaveAttribute('href', '/expenses/ex1');
+    expect(screen.getByRole('link', { name: /Open claim/i })).toHaveAttribute('href', '/expenses/ex1');
     expect(scopeButton(/Expense claims/i)).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -481,7 +481,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     expenseState.data = [{ claim: { id: 'ex1', created_at: '2026-06-03', status: 'Submitted', claimant_id: 'other', claim_number: 'EXP-1', title: 'Travel', amount: 250, currency: 'USD', claimant: { full_name: 'Colleague' } }, route: { route: 'project', approvers: [{ id: 'me' }] } }];
     const user = userEvent.setup();
     renderAs('Project Manager', '/approvals?scope=expense');
-    await user.click(screen.getByRole('link', { name: 'EXP-1' }));
+    await user.click(screen.getByRole('link', { name: /Open claim/i }));
     expect(screen.getByTestId('approval-location')).toHaveTextContent('/expenses/ex1');
   });
 
@@ -535,7 +535,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     procState.data = [];
     tsState.data = [];
     renderAs('Project Manager');
-    expect(screen.getByText(/all caught up/i)).toBeInTheDocument();
+    expect(screen.getByText(/nothing is waiting on you/i)).toBeInTheDocument();
   });
 
   it('procurement query error shows a per-section retry (procurement scope active)', () => {

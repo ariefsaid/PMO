@@ -243,8 +243,8 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     // Selecting the expense row previews its existing decision/link controls (INV-1)
     await userEvent.click(within(queue).getByRole('button', { name: /Site hotel/i }));
     const preview = screen.getByTestId('approvals-preview-region');
-    expect(within(preview).getByRole('link', { name: 'EXP-14' })).toHaveAttribute('href', '/expenses/ex1');
-    expect(within(preview).getByRole('link', { name: /Review and decide/i })).toHaveAttribute('href', '/expenses/ex1');
+    expect(within(preview).getByRole('link', { name: /Open claim/i })).toHaveAttribute('href', '/expenses/ex1');
+    expect(within(preview).getByText('EXP-14')).toBeInTheDocument();
 
     // Selecting the daily report row previews its record link (INV-1)
     await userEvent.click(within(queue).getByRole('button', { name: /WO-12 · Foundation/i }));
@@ -693,13 +693,13 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     // Go to page 2 (EXP-026), follow the record link, then return via Back
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     await userEvent.click(screen.getByRole('button', { name: /Expense claim 26/ }));
-    await userEvent.click(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: 'EXP-026' }));
+    await userEvent.click(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: /Open claim/i }));
     await userEvent.click(screen.getByRole('button', { name: 'Return from expense' }));
 
     await waitFor(() => {
       expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
       expect(screen.getByRole('button', { name: /Expense claim 26/ })).toHaveAttribute('aria-pressed', 'true');
-      expect(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: 'EXP-026' })).toBeInTheDocument();
+      expect(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: /Open claim/i })).toBeInTheDocument();
     });
   });
 
@@ -731,8 +731,8 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     // Expense isolation
     const v1 = renderApprovals('/approvals?scope=expense', 1440);
     await userEvent.click(screen.getByRole('button', { name: /Beta Flight/ }));
-    expect(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: 'EXP-2' })).toBeInTheDocument();
-    expect(within(screen.getByTestId('approvals-preview-region')).queryByRole('link', { name: 'EXP-1' })).toBeNull();
+    expect(within(screen.getByTestId('approvals-preview-region')).getByText('EXP-2')).toBeInTheDocument();
+    expect(within(screen.getByTestId('approvals-preview-region')).queryByText('EXP-1')).toBeNull();
     v1.unmount();
 
     // Leave isolation

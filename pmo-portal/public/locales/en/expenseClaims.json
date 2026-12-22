@@ -106,6 +106,7 @@
   },
   "approvals": {
     "nextItem": "Next: {{title}}",
+    "openClaim": "Open claim",
     "reviewDecision": "Review and decide"
   },
   "kind": {

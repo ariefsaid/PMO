@@ -106,6 +106,7 @@
   },
   "approvals": {
     "nextItem": "Berikutnya: {{title}}",
+    "openClaim": "Buka klaim",
     "reviewDecision": "Tinjau dan putuskan"
   },
   "kind": {
