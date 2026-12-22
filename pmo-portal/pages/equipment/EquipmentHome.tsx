@@ -67,7 +67,7 @@ const MachinesView: React.FC = () => {
           action={may('create', 'equipmentAsset', writeCtx) ? { label: t('equipment:home.newEquipment', 'New equipment'), onClick: () => setCreating(true) } : undefined} />
       )}
       {!assets.isError && rows.length > 0 && <MachineStatusSection embedded partial={Boolean(firstPage?.truncated || rows.length >= LIST_LIMIT)} rows={rows} onProblem={setProblem} />}
-      {!assets.isError && <div><GroupLabel id="position">{t('equipment:home.groupPosition', 'Position')}</GroupLabel>
+      {!assets.isError && <div className="mt-[var(--space-panel-gap)]"><GroupLabel id="position">{t('equipment:home.groupPosition', 'Position')}</GroupLabel>
         <div className="grid items-start gap-[var(--space-panel-gap)] min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <KPIRow dashboardCount={1} aria-label={t('equipment:home.machineCount', 'Machines')}><KPITile icon="equipment" tone="blue" label={t('equipment:home.machineCount', 'Machines')} value={assets.isPending ? t('common:ui.listState.loading', 'Loading…') : assets.total ?? null} testId="equipment-machine-total" /></KPIRow>
           {canMetrics && <Card><section aria-label={t('equipment:home.availabilityHeading', 'Availability this month')}>
@@ -98,7 +98,7 @@ const MachinesView: React.FC = () => {
       {(firstPage?.truncated || rows.length >= LIST_LIMIT) && <p role="status" className="px-3 pb-3 text-sm text-muted-foreground">
         {t('equipment:home.firstPage', 'Showing the first {{count}} machines. The rest are under Availability.', { count: LIST_LIMIT })}</p>}
       {/* Links last (hub order): the pages the hub opens. */}
-      <div><GroupLabel id="links">{t('equipment:home.groupLinks', 'Links')}</GroupLabel><EquipmentNavigation hours={false} /></div>
+      <div className="mt-[var(--space-panel-gap)]"><GroupLabel id="links">{t('equipment:home.groupLinks', 'Links')}</GroupLabel><EquipmentNavigation hours={false} /></div>
       {creating && <AssetFormModal onClose={() => setCreating(false)} />}
     </ListPage>
   );
