@@ -34,7 +34,7 @@ test('JOB-HR the HR Officer forms a crew and adds two people to it', async ({ pa
     await form.getByLabel(/^(Name|Nama)/).fill(`${run} crew`);
     await form.getByRole('button', { name: /^(Create crew|Buat kru)$/ }).click();
     await expect(visibleToast(page, /Crew created|Kru dibuat/)).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('row', { name: new RegExp(`${code}.*${run} crew`) })).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: `${run} crew` }).filter({ hasText: code })).toBeVisible();
 
     await page.getByRole('button', { name: new RegExp(`(Show the people in|Tampilkan anggota) ${run} crew`) }).click();
     for (const person of people) {
@@ -49,7 +49,7 @@ test('JOB-HR the HR Officer forms a crew and adds two people to it', async ({ pa
 
     // Goal: after a reload the crew is still listed and its people panel shows both people.
     await page.reload();
-    await expect(page.getByRole('row', { name: new RegExp(`${code}.*${run} crew`) })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('row').filter({ hasText: `${run} crew` }).filter({ hasText: code })).toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: new RegExp(`(Show the people in|Tampilkan anggota) ${run} crew`) }).click();
     for (const person of people) await expect(page.getByRole('row', { name: new RegExp(person) })).toBeVisible({ timeout: 20_000 });
   } finally {

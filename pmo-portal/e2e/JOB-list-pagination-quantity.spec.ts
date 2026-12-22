@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { need, serviceClient } from './support/jobFixtures';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
+import { chooseStatus } from './support/statusFilter';
 
 test.setTimeout(120_000);
 
@@ -23,7 +24,7 @@ test('a project manager filters, pages and opens a quantity change request', asy
     if (!first || !last) throw new Error('The fixture requests were not returned');
     await manager.signIn(page);
     await page.goto(`/quantity-changes?project=${project.id}`);
-    await page.getByRole('button', { name: /^Draft/i }).click();
+    await chooseStatus(page, /^Draft/i);
     await expect(page.locator(`a[href="/quantity-changes/${first.id}"]`)).toBeVisible();
     await page.getByRole('button', { name: 'Next page' }).click();
     await expect(page.locator(`a[href="/quantity-changes/${last.id}"]`)).toBeVisible();

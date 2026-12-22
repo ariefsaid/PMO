@@ -78,7 +78,7 @@ test('JOB-E06-01 project manager filters Approvals by kind chip, pages to page 2
   await expect(page).toHaveURL(/scope=procurement/);
   await expect(page).toHaveURL(/page=2/);
   await expect(page.getByTestId('approvals-queue-pagination-summary')).toHaveText(/26.*26.*26/);
-  await expect(pagination.getByRole('button', { name: /^(Page 2|Halaman 2)$/i })).toHaveAttribute('aria-current', 'page');
+  await expect(pagination).toContainText(/2 \/ 2/);
   await expect(pagination.getByRole('button', { name: /^(Next|Berikutnya)$/i })).toBeDisabled();
   await expect(queueList.getByRole('button', { name: new RegExp(`${tag} item 26`) })).toBeVisible();
 

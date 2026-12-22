@@ -27,9 +27,10 @@ test('engineer reloads a stale attribution before correcting the draft', async (
     await page.getByRole('option', { name: new RegExp(fx.workOrders[0].number) }).click();
     await add.getByRole('button', { name: 'Add this row' }).click();
     const summary = page.getByTestId('timesheets-row-attribution');
-    const edit = summary.getByRole('button', { name: 'Edit work order and discipline' });
-    const picker = summary.getByRole('combobox', { name: 'Work order' });
-    const hours = page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run} project.*${fx.workOrders[0].number}.*Mon hours`) });
+    const grid = page.getByTestId('tsgrid-table');
+    const edit = grid.getByRole('button', { name: 'Edit work order and discipline' });
+    const picker = grid.getByRole('combobox', { name: 'Work order' });
+    const hours = grid.getByRole('textbox', { name: new RegExp(`${run} project.*${fx.workOrders[0].number}.*Mon hours`) });
     await hours.fill('2');
     const save = page.getByTestId('timesheets-footer').getByRole('button', { name: 'Save draft' });
     await save.click();

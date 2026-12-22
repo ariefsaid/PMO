@@ -23,7 +23,7 @@ test('JOB-CF-EQ-6 the Admin finds the monthly plan, or where to turn it on, from
     await turnOn.click();
     await expect(page).toHaveURL(/\/equipment-plans\/settings$/);
     await expect(page.getByRole('heading', { name: 'Monthly plan settings' })).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: 'The monthly plan is on' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'The monthly plan is on' })).toBeVisible();
   }
 });
 
