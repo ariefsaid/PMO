@@ -149,7 +149,7 @@ const PayablesPage: React.FC = () => {
       key: 'procurement',
       header: t('financeHub:hub.fix.payables.procurement', 'Procurement'),
       kind: 'text',
-      size: 160, maxSize: 190,
+      size: 130, minSize: 120, maxSize: 160,
       cell: (row) => <div className="min-w-0 max-w-[11rem]"><div className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium" title={row.procurement.title}>{row.procurement.title}</div><div className={row.procurement.code ? 'record-id' : 'text-control text-muted-foreground'}>{procurementReference(row)}</div></div>,
       exportValue: (row) => `${row.procurement.title} · ${procurementReference(row)}`,
     },
@@ -216,7 +216,7 @@ const PayablesPage: React.FC = () => {
       exportValue: (row) => (row.amount === null ? '' : row.amount / 100),
     },
     {
-      key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 196, minSize: 184,
+      key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 224, minSize: 208,
       cell: (row) => <NextStepButton tone={statusOf(row) === 'scheduled' ? 'accent' : 'warning'} aria-label={t('financeHub:hub.fix.payables.reviewSupplier', 'Review: {{supplier}}', { supplier: row.procurement.vendor?.name ?? row.procurement.title })} onClick={(event) => { event.stopPropagation(); navigate(`/procurement/${row.procurement.id}`, { state: { recordContext: { origin: 'finance-payables' } } }); }}>{t('financeHub:hub.fix.payables.review', 'Review')}</NextStepButton>,
     },
   ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, statusOf, navigate]);
@@ -393,7 +393,7 @@ const PayablesPage: React.FC = () => {
           {columns.filter((column) => column.key !== 'supplier' && column.kind !== 'actions' && !columnVisibility.hiddenColumns.has(column.key)).map((column) => {
             const value = column.cell(row);
             return value == null || value === false || value === '' ? null : (
-              <div key={column.key} className="min-w-0"><dt className="text-label text-muted-foreground">{column.header}</dt><dd className="min-w-0 [&>div]:items-start [&>div]:text-left">{value}</dd></div>
+              <div key={column.key} className={column.key === 'status' ? 'col-span-2 min-w-0' : 'min-w-0'}><dt className="text-label text-muted-foreground">{column.header}</dt><dd className={column.key === 'status' ? 'min-w-0 [&>*]:max-w-none [&_.truncate]:overflow-visible [&_.truncate]:text-clip' : 'min-w-0 [&>div]:items-start [&>div]:text-left'}>{value}</dd></div>
             );
           })}
         </dl>}
