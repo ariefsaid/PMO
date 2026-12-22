@@ -30,7 +30,8 @@ test('JOB-E09-4 managers filter exceptions and engineers retain their existing f
     await expect(summary.getByText('Left to bill', { exact: true })).toBeVisible();
     const chips = page.getByTestId('work-orders-filter-chips');
     for (const [key, label, id] of [['late', 'Late', ids[0]], ['over', 'Over budget', ids[1]]] as const) {
-      await page.getByTestId(`work-orders-tile-${key}`).click();
+      // A tile is a button once its figure has loaded.
+      await page.locator(`button[data-testid="work-orders-tile-${key}"]`).click();
       await expect(chips).toContainText('Status');
       await expect(chips).toContainText(label);
       await expect(rows).toHaveCount(1);

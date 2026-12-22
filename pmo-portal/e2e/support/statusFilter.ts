@@ -20,5 +20,8 @@ export async function expectStatus(page: Page, name: RegExp): Promise<void> {
   const { tab, select } = parts(page, name);
   await expect(tab.or(select).first()).toBeVisible({ timeout: 20_000 });
   if (await tab.isVisible()) await expect(tab).toHaveAttribute(await tab.getAttribute('aria-pressed') === null ? 'aria-selected' : 'aria-pressed', 'true');
-  else await expect(select.locator('option:checked')).toHaveText(name);
+  else {
+    // An option may carry its count after the name, as in "Ongoing 16".
+    await expect.poll(async () => name.test((await select.locator('option:checked').innerText()).replace(/\s+\d+$/, '').trim())).toBe(true);
+  }
 }
