@@ -56,9 +56,9 @@ describe('unrecorded deal figures', () => {
     expect(goInput).toBeEnabled();
     expect(getInput).toBeEnabled();
     fireEvent.blur(goInput);
-    expect(saveProbability).toHaveBeenCalledWith(expect.anything(), 'go');
+    expect(saveProbability).toHaveBeenCalledWith(expect.anything(), 'go', true);
     fireEvent.blur(getInput);
-    expect(saveProbability).toHaveBeenCalledWith(expect.anything(), 'get');
+    expect(saveProbability).toHaveBeenCalledWith(expect.anything(), 'get', true);
     expect(saveProbability).toHaveBeenCalledTimes(2);
   });
 });
