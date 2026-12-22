@@ -214,7 +214,8 @@
     "recordCostsNext": "Catat biaya aktual atau isi rencana biaya untuk melihat kinerja.",
     "recordNext": "Catat kemajuan atau biaya untuk melihat kinerja.",
     "scheduledWork": "Nilai kerja terjadwal",
-    "scheduledBasis": "Garis lurus mulai ke selesai"
+    "scheduledBasis": "Garis lurus mulai ke selesai",
+    "sectionTitle": "Indeks kinerja biaya dan jadwal"
   },
   "earnedBilled": {
     "title": "Pendapatan yang dihasilkan dan yang ditagih",

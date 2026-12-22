@@ -214,7 +214,8 @@
     "recordCostsNext": "Record actual costs or enter a cost plan to see performance.",
     "recordNext": "Record progress or costs to see performance.",
     "scheduledWork": "Scheduled work value",
-    "scheduledBasis": "Straight line from start to finish"
+    "scheduledBasis": "Straight line from start to finish",
+    "sectionTitle": "Cost and schedule performance index"
   },
   "earnedBilled": {
     "title": "Earned and billed revenue",

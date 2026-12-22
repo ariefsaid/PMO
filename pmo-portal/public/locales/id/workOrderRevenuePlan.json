@@ -98,7 +98,8 @@
     "allQuiet": "Belum ada hari di {{month}} yang memiliki target, pendapatan, atau biaya.",
     "quiet_one": "1 hari tanpa catatan",
     "quiet_other": "{{count}} hari tanpa catatan",
-    "waiting": "Menunggu validasi"
+    "waiting": "Menunggu validasi",
+    "sectionTitle": "Target harian · {{month}}"
   },
   "dailyRollup": {
     "title": "Target harian, bulan berjalan",
@@ -141,5 +142,6 @@
     "stripTitle": "Rencana dan target",
     "scheduleBasis": "Rencana pendapatan sampai kini",
     "stripAsOf": "Per {{date}}"
-  }
+  },
+  "sectionTitle": "Kurva rencana pendapatan vs aktual"
 }

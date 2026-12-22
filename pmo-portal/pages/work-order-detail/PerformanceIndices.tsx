@@ -143,13 +143,14 @@ const PerformancePanel: React.FC<{ projectId: string; workOrderId: string; recor
   const { t } = useTranslation('workOrderPva');
   const query = useProjectPerformance(projectId, true, ...(scope ? [scope] as const : []));
   const title = t('performance.title', 'Cost and schedule performance');
+  const sectionTitle = t('performance.sectionTitle', 'Cost and schedule performance index');
   const allowed = (query.error as { code?: string } | null)?.code !== '42501';
   const pendingFigure: PlanFigureEntry[] = allowed && (query.isPending || query.isError || !query.data) ? [{ key: 'scheduled', label: t('performance.scheduledWork', 'Scheduled work value'), value: null, caption: t('performance.scheduledBasis', 'Straight line from start to finish'), state: query.isPending ? 'loading' : 'error' }] : [];
   usePlanFigureReport('performance-state', pendingFigure, () => void query.refetch());
-  if (query.isPending) return <RecordSection title={title} data-testid="wo-page-performance"><ListState variant="loading" rows={2} /></RecordSection>;
+  if (query.isPending) return <RecordSection title={sectionTitle} data-testid="wo-page-performance"><ListState variant="loading" rows={2} /></RecordSection>;
   if (query.isError || !query.data) {
     return (
-      <RecordSection title={title} data-testid="wo-page-performance">
+      <RecordSection title={sectionTitle} data-testid="wo-page-performance">
         <ListState variant="error" title={t('performance.loadError', 'Cost and schedule performance could not be loaded.')} retryLabel={t('performance.retry', 'Try again')} onRetry={() => { if (scope) void scope.invalidate(projectId).then(() => query.refetch()); else void query.refetch(); }} />
       </RecordSection>
     );
@@ -159,7 +160,7 @@ const PerformancePanel: React.FC<{ projectId: string; workOrderId: string; recor
   const perf = row ? deriveWorkOrderPerformance(row, bands) : null;
   const asOfText = row ? formatIsoDay(row.asOf) : asOf ? formatIsoDay(asOf) : '';
   return (
-    <RecordSection title={title} data-testid="wo-page-performance">
+    <RecordSection title={sectionTitle} data-testid="wo-page-performance">
       <PerformanceHelp title={title} bands={bands} />
       {asOfText && <p className="mb-3 text-control text-muted-foreground" data-testid="wo-page-performance-asof">{t('performance.asOf', 'As of {{date}}', { date: asOfText })}</p>}
       {perf && (perf.cpi.state === 'not-comparable' || perf.spi.state === 'not-comparable') && <OtherCurrencyNote />}
