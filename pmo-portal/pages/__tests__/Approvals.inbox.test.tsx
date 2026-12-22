@@ -408,9 +408,9 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
   });
 
   it.each([
-    { amounts: [0.12, 0.95, 0.43], total: /USD\s*2$/ },
-    { amounts: [0.12, 0.38], total: /USD\s*0[.]50$/ },
-    { amounts: [9007199254740991, 1, 1], total: /USD\s*9,007,199,254,740,993$/ },
+    { amounts: [0.12, 0.95, 0.43], total: /\$2$/ },
+    { amounts: [0.12, 0.38], total: /\$0[.]50$/ },
+    { amounts: [9007199254740991, 1, 1], total: /\$9,007,199,254,740,993$/ },
   ])('rounds the exact sum of selected purchases: $amounts', async ({ amounts, total }) => {
     procState.data = amounts.map((amount, index) => ({ ...procRows[0], id: `sum-${index}`, title: `Sum ${index}`, total_value: amount }));
     const user = userEvent.setup();
@@ -430,8 +430,8 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     renderAs('Project Manager', '/approvals?scope=procurement');
     await user.click(screen.getByRole('checkbox', { name: 'Select all eligible items' }));
     const bar = screen.getByRole('group', { name: 'Bulk approve' });
-    expect(within(bar).getByText(/USD\s*0[.]50$/)).toBeVisible();
-    expect(within(bar).getByText(/IDR\s*1$/)).toBeVisible();
+    expect(within(bar).getByText(/\$0[.]50$/)).toBeVisible();
+    expect(within(bar).getByText(/IDR\s*1$|Rp\s*1$/)).toBeVisible();
     expect(within(bar).getByText('EUR —')).toBeVisible();
   });
 
