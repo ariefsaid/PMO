@@ -1,3 +1,4 @@
+import { DisclosurePanel } from '@/src/components/blocks/DisclosurePanel';
 import { AttentionRow } from '@/src/components/blocks/AttentionRow';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -53,10 +54,8 @@ export function PushAttentionSection() {
       className="mb-4"
       aria-label={t('approvals.pushAttention.title', 'ERP pushes needing attention')}
     >
-      <h2 className="mb-2 text-control font-semibold text-muted-foreground">
-        {t('approvals.pushAttention.title', 'ERP pushes needing attention')}
-      </h2>
-      <div className="space-y-1.5">
+      <DisclosurePanel label={t('approvals.pushAttention.title', 'ERP pushes needing attention')}>
+      <div className="mt-2 space-y-1.5">
         {data.map((row) => {
           const canRetry = may('push_timesheet', 'timesheet', {
             currentUserId: currentUser?.id,
@@ -119,6 +118,7 @@ export function PushAttentionSection() {
           );
         })}
       </div>
+      </DisclosurePanel>
     </section>
   );
 }

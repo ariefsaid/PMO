@@ -38,7 +38,7 @@ export const DecisionQueueHeader: React.FC<{
       )}
       {showSort && selected === 0 && (
         <span className="ml-auto inline-flex min-w-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
-          <Icon name="sort" className="size-3" />
+          <Icon name="sort" className="size-3 shrink-0" />
           {t('sortCaption', 'Oldest waiting first, then largest')}
         </span>
       )}

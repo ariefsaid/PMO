@@ -58,3 +58,10 @@ it('tints the chosen row with the pale blue fill', () => {
   render(<DecisionQueueRow item={row} selected onSelect={vi.fn()} emphasizeWait={false} />);
   expect(screen.getByTestId('queue-row-head').closest('div[class*="bg-primary/10"]')).not.toBeNull();
 });
+
+it('keeps the sort icon at its size beside the caption on a narrow line', () => {
+  render(<DecisionQueueHeader count={11} eligible={0} selected={0} onSelectAll={vi.fn()} showSort />);
+  const icon = screen.getByTestId('approvals-waiting-summary').querySelector('svg');
+  expect(icon).not.toBeNull();
+  expect(icon?.getAttribute('class')).toMatch(/shrink-0/);
+});

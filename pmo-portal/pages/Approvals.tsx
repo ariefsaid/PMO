@@ -1260,9 +1260,6 @@ const ApprovalsPageBody: React.FC = () => {
 
             {/* E06-REQ-20: the four non-decision sections stay below the queue with all gates and actions intact. */}
             <div className="mt-5 pb-3 empty:hidden">
-              <MedicalReleaseSection />
-              {hasTimesheetRole && <PushAttentionSection />}
-              {hasTimesheetRole && <EmployeeLinkConfirmSection />}
               {canApproveTimesheets && (
                 <ReopenableApprovedSection
                   hasPending={
@@ -1274,6 +1271,9 @@ const ApprovalsPageBody: React.FC = () => {
                   }
                 />
               )}
+              {hasTimesheetRole && <PushAttentionSection />}
+              {hasTimesheetRole && <EmployeeLinkConfirmSection />}
+              <MedicalReleaseSection />
             </div>
           </div>
         </div>
