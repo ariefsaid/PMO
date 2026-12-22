@@ -96,9 +96,9 @@ describe('breakdown section states', () => {
     screen.getByRole('button', { name: 'Open cost records' }).click();
     expect(onOpenLedger).toHaveBeenCalled();
   });
-  it('shows one message and one retry when the section fails, not a retry per figure tile', () => {
+  it('keeps the six figure tiles in place, failed, when the section fails, each with its retry beside the section retry', () => {
     render(<I18nextProvider i18n={i18n('en')}><MemoryRouter><PlanVsActualSection workOrderId="w" query={failedQuery} disciplines={[]} /></MemoryRouter></I18nextProvider>);
-    expect(screen.getAllByRole('button', { name: /retry/i })).toHaveLength(1);
-    expect(screen.queryByTestId('wo-cost-figures')).toBeNull();
+    expect(screen.getAllByTestId(/^wo-cost-figure-/)).toHaveLength(6);
+    expect(screen.getAllByRole('button', { name: /retry/i })).toHaveLength(7);
   });
 });

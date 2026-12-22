@@ -802,6 +802,8 @@ describe('WorkOrderDetail', () => {
     h.canBilling = false;
     await renderPage('cost');
     expect(screen.queryByTestId('wo-page-pva')).toBeNull();
+    // With no breakdown above it, the ledger is the only cost content and stays drawn.
+    expect(document.getElementById('work-order-cost-ledger')).not.toBeNull();
   });
   it('AC-WORP-001 shows number, title, status, project and order value', async () => {
     await renderPage();

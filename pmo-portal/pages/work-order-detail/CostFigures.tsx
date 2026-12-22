@@ -14,11 +14,13 @@ interface Props {
   retry: () => void;
   /** Opens the cost ledger, which the cost tab does not draw by default. */
   onOpenLedger?: () => void;
+  /** How many categories are over their own plan. Shown in the difference caption once category plans are known. */
+  overCategories?: number;
   onOpenPlan?: () => void;
 }
 
 /** The six values are the existing work-order rollup and its existing variance helper. */
-export const CostFigures: React.FC<Props> = ({ work, figures, failed = false, loading = false, retry, onOpenLedger, onOpenPlan }) => {
+export const CostFigures: React.FC<Props> = ({ work, figures, failed = false, loading = false, retry, onOpenLedger, overCategories = 0, onOpenPlan }) => {
   const { t } = useTranslation('workOrderPva');
   const variance = figures ? planVariance(figures.plan.direct_budget, figures.direct) : null;
   const currency = work?.currency ?? '';
@@ -28,7 +30,7 @@ export const CostFigures: React.FC<Props> = ({ work, figures, failed = false, lo
   const entries = [
     { key: 'plan', label: t('figures.plan', 'Cost plan'), value: figures?.plan.direct_budget, caption: zero(figures?.plan.direct_budget) ? t('figures.zeroPlan', 'Direct cost plan is zero') : t('figures.planBasis', 'Direct cost, whole work order') },
     { key: 'actual', label: t('figures.actual', 'Actual cost'), value: figures?.direct, caption: zero(figures?.direct) ? t('figures.zeroActual', 'Recorded direct cost is zero') : t('figures.actualBasis', 'Recorded direct cost') },
-    { key: 'difference', label: t('figures.difference', 'Cost difference'), value: variance?.by, caption: variance?.state === 'over' ? t('figures.overBasis', 'Over the direct cost plan') : t('figures.leftBasis', 'Remaining direct cost plan') },
+    { key: 'difference', label: t('figures.difference', 'Cost difference'), value: variance?.by, caption: variance?.state === 'over' ? (overCategories > 0 ? t('figures.overCategories', { count: overCategories, defaultValue_one: 'Over plan, {{count}} category', defaultValue_other: 'Over plan, {{count}} categories' }) : t('figures.overBasis', 'Over the direct cost plan')) : t('figures.leftBasis', 'Remaining direct cost plan') },
     { key: 'revenue', oldId: 'wo-page-pva-revenue', label: t('figures.revenue', 'Billed revenue'), value: revenue, caption: zero(revenue) ? t('figures.zeroRevenue', 'Billed revenue is zero') : t('figures.revenueBasis', 'Invoices for this work order') },
     { key: 'margin', oldId: 'wo-page-pva-direct-margin', label: t('figures.margin', 'Direct margin'), value: figures?.directMargin.amount, caption: t('figures.marginBasis', 'Revenue less direct cost') },
     { key: 'result', oldId: 'wo-page-pva-result', label: t('figures.result', 'After shared cost'), value: figures?.result.amount, caption: t('figures.resultBasis', 'Margin less shared cost') },

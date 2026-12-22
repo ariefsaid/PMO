@@ -54,7 +54,7 @@ const costLine = (extra: Partial<WorkOrderCostLine>): WorkOrderCostLine => ({
   workOrderId: 'wo-1',
   disciplineId: null,
   occurredOn: '2026-11-10',
-  reference: 'EQ-1 · Welding machine 4',
+  reference: 'Welding machine 4 · EQ-1',
   quantity: 1,
   quantityUnit: 'days',
   ...extra,
@@ -163,8 +163,8 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
       rollup: rollupProject({ workOrders, lines: allAmountLines, plans: [], split: null, restricted: false }),
     };
     const rawCostLines: WorkOrderCostLine[] = [
-      ...sixEquipmentDays.map((l) => costLine({ recordId: l.recordId!, occurredOn: l.occurredOn, reference: 'EQ-1 · Welding machine 4', quantity: l.quantity, quantityUnit: l.quantityUnit })),
-      costLine({ recordId: 'eq-7', occurredOn: '2026-11-25', reference: 'EQ-2 · Genset 100 kVA', quantity: 5, quantityUnit: 'days' }),
+      ...sixEquipmentDays.map((l) => costLine({ recordId: l.recordId!, occurredOn: l.occurredOn, reference: 'Welding machine 4 · EQ-1', quantity: l.quantity, quantityUnit: l.quantityUnit })),
+      costLine({ recordId: 'eq-7', occurredOn: '2026-11-25', reference: 'Genset 100 kVA · EQ-2', quantity: 5, quantityUnit: 'days' }),
       costLine({ source: 'expense_claim', recordId: 'cl-1', occurredOn: '2026-11-22', reference: 'EXP-1 · Site transport', quantity: null, quantityUnit: null }),
     ];
     const groups = buildCostView(rawCostLines, {
@@ -214,10 +214,10 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
 
     const welderItem = screen.getByTestId('wo-category-item-equipment-0');
     const gensetItem = screen.getByTestId('wo-category-item-equipment-1');
-    expect(welderItem.textContent).toContain('EQ-1 · Welding machine 4');
+    expect(welderItem.textContent).toContain('Welding machine 4 · EQ-1');
     expect(welderItem.textContent).toContain('6 days');
     expect(welderItem.textContent).toContain(formatTableMoney('600.00', 'IDR'));
-    expect(gensetItem.textContent).toContain('EQ-2 · Genset 100 kVA');
+    expect(gensetItem.textContent).toContain('Genset 100 kVA · EQ-2');
     expect(gensetItem.textContent).toContain('5 days');
     expect(gensetItem.textContent).toContain(formatTableMoney('250.00', 'IDR'));
 
@@ -259,8 +259,8 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     const date = within(line).getByText(/26 Nov 2026/);
     expect(date.className).toContain('text-muted-foreground');
     expect(date.className).toContain('font-normal');
-    expect(date.closest('span.block')?.className ?? '').toContain('pl-14');
-    expect(within(item).getAllByRole('button')[0].className).toContain('pl-4');
+    expect(date.closest('th')?.className ?? '').toContain('ps-18');
+    expect(item.querySelector('th')?.className ?? '').toContain('ps-10');
     const cells = within(line).getAllByRole('cell');
     expect(within(cells[3]).getByRole('link', { name: 'Open record' })).toBeInTheDocument();
     expect(date.textContent).not.toContain('Open record');
@@ -276,12 +276,12 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     expect(ledger.className).not.toContain('underline');
   });
 
-  it('says "Unknown" under the dash when a category has no plan, so the difference keeps its meaning', () => {
+  it('says "Not known yet" under the dash when a category has no plan, so the difference keeps its meaning', () => {
     render(<Harness />);
     const category = screen.getByTestId('wo-category-equipment');
     const cells = within(category).getAllByRole('cell');
-    expect(cells[2].textContent).toContain('—');
-    expect(cells[2].textContent).toContain('Unknown');
+    expect(cells[0].textContent).toContain('—');
+    expect(cells[0].textContent).toContain('Not known yet');
   });
 
   it('reaches the machine\'s remaining lines through the ledger link and keeps four lines after a collapse', () => {
@@ -329,7 +329,7 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     fireEvent.click(ledgerLink);
 
     // Filtered CostSection keeps only EQ-1 · Welding machine 4 lines and hides EQ-2 and expense claims.
-    expect(screen.getByTestId('cost-machine-filter')).toHaveTextContent('EQ-1 · Welding machine 4');
+    expect(screen.getByTestId('cost-machine-filter')).toHaveTextContent('Welding machine 4 · EQ-1');
     expect(screen.getByTestId('cost-line-eq-6')).toBeInTheDocument();
     expect(screen.getByTestId('cost-line-eq-1')).toBeInTheDocument();
     expect(screen.queryByTestId('cost-line-eq-7')).toBeNull();
@@ -368,11 +368,13 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     const welderCard = screen.getByTestId('wo-category-item-equipment-0');
     expect(within(welderCard).queryByText('Rencana')).toBeNull();
     expect(within(welderCard).queryByText('Selisih')).toBeNull();
-    expect(within(welderCard).getByText('Aktual')).toBeVisible();
+    // A phone item is one line: its name and its amount at the right, with no figure labels.
+    expect(welderCard.textContent).toMatch(/Rp\s?600/);
 
     fireEvent.click(within(welderCard).getByRole('button'));
     const lineCard = await screen.findByTestId('wo-category-line-eq-6');
-    expect(within(lineCard).getByRole('link', { name: 'Buka catatan' })).toHaveAttribute('href', '/equipment/assets/asset-welder');
+    // On a phone the whole dated line opens its record.
+    expect(lineCard).toHaveAttribute('href', '/equipment/assets/asset-welder');
     expect(screen.queryByRole('button', { name: 'Tampilkan 2 baris lagi' })).toBeNull();
     expect(within(await screen.findByTestId('wo-category-ledger-equipment-0')).getByRole('button', { name: 'Lihat 6 baris di buku biaya' })).toHaveClass('min-h-11', 'max-sm:pl-0');
   });
