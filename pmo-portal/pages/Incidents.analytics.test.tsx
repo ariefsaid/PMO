@@ -54,6 +54,7 @@ vi.mock('@/src/auth/impersonation', () => ({
 
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
 import Incidents from './Incidents';
+import { pickView } from '@/src/test/pickView';
 
 const seed = [
   {
@@ -90,9 +91,9 @@ afterEach(() => {
 });
 
 describe('Incidents: filter_applied fires on the status SegFilter', () => {
-  it('AC: switching to Closed fires filter_applied with the option-set size', () => {
+  it('AC: switching to Closed fires filter_applied with the option-set size', async () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: /^Closed$/ }));
+    await pickView(/filter by status/i, 'Closed');
     expect(analytics.trackFilterApplied).toHaveBeenCalledWith('status', 5, 'incidents');
   });
 });

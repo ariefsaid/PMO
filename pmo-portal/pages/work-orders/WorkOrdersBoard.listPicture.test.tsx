@@ -155,15 +155,28 @@ describe('Still missing, as the picture draws it', () => {
 });
 
 describe('rows and strip as the picture draws them', () => {
-  it('shows the title on one truncated line above the number, and the project on one truncated line', () => {
+  it('shows a dash for the cost and billed of a draft order, and the pale red pill on the worst over-budget row only', () => {
+    h.rows = [{ ...row('wo-1', 'Bridge work', 'Draft', 2), cost: { currency: 'USD', direct: '0', plan: '200' } }, { ...row('wo-2', 'Pump work', 'Issued', 3), cost: { currency: 'USD', direct: '500', plan: '200' } }];
+    renderBoard();
+    expect(screen.queryByTestId('wo-cost-wo-1')).toBeNull();
+    expect(screen.queryByTestId('wo-billed-wo-1')).toBeNull();
+    expect(screen.getByText(/Over budget by/)).toHaveClass('bg-destructive/10');
+  });
+  it('names what the search finds', () => {
+    renderBoard();
+    expect(screen.getByPlaceholderText('Search work orders, titles or projects')).toBeInTheDocument();
+  });
+  it('draws the count as a bold number and muted words', () => {
+    renderBoard();
+    expect(screen.getByTestId('list-page-count').querySelector('.font-semibold')).toHaveTextContent('3');
+  });
+  it('shows the title on one clamped line above the number, and the project on two small muted lines', () => {
     renderBoard();
     const title = screen.getAllByTitle('Bridge work')[0];
-    expect(title).toHaveClass('truncate');
-    expect(title).not.toHaveClass('line-clamp-2');
+    expect(title).toHaveClass('line-clamp-1');
     expect(title.closest('tr')).toHaveTextContent('WO-1');
     const project = screen.getAllByTitle('Tower A')[0];
-    expect(project).toHaveClass('truncate');
-    expect(project).not.toHaveClass('line-clamp-2');
+    expect(project).toHaveClass('line-clamp-2', 'text-muted-foreground');
   });
   it('words the money figures as "of n" so the caption stays on the figure line, and keeps the work order noun on the counts', () => {
     renderBoard();

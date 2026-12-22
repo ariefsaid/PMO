@@ -175,7 +175,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
         const metadata = [clientName, ids, endClientName].filter(Boolean).join(' · ');
         return (
           // A separator never ends a line: each "·" travels with the clause after it (nowrap to the clause's first word).
-          <span className="flex min-w-0 flex-wrap items-baseline gap-x-1" title={metadata} onClick={(event) => event.stopPropagation()}>
+          <span className="block min-w-0 line-clamp-1" title={metadata} onClick={(event) => event.stopPropagation()}>
             {clientName && <span className="min-w-0 break-words"><CompanyNameLink companyId={p.client_id} name={clientName} className="inline" /></span>}
             {/* Each id is its own piece, so the line wraps between the PMO number and the code; one very long id ends in an ellipsis inside the cell. */}
             {idPieces.map((piece, index) => (
@@ -226,7 +226,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
                   e.preventDefault();
                   onOpen(p);
                 }}
-                className="min-w-0 flex-1 break-words text-left font-semibold hover:text-primary-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="line-clamp-1 min-w-0 flex-1 break-words text-left font-semibold hover:text-primary-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 title={p.name}
                 aria-describedby={projectDisplayName(p) !== p.name ? `project-legal-${p.id}` : undefined}
               >

@@ -596,6 +596,8 @@
     "phoneWorstFirst": "Late first",
     "phoneUnsorted": "Original order",
     "searchShort": "Search",
+    "searchPlaceholder": "Search work orders, titles or projects",
+    "searchPhone": "Search work orders",
     "workInHand": "Work in hand",
     "group": {
       "label": "Group by"

@@ -519,7 +519,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       );
     }
     return (
-      <div data-testid={viewsConfig.semantics === 'menu' ? undefined : 'status-filter-scroll'} className="inline-flex min-w-0 max-w-full items-center gap-2">
+      <div data-testid="status-filter-scroll" className="inline-flex min-w-0 max-w-full items-center gap-2">
           <NativeSelect
             aria-label={viewsConfig.ariaLabel}
             size="sm"

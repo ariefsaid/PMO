@@ -33,6 +33,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1'
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.realRole }) }));
 
 import SiteReports from './SiteReports';
+import { viewMenu } from '@/src/test/pickView';
 
 const row = (id: string, status: string, crew_name: string | null = null, person_name: string | null = null) => ({ id, work_date: '2026-03-10', work_order_label: `WO ${id}`, author_name: 'Field One', status, crew_name, person_name });
 const renderAt = (url = '/site-reports') => render(<QueryClientTestProvider><MemoryRouter initialEntries={[url]}><SiteReports /></MemoryRouter></QueryClientTestProvider>);
@@ -78,7 +79,7 @@ describe('site reports list', () => {
     h.rows = [{ ...row('a', 'submitted'), work_date: '2026-03-01' }, row('b', 'draft')];
     renderAt();
     expect(screen.queryByTestId('dsr-queue')).toBeNull();
-    expect(screen.getByRole('button', { name: /Waiting to validate/ })).toHaveTextContent('3');
+    expect(within(viewMenu(/^Status$/)).getByRole('option', { name: /Waiting to validate/ })).toHaveTextContent('3');
     expect(screen.getAllByTestId('dsr-waiting')).toHaveLength(1);
     expect(screen.getByTestId('dsr-waiting')).toHaveTextContent(/\d+ days/);
     expect(screen.getByTestId('dsr-waiting')).toHaveClass('text-destructive-text');
@@ -112,8 +113,8 @@ describe('site reports list', () => {
     h.listError = true;
     h.rows = [row('old', 'submitted')];
     renderAt();
-    expect(screen.getByRole('button', { name: /Waiting to validate/ })).not.toHaveTextContent('3');
-    expect(screen.getByRole('button', { name: /All reports/ })).not.toHaveTextContent('9');
+    expect(within(viewMenu(/^Status$/)).getByRole('option', { name: /Waiting to validate/ })).not.toHaveTextContent('3');
+    expect(within(viewMenu(/^Status$/)).getByRole('option', { name: /All reports/ })).not.toHaveTextContent('9');
     expect(screen.queryByText('WO old')).toBeNull();
   });
 

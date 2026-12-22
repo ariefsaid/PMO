@@ -596,6 +596,8 @@
     "phoneWorstFirst": "Terlambat dulu",
     "phoneUnsorted": "Urutan awal",
     "searchShort": "Cari",
+    "searchPlaceholder": "Cari $t(common:terms.clientWorkOrder), judul atau proyek",
+    "searchPhone": "Cari $t(common:terms.clientWorkOrder)",
     "workInHand": "Pekerjaan dalam tangan",
     "group": {
       "label": "Kelompokkan menurut"

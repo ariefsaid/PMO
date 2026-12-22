@@ -50,6 +50,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1'
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer' }) }));
 
 import { IncidentsList } from './IncidentsList';
+import { pickView } from '@/src/test/pickView';
 
 const makeIncident = (over: Partial<IncidentRow>): IncidentRow => ({
   id: 'i1',
@@ -99,7 +100,7 @@ describe('#3282 IncidentsList embedded work-order scope', () => {
     );
     expect(h.pageArgs.at(-1)).toMatchObject({ workOrderId: 'w1' });
     expect(screen.getByText('Leaking flange')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Overdue' }));
+    await pickView(/filter by status/i, 'Overdue');
     expect(h.pageArgs.at(-1)).toMatchObject({ workOrderId: 'w1', overdue: true });
   });
   it('JOB-A3 keeps the project issue group in the URL and restores it on reload', async () => {
