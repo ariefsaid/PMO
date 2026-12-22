@@ -55,7 +55,7 @@ export function EmployeeLinkConfirmSection() {
       className="mb-4"
       aria-label={t('approvals.employeeLinks.title', 'Employee links awaiting confirmation')}
     >
-      <DisclosurePanel label={t('approvals.employeeLinks.title', 'Employee links awaiting confirmation')}>
+      <DisclosurePanel endArrow label={t('approvals.employeeLinks.title', 'Employee links awaiting confirmation')} trailing={links.data.length > 0 ? <span data-testid="employee-links-count" className="text-control font-normal tabular-nums text-muted-foreground">{links.data.length}</span> : null}>
       <EmployeeLinkConfirm
         links={links.data}
         profileOptions={profileOptions}

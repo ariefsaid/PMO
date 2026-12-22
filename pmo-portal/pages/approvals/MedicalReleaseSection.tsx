@@ -105,7 +105,7 @@ export const MedicalReleaseSection: React.FC = () => {
   };
   return (
     <section aria-label={t('crews:release.sectionLabel', 'Medical releases')} className="mb-4">
-      <DisclosurePanel label={t('crews:release.sectionLabel', 'Medical releases')}>
+      <DisclosurePanel endArrow label={t('crews:release.sectionLabel', 'Medical releases')} trailing={count > 0 ? <span data-testid="medical-release-count" className="text-control font-normal tabular-nums text-muted-foreground">{count}</span> : null}>
       <Card seam className="mt-2">
         <CardHead className="rounded-t-lg" actions={canEnter ? <Button variant="outline" size="sm" onClick={() => setOpening(true)}>{t('crews:release.openButton', 'Open a release')}</Button> : undefined}>
           {t('crews:release.heading', 'Medical releases ({{count}})', { count })}

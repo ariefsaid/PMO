@@ -683,7 +683,9 @@
     "pushAttention": {
       "retryFailure": "$t(common:terms.timesheet) tersebut gagal dikirim",
       "retrySuccess": "$t(common:terms.timesheet) dikirim ke ERPNext",
-      "title": "Pengiriman ke ERP yang perlu perhatian"
+      "title": "Pengiriman ke ERP yang perlu perhatian",
+      "failedCount": "{{count}} gagal",
+      "heldCount": "{{count}} ditahan"
     },
     "queue": {
       "loadError": "Gagal memuat {{queue}}",
