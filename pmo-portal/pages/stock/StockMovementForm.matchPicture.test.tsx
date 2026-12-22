@@ -217,4 +217,29 @@ describe('form bar: the receive form as the approved picture draws it', () => {
       await i18next.changeLanguage('en');
     }
   });
+
+  it.each([['en', 'en-US', 'abc'], ['id', 'id-ID', 'abc'], ['id', 'id-ID', '1,2,3']])(
+    'in %s (%s) keeps the primary enabled for a unit cost typed as "%s", shows the message beside the field on the press and posts nothing', async (lng, numberLocale, typed) => {
+      await i18next.changeLanguage(lng);
+      setActiveLocale({ locale: lng, numberLocale, timezone: 'Asia/Jakarta' });
+      try {
+        renderReceive();
+        await pickOption(await screen.findByLabelText(/^(Warehouse|Gudang)/), /SITE-A/);
+        await userEvent.click(screen.getByRole('combobox', { name: /^(Item|Barang)/ }));
+        await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+        await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+        await userEvent.type(screen.getByLabelText(/^(Quantity|Kuantitas)/), '4');
+        const cost = screen.getByLabelText(/^(Unit cost|Biaya satuan)/);
+        await userEvent.type(cost, typed);
+        const primary = screen.getByRole('button', { name: /^(Receive 1 item|Terima 1 barang)/ });
+        expect(primary).toBeEnabled();
+        await userEvent.click(primary);
+        expect(await screen.findByText(lng === 'id' ? stockId.form.errors.unitCost : stockEn.form.errors.unitCost)).toBeInTheDocument();
+        expect(cost).toHaveAccessibleDescription(lng === 'id' ? stockId.form.errors.unitCost : stockEn.form.errors.unitCost);
+        expect(documents.create).not.toHaveBeenCalled();
+      } finally {
+        await i18next.changeLanguage('en');
+        resetActiveLocale();
+      }
+    });
 });

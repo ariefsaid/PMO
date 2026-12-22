@@ -83,6 +83,23 @@ describe('receive against order workflow', () => {
     await user.click(within(bar).getByRole('button', { name: 'Cancel' }));
     expect(screen.getByTestId('receipt-path')).toHaveTextContent('/stock/documents');
   });
+  it.each(['abc', '1.2345', '-3'])('keeps the primary enabled for a counted quantity typed as "%s", shows the message beside the field on the press and records nothing', async (typed) => {
+    const user = await mount();
+    const bar = screen.getByTestId('form-bar');
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
+    const counted = screen.getByLabelText('Counted quantity · Goods (pc)');
+    await user.type(counted, typed);
+    const primary = within(bar).getByRole('button', { name: /^Record receipt/ });
+    expect(primary).toBeEnabled();
+    await user.click(primary);
+    expect(await screen.findByText(/Enter a quantity above zero/)).toBeInTheDocument();
+    expect(counted).toHaveAccessibleDescription(/Enter a quantity above zero/);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(h.receive).not.toHaveBeenCalled();
+    await user.clear(counted);
+    await user.type(counted, '4');
+    expect(screen.queryByText(/Enter a quantity above zero/)).not.toBeInTheDocument();
+  });
   it('shows the shared action bar', async () => {
     await mount();
     await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
