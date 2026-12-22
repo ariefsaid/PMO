@@ -319,7 +319,11 @@ const EquipmentAssetDetail: React.FC = () => {
           {asset.client_ref && <span>{t('equipment:assets.clientRefLine', 'Client reference {{ref}}', { ref: asset.client_ref })}</span>}
         </span>}
         stats={[
-          { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: latestUsageMonth ? formatMonthYear(fromIso(latestUsageMonth)) : '—' },
+          { label: t('equipment:assets.unit', 'Default unit'), value: unitLabel(t, asset.default_unit) },
+          headerUsage.isPending ? { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: null, state: 'loading' as const }
+            : headerUsage.isError ? { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: null, state: 'failed' as const, onRetry: () => void headerUsage.refetch() }
+              : latestUsageMonth ? { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: formatMonthYear(fromIso(latestUsageMonth)) }
+                : { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: null, state: 'unknown' as const, caption: t('ui:recordHeader.unknown', 'Not yet known') },
           ...(asset.in_service_on ? [{ label: t('equipment:assets.inServiceSince', 'In service since'), value: formatDay(asset.in_service_on) }] : []),
         ]} />}>
       <RecordStack>
