@@ -82,6 +82,9 @@
   "note": {
     "readFull": "Read full note"
   },
+  "holder": {
+    "unavailable": "The custodian is not available to show."
+  },
   "detail": {
     "active": "Active",
     "back": "Site cash",

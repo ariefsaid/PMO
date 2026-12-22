@@ -82,6 +82,9 @@
   "note": {
     "readFull": "Baca catatan lengkap"
   },
+  "holder": {
+    "unavailable": "Pemegang kas tidak dapat ditampilkan."
+  },
   "detail": {
     "active": "Aktif",
     "back": "Kas lapangan",
