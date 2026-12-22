@@ -72,7 +72,6 @@ export const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudget
   const dates = project.start_date || project.end_date
     ? formatDayRange(project.start_date, project.end_date)
     : t('projectDetail.facts.noDates', 'Dates not set');
-  const updated = project.last_update ? formatRelativeTime(project.last_update) : null;
   // The facts line (muted, one step under the identity line): facts joined by one middle dot on a wide
   // desktop, plain 16px gaps where the line can wrap (below xl), so no dot is left hanging at a line end.
   // "Updated" is system information, so it sits at the right end.
@@ -102,16 +101,22 @@ export const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudget
   return (
     <section data-testid="project-facts-line" aria-label={t('projectDetail.facts.ariaLabel', 'Project facts')} className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-3 text-control sm:grid-cols-4">
       {facts.map((fact, i) => <React.Fragment key={i}>{fact}</React.Fragment>)}
-      {updated && (
-        <span className="col-span-full text-xs">
-          <Tooltip content={t('projectDetail.facts.updatedTooltip', 'Last updated on {{date}}.', { date: formatDay(project.last_update) })}>
-            <time tabIndex={0} dateTime={project.last_update} className="whitespace-nowrap text-muted-foreground">
-              {t('projectDetail.facts.updated', 'Updated {{when}}', { when: updated })}
-            </time>
-          </Tooltip>
-        </span>
-      )}
     </section>
+  );
+};
+
+/** "Updated 5 days ago", on the same row as the incidents link under the header facts. */
+const ProjectUpdated: React.FC<{ project: ProjectWithRefs }> = ({ project }) => {
+  const { t } = useTranslation('project');
+  if (!project.last_update) return null;
+  return (
+    <span className="ml-auto text-xs">
+      <Tooltip content={t('projectDetail.facts.updatedTooltip', 'Last updated on {{date}}.', { date: formatDay(project.last_update) })}>
+        <time tabIndex={0} dateTime={project.last_update} className="whitespace-nowrap text-muted-foreground">
+          {t('projectDetail.facts.updated', 'Updated {{when}}', { when: formatRelativeTime(project.last_update) })}
+        </time>
+      </Tooltip>
+    </span>
   );
 };
 
@@ -339,7 +344,7 @@ const ProjectDetailBody: React.FC = () => {
           setArea={setArea}
           isPipeline={isPipelineRecord}
           header={header}
-          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} /></React.Suspense></div> : <div className="px-4 empty:hidden"><ProjectIssuesLink projectId={project.id} /></div>}
+          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} /></React.Suspense></div> : <div className="flex items-center gap-3 px-4 pt-3 empty:hidden"><ProjectIssuesLink projectId={project.id} /><ProjectUpdated project={project} /></div>}
           back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
           overviewPending={overview.isLoading}
           openExternalActivity={activityEntry ? () => setActivityOpen(true) : undefined}

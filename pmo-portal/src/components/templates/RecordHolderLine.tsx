@@ -7,6 +7,8 @@ import { Skeleton } from '@/src/components/shadcn/skeleton';
 export interface RecordHolderLineProps {
   /** Who holds the record now. Omit with no `next` for a record that nobody holds. */
   holder?: React.ReactNode;
+  /** The holder's role, shown in brackets after the name where the data already gives it. */
+  role?: React.ReactNode;
   /** Replaces "Held by X" when the holder exists but cannot be shown. */
   unavailable?: React.ReactNode;
   /** The record has no holder but still has a next step. */
@@ -25,7 +27,7 @@ export interface RecordHolderLineProps {
 }
 
 /** The held line of a record header: "Held by X. Next: Y." with History at the end. */
-export const RecordHolderLine: React.FC<RecordHolderLineProps> = ({ holder, noHolder, unavailable, next, state = 'ready', onRetry, whoCanAct, onHistory, testId = 'record-holder-line' }) => {
+export const RecordHolderLine: React.FC<RecordHolderLineProps> = ({ holder, role, noHolder, unavailable, next, state = 'ready', onRetry, whoCanAct, onHistory, testId = 'record-holder-line' }) => {
   const { t } = useTranslation('ui');
   const history = onHistory && (
     <Button type="button" variant="link" onClick={onHistory} className="touch-target h-auto shrink-0 gap-1.5 p-0 text-primary-text max-sm:min-h-11">
@@ -42,7 +44,7 @@ export const RecordHolderLine: React.FC<RecordHolderLineProps> = ({ holder, noHo
     body = <span>{t('recordHeader.heldByNone', 'Held by no one. No next step.')}</span>;
   } else {
     body = <span>
-      {unavailable ? <>{unavailable} </> : noHolder ? <>{t('recordHeader.heldByNoneShort', 'Held by no one.')} </> : holder ? <>{t('recordHeader.heldBy', 'Held by')} <strong className="font-semibold text-foreground">{holder}</strong>. </> : null}
+      {unavailable ? <>{unavailable} </> : noHolder ? <>{t('recordHeader.heldByNoneShort', 'Held by no one.')} </> : holder ? <>{t('recordHeader.heldBy', 'Held by')} <strong className="font-semibold text-foreground">{holder}</strong>{role ? <> ({role})</> : null}. </> : null}
       {next ? <>{t('recordHeader.next', 'Next:')} {next}</> : null}
       {whoCanAct ? <> {t('recordHeader.onlyCanAct', 'Only {{who}} can do this.', { who: whoCanAct })}</> : null}
     </span>;
