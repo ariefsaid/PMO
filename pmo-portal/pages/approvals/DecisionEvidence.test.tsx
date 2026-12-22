@@ -91,3 +91,8 @@ it('leaves out the requester fact for a timesheet, whose title already names the
   expect(screen.queryByText('Requested by')).toBeNull();
   expect(screen.queryByText('Week of 14 Dec')).toBeNull();
 });
+
+it('keeps the evidence title at base size on a phone and large from desktop width', () => {
+  render(<MemoryRouter><DecisionEvidenceHeader item={{ kind: 'procurement', kindLabel: 'Procurement', code: 'PR-1', title: 'T', href: null, projectName: null, ...item }} /></MemoryRouter>);
+  expect(screen.getByRole('heading', { name: 'T' }).className).toMatch(/text-base.*lg:text-lg/);
+});

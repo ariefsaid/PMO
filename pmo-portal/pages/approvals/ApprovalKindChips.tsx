@@ -55,7 +55,7 @@ export const ApprovalKindChips: React.FC<ApprovalKindChipsProps> = ({
         >
           {options.map((opt) => (
             <option key={opt.value} value={opt.value}>
-              {opt.count === undefined ? opt.label : `${opt.label} · ${formatNumberWhole(opt.count)}`}
+              {opt.count === undefined ? opt.label : `${opt.label} (${formatNumberWhole(opt.count)})`}
             </option>
           ))}
         </NativeSelect>

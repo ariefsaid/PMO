@@ -15,7 +15,7 @@ export const DecisionQueueHeader: React.FC<{
 }> = ({ count, eligible, selected, onSelectAll, showSort, running = false }) => {
   const { t } = useTranslation('approvalInbox');
   return (
-    <div data-testid="approvals-waiting-summary" className="flex min-h-11 flex-nowrap items-center gap-x-3 border-b border-border px-2 pb-2">
+    <div data-testid="approvals-waiting-summary" className="flex min-h-11 flex-nowrap items-center gap-x-2 border-b border-border px-2 pb-2 max-sm:px-1">
       {eligible > 0 && (
         <Checkbox
           checked={selected === 0 ? false : selected === eligible ? true : 'mixed'}
@@ -42,7 +42,7 @@ export const DecisionQueueHeader: React.FC<{
         </>
       )}
       {showSort && selected === 0 && (
-        <span className="ml-auto inline-flex min-w-0 shrink items-center gap-1 text-xs text-muted-foreground">
+        <span className="ml-auto inline-flex min-w-0 shrink items-center gap-1 text-label text-muted-foreground">
           <Icon name="sort" className="size-3 shrink-0" />
           <span className="truncate">{t('sortCaption', 'Oldest waiting first, then largest')}</span>
         </span>

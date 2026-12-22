@@ -6,9 +6,9 @@ export async function openCostLedger(page: Page) {
   await expect(page.locator('#work-order-cost-ledger')).toBeVisible({ timeout: 30_000 });
 }
 
-/** A reader who may not see the plan has the ledger drawn already. Everyone else opens it with the link. */
+/** A reader without prices opens the ledger with "Open cost records". Everyone else uses the link under the breakdown. */
 export async function openCostLedgerIfOffered(page: Page) {
-  const link = page.getByTestId('wo-cost-ledger-open');
+  const link = page.getByTestId('wo-cost-ledger-open').or(page.getByRole('link', { name: 'Open cost records', exact: true }));
   const ledger = page.locator('#work-order-cost-ledger');
   await expect(link.or(ledger)).toBeVisible({ timeout: 30_000 });
   if (await link.isVisible()) await link.click();
