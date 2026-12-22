@@ -841,6 +841,8 @@ export interface DataGridProps<
   getRowDomId?: (row: TData) => string | undefined
   /** pmo: `data-testid` for a body row, so a selector scoped to a record reaches every cell of it. */
   getRowTestId?: (row: TData) => string | undefined
+  /** pmo: marks the one row that is open beside the list (`data-current`); a ticked row is `data-state=selected`. */
+  isCurrentRow?: (row: TData) => boolean
   /** pmo: the table's accessible name (a page with one grid names it, e.g. "Project tasks"). */
   tableLabel?: string
   /**

@@ -2,6 +2,7 @@
  * The shared list draws with the library data grid. Each case here is a feature that once kept a table on the
  * hand-built renderer: the table must render the grid, and the feature must still work in it.
  */
+import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -101,5 +102,98 @@ describe('names and row headers', () => {
     unmount();
     draw({ accessibleName: 'Project list', columns: wide }, 1440);
     expect(screen.getByRole('columnheader', { name: 'Phase' })).not.toHaveClass('hidden');
+  });
+});
+
+describe('ticked rows, the open row and totals', () => {
+  function Ticked({ start = [], onChange, ...props }: Props & { start?: string[]; onChange?: (ids: Set<string>) => void }) {
+    const [selectedIds, setSelectedIds] = React.useState<ReadonlySet<string>>(() => new Set(start));
+    return table({ ...props, selection: { selectedIds, onChange: (ids) => { onChange?.(ids); setSelectedIds(ids); }, rowLabel: (row) => `Select ${row.name}` } });
+  }
+
+  it('ticks one row by mouse or keyboard without opening it', async () => {
+    viewport();
+    const open = vi.fn();
+    const onChange = vi.fn();
+    render(<Ticked onChange={onChange} onActivate={open} rowLabel={(row) => `Open ${row.name}`} />);
+    grid();
+    const box = screen.getByRole('checkbox', { name: 'Select Bridge' });
+    await userEvent.click(box);
+    expect(onChange).toHaveBeenLastCalledWith(new Set(['r2']));
+    expect(box).toBeChecked();
+    expect(box.closest('tr')).toHaveAttribute('data-state', 'selected');
+    await userEvent.keyboard(' ');
+    expect(onChange).toHaveBeenLastCalledWith(new Set());
+    expect(box).toHaveFocus();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('ticks and clears every row on screen, and keeps ticks on rows that are not in the list', async () => {
+    viewport();
+    const onChange = vi.fn();
+    render(<Ticked start={['r1', 'elsewhere']} onChange={onChange} />);
+    grid();
+    const all = screen.getByRole('checkbox', { name: 'Select all rows' });
+    expect(all).toBePartiallyChecked();
+    await userEvent.click(all);
+    expect(onChange).toHaveBeenLastCalledWith(new Set(['elsewhere', 'r1', 'r2', 'r3']));
+    expect(all).toBeChecked();
+    await userEvent.click(all);
+    expect(onChange).toHaveBeenLastCalledWith(new Set(['elsewhere']));
+  });
+
+  it('leaves the rows of a closed group alone when it ticks every row', async () => {
+    viewport();
+    const onChange = vi.fn();
+    render(<Ticked onChange={onChange} groupBy={(row) => row.phase} />);
+    grid();
+    await userEvent.click(screen.getByRole('button', { name: /Build/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all rows' }));
+    expect(onChange).toHaveBeenLastCalledWith(new Set(['r2']));
+  });
+
+  it('marks the open row, and moves the mark', () => {
+    const { rerender } = draw({ selectedKey: 'r1' });
+    grid();
+    expect(screen.getByText('Tower').closest('tr')).toHaveAttribute('data-current');
+    rerender(table({ selectedKey: 'r2' }));
+    expect(screen.getByText('Tower').closest('tr')).not.toHaveAttribute('data-current');
+    expect(screen.getByText('Bridge').closest('tr')).toHaveAttribute('data-current');
+  });
+
+  it('lines each total up under its column, beside a tick box and a row menu', () => {
+    viewport();
+    render(<Ticked rowMenu={() => [{ label: 'Edit', onClick: vi.fn() }]}
+      totals={[{ key: 'idr', label: 'Total IDR', values: { amount: '526' } }, { key: 'usd', label: 'Total USD', values: { amount: '12' } }]} />);
+    const element = grid();
+    const footer = element.querySelector('tfoot')!;
+    expect(within(footer).getAllByRole('row')).toHaveLength(2);
+    const total = within(footer).getByText('526').closest('td')!;
+    const figure = within(element).getByText('420').closest('td')!;
+    expect(total.cellIndex).toBe(figure.cellIndex);
+    expect(total).toHaveClass('text-right', 'tabular-nums');
+    const label = within(footer).getByText('Total IDR').closest('td')!;
+    expect(label.cellIndex).toBe(within(element).getByText('Tower').closest('td')!.cellIndex);
+    expect(label).toHaveAttribute('data-pinned', 'start');
+    expect(total.closest('tr')!.cells).toHaveLength(figure.closest('tr')!.cells.length);
+  });
+
+  it('keeps the totals and the tick boxes after a column is resized', async () => {
+    viewport();
+    render(<Ticked start={['r1']} totals={[{ key: 'all', label: 'Total', values: { amount: '526' } }]} />);
+    grid();
+    const handle = screen.getByRole('separator', { name: 'Resize Project column' });
+    const width = Number(handle.getAttribute('aria-valuenow'));
+    handle.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(handle).toHaveAttribute('aria-valuenow', String(width + 16));
+    await userEvent.keyboard('{Escape}');
+    expect(handle).toHaveAttribute('aria-valuenow', String(width));
+    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    expect(handle).toHaveAttribute('aria-valuenow', String(width + 64));
+    await userEvent.keyboard('{Enter}');
+    expect(handle).toHaveAttribute('aria-valuenow', String(width));
+    expect(screen.getByRole('checkbox', { name: 'Select Tower' })).toBeChecked();
+    expect(screen.getByText('526')).toBeInTheDocument();
   });
 });

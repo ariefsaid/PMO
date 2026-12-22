@@ -5,6 +5,7 @@ import {
   type ColumnPinningState,
   type ColumnSizingState,
   type ExpandedState,
+  type RowSelectionState,
   type SortingState,
   type Updater,
 } from '@tanstack/react-table';
@@ -12,10 +13,16 @@ import { useTranslation } from 'react-i18next';
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
 import type { DataGridI18nOverrides } from '@/src/components/reui/data-grid/data-grid-i18n';
 import { ChevronRightIcon } from 'lucide-react';
-import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
+import {
+  DataGridTable,
+  DataGridTableFillFootCell,
+  DataGridTableFootRow,
+  DataGridTableFootRowCell,
+} from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
 import { cn } from '@/src/lib/ui/cn';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { RowMenu, type RowMenuItem } from './RowMenu';
 import { RowOpenControl } from '@/src/components/blocks/RowOpenControl';
 import { LeadSlot, PrimaryCell } from './DataTableShared';
@@ -25,7 +32,7 @@ import { extractNodeText } from './dataTableSort';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useResponsiveColumns } from './useResponsiveColumns';
 import { headerMinWidth, useUnwrappedColumnWidths } from './useUnwrappedColumnWidths';
-import type { Column, SortState } from './DataTable';
+import type { Column, DataTableProps, SortState } from './DataTable';
 
 /**
  * The library grid body of `DataTable` (`engine="grid"`, desktop branch only).
@@ -39,6 +46,16 @@ import type { Column, SortState } from './DataTable';
 type GridDatum<Row> =
   | { kind: 'row'; id: string; row: Row }
   | { kind: 'group'; id: string; label: string; count: number; subRows: GridDatum<Row>[] };
+
+/** Ticked rows. `DataTable` owns the set; the grid draws the boxes and reports each change. */
+export interface GridSelection<Row> {
+  state: RowSelectionState;
+  onChange: (updater: Updater<RowSelectionState>) => void;
+  rowLabel: (row: Row, primaryColumn?: Column<Row>) => string;
+  allChecked: boolean | 'mixed';
+  onToggleAll: (checked: boolean) => void;
+  disabled: boolean;
+}
 
 export interface DataTableGridProps<Row> {
   /** Prefix for the ids of the parts one element names or describes. */
@@ -58,6 +75,10 @@ export interface DataTableGridProps<Row> {
   rowTarget?: (row: Row) => string | undefined;
   rowTestId?: (row: Row) => string | undefined;
   accessibleName?: string;
+  /** The row that is open beside the list. */
+  selectedKey?: string;
+  selection?: GridSelection<Row>;
+  totals?: DataTableProps<Row>['totals'];
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
   onRowMenuOpenChange?: (open: boolean) => void;
   sort?: SortState;
@@ -76,6 +97,9 @@ export interface DataTableGridProps<Row> {
 
 const ROW_MENU_COLUMN = '__row-menu';
 const ROW_MENU_WIDTH = 40;
+const SELECT_COLUMN = '__select';
+const SELECT_WIDTH = 40;
+const NO_SELECTION: RowSelectionState = {};
 
 const INTERACTIVE = 'button, a, select, input, textarea, label, [role="checkbox"], [role="menuitem"], [contenteditable]';
 
@@ -133,6 +157,9 @@ export function DataTableGrid<Row>({
   rowTarget,
   rowTestId,
   accessibleName,
+  selectedKey,
+  selection,
+  totals,
   rowMenu,
   onRowMenuOpenChange,
   sort,
@@ -153,10 +180,11 @@ export function DataTableGrid<Row>({
   // The leftover width goes to the column that names the row: the first primary column, else the first column.
   const fillIndex = Math.max(0, columns.findIndex((col) => col.kind === 'primary'));
   const hasRowMenu = Boolean(rowMenu);
-  // The identity column is always pinned.
+  const hasSelection = Boolean(selection);
+  // The identity column is always pinned, with the tick box before it.
   const columnPinning = useMemo<ColumnPinningState>(
-    () => ({ start: primaryKey ? [primaryKey] : [], end: hasRowMenu ? [ROW_MENU_COLUMN] : [] }),
-    [primaryKey, hasRowMenu],
+    () => ({ start: [...(hasSelection ? [SELECT_COLUMN] : []), ...(primaryKey ? [primaryKey] : [])], end: hasRowMenu ? [ROW_MENU_COLUMN] : [] }),
+    [primaryKey, hasRowMenu, hasSelection],
   );
 
   const data = useMemo<GridDatum<Row>[]>(() => {
@@ -240,7 +268,7 @@ export function DataTableGrid<Row>({
     updateScrollEdges(element);
   };
   const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.kind === 'date' || isNumericColumn(col) })), [columns]);
-  const contentWidths = useUnwrappedColumnWidths(scrollerRef, measuredColumns, rows, t);
+  const contentWidths = useUnwrappedColumnWidths(scrollerRef, measuredColumns, rows, t, hasSelection ? 1 : 0);
   const fittedSizing = useMemo(() => {
     const tracks = columns.map((col) => {
       const unwrapped = col.kind === 'date' || isNumericColumn(col);
@@ -258,13 +286,13 @@ export function DataTableGrid<Row>({
       return { base, minSize, maxSize, slack: shrinkable ? base - minSize : 0 };
     });
     // ReUI's table width is the sum of these tracks and the pinned action track. Its filler only uses spare space.
-    const total = tracks.reduce((sum, track) => sum + track.base, rowMenu ? ROW_MENU_WIDTH : 0);
+    const total = tracks.reduce((sum, track) => sum + track.base, (hasRowMenu ? ROW_MENU_WIDTH : 0) + (hasSelection ? SELECT_WIDTH : 0));
     const room = tracks.reduce((sum, track) => sum + track.slack, 0);
     const factor = available && total > available && room > 0 ? Math.min(1, (total - available) / room) : 0;
     return tracks.map(({ base, minSize, maxSize, slack }) => ({
       size: Math.max(minSize, Math.floor(base - slack * factor)), minSize, maxSize,
     }));
-  }, [columns, columnSizing, rowMenu, available, contentWidths]);
+  }, [columns, columnSizing, hasRowMenu, hasSelection, available, contentWidths]);
 
   const numberLocale = getNumberLocale();
   // Cached cells call the newest handler, not the one from the pass that painted them.
@@ -383,6 +411,26 @@ export function DataTableGrid<Row>({
         },
       };
     });
+    if (selection) {
+      const selectAll = t('table.selectAllRows', { ns: 'projects', defaultValue: 'Select all rows' });
+      defs.unshift({
+        id: SELECT_COLUMN,
+        accessorFn: (datum) => datum,
+        enableSorting: false,
+        enableResizing: false,
+        enableHiding: false,
+        size: SELECT_WIDTH,
+        minSize: SELECT_WIDTH,
+        maxSize: SELECT_WIDTH,
+        meta: { headerTitle: selectAll },
+        header: () => <Checkbox checked={selection.allChecked} onChange={selection.onToggleAll} label={selectAll} disabled={selection.disabled} />,
+        cell: ({ row }) => (row.original.kind === 'row' ? (
+          <span onClick={(event) => event.stopPropagation()}>
+            <Checkbox checked={row.getIsSelected()} onChange={(checked) => row.toggleSelected(checked)} label={selection.rowLabel(row.original.row, columns[0])} />
+          </span>
+        ) : null),
+      });
+    }
     if (rowMenu) {
       defs.push({
         id: ROW_MENU_COLUMN,
@@ -410,7 +458,7 @@ export function DataTableGrid<Row>({
       if (typeof def.cell === 'function') def.cell = stableRenderer(`${def.id}:cell`, def.cell);
     }
     return defs;
-  }, [instanceId, onToggleGroup, columns, columnSizing, fittedSizing, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache, fillIndex]);
+  }, [instanceId, onToggleGroup, selection, columns, columnSizing, fittedSizing, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache, fillIndex]);
 
   const table = useTable<DataGridFeatures, GridDatum<Row>>({
     features: dataGridFeatures,
@@ -423,7 +471,9 @@ export function DataTableGrid<Row>({
     // Groups start open and only a person closes one: new rows must not reset them to closed.
     autoResetExpanded: false,
     columnResizeMode: 'onChange',
-    state: { sorting, columnSizing, columnPinning, expanded },
+    enableRowSelection: (row) => hasSelection && row.original.kind === 'row',
+    state: { sorting, columnSizing, columnPinning, expanded, rowSelection: selection?.state ?? NO_SELECTION },
+    onRowSelectionChange: selection?.onChange,
     onSortingChange,
     // State follows every move; storage is written once per gesture (#2102): at the drag's end
     // (the effect below) or at once for a discrete change such as a double-click reset.
@@ -446,6 +496,7 @@ export function DataTableGrid<Row>({
       i18n={gridI18n}
       recordCount={rows.length}
       tableLabel={accessibleName}
+      isCurrentRow={selectedKey === undefined ? undefined : (datum: GridDatum<Row>) => datum.kind === 'row' && datum.id === selectedKey}
       isLoading={isLoading}
       loadingMode="skeleton"
       emptyMessage={emptyMessage}
@@ -493,6 +544,8 @@ export function DataTableGrid<Row>({
         'min-w-0 w-full max-w-full overflow-x-auto overflow-y-auto',
         // PMO theme tokens are HSL channels. ReUI needs resolved colors to mask cells that scroll under a pin.
         '[--data-grid-surface:hsl(var(--card))] [&_tr:not([data-row-id^=group]):hover>[data-pinned]]:bg-[color:color-mix(in_oklab,hsl(var(--muted))_40%,hsl(var(--card)))]',
+        // The open row and a ticked row keep one solid colour, under the pinned cells too.
+        '[&_tbody_tr[data-current]]:bg-surface-selected! [&_tbody_tr[data-current]>[data-pinned]]:bg-surface-selected! [&_tbody_tr[data-state=selected]:not([data-current])>[data-pinned]]:bg-[color:color-mix(in_oklab,hsl(var(--muted))_50%,hsl(var(--card)))]!',
         // Rules use the border token (the hand-built table's row rule is the same 70% border).
         '[&_tbody_th]:border-border/70 [&_td]:border-border/70 [&_tr]:border-border [&_thead_th]:h-10 [&_thead_th]:whitespace-nowrap [&_tbody_tr[data-row-id^=group]>*]:h-10',
         // One row height per table: two lines when the first cell carries a name and a second line, else one.
@@ -504,7 +557,18 @@ export function DataTableGrid<Row>({
         '[&_tbody_tr[data-row-id^=group]:has([data-group-tone=positive])>*]:bg-hl-badge-positive/50 [&_tbody_tr[data-row-id^=group]:has([data-group-tone=info])>*]:bg-hl-badge-info/50',
         '[&_tbody_tr[data-row-id^=group]:has([data-group-tone=accent])>*]:bg-hl-badge-accent/50',
       )}>
-        <DataGridTable />
+        <DataGridTable footerContent={totals && totals.length > 0 ? totals.map((total) => (
+          <DataGridTableFootRow key={total.key} fillCell={false} className="h-[var(--table-row-min-height)] bg-secondary font-semibold tabular [&>td]:border-t-[1.5px] [&>td]:border-border [&>td]:bg-secondary">
+            {selection && <DataGridTableFootRowCell columnId={SELECT_COLUMN} />}
+            {columns.map((column, index) => (
+              <DataGridTableFootRowCell key={column.key} columnId={column.key} className={cn('font-semibold text-foreground', columnAlignmentClass(column), numericColumnClass(column), column.colClassName)}>
+                {total.values?.[column.key] ?? (index === 0 ? total.label : null)}
+              </DataGridTableFootRowCell>
+            ))}
+            <DataGridTableFillFootCell />
+            {rowMenu && <DataGridTableFootRowCell columnId={ROW_MENU_COLUMN} />}
+          </DataGridTableFootRow>
+        )) : undefined} />
       </div>
     </DataGrid>
   );

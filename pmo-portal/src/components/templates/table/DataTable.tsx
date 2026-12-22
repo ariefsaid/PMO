@@ -423,7 +423,7 @@ export function DataTable<Row>({
   const isDesktop = wideViewport && !narrowTable;
   // The grid carries sorting, groups, links, row menus, resize, pinning and list states. A table that
   // also uses a feature below stays on the hand-built renderer (a per-table check, not a per-screen edit).
-  const gridCarries = state !== 'error' && !selection && !totals && !groupHeader && !groupHeaderSpan && selectedKey === undefined
+  const gridCarries = state !== 'error' && !groupHeader && !groupHeaderSpan
     && !onOverflowChange && !cardBelow && !rowTarget
     && !(onActivate && rowLabel && rows.some((row) => rowLabel(row) === ''))
     && !columns.some((column) => column.stickyLeft || column.caveat || column.kind === 'select');
@@ -597,6 +597,16 @@ export function DataTable<Row>({
           onToggleGroup={toggleGroup}
           accessibleName={accessibleName}
           rowTestId={rowTestId}
+          selectedKey={selectedKey}
+          selection={selection && {
+            state: rowSelectionState,
+            onChange: updateSelection,
+            rowLabel: selectionLabel,
+            allChecked: selectAllChecked,
+            onToggleAll: toggleAllRows,
+            disabled: state !== undefined || visibleSelectionIds.length === 0,
+          }}
+          totals={totals}
           groupLabel={groupLabel}
           onActivate={onActivate}
           accessibleRowLabel={accessibleRowLabel}

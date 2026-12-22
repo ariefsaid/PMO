@@ -1976,7 +1976,16 @@ function DataGridTableFoot({ children }: { children: ReactNode }) {
   )
 }
 
-function DataGridTableFootRow({ children }: { children: ReactNode }) {
+function DataGridTableFootRow({
+  children,
+  className,
+  fillCell = true,
+}: {
+  children: ReactNode
+  className?: string
+  /** pmo: false when the caller places DataGridTableFillFootCell itself, before end-pinned cells. */
+  fillCell?: boolean
+}) {
   const { props, table } = useDataGrid()
   const footRowBottomBorderClasses = "[&:not(:last-child)>td]:border-b"
 
@@ -1996,11 +2005,12 @@ function DataGridTableFootRow({ children }: { children: ReactNode }) {
           props.tableLayout?.columnsResizable &&
           (props.tableLayout?.columnsPinnable ||
             !hasDataGridTableRightPinnedColumns(table)) &&
-          "[&>td:has(+td[data-slot=data-grid-table-fill-foot-cell])]:border-e-0"
+          "[&>td:has(+td[data-slot=data-grid-table-fill-foot-cell])]:border-e-0",
+        className
       )}
     >
       {children}
-      <DataGridTableFillFootCell />
+      {fillCell ? <DataGridTableFillFootCell /> : null}
     </tr>
   )
 }
@@ -2009,18 +2019,25 @@ function DataGridTableFootRowCell({
   children,
   colSpan,
   className,
+  columnId,
 }: {
   children?: ReactNode
   colSpan?: number
   className?: string
+  /** pmo: the column this cell belongs to, so it stays with a pinned column while the table scrolls. */
+  columnId?: string
 }) {
-  const { props } = useDataGrid()
+  const { props, table } = useDataGrid()
+  const column = columnId === undefined ? undefined : table.getColumn(columnId)
+  const isPinned = column?.getIsPinned()
   const spacing = footerCellSpacingVariants({
     size: props.tableLayout?.dense ? "dense" : "default",
   })
   return (
     <td
       colSpan={colSpan}
+      style={column && isPinned ? getPinningStyles(column) : undefined}
+      data-pinned={isPinned || undefined}
       className={cn(
         "text-secondary-foreground/80 align-middle font-medium",
         spacing,
@@ -2161,6 +2178,7 @@ function DataGridTableBodyRow<TData extends object>({
       // pmo: a row with a DOM id is a place a route scrolls to and focuses.
       tabIndex={domId ? -1 : undefined}
       data-testid={context.props.getRowTestId?.(row.original) || undefined}
+      data-current={context.props.isCurrentRow?.(row.original) || undefined}
       data-row-id={row.id}
       data-depth={row.depth || undefined}
       data-row-pinned={isRowPinned || undefined}
@@ -3166,6 +3184,7 @@ export {
   DataGridTableBodyRowSkeletonCell,
   DataGridTableEmpty,
   DataGridTableFillBodyCell,
+  DataGridTableFillFootCell,
   DataGridTableFillHeadCell,
   DataGridTableFoot,
   DataGridTableFootRow,
