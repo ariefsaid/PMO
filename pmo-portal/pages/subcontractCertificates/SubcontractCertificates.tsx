@@ -253,8 +253,18 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
       mobileToolbarTestId="spc-certificates-mobile-toolbar"
       desktopToolbarTestId="spc-certificates-toolbar-row"
       mobileCountTestId="spc-certificates-mobile-count"
+      // The read is 50 rows and `hasMore`: Export covers the rows loaded (the read has no export-everything variant).
+      exportImport={{
+        content: (
+          <ExportButton
+            rows={rows}
+            columns={columns}
+            entity={t('subcontractCertificates:title', 'Progress certificates')}
+          />
+        ),
+      }}
     >
-      <IndividualDecisionNotice />
+      {rows.length > 0 && <IndividualDecisionNotice />}
       {rows.length === 0 && status ? (
         <ListState variant="empty" icon="reports" title={t('subcontractCertificates:emptyFiltered', 'No certificates in this status')}
           action={{ label: t('subcontractCertificates:clearFilter', 'Show all'), onClick: () => onStatus('') }} />
@@ -416,25 +426,19 @@ const SubcontractCertificatesPage: React.FC = () => {
       : undefined;
   return (
     <ListPage
+      forceFrame
       title={t('subcontractCertificates:title', 'Progress certificates')}
       count={view === 'certificates' && certificatesQuery.data && !certificatesQuery.data.hasMore ? offset + certificatesQuery.data.rows.length : undefined}
       countLine={view === 'certificates' && certificatesQuery.data?.hasMore ? t('subcontractCertificates:loadedCount', { count: certificatesQuery.data.rows.length, defaultValue: '{{count}} certificates loaded, more available' }) : undefined}
       sectionNavigation={tabs.length > 1 && <Tabs kind="section" items={tabs} value={view} onChange={(v) => setFilter('view', v === 'certificates' ? '' : v)}
         ariaLabel={t('subcontractCertificates:tabsLabel', 'Certificate views')} idBase="spc" className="mb-4" />}
       primaryAction={primary}
-      // The read is 50 rows and `hasMore`: Export covers the rows loaded (the read has no
-      // export-everything variant). The rate card is a line list and takes no export.
-      exportImport={view === 'certificates' && !certificatesQuery.isPending && !certificatesQuery.isError ? {
-        content: (
-          <ExportButton
-            rows={certificatesQuery.data?.rows ?? []}
-            columns={certificateColumnsMemo}
-            entity={t('subcontractCertificates:title', 'Progress certificates')}
-          />
-        ),
-      } : undefined}
+      // The certificates list owns the Export & import menu and portals it into this header.
+      embeddedExportToHeader
+      headerActionBesideOnPhone={false}
     >
-      <div id={tabPanelId('spc', view)} role="tabpanel" aria-labelledby={tabId('spc', view)}>
+      {/* The title, count and tabs sit in the same white card as the list (the inner list draws no card of its own). */}
+      <div id={tabPanelId('spc', view)} role="tabpanel" aria-labelledby={tabId('spc', view)} className="[&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:border-0 [&_[data-slot=card]]:shadow-none [&_[data-slot=card]]:ring-0">
         {view === 'certificates'
           ? <CertificateList canPrepare={canPrepare} onNew={() => setDialog('certificate')} slice={certificatesSlice} />
           : <RateCard canManage={canManageRates} onNew={() => setDialog('rate')} />}
