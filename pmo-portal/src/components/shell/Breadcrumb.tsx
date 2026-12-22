@@ -98,14 +98,15 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
       {visibleParts.map((part, i) => {
         const last = i === visibleParts.length - 1;
         const label = resolveCrumb(part);
-        const parentTruncation = i > 0 ? 'min-w-0 truncate max-w-[10rem]' : 'min-w-0 max-w-[6rem] truncate';
+        // On a phone only the last level shows: the back link under the bar names the parent.
+        const parentTruncation = i > 0 ? 'min-w-0 truncate max-w-[10rem] max-sm:hidden' : 'min-w-0 max-w-[6rem] truncate max-sm:hidden';
         return (
           <React.Fragment key={i}>
             {i > 0 && (
               // The parent remains a visible way back at phone widths.
               <span
                 aria-hidden
-                className="shrink-0 opacity-50 [&_svg]:size-3.5"
+                className="shrink-0 opacity-50 max-sm:hidden [&_svg]:size-3.5"
               >
                 <Icon name="chev" />
               </span>

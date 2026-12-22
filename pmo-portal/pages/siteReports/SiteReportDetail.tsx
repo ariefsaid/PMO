@@ -20,6 +20,7 @@ import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useAuth } from '@/src/auth/useAuth';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
 import { useWorkOrderSectionRollup } from '@/src/hooks/useWorkOrderSections';
@@ -170,6 +171,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const { toast } = useToast();
   const currentUser = useAuth().currentUser;
   const userId = currentUser?.id ?? null;
+  const profileNames = useProfileNames();
   const builtInRoleKey = currentUser?.built_in_role ?? null;
   const dailyReportValidateRoles = useDailyReportValidateRoles().data;
   const { realRole } = useEffectiveRole();
@@ -227,8 +229,11 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
 
   // Held line: the author holds a draft or a returned report, the validators hold a submitted one, nobody holds a validated one.
   let holderProps: RecordHolderLineProps | null = null;
-  if (report.status === 'draft') holderProps = { holder: t('holder.author', 'the author'), next: t('holder.nextSend', 'send the report.') };
-  else if (report.status === 'returned') holderProps = { holder: t('holder.author', 'the author'), next: t('holder.nextFix', 'fix the report and send it again.') };
+  // The author's name comes from the org name list; until it answers the line says "the author".
+  const authorName = profileNames.data?.find((p) => p.id === report.author_id)?.full_name?.trim();
+  const authorHolder = authorName ? { holder: authorName, role: t('holder.authorRole', 'author') } : { holder: t('holder.author', 'the author') };
+  if (report.status === 'draft') holderProps = { ...authorHolder, next: t('holder.nextSend', 'send the report.') };
+  else if (report.status === 'returned') holderProps = { ...authorHolder, next: t('holder.nextFix', 'fix the report and send it again.') };
   else if (report.status === 'submitted') holderProps = waitingLine ? { unavailable: /[.!?]$/.test(waitingLine) ? waitingLine : `${waitingLine}.`, next: t('holder.nextValidate', 'validate the report.') } : null;
   else if (report.status === 'validated') holderProps = {};
 
@@ -574,8 +579,8 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         {report.status === 'submitted' && route.isError && (
           <Button variant="outline" size="sm" onClick={() => void route.refetch()}>{t('common:ui.listState.retry', 'Retry')}</Button>
         )}
-        {editable && !hasPaperForm && <p className="text-foreground" role="status" data-testid="dsr-author-needs-photo">{t('detail.needsPhotoAuthor', 'Add a photo of the paper form before you send. The validator cannot accept the report without it.')}</p>}
-        {mayValidate && !hasPaperForm && <p className="text-foreground" data-testid="dsr-validate-why">{t('detail.needsPhoto', 'A photo of the paper form is needed to validate')}</p>}
+        {editable && !hasPaperForm && <p className="text-sm text-muted-foreground" role="status" data-testid="dsr-author-needs-photo">{t('detail.needsPhotoAuthor', 'Add a photo of the paper form before you send. The validator cannot accept the report without it.')}</p>}
+        {mayValidate && !hasPaperForm && <p className="text-sm text-muted-foreground" data-testid="dsr-validate-why">{t('detail.needsPhoto', 'A photo of the paper form is needed to validate')}</p>}
         {report.superseded_at && <p className="text-foreground">{t('detail.superseded', 'Replaced by a correction')}</p>}
         {report.correction_reason && <p className="text-foreground">{t('detail.correction', { defaultValue: 'Correction: {{reason}}', reason: report.correction_reason })}</p>}
       </RecordHeader>}>
@@ -642,7 +647,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
               const unit = item?.unit || (saved && saved.work_order_line_id === line.workOrderLineId ? saved.unit : undefined);
               const hasSection = (sections.data ?? []).some(s => s.sectionId) || Boolean(line.sectionId);
               return (
-                <li key={i} className={`grid gap-2 sm:items-end ${hasSection ? 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]' : 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]'}`}>
+                <li key={i} className={`grid grid-cols-[minmax(0,1fr)] gap-2 sm:items-end ${hasSection ? 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]' : 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]'}`}>
                   {editable ? (
                     <>
                       <ContractItemPicker scope={itemScope} workOrderId={workOrderId} kind="progress"

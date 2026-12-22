@@ -69,6 +69,7 @@
     "workOrder": "$t(common:terms.clientWorkOrder)"
   },
   "holder": {
+    "authorRole": "penulis",
     "author": "penulis",
     "nextSend": "mengirim laporan.",
     "nextFix": "memperbaiki laporan lalu mengirimnya lagi.",

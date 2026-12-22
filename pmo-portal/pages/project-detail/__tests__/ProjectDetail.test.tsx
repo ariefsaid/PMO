@@ -378,6 +378,14 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(within(line).getByRole('button', { name: 'History' })).toBeInTheDocument();
   });
 
+  it('on a phone the last update sits on the identity line, not in the tab row', async () => {
+    projectsState.data = [{ ...seed[0], last_update: '2026-11-01T00:00:00Z' } as ProjectWithRefs];
+    await renderAt('/projects/p1');
+    const header = screen.getByTestId('record-header');
+    expect(within(within(header).getByTestId('project-updated-phone')).getByText(/^Updated /u)).toBeInTheDocument();
+    expect(within(screen.getByTestId('project-section-tabs')).getByText(/^Updated /u).closest('.max-sm\\:hidden')).not.toBeNull();
+  });
+
   it('keeps the project incidents link in the header menu, with no row of links under the facts', async () => {
     await renderAt('/projects/p1');
     expect(screen.queryByRole('link', { name: 'Project incidents' })).toBeNull();

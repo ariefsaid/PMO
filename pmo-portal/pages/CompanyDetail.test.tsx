@@ -189,6 +189,12 @@ describe('CompanyDetail', () => {
     expect(within(header).getByText('Projects').nextElementSibling).toHaveTextContent('0');
   });
 
+  it('opens the change history from the header, and keeps no History card on the page', () => {
+    renderPage();
+    expect(within(screen.getByTestId('record-header')).getByRole('button', { name: 'History' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^History$/ })).toHaveLength(1);
+  });
+
   it('keeps a company fact as loading, never a zero, while its list is read', () => {
     contactsState.data = undefined;
     contactsState.isPending = true;

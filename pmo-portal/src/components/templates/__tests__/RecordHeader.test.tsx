@@ -6,6 +6,13 @@ import { MemoryRouter, Link } from 'react-router';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 describe('RecordHeader', () => {
+  it('puts the end control at the right of the facts when no held line is drawn, with no line of its own', () => {
+    render(<RecordHeader name="C" status="Klien" stats={[{ label: 'Kontak', value: '2' }]} holderEnd={<button>Riwayat</button>} />);
+    const facts = screen.getByText('Kontak').closest('[data-layout-ignore]')!;
+    expect(facts.parentElement).toContainElement(screen.getByRole('button', { name: 'Riwayat' }));
+    expect(screen.getByRole('button', { name: 'Riwayat' }).parentElement).toHaveClass('shrink-0');
+  });
+
   it('places a ready-made facts row after the held line, and gives the status pill its leading dot', () => {
     render(<RecordHeader name="P" status={<span data-slot="badge">Berjalan</span>} holder={<p>Held by A</p>} factsRow={<div>Facts here</div>} />);
     const held = screen.getByText('Held by A');
