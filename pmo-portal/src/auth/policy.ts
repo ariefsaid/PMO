@@ -967,7 +967,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   /** The opening balances the CLI loaded at go-live (migration 2161). Read-only here; the database read is Admin and Finance only. */
   openingBalance: { view: allow(['Admin', 'Finance']) },
   /** Setup workflows are an organisation Admin setting; RLS owns the persisted switch. */
-  setupWorkflowSettings: { configure: allowUnlessViewOnly(ADMIN) },
+  /** `view` shows the saved value to a role that may open Administration but not change it (Executive). It adds no write: RLS already lets every active member read the value. */
+  setupWorkflowSettings: { configure: allowUnlessViewOnly(ADMIN), view: allow(ARCHIVE_ROLES) },
   /**
    * #895 manual journals (owner ruling 2). The desk is Finance-or-above; `approve` (and Return) is for a
    * Finance-or-above member who did not write the journal: not its maker, not any editor
