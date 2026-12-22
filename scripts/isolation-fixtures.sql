@@ -661,6 +661,11 @@ insert into public.work_order_equipment (id, org_id, work_order_id, asset_id, as
 insert into public.work_order_cost_categories (id, org_id, code, name)
   values ('a6120000-0000-4000-8000-00000000036a', 'a6120000-0000-4000-8000-00000000000a', 'ISO-CC', 'Isolation cost category')
   on conflict do nothing;
+-- 3043 (MP3.12): give A one cost type mapping so its by-id read probe runs.
+insert into public.work_order_cost_category_maps (id, org_id, budget_category, category_id, effective_from)
+  values ('a6120000-0000-4000-8000-00000000036b', 'a6120000-0000-4000-8000-00000000000a', 'Materials',
+          'a6120000-0000-4000-8000-00000000036a', '-infinity')
+  on conflict do nothing;
 select 'ISO-COPY-SKIPPED ' || tbl || ': ' || why from _iso_skipped order by tbl;
 \endif
 

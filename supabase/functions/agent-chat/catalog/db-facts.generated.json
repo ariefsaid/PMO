@@ -39720,6 +39720,80 @@
     },
     {
       "schema": "public",
+      "name": "work_order_cost_category_maps",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "budget_category",
+          "udt_name": "budget_category",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "labour_class_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "category_id",
+          "udt_name": "uuid",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "effective_from",
+          "udt_name": "date",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "created_by",
+          "udt_name": "uuid",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 8,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "updated_at",
+          "udt_name": "timestamptz",
+          "ordinal": 9,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "work_order_cost_lines",
       "kind": "v",
       "description": null,
@@ -59827,6 +59901,18 @@
     },
     {
       "schema": "public",
+      "name": "set_work_order_cost_category_map",
+      "arguments": "p_budget_category text, p_labour_class_id uuid, p_category_id uuid, p_effective_from date DEFAULT NULL::date",
+      "argumentNames": [
+        "p_budget_category",
+        "p_labour_class_id",
+        "p_category_id",
+        "p_effective_from"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "set_work_order_issue_threshold",
       "arguments": "p_threshold_pct numeric",
       "argumentNames": [
@@ -62822,6 +62908,15 @@
       "arguments": "",
       "argumentNames": null,
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "work_order_cost_category_rollup",
+      "arguments": "p_work_order_id uuid",
+      "argumentNames": [
+        "p_work_order_id"
+      ],
+      "execute": true
     },
     {
       "schema": "public",

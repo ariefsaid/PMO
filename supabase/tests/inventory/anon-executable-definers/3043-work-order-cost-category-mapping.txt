@@ -1,0 +1,4 @@
+# #3.12 cost type mapping to work-order cost categories and the work order category rollup (3043).
+# Admin-only map writes; the rollup is gated by the work-order cost read it calls.
+set_work_order_cost_category_map
+work_order_cost_category_rollup
