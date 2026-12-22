@@ -32,9 +32,13 @@ test('AC-MRI-018: an approver is told and sees the request in the approvals inbo
     // An Admin switches the setting on under Administration › Modules (Stock).
     await signIn(page, 'admin@acme.test');
     await page.goto('/administration/modules');
-    const toggle = page.getByRole('checkbox', { name: /Show material request approvals in the approvals inbox/ });
+    const toggle = page.getByRole('switch', { name: 'Approvals inbox and notifications' });
     await expect(toggle).toBeEnabled({ timeout: 15_000 });
-    if (!(await toggle.isChecked())) await toggle.click();
+    if (!(await toggle.isChecked())) {
+      await toggle.click();
+      await page.getByRole('button', { name: /^Save( changes)?$/ }).click();
+      await expect(page.getByRole('button', { name: 'Reset', exact: true })).toHaveCount(0);
+    }
     await expect(toggle).toBeChecked();
 
     const engineer = await userClient('engineer@acme.test');
