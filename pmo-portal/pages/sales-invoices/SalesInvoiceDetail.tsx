@@ -142,7 +142,7 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
     : null;
     return (
       <main data-testid="invoice-record" className="w-full">
-        <div className="sm:hidden"><BackBar label={t('financeCopy.receivablesName', 'Receivables')} onBack={onBack} /></div>
+        <div className="sm:hidden"><BackBar label={t('finance:receivables.parentName', 'Receivables')} onBack={onBack} /></div>
         {isPending && !viewTarget ? (
           <ListState variant="loading" rows={3} />
         ) : !viewTarget && (isError || !data) ? (

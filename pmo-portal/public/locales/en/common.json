@@ -2986,7 +2986,6 @@
     "invoiceRecordTitle": "Invoice {{number}}",
     "invoiceRecordNotFound": "Invoice not found",
     "invoiceRecordNotFoundBody": "This invoice is no longer available.",
-    "receivablesName": "Receivables",
     "backToInvoices": "Back to Receivables",
     "draftInvoiceForProject": "Draft invoice · {{project}}",
     "draftInvoice": "Draft invoice",

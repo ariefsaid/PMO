@@ -243,6 +243,7 @@
     "businessDayUnavailable": "Hari kerja tidak tersedia; hasil jatuh tempo tidak dapat dihitung.",
     "retryBusinessDay": "Coba lagi hari kerja",
     "overdueUnavailable": "Hasil jatuh tempo tidak tersedia",
+    "parentName": "Piutang",
     "evidenceLoadError": "Baris invoice tidak dapat dimuat.",
     "amount": "Jumlah",
     "outstandingUnknown": "Saldo terutang belum diketahui: sistem akuntansi belum melaporkannya untuk invoice ini.",
