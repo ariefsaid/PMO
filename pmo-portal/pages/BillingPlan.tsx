@@ -163,7 +163,7 @@ const BillingPlan: React.FC = () => {
       count={query.isSuccess ? rows.length : undefined}
       countLine={query.isSuccess ? t('billingPlan.countLine', { count: rows.length, defaultValue_one: '{{count}} line to claim', defaultValue_other: '{{count}} lines to claim' }) : undefined}
       primaryAction={may('edit', 'billingStage') && settings
-        ? <Button variant="outline" onClick={() => setEditing(true)} data-testid="billing-plan-settings-button"><Icon name="admin" />{t('billingPlan.settings.open', 'Set up in Administration')}</Button>
+        ? <Button variant="outline" onClick={() => setEditing(true)} data-testid="billing-plan-settings-button"><Icon name="admin" />{t('billingPlan.settings.open', 'Plan settings')}</Button>
         : undefined}
       banner={(
         <p data-testid="billing-plan-statement" className="text-control text-muted-foreground">

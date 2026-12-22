@@ -1281,7 +1281,7 @@
     "empty": "Tidak ada kandidat untuk ditampilkan",
     "emptySub": "Tidak ada progres terukur yang menunggu penerimaan atau siap diklaim.",
     "settings": {
-      "open": "Atur di Administrasi",
+      "open": "Pengaturan rencana",
       "title": "Pengaturan rencana",
       "save": "Simpan pengaturan",
       "targetLegend": "Target bulanan",
