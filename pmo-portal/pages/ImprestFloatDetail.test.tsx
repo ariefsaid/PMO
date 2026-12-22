@@ -687,6 +687,8 @@ describe('JOB-SITECASH-RECORD a Finance person works the float', () => {
       renderPage();
       const header = within(screen.getByTestId('record-header'));
       expect(header.getByTestId('imprest-holder')).toHaveTextContent('Held by Cass Custodian.');
+      // The custodian is named once: the meta line carries no "Custodian:" copy.
+      expect(header.queryByText(/Custodian:/)).toBeNull();
       expect(header.getByTestId('figure-cash')).toBeVisible();
       expect(header.getByTestId('figure-float')).toBeVisible();
       expect(header.getByTestId('figure-advances')).toBeVisible();

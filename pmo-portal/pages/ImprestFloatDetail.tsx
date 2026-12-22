@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
 import { RecordHolderLine } from '@/src/components/templates/RecordHolderLine';
+import { metaLine } from '@/src/lib/ui/metaLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordDateActivity } from '@/src/components/blocks/ActivityPanel';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
@@ -278,11 +279,10 @@ const ImprestFloatDetail: React.FC = () => {
         status={flt.archived_at
           ? <StatusPill variant="neutral">{t('imprest:detail.archived', 'Archived')}</StatusPill>
           : <StatusPill record="imprest" state="Active" />}
-        meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>{t('imprest:detail.floatRef', 'Ref. {{id}}', { id: flt.id.slice(0, 8) })}</span>
-          <span>{t('imprest:detail.custodian', 'Custodian: {{name}}', { name: flt.custodian?.full_name ?? '—' })}</span>
-          {flt.erp_cash_account_ref && <span data-testid="cash-account">{t('imprest:cash.title', 'ERP cash account')}: <span className="font-medium text-foreground">{flt.erp_cash_account_ref}</span> {t('imprest:cash.fixed', '· set once, cannot be changed')}</span>}
-        </span>}>
+        meta={metaLine([
+          <span>{t('imprest:detail.floatRef', 'Ref. {{id}}', { id: flt.id.slice(0, 8) })}</span>,
+          flt.erp_cash_account_ref && <span data-testid="cash-account">{t('imprest:cash.title', 'ERP cash account')}: <span className="font-medium text-foreground">{flt.erp_cash_account_ref}</span> {t('imprest:cash.fixed', '· set once, cannot be changed')}</span>,
+        ])}>
         {/* Nothing for a viewer who can bind it to act on: one muted line in the header, not a panel of its own. */}
         {!flt.erp_cash_account_ref && !mayBindCash && <p>{t('imprest:cash.unset', 'Not linked to an accounting cash account yet, so these movements stay in PMO.')}</p>}
       </RecordHeader>}

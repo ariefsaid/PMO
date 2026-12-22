@@ -86,10 +86,13 @@
     "claimantUnavailable": "The claimant is not available to show.",
     "nextDecide": "decide it. Waiting since {{date}}, lines locked.",
     "approverUnavailable": "The approver is not available to show.",
-    "approved": "Approved {{date}}. Waiting for payment. No holder is named.",
+    "floatCustodian": "the custodian of the site float",
+    "nextPay": "mark it paid.",
     "paid": "Paid {{date}}. No next step."
   },
   "detail": {
+    "project": "Project",
+    "claimant": "Claimant",
     "statusLine": {
       "joiner": " or "
     },

@@ -6,6 +6,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import type { MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
+import { metaLine } from '@/src/lib/ui/metaLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
@@ -220,14 +221,12 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
         panelInset actionsOnTitleRow clampNameOnMobile
         name={workOrder?.label ?? t('detail.title', 'Quantity change request')}
         status={<span data-testid="qcr-status" data-status={status}><StatusPill record="quantityChange" state={status} /></span>}
-        meta={
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>{formatDay(request.created_at)}</span>
-            {project && <Link to={`/projects/${project.id}`} className="text-primary-text hover:underline">{project.name}</Link>}
-            {workOrder && <Link to={`/work-orders/${workOrder.id}`} className="text-primary-text hover:underline">{t('detail.workOrder', 'Work order')}</Link>}
-            {names.author && <span>{t('detail.authoredBy', { defaultValue: 'Raised by {{name}}', name: names.author })}</span>}
-          </span>
-        }
+        meta={metaLine([
+          <span>{formatDay(request.created_at)}</span>,
+          project && <Link to={`/projects/${project.id}`} className="text-primary-text hover:underline">{project.name}</Link>,
+          workOrder && <Link to={`/work-orders/${workOrder.id}`} className="text-primary-text hover:underline">{t('detail.workOrder', 'Work order')}</Link>,
+          names.author && <span>{t('detail.authoredBy', { defaultValue: 'Raised by {{name}}', name: names.author })}</span>,
+        ])}
         stats={[{ label: t('lines.value', 'Value change'), value: <span data-testid="qcr-total-change">{money(totalChange)}</span> }]}
         leading={decisionNotice}
         holder={holderProps ? <RecordHolderLine testId="qcr-holder" {...holderProps} /> : undefined}

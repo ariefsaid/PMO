@@ -85,7 +85,7 @@ export const SalesInvoiceEvidenceWithPayments: React.FC<EvidenceProps & { paymen
         <p className="text-sm text-muted-foreground">{t('uxs17.evidenceLoading', 'Loading invoice evidence…')}</p>
       ) : canFetchEvidence && (evidence.isError || pendingTimedOut) ? (
         <div role="alert" className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-muted-foreground">{t('finance:receivables.evidenceLoadError', "Couldn't load the invoice lines from the accounting system.")}</p>
+          <p className="text-sm text-muted-foreground">{t('finance:receivables.evidenceLoadError', "Invoice lines could not be loaded.")}</p>
           <Button variant="outline" size="sm" onClick={() => void evidence.refetch()}>{t('uxs17.evidenceRetry', 'Retry invoice evidence')}</Button>
         </div>
       ) : odoo && !invoice.pmo_native ? null : (

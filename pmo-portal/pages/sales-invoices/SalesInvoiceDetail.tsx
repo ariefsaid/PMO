@@ -6,7 +6,7 @@ import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 import { useTranslation } from 'react-i18next';
 import { LifecycleStepper } from '@/src/components/blocks/LifecycleStepper';
 import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
-import { RecordHolderLine } from '@/src/components/templates/RecordHolderLine';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -121,11 +121,26 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
     && may('download_pdf', 'salesInvoice', { record: { status: viewTarget.status, erp_docstatus: viewTarget.erp_docstatus } });
   // FR-WAIT-006: a native Draft waits on its one approval step (Draft → Unpaid); the note subscribes only then.
   const isWaitingApproval = Boolean(viewTarget?.pmo_native && viewTarget?.status === 'Draft');
+  // The held line shows in every state. The data names no holder for an issued invoice, so it says so and gives the next step.
+  let holderProps: RecordHolderLineProps | null = null;
+  if (viewTarget && !isWaitingApproval) {
+    const none = t('finance:invoice.holder.none', 'No holder is named.');
+    if (viewTarget.status === 'Cancelled') holderProps = {};
+    else if (deliveryStep && viewTarget.received_date) {
+      const received = `${t('uxs17.receivedByClient', 'Received by client')} · ${t('uxs17.receivedDateSummary', 'Client receipt was recorded for {{date}}.', { date: formatDayYear(viewTarget.received_date) })}`;
+      holderProps = viewTarget.status === 'Paid'
+        ? { unavailable: `${received} ${none}` }
+        : { unavailable: `${received} ${none}`, next: t('finance:invoice.holder.nextPayment', 'wait for payment.') };
+    } else if (deliveryStep && viewTarget.status !== 'Paid') {
+      holderProps = { unavailable: none, next: `${t('uxs17.readyToSend', 'Ready to send')} · ${t('uxs17.manualHandoffHelp', 'Download the PDF and send it to your client yourself.')}` };
+    } else if (viewTarget.status === 'Paid') holderProps = {};
+    else holderProps = { unavailable: none };
+  }
   const invoiceTitleLabel = viewTargetNumber
     ? t('financeCopy.invoiceRecordTitle', 'Invoice {{number}}', { number: '' }).trim()
     : null;
     return (
-      <main data-testid="invoice-record" className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-6">
+      <main data-testid="invoice-record" className="w-full">
         <Button variant="ghost" onClick={onBack} className="mb-4 -ml-3 sm:hidden">
           <Icon name="back" className="size-4" />
           {t('financeCopy.backToInvoices', 'Back to Receivables')}
@@ -156,7 +171,7 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
               panelInset
               showAllStats
               dockPrimaryOnMobile
-              holder={isWaitingApproval ? <InvoiceWaitingNote invoiceId={viewTarget.id} /> : undefined}
+              holder={isWaitingApproval ? <InvoiceWaitingNote invoiceId={viewTarget.id} /> : holderProps ? <RecordHolderLine testId="invoice-holder" {...holderProps} /> : undefined}
               className={cn(viewTargetNumber && '[&_h1]:whitespace-normal [&_h1]:overflow-visible [&_h1]:text-clip')}
               icon={null}
               name={viewTargetNumber ? (
@@ -198,7 +213,7 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
               }] : undefined}
               stats={[
                 ...(invoiceGross(viewTarget) == null ? [] : [{ label: t('finance:receivables.invoiceTotal', 'Invoice total'), value: formatCurrency(invoiceGross(viewTarget)!, viewTarget.currency, { precision: 'minor' }), figure: true }]),
-                { label: t('financeCopy.project', 'Project'), value: <ProjectNameLink projectId={viewTarget.project_id} name={projectName} className="text-control" /> },
+                { label: t('financeCopy.project', 'Project'), value: <ProjectNameLink projectId={viewTarget.project_id} name={projectName} className="text-control text-primary-text underline underline-offset-4" /> },
                 { label: t('uxs17.invoiceDate', 'Invoice date'), value: viewTarget.invoice_date ? formatDayYear(viewTarget.invoice_date) : t('uxs17.dateNotRecorded', 'Not recorded') },
                 ...(isPaid ? [
                   // #2442: one name for the fact in both languages, the app's established "Payment date".
@@ -232,25 +247,9 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
                 variant="bar"
                 steps={timeline}
                 aria-label={t('finance:invoiceTimeline.label', 'Invoice status timeline')}
-                className="[&_[data-testid=stepper-scroll-container]>[role=list]]:gap-0 [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep]:min-w-0 [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep>span:first-child]:rounded-none [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep:first-child>span:first-child]:rounded-l-full [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep:last-child>span:first-child]:rounded-r-full [&_[data-testid=stepper-fade]]:hidden"
+                className="[&_[data-testid=stepper-scroll-container]>[role=list]]:gap-0 [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep]:min-w-0 [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep>span:first-child]:rounded-none [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep:first-child>span:first-child]:rounded-l-full [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep:last-child>span:first-child]:rounded-r-full [&_[data-testid=stepper-fade]]:hidden [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep>span:nth-child(2)]:pr-2"
               /> : undefined}
             >
-              {/* #2345 row 2 + #2442: the delivery band carries the delivery fact only — a Paid invoice never prompts
-                  "Ready to send", and its paid amount/date live in the key facts above, never repeated here. A Paid
-                  invoice with no recorded receipt has no delivery fact to state, so the band stays empty. */}
-              {deliveryStep && (viewTarget.received_date || viewTarget.status !== 'Paid') ? (
-                <p data-testid="invoice-delivery-note">
-                  <span className="font-medium text-foreground">
-                    {viewTarget.received_date
-                      ? t('uxs17.receivedByClient', 'Received by client')
-                      : t('uxs17.readyToSend', 'Ready to send')}
-                  </span>
-                  <span aria-hidden="true"> · </span>
-                  <span>{viewTarget.received_date
-                    ? t('uxs17.receivedDateSummary', 'Client receipt was recorded for {{date}}.', { date: formatDayYear(viewTarget.received_date) })
-                    : t('uxs17.manualHandoffHelp', 'Download the PDF and send it to your client yourself.')}</span>
-                </p>
-              ) : null}
             </RecordHeader>}
             >
             {/* hideLines: the Bill evidence section is the record page's single lines render (AC-991-001's accessible

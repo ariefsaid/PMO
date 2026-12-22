@@ -378,7 +378,7 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
 
     expect(screen.queryByText('Loading invoice evidence…')).not.toBeInTheDocument();
-    expect(screen.getByText("Couldn't load the invoice lines from the accounting system.")).toBeInTheDocument();
+    expect(screen.getByText("Invoice lines could not be loaded.")).toBeInTheDocument();
   });
 
   it('AC-1405 gives an unreceived unpaid record exactly one primary action', () => {

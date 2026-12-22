@@ -173,7 +173,9 @@ describe('ExpenseClaimDetail', () => {
     h.claim = base;
     as('eng', 'Engineer');
     renderAt();
-    expect(await screen.findByRole('button', { name: 'Create follow-up task' })).toBeInTheDocument();
+    // One primary and one menu: the follow-up action sits in the menu.
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Create follow-up task' })).toBeInTheDocument();
   });
 
   it('AC-RSN-005 shows rejection details on a returned claim', () => {
@@ -924,5 +926,31 @@ describe('ExpenseClaimDetail record header (held line, key facts, hidden figures
     renderAt();
     expect(screen.getByTestId('expense-amount')).toBeVisible();
     expect(screen.queryByTestId('record-header-hidden-line')).toBeNull();
+  });
+});
+
+describe('ExpenseClaimDetail record header, second pass', () => {
+  it('holds an approved claim with Finance or Admin and names the next step, and says who can act to a viewer who cannot pay', () => {
+    h.claim = { ...base, status: 'Approved', approved_at: '2026-11-02T10:00:00Z' };
+    as('eng', 'Engineer');
+    renderAt();
+    const line = within(screen.getByTestId('record-header')).getByTestId('expense-status-line');
+    expect(line).toHaveTextContent('Held by Finance or Admin. Next: mark it paid.');
+    expect(line).toHaveTextContent('Only Finance or Admin can do this.');
+  });
+  it('holds an approved site cash claim with the float custodian', () => {
+    h.claim = { ...base, status: 'Approved', imprest_float_id: 'f1' };
+    as('eng', 'Engineer');
+    renderAt();
+    expect(within(screen.getByTestId('record-header')).getByTestId('expense-status-line')).toHaveTextContent('Held by the custodian of the site float. Next: mark it paid.');
+  });
+  it('shows the project and claimant as facts beside the amount and joins the meta line with a dot', () => {
+    h.claim = { ...base, status: 'Draft' };
+    as('eng', 'Engineer');
+    renderAt();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getByText('Project').parentElement).toHaveTextContent('Overhead');
+    expect(header.getByText('Claimant').parentElement).toHaveTextContent('Budi Field');
+    expect(header.getAllByText('·').length).toBeGreaterThan(0);
   });
 });

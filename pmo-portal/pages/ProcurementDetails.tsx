@@ -22,6 +22,7 @@ import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
 import { CompanyNameLink } from '@/src/components/blocks/CompanyNameLink';
 import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
 import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
+import { metaLine } from '@/src/lib/ui/metaLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
@@ -85,7 +86,6 @@ import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { RecordHistory } from '@/src/components/history/RecordHistory';
 import { ProcurementOverview } from './procurement/ProcurementOverview';
 import { PanelCard } from '@/src/components/blocks/PanelCard';
-import { Card, CardContent } from '@/src/components/shadcn/card';
 import { RecordCaptureForm, type CreateRecordInput, type RecordKind } from './procurement/RecordCaptureForm';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
 import { PANEL_VISIBLE_STATUSES } from '@/src/lib/procurement/computeBudgetSignal';
@@ -944,10 +944,7 @@ const ProcurementDetails: React.FC = () => {
         hiddenFix={t('procurementRecord:facts.hiddenFix', 'Ask an administrator for access')}
         name={p.title}
         status={<span data-testid="procurement-status-badge" data-status={p.status}><ProcurementStatusPill status={p.status} /></span>}
-        meta={<span className="block overflow-hidden"><span data-testid="record-meta" className="flex flex-col gap-y-1 sm:-ml-4 sm:flex-row sm:flex-wrap sm:items-center [&_a]:font-normal">
-          {p.code && <span className="record-id sm:whitespace-nowrap sm:pl-4">{p.code}</span>}
-          {meta.map((part, i) => <span key={part.key} className="sm:whitespace-nowrap">{(i > 0 || p.code) && <span data-meta-dot aria-hidden="true" className="hidden w-4 text-center text-muted-foreground sm:inline-block">·</span>}{part}</span>)}
-        </span></span>}
+        meta={metaLine([p.code && <span className="record-id">{p.code}</span>, ...meta], 'record-meta')}
         primaryAction={mainAction ? <Button variant="primary" size="sm" disabled={mainAction.to === 'Requested' && p.items.length === 0} onClick={clickMainAction}><Icon name={mainActionIcon(mainAction.to)} />{mainAction.label}</Button>
           : poPrintEnabled && primaryPo ? <Button variant="primary" size="sm" data-testid="print-purchase-order-inline" onClick={() => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`)}>{t('procurement:purchaseOrderPrint.printAction', 'Print purchase order')}</Button> : undefined}
         menuItems={[...moreMenuItems.filter((item) => !item.danger), ...(followUp ? [{ key: 'follow-up', ...followUp }] : []), ...moreMenuItems.filter((item) => item.danger)]}
@@ -960,7 +957,8 @@ const ProcurementDetails: React.FC = () => {
 
   // Under the header: the stage row, then the decision waiting on this viewer, the notes that speak about the header's
   // actions, the supplier risk note, the follow-up task action, and what the accounting system has not settled.
-  const stageRow = <Card className="mb-4 py-3"><CardContent><ProcurementStageTracker procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} /></CardContent></Card>;
+  // A flat band between the facts and the tabs, with no border or corners of its own (the record header picture).
+  const stageRow = <div data-testid="procurement-stage-row" className="px-4 pb-3"><ProcurementStageTracker procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} /></div>;
   const procurementBand = (
     <div data-testid="procurement-band" className="mb-4 flex flex-col gap-4 empty:hidden">
       {decidesHere && decisionAside && (

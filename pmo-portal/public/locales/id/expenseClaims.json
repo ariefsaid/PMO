@@ -86,10 +86,13 @@
     "claimantUnavailable": "Pengaju tidak dapat ditampilkan.",
     "nextDecide": "putuskan. Menunggu sejak {{date}}, rincian terkunci.",
     "approverUnavailable": "Penyetuju tidak dapat ditampilkan.",
-    "approved": "Disetujui {{date}}. Menunggu pembayaran. Tidak ada pemegang.",
+    "floatCustodian": "pemegang kas lapangan",
+    "nextPay": "tandai sudah dibayar.",
     "paid": "Dibayar {{date}}. Tidak ada langkah berikutnya."
   },
   "detail": {
+    "project": "Proyek",
+    "claimant": "Pengaju",
     "statusLine": {
       "joiner": " atau "
     },

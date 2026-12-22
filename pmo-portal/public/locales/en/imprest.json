@@ -88,7 +88,6 @@
   "detail": {
     "active": "Active",
     "back": "Site cash",
-    "custodian": "Custodian: {{name}}",
     "errorTitle": "Couldn't load this site cash",
     "notFound": "Site cash not found",
     "notFoundSub": "It doesn't exist, or you don't have access to it.",

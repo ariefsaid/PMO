@@ -191,8 +191,8 @@ it('a paid invoice no longer prompts "Ready to send" — per the status rules a 
 
   expect(screen.queryByText('Ready to send')).not.toBeInTheDocument();
   expect(screen.queryByText('Download the PDF and send it to your client yourself.')).not.toBeInTheDocument();
-  // No delivery fact and no paid summary: the band stays empty instead of repeating the paid facts.
-  expect(screen.queryByTestId('invoice-delivery-note')).not.toBeInTheDocument();
+  // No delivery fact and no paid summary: the held line says nobody holds it instead of repeating the paid facts.
+  expect(screen.getByTestId('invoice-holder')).toHaveTextContent('Held by no one. No next step.');
 });
 
 const mayDownload = ((action: string) => action === 'download_pdf') as never;
@@ -250,8 +250,8 @@ it('an unpaid invoice keeps the "Ready to send" prompt with its handoff download
     </FinanceI18nTestProvider>,
   );
 
-  expect(screen.getByText('Ready to send')).toBeInTheDocument();
-  expect(screen.getByText('Download the PDF and send it to your client yourself.')).toBeInTheDocument();
+  // The held line names no person it cannot know, says so and gives the next step.
+  expect(screen.getByTestId('invoice-holder')).toHaveTextContent('No holder is named. Next: Ready to send · Download the PDF and send it to your client yourself.');
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
   expect(await screen.findByRole('menuitem', { name: 'Download approved PDF' })).toBeVisible();
 });
@@ -284,7 +284,7 @@ describe('#2442 paid sales invoice wording', () => {
     expect(within(header).getByText('Payment date').parentElement).toHaveTextContent('20 Oct 2026');
     expect(within(header).getByText('Amount paid').parentElement).toHaveTextContent(/1,110,000/);
     // The client-delivery evidence survives, with its own label, in the delivery band.
-    const note = screen.getByTestId('invoice-delivery-note');
+    const note = screen.getByTestId('invoice-holder');
     expect(note).toHaveTextContent('Received by client');
     expect(note).toHaveTextContent('Client receipt was recorded for 15 Oct 2026.');
     // One fact, one place: the band never repeats the money facts.
@@ -310,7 +310,7 @@ describe('#2442 paid sales invoice wording', () => {
     expect(within(header).getByText('Not available in this view')).toBeInTheDocument();
     expect(within(header).queryByText('Amount not available')).not.toBeInTheDocument();
     // The band stays a delivery fact: no duplicated money copy and no third negative.
-    const note = screen.getByTestId('invoice-delivery-note');
+    const note = screen.getByTestId('invoice-holder');
     expect(note).toHaveTextContent('Client receipt was recorded for 15 Oct 2026.');
     expect(note).not.toHaveTextContent(/1,110,000|IDR\s*0|Paid/);
     expect(screen.queryByText('Payment details not available.')).not.toBeInTheDocument();
@@ -340,7 +340,7 @@ describe('#2442 paid sales invoice wording', () => {
     expect(within(header).getByText('Tidak tersedia di tampilan ini')).toBeInTheDocument();
     expect(within(header).queryByText('Siap dikirim')).not.toBeInTheDocument();
     // The delivery fact stays its own sentence in Bahasa too.
-    expect(screen.getByTestId('invoice-delivery-note')).toHaveTextContent('Penerimaan oleh klien tercatat pada');
+    expect(screen.getByTestId('invoice-holder')).toHaveTextContent('Penerimaan oleh klien tercatat pada');
   });
 
   it('keeps the Paid status when a receipt is awaiting ERP confirmation', () => {
@@ -361,7 +361,7 @@ describe('#2442 paid sales invoice wording', () => {
     const header = screen.getByTestId('record-header');
     expect(within(header).getByText('Payment date not available')).toBeInTheDocument();
     expect(within(header).queryByText('20 Oct 2026')).not.toBeInTheDocument();
-    expect(screen.getByTestId('invoice-delivery-note')).not.toHaveTextContent('20 Oct 2026');
+    expect(screen.getByTestId('invoice-holder')).not.toHaveTextContent('20 Oct 2026');
   });
 
   it('keeps partly paid invoices in the unpaid state', () => {

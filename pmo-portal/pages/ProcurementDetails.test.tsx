@@ -2660,6 +2660,10 @@ describe('procurement record header: held line, key facts, hidden figures', () =
     expect(header.getByText('Supplier')).toBeVisible();
     expect(header.getByTestId('procurement-total-fact')).toHaveTextContent('1,500');
     expect(header.queryByTestId('record-header-hidden-line')).toBeNull();
+    // The stages are a flat band with no card of their own, and the meta line joins its parts with a dot.
+    const band = screen.getByTestId('procurement-stage-row');
+    expect(band.className).not.toMatch(/border|rounded/);
+    expect(within(screen.getByTestId('record-meta')).getByText('·')).toBeInTheDocument();
   });
 
   it('names the supplier and total once in the hidden-figure line when the role cannot see prices, and draws neither', () => {
