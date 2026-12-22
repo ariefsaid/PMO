@@ -127,6 +127,8 @@
     "dueNext30": "Due in next 30 days",
     "receivedThisMonth": "Received this month",
     "invoiceTotal": "Invoice total",
+    "invoiceTotalLabel": "Invoice total",
+    "totalDueLabel": "Total due",
     "invoiceTotalAmount": "Invoice total {{amount}}",
     "receivedVsLastMonth": "vs last month",
     "otherCurrencies": "{{amounts}} in other currencies",

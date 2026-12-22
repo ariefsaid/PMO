@@ -640,10 +640,10 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       key: column.key,
       header: column.header,
       label: column.key === 'amount' ? t('financeCopy.amount', 'Amount') : undefined,
-      headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="text-xs normal-case tracking-normal" /> : undefined,
+      headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="whitespace-nowrap text-xs normal-case tracking-normal" /> : undefined,
       align: column.align,
       kind: column.key === 'si_number' ? 'number' : column.kind,
-      size: ({ client: 190, si_number: 140, status: 125, due_date: 110, delivery: 105, amount: 105, erp_outstanding_amount: 100 } as Record<string, number>)[column.key],
+      size: ({ client: 260, si_number: 140, status: 150, due_date: 100, delivery: 100, amount: 125, erp_outstanding_amount: 100 } as Record<string, number>)[column.key],
       strong: column.key === 'erp_outstanding_amount',
       cell: column.key === 'si_number'
         ? (invoice: SalesInvoiceRow) => <span className="block whitespace-nowrap [&_*]:whitespace-nowrap [&_*]:break-normal">{column.cell(invoice)}</span>
