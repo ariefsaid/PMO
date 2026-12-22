@@ -51,3 +51,8 @@ export const FormBar: React.FC<FormBarProps> = ({ reason, className, placement =
     </MobileActionBar>
   );
 };
+
+/** The title of a form card: the page's one heading, inside the card above its first section. */
+export const FormCardTitle: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <h1 className="text-page font-semibold text-foreground">{children}</h1>
+);

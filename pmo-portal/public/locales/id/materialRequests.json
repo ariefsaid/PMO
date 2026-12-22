@@ -102,6 +102,7 @@
   "form": {
     "addLine": "Tambah barang",
     "back": "Permintaan material",
+    "crumb": "Permintaan baru",
     "blocked": {
       "crumb": "Permintaan baru",
       "destination": "Pilih tujuan pengiriman material.",

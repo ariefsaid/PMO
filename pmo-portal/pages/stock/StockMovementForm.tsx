@@ -5,8 +5,7 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { useTranslation } from 'react-i18next';
 import { formatNumberExact } from '@/src/lib/format';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
-import { FormBar } from '@/src/components/blocks/form/FormBar';
-import { PageHeader } from '@/src/components/templates/PageHeader';
+import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
 import { Combobox, NumberField, TextArea } from '@/src/components/blocks/fields';
@@ -317,7 +316,6 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
 
   return (
     <div>
-      <PageHeader title={heading} />
       <div className="max-w-5xl">
 
       {(headerPending || headerError || usable.length === 0) && <div data-testid="stock-form-card" className="rounded-card border border-border bg-surface-canvas"><div className="p-4 sm:p-6">
@@ -345,6 +343,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
         >
           <div data-testid="stock-form-card" className="rounded-card border border-border bg-surface-canvas">
           <div className="space-y-6 p-4 sm:p-6">
+      <FormCardTitle>{heading}</FormCardTitle>
           {viewOnly && <p className="text-sm text-muted-foreground">{t('form.viewOnly')}</p>}
           {!insufficient && <FormErrorStrip
             action={kind === 'receive' && submitError ? <Button type="button" variant="outline" disabled={create.isPending || Boolean(receiveReason)} onClick={() => {

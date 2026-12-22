@@ -5,7 +5,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { StockLinesLoading } from '@/src/components/stock/LinesLoading';
 import { writeOffLinesReserve } from '@/src/components/stock/linesLoadingHeights';
-import { FormBar } from '@/src/components/blocks/form/FormBar';
+import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
@@ -352,7 +352,6 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
 
   return (
     <div>
-      <PageHeader title={heading} />
       <StockTabs />
       <div className="max-w-5xl">
       {draft && <p className="mb-4 text-control text-muted-foreground">{t('count.editingDraft', 'Editing a saved draft: nothing changes in stock until you post it.')}</p>}
@@ -361,6 +360,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
       {headerPending && <ListState variant="loading" rows={4} framed frameTestId="stock-header-region" />}
       {!headerPending && headerError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={retryHeader} />}
       {!headerPending && !headerError && usable.length === 0 && <ListState variant="empty" icon="folder" title={t('form.noWarehouse.title')} sub={t('form.noWarehouse.sub')} />}
+      {(headerPending || headerError || usable.length === 0) && <FormCardTitle>{heading}</FormCardTitle>}
       {(headerPending || headerError || usable.length === 0) && <FormBar
         submitLabel={t(kind === 'count' ? 'count.post' : 'count.saveDraft')} cancelLabel={t('actions.cancel')}
         onCancel={() => guardLeave(() => navigate('/stock/documents'))} onSubmit={() => {}} disabled
@@ -369,6 +369,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
       {!headerPending && !headerError && usable.length > 0 && (
         <form data-testid="stock-count-form" onSubmit={(e) => { e.preventDefault(); if (canAuthor && linesSettled && (kind !== 'count' || (canTryCountPost && !countMissingReason))) void submit(kind === 'count'); }} noValidate className="space-y-4">
       <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
+      <FormCardTitle>{heading}</FormCardTitle>
           {viewOnly && <p className="text-sm text-muted-foreground">{t('form.viewOnly')}</p>}
           {kind === 'count' && <StatusNotice tone="plain" density="inset" flow role="note" data-testid="stock-count-who-posts">{t('count.whoPosts')}</StatusNotice>}
           <div data-testid="stock-count-header">

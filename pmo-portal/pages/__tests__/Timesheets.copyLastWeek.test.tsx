@@ -329,7 +329,7 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     expect(screen.getByLabelText('Meridian Solar Phase 1, Mon hours')).toHaveValue('5');
   });
 
-  it('is disabled with a plain reason when the week is not a draft', () => {
+  it('is not offered when the week is not a draft', () => {
     const currentWeek = currentWeekStr();
     const lastWeek = lastWeekStr();
     sheetsState.data = [
@@ -342,10 +342,9 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     ];
     renderAtUrl();
 
-    expect(copyButton()).toBeDisabled();
-    expect(screen.getByTestId('timesheets-copy-reason')).toHaveTextContent(
-      'This week is no longer a draft'
-    );
+    // A week that is not a draft is read-only, as drawn: no copy control and no reason line.
+    expect(screen.queryByRole('button', { name: /^Copy last week/ })).toBeNull();
+    expect(screen.queryByTestId('timesheets-copy-reason')).toBeNull();
   });
 
   it('disables the copy action and shows its reason when last week has no logged time', () => {

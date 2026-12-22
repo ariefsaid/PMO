@@ -3,8 +3,7 @@ import { personOption } from '@/src/lib/personLabel';
 import { useUnsavedChangesGuard } from "@/src/hooks/useUnsavedChangesGuard";
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FormBar } from '@/src/components/blocks/form/FormBar';
-import { PageHeader } from '@/src/components/templates/PageHeader';
+import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { UnsavedChangesDialog, ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormSection } from '@/src/components/blocks/form';
 import { Combobox, TextField } from '@/src/components/blocks/fields';
@@ -178,9 +177,9 @@ const StockTransferSend: React.FC = () => {
 
   return (
     <div>
-      <PageHeader title={t('transfers.sendTitle')} />
       <form className="max-w-3xl" onSubmit={(e) => { e.preventDefault(); if (!barReason) askToSend(); }} noValidate>
       <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
+      <FormCardTitle>{t('transfers.sendTitle')}</FormCardTitle>
         {settingsStale && (
           <div id="transfer-settings-stale">
             <ListState variant="error" quiet title={t('transfers.settingsStale.title')} sub={t('transfers.settingsStale.sub')}

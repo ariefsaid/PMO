@@ -402,7 +402,7 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
     });
     return [
       column('project', projectTitle, 260, projectTitle, (r) => renderers.current.projectCell(r), undefined, true),
-      column('discipline', disciplineTitle, 170, disciplineTitle, (r) => renderers.current.discipline(r)),
+      column('discipline', disciplineTitle, 210, disciplineTitle, (r) => renderers.current.discipline(r)),
       ...stableDays.map((d, i) => column(`day-${i}`, `${d.label} ${d.dateNum}`, 72, (
         <span className="flex flex-col items-center justify-center whitespace-nowrap px-1" style={{ minHeight: 38 }}>
           {d.label}
@@ -612,7 +612,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                     : r.disciplineLabel
                       ? <Badge variant="secondary">{r.disciplineLabel}</Badge>
                       : <span className="text-control text-muted-foreground">{t('timesheets:noDiscipline', 'No discipline')}</span>}
-                  <span data-testid={`tsgrid-row-total-${r.id}`} className="text-control font-normal tabular text-muted-foreground">
+                  <span data-testid={`tsgrid-row-total-${r.id}`} className="text-label font-normal tabular text-muted-foreground">
                     {t('timesheets:rowWeekTotal', 'This week {{hours}} hours', { hours: formatNumberExact(rowTotal) })}
                   </span>
                 </div>
@@ -648,16 +648,11 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                     </span>
                   </div>
                 ) : (
-                  <div className="relative">
-                    <div
-                      aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: day?.label })}
-                      className="flex h-11 w-full items-center justify-end rounded-md border border-border bg-card px-3 pr-12 text-control tabular text-base"
-                    >
-                      {h > 0 ? formatNumberExact(h) : <span className="text-muted-foreground/45">·</span>}
-                    </div>
-                    <span data-testid="tsgrid-input-unit" aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-control text-muted-foreground">
-                      {t('timesheets:hoursUnit', 'hours')}
-                    </span>
+                  <div
+                    aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: day?.label })}
+                    className="flex min-h-11 items-start justify-end text-control tabular text-foreground"
+                  >
+                    {h > 0 ? <span className="font-semibold">{formatNumberExact(h)} <span className="font-normal text-muted-foreground">{t('timesheets:hoursUnit', 'hours')}</span></span> : <span className="text-muted-foreground/45">·</span>}
                   </div>
                 )}
                 {invalid && (
