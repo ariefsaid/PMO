@@ -42,6 +42,8 @@ interface Props {
    * breakdown shows the organisation's categories, Uncategorised and Unallocated; otherwise the source grouping stays.
    */
   categoryRollup?: CategoryRollupInput | null;
+  /** The state of that rollup read. Until it answers, its state stands in for the category table; the other figures stay. */
+  categoryRead?: { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown };
 }
 
 const DATED_LINES_BATCH = 20;
@@ -171,7 +173,7 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
  * this work order, so it equals the project tab's row (AC-WPVA-016). Overspend reads in words (FR-WPVA-041); a role
  * that cannot read the money sees "restricted", never a zero (FR-WPVA-013).
  */
-export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disciplines, projectId, canPlan = false, links, labels, onOpenMachineLedger, onOpenLedger, ledgerGroups, idleScope, categoryRollup }) => {
+export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disciplines, projectId, canPlan = false, links, labels, onOpenMachineLedger, onOpenLedger, ledgerGroups, idleScope, categoryRollup, categoryRead }) => {
   const { t } = useTranslation(['workOrderPva', 'workOrders']);
   useAreaHelp('cost-basis', t('categories.section', 'Cost by category'), t('actualBasis', 'Actual follows project financial actuals; the costs below include other records.'));
   const [planning, setPlanning] = useState(false);
@@ -227,14 +229,20 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   // Plan and actual per category come from the database's rollup; without one the source grouping stays, its plan unknown.
   const breakdown = byCategory ?? f.categoryBreakdown;
   const categoryRows: CategoryBreakdownRow[] = breakdown?.rows ?? Object.entries(f.directByCategory).map(([id, actual]) => ({ id, plan: null, actual: actual ?? null, kind: 'source' as const }));
+  // A refused read is not a fault: it reads as hidden, the same line as a restricted cost read.
+  const categoryRefused = categoryRead?.isError && (categoryRead.error as { code?: string } | null)?.code === '42501';
+  const categoryState = categoryRefused
+    ? <p role="status" data-testid="wo-page-pva-categories-hidden" className="text-control text-muted-foreground">{t('workOrders:costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')}</p>
+    : categoryRead?.isError ? <ListState variant="error" section={title} holdClass="min-h-48" onRetry={() => void categoryRead.refetch()} />
+      : categoryRead?.isPending ? <ListState variant="loading" shape="table" rows={3} section={title.toLowerCase()} holdClass="min-h-48" /> : null;
   return (
     <div data-testid="wo-page-pva" className="space-y-4">
       <CostFigures work={w} figures={f} overCategories={categoryRows.filter((r) => planVariance(r.plan, r.actual).state === 'over').length} retry={() => void query.refetch()} onOpenLedger={onOpenLedger} onOpenPlan={planAction ? () => setPlanning(true) : undefined} />
       {(f.directMargin.reason === 'different-currencies' || f.result.reason === 'different-currencies') && <OtherCurrencyNote />}
     <RecordSection title={title} actions={<><ViewToggle semantics="toggle" variant="framed" ariaLabel={t('views.label', 'Cost breakdown view')} value={costView} onChange={setCostView} options={[{ value: 'category', label: t('views.category', 'By category') }, { value: 'discipline', label: t('views.discipline', 'By discipline') }]} />{planAction}</>}>
-      <div hidden={costView !== 'category'} className="-mx-[var(--space-content-inset)]"><CategoryBreakdown workOrderId={workOrderId} currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0} sharedPlan={f.plan.indirect_budget} sharedActual={f.allocated ?? null} commitmentCount={f.lines.filter((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)).length}
+      {categoryState ? <div hidden={costView !== 'category'}>{categoryState}</div> : <div hidden={costView !== 'category'} className="-mx-[var(--space-content-inset)]"><CategoryBreakdown workOrderId={workOrderId} currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0} sharedPlan={f.plan.indirect_budget} sharedActual={f.allocated ?? null} commitmentCount={f.lines.filter((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)).length}
         lines={f.lines} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} onOpenLedger={onOpenLedger} ledgerGroups={ledgerGroups}
-        rows={categoryRows} lineCategoryIds={breakdown?.lineCategoryIds} /></div>
+        rows={categoryRows} lineCategoryIds={breakdown?.lineCategoryIds} /></div>}
       <section hidden={costView !== 'discipline'} data-testid="wo-page-pva-disciplines">
         <h3 className="sr-only">{t('byDiscipline', 'By discipline')}</h3>
         {f.disciplines.length > 0 ? <div className="-mx-[var(--space-content-inset)]"><BreakdownTable caption={t('byDiscipline', 'By discipline')} firstColumn={t('col.discipline', 'Discipline')} tableId="wo-discipline-breakdown"

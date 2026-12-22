@@ -439,6 +439,48 @@ describe('MP3.12 the database category rollup on the work order page', () => {
     expect(screen.queryByTestId('wo-category-line-claim-2')).toBeNull();
   });
 
+  describe('while the category read has no answer', () => {
+    const plan: PlanLine[] = [{ id: 'p', workOrderId: 'A', disciplineId: null, kind: 'direct_budget', value: '500.00', note: null }];
+    const show = (categoryRead: React.ComponentProps<typeof PlanVsActualSection>['categoryRead'], restricted = false) =>
+      render(<MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(data([wo('A', 'WO-1')], lines(), plan, restricted))} disciplines={[]} categoryRollup={null} categoryRead={categoryRead} /></MemoryRouter>);
+    const otherFiguresStay = () => {
+      expect(screen.getByTestId('wo-cost-figure-plan').textContent).toContain(formatTableMoney('500.00', 'IDR'));
+      expect(screen.getByTestId('wo-cost-figure-actual').textContent).toContain(formatTableMoney('210.00', 'IDR'));
+      // Neither the table nor the source grouping stands in for the missing answer.
+      expect(screen.queryByTestId('wo-page-pva-categories')).toBeNull();
+      expect(screen.queryByTestId('wo-category-claims')).toBeNull();
+    };
+
+    it('shows the loading state in place of the table while it loads', () => {
+      show({ isPending: true, isError: false, error: null, refetch: vi.fn() });
+      expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+      otherFiguresStay();
+    });
+
+    it('shows the read error with a retry when it fails', () => {
+      const refetch = vi.fn();
+      show({ isPending: false, isError: true, error: new Error('network'), refetch });
+      expect(screen.getByText('Cost by category could not be loaded.')).toBeInTheDocument();
+      otherFiguresStay();
+      fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+      expect(refetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the hidden-figures line, not an error, when the category read is refused', () => {
+      show({ isPending: false, isError: true, error: Object.assign(new Error('not authorized'), { code: '42501' }), refetch: vi.fn() });
+      expect(screen.getByTestId('wo-page-pva-categories-hidden')).toHaveTextContent(/hidden for your role/i);
+      expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+      otherFiguresStay();
+    });
+
+    it('keeps the hidden-figures line for a caller who may not read costs, whose category read never starts', () => {
+      show({ isPending: true, isError: false, error: null, refetch: vi.fn() }, true);
+      expect(screen.getByTestId('wo-page-pva-hidden')).toHaveTextContent(/hidden for your role/i);
+      expect(screen.queryByTestId('liststate-loading')).toBeNull();
+      expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+    });
+  });
+
   it('shows no Uncategorised and no Unallocated row when the database returns none', () => {
     const d = data([wo('A', 'WO-1')], [lines()[0]]);
     render(<MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]}
