@@ -108,7 +108,12 @@ describe('hidden for the role', () => {
   it('names the hidden strip figures, the reason and the fix in one line', () => {
     h.canBilling = false;
     renderBoard();
-    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('4 figures hidden: order value, billed, left to bill, late. Your role does not see them. Ask an admin for access.');
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('5 figures hidden: order value, billed, left to bill, late, still missing. Your role does not see them. Ask an admin for access.');
+  });
+  it('draws no Still missing column for a role that sees only some steps', () => {
+    h.canBilling = false;
+    renderBoard();
+    expect(screen.queryByRole('columnheader', { name: /still missing/i })).toBeNull();
   });
   it('names the over budget figure when cost is hidden', () => {
     h.costState = 'hidden';

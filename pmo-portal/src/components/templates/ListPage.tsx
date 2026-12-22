@@ -268,6 +268,8 @@ export interface ListPageProps {
   banner?: React.ReactNode;
   /** A one-line notice about the strip itself (a figure hidden for this role), drawn above the figures. */
   summaryNotice?: React.ReactNode;
+  /** True while the list body shows a failure: the body keeps the height it had when it last showed rows, so the page does not jump. */
+  keepBodyHeight?: boolean;
   /** Body — the table / board / cards / calendar render + list states. */
   children?: React.ReactNode;
   /** Optional inset for a non-table body, such as a form in the page frame. */
@@ -356,6 +358,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   forceFrame = false,
   banner,
   summaryNotice,
+  keepBodyHeight = false,
   children,
   bodyClassName,
   className,
@@ -841,6 +844,14 @@ export const ListPage: React.FC<ListPageProps> = ({
     />
   );
 
+  const bodyRef = React.useRef<HTMLDivElement>(null);
+  const bodyHeight = React.useRef(0);
+  // The slot is `display: contents`, so its height is the sum of its children's.
+  React.useLayoutEffect(() => {
+    if (keepBodyHeight || !bodyRef.current) return;
+    const height = Array.from(bodyRef.current.children).reduce((sum, child) => sum + (child as HTMLElement).offsetHeight, 0);
+    if (height > 0) bodyHeight.current = height;
+  });
   const content = (
     <>
       <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:56px]', !hasListChrome && BARE)}>
@@ -860,7 +871,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
         <ListFooterContext.Provider value={{ frameHasPager: hasPager || resultsPending, registerTableFooter }}>
           <EmbeddedExportTarget.Provider value={exportTarget}>
-            <ListPhoneSortContext.Provider value={phoneSortTarget}><ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{bodyClassName ? <div className={bodyClassName}>{children}</div> : <div data-testid="list-page-slot" className="contents [&>p]:px-3">{children}</div>}</ListSummaryTargetContext.Provider></ListPhoneSortContext.Provider>
+            <ListPhoneSortContext.Provider value={phoneSortTarget}><ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{bodyClassName ? <div className={bodyClassName}>{children}</div> : <div ref={bodyRef} data-testid="list-page-slot" style={keepBodyHeight && bodyHeight.current ? { minHeight: bodyHeight.current } : undefined} className={cn(keepBodyHeight ? 'block' : 'contents', '[&>p]:px-3')}>{children}</div>}</ListSummaryTargetContext.Provider></ListPhoneSortContext.Provider>
           </EmbeddedExportTarget.Provider>
         </ListFooterContext.Provider>
 

@@ -216,6 +216,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     return new Set([...worst.values()].map((row) => row.id));
   }, [projectId, all.exceptionPending, all.exceptionError, all.costPending, all.costError, filtered, costState, exceptionGroup, compareWorst]);
 
+  // A role that sees only some steps gets no Still missing column and no Late figure: both would be wrong numbers.
+  const stepsVisible = Boolean(projectId) || canBilling;
   const pendingMark = all.figuresPending ? '…' : '—';
   // A failed read is never drawn as the dash that means unknown.
   const failedMark = useMemo(() => <span className="text-destructive" title={ts('ui.recordHeader.failed', 'Could not be loaded')}><Icon name="alert" aria-label={ts('ui.recordHeader.failed', 'Could not be loaded')} /></span>, [ts]);
@@ -334,14 +336,14 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         const value = projectOrderMetadata.get(r.id)?.closing_value;
         return r.status === 'Closed' && value !== null && value !== undefined ? value : '';
       }, exportType: 'number' as const }] : []),
-    { key: 'missing', header: t('missing.title', 'Still missing'), align: 'num', size: 118,
-      cell: (r) => all.exceptionPending ? '…' : all.exceptionError ? failedMark : (r.openSteps === 0 && r.late === 0 ? '—' : (
+    ...(stepsVisible ? [{ key: 'missing', header: t('missing.title', 'Still missing'), align: 'num' as const, size: 118,
+      cell: (r: DashboardRow) => all.exceptionPending ? '…' : all.exceptionError ? failedMark : (r.openSteps === 0 && r.late === 0 ? '—' : (
         <span className="block text-right tabular-nums" data-testid={`wo-missing-${r.id}`}>
           {!projectId && lateLine(r)}
           {r.openSteps > 0 && <span className={projectId ? 'block whitespace-nowrap' : 'block whitespace-nowrap text-muted-foreground'}>{t('all.openSteps', '{{count}} open', { count: r.openSteps })}</span>}
           {projectId && lateLine(r)}
         </span>
-      )) },
+      )) }] : []),
     ...(projectId ? [{ key: 'openTasks', header: t('projectBoard.openTasks', 'Open tasks'), size: 122, cell: (r: DashboardRow) => (
       <Link to={`/projects/${encodeURIComponent(projectId)}/tasks?wo=${encodeURIComponent(r.id)}`} className="whitespace-nowrap font-medium text-primary-text hover:underline">
         {t('projectBoard.openTasksCount', 'Open tasks · {{count}}', { count: r.openTaskCount ?? 0 })}
@@ -349,7 +351,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ) }] : []),
     { key: 'end', header: t('all.col.end', 'End'), kind: 'date', align: 'num', size: 108, defaultHidden: !projectId, cell: (r) => (r.end_date ? <span className="whitespace-nowrap">{formatDay(r.end_date)}</span> : '—'),
       exportValue: (r) => r.end_date ?? '', exportType: 'date' },
-  ], [t, ts, lateLine, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, all.exceptionPending, all.exceptionError, all.progressError, failedMark, worstIds]);
+  ], [t, ts, lateLine, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, stepsVisible, pendingMark, all.exceptionPending, all.exceptionError, all.progressError, failedMark, worstIds]);
   // #3278: every column header sorts and every column can be hidden; both read the column's own key,
   // so a new column is sortable and choosable the moment it is declared.
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
@@ -481,8 +483,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     bucket.entry?.name ?? (groupMode === 'area' ? t('projectBoard.groupBy.noArea', 'No area') : t('projectBoard.groupBy.noGroup', 'No group')),
   ])), [groupMode, groupedRows, t]);
   const groupCounts = useMemo(() => new Map((groupedRows ?? []).map((bucket) => [bucket.key ?? '', bucket.rows.length])), [groupedRows]);
-  const [sort, setSort] = useState<SortState | undefined>(() => projectId ? undefined : { key: 'missing', dir: 'desc' });
-  const [defaultSort, setDefaultSort] = useState(!projectId);
+  const [sort, setSort] = useState<SortState | undefined>(() => projectId || !canBilling ? undefined : { key: 'missing', dir: 'desc' });
+  const [defaultSort, setDefaultSort] = useState(!projectId && canBilling);
   const onSort = useCallback((key: string) => { setDefaultSort(false); setSort((current) => cycleSort(current, key)); }, []);
   const columnVisibility = useColumnVisibility(WORK_ORDERS_LIST_ID, tableColumns, currentUser?.id, projectId ? undefined : ADDED_HIDDEN_COLUMNS);
   const sorted = useMemo(() => defaultSort ? [...filtered].sort(compareWorst) : (sort ? sortTableRows(filtered, tableColumns, sort) : filtered), [filtered, sort, tableColumns, defaultSort, compareWorst]);
@@ -544,7 +546,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const hiddenFigureNames = isModuleList && totalKnown && rows.length > 0 ? [
     ...(canBilling ? [] : [t('all.tile.orderValue', 'Order value'), t('all.tile.billed', 'Billed'), t('all.tile.toBill', 'Left to bill')]),
     ...(costState === 'shown' ? [] : [t('all.tile.over', 'Over budget')]),
-    ...(projectId || canBilling ? [] : [t('all.tile.late', 'Late')]),
+    ...(stepsVisible ? [] : [t('all.tile.late', 'Late'), t('missing.title', 'Still missing')]),
   ].map((name) => name.toLocaleLowerCase()) : [];
   const hiddenFiguresLine = hiddenFigureNames.length > 0 ? <WorkOrdersHiddenFigures names={hiddenFigureNames} /> : null;
   const state = all.isPending || filterPending ? 'loading' : all.isError || filterError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
@@ -560,6 +562,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       toolbarCount={toolbarCountNode}
       banner={choiceFeedback || undefined}
       summaryNotice={hiddenFiguresLine ?? undefined}
+      keepBodyHeight={state === 'error'}
       headerSecondaryActions={workInHand}
       summary={rows.length > 0 || all.isError ? summary : undefined}
       phoneSummaryAfterList={!projectId}
@@ -577,7 +580,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
           else if (value === 'none') { setDefaultSort(false); setSort(undefined); }
           else { const [key, dir] = value.split(':'); setDefaultSort(false); setSort({ key, dir: dir as 'asc' | 'desc' }); }
         }}>
-          <option value="worst">{t('all.phoneWorstFirst', 'Late first')}</option>
+          {stepsVisible && <option value="worst">{t('all.phoneWorstFirst', 'Late first')}</option>}
           <option value="none">{t('all.phoneUnsorted', 'Original order')}</option>
           {tableColumns.flatMap((column) => ['asc', 'desc'].map((dir) => <option key={`${column.key}:${dir}`} value={`${column.key}:${dir}`}>{column.header} ({dir === 'asc' ? '↑' : '↓'})</option>))}
         </NativeSelect></div>

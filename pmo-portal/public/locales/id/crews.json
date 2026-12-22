@@ -487,6 +487,8 @@
   "newPersonChip": "{{name}} (orang baru)",
   "personPickOrType": "Pilih orang, atau ketik nama baru",
   "personPick": "Pilih orang",
+  "noMatch": "Tidak ada kru yang cocok dengan pencarian ini.",
+  "search": "Cari kru",
   "personSearch": "Cari atau ketik nama",
   "tickReadOnly": "Hanya mandor regu ini atau pengelola regu yang bisa mengisi absensi ini.",
   "reportedAbsent": "Melaporkan tidak masuk: {{reason}}",
