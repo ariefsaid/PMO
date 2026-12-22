@@ -50,7 +50,6 @@ import {
   isDecisionQueueKind,
   paginateDecisionQueueItems,
   type DecisionQueueItem,
-  type DecisionQueueKind,
 } from './approvals/decisionQueueItems';
 import { ApprovalsInboxProvider } from '@/src/hooks/useApprovalsInbox';
 import { useInvoicesAwaitingViewer } from '@/src/hooks/useInvoicesAwaitingViewer';
@@ -927,9 +926,7 @@ const ApprovalsPageBody: React.FC = () => {
     && visibleQueueItems.every((entry) => entry.kind === activeScope) && !isBulkKind(visibleQueueItems[0].kind)
     ? visibleQueueItems[0].kind
     : null;
-  // A mixed view with a row that cannot be ticked draws one visible line, so the rule needs no hover and a phone reads it.
-  const queueRule: DecisionQueueKind | 'mixed' | null = singleKindRule
-    ?? (visibleQueueItems.some((entry) => !isBulkKind(entry.kind)) ? 'mixed' : null);
+  const queueRule = singleKindRule;
   const showWaitingError = (!activeScope || activeScope === 'all')
     ? hasDecisionWaitingError
     : activeFailedSources.some((source) => source.id !== 'material-headers');

@@ -80,3 +80,8 @@ it('tells the approver to reload the evidence before deciding', () => {
   render(<DecisionBarFrame visible title="P25" evidenceFailed bulk={null}><span /></DecisionBarFrame>);
   expect(within(screen.getByRole('region', { name: 'Decision bar' })).getByRole('status')).toHaveTextContent('Evidence has not loaded. Reload it before you decide.');
 });
+
+it('draws the record code at the same small size as the kind badge line', () => {
+  render(<MemoryRouter><DecisionEvidenceHeader item={{ kind: 'procurement', kindLabel: 'Procurement', code: 'PR-1', title: 'T', href: '/procurement/1', projectName: null, ...item }} /></MemoryRouter>);
+  expect(screen.getByTestId('decision-evidence-code')).toHaveClass('text-xs');
+});

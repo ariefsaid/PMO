@@ -26,7 +26,7 @@ export interface DecisionQueueRowProps {
 
 /** A flat row: the chosen one has a tint and a left accent line, the others a divider from their list. */
 // The accent is a selection mark the approved picture draws on the chosen row, not a status stripe on a card.
-const rowShell = (selected: boolean) => cn('relative flex items-center gap-2 pl-2', selected && 'bg-secondary/70 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary');
+const rowShell = (selected: boolean) => cn('relative flex items-center gap-2 pl-2', selected && 'bg-primary/10 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary');
 
 export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
   item,
@@ -136,14 +136,12 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
 };
 
 type RuleTranslate = (key: string, fallback: string) => string;
-const bulkRuleText = (kind: DecisionQueueKind | 'mixed', t: RuleTranslate) => kind === 'expense'
+const bulkRuleText = (kind: DecisionQueueKind, t: RuleTranslate) => kind === 'expense'
   ? t('approvalInbox:row.reviewReceipt', 'Expense claims are decided one by one. Each claim’s receipt is checked first.')
-  : kind === 'mixed'
-    ? t('approvalInbox:row.bulkOnlyKinds', 'Only purchases and timesheets are decided in bulk. Other kinds are decided one by one.')
-    : t('approvalInbox:row.reviewIndividually', 'Review each item separately.');
+  : t('approvalInbox:row.reviewIndividually', 'Review each item separately.');
 
 /** The one line that names the rule when the queue shows a single kind that is not decided in bulk. */
-export const DecisionKindRule: React.FC<{ id: string; kind: DecisionQueueKind | 'mixed' }> = ({ id, kind }) => {
+export const DecisionKindRule: React.FC<{ id: string; kind: DecisionQueueKind }> = ({ id, kind }) => {
   const { t } = useTranslation();
   return <p id={id} data-testid="decision-kind-rule" className="border-b border-border px-2 py-2 text-control text-muted-foreground">{bulkRuleText(kind, t)}</p>;
 };

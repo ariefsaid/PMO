@@ -53,3 +53,8 @@ it('shows a row as title and amount on one line, then requester, code, kind and 
   expect(meta).toHaveTextContent('Agung · PR-2611270024 · Procurement cases');
   expect(within(meta).getByTestId('queue-row-age')).toHaveTextContent('21 days');
 });
+
+it('tints the chosen row with the pale blue fill', () => {
+  render(<DecisionQueueRow item={row} selected onSelect={vi.fn()} emphasizeWait={false} />);
+  expect(screen.getByTestId('queue-row-head').closest('div[class*="bg-primary/10"]')).not.toBeNull();
+});

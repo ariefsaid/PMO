@@ -48,10 +48,7 @@ it('uses the general rule for other kinds', () => {
   expect(screen.getByText('Review each item separately.')).toHaveAttribute('id', 'rule-leave');
 });
 
-it('names the mixed-queue rule in one visible line, and the expense wording when only claims are open', () => {
-  const { rerender } = render(<DecisionKindRule id="rule-mixed" kind="mixed" />);
-  expect(screen.getByTestId('decision-kind-rule')).toHaveTextContent('Only purchases and timesheets are decided in bulk. Other kinds are decided one by one.');
-  expect(screen.getByTestId('decision-kind-rule')).not.toHaveClass('sr-only');
-  rerender(<DecisionKindRule id="rule-expense" kind="expense" />);
+it('names the expense wording for a claims view', () => {
+  render(<DecisionKindRule id="rule-expense" kind="expense" />);
   expect(screen.getByTestId('decision-kind-rule')).toHaveTextContent('Expense claims are decided one by one. Each claim’s receipt is checked first.');
 });

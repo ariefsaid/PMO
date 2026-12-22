@@ -93,7 +93,7 @@ export const ApprovalKindChips: React.FC<ApprovalKindChipsProps> = ({
             onClick={() => onChange(opt.value)}
             className={cn(
               'shrink-0 gap-1.5 rounded-full px-3',
-              isActive && 'bg-secondary font-semibold text-foreground',
+              isActive && 'border-primary bg-primary/10 font-semibold text-foreground',
             )}
           >
             <span>{opt.label}</span>
@@ -116,7 +116,7 @@ export const ApprovalKindChips: React.FC<ApprovalKindChipsProps> = ({
               'sm',
               cn(
                 'shrink-0 gap-1.5 rounded-full px-3',
-                activeOverflow && 'bg-secondary font-semibold text-foreground',
+                activeOverflow && 'border-primary bg-primary/10 font-semibold text-foreground',
               ),
             )}
           >

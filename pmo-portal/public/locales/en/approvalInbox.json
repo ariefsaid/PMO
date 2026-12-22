@@ -26,8 +26,7 @@
     "waitingDays": "{{count}} days",
     "waitingDays_one": "{{count}} day",
     "unknownRequester": "Unknown requester",
-    "invoiceFallback": "Customer invoice",
-    "bulkOnlyKinds": "Only purchases and timesheets are decided in bulk. Other kinds are decided one by one."
+    "invoiceFallback": "Customer invoice"
   },
   "pagination": {
     "showing": "Showing {{from}} to {{to}} of {{total}}",

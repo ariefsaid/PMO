@@ -92,9 +92,9 @@ export const DecisionEvidenceHeader: React.FC<{
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <div className="flex flex-wrap items-center gap-2 text-control text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span data-testid="decision-evidence-kind"><StatusBadge tone="neutral">{item.kindLabel}</StatusBadge></span>
-          {item.code && <span data-testid="decision-evidence-code" className="record-id">{item.code}</span>}
+          {item.code && <span data-testid="decision-evidence-code" className="record-id text-xs">{item.code}</span>}
         </div>
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="min-w-0 break-words text-lg font-semibold tracking-[-0.01em]">{item.title}</h2>

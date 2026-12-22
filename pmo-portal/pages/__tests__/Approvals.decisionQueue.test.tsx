@@ -974,9 +974,9 @@ describe('Story 6.5 — a kind not decided in bulk shows its rule', () => {
     state.proc.data = [makeProc('p1', 'Crane rental', '2026-11-09T08:00:00Z', 900)];
     state.expense.data = [claimEntry('1', '10')];
     renderApprovals('/approvals');
-    // The rule is one visible line (no hover needed, so a phone reads it too) and every disabled box points to it.
-    expect(screen.getByTestId('decision-kind-rule')).toHaveTextContent('Only purchases and timesheets are decided in bulk. Other kinds are decided one by one.');
-    expect(screen.getByRole('checkbox', { name: 'Select Site expense 1' })).toHaveAccessibleDescription('Only purchases and timesheets are decided in bulk. Other kinds are decided one by one.');
+    // The mixed view draws no note above the list; each disabled box keeps its own description.
+    expect(screen.queryByTestId('decision-kind-rule')).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Select Site expense 1' })).toHaveAccessibleDescription('Expense claims are decided one by one. Each claim’s receipt is checked first.');
     expect(screen.getByRole('checkbox', { name: 'Select Crane rental' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 });

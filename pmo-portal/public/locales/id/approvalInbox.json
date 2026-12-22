@@ -26,8 +26,7 @@
     "waitingDays": "{{count}} hari",
     "waitingDays_one": "{{count}} hari",
     "unknownRequester": "Pemohon tidak diketahui",
-    "invoiceFallback": "Invoice pelanggan",
-    "bulkOnlyKinds": "Hanya pengadaan dan lembar waktu yang bisa diputuskan massal. Jenis lain diputuskan satu per satu."
+    "invoiceFallback": "Invoice pelanggan"
   },
   "pagination": {
     "showing": "Menampilkan {{from}}–{{to}} dari {{total}}",
