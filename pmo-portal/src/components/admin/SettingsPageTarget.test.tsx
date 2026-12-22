@@ -96,5 +96,7 @@ describe('Settings page: read-only line', () => {
     const line = screen.getByText(/can change these targets/);
     expect(line).toHaveTextContent('Only an Admin, an Equipment Manager or a Project Manager can change these targets.');
     expect(line).toHaveAttribute('data-slot', 'settings-readonly-notice');
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    expect(line.closest('[data-slot="setting-row"]')).not.toBeNull();
   });
 });

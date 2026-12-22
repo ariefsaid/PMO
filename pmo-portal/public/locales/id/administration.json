@@ -1523,6 +1523,7 @@
     "readOnly": "Hanya Admin yang dapat mengubah ini."
   },
   "adminShell": {
+    "settingsCard": "Pengaturan",
     "navGroups": {
       "access": "Orang dan akses",
       "setup": "Penyiapan",

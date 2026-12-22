@@ -7,7 +7,8 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useSettingsSaveEntry, useSettingsSaveBusy } from '@/src/components/admin/settingsSaveContext';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { ListState } from '@/src/components/blocks/ListState';
-import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingSlot } from '../SettingSlot';
 import { useOrderReceivingEnabled } from '@/src/hooks/useOrderReceiving';
 import { orderReceivingRepository } from '@/src/lib/repositories/orderReceiving';
 import { useRefusalLine } from '@/src/lib/refusals';
@@ -28,12 +29,12 @@ export default function StockReceiving() {
     try { await orderReceivingRepository.setEnabled(draft); await qc.invalidateQueries({ queryKey: ['order-receiving-enabled'] }); setDraft(null); setError(''); }
     catch (e) { setError(refusal(e)); throw e; }
   } });
-  return <SettingsSection title={t('administration:stockReceiving.title', 'Order-based receiving')}>
+  return <SettingsSection title={t('administration:adminShell.settingsCard', 'Settings')}><SettingSlot>
     {flag.isPending ? <ListState variant="loading" rows={1} /> : flag.isError ? <ListState variant="error" title={t('receiving.loadError')} onRetry={() => void flag.refetch()} /> : <>
       <Checkbox checked={draft ?? flag.data === true} disabled={!canEdit || pageSaving} label={t('receiving.enable')} onChange={(value) => { setDraft(value === true); setError(''); }}>{t('receiving.enable')}</Checkbox>
       <SettingsChangedMark changed={draft !== null && draft !== flag.data} />
-      {!canEdit && <p>{t('administration:stockReceiving.readOnly', 'Only an Admin can change this.')}</p>}
+      {!canEdit && <SettingsReadOnlyNotice>{t('administration:stockReceiving.readOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
       {error && <p role="alert">{error}</p>}
     </>}
-  </SettingsSection>;
+  </SettingSlot></SettingsSection>;
 }

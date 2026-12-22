@@ -1523,6 +1523,7 @@
     "readOnly": "Only an Admin can change this."
   },
   "adminShell": {
+    "settingsCard": "Settings",
     "navGroups": {
       "access": "People and access",
       "setup": "Setup",
