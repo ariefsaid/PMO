@@ -235,13 +235,13 @@ describe('WorkOrderDetail', () => {
   it('shows the responsible engineer and the issued next step in the header', async () => {
     h.wo = q({ ...WO, responsible_person_id: 'engineer-1', responsible_person: { full_name: 'Dewi Engineer' }, project: { ...WO.project, pm: { full_name: 'Maya Manager' } } });
     await renderPage();
-    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Held by Dewi Engineer. Next: complete close-out checks.');
+    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Held by Dewi Engineer (site engineer). Next: complete close-out checks.');
   });
 
   it('falls back to the project manager only when no engineer is assigned', async () => {
     h.wo = q({ ...WO, responsible_person_id: null, responsible_person: null, project: { ...WO.project, pm: { full_name: 'Maya Manager' } } });
     await renderPage();
-    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Held by Maya Manager. Next: complete close-out checks.');
+    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Held by Maya Manager (project manager). Next: complete close-out checks.');
   });
 
   it('does not substitute the manager when the assigned engineer cannot be read', async () => {

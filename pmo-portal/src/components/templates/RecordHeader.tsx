@@ -254,10 +254,11 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
         {zone && <div className={cn('flex shrink-0 items-center gap-2', actionsOnTitleRow ? 'ml-auto max-w-full' : cn('w-full', !isDrawer && 'ml-auto sm:w-auto'), !isDrawer && 'max-sm:absolute max-sm:right-4 max-sm:top-3')}>{zone}</div>}
       </div>
       {meta && metaFullWidth && <div id={metaId} className="mt-0.5 text-sm font-normal text-muted-foreground">{meta}</div>}
+      {(holder || holderEnd) && <Separator className="mt-3" />}
       {(holder || holderEnd) && <div className="mt-3 flex items-start justify-between gap-3 text-sm text-muted-foreground"><div className="min-w-0 flex-1">{holder}</div>{holderEnd && <div className="shrink-0">{holderEnd}</div>}</div>}
       {stats && stats.length > 0 && (
         <>
-          <Separator className="mt-3" />
+          {!(holder || holderEnd) && <Separator className="mt-3" />}
           <div
             className="mt-3 grid gap-x-4 gap-y-2"
             // Deliberate exception to "columns end level" (owner ruling): a long name wraps whole, so its fact ends lower.
