@@ -85,10 +85,10 @@ export function buildPipelineColumns({
       key: 'stage',
       header: t('sales.column.stage', 'Stage'),
       kind: 'status',
-      size: 163,
-      minSize: 163,
+      size: 182,
+      minSize: 182,
       cell: (r) => (
-        <span className="flex min-w-0 max-w-[131px] flex-wrap items-center gap-1.5 [&>*]:max-w-full">
+        <span className="flex min-w-0 max-w-[150px] flex-wrap items-center gap-1.5 [&>*]:max-w-full">
           <StatusPill record="project" state={r.status} />
           {isStaleBid(r) && (
             <Badge role="status" data-testid={`stale-bid-${r.id}`}>
