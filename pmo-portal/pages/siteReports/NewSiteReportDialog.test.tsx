@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { openingFocusDone } from '@/test/openingFocus';
 import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import userEvent from '@testing-library/user-event';
 import { jobTap, resetJobTap } from '@/src/test/jobTap';
@@ -92,6 +93,7 @@ describe('NewSiteReportDialog crew', () => {
 
   it('a work date after today keeps Start report on; a press shows the message at the field, focuses it and saves nothing', async () => {
     const { user } = await open();
+    await openingFocusDone();
     const date = screen.getByLabelText(/Work date/);
     fireEvent.change(date, { target: { value: '2099-01-01' } });
     const start = screen.getByRole('button', { name: 'Start report' });

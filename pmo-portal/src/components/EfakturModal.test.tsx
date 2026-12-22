@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { openingFocusDone } from '@/test/openingFocus';
 import { describe, expect, it, vi } from 'vitest';
 import { EfakturModal } from './EfakturModal';
 import userEvent from '@testing-library/user-event';
@@ -43,6 +44,7 @@ describe('EfakturModal', () => {
     expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
       'Record the number and its date together, or leave both empty for a non-VAT document.',
     );
+    await openingFocusDone();
     const date = screen.getByLabelText('e-Faktur date');
     const future = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);  // the organisation's (UTC) tomorrow
     fireEvent.change(screen.getByLabelText('e-Faktur number'), { target: { value: '010-01' } });
@@ -59,6 +61,7 @@ describe('EfakturModal', () => {
   it('a wrong number format keeps Save on; a press refuses it before any save and focuses the number', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<EfakturModal recordContext={<span>VI-1</span>} number={null} date={null} loading={false} onClose={vi.fn()} onSave={onSave} />);
+    await openingFocusDone();
     const number = screen.getByLabelText('e-Faktur number');
     fireEvent.change(number, { target: { value: 'ABC-1' } });
     fireEvent.change(screen.getByLabelText('e-Faktur date'), { target: { value: '2026-10-01' } });
