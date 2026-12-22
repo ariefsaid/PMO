@@ -266,8 +266,9 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     renderPage('/finance/receivables', true);
 
     const expected = [
-      ['DRAFT-APPROVE', 'Draft · to approve'],
-      ['DRAFT-OWN', 'Draft · needs a second approver'],
+      // A draft's pill names the state; who must act is a muted line under it.
+      ['DRAFT-APPROVE', 'Draft'],
+      ['DRAFT-OWN', 'Draft'],
       ['UNPAID', 'Unpaid'],
       // E12-REQ-01..05 (picture): a late invoice keeps its own state name and adds a separate red age pill.
       ['PARTIAL', 'Partly paid'],
@@ -286,6 +287,8 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
       const late = number === 'PARTIAL' || number === 'OVERDUE';
       expect(row.querySelectorAll('[data-slot="badge"]')).toHaveLength(late ? 2 : 1);
     }
+    expect(within(rowFor('DRAFT-APPROVE')).getByTestId('draft-note')).toHaveTextContent('To approve');
+    expect(within(rowFor('DRAFT-OWN')).getByTestId('draft-note')).toHaveTextContent('Needs a second approver');
     const partlyPaid = rowFor('PARTIAL');
     // One age text, once: its own red pill carries it, nothing else in the row repeats it.
     expect(partlyPaid.textContent?.match(/12 days overdue/g)).toHaveLength(1);

@@ -130,6 +130,8 @@
     "dueNext30": "Jatuh tempo dalam 30 hari",
     "receivedThisMonth": "Diterima bulan ini",
     "invoiceTotal": "Total invoice",
+    "draftNoteApproval": "Untuk disetujui",
+    "draftNoteSecond": "Perlu penyetuju kedua",
     "dueShort": "Jatuh tempo",
     "groupStepShort": "Langkah",
     "invoiceTotalLabel": "Total invoice",

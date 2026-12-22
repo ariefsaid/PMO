@@ -76,7 +76,7 @@ export function createInvoiceStatus(deps: InvoiceStatusDeps) {
       outboxUpdatedAt: command?.updatedAt,
       lastError: command?.lastError,
     }) : null;
-    const result = <T extends { state: StatusState<'salesInvoice'>; label: string; variant: StatusVariant; partlySettled: boolean; lateLabel?: string; stateLabel?: string; stateVariant?: StatusVariant }>(row: T) => ({ ...row, odooOutcome: externalOutcome, odooOffline });
+    const result = <T extends { state: StatusState<'salesInvoice'>; label: string; variant: StatusVariant; partlySettled: boolean; lateLabel?: string; stateLabel?: string; stateVariant?: StatusVariant; noteLabel?: string }>(row: T) => ({ ...row, odooOutcome: externalOutcome, odooOffline });
     const gross = invoiceGross(inv);
     const partlySettled = isPartlyPaid(inv) || (
       (inv.status === 'Submitted' || inv.status === 'Unpaid')
@@ -91,6 +91,12 @@ export function createInvoiceStatus(deps: InvoiceStatusDeps) {
       label: canApproveDraft(inv)
         ? t('finance:receivables.statusDraftApproval', 'Draft · to approve')
         : t('finance:receivables.statusDraftSecond', 'Draft · needs a second approver'),
+      // The pill names the state only ("Draf"); who must act is a muted line under it.
+      stateLabel: statusLabel('salesInvoice', 'Draft', t),
+      stateVariant: statusVariantOf('salesInvoice', 'Draft'),
+      noteLabel: canApproveDraft(inv)
+        ? t('finance:receivables.draftNoteApproval', 'To approve')
+        : t('finance:receivables.draftNoteSecond', 'Needs a second approver'),
       variant: statusVariantOf('salesInvoice', 'Draft'),
       partlySettled,
     });

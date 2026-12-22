@@ -221,6 +221,10 @@ describe('E12-REQ-06..09: Receivables Indonesian glossary and client-first payme
     // One state, one name: the unpaid state is "Belum dibayar" everywhere, never capitalised mid-sentence.
     expect(idCommon.financeCopy.approveInvoiceBody).toContain('menjadi Belum dibayar');
     expect(idCommon.financeCopy.customer).toBe('Klien');
+    // Leftover words the approved glossary replaces stay gone.
+    const idProject = loadJson('id/project.json') as { projectDetail?: unknown; [key: string]: unknown };
+    expect(JSON.stringify(idProject)).not.toMatch(/"Uang muka \{\{billed\}\}/);
+    expect(JSON.stringify(loadJson('id/common.json'))).not.toContain('Pelanggan ERP ini');
     expect(idCommon.dashboard.uxs36CustomerFilterLabel).toBe('Klien');
     expect(idFinance.receivables.client).toBe('Klien');
     expect(idFinance.receivables.customerFilterUnavailable).toBe('Klien tidak tersedia');

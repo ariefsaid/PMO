@@ -39,6 +39,8 @@ interface Props {
     /** A late invoice: its age as its own red pill, beside the pill that names its state. */
     lateLabel?: string;
     stateLabel?: string;
+    /** A draft's muted line: who must act on it. */
+    noteLabel?: string;
     stateVariant?: StatusVariant;
     odooOutcome?: OdooOutcomeValue | null;
     odooOffline?: boolean;
@@ -140,7 +142,13 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
       const legacyLabel = statusLabel('salesInvoice', mappedState, t);
       // Embedded (the receivables list): a late invoice shows its state and, beside it, a red age pill.
       const splitLate = embedded && !receiptAwaitingOdoo && status.lateLabel != null && status.stateLabel != null;
-      const pill = splitLate
+      const draftNote = embedded && status.noteLabel != null && status.stateLabel != null;
+      const pill = draftNote
+        ? <span className="flex min-w-0 flex-col items-start gap-1">
+          <StatusPill dot variant={status.stateVariant ?? 'neutral'}>{status.stateLabel}</StatusPill>
+          <span data-testid="draft-note" className="text-xs text-muted-foreground">{status.noteLabel}</span>
+        </span>
+        : splitLate
         ? <span className="flex min-w-0 flex-col items-start gap-1">
           <StatusPill dot variant={status.stateVariant ?? 'neutral'}>{status.stateLabel}</StatusPill>
           <StatusPill dot variant="overdue">{status.lateLabel}</StatusPill>
