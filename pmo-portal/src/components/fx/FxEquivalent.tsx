@@ -72,7 +72,7 @@ const FxEquivalent: React.FC<FxEquivalentProps> = ({ amount, currency, date, com
   // a failure is one short line with no retry control.
   const failure = (
     <span role="alert" className="block min-w-0 break-words text-control font-normal text-destructive-text">
-      {t('fx.rateError', 'Could not load JISDOR rate.')}
+      {t('fx.rateError', 'JISDOR rate could not be loaded.')}
     </span>
   );
   if (!orgResolved) {

@@ -6,12 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ManagementPack } from '@/src/lib/reports/managementPack';
 
-const state = vi.hoisted(() => ({ pack: null as ManagementPack | null, deliveryArgs: [] as string[][], progressModalLoaded: false }));
+const state = vi.hoisted(() => ({ pack: null as ManagementPack | null, deliveryArgs: [] as string[][], refetch: vi.fn(), progressModalLoaded: false, isError: false }));
 
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: null }) }));
 vi.mock('@/src/hooks/useManagementPack', () => ({
-  useManagementPack: () => ({ data: state.pack, isPending: false, isError: false, error: null, refetch: vi.fn() }),
+  useManagementPack: () => ({ data: state.pack, isPending: false, isError: state.isError, error: null, refetch: state.refetch }),
 }));
 vi.mock('@/src/hooks/useProjectsDelivery', () => ({ useProjectsDelivery: (ids: string[]) => { state.deliveryArgs.push(ids); return { data: {} }; } }));
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportTable: vi.fn(), busy: false }) }));
@@ -59,6 +59,33 @@ describe('Management pack money display (#1260, #1437)', () => {
     expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toBeNull();
     expect(screen.getByTestId('management-pack-table-card')).toContainElement(table);
   });
+  it('a failed read keeps the six figures in place, each with Retry and no number', async () => {
+    state.pack = null;
+    state.isError = true;
+    try {
+      renderPage();
+      const figures = screen.getByRole('region', { name: 'Report figures' });
+      expect(within(figures).getAllByText('Could not be loaded')).toHaveLength(6);
+      expect(figures.textContent).not.toMatch(/\d|—/);
+      await userEvent.click(within(figures).getAllByRole('button', { name: 'Retry' })[0]);
+      expect(state.refetch).toHaveBeenCalled();
+    } finally {
+      state.isError = false;
+    }
+  });
+
+  it('the table heading has the same 16 px side padding as the filters above it', () => {
+    renderPage();
+    expect(screen.getByRole('heading', { name: /Projects as at/ })).toHaveClass('px-4');
+  });
+
+  it('on a phone the figures sit under the title, before the table', () => {
+    renderPage();
+    const figures = screen.getByRole('region', { name: 'Report figures' });
+    expect(figures.parentElement).not.toHaveClass('max-sm:order-1');
+    expect(screen.getByTestId('management-pack-table-card').parentElement).not.toHaveClass('max-sm:order-first');
+  });
+
   it('leaves the earned-and-billed reads to their section below the table (read when it comes near or the browser is idle)', () => {
     vi.mocked(useManagementPackEarned).mockClear();
     state.pack = null;

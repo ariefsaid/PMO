@@ -20,7 +20,7 @@ export default function ClearanceSettings() {
  const { t } = useTranslation('administration');
  const enabled = useOrgSwitch('clearance');
  if (enabled.isPending) return <ListState variant="loading" rows={3} />;
- if (enabled.isError) return <ListState variant="error" title={t('clearance.setting.loadError', 'Couldn’t load this setting')} onRetry={() => void enabled.refetch()} />;
+ if (enabled.isError) return <ListState variant="error" title={t('clearance.setting.loadError', 'This setting could not be loaded.')} onRetry={() => void enabled.refetch()} />;
  if (!enabled.data) return <ListState variant="empty" title={t('clearance.off.title', 'The clearance checklist is not turned on')} sub={t('clearance.off.sub', 'An Admin can turn it on under Modules, in People and crews.')} />;
  return <ClearanceItemsSettings />;
 }
@@ -63,7 +63,7 @@ function ClearanceItemsSettings() {
  return <SettingsSection title={t('clearance.items.heading', 'Checklist items')}>
  {!canManage && <SettingsReadOnlyNotice>{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
  {!canManage && dirty && <p role="status">{t('clearance.items.draftHeld', 'Your checklist draft is kept. Reset it or resume editing when access returns.')}</p>}
- {q.isPending ? <ListState variant="loading" rows={3} /> : q.isError ? <ListState variant="error" title={t('clearance.items.loadError', 'Couldn’t load the checklist items')} onRetry={() => void q.refetch()} /> : <>
+ {q.isPending ? <ListState variant="loading" rows={3} /> : q.isError ? <ListState variant="error" title={t('clearance.items.loadError', 'The checklist items could not be loaded.')} onRetry={() => void q.refetch()} /> : <>
  {items.map((original) => { const d = drafts[original.id]; const item = d?.item ?? original; if (d?.archived) return <div key={item.id}>{item.name} — {t('clearance.items.archive', 'Archive')} <Button variant="ghost" disabled={saving} onClick={() => setDrafts((old) => { const next = { ...old }; delete next[item.id]; return next; })}>{t('pageSave.reset', 'Reset')}</Button><SettingsChangedMark changed={!!d} />{d.error && <p role="alert">{t('pageSave.failed', 'Some changes were not saved. Try again.')}</p>}</div>;
  const baselineTarget = original.target_days == null ? '' : String(original.target_days);
  const targetValue = d?.target ?? baselineTarget;

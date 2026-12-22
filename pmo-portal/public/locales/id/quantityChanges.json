@@ -1,4 +1,12 @@
 {
+  "holder": {
+    "nextSubmit": "kirim untuk persetujuan.",
+    "nextResubmit": "ubah lalu kirim lagi.",
+    "authorUnavailable": "Pembuat tidak dapat ditampilkan.",
+    "nextDecide": "setujui atau kembalikan.",
+    "client": "klien",
+    "nextRespond": "terima atau tolak."
+  },
   "actions": {
     "accepted": "Klien menyetujui",
     "approve": "Setujui",
@@ -27,7 +35,7 @@
     "waiting": "Menunggu persetujuan"
   },
   "approvers": {
-    "error": "Peran peninjau tidak bisa dimuat",
+    "error": "Peran peninjau tidak dapat dimuat.",
     "help": "Admin, Eksekutif dan Keuangan selalu dapat menyetujui atau mengembalikan permintaan. Centang peran lain yang juga boleh. Orang yang mengajukan, mengubah, atau mengirim permintaan tetap tidak dapat menyetujuinya.",
     "inactive": "Peran peninjau yang disimpan hanya berlaku jika peran bawaan diaktifkan.",
     "openSettings": "Buka pengaturan peran bawaan",
@@ -55,7 +63,7 @@
     "acceptedNote": "Klien menyetujui. Kuantitas kontrak dan alokasi di bawah kini memuat angka baru.",
     "authoredBy": "Diajukan oleh {{name}}",
     "declinedNote": "Klien menolak. Tidak ada kuantitas yang berubah.",
-    "error": "Permintaan ini tidak dapat dimuat",
+    "error": "Permintaan ini tidak dapat dimuat.",
     "notFound": "Permintaan tidak ditemukan",
     "note": "Catatan",
     "project": "Proyek",
@@ -138,7 +146,7 @@
     "allProjects": "Semua proyek",
     "allStatuses": "Semua status",
     "empty": "Belum ada permintaan perubahan kuantitas",
-    "error": "Permintaan tidak dapat dimuat",
+    "error": "Permintaan tidak dapat dimuat.",
     "line_one": "{{count}} baris",
     "line_other": "{{count}} baris",
     "lines": "{{count}} baris",
@@ -148,6 +156,9 @@
     "project": "Proyek",
     "status": "Status",
     "title": "Permintaan",
+    "countNoun_one": "permintaan",
+    "countNoun_other": "permintaan",
+    "recordName": "permintaan",
     "allRequests": "Semua permintaan",
     "groupBy": "Kelompokkan menurut",
     "groupNone": "Kelompokkan menurut: Tidak ada",
@@ -162,7 +173,7 @@
     "excess": "Melebihi",
     "actions": "Tindakan",
     "contract": "Kontrak",
-    "error": "Baris kontrak tidak dapat dimuat",
+    "error": "Baris kontrak tidak dapat dimuat.",
     "flag": "Melebihi kontrak",
     "forecast": "Perkiraan",
     "forecastLabel": "Kuantitas akhir yang diharapkan ({{unit}})",
@@ -246,8 +257,8 @@
     "search.placeholder": "Cari permintaan…",
     "search.ariaLabel": "Cari permintaan perubahan kuantitas",
     "openRow": "Buka permintaan tanggal {{day}}",
-    "noMatchTitle": "Tidak ada permintaan yang cocok dengan filter ini",
+    "noMatchTitle": "Tidak ada permintaan yang cocok dengan filter ini.",
     "noMatchSub": "Coba status lain atau kosongkan pencarian.",
-    "clearFilters": "Kosongkan filter"
+    "clearFilters": "Hapus semua filter"
   }
 }

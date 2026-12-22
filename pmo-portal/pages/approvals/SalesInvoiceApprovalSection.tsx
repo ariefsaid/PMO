@@ -1,3 +1,4 @@
+import { useDecisionSuccess } from '@/src/components/blocks/decisionOutcomeContext';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DecisionBar } from '@/src/components/blocks/DecisionBar';
@@ -31,6 +32,7 @@ export const SalesInvoiceApprovalSection: React.FC<{ selectedInvoiceId?: string;
   const sourceBlocked = useDecisionEvidenceBlocked();
   const userId = useAuth().currentUser?.id;
   const { toast } = useToast();
+  const decided = useDecisionSuccess();
   const { rows, isPending, isError, refetch } = useInvoicesAwaitingViewer();
   const search = useApprovalSearch();
   const projectOptions = useInvoiceProjectOptions();
@@ -58,7 +60,7 @@ export const SalesInvoiceApprovalSection: React.FC<{ selectedInvoiceId?: string;
   if (isError) {
     return (
       <div className="mb-4">
-        <ListState variant="error" title={t('approvals.salesInvoices.errorTitle', "Couldn't load invoices awaiting you")}
+        <ListState variant="error" title={t('approvals.salesInvoices.errorTitle', 'Invoices awaiting you could not be loaded.')}
           sub={t('approvals.salesInvoices.errorSub', 'Procurement and timesheets below are unaffected.')} onRetry={() => void refetch()} />
         {selectedInvoiceId && <DecisionBar><div className="flex flex-wrap items-center gap-2">{!sourceBlocked && <span role="status">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}<Button variant="primary" disabled>{t('financeCopy.approve', 'Approve')}</Button></div></DecisionBar>}
       </div>
@@ -74,7 +76,7 @@ export const SalesInvoiceApprovalSection: React.FC<{ selectedInvoiceId?: string;
       intents.release(key);
       const nextTitle = onDecided?.();
       const name = target.customer_name ?? target.id;
-      toast(t('financeCopy.invoiceApproved', 'Invoice approved'), nextTitle ? `${name}. ${t('approvalInbox:nextItem', 'Next: {{title}}', { title: nextTitle })}` : name, 'success');
+      decided(t('financeCopy.invoiceApproved', 'Invoice approved'), nextTitle ? `${name}. ${t('approvalInbox:nextItem', 'Next: {{title}}', { title: nextTitle })}` : name);
       setTarget(null);
     } catch (err) {
       const { headline, detail } = classifyMutationError(err, nativeRevenueHeadlines(t));
@@ -94,7 +96,7 @@ export const SalesInvoiceApprovalSection: React.FC<{ selectedInvoiceId?: string;
           {visibleRows.map((inv) => (
             <li key={inv.id}>
               {selectedInvoiceId ? <div className="space-y-3 p-4">
-                {evidenceFailed && <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', "Couldn't load decision evidence")}
+                {evidenceFailed && <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', 'Decision evidence could not be loaded.')}
                   onRetry={() => { void projectOptions.refetch(); if (profileNeeded) void profiles.refetch(); }} />}
                 {ownInvoice && <p role="status" className="text-control text-muted-foreground">{t('approvalInbox:ownInvoice', 'You helped prepare this invoice. Another user must approve it.')}</p>}
                 <SalesInvoiceApprovalPreview inv={inv} />

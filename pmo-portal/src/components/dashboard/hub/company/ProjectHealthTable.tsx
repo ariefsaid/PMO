@@ -45,7 +45,7 @@ export const ProjectHealthTable: React.FC<{
       cell: ({ row }) => cell(row.original, row.index),
     });
     return [
-      column('project', t('home.colProject', 'Project'), 170, (row) => {
+      column('project', t('home.colProject', 'Project'), 140, (row) => {
         const name = projectDisplayName(row);
         const href = budgetLinkOnOverBudget && overBudget(row) ? `/projects/${row.id}/budget` : `/projects/${row.id}`;
         return (
@@ -55,7 +55,7 @@ export const ProjectHealthTable: React.FC<{
           </span>
         );
       }, true),
-      column('needs', t('home.healthColNeeds', 'Needs attention'), 190, (row, rowIndex) => {
+      column('needs', t('home.healthColNeeds', 'Needs attention'), 160, (row, rowIndex) => {
         const tasks = overdueTaskCount(row);
         const wrong = [
           tasks ? { key: 'tasks', red: true, text: t('home.mobileTasksOverdue', { count: tasks, defaultValue_one: '{{count}} task overdue', defaultValue_other: '{{count}} tasks overdue' }) } : null,
@@ -81,7 +81,7 @@ export const ProjectHealthTable: React.FC<{
           </span>
         );
       }),
-      column('budget', t('home.healthColBudget', 'Budget and delivery'), 200, (row) => {
+      column('budget', t('home.healthColBudget', 'Budget and delivery'), 170, (row) => {
         const deliveredPct = delivery?.[row.id] ?? null;
         const bullet = bulletFor(row, deliveredPct);
         const currency = row.budget_currency ?? row.currency;
@@ -100,10 +100,10 @@ export const ProjectHealthTable: React.FC<{
           </span>
         );
       }),
-      ...(showContract ? [column('contract', t('home.healthColContract', 'Contract'), 90, (row) => (
+      ...(showContract ? [column('contract', t('home.healthColContract', 'Contract'), 80, (row) => (
         row.contract_value == null ? null : <span className="tabular">{money(row.contract_value, row.currency)}</span>
       ))] : []),
-      column('status', t('home.colStatus', 'Status'), 150, (row) => {
+      column('status', t('home.colStatus', 'Status'), 130, (row) => {
         return <StatusPill record="project" state={row.status} wrap className="min-w-0 max-w-full whitespace-normal" />;
       }),
     ];

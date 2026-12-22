@@ -376,7 +376,7 @@ describe('TasksTab — list (AC-TASK-001)', () => {
     listState.isError = true;
     listState.data = [];
     renderTab();
-    expect(screen.getByText(/couldn't load tasks/i)).toBeInTheDocument();
+    expect(screen.getByText(/Tasks could not be loaded/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(listState.refetch).toHaveBeenCalled();
   });
@@ -604,8 +604,8 @@ describe('TasksTab — Mine / All list scope', () => {
     // F6 moved the field onto the shared list-toolbar search (<input type="search">), whose
     // explicit role is searchbox; the behaviour this test pins (typing narrows the list) is unchanged.
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search tasks' }), 'no match');
-    expect(screen.getByText('No tasks match these filters')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('No tasks match these filters.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
     expect(screen.getByText('Survey the site')).toBeInTheDocument();
   });
 

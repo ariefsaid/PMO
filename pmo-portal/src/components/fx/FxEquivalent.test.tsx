@@ -202,7 +202,7 @@ describe('AC-FX-004 JISDOR equivalent display', () => {
     cleanup();
     h.orgDay = { day: null, isPending: false, isError: true, retry: vi.fn() };
     renderEquivalent({ date: 'latest' });
-    expect(screen.getByRole('alert')).toHaveTextContent(/Could not load JISDOR/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/JISDOR rate could not be loaded/i);
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 
@@ -223,14 +223,14 @@ describe('AC-FX-004 JISDOR equivalent display', () => {
     cleanup();
     h.rate = { data: null, isPending: false, isError: true, refetch: vi.fn() };
     renderEquivalent();
-    expect(screen.getByRole('alert')).toHaveTextContent(/Could not load JISDOR/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/JISDOR rate could not be loaded/i);
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 
   it('an org-currency failure is the same one short line', () => {
     h.currency = { currency: 'IDR', isResolved: false, isError: true };
     renderEquivalent();
-    expect(screen.getByRole('alert')).toHaveTextContent(/Could not load JISDOR/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/JISDOR rate could not be loaded/i);
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 

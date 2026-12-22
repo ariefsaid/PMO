@@ -6,10 +6,13 @@ import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 
 export type ProcurementBulkController = ReturnType<typeof useProcurementBulkApprove>;
 
-export function useProcurementBulkApprove(rows: ProcurementWithRefs[]) {
+export type BulkReport = (headline: string, detail: string, tone: 'success' | 'warning') => void;
+
+export function useProcurementBulkApprove(rows: ProcurementWithRefs[], report?: BulkReport) {
   const { t } = useTranslation();
   const transition = useProcurementBulkTransition();
   const { toast } = useToast();
+  const announce: BulkReport = report ?? ((headline, detail, tone) => toast(headline, detail, tone));
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -74,19 +77,19 @@ export function useProcurementBulkApprove(rows: ProcurementWithRefs[]) {
     exitSelection();
 
     if (failedRows.length === 0) {
-      toast(
+      announce(
         t('procurement:procurementBulk.toast.allOk.headline', 'Purchases approved'),
         t('procurement:procurementBulk.toast.allOk.detail', '{{count}} approved', { count: approved }),
         'success',
       );
     } else if (approved === 0) {
-      toast(
+      announce(
         t('procurement:procurementBulk.toast.noneOk.headline', "Couldn't approve purchases"),
         t('procurement:procurementBulk.toast.noneOk.detail', '{{count}} failed. {{rows}}', { count: failedRows.length, rows: failureSummary }),
         'warning',
       );
     } else {
-      toast(
+      announce(
         t('procurement:procurementBulk.toast.partial.headline', 'Partially approved'),
         t('procurement:procurementBulk.toast.partial.detail', '{{ok}} approved, {{failed}} failed. {{rows}}', {
           ok: approved,

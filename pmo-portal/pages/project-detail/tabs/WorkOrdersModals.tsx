@@ -309,7 +309,7 @@ const WorkOrdersModals: React.FC<{
           attachedDocumentIds={evidenceAttachedIds}
           earlierDocumentIds={evidenceEarlierIds}
           sourcePending={documentsPending}
-          sourceError={documentsError ? t('projectDetail.billing.evidence.documentsError', "Couldn't load evidence documents") : null}
+          sourceError={documentsError ? t('projectDetail.billing.evidence.documentsError', 'Evidence documents could not be loaded.') : null}
           onRetry={onRetryDocuments}
           onClose={onCloseEvidence}
           onAttach={onAttachEvidence}

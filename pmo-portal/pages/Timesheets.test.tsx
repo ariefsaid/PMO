@@ -210,6 +210,11 @@ describe('Timesheets states', () => {
     tsState.isError = false;
     renderPage();
     expect(screen.getByTestId('timesheets-empty')).toBeInTheDocument();
+    // One compact row: the message and the copy action together, no tall icon block.
+    const row = screen.getByTestId('timesheets-empty');
+    expect(row).toHaveTextContent('No hours logged this week');
+    expect(row.querySelector('svg.size-8, [data-testid="list-state-icon"]')).toBeNull();
+    expect(within(screen.getByTestId('timesheets-empty-actions')).getByRole('button', { name: /Copy last week/ })).toBeInTheDocument();
     tsState.data = pmSheet as unknown as TimesheetWithEntries[];
   });
 });

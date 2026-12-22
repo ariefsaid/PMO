@@ -42,7 +42,7 @@ export default function OrgOrderNeededBy() {
             <Button variant="outline" size="sm" onClick={setting.reset}>{t('administration:pageSave.reset', 'Reset')}</Button>
           </div>
         )}
-        {q.isError ? <ListState variant="error" title={t('orderNeededBy.loadError', 'Couldn’t load this setting')} onRetry={() => void q.refetch()} />
+        {q.isError ? <ListState variant="error" title={t('orderNeededBy.loadError', 'This setting could not be loaded.')} onRetry={() => void q.refetch()} />
           : q.isPending ? <ListState variant="loading" rows={1} />
           : (
             <>

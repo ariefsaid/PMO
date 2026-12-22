@@ -135,7 +135,7 @@ describe('/imprest list (AC-IMP-082)', () => {
   it('AC-IMP-082 a failed read shows the error state, never a zero', () => {
     h.floats = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
     renderPage();
-    expect(screen.getByText("Couldn't load site cash")).toBeInTheDocument();
+    expect(screen.getByText('Site cash could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText(/^0$/)).toBeNull();
   });
 

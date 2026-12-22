@@ -24,7 +24,7 @@ const ItemsSection: React.FC = () => {
       <RecordSection title={t('clearance.items.heading', 'Checklist items')} headingId="clearance-items-heading">
         {canManage && <Link className="text-primary-text underline" to="/administration/site-clearance">{t('peopleSite.clearance', 'Site clearance')}</Link>}
         {!canManage && <SettingsReadOnlyNotice className="mb-3">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
-        {q.isError ? <ListState variant="error" title={t('clearance.items.loadError', 'Couldn’t load the checklist items')} onRetry={() => void q.refetch()} />
+        {q.isError ? <ListState variant="error" title={t('clearance.items.loadError', 'The checklist items could not be loaded.')} onRetry={() => void q.refetch()} />
           : q.isPending ? <ListState variant="loading" rows={3} />
           : q.data.length === 0 ? (
             <ListState variant="empty" title={t('clearance.items.emptyTitle', 'No checklist items yet')}
@@ -71,7 +71,7 @@ const PeopleSection: React.FC = () => {
   };
   return (
     <RecordSection title={t('clearance.people.heading', 'Who is cleared')} headingId="clearance-people-heading">
-      {failed ? <ListState variant="error" title={t('clearance.people.loadError', 'Couldn’t load the people')} onRetry={() => { void people.refetch(); void summary.refetch(); void due.refetch(); }} />
+      {failed ? <ListState variant="error" title={t('clearance.people.loadError', 'The people could not be loaded.')} onRetry={() => { void people.refetch(); void summary.refetch(); void due.refetch(); }} />
         : people.isPending || summary.isPending || due.isPending ? <ListState variant="loading" rows={4} />
         : people.data.length === 0 ? (
           <ListState variant="empty" title={t('clearance.people.emptyTitle', 'No people in the register')} sub={t('clearance.people.emptySub', 'Add people under People first; then their checklist appears here.')} />
@@ -111,7 +111,7 @@ export default function Clearance() {
   const { t } = useTranslation('administration');
   const enabled = useOrgSwitch('clearance');
   const afterFirstData = useAfterFirstData();
-  if (enabled.isError) return <ListState variant="error" title={t('clearance.setting.loadError', 'Couldn’t load this setting')} onRetry={() => void enabled.refetch()} />;
+  if (enabled.isError) return <ListState variant="error" title={t('clearance.setting.loadError', 'This setting could not be loaded.')} onRetry={() => void enabled.refetch()} />;
   if (enabled.isPending) return <ListState variant="loading" rows={3} />;
   if (!enabled.data) {
     return (

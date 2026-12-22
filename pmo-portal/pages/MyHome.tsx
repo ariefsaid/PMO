@@ -15,7 +15,7 @@ function HomeDeliveries() {
   const deliveries = useMyDeliveries();
   const title = t('myHome:deliveries.title', 'A delivery for you');
   return <ReadState query={deliveries} quiet
-    errorTitle={t('myHome:deliveries.error', "Couldn't load deliveries")} empty={null}
+    errorTitle={t('myHome:deliveries.error', 'Deliveries could not be loaded.')} empty={null}
     renderLoading={() => <MySection id="my-deliveries" title={title}><ListState variant="loading" shape="items" rows={1} /></MySection>}
     wrapError={(error) => <MySection id="my-deliveries" title={title}>{error}</MySection>}>
     {(rows) => <DeliveriesSection deliveries={rows} />}
@@ -40,7 +40,7 @@ const MyHome: React.FC = () => {
     <main className="mx-auto w-full max-w-xl space-y-4 p-4" aria-label={t('myHome:title', 'My work')}>
       <DashboardPage header={<h1 className="text-page font-semibold tracking-[-0.01em]">{t('myHome:title', 'My work')}</h1>} figuresLabel={t('myHome:title', 'My work')} tiles={[]}>
       <div className="space-y-4">
-      <ReadState query={home} loading={{ rows: 4 }} errorTitle={t('myHome:error', "Couldn't load your work")}>
+      <ReadState query={home} loading={{ rows: 4 }} errorTitle={t('myHome:error', 'Your work could not be loaded.')}>
         {(data) => (
           <>
             <ClockInSection today={data.today} workOrders={data.work_orders} deciderRole={data.decider_role} />

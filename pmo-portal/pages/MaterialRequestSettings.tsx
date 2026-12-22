@@ -60,7 +60,7 @@ const ChainEditor: React.FC = () => {
     <SettingsSection id="approval-chain" title={t('settings.chain', 'Approval chain')} description={t('settings.chainSub', 'Steps are taken in this order. A change applies to new requests only.')}
       notice={<>
         {chain.isPending && <ListState variant="loading" rows={2} />}
-        {chain.isError && <ListState variant="error" title={t('settings.chainError', "Couldn't load the chain")} onRetry={() => void chain.refetch()} />}
+        {chain.isError && <ListState variant="error" title={t('settings.chainError', 'The chain could not be loaded.')} onRetry={() => void chain.refetch()} />}
         {chain.data && error && <FormErrorStrip>{error}</FormErrorStrip>}
         {chain.data && steps.length === 0 && <p className="text-muted-foreground">{t('settings.noChain', 'No steps yet. Requests cannot be sent until a chain exists.')}</p>}
       </>}>
@@ -135,7 +135,7 @@ const CutoffEditor: React.FC = () => {
   return (
     <SettingsSection id="cutoff" title={t('settings.cutoff', 'Daily cut-off')} description={t('settings.cutoffSub', 'A request needed tomorrow must be sent before this time. Leave empty for no cut-off.')}
       notice={<>
-        {cutoff.isError && <ListState variant="error" title={t('settings.cutoffError', "Couldn't load the cut-off")} onRetry={() => void cutoff.refetch()} />}
+        {cutoff.isError && <ListState variant="error" title={t('settings.cutoffError', 'The cut-off could not be loaded.')} onRetry={() => void cutoff.refetch()} />}
         {error && <FormErrorStrip>{error}</FormErrorStrip>}
       </>}>
       {!cutoff.isError && <SettingRow label={t('settings.cutoffTime', 'Time')}>
@@ -168,7 +168,7 @@ const MinLeadEditor: React.FC = () => {
   return (
     <SettingsSection id="earliest-day" title={t('settings.minLead', 'Earliest request day')} description={t('settings.minLeadSub', 'How many days ahead a request must be needed. 0 allows a request for today.')}
       notice={<>
-        {lead.isError && <ListState variant="error" title={t('settings.minLeadError', "Couldn't load the earliest day")} onRetry={() => void lead.refetch()} />}
+        {lead.isError && <ListState variant="error" title={t('settings.minLeadError', 'The earliest day could not be loaded.')} onRetry={() => void lead.refetch()} />}
         {error && <FormErrorStrip>{error}</FormErrorStrip>}
       </>}>
       {!lead.isError && <SettingRow label={t('settings.minLeadDays', 'Days ahead')}>
@@ -236,7 +236,7 @@ const DeliveryNoteEditor: React.FC = () => {
         {dnQuery.isError && (
           <ListState
             variant="error"
-            title={t('settings.deliveryNoteError', "Couldn't load delivery note settings")}
+            title={t('settings.deliveryNoteError', 'Delivery note settings could not be loaded.')}
             onRetry={() => void dnQuery.refetch()}
           />
         )}
@@ -343,7 +343,7 @@ const StandInEditor: React.FC = () => {
   const live = (standIns.data ?? []).filter((s) => !s.revokedAt && !savedRevokes.includes(s.id));
   return (
     <SettingsSection id="stand-ins" title={t('settings.standIn', 'Stand-ins')} description={t('settings.standInSub', 'Someone who can approve in your place for a date range. One hop only: a stand-in cannot hand it on.')}
-      notice={standIns.isError && <ListState variant="error" title={t('settings.standInError', "Couldn't load stand-ins")} onRetry={() => void standIns.refetch()} />}>
+      notice={standIns.isError && <ListState variant="error" title={t('settings.standInError', 'Stand-ins could not be loaded.')} onRetry={() => void standIns.refetch()} />}>
       <SettingRow label={t('settings.currentStandIns', 'Current stand-ins')}>
         {live.length === 0 && standIns.data && <p className="text-muted-foreground">{t('settings.noStandIns', 'No stand-ins set.')}</p>}
         <ul className="flex w-full flex-col gap-2">

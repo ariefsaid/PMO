@@ -175,7 +175,7 @@ describe('Sales pipeline floor — scope tabs', () => {
     expect(screen.queryByText('Won Deal Alpha')).not.toBeInTheDocument();
     expect(screen.getByText('Northwind ERP Rollout')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('tab', { name: /^All$/ }));
+    await userEvent.click(screen.getByRole('tab', { name: /^All\s*\d*$/ }));
     await waitFor(() => expect(screen.getByText('Won Deal Alpha')).toBeInTheDocument());
   });
 
@@ -286,7 +286,7 @@ describe('Sales pipeline floor — recoveries', () => {
     wonState.isError = true;
     renderPage('/sales?view=kanban');
 
-    const wonError = await screen.findByText("Couldn't load won projects");
+    const wonError = await screen.findByText('Won projects could not be loaded.');
     const alert = wonError.closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
 

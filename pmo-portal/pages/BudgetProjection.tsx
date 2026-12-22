@@ -454,7 +454,7 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
     <section ref={sectionRef} className="min-w-0 space-y-3" aria-label={t('projectDetail.budget.forecast', 'Forecast')} data-testid="budget-forecast-view">
       {!scope && calendarNote}
       {(yearsQuery.isError || (wholeProjectMode && distributionQuery.isError)) && <p role="status" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <span>{t('projectDetail.budget.fiscalYearsError', 'Saved fiscal-year choices could not be loaded')}</span>
+        <span>{t('projectDetail.budget.fiscalYearsError', 'Saved fiscal-year choices could not be loaded.')}</span>
         <Button variant="ghost" size="sm" onClick={() => void (yearsQuery.isError ? yearsQuery.refetch() : distributionQuery.refetch())}>{t('common.retry', 'Retry')}</Button>
       </p>}
       {!compatibleBasis && <p role="status" className="text-sm text-muted-foreground">{t('projectDetail.budget.currencyBasisNotice', 'Budget: {{budgetCurrency}}. Spending and commitments: {{projectCurrency}}. Comparisons are unavailable across currencies.', { budgetCurrency, projectCurrency: currency })}</p>}
@@ -491,7 +491,7 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
       </div>
       {scope && calendarNote}
       {viewLoading ? <ListState variant="loading" rows={4} />
-        : viewError ? <ListState variant="error" title={t('projectDetail.budget.forecastError', 'Forecast could not be loaded')} onRetry={viewRetry} />
+        : viewError ? <ListState variant="error" title={t('projectDetail.budget.forecastError', 'Forecast could not be loaded.')} onRetry={viewRetry} />
           : allYears && comparisonRows.length === 0 ? <ListState variant="empty" title={t('projectDetail.budget.noComparisonRows', 'No approved budget or recorded spending is available yet')} sub={pmoBasis ? t('projectDetail.budget.noComparisonRowsSubPmo', 'All-years comparison reads the active approved budget and paid purchases.') : t('projectDetail.budget.noComparisonRowsSub', 'All-years comparison reads the active approved budget and mapped ledger records.')} />
             : !allYears && rows.length === 0 ? <ListState variant="empty" title={t('projectDetail.budget.noForecastRows', 'No forecast categories for this fiscal year')} sub={pmoBasis ? t('projectDetail.budget.noForecastRowsSubPmo', 'No approved budget is recorded for this fiscal year.') : t('projectDetail.budget.noForecastRowsSub', 'No approved budget or ledger spending is available for this fiscal year.')} />
             : allYears ? <DataTable

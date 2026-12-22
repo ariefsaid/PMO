@@ -61,7 +61,7 @@ const OrgClaimOverCap: React.FC = () => {
           </div>
         )}
         {query.isError ? (
-          <ListState variant="error" title={t('admin.claimOverCap.loadError', "Couldn't load the claim quantity setting")} onRetry={() => void query.refetch()} />
+          <ListState variant="error" title={t('admin.claimOverCap.loadError', 'The claim quantity setting could not be loaded.')} onRetry={() => void query.refetch()} />
         ) : query.data === undefined ? (
           <ListState variant="loading" rows={1} />
         ) : (

@@ -45,7 +45,7 @@ export const OwnerMaterialPipeline: React.FC<Props> = ({ workOrderId }) => {
 
   const title = t('title', 'Material stages');
   if (sections.isPending) return null; // a work order with no location shows nothing, so reserve nothing
-  if (sections.isError) return <RecordSection title={title}><ListState variant="error" title={t('error', "Couldn't load the material stages")} onRetry={() => void sections.refetch()} /></RecordSection>;
+  if (sections.isError) return <RecordSection title={title}><ListState variant="error" title={t('error', 'The material stages could not be loaded.')} onRetry={() => void sections.refetch()} /></RecordSection>;
   if (!sectionId) return null; // a work order with no location has no owner material to show
 
   const selectLocation = (id: string) => setParams((c) => { const n = new URLSearchParams(c); n.set('section', id); n.delete('mpage'); return n; });
@@ -71,7 +71,7 @@ export const OwnerMaterialPipeline: React.FC<Props> = ({ workOrderId }) => {
   let body: React.ReactNode;
   if (lines.isPending) body = <ListState variant="loading" rows={5} />;
   else if (lines.isError && isDenied(lines.error)) body = <p role="alert" className="text-control text-muted-foreground" data-testid="om-denied">{t('denied', "You can't view the material stages of this location.")}</p>;
-  else if (lines.isError) body = <ListState variant="error" title={t('error', "Couldn't load the material stages")} onRetry={() => void lines.refetch()} />;
+  else if (lines.isError) body = <ListState variant="error" title={t('error', 'The material stages could not be loaded.')} onRetry={() => void lines.refetch()} />;
   else if (lines.data.rows.length === 0 && lines.data.total === 0) body = <p className="text-control text-muted-foreground" data-testid="om-empty">{t('empty', 'No material is planned for this location.')}</p>;
   else body = <LinesTable rows={lines.data.rows} categories={config.data?.categories ?? []} asOf={lines.data.rows.find((r) => r.asOf)?.asOf ?? null} />;
 

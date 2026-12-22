@@ -601,14 +601,13 @@ describe('ProjectBudget (AC-726, NFR-BV-UI-001)', () => {
     const table = screen.getByRole('table', { name: 'Budget vs actual by category' });
     // Unknown spending drops its blank column and names what is hidden once.
     expect(within(table).queryByRole('columnheader', { name: 'Spent' })).not.toBeInTheDocument();
-    // No notice row: each figure that cannot be shown reads — on its own card with one short caption.
-    expect(screen.queryByTestId('figures-hidden')).not.toBeInTheDocument();
+    // Each figure that cannot be shown reads "—" with "Unknown" on its own card, and the page's one line gives the reasons.
     const cards = screen.getByRole('region', { name: 'Budget figures' });
-    // The cause is said once on Spent; Left carries the remaining unavailable figure.
-    // B1 removes the duplicate Budget used tile; the header owns that percentage.
-    expect(within(cards).getAllByText('Spending is not linked')).toHaveLength(1);
-    expect(within(cards).getAllByText('Shown once spending is linked')).toHaveLength(1);
     expect(within(cards).getAllByText('—').length).toBeGreaterThanOrEqual(2);
+    expect(within(cards).getAllByText('Unknown').length).toBeGreaterThanOrEqual(2);
+    const line = screen.getByTestId('figures-hidden');
+    expect(line).toHaveTextContent('Spending is not linked');
+    expect(line).toHaveTextContent('Shown once spending is linked');
   });
 
   it.each([
@@ -625,8 +624,7 @@ describe('ProjectBudget (AC-726, NFR-BV-UI-001)', () => {
         </QueryClientProvider>
       </BahasaProvider>,
     );
-    expect(screen.queryByTestId('figures-hidden')).not.toBeInTheDocument();
-    expect(screen.getAllByText(caption).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent(caption);
   });
 
   it('places the accounting-system notice after the budget table for Admin and Finance, and hides it from PMs', async () => {
@@ -2221,7 +2219,7 @@ describe('budget draft mode switching (#1472 B2/B3)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Change budget mode' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Switch to whole-project' }));
     const recovery = await screen.findByTestId('budget-authoring-recovery');
-    const globalError = screen.getByText("Couldn't load budget");
+    const globalError = screen.getByText('Project budget could not be loaded.');
     expect(recovery).toHaveTextContent(/A change was saved/i);
     expect(recovery.compareDocumentPosition(globalError) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 

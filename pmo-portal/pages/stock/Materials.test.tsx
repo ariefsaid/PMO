@@ -72,6 +72,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  window.localStorage.clear();
   vi.clearAllMocks();
   ownership.mode = 'pmo';
   realRole = 'Admin'; effectiveRole = 'Admin';
@@ -109,12 +110,26 @@ describe('the material list keeps what the Items tab showed', () => {
     expect(screen.getByText('Updating results…')).toBeInTheDocument();
   });
 
+  it('keeps the code as an optional column that asks the server to sort by code', async () => {
+    renderPage();
+    await screen.findByRole('row', { name: /CEM-50/ });
+    const user = userEvent.setup();
+    expect(screen.queryByRole('columnheader', { name: /Code/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /columns/i }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Code' }));
+    await user.keyboard('{Escape}');
+    await user.click(within(screen.getByRole('columnheader', { name: /Code/ })).getByRole('button'));
+    expect(screen.getByRole('columnheader', { name: /Code/ })).toHaveAttribute('aria-sort', 'ascending');
+    await user.click(within(screen.getByRole('columnheader', { name: /Code/ })).getByRole('button'));
+    await waitFor(() => expect(master.listItemsPage).toHaveBeenCalledWith(expect.objectContaining({ sortKey: 'code', sortDir: 'desc' })), { timeout: 5000 });
+  });
+
   it('clears the heat number filter and waits for the full register before calling it empty', async () => {
     master.listItemsPage.mockResolvedValueOnce({ rows: [], total: 0 });
     renderPage('Admin', 'Admin', '/stock/materials?heat=true');
-    await screen.findByText('No materials match your filters');
+    await screen.findByText('No materials match these filters.');
     master.listItemsPage.mockImplementationOnce(() => new Promise(() => {}));
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
     expect(screen.getByTestId('location').getAttribute('data-search')).not.toContain('heat=');
     await waitFor(() => expect(master.listItemsPage).toHaveBeenCalledWith(expect.objectContaining({ needsHeatNumber: false })));
     expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
@@ -168,7 +183,7 @@ describe('the material list keeps what the Items tab showed', () => {
   it('a failed item read is an error with retry, never a blank list', async () => {
     master.listItemsPage.mockRejectedValue(new AppError('boom'));
     renderPage();
-    expect(await screen.findByText("Couldn't load the materials")).toBeInTheDocument();
+    expect(await screen.findByText('The materials could not be loaded.')).toBeInTheDocument();
     master.listItemsPage.mockResolvedValue({ rows: [item], total: 1 });
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByRole('row', { name: /CEM-50/ })).toBeInTheDocument();
@@ -194,7 +209,7 @@ describe('the material list keeps what the Items tab showed', () => {
     renderPage();
     expect(await screen.findByRole('row', { name: /CEM-50/ })).toHaveTextContent('Unavailable');
     expect(screen.getByRole('row', { name: /SND-1/ })).not.toHaveTextContent('Unavailable');
-    expect(screen.queryByText("Couldn't load the materials")).toBeNull();
+    expect(screen.queryByText('The materials could not be loaded.')).toBeNull();
     expect(screen.getByTestId('stock-tags-unavailable')).toHaveTextContent(/tag labels/i);
     expect(screen.getByRole('searchbox', { name: 'Search materials' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'New item' })).toBeNull();
@@ -226,7 +241,7 @@ describe('the material list keeps what the Items tab showed', () => {
     tags.list.mockRejectedValue(new Error('offline'));
     master.listItemsPage.mockRejectedValue(new AppError('boom'));
     renderPage();
-    expect(await screen.findByText("Couldn't load the materials")).toBeInTheDocument();
+    expect(await screen.findByText('The materials could not be loaded.')).toBeInTheDocument();
     master.listItemsPage.mockResolvedValue({ rows: [item], total: 1 });
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByRole('row', { name: /CEM-50/ })).toBeInTheDocument();

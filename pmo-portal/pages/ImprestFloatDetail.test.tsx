@@ -129,10 +129,12 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     renderPage();
     const header = within(screen.getByTestId('record-header'));
     expect(header.queryByRole('button', { name: 'Request top-up' })).not.toBeInTheDocument();
-    expect(header.queryByText('Cash in hand')).not.toBeInTheDocument();
+    // The fact keeps its place and says it could not load; no figure is drawn.
+    expect(header.getByText('Cash in hand')).toBeVisible();
+    expect(header.getAllByText('Could not load')).toHaveLength(4);
     expect(screen.queryByTestId('figure-cash')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Request top-up' })).not.toBeInTheDocument();
-    expect(screen.getByText("Couldn't load the cash position")).toBeVisible();
+    expect(screen.getByText("Position could not be loaded.")).toBeVisible();
   });
 
   it('shows the cash position before loading the purchase suggestions', () => {
@@ -237,7 +239,7 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     h.floats = { data: undefined, isPending: false, isError: true, refetch: retry };
     const user = userEvent.setup();
     renderPage();
-    const alert = screen.getByText("Couldn't load this site cash").closest('[role="alert"]') as HTMLElement;
+    const alert = screen.getByText('This site cash could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await user.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledTimes(1);
   });
@@ -264,7 +266,7 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     const retry = vi.fn();
     h.position = { data: undefined, isPending: false, isError: true, refetch: retry };
     renderPage();
-    const errorTitle = screen.getByText("Couldn't load the cash position");
+    const errorTitle = screen.getByText("Position could not be loaded.");
     const error = errorTitle.closest('[role="alert"]') as HTMLElement | null;
     expect(error).not.toBeNull();
     expect(within(error!).getByText('No figure is shown and actions are paused until the position loads.')).toBeInTheDocument();
@@ -281,8 +283,8 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     h.counts = { data: undefined, isPending: false, isError: true, refetch: countsRetry };
     renderPage();
 
-    const receiptsError = await screen.findByText("Couldn't load these records");
-    const countsError = await screen.findByText("Couldn't load counts");
+    const receiptsError = await screen.findByText('These records could not be loaded.');
+    const countsError = await screen.findByText('Counts could not be loaded.');
     await userEvent.click(within(receiptsError.closest('[role="alert"]') as HTMLElement).getByRole('button', { name: 'Retry' }));
     await userEvent.click(within(countsError.closest('[role="alert"]') as HTMLElement).getByRole('button', { name: 'Retry' }));
     expect(receiptsRetry).toHaveBeenCalledTimes(1);
@@ -356,7 +358,7 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     h.reps = { data: undefined, isPending: false, isError: true, refetch: retry };
     const user = userEvent.setup();
     renderPage();
-    const alert = screen.getByText("Couldn't load top-ups").closest('[role="alert"]') as HTMLElement;
+    const alert = screen.getByText('Top-ups could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await user.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledTimes(1);
   });
@@ -514,7 +516,7 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     renderPage();
     // C1 fix round: this failure is the SHARED error card (same anatomy as the records/counts
     // reads beside it), so the alert is the enclosing card and Retry re-reads only this read.
-    const alert = screen.getByText("Couldn't load the ERP posting status").closest('[role="alert"]') as HTMLElement;
+    const alert = screen.getByText('The ERP posting status could not be loaded.').closest('[role="alert"]') as HTMLElement;
     expect(alert).toBeInTheDocument();
     fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(postingsRefetch).toHaveBeenCalledTimes(1);
@@ -678,5 +680,32 @@ describe('JOB-SITECASH-RECORD a Finance person works the float', () => {
 
     await userEvent.click(receipt);
     expect(await screen.findByText('Expense record c1')).toBeInTheDocument();
+  });
+
+  describe('record header: held line, key facts, hidden figures', () => {
+    it('names the custodian as the holder and shows the four cash facts', () => {
+      renderPage();
+      const header = within(screen.getByTestId('record-header'));
+      expect(header.getByTestId('imprest-holder')).toHaveTextContent('Held by Cass Custodian.');
+      // The custodian is named once: the meta line carries no "Custodian:" copy.
+      expect(header.queryByText(/Custodian:/)).toBeNull();
+      expect(header.getByTestId('figure-cash')).toBeVisible();
+      expect(header.getByTestId('figure-float')).toBeVisible();
+      expect(header.getByTestId('figure-advances')).toBeVisible();
+      expect(header.getByTestId('figure-receipts')).toBeVisible();
+    });
+    it('says the custodian cannot be shown when the read names no one, and holds the facts as loading', () => {
+      h.floats = ok({ ...FLOAT, custodian: null });
+      h.position = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+      renderPage();
+      const header = within(screen.getByTestId('record-header'));
+      expect(header.getByTestId('imprest-holder')).toHaveTextContent('The custodian is not available to show.');
+      expect(header.getByText('Cash in hand')).toBeVisible();
+      expect(header.queryByTestId('figure-cash')).toBeNull();
+    });
+    it('has no hidden figure for any role, so the hidden-figure line never shows', () => {
+      renderPage();
+      expect(screen.queryByTestId('record-header-hidden-line')).toBeNull();
+    });
   });
 });

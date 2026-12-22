@@ -36,7 +36,7 @@ const ORGANIZATION_SECTIONS = [
     heading: 'Organization integrations',
   },
   {
-    name: 'Accounting setup',
+    name: 'Tax and fiscal year',
     url: '/administration/accounting',
     testid: 'administration-panel-accounting',
     heading: 'Tax and fiscal year',
@@ -66,8 +66,8 @@ const EXPECTED_ORGANIZATION_LINKS = [
   'Terminology',
   'Document categories', // #2579: an Admin-only destination, shown to this Admin
   'Tax and fiscal year',
-  'Approvals and checks',
-  'Purchase orders',
+  'Spend approvals',
+  'Purchasing rules',
   'Costs and account mapping',
   'Numbering and project lists',
   'Daily site reports',

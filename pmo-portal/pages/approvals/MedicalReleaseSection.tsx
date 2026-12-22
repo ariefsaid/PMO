@@ -113,7 +113,7 @@ export const MedicalReleaseSection: React.FC = () => {
           query={releases}
           isEmpty={isEmptyReleases}
           loading={{ rows: 2 }}
-          errorTitle={t('crews:release.error', "Couldn't load medical releases")}
+          errorTitle={t('crews:release.error', 'Medical releases could not be loaded.')}
           retryLabel={t('crews:retry', 'Retry')}
           empty={<p className="px-4 py-3 text-sm text-muted-foreground">{t('crews:release.none', 'No release is waiting. The people team opens one when a worker is ready to return.')}</p>}
         >

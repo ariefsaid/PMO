@@ -1,7 +1,31 @@
 {
-  "history": {"title": "History"},
-  "holder": {"issued": "Held by {{holder}}. Next: complete close-out checks.", "engineerUnavailable": "Assigned site engineer is not available to show. Next: complete close-out checks.", "managerUnavailable": "Project manager is not available to show. Next: complete close-out checks.", "none": "No site engineer or project manager is assigned. Next: complete close-out checks.", "loading": "Loading holder", "failed": "Could not load who holds this work order.", "assigned": "Held by {{holder}}. Next: issue work order."},
-  "headerFacts": {"progressBasis": "By contract value", "unknown": "Not yet known", "zeroValue": "No order value recorded", "progressFailed": "Could not load progress", "loading": "Loading…", "zeroProgress": "No progress recorded", "hiddenValue": "Order value is hidden for your role. Ask an administrator for access."},
+  "history": {
+    "title": "History"
+  },
+  "holder": {
+    "issued": "Held by {{holder}}.",
+    "engineerUnavailable": "Assigned site engineer is not available to show.",
+    "managerUnavailable": "Project manager is not available to show.",
+    "none": "No site engineer or project manager is assigned.",
+    "loading": "Loading holder",
+    "failed": "Who holds this work order could not be loaded.",
+    "assigned": "Held by {{holder}}. Next: issue work order.",
+    "nextCloseout": "complete close-out checks.",
+    "nextIssue": "issue work order.",
+    "nextReplace": "create a replacement work order if the work continues.",
+    "roleEngineer": "site engineer",
+    "roleManager": "project manager"
+  },
+  "headerFacts": {
+    "progressBasis": "By contract value",
+    "unknown": "Not yet known",
+    "zeroValue": "No order value recorded",
+    "progressFailed": "Progress could not be loaded.",
+    "loading": "Loading…",
+    "zeroProgress": "No progress recorded",
+    "hiddenValue": "Order value is hidden for your role. Ask an administrator for access.",
+    "hiddenFix": "Ask an administrator for access"
+  },
   "recordFrame": {
     "reports": "Daily reports for this work order.",
     "responsible": "The person responsible for this work order.",
@@ -24,7 +48,7 @@
   "orderValue": "Order value",
   "scope": {
     "title": "Scope and progress",
-    "error": "Couldn't load the scope",
+    "error": "The scope could not be loaded.",
     "empty": "No contract lines are allocated to this work order yet.",
     "allocate": "Allocate lines on the project",
     "lump": "{{done}} of {{all}}",
@@ -38,7 +62,7 @@
       "title": "Progress curve",
       "emptyTitle": "No dated progress plan yet",
       "emptySub": "Add start and end dates and allocate contract lines to compare planned and actual progress.",
-      "loadError": "Couldn't load the progress curve",
+      "loadError": "The progress curve could not be loaded.",
       "errorSub": "The work-order scope could not be read. Try again.",
       "planned": "Planned",
       "actual": "Actual",
@@ -47,7 +71,7 @@
   },
   "costs": {
     "title": "Costs",
-    "error": "Couldn't load the costs",
+    "error": "The costs could not be loaded.",
     "empty": "No costs are visible to you for this work order.",
     "noDiscipline": "No discipline",
     "machineTotal": "{{machine}}: total",
@@ -89,6 +113,10 @@
   },
   "billing": {
     "noFigures": "No billing figures for this work order yet.",
+    "zeroInvoiced": "No invoices submitted yet",
+    "zeroPending": "Nothing waiting for payment",
+    "zeroPaid": "No payment received yet",
+    "zeroRemaining": "Nothing remaining",
     "invoiced": "Invoiced",
     "pending": "Pending",
     "paid": "Paid",
@@ -119,7 +147,7 @@
     "invoicesTitle": "Invoices",
     "doneNotClaimed": {
       "title": "Done, not yet claimed",
-      "loadError": "Couldn't load the work not yet claimed",
+      "loadError": "The work not yet claimed could not be loaded.",
       "allClaimed": "All accepted work on this work order is claimed.",
       "leftToClaim": "Left to claim",
       "unclaimedQty": "{{qty}} {{unit}} accepted, not claimed",
@@ -130,7 +158,7 @@
   },
   "documents": {
     "title": "Documents",
-    "error": "Couldn't load the documents",
+    "error": "The documents could not be loaded.",
     "empty": "No visible documents are linked to this work order yet.",
     "add": "Add document",
     "uploadAria": "Choose document file",
@@ -150,14 +178,14 @@
     },
     "search.placeholder": "Search documents…",
     "search.ariaLabel": "Search documents",
-    "noMatchTitle": "No documents match these filters",
+    "noMatchTitle": "No documents match these filters.",
     "noMatchSub": "Try a different category or clear the search.",
-    "clearFilters": "Clear filters"
+    "clearFilters": "Clear all filters"
   },
   "openPage": "Open page",
   "issues": {
     "title": "Issues",
-    "error": "Couldn't load the issues",
+    "error": "The issues could not be loaded.",
     "empty": "No issues name this work order.",
     "due": "Fix by {{date}}",
     "noDue": "No due time",
@@ -166,7 +194,7 @@
   },
   "openTasks": {
     "title": "Open tasks",
-    "error": "Couldn't load the open tasks",
+    "error": "The open tasks could not be loaded.",
     "empty": "No open tasks name this work order.",
     "unassigned": "Unassigned",
     "noDue": "No due date",
@@ -193,7 +221,7 @@
   },
   "inspections": {
     "title": "Third-party inspections",
-    "error": "Couldn't load the inspections",
+    "error": "The inspections could not be loaded.",
     "empty": "No third-party inspections on this work order yet.",
     "request": "Request inspection",
     "create": "Request",
@@ -286,7 +314,7 @@
     "confirmArchiveDescription": "It leaves the pickers. Work orders that already name it keep it.",
     "confirmArchive": "Archive",
     "empty": "None yet",
-    "loadError": "Couldn't load the list",
+    "loadError": "The list could not be loaded.",
     "duplicateCode": "Another live entry already uses this code.",
     "adminOnly": "Only an Admin can change this list.",
     "tooLong": "Use {{max}} characters or fewer.",
@@ -334,7 +362,7 @@
       "cancelled": "Cancelled"
     },
     "newRequisition": "New requisition",
-    "error": "Couldn't load the client material",
+    "error": "The client material could not be loaded.",
     "empty": "No client material has been requested for this work order yet.",
     "requested": "Requested",
     "reserved": "Reserved",
@@ -377,9 +405,9 @@
       "removeLine": "Remove this item",
       "addLine": "Add an item",
       "choicesLoading": "Loading the item choices",
-      "tagsError": "Couldn't load the item groups",
-      "itemsError": "Couldn't load the items",
-      "unitsError": "Couldn't load the unit names",
+      "tagsError": "The item groups could not be loaded.",
+      "itemsError": "The items could not be loaded.",
+      "unitsError": "The unit names could not be loaded.",
       "choicesRetry": "Try again"
     },
     "cancelTitle": "Cancel this requisition?",
@@ -441,7 +469,7 @@
     "title": "Still missing",
     "export": "Export CSV",
     "fileStem": "Missing",
-    "error": "Couldn't load what this work order still lacks",
+    "error": "What this work order still lacks could not be loaded.",
     "empty": "Nothing is missing: no open steps, and every reported quantity is accepted and claimed.",
     "closed": "This work order is closed or cancelled, so nothing is waiting on it.",
     "whoAdds": "Who adds it: {{who}}",
@@ -511,9 +539,14 @@
   },
   "all": {
     "summary": "Summary",
-    "empty": "You have no work orders yet",
-    "error": "Couldn't load your work orders",
-    "noMatch": "No work order matches your search",
+    "empty": "No work orders yet.",
+    "error": "Work orders couldn't load.",
+    "errorTimeout": "No answer in {{seconds}} seconds.",
+    "hiddenReason": "Your role does not see them. Ask an admin for access.",
+    "rowPosition": "Row {{position}} of {{total}}",
+    "previousRow": "Previous row",
+    "nextRow": "Next row",
+    "noMatch": "No work order matches these filters.",
     "clearAllFilters": "Clear all filters",
     "overdueCount": "Overdue: {{count}}",
     "search": "Search by number, title or project",
@@ -557,7 +590,7 @@
       "ofWorkOrders_other": "of {{count}} work orders"
     },
     "openRow": "Open {{label}}",
-    "figuresError": "Some figures couldn't load.",
+    "figuresError": "Some figures could not be loaded.",
     "phoneSort": "Sort work orders",
     "phoneWorstFirst": "Late first",
     "phoneUnsorted": "Original order",
@@ -582,14 +615,14 @@
   "crewsToday": {
     "title": "Crews today",
     "open": "Open crew roster",
-    "loadError": "Couldn't load today's crews",
+    "loadError": "Today's crews could not be loaded.",
     "none": "No crew rostered today",
     "people_one": "{{count}} person",
     "people_other": "{{count}} people"
   },
   "checks": {
     "title": "Checks before issue",
-    "error": "Couldn't load the checks",
+    "error": "The checks could not be loaded.",
     "empty": "No checks yet.",
     "allDone": "All {{count}} done",
     "openCount": "{{open}} of {{count}} open",
@@ -618,7 +651,7 @@
   },
   "candidateRecords": {
     "title": "Earlier candidate work orders",
-    "error": "Couldn't load the earlier candidates",
+    "error": "The earlier candidates could not be loaded.",
     "status": {
       "assessing": "Not decided",
       "accepted": "Accepted",
@@ -648,5 +681,6 @@
       "board": "Work orders",
       "viewLabel": "Work orders view"
     }
-  }
+  },
+  "backToProject": "Project"
 }

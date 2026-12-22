@@ -55,14 +55,6 @@ export const ColumnChooser: React.FC<ColumnChooserProps> = ({
       >
         <Icon name="cols" />
         <span className={compact ? 'sr-only' : undefined}>{t('table.columns', 'Columns')}</span>
-        {hiddenCount > 0 && (
-          <span
-            data-testid="list-columns-hidden-count"
-            className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-secondary px-1 text-support font-semibold tabular text-muted-foreground"
-          >
-            {columns.length - hiddenCount}/{columns.length}
-          </span>
-        )}
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={4} collisionPadding={12} className="z-50">

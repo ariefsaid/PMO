@@ -64,7 +64,7 @@ export const MaterialRequestApprovalSection: React.FC<{ selectedRequestId?: stri
   if (isError) {
     return (
       <div className="mb-4">
-        <ListState variant="error" title={t('inbox.errorTitle', "Couldn't load material requests awaiting you")}
+        <ListState variant="error" title={t('inbox.errorTitle', 'Material requests awaiting you could not be loaded.')}
           sub={t('inbox.errorSub', 'Other approvals are unaffected.')} onRetry={() => void refetch()} />
       </div>
     );

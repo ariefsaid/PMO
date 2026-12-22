@@ -71,7 +71,7 @@ export const ErpPurchasesSection: React.FC<{
       </div>
 
       {isError && (
-        <ListState variant="error" title={t('erpLinks.loadError', "Couldn't load the ERPNext documents not in a purchase")}
+        <ListState variant="error" title={t('erpLinks.loadError', 'The ERPNext documents not in a purchase could not be loaded.')}
           onRetry={() => void refetch()} />
       )}
 

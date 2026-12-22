@@ -597,6 +597,11 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
         <KPIRow dashboardCount={figureSpecs.length} aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="min-[900px]:grid-flow-row min-[900px]:grid-cols-3 min-[900px]:auto-cols-auto">
           {figureSpecs.map((spec) => <KPITile key={spec.key} loading tone="blue" icon="grid" label={spec.label} value="" />)}
         </KPIRow>
+      ) : isError && !invalidRange ? (
+        // A failed read keeps the six figures in place, each with the failure and Retry, so the page keeps its shape.
+        <KPIRow dashboardCount={figureSpecs.length} aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="min-[900px]:grid-flow-row min-[900px]:grid-cols-3 min-[900px]:auto-cols-auto">
+          {figureSpecs.map((spec) => <KPITile key={spec.key} testId={`pack-figure-${spec.key}`} error onRetry={() => { void refetch(); }} tone="blue" icon="grid" label={spec.label} value={null} />)}
+        </KPIRow>
       ) : showFigures && homeMonth && (
         <KPIRow dashboardCount={figureSpecs.length} aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="min-[900px]:grid-flow-row min-[900px]:grid-cols-3 min-[900px]:auto-cols-auto">
           {figureSpecs.map((spec) => {
@@ -627,7 +632,6 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     <FigureScope>
     <ListPage
       dashboard={!embedded}
-      dashboardFiguresAfterOnPhone
       forceFrame={!embedded}
       summary={!embedded ? reportFigures : undefined}
       title={embedded
@@ -647,8 +651,8 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       <div data-testid="management-pack-table-card" className="order-1 min-w-0 md:order-2">
       <Toolbar data-testid="management-pack-table-toolbar" className="items-end gap-3">
         <div className="grid grid-cols-2 gap-3 w-full sm:w-auto">
-          <DateField compact id="pack-from" label={t("managementPack.from", "From")} value={(params.get("from") ?? pack?.from.slice(0, 7) ?? "") + "-01"} onChange={(v) => setMonth("from", v.slice(0, 7))} />
-          <DateField compact id="pack-as-at" label={t("managementPack.asAt", "As at")} value={(params.get("to") ?? pack?.to.slice(0, 7) ?? "") + "-01"} onChange={(v) => setMonth("to", v.slice(0, 7))} />
+          <DateField id="pack-from" label={t("managementPack.from", "From")} value={(params.get("from") ?? pack?.from.slice(0, 7)) ? (params.get("from") ?? pack?.from.slice(0, 7)) + "-01" : ""} onChange={(v) => setMonth("from", v.slice(0, 7))} />
+          <DateField id="pack-as-at" label={t("managementPack.asAt", "As at")} value={(params.get("to") ?? pack?.to.slice(0, 7)) ? (params.get("to") ?? pack?.to.slice(0, 7)) + "-01" : ""} onChange={(v) => setMonth("to", v.slice(0, 7))} />
         </div>
         <TextField id="pack-search" type="search" label={t('financeHub:managementPack.search', 'Search projects')} value={search} onChange={setSearch} />
         {pack && state === undefined && <ViewToggle semantics="toggle" variant="segmented" ariaLabel={t('finance:area.reportView', 'Report view')}
@@ -667,15 +671,14 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           <StatusNotice tone="error" role="alert" aria-live="assertive" className="flex-row items-center gap-3">
             <Icon name="alert" className="size-5 shrink-0 text-destructive" />
             <div className="flex-1">
-              <div className="text-control font-semibold text-destructive-text">{t('managementPack.errorTitle', "Couldn't load Reports")}</div>
+              <div className="text-control font-semibold text-destructive-text">{t('managementPack.errorTitle', 'Reports could not be loaded.')}</div>
               <div className="mt-px text-control text-muted-foreground">{t('managementPack.invalidRange', 'Choose a start month on or before the as-at month, at most 24 months apart.')}</div>
             </div>
           </StatusNotice>
         ) : (
           <ListState
             variant="error"
-            title={t('managementPack.errorTitle', "Couldn't load Reports")}
-            sub={t('managementPack.errorSub', 'The request failed. Check your connection and try again.')}
+            section={t('finance:area.reports', 'Reports')}
             onRetry={() => { void refetch(); }}
             retryLabel={t('managementPack.retry', 'Retry')}
           />
@@ -700,7 +703,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
             </div>
           )}
           {/* N6: group spacing between the filter panel and the table it introduces. */}
-          <h2 className="mb-2 mt-4 text-[16px] font-semibold">
+          <h2 className="mb-2 mt-4 px-4 text-[16px] font-semibold">
             {t('managementPack.projectsAsAt', 'Projects as at {{month}}', { month: monthLabel(pack.to) })}
             <span className="ml-2 text-control font-normal text-muted-foreground">{t('finance:managementPack.exclTax', 'excl. tax')}</span>
           </h2>

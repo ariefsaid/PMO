@@ -60,7 +60,7 @@ const RevenuePlanSettings: React.FC = () => {
       <h2 id="revenue-plan-settings-heading" className="text-group font-semibold tracking-[-0.01em]">{t('settings.title', 'Revenue plan')}</h2>
       <p className="mt-1 max-w-prose text-control text-muted-foreground">{t('settings.helper', 'Plan each work order\'s revenue by date and read it against validated daily revenue. Nothing already entered changes.')}</p>
       </div><div className="min-w-0">
-      {q.isError && !q.data ? <ListState variant="error" title={t('settings.loadError', "Couldn't load the setting")} onRetry={() => void q.refetch()} />
+      {q.isError && !q.data ? <ListState variant="error" title={t('settings.loadError', 'The setting could not be loaded.')} onRetry={() => void q.refetch()} />
         : !current ? <ListState variant="loading" rows={2} />
         : (
           <div className="mt-4 space-y-4">

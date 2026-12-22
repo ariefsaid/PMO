@@ -188,7 +188,7 @@ export default function OrgVendorTaxAccounts() {
       </h2>
       <div className="mt-3 max-w-md">
         {query.isError && !saveConflict ? (
-          <ListState variant="error" title={t('uxs11.vendorTaxLoadError', "Couldn't load the tax accounts")} onRetry={() => void query.refetch()} />
+          <ListState variant="error" title={t('uxs11.vendorTaxLoadError', 'The tax accounts could not be loaded.')} onRetry={() => void query.refetch()} />
         ) : query.isPending ? (
           <ListState variant="loading" rows={3} />
         ) : canManage ? (
@@ -213,7 +213,7 @@ export default function OrgVendorTaxAccounts() {
               </div>
             )}
             {saveConflict && query.isError && (
-              <ListState variant="error" title={t('uxs11.vendorTaxLoadError', "Couldn't load the tax accounts")} onRetry={() => void query.refetch()} />
+              <ListState variant="error" title={t('uxs11.vendorTaxLoadError', 'The tax accounts could not be loaded.')} onRetry={() => void query.refetch()} />
             )}
             {commonStatus && <p role="status" className="text-control text-muted-foreground">{commonStatus}</p>}
             {binding.isError && (

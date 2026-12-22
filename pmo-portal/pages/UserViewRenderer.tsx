@@ -143,7 +143,7 @@ const UserViewRenderer: React.FC = () => {
     return (
       <ListState
         variant="error"
-        title={t('viewBuilder:renderer.loadErrorTitle', 'Could not load this view.')}
+        title={t('viewBuilder:renderer.loadErrorTitle', 'This view could not be loaded.')}
         sub={t('viewBuilder:renderer.loadErrorSub', 'A network or server error occurred. Please try again.')}
         onRetry={() => window.location.reload()}
       />

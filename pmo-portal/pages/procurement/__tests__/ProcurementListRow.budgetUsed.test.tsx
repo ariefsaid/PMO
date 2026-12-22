@@ -66,12 +66,13 @@ describe('S05: Budget used in the Purchases preview', () => {
     expect(screen.queryByText(/unknown or unavailable/i)).not.toBeInTheDocument();
   });
 
-  it('a running project whose read failed: a short mark in the tile, no sentence; the hidden-figures line reports only Left', async () => {
+  it('a running project whose read failed: the tile says so with Retry and shows no number; the hidden-figures line reports only Left', async () => {
     positions.isError = true;
     const preview = await open('Active');
     const tile = (await within(preview).findByText(/^budget used$/i)).closest('[data-testid="stat-tile"]') as HTMLElement;
-    expect(tile.textContent).toContain('—');
-    expect(tile.querySelector('[role="status"]')).toBeNull();
+    expect(within(tile).getByRole('alert')).toHaveTextContent('Could not be loaded');
+    expect(within(tile).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(tile.textContent).not.toMatch(/\d/);
     expect(screen.getByTestId('figures-hidden')).toHaveTextContent('Spending not known yet');
     expect(screen.getByTestId('figures-hidden')).not.toHaveTextContent('Budget used');
   });

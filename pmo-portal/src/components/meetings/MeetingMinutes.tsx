@@ -90,7 +90,7 @@ const MeetingMinutes = React.forwardRef<MeetingMinutesHandle, MeetingMinutesProp
   };
 
   return (
-    <Card variant="bare" className="mb-4">
+    <Card variant="bare">
       <CardHead
         actions={canEdit && (
           <Button

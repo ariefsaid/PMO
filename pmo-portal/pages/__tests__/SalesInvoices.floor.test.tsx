@@ -312,7 +312,7 @@ describe('Sales invoices — floor (sales-invoices-list)', () => {
     const user = userEvent.setup();
     renderPage('/sales-invoices');
 
-    const alert = screen.getAllByRole('alert').find((el) => el.textContent?.includes("Couldn't load sales invoices"));
+    const alert = screen.getAllByRole('alert').find((el) => el.textContent?.includes('Sales invoices could not be loaded.'));
     expect(alert).toBeDefined();
     await user.click(within(alert!).getByRole('button', { name: 'Retry' }));
 

@@ -74,7 +74,7 @@ export default function OrgPurchaseLines() {
       <h2 id="line-planning-heading" tabIndex={-1} className="scroll-mt-4 text-group font-semibold">{t('linePlanning.heading', 'Line planning')}</h2>
       <div className="mt-3 max-w-md space-y-3">
         {drafts.shared && drafts.dirty && (!canManage || planning.data !== true || planning.isError || categories.isError || categories.isPending) && <p role="status">{t('administration:purchaseDraftHeld', 'Unsaved changes are held until this setting is available again, or you reset them.')}</p>}
-        {planning.isError ? <ListState variant="error" title={t('linePlanning.loadError', 'Couldn’t load line planning')} onRetry={() => void planning.refetch()} />
+        {planning.isError ? <ListState variant="error" title={t('linePlanning.loadError', 'Line planning could not be loaded.')} onRetry={() => void planning.refetch()} />
           : planning.isPending ? <ListState variant="loading" rows={2} />
           : (
             <>
@@ -82,7 +82,7 @@ export default function OrgPurchaseLines() {
               {planning.data === true && (
                 <fieldset disabled={drafts.saving} className="min-w-0 space-y-2" data-testid="line-category-list">
                   <h3 className="text-control font-semibold">{t('linePlanning.categories', 'Categories')}</h3>
-                  {categories.isError ? <ListState variant="error" title={t('linePlanning.loadError', 'Couldn’t load line planning')} onRetry={() => void categories.refetch()} />
+                  {categories.isError ? <ListState variant="error" title={t('linePlanning.loadError', 'Line planning could not be loaded.')} onRetry={() => void categories.refetch()} />
                     : categories.isPending ? <ListState variant="loading" rows={2} />
                     : active.length === 0 ? <p className="text-control text-muted-foreground">{t('linePlanning.noCategories', 'No categories yet.')}</p>
                     : (

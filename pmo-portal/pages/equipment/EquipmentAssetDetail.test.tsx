@@ -327,4 +327,40 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     await userEvent.setup().click(screen.getByRole('button', { name: /retry/i }));
     expect((h.allocations as { refetch: unknown }).refetch).toHaveBeenCalled();
   });
+
+  describe('record header key facts', () => {
+    it('shows the default unit, the last recorded month and the in-service date as key facts', () => {
+      h.assets = assetPages([{ id: 'a1', code: 'EQU-1', name: 'Loader 1', default_unit: 'hours', in_service_on: '2024-03-05', archived_at: null }]);
+      renderPage();
+      const header = screen.getByTestId('record-header');
+      expect(within(header).getByText('Default unit')).toBeVisible();
+      expect(within(header).getByText('hours')).toBeVisible();
+      expect(within(header).getByText('Last recorded month')).toBeVisible();
+      expect(within(header).getByText('In service since')).toBeVisible();
+    });
+
+    it('keeps the last recorded month in place as loading, failed or unknown, never as a dash that reads as zero', () => {
+      h.totals = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+      const { unmount } = renderPage();
+      expect(within(within(screen.getByTestId('record-header')).getByText('Last recorded month').parentElement!).getByRole('status')).toHaveTextContent('Loading');
+      unmount();
+      const refetch = vi.fn();
+      h.totals = { data: undefined, isPending: false, isError: true, refetch };
+      const second = renderPage();
+      expect(within(screen.getByTestId('record-header')).getByText('Could not load')).toBeVisible();
+      second.unmount();
+      h.totals = ok({ rows: [], truncated: false });
+      renderPage();
+      const fact = within(screen.getByTestId('record-header')).getByText('Last recorded month').parentElement!;
+      expect(within(fact).getByText('Not yet known')).toBeVisible();
+    });
+
+    it('draws no held line and no hidden-figure line: an asset has no holder and no header figure to hide', () => {
+      h.role = 'Engineer';
+      renderPage();
+      const header = screen.getByTestId('record-header');
+      expect(within(header).queryByTestId('record-holder-line')).toBeNull();
+      expect(within(header).queryByTestId('record-header-hidden-line')).toBeNull();
+    });
+  });
 });

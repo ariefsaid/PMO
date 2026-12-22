@@ -49,7 +49,7 @@ export const ProjectPortfolioTable: React.FC<{
             state={pending ? 'loading' : error ? 'error' : sorted.length === 0 ? 'empty' : undefined}
             onRetry={retry}
             emptyTitle={t('home.portfolioEmpty', 'No active delivery projects')}
-            errorTitle={t('home.portfolioError', "Couldn't load the project portfolio")}
+            errorTitle={t('home.portfolioError', 'The project portfolio could not be loaded.')}
             tableId="dashboard-project-portfolio"
             embedded
           />

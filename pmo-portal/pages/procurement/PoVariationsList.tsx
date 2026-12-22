@@ -82,7 +82,7 @@ export const PoVariationsList: React.FC<PoVariationsListProps> = ({ readOnly = f
 
   if (variations.isPending) return <section aria-label={t('subcontract.variations.title', 'Cost variations')}><ListState variant="loading" shape="table" rows={2} /></section>;
   if (variations.isError) return <section aria-label={t('subcontract.variations.title', 'Cost variations')}>
-    <ListState variant="error" title={t('subcontract.variations.loadError', 'Could not load cost variations.')}
+    <ListState variant="error" title={t('subcontract.variations.loadError', 'Cost variations could not be loaded.')}
       onRetry={() => void variations.refetch()} retryLabel={t('subcontract.lines.retry', 'Retry')} />
   </section>;
   const rows = variations.data ?? [];

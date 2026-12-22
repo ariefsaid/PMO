@@ -2,7 +2,7 @@
   "title": "Pekerjaan saya",
   "signOut": "Keluar",
   "settings": "Pengaturan",
-  "error": "Pekerjaan Anda tidak dapat dimuat",
+  "error": "Pekerjaan Anda tidak dapat dimuat.",
   "tasks": {
     "title": "Tugas saya",
     "empty": "Tidak ada tugas untuk Anda",
@@ -37,14 +37,14 @@
   },
   "roster": {
     "title": "Regu saya hari ini",
-    "errorRoster": "Daftar regu tidak dapat dimuat",
-    "errorDay": "Absensi hari ini tidak dapat dimuat",
-    "errorBoth": "Daftar regu dan absensi hari ini tidak dapat dimuat",
+    "errorRoster": "Daftar regu tidak dapat dimuat.",
+    "errorDay": "Absensi hari ini tidak dapat dimuat.",
+    "errorBoth": "Daftar regu dan absensi hari ini tidak dapat dimuat.",
     "empty": "Tidak ada regu pada $t(common:terms.clientWorkOrder) ini hari ini"
   },
   "deliveries": {
     "title": "Ada kiriman untuk Anda",
-    "error": "Kiriman tidak dapat dimuat",
+    "error": "Kiriman tidak dapat dimuat.",
     "lines_one": "{{count}} baris barang untuk dihitung",
     "lines_other": "{{count}} baris barang untuk dihitung",
     "open": "Hitung dan konfirmasi"

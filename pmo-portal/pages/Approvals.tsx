@@ -32,9 +32,11 @@ import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection
 import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { DecisionKindRule, DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
 import { isBulkKind } from './approvals/isBulkKind';
+import { DecisionOutcomeBanner } from '@/src/components/blocks/DecisionOutcomeBanner';
+import { DecisionOutcomeCtx, type DecisionOutcome } from '@/src/components/blocks/decisionOutcomeContext';
 import { DecisionBulkBar, DecisionSelectionHeader } from './approvals/DecisionBulkBar';
 import { DecisionQueueHeader } from './approvals/DecisionQueueHeader';
-import { DecisionBarFrame, DecisionEvidenceFacts } from './approvals/DecisionEvidence';
+import { DecisionBarFrame, DecisionEvidenceHeader } from './approvals/DecisionEvidence';
 import { formatExactMoney, formatNumberExact } from '@/src/lib/format';
 import { formatExactCents, parseExactCents } from '@/src/lib/exactDecimal';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -229,6 +231,8 @@ const ApprovalsPageBody: React.FC = () => {
   const orgId = currentUser?.org_id;
   const { realRole, effectiveRole } = useEffectiveRole();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [outcome, setOutcome] = useState<DecisionOutcome | null>(null);
+  const publishOutcome = useCallback((next: Omit<DecisionOutcome, 'id'>) => setOutcome({ ...next, id: Date.now() }), []);
   const search = searchParams.get('q') ?? '';
   const urlPage = parsePageParam(searchParams.get('page') ?? '');
   const [pageSize, setPageSize] = usePageSize(DECISION_QUEUE_PAGE_SIZE);
@@ -365,8 +369,9 @@ const ApprovalsPageBody: React.FC = () => {
     scopeLabels.timesheets,
     ...(sheet.entries ?? []).flatMap((entry) => [entry.project?.name, entry.work_order?.wo_number, entry.work_order?.title]),
   )), [allTimesheetRows, search, scopeLabels.timesheets, translate, t]);
-  const timesheetBulk = useTimesheetBulkApprove(timesheetRows, true);
-  const procurementBulk = useProcurementBulkApprove(procurementRows);
+  const reportBulk = useCallback((headline: string, detail: string, tone: 'success' | 'warning') => setOutcome({ headline, detail, tone, id: Date.now() }), []);
+  const timesheetBulk = useTimesheetBulkApprove(timesheetRows, true, reportBulk);
+  const procurementBulk = useProcurementBulkApprove(procurementRows, reportBulk);
 
   const canShowExpenses = canApproveExpenses && (expenseRows.length > 0 || expenseQuery.isPending || expenseQuery.isError);
   const canShowInvoices = canApproveInvoices && (invoices.rows.length > 0 || invoices.isPending || invoices.isError);
@@ -937,7 +942,7 @@ const ApprovalsPageBody: React.FC = () => {
       return (
         <ListState
           variant="error"
-          title={t('approvals.previewError.title', "Couldn't load the selected queue")}
+          title={t('approvals.previewError.title', 'The selected queue could not be loaded.')}
           sub={t(
             'approvals.previewError.sub',
             'Retry from the queue pane to refresh the latest approvals.',
@@ -998,7 +1003,7 @@ const ApprovalsPageBody: React.FC = () => {
           />
         );
       case 'timesheets':
-        return <TimesheetApprovalPreview key={item.key} sheet={item.payload.row} surface="panel" eligibleFromQueue viewerId={selfId} onRetryEvidence={() => void refetchTimesheets()} onDecided={() => advanceAfterDecision(item)} />;
+        return <TimesheetApprovalPreview key={item.key} sheet={item.payload.row} surface="panel" eligibleFromQueue headerShown viewerId={selfId} onRetryEvidence={() => void refetchTimesheets()} onDecided={() => advanceAfterDecision(item)} />;
       case 'expense':
         return <ExpenseQueuePreview key={item.key} row={item.payload.row} onDecided={() => advanceAfterDecision(item)} />;
       case 'invoice':
@@ -1033,9 +1038,14 @@ const ApprovalsPageBody: React.FC = () => {
     <Card variant="bare" role="region" aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
       id="approvals-preview" data-return-row={selectedItem?.key} data-testid="approvals-preview-region"
       onClickCapture={handlePreviewClickCapture} className="min-w-0 max-lg:px-4 max-lg:pb-4">
-      {selectedItem && <DecisionEvidenceFacts item={selectedItem} />}
+      {selectedItem && <DecisionEvidenceHeader
+        item={selectedItem}
+        returnState={returnState}
+        openName={selectedItem.kind === 'procurement' ? 'open' : 'record'}
+        onOpen={selectedItem.kind === 'procurement' ? (event) => remember(event, selectedItem.key, 'open', selectedItem.key) : undefined}
+      />}
       {sourceEvidenceFailed && selectedItem && !['invoice', 'leave'].includes(selectedItem.kind) && (
-        <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', "Couldn't load decision evidence")} onRetry={retryFailedWaiting} />
+        <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', 'Decision evidence could not be loaded.')} onRetry={retryFailedWaiting} />
       )}
       {selectedItem ? renderPreviewItem(selectedItem) : previewFallback ?? (
         <p className="text-sm text-muted-foreground">{t('procurement:approvalQueue.pickItem', 'Pick an item above to see it and decide.')}</p>
@@ -1091,18 +1101,25 @@ const ApprovalsPageBody: React.FC = () => {
             </div>
           )}
 
-          <div className="min-w-0 p-3">
+          <div className="min-w-0 px-3 pt-3">
             {allCaughtUp ? (
               <QueueSummary tone="empty" data-testid="approvals-caught-up">
                 <div className="text-base font-semibold">
-                  {t('approvals.caughtUp.title', 'You’re all caught up')}
+                  {t('approvals.caughtUp.title', 'Nothing is waiting on you.')}
                 </div>
                 <p className="max-w-[60ch] text-control text-muted-foreground">
                   {t('approvals.caughtUp.sub', 'No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.', { kinds: caughtUpKinds })}
                 </p>
+                {canApproveTimesheets && (correctionSheets?.length ?? 0) > 0 && (
+                  <Link to={{ hash: '#approvals-history' }} replace className={buttonClasses('ghost', 'sm')}>
+                    {t('approvalInbox:openHistory', 'Open approved history')} ›
+                  </Link>
+                )}
               </QueueSummary>
             ) : (
               <DecisionBarProvider target={decisionBarTarget} blocked={sourceEvidenceFailed || sourceEvidencePending}>
+              <DecisionOutcomeCtx.Provider value={publishOutcome}>
+              <DecisionOutcomeBanner outcome={outcome} onDismiss={() => setOutcome(null)} />
               <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start">
                 <Card
                   variant="bare"
@@ -1163,7 +1180,7 @@ const ApprovalsPageBody: React.FC = () => {
                   ) : visibleQueueItems.length > 0 ? (
                     <div>
                       {singleKindRule && <DecisionKindRule id={kindRuleId} kind={singleKindRule} />}
-                      <div className="mt-2 space-y-1.5" data-testid="approvals-queue-list">
+                      <div className="mt-2 divide-y divide-border" data-testid="approvals-queue-list">
                         {visibleQueueItems.map((item, index) => (
                           <React.Fragment key={item.key}>
                             <DecisionQueueRow
@@ -1222,11 +1239,12 @@ const ApprovalsPageBody: React.FC = () => {
                   targetRef={setDecisionBarTarget}
                 />
               </div>
+              </DecisionOutcomeCtx.Provider>
               </DecisionBarProvider>
             )}
 
             {/* E06-REQ-20: the four non-decision sections stay below the queue with all gates and actions intact. */}
-            <div className="mt-5">
+            <div className="mt-5 pb-3 empty:hidden">
               <MedicalReleaseSection />
               {hasTimesheetRole && <PushAttentionSection />}
               {hasTimesheetRole && <EmployeeLinkConfirmSection />}

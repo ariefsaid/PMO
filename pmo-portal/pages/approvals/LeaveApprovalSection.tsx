@@ -26,7 +26,7 @@ export const LeaveApprovalSection: React.FC<{ selectedLeaveId?: string; selected
   if (rows.length === 0) return null;
   return (
     <section aria-label={t('crews:leave.sectionLabel', 'Leave requests awaiting you')} className="mb-4">
-      {selectedLeaveId && evidenceFailed && <ListState variant="error" title={t('crews:leave.evidenceFailure', "Couldn't load decision evidence")} onRetry={() => void refetch()} />}
+      {selectedLeaveId && evidenceFailed && <ListState variant="error" title={t('crews:leave.evidenceFailure', 'Decision evidence could not be loaded.')} onRetry={() => void refetch()} />}
       <Card seam className="bg-waiting-surface">
         <CardHead className="rounded-t-lg">{t('crews:leave.waiting', 'Waiting for your decision ({{count}})', { count: rows.length })}</CardHead>
         <LeaveRequestList rows={rows} tableId="approvals-leave-table" decide decisionInBar={Boolean(selectedLeaveId)} decisionDisabled={Boolean(selectedLeaveId && (evidencePending || evidenceFailed))} onDecided={onDecided} />

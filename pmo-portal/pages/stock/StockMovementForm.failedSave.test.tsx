@@ -69,7 +69,7 @@ async function fillReceipt(qty: string, cost: string) {
 describe('form bar: a failed save keeps the input and retries without a second document', () => {
   it.each([
     ['en', 'Retry', /your input is kept/i],
-    ['id', 'Coba lagi', /tetap tersimpan/i],
+    ['id', 'Coba lagi', /masih ada/i],
   ])('(%s) names the problem, keeps the input, and a retry reuses the request id', async (lng, retryName, kept) => {
     await i18next.changeLanguage(lng);
     try {
@@ -86,6 +86,21 @@ describe('form bar: a failed save keeps the input and retries without a second d
       await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(2));
       expect(documents.create.mock.calls[1][1].clientRequestId).toBe(documents.create.mock.calls[0][1].clientRequestId);
       expect(await screen.findByText('document page')).toBeInTheDocument();
+    } finally {
+      await i18next.changeLanguage('en');
+    }
+  });
+
+  it('an unnamed failure reads as drawn: not saved, input kept, connection or server', async () => {
+    await i18next.changeLanguage('id');
+    try {
+      documents.create.mockRejectedValueOnce(new Error('boom'));
+      renderReceive();
+      await fillReceipt('4', '25');
+      await userEvent.click(screen.getByRole('button', { name: 'Terima 1 barang' }));
+      await userEvent.click(await screen.findByRole('button', { name: /^(Post|Posting|Kirim|Simpan)/ }));
+      const retry = await screen.findByRole('button', { name: 'Coba lagi' });
+      expect(retry.closest('[role="alert"]')).toHaveTextContent('Penerimaan belum tersimpan. Isian Anda masih ada. Koneksi atau server bermasalah.');
     } finally {
       await i18next.changeLanguage('en');
     }

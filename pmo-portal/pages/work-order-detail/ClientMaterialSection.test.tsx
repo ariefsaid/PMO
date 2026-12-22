@@ -606,7 +606,7 @@ describe('requisition form choices (#3546)', () => {
     h.tags = tags; h.units = units;
     h.items = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
     const dialog = await openNew();
-    expect(within(dialog).getByText("Couldn't load the item groups")).toBeTruthy();
+    expect(within(dialog).getByText('The item groups could not be loaded.')).toBeTruthy();
     expect(within(dialog).queryByText(/\(\)/)).toBeNull();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
     expect(tags.refetch).toHaveBeenCalledTimes(1);
@@ -628,7 +628,7 @@ describe('requisition form choices (#3546)', () => {
     h.items = items; h.tags = tags;
     const dialog = await openNew();
     await userEvent.type(within(dialog).getByLabelText(/Take-off quantity/), '7');
-    expect(within(dialog).getByText("Couldn't load the items")).toBeTruthy();
+    expect(within(dialog).getByText('The items could not be loaded.')).toBeTruthy();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
     expect(items.refetch).toHaveBeenCalledTimes(1);
     expect(tags.refetch).not.toHaveBeenCalled();
@@ -655,7 +655,7 @@ describe('requisition form choices (#3546)', () => {
     draft();
     const units = failed(); h.units = units;
     const dialog = await openNew();
-    expect(within(dialog).getByText("Couldn't load the unit names")).toBeTruthy();
+    expect(within(dialog).getByText('The unit names could not be loaded.')).toBeTruthy();
     expect(within(dialog).getByRole('combobox', { name: /Item/ })).toBeVisible();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
     expect(units.refetch).toHaveBeenCalledTimes(1);

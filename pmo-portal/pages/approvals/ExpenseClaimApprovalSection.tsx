@@ -33,7 +33,7 @@ export const ExpenseClaimEvidencePreview: React.FC<{ claim: ExpenseClaimAwaiting
   };
 
   if (list.isPending) return <p className="px-4 py-2 text-control text-muted-foreground">{t('expenses.approvals.receiptsLoading', 'Loading receipts…')}</p>;
-  if (list.isError) return <p role="alert" className="px-4 py-2 text-control text-destructive-text">{t('expenses.approvals.receiptsError', "Couldn't load receipts.")}</p>;
+  if (list.isError) return <p role="alert" className="px-4 py-2 text-control text-destructive-text">{t('expenses.approvals.receiptsError', 'Receipts could not be loaded.')}</p>;
   if (files.length === 0) return <p className="px-4 py-2 text-control text-muted-foreground">{t('expenses.approvals.noReceipts', 'No receipts attached.')}</p>;
 
   return (
@@ -82,7 +82,7 @@ export const ExpenseClaimApprovalSection: React.FC<{ selectedClaimId?: string }>
   if (isError) {
     return (
       <div className="mb-4">
-        <ListState variant="error" title={t('expenses.approvals.errorTitle', "Couldn't load expense claims awaiting you")}
+        <ListState variant="error" title={t('expenses.approvals.errorTitle', 'Expense claims awaiting you could not be loaded.')}
           sub={t('expenses.approvals.errorSub', 'Procurement and timesheets below are unaffected.')} onRetry={() => void refetch()} />
       </div>
     );

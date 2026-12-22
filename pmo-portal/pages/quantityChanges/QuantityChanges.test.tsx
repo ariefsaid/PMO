@@ -127,7 +127,7 @@ describe('QuantityChanges hub', () => {
   it('a role that may not raise sees no New request button and no limit section', () => {
     h.role = 'Engineer';
     view();
-    expect(screen.getByText('Bulk decisions are unavailable. Review each item separately.')).toBeInTheDocument();
+    expect(screen.queryByText('Bulk decisions are unavailable. Review each item separately.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New request' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Request limit' })).not.toBeInTheDocument();
   });
@@ -255,7 +255,7 @@ describe('QuantityChanges hub', () => {
   it('places the settled request count in the shared toolbar', () => {
     h.list = { rows: [listRow()], hasMore: false };
     view();
-    expect(within(screen.getByTestId('qcr-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('1 result');
+    expect(within(screen.getByTestId('qcr-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('1 request');
   });
 
   it('no requests yet shows the empty sentence', () => {
@@ -267,7 +267,7 @@ describe('QuantityChanges hub', () => {
     h.listState = { isPending: false, isError: true, refetch: vi.fn() };
     const user = userEvent.setup();
     view();
-    expect(screen.getByText("Couldn't load requests")).toBeInTheDocument();
+    expect(screen.getByText('Requests could not be loaded.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(h.listState.refetch).toHaveBeenCalledTimes(1);
   });
@@ -302,6 +302,7 @@ describe('QuantityChanges hub', () => {
     h.role = 'Admin';
     view();
     expect(screen.getByRole('link', { name: 'Request limit' })).toHaveAttribute('href', '/administration/quantity-limit');
+    expect(screen.getByTestId('qcr-limit-link')).toContainElement(screen.getByRole('link', { name: 'Request limit' }));
   });
 
   it('AC-CHR-010 the Admin ticks a reviewer role and saves the list; a non-Admin sees no control', async () => {
@@ -341,7 +342,7 @@ describe('QuantityChanges hub', () => {
   });
 });
 
-it('explains that bulk decisions are unavailable', () => {
+it('draws no bulk decision line on a list whose rows cannot be selected', () => {
   view();
-  expect(screen.getByText('Bulk decisions are unavailable. Review each item separately.')).toBeInTheDocument();
+  expect(screen.queryByText('Bulk decisions are unavailable. Review each item separately.')).not.toBeInTheDocument();
 });

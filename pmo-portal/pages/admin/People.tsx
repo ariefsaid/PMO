@@ -259,7 +259,7 @@ const People: React.FC = () => {
         <p role="status" className="mb-2 text-sm text-muted-foreground">{t('ui:listPage.updatingResults', 'Updating results…')}</p>
       )}
       {(q.isPending || awaitingRows) && <ListState variant="loading" shape="table" rows={4} />}
-      {!q.isPending && q.isError && <ListState variant="error" title={t('administration:people.error', "Couldn't load people")}
+      {!q.isPending && q.isError && <ListState variant="error" title={t('administration:people.error', 'People could not be loaded.')}
         sub={t('administration:people.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('administration:people.retry', 'Retry')} />}
       {!q.isPending && !q.isError && !awaitingRows && (rows.length === 0
         ? <ListState variant="empty"

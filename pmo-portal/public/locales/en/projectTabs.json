@@ -84,7 +84,7 @@
         "edit": "Edit",
         "editLabel": "Edit draft BAST of {{date}}",
         "empty": "No BASTs yet",
-        "error": "Couldn’t load the BASTs",
+        "error": "The BASTs could not be loaded.",
         "final": "Final",
         "form": {
           "date": "BAST date",
@@ -167,7 +167,7 @@
         "frozen": "This work order is {{status}}: its allocations are frozen.",
         "heading": "Contract lines",
         "legend": "Bill of quantities lines",
-        "loadError": "Couldn’t load the contract lines",
+        "loadError": "The contract lines could not be loaded.",
         "noBoq": "This project has no bill of quantities lines yet.",
         "overOrdered": "Over-ordered by {{qty}} {{unit}}, more than the contract balance.",
         "readOnly": "You can view these allocations but not change them.",

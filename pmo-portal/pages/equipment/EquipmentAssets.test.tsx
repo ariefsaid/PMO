@@ -48,12 +48,35 @@ const renderAtRoutes = () => render(
 
 describe('/equipment/assets list (S6.4)', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     h.role = 'Admin';
     h.viewAs = null;
     h.assetPages = { data: { pages: [{ rows: [asset('a1', 'EQU-1', 'Loader 1'), asset('a2', 'EQU-2', 'Crane', { external_ref: 'AST-9', default_unit: 'days' })], truncated: false }] }, total: 2, isPending: false, isError: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn() };
     h.create = vi.fn().mockResolvedValue({ id: 'a3' });
     h.update = vi.fn().mockResolvedValue(undefined);
     h.del = vi.fn().mockResolvedValue(undefined);
+  });
+
+  it('leads each row with the asset name and shows the code muted after it', () => {
+    renderPage();
+    const code = screen.getByText('EQU-1');
+    const name = screen.getByText('Loader 1');
+    expect(code.className).toContain('text-muted-foreground');
+    expect(name.compareDocumentPosition(code) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps the code as an optional column that shows from the chooser and sorts the rows', async () => {
+    h.assetPages = { ...h.assetPages, data: { pages: [{ rows: [asset('a1', 'EQU-2', 'Alpha'), asset('a2', 'EQU-1', 'Beta')], truncated: false }] }, total: 2 };
+    renderPage();
+    const user = userEvent.setup();
+    expect(screen.queryByRole('columnheader', { name: 'Code' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /columns/i }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Code' }));
+    await user.keyboard('{Escape}');
+    await user.click(within(screen.getByRole('columnheader', { name: /Code/ })).getByRole('button'));
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent('Beta');
+    expect(rows[1]).toHaveTextContent('Alpha');
   });
 
   it('lets an authorised reader filter, page forward and back, then open an asset', async () => {
@@ -82,6 +105,7 @@ describe('/equipment/assets list (S6.4)', () => {
   it('shows matching assets against the total in the toolbar when filtered', async () => {
     renderPage();
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search assets' }), 'Crane');
+    expect(screen.getByRole('searchbox', { name: 'Search assets' })).toHaveValue('Crane');
     expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2');
     expect(screen.getByRole('row', { name: /Crane/ })).toBeInTheDocument();
     expect(screen.queryByRole('row', { name: /Loader 1/ })).not.toBeInTheDocument();
@@ -91,7 +115,7 @@ describe('/equipment/assets list (S6.4)', () => {
     Object.assign(h.assetPages, { isError: true, isFetchNextPageError: true, hasNextPage: true, total: 8 });
     renderPage();
     expect(screen.getByRole('row', { name: /Crane/ })).toBeInTheDocument();
-    expect(screen.getByText("Couldn't load more assets")).toBeInTheDocument();
+    expect(screen.getByText('More assets could not be loaded.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(h.assetPages.fetchNextPage).toHaveBeenCalledOnce();
     expect(h.assetPages.refetch).not.toHaveBeenCalled();
@@ -104,6 +128,13 @@ describe('/equipment/assets list (S6.4)', () => {
     expect(screen.getByRole('button', { name: 'Next page' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(h.assetPages.fetchNextPage).toHaveBeenCalledOnce();
+  });
+
+  it('shows the asset count once, at the right end of the toolbar, with no line under the title', () => {
+    renderPage();
+    const count = screen.getByTestId('list-page-count');
+    expect(count).toHaveTextContent(/^\d+ assets?$/);
+    expect(within(screen.getByTestId('list-page-header')).queryByText(/^\d+ assets?$/)).toBeNull();
   });
 
   it('AC-EQU-017 an Engineer sees the list but no New asset', () => {
@@ -229,7 +260,7 @@ describe('/equipment/assets list (S6.4)', () => {
       h.assetPages = page([asset('a1', 'EQU-1', 'Loader 1')], { hasNextPage: false, total: 1 });
       renderPage();
       await user.type(screen.getByRole('searchbox', { name: 'Search assets' }), 'Grader');
-      expect(screen.getByText('No assets match')).toBeInTheDocument();
+      expect(screen.getByText('No assets match these filters.')).toBeInTheDocument();
       expect(screen.queryByText('No assets yet')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
     });

@@ -53,7 +53,7 @@ function ProofUpload({ code, onFile }: { code: string; onFile: (file: File | und
 function ExpiringAttention() {
   const { t } = useTranslation();
   const documents = useExpiringDocuments();
-  if (documents.isError) return <p role="alert">{t('equipment:expiry.error', "Couldn't load expiring documents")} <Button onClick={() => void documents.refetch()}>{t('common:ui.retry', 'Retry')}</Button></p>;
+  if (documents.isError) return <p role="alert">{t('equipment:expiry.error', 'Expiring documents could not be loaded.')} <Button onClick={() => void documents.refetch()}>{t('common:ui.retry', 'Retry')}</Button></p>;
   if (!documents.data) return <p>{t('equipment:home.expiringUnknown', 'Expiring documents: — Unknown')}</p>;
   const count = documents.data.filter((d) => d.subject_kind === 'equipment').length;
   return <Link to="/expiring-documents?kind=equipment">{t('equipment:home.expiringCount', 'Expiring equipment documents: {{count}}', { count })}</Link>;
@@ -230,7 +230,7 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
       <p>{t('equipment:home.missingProofCount', 'Machines without proof: {{displayCount}}', { displayCount: latest.data && !latest.isError && proofStates.data && !proofStates.isFetching && !proofStates.isError ? `${missingProof}${partial ? '+' : ''}` : '—' })} {proofStates.isError && <Button onClick={() => void proofStates.refetch()}>{t('common:ui.retry', 'Retry')}</Button>}</p>
       {may('view', 'expiryDocument') && <ExpiringAttention />}
     </section>}
-    {latest.isError ? <p role="alert">{t('equipment:availability.statusError', 'Could not load statuses')} <Button onClick={() => void latest.refetch()}>{t('common:ui.retry', 'Retry')}</Button></p> : !latest.data ? <p>{t('equipment:home.statusUnknown', 'Equipment status: — Unknown')}</p> : <RecordSection headingId="eav-status-h" title={t('equipment:availability.statusHeading', 'Equipment status')} flush footer={footer} className={embedded ? 'rounded-none border-0 bg-transparent shadow-none ring-0' : undefined}
+    {latest.isError ? <p role="alert">{t('equipment:availability.statusError', 'Statuses could not be loaded.')} <Button onClick={() => void latest.refetch()}>{t('common:ui.retry', 'Retry')}</Button></p> : !latest.data ? <p>{t('equipment:home.statusUnknown', 'Equipment status: — Unknown')}</p> : <RecordSection headingId="eav-status-h" title={t('equipment:availability.statusHeading', 'Equipment status')} flush footer={footer} className={embedded ? 'rounded-none border-0 bg-transparent shadow-none ring-0' : undefined}
       actions={<>
         {!allowDate && <span className="text-muted-foreground">{formatDay(statusDate)}</span>}
         {canSet && <Button variant="primary" disabled={!statusDate || !dirty || bulk.isPending || proof.isPending} onClick={() => void save()}>
@@ -240,7 +240,7 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
       <UnsavedChangesDialog open={pendingDate !== null} onDiscard={() => { if (pendingDate) { setStatusDate(pendingDate.value); reset(); } setPendingDate(null); }} onKeepEditing={() => setPendingDate(null)} />
       {allowDate && <div className="px-[var(--space-content-inset)] pb-4"><div className="w-44"><DateField label={t('equipment:availability.statusDate', 'Status date')} value={statusDate} onChange={(v) => { if (dirty || Object.keys(notes).length || Object.values(files).some(Boolean)) setPendingDate({value: v}); else { setStatusDate(v); reset(); } }} /></div></div>}
       {(proofStates.isError || justBroken.length > 0) && <div className="flex flex-col gap-2 px-[var(--space-content-inset)] pb-3">
-        {proofStates.isError && <p role="alert">{t('equipment:availability.proofsError', 'Could not load evidence status')}</p>}
+        {proofStates.isError && <p role="alert">{t('equipment:availability.proofsError', 'Evidence status could not be loaded.')}</p>}
         {justBroken.length > 0 && <p role="status" className="rounded-card bg-waiting-surface p-3">
           {t('equipment:availability.notifiedBroken', 'Marked broken: {{codes}}. Nobody is messaged right away. Admin and Project Manager users are told if it stays down more than {{n}} days; the machine shows as down on this page now.', { codes: justBroken.join(', '), n: escalationLimit })}
         </p>}

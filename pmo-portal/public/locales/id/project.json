@@ -202,7 +202,7 @@
           "remaining": "Sisa untuk ditagih",
           "quantity": "Kontrak"
         },
-        "error": "Bill of quantities tidak dapat dimuat",
+        "error": "Bill of quantities tidak dapat dimuat.",
         "emptySub": "Tambahkan baris harga kontrak untuk menilai progres dan menagih per kuantitas.",
         "edit": "Ubah",
         "title": "Bill of quantities",
@@ -283,7 +283,7 @@
           "confirm": "Buat invoice ERP",
           "title": "Terbitkan invoice tagihan ini?"
         },
-        "error": "Tagihan tidak dapat dimuat",
+        "error": "Tagihan tidak dapat dimuat.",
         "raise": "Terbitkan invoice",
         "notRaised": "Belum diterbitkan",
         "withdraw": "Tarik",
@@ -304,7 +304,7 @@
         "notSubmitted": "Klaim diterbitkan, belum dikirim",
         "remaining": "Kontrak belum ditagih",
         "exclTax": "belum termasuk PPN",
-        "error": "Data penagihan tidak dapat dimuat",
+        "error": "Data penagihan tidak dapat dimuat.",
         "dpHeld": "Uang muka klien tertahan",
         "title": "Ringkasan penagihan",
         "gap": "Pekerjaan selesai, belum ditagih",
@@ -391,8 +391,8 @@
         "titleEdit": "Ubah baris bill of quantities"
       },
       "evidence": {
-        "documentsError": "Dokumen bukti gagal dimuat",
-        "claimError": "Tagihan gagal dimuat",
+        "documentsError": "Dokumen bukti tidak dapat dimuat.",
+        "claimError": "Tagihan tidak dapat dimuat.",
         "save": "Lampirkan",
         "none": "Tidak ada dokumen terbit atau disetujui yang memiliki berkas di proyek ini.",
         "title": "Lampirkan bukti penagihan",
@@ -674,7 +674,7 @@
       "count": "{{count}} komentar"
     },
     "myTasks": {
-      "error": "Gagal memuat tugas Anda",
+      "error": "Tugas Anda tidak dapat dimuat.",
       "title": "Tugas terbuka saya",
       "countTooltip": "Tugas terbuka yang ditugaskan kepada Anda di proyek ini.",
       "openCount_one": "{{count}} tugas terbuka",
@@ -903,6 +903,7 @@
     },
     "facts": {
       "noDates": "Tanggal belum diatur",
+      "datesLabel": "Tanggal",
       "ariaLabel": "Informasi proyek",
       "projectManager": "Manajer proyek: {{name}}",
       "progressTooltip": "Rata-rata tertimbang penyelesaian tahapan berdasarkan bobot tiap tahap; sumber: rencana tahapan proyek. Progres fase bukan kuantitas yang dapat ditagihkan.",
@@ -1008,7 +1009,7 @@
       "versionA": "Versi A",
       "versionB": "Versi B",
       "comparisonTable": "Perbandingan versi",
-      "projectLoadError": "Gagal memuat proyek ini",
+      "projectLoadError": "Proyek ini tidak dapat dimuat.",
       "projectLoadErrorSub": "Detail proyek untuk anggaran tidak dapat diperiksa. Coba lagi.",
       "activePushYear": "anggaran aktif",
       "adjustInDraft": "Sesuaikan dalam draf",
@@ -1025,7 +1026,7 @@
       "etcValidation": "Masukkan jumlah non-negatif dengan paling banyak 2 angka desimal.",
       "export": "Ekspor",
       "fiscalYear": "Tahun fiskal",
-      "fiscalYearsError": "Tahun fiskal tidak dapat dimuat",
+      "fiscalYearsError": "Tahun fiskal tidak dapat dimuat.",
       "forecast": "Proyeksi",
       "forecastActualsAsOf": "Sumber: buku besar ERP hingga tanggal pembaruan yang tercatat.",
       "forecastActualsSource": "Buku besar ERP hingga {{date}}. Komitmen berlaku untuk seluruh proyek karena sumbernya tidak menetapkan tahun fiskal; komitmen ditampilkan terpisah dan tidak termasuk dalam rumus biaya akhir tahun fiskal.",
@@ -1033,7 +1034,7 @@
       "forecastBudgetSource": "Sumber: versi anggaran aktif yang dibagi menurut tahun fiskal ini.",
       "forecastCommitmentScope": "Jumlah komitmen berlaku untuk seluruh proyek; sumber saat ini tidak menetapkan tahun fiskalnya. Jumlah ditampilkan terpisah dan tidak termasuk dalam biaya akhir proyeksi tahun fiskal.",
       "forecastCommitmentSummary": "Komitmen berlaku untuk seluruh proyek dan tidak ditetapkan ke tahun fiskal.",
-      "forecastError": "Proyeksi tidak dapat dimuat",
+      "forecastError": "Proyeksi tidak dapat dimuat.",
       "forecastFinal": "Proyeksi biaya akhir",
       "forecastFinalFormula": "Dihitung dari pengeluaran ERP hingga saat ini ditambah biaya hingga selesai.",
       "forecastIncompleteCategories": "Kategori belum lengkap: {{categories}}",
@@ -1207,6 +1208,13 @@
     "tasks": {
       "selectTask": "Pilih tugas {{name}}",
       "unnamedPerson": "Orang tanpa nama",
+      "holder": {
+        "nextStart": "memulai tugas.",
+        "nextFinish": "menyelesaikan tugas.",
+        "nextBlocked": "menyingkirkan hambatan.",
+        "nextAssign": "menugaskan tugas.",
+        "nobody": "Belum ada yang ditugaskan."
+      },
       "form": {
         "inactive": "Nonaktif",
         "noAssignees": "Belum ada orang yang dapat ditugaskan. Tambahkan atau aktifkan pengguna di Administrasi.",
@@ -1275,9 +1283,9 @@
       },
       "search": "Cari tugas",
       "searchPlaceholder": "Cari tugas…",
-      "filteredEmptyTitle": "Tidak ada tugas yang cocok dengan filter ini",
+      "filteredEmptyTitle": "Tidak ada tugas yang cocok dengan filter ini.",
       "filteredEmptySub": "Coba status, penanggung jawab, atau kata pencarian lain.",
-      "clearFilters": "Hapus filter",
+      "clearFilters": "Hapus semua filter",
       "board": {
         "countTooltip": "Jumlah tugas proyek terfilter dengan status ini. Sumber: daftar tugas dan filter saat ini.",
         "countHelp": "Jelaskan jumlah menurut status"
@@ -1311,7 +1319,7 @@
       "statusMix": "Tugas menurut status",
       "statusMixOther": "Lainnya",
       "taskGroups": {
-        "loadFailed": "Grup tugas tidak dapat dimuat",
+        "loadFailed": "Grup tugas tidak dapat dimuat.",
         "title": "Grup tugas",
         "count_one": "{{count}} grup",
         "count_other": "{{count}} grup",
@@ -1497,7 +1505,7 @@
       "addSkipped": "Tambah tahap terlewat",
       "save": "Simpan tanggal",
       "salesHistory": "Riwayat penjualan",
-      "loadError": "Riwayat tahap gagal dimuat",
+      "loadError": "Riwayat tahap tidak dapat dimuat.",
       "stage": "Tahap",
       "notAfter": "Pilih tanggal paling lambat {{max}}",
       "currentDate": "Saat ini {{date}}",
@@ -1542,7 +1550,7 @@
       "cleared": "Penetapan dihapus",
       "saved": "Penetapan disimpan",
       "step": "Langkah {{n}}: {{label}}",
-      "loadFailed": "Langkah persetujuan tidak dapat dimuat",
+      "loadFailed": "Langkah persetujuan tidak dapat dimuat.",
       "stuck": "{{name}} tidak dapat lagi memutuskan langkah ini. Siapa pun dengan peran ini dapat memutuskannya sampai Anda memilih orang lain.",
       "retry": "Coba lagi"
     },
@@ -1658,7 +1666,7 @@
     "nextRates": "Riwayat tarif berikutnya",
     "title": "Daftar tarif",
     "loading": "Memuat tarif…",
-    "loadError": "Tarif tidak dapat dimuat",
+    "loadError": "Tarif tidak dapat dimuat.",
     "retry": "Coba lagi",
     "newVariant": "Lokasi baru",
     "addVariant": "Tambah lokasi",

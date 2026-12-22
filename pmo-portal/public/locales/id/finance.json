@@ -1,4 +1,5 @@
 {
+  "recordPlural": "invoice",
   "receiptActivity": {
     "description": "Tanggal yang tersedia pada catatan ini.",
     "date": "Tanggal pembayaran"
@@ -6,10 +7,14 @@
   "budgetCategoryCount_one": "{{count}} kategori anggaran",
   "budgetCategoryCount_other": "{{count}} kategori anggaran",
   "invoice": {
+    "holder": {
+      "none": "Tidak ada pemegang.",
+      "nextPayment": "tunggu pembayaran."
+    },
     "waiting": {
       "nobody": "Saat ini tidak ada Keuangan atau Admin lain yang dapat menyetujui invoice ini.",
       "missingAuthor": "Invoice ini tidak memiliki pembuat tercatat, sehingga belum dapat disetujui.",
-      "retry": "Coba lagi"
+      "next": "setujui."
     }
   },
   "area": {
@@ -50,7 +55,7 @@
     "supplierInvoicesWaiting": "{{count}} invoice supplier menunggu pembayaran · {{amount}} · tertua {{days}} hari",
     "nothingWaiting": "Tidak ada yang terlambat atau menunggu.",
     "attention": "Perhatian keuangan",
-    "attentionLoadError": "Tidak dapat memuat aktivitas keuangan",
+    "attentionLoadError": "Aktivitas keuangan tidak dapat dimuat.",
     "receivablesAgeingTitle": "Saldo klien menurut umur",
     "payablesAgeingTitle": "Invoice supplier menurut umur · sejak tanggal invoice",
     "notDue": "Belum jatuh tempo",
@@ -72,7 +77,7 @@
     "daysAgo": "{{count}} hari lalu",
     "openSupplierInvoice": "Buka invoice supplier {{supplier}}",
     "noSupplierInvoicesWaiting": "Tidak ada invoice supplier yang menunggu pembayaran.",
-    "payablesLoadError": "Tidak dapat memuat invoice supplier",
+    "payablesLoadError": "Invoice supplier tidak dapat dimuat.",
     "payablesTable": "Invoice supplier yang menunggu pembayaran",
     "invoicesList": "Invoice",
     "paymentsList": "Pembayaran",
@@ -146,7 +151,7 @@
     "overdueHelp": "Saldo terlambat yang diketahui dibagi saldo piutang yang diketahui dalam mata uang yang sama. Jumlah invoice mencakup invoice dengan saldo yang tidak diketahui.",
     "dueHelp": "Invoice terbuka yang jatuh tempo dari hari ini hingga 30 hari ke depan, berdasarkan tanggal invoice, termin klien, dan tanggal jatuh tempo ERP.",
     "receivedHelp": "Kas yang diterima dari pembayaran yang tidak dibatalkan pada bulan kalender ini, dibandingkan dengan bulan kalender sebelumnya.",
-    "groupBy": "Kelompokkan menurut",
+    "groupBy": "Kelompokkan",
     "groupNone": "Tidak ada",
     "groupClient": "Klien",
     "groupProject": "Proyek",
@@ -157,6 +162,13 @@
     "stepClosed": "Selesai",
     "lateShort": "Terlambat {{n}} hari",
     "client": "Klien",
+    "invoiceNumberName": "Nomor invoice",
+    "sort": "Urutkan",
+    "sortMenu": "Urutan",
+    "sortAsc": "{{name}}, A ke Z",
+    "sortDesc": "{{name}}, Z ke A",
+    "sortLow": "{{name}}, kecil ke besar",
+    "sortHigh": "{{name}}, besar ke kecil",
     "invoiceColumn": "Invoice",
     "delivery": "Pengiriman",
     "projectManager": "Manajer proyek",
@@ -225,7 +237,7 @@
     "businessDayUnavailable": "Hari kerja tidak tersedia; hasil jatuh tempo tidak dapat dihitung.",
     "retryBusinessDay": "Coba lagi hari kerja",
     "overdueUnavailable": "Hasil jatuh tempo tidak tersedia",
-    "evidenceLoadError": "Gagal memuat baris invoice dari sistem akuntansi.",
+    "evidenceLoadError": "Baris invoice tidak dapat dimuat.",
     "amount": "Jumlah",
     "outstandingUnknown": "Saldo terutang belum diketahui: sistem akuntansi belum melaporkannya untuk invoice ini.",
     "mobileInvoiceAmount": "Jumlah belum termasuk PPN",
@@ -237,8 +249,8 @@
     "overdueCount_one": "{{count}} lewat jatuh tempo",
     "overdueCount_other": "{{count}} lewat jatuh tempo",
     "overduePercent": "{{percent}}% dari piutang",
-    "nextDue": "jatuh tempo berikutnya {{date}}",
-    "vsLastMonth": "{{delta}} dibanding bulan lalu",
+    "nextDue": "berikut {{date}}",
+    "vsLastMonth": "{{delta}} vs bulan lalu",
     "statusPartlyPaidLate_one": "Dibayar sebagian · Terlambat {{n}} hari",
     "statusPartlyPaidLate_other": "Dibayar sebagian · Terlambat {{n}} hari",
     "filters": "Filter",
@@ -249,9 +261,9 @@
     "allocation": "Alokasi",
     "unappliedOnly": "Ada kas belum teralokasi",
     "groupStatus": "Kelompokkan menurut: Status",
-    "overdueContext": "melewati tanggal jatuh tempo",
-    "dueSoonContext": "jatuh tempo dalam 30 hari",
-    "receivedContext": "pembayaran bulan ini"
+    "overdueContext": "lewat jatuh tempo",
+    "dueSoonContext": "belum dibayar",
+    "receivedContext": "pembayaran tercatat"
   },
   "invoices": {
     "clearProject": "Hapus filter proyek"
@@ -323,7 +335,7 @@
     "expandGroup": "Bentangkan {{group}}",
     "collapseAll": "Ciutkan semua",
     "expandAll": "Bentangkan semua",
-    "projectNameLoadFailed": "Nama proyek yang dipilih tidak dapat dimuat",
+    "projectNameLoadFailed": "Nama proyek yang dipilih tidak dapat dimuat.",
     "projectNameLoadFailedDescription": "Nama proyek pilihan belum dapat dibaca. Coba lagi untuk memulihkan cakupan proyek ini.",
     "setUp": "Atur akuntansi",
     "managementTitle": "Laba rugi manajemen",
@@ -453,7 +465,7 @@
     "cancel": "Batal",
     "noneLinked": "Tidak ada yang ditautkan.",
     "linkedTitle": "Dokumen dari ERPNext",
-    "linkedError": "Gagal memuat dokumen dari ERPNext",
+    "linkedError": "Dokumen dari ERPNext tidak dapat dimuat.",
     "fromErp": "Dari ERPNext",
     "unlink": "Lepaskan tautan",
     "unlinkOne": "Lepaskan tautan {{name}}",
@@ -510,7 +522,7 @@
     "documentCount_one": "{{count}} dokumen",
     "documentCount_other": "{{count}} dokumen",
     "supplierCount": "{{count}} supplier",
-    "loadError": "Gagal memuat dokumen ERPNext yang belum masuk pembelian",
+    "loadError": "Dokumen ERPNext yang belum masuk pembelian tidak dapat dimuat.",
     "agingTitle": "Tagihan ERPNext yang belum dibayar (termasuk yang ditautkan)",
     "orphansCountTooltip": "Jumlah dokumen dari sistem akuntansi yang belum ditautkan ke permintaan pengadaan. Sumber: dokumen pembelian ERP."
   },
@@ -537,7 +549,7 @@
       "onTrack": "Sesuai rencana",
       "forecastUtilizationFormula": "Proyeksi akhir dibagi anggaran tahun fiskal.",
       "forecastUtilization": "pemanfaatan anggaran proyeksi",
-      "fiscalYearsError": "Pilihan tahun fiskal tersimpan tidak dapat dimuat",
+      "fiscalYearsError": "Pilihan tahun fiskal tersimpan tidak dapat dimuat.",
       "currentCalendarLoading": "Memuat kalender tahun fiskal proyek saat ini…",
       "currentCalendarUnavailable": "Kalender tahun fiskal proyek saat ini tidak tersedia.",
       "currentCalendarUnresolved": "Kalender tahun fiskal saat ini belum dapat ditentukan.",
@@ -592,7 +604,7 @@
       "editCostToFinish": "Ubah biaya penyelesaian",
       "chooseFiscalYear": "Pilih tahun fiskal untuk melihat proyeksi ERP",
       "chooseFiscalYearSub": "Aktifkan dan kirim versi anggaran, lalu pilih tahun fiskalnya. Jika belum ada entri buku besar yang masuk, tunggu hingga pencatatan pertama tersinkron.",
-      "forecastError": "Proyeksi tidak dapat dimuat",
+      "forecastError": "Proyeksi tidak dapat dimuat.",
       "noForecastRows": "Tidak ada kategori proyeksi untuk tahun fiskal ini",
       "noForecastRowsSub": "Aktifkan dan kirim versi anggaran untuk tahun fiskal ini. Jika sudah aktif dan terkirim, tunggu hingga pencatatan pertama dari buku besar ERP tersinkron.",
       "reasonBudgetedOtherYear": "Dianggarkan pada tahun fiskal lain: {{years}}",
@@ -840,7 +852,7 @@
     "selectedProjectNameUnavailable": "Nama proyek yang dipilih tidak tersedia"
   },
   "financeCopy": {
-    "invoiceNumbersLoadFailed": "Nomor invoice tidak dapat dimuat",
+    "invoiceNumbersLoadFailed": "Nomor invoice tidak dapat dimuat.",
     "budget": "Anggaran",
     "activateEditorBlocked": "Anda menyusun atau mengedit versi ini, jadi orang lain harus mengaktifkannya.",
     "activateNeedsAdminOrFinance": "Penyusun versi ini tidak tercatat. Minta Admin atau Finance untuk mengaktifkannya.",
@@ -927,7 +939,7 @@
     "attach": "Lampirkan ke pembelian",
     "attachOne": "Lampirkan {{name}} ke pembelian",
     "attachConfirm": "Lampirkan",
-    "loadError": "Jurnal tidak dapat dimuat",
+    "loadError": "Jurnal tidak dapat dimuat.",
     "column": {
       "journal": "Jurnal",
       "date": "Tanggal",
@@ -942,7 +954,7 @@
     "cannotAttach": "Baris ini tidak dapat dilampirkan ke pembelian tersebut.",
     "purchaseNoun": "pembelian proyek ini",
     "attachedTitle": "Jurnal dari sistem akuntansi",
-    "attachedError": "Jurnal terlampir tidak dapat dimuat",
+    "attachedError": "Jurnal terlampir tidak dapat dimuat.",
     "detach": "Lepaskan",
     "detachOne": "Lepaskan {{name}}",
     "detachTitle": "Lepaskan {{name}}?",
@@ -1229,7 +1241,7 @@
     "overdue_one": "{{count}} hari lewat target",
     "overdue_other": "{{count}} hari lewat target",
     "truncated": "Menampilkan {{count}} yang tertua. Saring menurut proyek untuk melihat sisanya.",
-    "error": "Papan penagihan tidak dapat dimuat",
+    "error": "Papan penagihan tidak dapat dimuat.",
     "empty": "Tidak ada klaim untuk ditampilkan",
     "emptySub": "Klaim muncul di sini setelah memiliki langkah penagihan. Buka klaim di tab Kontrak proyek, lalu tambahkan langkahnya.",
     "entryLink": "Papan penagihan",
@@ -1285,7 +1297,7 @@
       "badAmount": "Masukkan jumlah nol atau lebih.",
       "reminderLegend": "Pengingat",
       "reminderSave": "Simpan pengingat",
-      "reminderLoadError": "Gagal memuat pengaturan pengingat",
+      "reminderLoadError": "Pengaturan pengingat tidak dapat dimuat.",
       "reminder": "Ingatkan saya tentang pekerjaan yang selesai tetapi belum diklaim",
       "reminderHelp": "Hanya informasi. Mati secara bawaan. Menahan klaim ke bulan depan bisa disengaja.",
       "afterDays": "Tandai setelah (hari)",

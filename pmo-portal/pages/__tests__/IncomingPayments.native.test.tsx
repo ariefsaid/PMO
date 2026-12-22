@@ -813,7 +813,7 @@ describe('Receipt page — every allocation (S-06)', () => {
     h.payments.isError = true;
     h.payments.refetch.mockClear();
     renderAt('/incoming-payments/ip-erp');
-    expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('Couldn\'t load incoming payments'))).toBe(true);
+    expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('Incoming payments could not be loaded.'))).toBe(true);
     expect(screen.queryByText(/couldn.t find this receipt/i)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /retry|coba lagi/i }));
     expect(h.payments.refetch).toHaveBeenCalled();

@@ -261,7 +261,7 @@ const AdministrationExchangeRates: React.FC = () => {
         ) : rates.isError ? (
           <ListState
             variant="error"
-            title={t('fx.loadError', 'Could not load exchange rates')}
+            title={t('fx.loadError', 'Exchange rates could not be loaded.')}
             sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
             retryLabel={t('fx.retry', 'Retry')}
             onRetry={() => void rates.refetch()}

@@ -1,3 +1,4 @@
+import { READ_TIMEOUT_MS } from '@/src/lib/supabase/readTimeoutFetch';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/shadcn/cn';
@@ -434,16 +435,16 @@ export const ListState: React.FC<ListStateProps> = ({
     const copy = loadingCopy(ready ? i18n.language : undefined);
     const named = section ? fillCopy(copy.sectionFailed, { section }) : undefined;
     const message = retrying && titleAsPageHeading ? copy.page : title ?? named;
-    const headline = !quiet && !retrying && 'font-semibold text-destructive-text';
+    const headline = !quiet && !retrying && 'font-semibold';
     // The cause says why in one muted line. A caller's own supporting copy replaces it.
-    const defaultCause = cause === 'timeout' && timeoutSeconds !== undefined
-      ? fillCopy(copy.causeTimeout, { seconds: timeoutSeconds })
+    const defaultCause = cause === 'timeout'
+      ? fillCopy(copy.causeTimeout, { seconds: timeoutSeconds ?? READ_TIMEOUT_MS / 1000 })
       : copy.causeError;
     const callerSub = withoutTryAgain(safeErrorBody(sub), t('ui.listState.tryAgainSentence', 'Try again.'), t('ui.listState.andTryAgain', ' and try again.'));
     const safeSub = callerSub ?? (quiet || section ? defaultCause : null);
     // One failure treatment app-wide: a warning icon (the only red) beside the message and its cause, then an
     // outline Retry button under the text. On a phone the button is at least 44px tall. Inside a panel (`quiet`) the
-    // state is plain; standing alone it keeps a tinted frame and a destructive headline.
+    // state is plain. Standing alone it is the same plain state with a dark headline: no tint and no red frame.
     return (
       <div
         role={retrying ? 'status' : 'alert'}
@@ -451,8 +452,7 @@ export const ListState: React.FC<ListStateProps> = ({
         className={cn(
           'flex flex-col items-start gap-3 text-control',
           holdClass,
-          quiet ? 'py-2' : 'rounded-lg border px-4 py-3',
-          !quiet && (retrying ? 'border-border' : 'border-destructive/30 bg-destructive/[0.07]'),
+          quiet ? 'py-2' : 'px-4 py-3',
           className,
         )}
       >
@@ -516,3 +516,16 @@ export const ListState: React.FC<ListStateProps> = ({
     </div>
   );
 };
+
+/**
+ * The shared empty and no-match lines (approved list picture): the record name is the only parameter.
+ * "No <record> match these filters." with "Clear all filters", and "No <record> yet.".
+ */
+export function useListStateCopy() {
+  const { t } = useTranslation('ui');
+  return {
+    noMatch: (record: string) => t('listState.noMatch', { record, defaultValue: 'No {{record}} match these filters.' }),
+    empty: (record: string) => t('listState.empty', { record, defaultValue: 'No {{record}} yet.' }),
+    clearAll: t('listState.clearAllFilters', 'Clear all filters'),
+  };
+}

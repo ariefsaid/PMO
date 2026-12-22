@@ -1,4 +1,6 @@
 {
+  "countNoun_one": "meeting",
+  "countNoun_other": "meetings",
   "editor": {
     "unavailable": "The minutes editor could not load.",
     "retry": "Retry editor"
@@ -25,7 +27,7 @@
   },
   "editDetails": "Edit details",
   "filters": {
-    "loadError": "Couldn't load the project filter",
+    "loadError": "The project filter could not be loaded.",
     "loadingName": "Loading name…",
     "nameUnavailable": "Name unavailable",
     "clear": "Clear all",
@@ -44,7 +46,8 @@
     "oneMeeting": "1 meeting",
     "loadedCount": "{{count}} meetings loaded, more available",
     "loadMore": "Load more",
-    "loadMoreFailed": "Couldn't load more meetings",
+    "recordName": "meetings",
+    "loadMoreFailed": "More meetings could not be loaded.",
     "mayBeMissing": "Some matches may be missing. Search again to retry."
   },
   "pill": {

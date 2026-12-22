@@ -37,7 +37,7 @@ export const UsageInstalledSourceEditor: React.FC = () => {
     <SettingsSection title={t('usage.installedTitle', 'What counts as installed')} description={t('usage.installedSub', 'The usage warning compares installed material with the plan. Choose where installed quantities come from.')}
       notice={<>
         {error && <FormErrorStrip>{error}</FormErrorStrip>}
-        {q.isError && <ListState variant="error" quiet title={t('usage.sourceLoadError', 'Could not load the installed material source.')} onRetry={() => void q.refetch()} />}
+        {q.isError && <ListState variant="error" quiet title={t('usage.sourceLoadError', 'The installed material source could not be loaded.')} onRetry={() => void q.refetch()} />}
         {q.isPending && <ListState variant="loading" rows={1} />}
       </>}>
       <SettingRow label={t('usage.installedLabel', 'Installed material comes from')}>

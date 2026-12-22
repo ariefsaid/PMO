@@ -32,7 +32,7 @@ export const AdvanceAgingCard: React.FC = () => {
       <div className="mb-4">
         <ListState
           variant="error"
-          title={t('expenses.aging.errorTitle', "Couldn't load outstanding advances")}
+          title={t('expenses.aging.errorTitle', 'Outstanding advances could not be loaded.')}
           sub={t('expenses.aging.errorSub', 'The list below is unaffected. Try again.')}
           onRetry={() => { void aging.refetch(); void totalsRead.refetch(); }}
         />

@@ -155,7 +155,7 @@ describe('LinkErpDocumentsDialog', () => {
   it('T-11: when the purchase list fails, shows an error with Retry that refetches', async () => {
     listState.isError = true;
     render(<LinkErpDocumentsDialog docs={[doc('PINV-1')]} projectId="p1" onClose={vi.fn()} onLinked={vi.fn()} />);
-    expect(screen.getByRole('alert')).toHaveTextContent(/could not load purchases/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Purchases could not be loaded/i);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(listState.refetch).toHaveBeenCalledTimes(1);
   });

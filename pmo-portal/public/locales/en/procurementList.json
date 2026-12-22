@@ -152,7 +152,7 @@
   },
   "clear": "Clear",
   "error": {
-    "title": "Couldn't load procurements",
+    "title": "Procurements could not be loaded.",
     "sub": "Reload the list to try again."
   },
   "empty": {
@@ -167,8 +167,8 @@
     "clear": "Clear filters"
   },
   "orphans": {
-    "error": "Couldn't load documents not in a procurement",
-    "projectsError": "Couldn't load project names",
+    "error": "Documents not in a procurement could not be loaded.",
+    "projectsError": "Project names could not be loaded.",
     "projectsErrorSub": "Retry before reviewing project references.",
     "empty": {
       "title": "Every accounting-system document is in a procurement",

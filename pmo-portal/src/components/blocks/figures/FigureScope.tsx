@@ -34,6 +34,10 @@ export const FigureScope: React.FC<{ children: React.ReactNode }> = ({ children 
   return <FigureScopeContext.Provider value={value}>{children}</FigureScopeContext.Provider>;
 };
 
+/** Several reasons in one line read as sentences: each but the last ends with a full stop. */
+const upperFirst = (r: string) => r.charAt(0).toLocaleUpperCase() + r.slice(1);
+const joinReasons = (reasons: string[]) => reasons.map(upperFirst).map((r, i) => i < reasons.length - 1 && !/[.!?]$/.test(r) ? `${r}.` : r).join(' ');
+
 /** "3 figures hidden: accounting is not connected · Set up". Renders nothing when every figure has a value. */
 const FigureHiddenLineCore: React.FC<{
   className?: string;
@@ -59,7 +63,7 @@ const FigureHiddenLineCore: React.FC<{
       {t('figures.unknown', {
         count: unknown.length,
         figures: [...new Set(unknown.map((h) => h.label))].join(', '),
-        reason: [...new Set(unknown.map((h) => h.reason))].join(' '),
+        reason: joinReasons([...new Set(unknown.map((h) => h.reason))]),
         defaultValue_one: '{{count}} figure unknown: {{figures}}. {{reason}}',
         defaultValue_other: '{{count}} figures unknown: {{figures}}. {{reason}}',
       })}
@@ -82,7 +86,7 @@ const FigureHiddenLineCore: React.FC<{
         <span>{t('figures.hiddenNamed', {
           count: hidden.length,
           figures: [...new Set(hidden.map((h) => h.label))].join(', '),
-          reason: reasons.join(' '),
+          reason: joinReasons(reasons),
           defaultValue_one: '{{count}} figure hidden: {{figures}}. {{reason}}',
           defaultValue_other: '{{count}} figures hidden: {{figures}}. {{reason}}',
         })}

@@ -354,7 +354,7 @@ describe('UX-081 resolved approval route (S-32)', () => {
     await user.click(await screen.findByRole('button', { name: 'Add project approver' }));
     const dialog = await screen.findByRole('dialog');
 
-    expect(within(dialog).getByText("Couldn't load the projects")).toBeInTheDocument();
+    expect(within(dialog).getByText('The projects could not be loaded.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledTimes(1);
   });

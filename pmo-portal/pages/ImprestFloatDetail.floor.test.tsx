@@ -92,7 +92,7 @@ describe('ImprestFloatDetail — floor (floor-tests/imprest-float-record.md)', (
     const view = page();
     h.floats = { data: undefined, isPending: false, isError: true, refetch: vi.fn(async () => { h.floats = ok(FLOAT); view.rerender(); }) };
     view.rerender();
-    const alert = screen.getByText("Couldn't load this site cash").closest('[role="alert"]') as HTMLElement;
+    const alert = screen.getByText('This site cash could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('heading', { name: 'Site Alpha' })).toBeVisible();
     expect(within(screen.getByTestId('record-header')).getByText('Ref. f1')).toBeVisible();
@@ -134,7 +134,7 @@ describe('ImprestFloatDetail — floor (floor-tests/imprest-float-record.md)', (
     const view = page();
     h.reps = { data: undefined, isPending: false, isError: true, refetch: vi.fn(async () => { h.reps = ok({ rows: [REP], truncated: false }); view.rerender(); }) };
     view.rerender();
-    const alert = screen.getByText("Couldn't load top-ups").closest('[role="alert"]') as HTMLElement;
+    const alert = screen.getByText('Top-ups could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('row', { name: /REP-1/ })).toBeInTheDocument();
   });

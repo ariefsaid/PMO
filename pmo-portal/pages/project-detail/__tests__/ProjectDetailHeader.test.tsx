@@ -59,6 +59,8 @@ const { budgetPositionsBox } = vi.hoisted(() => ({ budgetPositionsBox: { data: {
 const { financeBox } = vi.hoisted(() => ({
   financeBox: {
     isPending: false,
+    isError: false,
+    refetch: vi.fn(),
     data: {
       actuals: {
         currency: 'USD', total: '1800000.00', excludes_restricted_rows: false,
@@ -67,7 +69,7 @@ const { financeBox } = vi.hoisted(() => ({
     },
   },
 }));
-vi.mock('@/src/hooks/useProjectFinances', () => ({ useProjectFinances: () => ({ ...financeBox, isError: false }) }));
+vi.mock('@/src/hooks/useProjectFinances', () => ({ useProjectFinances: () => ({ ...financeBox }) }));
 vi.mock('@/src/hooks/useBudget', () => ({
   useProjectBudget: () => budgetBox,
 }));
@@ -175,16 +177,12 @@ it('loads project detail actions only when the details popover opens', async () 
 });
 
 describe('ProjectDetailHeader — content', () => {
-  it('R2-P1b #14 flags an unfinished project past its end date in organization days', () => {
+  it('R2-P1b #14 keeps one status pill; the days past the end date show under the dates in the facts row', () => {
     const pastEnd = { ...onHand, end_date: '2026-06-30' } as ProjectWithRefs;
-    const first = renderHeader('Project Manager', pastEnd);
+    renderHeader('Project Manager', pastEnd);
 
-    expect(screen.getByText('134 days past end date')).toBeInTheDocument();
     expect(screen.getByText('Ongoing')).toBeInTheDocument();
-    first.unmount();
-
-    renderHeader('Project Manager', { ...pastEnd, status: 'Close Out' } as ProjectWithRefs);
-    expect(screen.queryByText(/Past end date/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/past end date/i)).not.toBeInTheDocument();
   });
 
   it('#1339: the status pill names the project status in the viewer\'s language', () => {
@@ -778,11 +776,28 @@ describe('ProjectDetailHeader — Actual tile derives from mapped project financ
       render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} committedSpend={2_100_000}
         commitmentSource="pmo" ledgerBasis="pmo" /></ToastProvider></MemoryRouter>);
       const actual = Array.from(document.querySelectorAll('[data-testid="stat-tile"]')).find((tile) => tile.textContent?.includes('Actual'));
-      expect(actual).toHaveTextContent('Loading Actual…');
+      expect(within(actual as HTMLElement).getByTestId('stat-skeleton')).toBeInTheDocument();
       expect(actual).not.toHaveTextContent('$1,800,000');
       expect(actual).not.toHaveTextContent('$2,100,000');
     } finally {
       financeBox.isPending = false;
+    }
+  });
+
+  it('a failed project-finances read shows Retry on the Actual tile and no number', async () => {
+    roleBox.value = 'Finance';
+    financeBox.isError = true;
+    financeBox.isPending = false;
+    financeBox.data = undefined as unknown as typeof financeBox.data;
+    try {
+      renderHeader('Finance', onHand, 2_100_000, 'not-tracked');
+      const actual = Array.from(document.querySelectorAll('[data-testid="stat-tile"]')).find((tile) => tile.textContent?.includes('Actual')) as HTMLElement;
+      expect(actual).toHaveTextContent('Could not be loaded');
+      expect(actual).not.toHaveTextContent('$1,800,000');
+      await userEvent.click(within(actual).getByRole('button', { name: 'Retry' }));
+      expect(financeBox.refetch).toHaveBeenCalled();
+    } finally {
+      financeBox.isError = false;
     }
   });
 

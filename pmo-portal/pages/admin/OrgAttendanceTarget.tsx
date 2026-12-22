@@ -83,7 +83,7 @@ function AttendanceEditor() {
       </div><div className="min-w-0">
       {query.isError ? (
         <div className="mt-3">
-          <ListState variant="error" title={t('administration:admin.attendanceTarget.loadError', "Couldn't load the target")} onRetry={() => void query.refetch()} />
+          <ListState variant="error" title={t('administration:admin.attendanceTarget.loadError', 'The target could not be loaded.')} onRetry={() => void query.refetch()} />
         </div>
       ) : null}
       {(!query.isError || draft !== null) && (

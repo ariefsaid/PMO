@@ -46,7 +46,7 @@
       },
       "openRow": "Open",
       "emptySub": "Add the people you deal with at this company.",
-      "error": "Couldn't load contacts"
+      "error": "Contacts could not be loaded."
     },
     "projects": {
       "group": {

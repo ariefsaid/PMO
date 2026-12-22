@@ -77,7 +77,7 @@ export const AttachedJournalLines: React.FC<{ procurementId: string; projectId: 
     // A panel of the record's Files tab: heading on the panel inset, table flush with its first column on the same inset.
     <RecordSection headingId={headingId} title={t('erpJournal.attachedTitle', 'Journal entries from the accounting system')} flush={!query.isError}>
       {query.isError ? (
-        <ListState variant="error" title={t('erpJournal.attachedError', "Couldn't load the attached journal entries")} onRetry={() => void query.refetch()} />
+        <ListState variant="error" title={t('erpJournal.attachedError', 'The attached journal entries could not be loaded.')} onRetry={() => void query.refetch()} />
       ) : (
         <DataTable<ErpJournalLine>
           embedded

@@ -66,7 +66,7 @@ describe('WarehouseField (#3559)', () => {
   it('says the site is not loaded when its read fails, and Retry recovers', async () => {
     h.identities.mockRejectedValueOnce(new Error('down'));
     renderField({ initial: 'w1' });
-    expect(await screen.findByText(/Couldn't load the site names/)).toBeInTheDocument();
+    expect(await screen.findByText(/The site names could not be loaded/)).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Warehouse' })).toHaveTextContent('Site store · ST-A');
     expect(screen.getByRole('combobox', { name: 'Warehouse' })).not.toHaveTextContent('Tower A');
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));

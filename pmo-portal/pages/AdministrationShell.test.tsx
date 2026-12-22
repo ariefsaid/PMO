@@ -639,17 +639,17 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
       '/administration/users', '/administration/people', '/administration/document-types', '/administration/leave-phone', '/administration/site-clearance', '/crews?view=tools',
-      '/administration/setup-workflows', '/administration/accounting', '/administration/accounting#accounting-tax',
-      '/administration/accounting#accounting-approvals', '/administration/accounting#accounting-orders',
-      '/administration/accounting#accounting-posting', '/administration/exchange-rates',
-      '/administration/cost-attribution', '/finance/billing-plan', '/finance/billing-board',
-      '/administration/purchase-types', '/administration/material-requests', '/administration/stock-transfers', '/administration/stock-receiving',
-      '/administration/quantity-limit', '/administration/projects', '/administration/projects#projects-numbering', '/administration/projects#projects-site',
-      '/administration/projects#projects-work-orders', '/administration/projects#projects-issues', '/administration/task-templates',
+      '/administration/accounting', '/administration/accounting#accounting-approvals', '/administration/accounting#accounting-posting',
+      '/administration/setup-workflows', '/finance/billing-plan', '/finance/billing-board', '/administration/exchange-rates', '/administration/cost-attribution',
+      '/administration/purchase-types', '/administration/material-requests', '/administration/stock-receiving', '/administration/accounting#accounting-orders',
+      '/administration/stock-transfers',
+      '/administration/projects', '/administration/projects#projects-numbering', '/administration/projects#projects-site',
+      '/administration/projects#projects-work-orders', '/administration/projects#projects-issues', '/administration/quantity-limit', '/administration/task-templates',
       '/administration/equipment-plan', '/administration/equipment-targets', '/administration/modules', '/administration/terminology',
-      '/administration/document-categories', '/administration/email-notifications', '/administration/integrations', '/administration/scheduled-reports',
+      '/administration/document-categories', '/administration/integrations', '/administration/email-notifications', '/administration/scheduled-reports',
       '/administration/plan', '/administration/credits', '/administration/all-settings',
     ]);
+
 
     // Focus the first section link, then Tab to each subsequent destination.
     links[0].focus();
@@ -664,13 +664,11 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     await user.keyboard('{Tab}');
     expect(links[5]).toHaveFocus();
     await user.keyboard('{Tab}');
-    expect(screen.getByRole('link', { name: 'Work order import and opening balances' })).toHaveFocus();
-    await user.keyboard('{Tab}');
-    expect(screen.getByRole('link', { name: 'Accounting setup' })).toHaveFocus();
-    // Enter on the focused Accounting setup link navigates (a real route change).
+    expect(screen.getByRole('link', { name: 'Tax and fiscal year' })).toHaveFocus();
+    // Enter on the focused first accounting item navigates (a real route change).
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.getByTestId('administration-panel-accounting')).toBeInTheDocument());
-    expect(screen.getByRole('link', { name: 'Accounting setup' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Tax and fiscal year' })).toHaveAttribute('aria-current', 'page');
   });
 });
 
@@ -789,6 +787,17 @@ describe('Administration section behavior for each viewer role (#2986)', () => {
       }
     }, 10000,
   );
+});
+
+it.each([
+  ['/administration/accounting', 'Tax and fiscal year'],
+  ['/administration/accounting#accounting-approvals', 'Spend approvals'],
+  ['/administration/accounting#accounting-orders', 'Purchasing rules'],
+  ['/administration/accounting#accounting-posting', 'Costs and account mapping'],
+])('titles the browser tab with the open accounting page for %s', async (path, name) => {
+  renderShell(path);
+  await screen.findByTestId('administration-panel-accounting');
+  await waitFor(() => expect(document.title).toBe(`${name} · PMO Portal`));
 });
 
 it('names the Work orders page after an Admin follows its section link', async () => {

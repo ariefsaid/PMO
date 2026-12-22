@@ -21,7 +21,7 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
-import { ListState } from '@/src/components/blocks/ListState';
+import { ListState, useListStateCopy } from '@/src/components/blocks/ListState';
 import { EfakturModal } from '@/src/components/EfakturModal';
 import { issuedWithinMonthWindow, monthWindowFromParams } from '@/src/lib/finance/invoicePeriod';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -79,6 +79,7 @@ const NONE: never[] = [];
 
 const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecordPayment, secondaryAction: _secondaryAction }) => {
   const { t } = useTranslation();
+  const copy = useListStateCopy();
   const may = usePermission();
   const { realRole } = useEffectiveRole();
   const navigate = useNavigate();
@@ -788,7 +789,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       {state === 'error' && (
         <ListState
           variant="error"
-          title={t('financeCopy.salesInvoicesLoadFailed', "Couldn't load sales invoices")}
+          title={t('financeCopy.salesInvoicesLoadFailed', 'Sales invoices could not be loaded.')}
           sub={t('financeCopy.theRequestFailedCheckYourConnectionAndTryAgain', "The request failed. Check your connection and try again.")}
           onRetry={() => refetch()}
         />
@@ -798,7 +799,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         <ListState
           variant="empty"
           icon="doc"
-          title={t('financeCopy.noSalesInvoicesYet', "No invoices yet")}
+          title={copy.empty(t('finance:recordPlural', 'invoices'))}
           sub={canCreate ? t('financeCopy.createYourFirstInvoiceToStartBillingClients', 'Use New Invoice to start billing.') : t('uxs26.invoiceEmptyProjectManager', 'Finance manages invoice creation.')}
           stateId="sales-invoices-empty"
           role={realRole ?? undefined}
@@ -830,6 +831,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
           hiddenColumns={columnVisibility.hiddenColumns}
           sort={sort}
           onSort={(key) => setSort((current) => cycleSort(current, key))}
+          onSortChange={setSort}
           rowKey={(inv) => inv.id}
           rowMenu={rowMenu}
           onActivate={embedded ? openInvoicePanel : undefined}
@@ -848,8 +850,11 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
           groupBy={groupRowsBy}
           groupHeader={embedded && groupRowsBy ? groupBalance : undefined}
           state={sortedInvoices.length === 0 ? 'empty' : undefined}
-          emptyTitle={searchParams.get('overdue') === 'true' && !organizationToday ? t('finance:receivables.overdueUnavailable', 'Overdue results are unavailable') : t('financeCopy.noInvoicesMatchYourFilters', "No invoices match your filters")}
-          emptySub={t('financeCopy.tryADifferentStatusOrClearTheSearch', "Try a different status or clear the search.")}
+          recordName={t('finance:recordPlural', 'invoices')}
+          filteredEmpty={all.length > 0 ? {
+            message: searchParams.get('overdue') === 'true' && !organizationToday ? t('finance:receivables.overdueUnavailable', 'Overdue results are unavailable') : undefined,
+            onClearFilters: () => urlFilters.clear(),
+          } : undefined}
         tableId="salesinvoices-table" />}
         </div>
       )}

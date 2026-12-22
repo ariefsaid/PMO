@@ -243,7 +243,7 @@ describe('AC-CODE-001 organisation PMO number pattern', () => {
   it('offers retry on load failure rather than showing a guessed setting', async () => {
     h.get.mockRejectedValue(new Error('unavailable'));
     renderPanel();
-    expect(await screen.findByText(/couldn't load the project number pattern/i)).toBeInTheDocument();
+    expect(await screen.findByText(/The project number pattern could not be loaded/i)).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /project number pattern/i })).not.toBeInTheDocument();
   });
 });

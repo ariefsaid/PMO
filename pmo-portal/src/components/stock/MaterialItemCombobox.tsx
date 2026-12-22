@@ -76,7 +76,7 @@ export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLa
   const chosen = useStockItemsByIds(value && picked?.value !== value ? [value] : []);
   const row = chosen.data?.find((r) => r.id === value);
   const selectedOption = !value ? null : picked?.value === value ? picked : row ? toOption(row)
-    : { value, label: selectedLabel || (chosen.isError ? t('form.itemLoadFailed', 'This item could not be loaded')
+    : { value, label: selectedLabel || (chosen.isError ? t('form.itemLoadFailed', 'This item could not be loaded.')
       : chosen.isPending || chosen.isFetching ? t('form.itemLoading', 'Loading item…') : t('form.itemMissing', 'This item is no longer available')) };
   // The saved item has no label yet: say why and, for a failed read, offer a retry that cannot stack.
   const showRetry = Boolean(value) && picked?.value !== value && chosen.isError;

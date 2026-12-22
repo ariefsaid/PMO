@@ -130,7 +130,7 @@ export const MyOpenTasks: React.FC<{ projectId: string }> = ({ projectId }) => {
   const tasks = useTasks(projectId);
   const title = t('projectDetail.myTasks.title', 'My open tasks');
   if (tasks.isPending) return <RecordSection headingId="pd-my-tasks" title={title} subline={t('recordFrame.tasks', 'Tasks assigned to you on this project.')}><ListState variant="loading" shape="table" rows={3} /></RecordSection>;
-  if (tasks.isError) return <RecordSection headingId="pd-my-tasks" title={title} subline={t('recordFrame.tasks', 'Tasks assigned to you on this project.')}><ListState variant="error" title={t('projectDetail.myTasks.error', "Couldn't load your tasks")} onRetry={() => void tasks.refetch()} /></RecordSection>;
+  if (tasks.isError) return <RecordSection headingId="pd-my-tasks" title={title} subline={t('recordFrame.tasks', 'Tasks assigned to you on this project.')}><ListState variant="error" title={t('projectDetail.myTasks.error', 'Your tasks could not be loaded.')} onRetry={() => void tasks.refetch()} /></RecordSection>;
   const mine = (tasks.data ?? [])
     .filter((task) => task.assignee_id === currentUser?.id && task.status !== 'Done' && !task.archived_at)
     .sort((a, b) => (a.end_date ?? '9999').localeCompare(b.end_date ?? '9999'));

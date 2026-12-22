@@ -14,7 +14,7 @@
   "error": {
     "held": "This change was not sent. Check the latest settings before trying again.",
     "invalid": "This rule can't be saved",
-    "load": "Couldn't load cost attribution rules",
+    "load": "Cost attribution rules could not be loaded.",
     "notFound": "Something this rule refers to wasn't found",
     "permission": "Only Finance and Admin can change cost attribution rules.",
     "stale": "This rule has changed since you opened it",

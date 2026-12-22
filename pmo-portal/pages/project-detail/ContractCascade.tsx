@@ -288,7 +288,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
             {hasCustomerOrders && (billableAmountUnavailable ? (
               <span className="text-sm text-muted-foreground" role={orderBilling.isError ? 'alert' : 'status'}>
                 {orderBilling.isError
-                  ? t('projectDetail.cascade.orderBillingError', "Couldn't load the billable amount.")
+                  ? t('projectDetail.cascade.orderBillingError', 'The billable amount could not be loaded.')
                   : incompleteMoneyOrder
                     ? t('projectDetail.cascade.orderBillingIncomplete', 'Can invoice is unavailable until the order value is complete.')
                     : t('projectDetail.cascade.orderBillingLoading', 'Can invoice is loading.')}
@@ -361,7 +361,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
           {invoiceFiguresMissing && !children && (
             <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role={invoices.isError ? 'alert' : 'status'}>
               <span>{invoices.isError
-                ? t('projectDetail.cascade.invoiceError', "Couldn't load invoice figures.")
+                ? t('projectDetail.cascade.invoiceError', 'Invoice figures could not be loaded.')
                 : invoices.isPending
                   ? t('projectDetail.cascade.invoiceLoading', 'Invoice figures are loading.')
                   : t('projectDetail.cascade.partialPaymentNote', 'Paid and unpaid amounts will appear once the accounting system reports an invoice balance.')}</span>

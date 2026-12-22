@@ -151,7 +151,7 @@ export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: (
         <CardPad>
           <ListState
             variant="error"
-            title={t('companyDetail.contacts.error.title', "Couldn't load contacts")}
+            title={t('companyDetail.contacts.error.title', 'Contacts could not be loaded.')}
             sub={t('companyDetail.contacts.error.sub', 'Something went wrong. Try again.')}
             onRetry={() => refetchContacts()}
           />
@@ -265,7 +265,7 @@ export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: (
         {!isPending && isError && (
           <ListState
             variant="error"
-            title={t('companyDetail.activity.error.title', "Couldn't load activity")}
+            title={t('companyDetail.activity.error.title', 'Activity could not be loaded.')}
             sub={t('companyDetail.activity.error.sub', 'The request failed. Try again.')}
             onRetry={() => refetch()}
           />

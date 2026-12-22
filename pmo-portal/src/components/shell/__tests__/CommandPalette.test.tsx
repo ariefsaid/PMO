@@ -262,7 +262,7 @@ describe('CommandPalette', () => {
   it('AC-CMDK-005: error shows an inline retry note and Navigate still renders', async () => {
     const onRetry = vi.fn();
     render(<CommandPalette open items={items} onClose={vi.fn()} error onRetry={onRetry} />);
-    expect(screen.getByText(/couldn.t load records/i)).toBeInTheDocument();
+    expect(screen.getByText(/Records could not be loaded/i)).toBeInTheDocument();
     const retry = screen.getByRole('button', { name: /retry/i });
     await userEvent.click(retry);
     expect(onRetry).toHaveBeenCalled();
@@ -517,7 +517,7 @@ describe('CommandPalette', () => {
     expect(screen.getByText('Sales Pipeline')).toBeInTheDocument();
     setReferenceResult({ isError: true });
     rerender(<CommandPalette open items={items} onClose={onClose} onRetry={onRetry} error />);
-    expect(await screen.findByText(/couldn.t load records/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Records could not be loaded/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(onRetry).toHaveBeenCalledOnce();
     expect(state.refetch).toHaveBeenCalledOnce();
@@ -559,7 +559,7 @@ describe('CommandPalette', () => {
     it('announces the failure and never claims no results while a source failed', async () => {
       render(<CommandPalette open items={items} onClose={vi.fn()} error onRetry={vi.fn()} />);
       await userEvent.type(screen.getByRole('combobox'), 'zzzzz');
-      expect(await screen.findByRole('alert')).toHaveTextContent(/couldn.t load records/i);
+      expect(await screen.findByRole('alert')).toHaveTextContent(/Records could not be loaded/i);
       expect(screen.queryByText(/no results/i)).not.toBeInTheDocument();
     });
 
@@ -604,7 +604,7 @@ describe('CommandPalette', () => {
       rerender(<CommandPalette open items={items} onClose={vi.fn()} />);
       expect(retry).toHaveFocus();
       expect(retry).toHaveAttribute('aria-disabled', 'true');
-      expect(screen.queryByText(/couldn.t load records/i)).toBeNull();
+      expect(screen.queryByText(/Records could not be loaded/i)).toBeNull();
       await userEvent.keyboard('{Enter}');
       expect(state.refetch).toHaveBeenCalledOnce();
       setReferenceResult({});

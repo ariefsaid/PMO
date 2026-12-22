@@ -105,6 +105,6 @@ describe('Opening balances screen (AC-OBS-004..006)', () => {
     renderPage();
     expect(screen.getByText('No opening balances are loaded')).toBeTruthy();
     cleanup(); state.error = true; renderPage();
-    expect(screen.getByText("Couldn't load opening balances")).toBeTruthy();
+    expect(screen.getByText('Opening balances could not be loaded.')).toBeTruthy();
   });
 });

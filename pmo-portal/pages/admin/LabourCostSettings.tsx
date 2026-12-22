@@ -79,7 +79,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
   if (!canView) return null;
   const title = t('labourCost.title', 'Labour cost');
 
-  const loadError = (refetch: () => unknown) => <ListState variant="error" title={t('labourCost.loadError', "Couldn't load labour cost settings")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void refetch()} />;
+  const loadError = (refetch: () => unknown) => <ListState variant="error" title={t('labourCost.loadError', 'Labour cost settings could not be loaded.')} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void refetch()} />;
 
   return <div className="max-w-3xl space-y-6" data-testid="labour-cost-settings">
     <SettingsSection title={title} description={t('labourCost.intro', 'Turn approved timesheet hours into cost in money on each work order, at a cost rate you set for a person or a role. This is cost only, not pay.')}

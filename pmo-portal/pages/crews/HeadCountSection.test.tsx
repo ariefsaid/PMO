@@ -138,7 +138,7 @@ describe('HeadCountSection', () => {
     h.day = { data: [], isPending: false, isError: true, refetch: vi.fn() };
     const user = userEvent.setup();
     renderIt();
-    expect(screen.getByText("Couldn't load the head count")).toBeInTheDocument();
+    expect(screen.getByText('The head count could not be loaded.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(h.day.refetch).toHaveBeenCalled();
   });
@@ -185,7 +185,7 @@ describe('HeadCountSection', () => {
     renderIt();
     const evidence = screen.getByTestId('headcount-evidence-l1');
     expect(within(evidence).getByRole('button', { name: 'gate.jpg' })).toBeInTheDocument();
-    expect(within(evidence).getByRole('alert')).toHaveTextContent("Couldn't load head count evidence.");
+    expect(within(evidence).getByRole('alert')).toHaveTextContent('Head count evidence could not be loaded.');
     expect(within(evidence).queryByText('No photo or document attached.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
     await user.click(within(evidence).getByRole('button', { name: 'Retry' }));

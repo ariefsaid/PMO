@@ -107,7 +107,7 @@ const StageNamesCard: React.FC = () => {
       <p className="mt-1 max-w-prose text-control text-muted-foreground">{t('admin.stageNames.helper', 'Rename a stage to match your own process. A blank name keeps the shipped name. Records, filters and reports keep working.')}</p>
       </div><div className="min-w-0">
       {query.isError && !query.data ? (
-        <ListState variant="error" title={t('admin.stageNames.loadError', "Couldn't load the stages")} onRetry={() => void query.refetch()} />
+        <ListState variant="error" title={t('admin.stageNames.loadError', 'The stages could not be loaded.')} onRetry={() => void query.refetch()} />
       ) : !query.data ? (
         <ListState variant="loading" rows={3} />
       ) : (

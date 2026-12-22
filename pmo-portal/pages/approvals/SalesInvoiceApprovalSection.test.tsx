@@ -333,7 +333,7 @@ describe('SalesInvoiceApprovalSection (#784)', () => {
     h.isError = true;
     const user = userEvent.setup();
     renderSection();
-    expect(screen.getByText("Couldn't load invoices awaiting you")).toBeInTheDocument();
+    expect(screen.getByText('Invoices awaiting you could not be loaded.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /retry/i }));
     expect(h.refetch).toHaveBeenCalled();
   });

@@ -278,7 +278,7 @@ it('a failed read is shown with a retry, never as an empty or complete list', as
   mount();
 
   const alert = await screen.findByRole('alert');
-  expect(alert).toHaveTextContent('Could not load the matching invoices.');
+  expect(alert).toHaveTextContent('The matching invoices could not be loaded.');
   expect(screen.getByText(/PMO-2/)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Count each once' })).not.toBeInTheDocument();
 
@@ -294,9 +294,9 @@ it('every failed read says so, even when nothing else loaded', async () => {
   mount();
 
   await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(3));
-  expect(screen.getByText('Could not load the matching invoices.')).toBeInTheDocument();
-  expect(screen.getByText('Could not load the invoices still counted as PMO invoices.')).toBeInTheDocument();
-  expect(screen.getByText('Could not load the invoices that already count once.')).toBeInTheDocument();
+  expect(screen.getByText('The matching invoices could not be loaded.')).toBeInTheDocument();
+  expect(screen.getByText('The invoices still counted as PMO invoices could not be loaded.')).toBeInTheDocument();
+  expect(screen.getByText('The invoices that already count once could not be loaded.')).toBeInTheDocument();
 });
 
 const pair = (n: number, extra: Record<string, unknown> = {}) => ({
@@ -379,7 +379,7 @@ it('does not offer stale identities when the accepted-pair refresh itself fails'
   render(<QueryClientProvider client={client}><ImpersonationProvider realRole='Finance'><InvoicePairReview orgId='org-1' /></ImpersonationProvider></QueryClientProvider>);
   expect(await screen.findByText('1 invoice already counts once')).toBeInTheDocument();
   await client.invalidateQueries({ queryKey: ['invoicePairs', 'accepted', 'org-1'] });
-  expect(await screen.findByText('Could not load the invoices that already count once.')).toBeInTheDocument();
+  expect(await screen.findByText('The invoices that already count once could not be loaded.')).toBeInTheDocument();
   expect(screen.queryByText('1 invoice already counts once')).not.toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'ERP invoice status unknown' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Undo PMO-1' })).not.toBeInTheDocument();

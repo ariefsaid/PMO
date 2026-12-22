@@ -63,7 +63,7 @@ export default function OrgImprestLimit() {
       {current !== null && orgCurrency.isResolved && (
         <p className="mt-1 text-control">{t('procurement:gates.imprestLimit.current', 'Current limit: {{amount}}', { amount: formatCurrency(current, orgCurrency.currency) })}</p>
       )}
-      {query.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void query.refetch()} /> : query.isPending ? <ListState variant="loading" rows={1} /> : null}
+      {query.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', 'This setting could not be loaded.')} onRetry={() => void query.refetch()} /> : query.isPending ? <ListState variant="loading" rows={1} /> : null}
       <div className="mt-2 flex items-end gap-2">
         <TextField label={t('procurement:gates.imprestLimit.label', 'Limit per spend')} inputMode="decimal" value={shown}
           onChange={(v: string) => { mutation.reset(); setDraft(v); }} disabled={!canManage || !query.isSuccess || mutation.isPending || section?.saving === true} />

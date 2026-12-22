@@ -98,6 +98,7 @@ until their move lands.
 | `Toast` | Block | Announces brief notices and persistent warnings in a stack | An action needs feedback | `pages/Companies.tsx` |
 | `RecordHeader` | Block | The record name, status, key figures and actions in one header | The top of a record page, inside `RecordShell` | `pages/ImprestFloatDetail.tsx` |
 | `RecordHeaderIcon` | Block | The record identity's decorative icon, with a quiet outlined option | A list row uses the record header's icon | `pages/Companies.tsx` |
+| `RecordHolderLine` | Block | The held line of a record header: "Held by X. Next: Y.", who can act, and a History link | Under the title of a record page that has a holder and a next step | `pages/WorkOrderDetail.tsx` |
 | `ToolbarRow` | Page template | The dividing toolbar row for filters or tabs; `ToolbarPanel` supplies the enclosing library card | A framed list or figure band needs a toolbar | `pages/stock/StockSetup.tsx` |
 | `SettingsContentFrame` | Page template | The settings editor's optional framed content area | Settings content needs a single frame | `pages/Administration.tsx` |
 | `FigureDetailsGrid` | Page template | Responsive definition-list layouts for receipt and contract-to-payment details | A record shows related figure details | `pages/project-detail/ProjectBlocks.tsx` |
@@ -109,6 +110,7 @@ until their move lands.
 | `ActivityTimeline` | Block | A dated timeline: a rail with one dot per entry, and the entry's content beside it (`ActivityTimeline`, `ActivityTimelineItem` and the decorative `TimelineDot`) | A record page lists what happened to it, in an `ActivityPanel` | `pages/procurement/detail/ProcurementDetailPanels.tsx` |
 | `PanelCard` | Block | A plain padded card for the side panel of a record page, hidden when its content is empty | A record page shows a summary such as budget impact or money beside the tabs | `pages/ProcurementDetails.tsx` |
 | `Card` | Block | The framed card on the library card, with `CardHead` (heading, optional subline, actions beside it) and `CardPad` (the padded body). A `bare` variant drops the frame | A screen groups content in a panel | `pages/Companies.tsx` |
+| `BreakdownTable` | Block | Rows with plan, actual, difference and status. A chevron opens a category to items and an item to dated lines. One row takes the danger tone. A screen without a plan leaves the plan columns out | A reader compares categories with plan and opens one to see what is behind it | `pages/work-order-detail/PlanVsActualSection.tsx` |
 | `ExpandableBreakdown` | Block | An expandable category, item quantities, optional actual amounts and source lines, with four lines shown initially | A reader follows an item quantity to its source activity | `pages/work-order-detail/ClientMaterialSection.tsx` |
 | `RecordSection` | Block | One titled, labelled section of a record page: heading, optional subline and actions, a padded or flush body. `RecordStack` spaces sections apart | A record page shows a section of lines, receipts or details | `pages/ProcurementDetails.tsx` |
 | `SectionHeader` | Block | A section title row with an optional action on the right | An administration section opens with a title and one action | `pages/AdministrationFeatures.tsx` |
@@ -119,6 +121,7 @@ until their move lands.
 | `FigureCard` | Block | One figure with a coloured dot, a count chip and a caption. It is a button when it filters the list | A list page shows what needs you, what waits and what is next | `pages/Procurement.tsx` |
 | `GroupHeader` | Block | The line that opens a group of rows: a coloured dot, the name, a hint and the row count | A list groups its rows (for example by next step) | `pages/Procurement.tsx` |
 | `TwoLineCell` | Block | The first cell of a row: a name over one grey line, each line cut to one row | A table cell holds a name and a small fact | `pages/Procurement.tsx` |
+| `RecordNameCell` | Block | The first cell of a record list: the name first, the record code muted under it | A list row leads with a client or record name and has a code | `pages/incoming-payments/receiptColumns.tsx` |
 | `OwnerCell` | Block | The person who owns a row: an avatar, the name and a grey line. `size="md"` gives the people-list size (larger avatar, medium-weight name) | A table cell shows who owns a row | `pages/Procurement.tsx` |
 | `VarianceCell` | Block | An amount that is a difference, in equal-width digits. Below zero it takes the warning variance role | A table cell shows what is left, over or under | `pages/project-budget/BudgetBoard.tsx` |
 | `ProgressCell` | Block | A small bar with its number, filled from the bar highlight roles | A table cell shows how much of a limit is used | `pages/project-budget/BudgetBoard.tsx` |
@@ -143,6 +146,8 @@ until their move lands.
 | `DecisionNotice` | Block | An announced decision with its date or source and reason | A returned or withdrawn record explains the decision | `pages/quantityChanges/QuantityChangeDetail.tsx` |
 | `ActiveContextFilter` | Block | An announced contextual filter value with its clear action | A list is scoped to a customer, project or other context | `pages/sales-invoices/SalesInvoicesFilters.tsx` |
 | `FramedList` | Block | A divided list with a shared boundary | A short group of settings or record rows needs one frame | `pages/admin/OrderJobRolesSection.tsx` |
+| `DecisionOutcomeBanner` | Block | An announced success line after a decision that names the item and the next one, with a dismiss action | A queue decision succeeds and one message must replace the toast | `pages/Approvals.tsx` |
+| `decisionOutcomeContext` | Block | A context and `useDecisionSuccess` hook that route one decision message to the queue banner, or to a toast outside a queue | A decision component reports its success | `pages/approvals/ProcurementApprovalRow.tsx` |
 | `StatusNotice` | Block | A framed neutral, warning or error message with caller-controlled announcement semantics | A status or error needs a short message and optional recovery action | `pages/project-budget/DistributionGrid.tsx` |
 | `AccessDenied` | Block | A centred page-level access-denied or not-found card with a single Back action | A role reaches a page it cannot open or a record is missing | `src/components/finance/FinanceAccessDenied.tsx` |
 | `HelpPopover` | Block | A `?` trigger button backed by shadcn `Popover` that opens a short explanation | A figure, column or setting needs an interactive help note | `pages/ExecutiveDashboard.tsx` |

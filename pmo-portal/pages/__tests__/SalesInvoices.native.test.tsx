@@ -378,7 +378,7 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
 
     expect(screen.queryByText('Loading invoice evidence…')).not.toBeInTheDocument();
-    expect(screen.getByText("Couldn't load the invoice lines from the accounting system.")).toBeInTheDocument();
+    expect(screen.getByText("Invoice lines could not be loaded.")).toBeInTheDocument();
   });
 
   it('AC-1405 gives an unreceived unpaid record exactly one primary action', () => {
@@ -545,7 +545,7 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     h.route = route;
     renderPage('/sales-invoices?status=All&q=INV');
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/sales-invoices?q=INV'));
-    expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^All\s*\d*$/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('AC-991-002 PMO mode keeps a valid status query selected and filters the list', () => {
@@ -567,7 +567,7 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     ];
     renderPage('/sales-invoices?status=Submitted&q=INV&preserve=yes');
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/sales-invoices?q=INV&preserve=yes'));
-    expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^All\s*\d*$/ })).toHaveAttribute('aria-selected', 'true');
     expect(rowFor('INV-PMO-UNPAID')).toBeInTheDocument();
     expect(rowFor('INV-PMO-PAID')).toBeInTheDocument();
   });

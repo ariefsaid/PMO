@@ -102,7 +102,7 @@ describe('planned work in the shared strip', () => {
     const tile = await screen.findByTestId('wo-plan-figure-scheduled');
     expect(tile).toHaveTextContent('Scheduled work value');
     expect(tile.querySelector('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("Couldn't load cost and schedule performance")).toBeVisible();
+    expect(screen.getByText('Cost and schedule performance could not be loaded.')).toBeVisible();
   });
 });
 
@@ -174,7 +174,7 @@ describe('work-order panel', () => {
     cleanup();
     h.project.mockReturnValue({ data: undefined, isPending: false, isError: true, refetch: vi.fn() });
     wrap(<PerformanceIndices projectId="p" workOrderId="w1" />);
-    expect(screen.getByText("Couldn't load cost and schedule performance")).toBeTruthy();
+    expect(screen.getByText('Cost and schedule performance could not be loaded.')).toBeTruthy();
   });
   it('reads in Bahasa Indonesia', () => {
     wrap(<PerformanceIndices projectId="p" workOrderId="w1" />, 'id');

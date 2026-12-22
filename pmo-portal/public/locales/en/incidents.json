@@ -1,4 +1,6 @@
 {
+  "countNoun_one": "incident",
+  "countNoun_other": "incidents",
   "recordActivity": { "title": "Activity", "description": "Dates available on this record.", "reported": "Incident date" },
   "recordFrame": {
     "next": "The next step and who can close this issue.",
@@ -35,8 +37,7 @@
   "action": {
     "edit": "Edit",
     "delete": "Delete",
-    "next": "Next action",
-    "clearFilters": "Clear filters"
+    "next": "Next action"
   },
   "severity": {
     "Low": "Low",
@@ -45,14 +46,13 @@
     "Critical": "Critical"
   },
   "error": {
-    "title": "Couldn't load incidents",
+    "title": "Incidents could not be loaded.",
     "sub": "The request failed. Check your connection and try again."
   },
   "empty": {
     "title": "No incidents reported",
     "sub": "When something goes wrong on a project or site, file it here so it can be investigated and closed out.",
-    "noMatchTitle": "No incidents match your filters",
-    "noMatchSub": "Try a different status or clear the search."
+    "recordName": "incidents"
   },
   "groupBy": {
     "label": "Group by",
@@ -62,7 +62,7 @@
     "unavailable": "SPK unavailable",
     "loading": "Loading SPK…",
     "notFound": "SPK not found",
-    "loadFailed": "Couldn't load SPK names.",
+    "loadFailed": "SPK names could not be loaded.",
     "retry": "Retry"
   },
   "pager": {
@@ -102,7 +102,7 @@
   "detail": {
     "notFoundTitle": "Incident not found",
     "notFoundSub": "This incident either doesn't exist or isn't visible to you. Return to the register to find it.",
-    "errorTitle": "Couldn't load incident",
+    "errorTitle": "Incident could not be loaded.",
     "errorSub": "Something went wrong fetching the incident report.",
     "section": "Incident detail",
     "description": "Description",
@@ -286,6 +286,11 @@
     "placeholder": "Why it happened, apart from the visible blocker.",
     "save": "Save",
     "cancel": "Cancel"
+  },
+  "holder": {
+    "nextOpen": "the person in charge starts looking into it.",
+    "nextInvestigating": "the person in charge fixes it and closes it.",
+    "nobody": "Nobody is in charge yet."
   },
   "nextSteps": {
     "title": "What happens next",

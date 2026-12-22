@@ -219,7 +219,7 @@ export function ProcurementMicrosoftReferences({ procurementId, requestNumber, c
         ) : query.isError ? (
           <ListState
             variant="error"
-            title={t('m365Documents.procurement.errorTitle', 'SharePoint links could not be loaded')}
+            title={t('m365Documents.procurement.errorTitle', 'SharePoint links could not be loaded.')}
             sub={t('m365Documents.procurement.errorSub', 'Check your connection and try again.')}
             onRetry={() => void query.refetch()}
           />

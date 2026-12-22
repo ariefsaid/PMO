@@ -152,7 +152,7 @@ describe('FR-IMP-071 plans section', () => {
   it('FR-IMP-071 a failed plans read shows an error, not an empty list', () => {
     h.plans = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
     renderIt();
-    expect(screen.getByText("Couldn't load plans")).toBeInTheDocument();
+    expect(screen.getByText('Plans could not be loaded.')).toBeInTheDocument();
   });
 
   describe('fix-waiting item 3: a Submitted plan names who the database routes it to', () => {

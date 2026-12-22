@@ -105,7 +105,7 @@ export default function WorkOrderCloseoutTemplate() {
   const title = t('admin.title', 'Close-out checklist');
   if (query.isError) {
     return <section aria-label={title} >
-      <ListState variant="error" title={t('admin.loadError', "Couldn't load the close-out checklist")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
+      <ListState variant="error" title={t('admin.loadError', 'The close-out checklist could not be loaded.')} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
     </section>;
   }
   if (rows === null) return <ListState variant="loading" rows={2} />;

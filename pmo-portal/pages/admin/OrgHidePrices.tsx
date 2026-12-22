@@ -61,7 +61,7 @@ const OrgHidePrices: React.FC = () => {
           </div>
         )}
         {query.isError ? (
-          <ListState variant="error" title={t('admin.hidePrices.loadError', "Couldn't load the hide prices setting")} onRetry={() => void query.refetch()} />
+          <ListState variant="error" title={t('admin.hidePrices.loadError', 'The hide prices setting could not be loaded.')} onRetry={() => void query.refetch()} />
         ) : query.data === undefined ? (
           <ListState variant="loading" rows={1} />
         ) : (

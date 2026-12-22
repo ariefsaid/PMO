@@ -1,4 +1,3 @@
-import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import { expensePageFilters } from '@/src/lib/expenses/expensePageFilters';
 import { RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -77,7 +76,7 @@ const ExpenseClaims: React.FC = () => {
   const columns = useMemo<Column<ExpenseClaimListRow>[]>(() => [
     { key: 'title', header: t('expenses.columns.title', 'Title'), kind: 'primary',
       lead: () => <RecordHeaderIcon variant="quiet"><Icon name="expenses" /></RecordHeaderIcon>,
-      cell: (r) => <span className="block min-w-0 break-words"><span className="block font-semibold" title={r.title}>{r.title}</span><span className="block text-xs font-normal text-muted-foreground">{[r.claim_number, expenseKindLabel(r.kind, t)].filter(Boolean).join(' · ')}</span></span>, exportValue: (r) => r.title, sortValue: (r) => r.title },
+      cell: (r) => <span className="block min-w-0 break-words"><span className="block font-semibold" title={r.title}>{r.title}</span><span className="block text-xs font-normal text-muted-foreground">{r.claim_number && <span className="xl:hidden">{r.claim_number} · </span>}{expenseKindLabel(r.kind, t)}</span></span>, exportValue: (r) => r.title, sortValue: (r) => r.title },
     { key: 'claim_number', header: t('expenses.columns.number', 'Number'), colClassName: 'hidden xl:table-cell',
       cell: (r) => <span className="whitespace-nowrap">{r.claim_number ?? '—'}</span>,
       exportValue: (r) => r.claim_number ?? '', sortValue: (r) => r.claim_number },
@@ -164,12 +163,11 @@ const ExpenseClaims: React.FC = () => {
       showing={!isPending && !listFailed ? { shown: rows?.length ?? 0, total: total ?? rows?.length ?? 0 } : undefined}
       exportImport={{ label: t('ui:table.export', 'Export'), content: exportMenu }}
     >
-      <IndividualDecisionNotice />
       {isPending && <ListState variant="loading" shape="table" columns={6} rows={6} />}
       {!isPending && listFailed && (
         <ListState
           variant="error"
-          title={t('expenses.states.errorTitle', "Couldn't load expenses")}
+          title={t('expenses.states.errorTitle', 'Expenses could not be loaded.')}
           sub={t('expenses.states.errorSub', 'The request failed. Check your connection and try again.')}
           onRetry={() => void refetch()}
         />
@@ -184,11 +182,11 @@ const ExpenseClaims: React.FC = () => {
                 variant="empty"
                 actionVariant="outline"
                 title={hasActiveFilters
-                  ? t('expenseClaims:list.filteredEmptyTitle', 'No expenses match these filters')
+                  ? t('expenseClaims:list.filteredEmptyTitle', 'No expenses match these filters.')
                   : t('expenses.table.emptyTitle', 'No expenses here yet')}
                 sub={hasActiveFilters ? (
                   <Button variant="ghost" size="sm" className="text-primary-text underline underline-offset-2" onClick={clearFilters}>
-                    {t('expenseClaims:actions.clearFilters', 'Clear filters')}
+                    {t('expenseClaims:actions.clearFilters', 'Clear all filters')}
                   </Button>
                 ) : undefined}
                 action={canCreate ? {

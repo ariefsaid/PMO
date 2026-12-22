@@ -135,7 +135,7 @@ export function EngineerTasksCard({
           <ListState variant="error" className="mb-2" title={t('home.eng.dayUnread', "Couldn't read today's date")} onRetry={onRetry} quiet />
         )}
         {loading ? <ListState variant="loading" rows={3} />
-          : error ? <ListState variant="error" title={t('hub.engineer.tasksError', "Couldn't load your tasks")} onRetry={onRetry} quiet />
+          : error ? <ListState variant="error" title={t('hub.engineer.tasksError', 'Your tasks could not be loaded.')} onRetry={onRetry} quiet />
             : (
               <>
                 {urgent.length === 0 && (

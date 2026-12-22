@@ -259,7 +259,7 @@ describe('subcontract certificate screen', () => {
   it('AC-SPC-019 error: a failed read shows an error state with retry, never totals', () => {
     h.isError = true;
     renderPage();
-    expect(screen.getByText("Couldn't load this certificate")).toBeInTheDocument();
+    expect(screen.getByText('This certificate could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByTestId('spc-gross')).not.toBeInTheDocument();
   });
   it('AC-SPC-017 a role without the permission sees no actions (an Engineer cannot read it at all; Executive sees it read-only)', () => {
@@ -288,27 +288,45 @@ describe('subcontract certificate screen', () => {
     it('submitted certificate shows truthful role-only Finance, Executive, or Admin (using roleFinanceExecAdmin) in EN and ID', () => {
       h.view = make('submitted', { submitted_by: 'u-prep' });
       const first = renderPage('en');
-      expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Waiting for Finance, Executive, or Admin');
+      expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Held by Finance, Executive, or Admin. Next: approve it or return it.');
       first.unmount();
 
       renderPage('id');
-      expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Menunggu Keuangan, Eksekutif, atau Admin');
+      expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Keuangan, Eksekutif, atau Admin');
     });
 
-    it('non-waiting states do not show waiting-for line in RecordHeader', () => {
-      for (const st of ['draft', 'approved', 'returned', 'billed', 'cancelled'] as const) {
+    it('shows no held line where the data names no holder, and says no one holds a billed or cancelled certificate', () => {
+      for (const st of ['draft', 'approved', 'returned'] as const) {
         h.view = make(st);
         const { unmount } = renderPage();
         expect(screen.queryByTestId('spc-waiting-for')).toBeNull();
         unmount();
       }
+      for (const st of ['billed', 'cancelled'] as const) {
+        h.view = make(st);
+        const { unmount } = renderPage();
+        expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Held by no one. No next step.');
+        unmount();
+      }
+    });
+
+    it('says who can act when the viewer cannot approve, and shows the three key facts with no hidden-figure line', () => {
+      h.view = make('submitted', { submitted_by: 'u-prep' });
+      h.realRole = 'Engineer';
+      renderPage('en');
+      expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Only Finance, Executive, or Admin can do this.');
+      const header = within(screen.getByTestId('record-header'));
+      expect(header.getByTestId('spc-gross')).toBeVisible();
+      expect(header.getByTestId('spc-backcharge')).toBeVisible();
+      expect(header.getByTestId('spc-net')).toBeVisible();
+      expect(header.queryByTestId('record-header-hidden-line')).toBeNull();
     });
 
     it('preparer SoD block is preserved alongside who-next line', () => {
       h.view = make('submitted', { submitted_by: 'u-prep' });
       h.userId = 'u-prep';
       renderPage('en');
-      expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Waiting for Finance, Executive, or Admin');
+      expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Held by Finance, Executive, or Admin. Next: approve it or return it.');
       expect(screen.getByText(/needs a different approver/)).toBeInTheDocument();
     });
   });

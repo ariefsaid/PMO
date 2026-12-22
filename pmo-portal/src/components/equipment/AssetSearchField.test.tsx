@@ -155,7 +155,7 @@ describe('AssetSearchField (ux3551)', () => {
   it('a failed identity read keeps the saved id and offers a Retry', async () => {
     identities.mockRejectedValueOnce(new Error('down')).mockResolvedValue([{ id: 'a9', code: 'GR-9', name: 'Grader 9' }]);
     renderField({ initial: 'a9' });
-    expect(await screen.findByText(/Couldn't load this machine's name/)).toBeInTheDocument();
+    expect(await screen.findByText(/This machine's name could not be loaded/)).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('Machine name not loaded');
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('GR-9 · Grader 9'));

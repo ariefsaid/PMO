@@ -266,6 +266,6 @@ describe('AccountingSnapshotsSection — loading / error states', () => {
 
   it('shows an error state with a retry affordance', () => {
     render(<AccountingSnapshotsSection {...emptyProps} apAgingError onRetryApAging={() => {}} />);
-    expect(screen.getByText(/couldn.t load/i)).toBeInTheDocument();
+    expect(screen.getByText(/couldn.t load|could not be loaded/i)).toBeInTheDocument();
   });
 });

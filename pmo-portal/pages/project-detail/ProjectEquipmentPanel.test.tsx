@@ -113,7 +113,7 @@ describe('ProjectEquipmentPanel (FR-EQU-071, FR-EQU-051)', () => {
     a.unmount();
     h.totals = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
     renderPanel();
-    expect(screen.getByRole('alert')).toHaveTextContent(/Couldn't load equipment/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Equipment could not be loaded/);
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 

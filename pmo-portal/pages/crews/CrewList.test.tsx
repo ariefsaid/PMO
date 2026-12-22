@@ -55,13 +55,13 @@ describe('crew master', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create crew' }));
     expect(h.create).toHaveBeenCalledWith(expect.objectContaining({ roles: [{ name: 'Welder', headcount: 2 }] }));
   });
-  beforeEach(() => { h.members = []; h.roles = []; h.workers = []; h.setRole.mockClear(); h.crews = []; h.role = 'Admin'; h.jobRole = null; h.create.mockClear(); h.placeNew.mockClear(); });
+  beforeEach(() => { window.localStorage.clear(); h.members = []; h.roles = []; h.workers = []; h.setRole.mockClear(); h.crews = []; h.role = 'Admin'; h.jobRole = null; h.create.mockClear(); h.placeNew.mockClear(); });
   it('#2812 retries a failed people lookup from the picker', async () => {
     h.crews = [{ id: 'crew', code: 'C1', name: 'Crew one', kind: 'own', field_controller_id: null, vendor_company_id: null }];
     h.workersFailed = true;
     try {
       render(<ToastProvider><CrewList creating={false} onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
-      await userEvent.click(screen.getByRole('row', { name: /C1 Crew one/ }));
+      await userEvent.click(screen.getByRole('row', { name: /Crew one\s*C1/ }));
       await userEvent.click(screen.getAllByRole('button', { name: 'Add person' })[0]);
       await userEvent.click(screen.getByRole('combobox', { name: 'Person' }));
       await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
@@ -99,11 +99,27 @@ describe('crew master', () => {
     await user.click(screen.getByRole('button', { name: 'Create crew' }));
     await waitFor(() => expect(h.create).toHaveBeenCalledWith(expect.objectContaining({ input: expect.objectContaining({ discipline_id: 'd1' }) })));
   });
+  it('keeps the code as an optional column that shows from the chooser and sorts the rows', async () => {
+    const user = userEvent.setup();
+    h.crews = [
+      { id: 'c2', code: 'C2', name: 'Alpha crew', kind: 'own', field_controller_id: null, vendor_company_id: null },
+      { id: 'c1', code: 'C1', name: 'Beta crew', kind: 'own', field_controller_id: null, vendor_company_id: null },
+    ];
+    render(<ToastProvider><CrewList creating={false} onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
+    expect(screen.queryByRole('columnheader', { name: /Code/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /columns/i }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Code' }));
+    await user.keyboard('{Escape}');
+    await user.click(within(screen.getByRole('columnheader', { name: /Code/ })).getByRole('button'));
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent('Beta crew');
+    expect(rows[1]).toHaveTextContent('Alpha crew');
+  });
   it('fix/walk-people item 7: one field picks someone or types a new name, and places them with one atomic action; no login field here', async () => {
     const user = userEvent.setup();
     h.crews = [{ id: 'crew', code: 'C1', name: 'Crew one', kind: 'own', field_controller_id: null, vendor_company_id: null }];
     render(<ToastProvider><CrewList creating={false} onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
-    await user.click(screen.getByRole('row', { name: /C1 Crew one/ }));
+    await user.click(screen.getByRole('row', { name: /Crew one\s*C1/ }));
     await user.click(screen.getAllByRole('button', { name: 'Add person' })[0]);
     expect(screen.queryByRole('textbox', { name: 'Or a new person' })).toBeNull();
     expect(screen.queryByLabelText('Linked user')).toBeNull();
@@ -124,7 +140,7 @@ describe('crew master', () => {
     setActiveOrgTimezone('Asia/Jakarta');
     try {
       render(<ToastProvider><CrewList creating={false} onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
-      await user.click(screen.getByRole('row', { name: /C1 Crew one/ }));
+      await user.click(screen.getByRole('row', { name: /Crew one\s*C1/ }));
       await user.click(screen.getAllByRole('button', { name: 'Add person' })[0]);
       await user.click(screen.getByRole('combobox', { name: 'Person' }));
       await user.type(await screen.findByRole('combobox', { name: /^Search people/ }), 'New person');
@@ -141,7 +157,7 @@ describe('crew master', () => {
     h.role = 'Executive';
     h.crews = [{ id: 'crew', code: 'C1', name: 'Crew one', kind: 'own', field_controller_id: null, vendor_company_id: null }];
     render(<ToastProvider><CrewList creating={false} onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
-    await user.click(screen.getByRole('row', { name: /C1 Crew one/ }));
+    await user.click(screen.getByRole('row', { name: /Crew one\s*C1/ }));
     await user.click(screen.getAllByRole('button', { name: 'Add person' })[0]);
     expect(screen.getByRole('combobox', { name: 'Person' })).toBeInTheDocument();
     expect(screen.queryByText(/as a new person/)).not.toBeInTheDocument();
@@ -153,7 +169,7 @@ describe('crew master', () => {
     h.roles = [{ id: 'r1', name: 'Welder' }];
     h.members = [{ id: 'm1', crew_id: 'crew', worker_id: 'w1', standard_role_id: null, valid_from: '2026-01-01', valid_to: null, version: 3 }];
     render(<ToastProvider><CrewList creating={false} onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
-    await user.click(screen.getByRole('row', { name: /C1 Crew one/ }));
+    await user.click(screen.getByRole('row', { name: /Crew one\s*C1/ }));
     expect(screen.getByText('Crew role not set')).toBeInTheDocument();
     const memberRow = screen.getByText('Crew role not set').closest('tr')!;
     await user.click(within(memberRow).getByRole('button', { name: /actions/i }));
@@ -170,8 +186,8 @@ describe('crew master', () => {
     h.workers = [{ id: 'w1', display_name: 'Ana' }];
     h.members = [{ id: 'm1', crew_id: 'crew', worker_id: 'w1', standard_role_id: null, valid_from: '2026-01-01', valid_to: null, version: 1 }];
     render(<ToastProvider><CrewList creating={false} onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
-    expect(within(screen.getByRole('row', { name: /C1 Crew one/ })).queryByRole('button', { name: /actions/i })).toBeNull();
-    await user.click(screen.getByRole('row', { name: /C1 Crew one/ }));
+    expect(within(screen.getByRole('row', { name: /Crew one\s*C1/ })).queryByRole('button', { name: /actions/i })).toBeNull();
+    await user.click(screen.getByRole('row', { name: /Crew one\s*C1/ }));
     const memberRow = screen.getByText('Crew role not set').closest('tr')!;
     await user.click(within(memberRow).getByRole('button', { name: /actions/i }));
     expect(await screen.findByRole('menuitem', { name: 'End placement' })).toBeInTheDocument();
@@ -186,7 +202,7 @@ describe('crew master', () => {
     h.role = 'Engineer';
     h.crews = [{ id: 'crew', code: 'C1', name: 'Crew one', kind: 'own', field_controller_id: null, vendor_company_id: null }];
     render(<ToastProvider><CrewList creating={false} onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
-    await user.click(screen.getByRole('row', { name: /C1 Crew one/ }));
+    await user.click(screen.getByRole('row', { name: /Crew one\s*C1/ }));
     expect(screen.queryByRole('button', { name: 'Add person' })).toBeNull();
   });
 });

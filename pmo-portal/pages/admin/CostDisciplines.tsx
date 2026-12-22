@@ -92,7 +92,7 @@ export default function CostDisciplines() {
     </div>
     <div className="min-w-0 space-y-3">
       {canCreate && rows.length > 0 && <Button disabled={drafts.saving || query.isError || !query.data || query.isFetching} variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrderCost:disciplines.add', 'Add discipline')}</Button>}
-    {query.isError && <ListState variant="error" title={t('workOrderCost:disciplines.loadError', "Couldn't load the disciplines")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />}
+    {query.isError && <ListState variant="error" title={t('workOrderCost:disciplines.loadError', 'The disciplines could not be loaded.')} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />}
     {!query.data && !drafts.changes.size ? (
       <ListState variant="loading" rows={2} />
     ) : rows.length === 0 ? (

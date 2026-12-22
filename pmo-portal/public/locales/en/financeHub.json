@@ -64,9 +64,9 @@
     "noPayablesMatch": "No payables match this search.",
     "noOverduePayablesMatch": "No supplier invoices over 90 days match the current filters.",
     "noPayables": "No supplier invoices waiting to be paid.",
-    "payablesLoadError": "Couldn't load supplier invoices",
+    "payablesLoadError": "Supplier invoices could not be loaded.",
     "payablesTable": "Supplier invoices waiting to be paid",
-    "positionError": "Couldn't load balance ageings",
+    "positionError": "Balance ageings could not be loaded.",
     "fix": {
       "ageingBarLabel": "{{currency}} balance distribution by age",
       "area": {
@@ -362,7 +362,7 @@
     "title": "Opening balances",
     "setupDisabled": "Opening balances are turned off for this organisation. Ask an Admin to enable setup workflows.",
     "loading": "Loading opening balances",
-    "error": "Couldn't load opening balances",
+    "error": "Opening balances could not be loaded.",
     "retry": "Try again",
     "empty": "No opening balances are loaded",
     "help": {

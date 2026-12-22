@@ -112,7 +112,7 @@ export const MatchLinesEditor: React.FC<MatchLinesEditorProps> = ({ kind, target
       submitLabel={result !== undefined ? t('procurement:threeWayMatch.lines.done', 'Done') : t('procurement:threeWayMatch.lines.save', 'Save lines')}
       onSubmit={handleSubmit} onClose={onClose} loading={save.isPending} dirty={dirty && result === undefined}
       submitDisabled={loading || failed || (items.data?.length ?? 0) === 0} submitError={saveError}>
-      {failed ? <ListState variant="error" title={t('procurement:threeWayMatch.lines.loadError', "Couldn't load the order lines")} onRetry={() => { void items.refetch(); void lines.refetch(); }} />
+      {failed ? <ListState variant="error" title={t('procurement:threeWayMatch.lines.loadError', 'The order lines could not be loaded.')} onRetry={() => { void items.refetch(); void lines.refetch(); }} />
         : loading || !ready ? (items.data?.length === 0 ? <p className="text-sm text-muted-foreground">{t('procurement:threeWayMatch.lines.noItems', 'This purchase has no ordered items to match against.')}</p> : <ListState variant="loading" rows={3} />)
         : <div className="space-y-3" data-testid="match-lines-editor">
           <p className="text-sm text-muted-foreground">{bill

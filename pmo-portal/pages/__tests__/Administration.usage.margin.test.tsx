@@ -89,7 +89,7 @@ describe('AdministrationUsage — margin column (AC-USE-003)', () => {
   it('shows an error state with retry on RPC failure', () => {
     const onRetry = vi.fn();
     render(<AdministrationUsage rows={[]} isPending={false} isError onRetry={onRetry} />);
-    expect(screen.getByText(/couldn't load usage/i)).toBeInTheDocument();
+    expect(screen.getByText(/Usage could not be loaded/i)).toBeInTheDocument();
   });
 
   it('shows an empty state when there are no usage rows', () => {

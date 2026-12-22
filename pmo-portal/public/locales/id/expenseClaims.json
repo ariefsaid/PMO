@@ -7,12 +7,12 @@
   },
   "actions": {
     "cancelClaim": "Batalkan klaim",
-    "clearFilters": "Hapus filter",
+    "clearFilters": "Hapus semua filter",
     "submitNeedsLine": "Tambahkan rincian dulu",
     "requestAdvance": "Ajukan uang muka karyawan"
   },
   "list": {
-    "filteredEmptyTitle": "Tidak ada biaya yang cocok dengan filter ini",
+    "filteredEmptyTitle": "Tidak ada biaya yang cocok dengan filter ini.",
     "search": {
       "label": "Cari biaya",
       "placeholder": "Cari biaya…"
@@ -78,18 +78,23 @@
   "accountMap": {
     "projectDirectCost": "Biaya langsung proyek"
   },
+  "holder": {
+    "nextDraft_one": "kirim untuk persetujuan. Baru {{count}} rincian.",
+    "nextDraft_other": "kirim untuk persetujuan. Baru {{count}} rincian.",
+    "nextDraftAdvance": "kirim untuk persetujuan.",
+    "nextReturned": "ubah lalu kirim lagi.",
+    "claimantUnavailable": "Pengaju tidak dapat ditampilkan.",
+    "nextDecide": "putuskan. Menunggu sejak {{date}}, rincian terkunci.",
+    "approverUnavailable": "Penyetuju tidak dapat ditampilkan.",
+    "floatCustodian": "pemegang kas lapangan",
+    "nextPay": "tandai sudah dibayar.",
+    "paid": "Dibayar {{date}}. Tidak ada langkah berikutnya."
+  },
   "detail": {
-    "routeError": "Alur persetujuan tidak dapat dimuat.",
-    "routeRetry": "Coba lagi alur persetujuan",
+    "project": "Proyek",
+    "claimant": "Pengaju",
     "statusLine": {
-      "draft_other": "Belum dikirim · {{count}} rincian",
-      "draftAdvance": "Belum dikirim",
-      "with": "Menunggu {{names}} sejak {{date}} · rincian terkunci",
-      "waiting": "Menunggu persetujuan sejak {{date}} · rincian terkunci",
-      "approved": "Disetujui {{date}} · menunggu pembayaran",
-      "paid": "Dibayar {{date}}",
-      "joiner": " atau ",
-      "draft_one": "Belum dikirim · {{count}} rincian"
+      "joiner": " atau "
     },
     "activity": "Aktivitas",
     "overview": "Ringkasan",
@@ -106,6 +111,7 @@
   },
   "approvals": {
     "nextItem": "Berikutnya: {{title}}",
+    "openClaim": "Buka klaim",
     "reviewDecision": "Tinjau dan putuskan"
   },
   "kind": {

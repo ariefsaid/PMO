@@ -452,7 +452,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     'mx-1 mt-1 flex items-center justify-between gap-2 rounded-[7px] border border-border px-2.5 py-2 text-control',
                     showError && 'bg-destructive/10 text-destructive-text',
                   )}>
-                    <span>{showError ? t('shell.palette.recordsError', "Couldn't load records.") : t('ui.listState.loading', 'Loading…')}</span>
+                    <span>{showError ? t('shell.palette.recordsError', 'Records could not be loaded.') : t('ui.listState.loading', 'Loading…')}</span>
                     {(canRetry || keepRetry || referenceError) && (
                       <button
                         type="button"

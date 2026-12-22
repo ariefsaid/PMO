@@ -380,7 +380,8 @@ describe('S01 budget figure agreement on real screens', () => {
     const budget = await renderBudgetAgreementRoute();
     await waitFor(() => expect(budget.container).toHaveTextContent('Spending is not linked'));
     expect(budget.container).toHaveTextContent('Open orders are unknown');
-    expect(budget.container.querySelector('[data-testid="figures-hidden"]')).toBeNull();
+    // One line carries every reason; no second line repeats them.
+    expect(budget.container.querySelectorAll('[data-testid="figures-hidden"]')).toHaveLength(1);
     expect(budget.container).not.toHaveTextContent(/Left after open orders\s*\$[\d,]+/u);
     budget.unmount();
   });

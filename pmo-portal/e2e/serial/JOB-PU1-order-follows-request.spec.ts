@@ -46,9 +46,9 @@ test('JOB-PU1 AC-WAIT-075 an order is raised from the approved request and carri
   await expect(page.getByText(/^PO-\d{10}$/).first()).toBeVisible({ timeout: 10_000 });
 
   // AC-WAIT-075: the viewer recording the order is told the exact person the receipt is assigned to, with their role.
-  await expect(page.getByTestId('procurement-waiting')).toContainText('Diego Salvatierra', { timeout: 20_000 });
-  await expect(page.getByTestId('procurement-waiting')).toContainText('Project Manager');
-  expect(await page.getByTestId('procurement-waiting').textContent()).toMatch(/^Waiting for /);
+  await expect(page.getByTestId('procurement-holder')).toContainText('Diego Salvatierra', { timeout: 20_000 });
+  await expect(page.getByTestId('procurement-holder')).toContainText('Project Manager');
+  expect(await page.getByTestId('procurement-holder').textContent()).toMatch(/Held by /);
 });
 
 test('JOB-PU1 an order is not recorded without a supplier: the supplier is asked for first and nothing is ordered', async ({ page }) => {

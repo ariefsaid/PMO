@@ -46,7 +46,8 @@ describe('PlanVsActualSection', () => {
     const direct = screen.getByTestId('wo-page-pva-direct').closest('tr') as HTMLElement;
     const over = within(direct).getByText(/^Over plan by/);
     expect(over.textContent).toBe('Over plan by ' + formatTableMoney('50.00', 'IDR'));
-    expect(over.className).toContain('text-destructive');
+    // The total row stays plain: only the single worst category row takes the danger tone.
+    expect(over.className).not.toContain('text-destructive');
     expect(screen.getByTestId('wo-page-pva-allocated').textContent).toBe(formatTableMoney('60.00', 'IDR'));
     expect(screen.getByTestId('wo-page-pva-revenue').textContent).toContain(formatTableMoney('1000.00', 'IDR'));
     expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toContain(formatTableMoney('400.00', 'IDR'));
@@ -69,7 +70,7 @@ describe('PlanVsActualSection', () => {
   });
   it('shows a loading state', () => {
     render(<PlanVsActualSection workOrderId="A" query={{ isPending: true, isError: false, refetch: vi.fn() }} disciplines={[]} />);
-    expect(screen.getByText('Plan vs actual')).toBeTruthy();
+    expect(screen.getByText('Cost by category')).toBeTruthy();
     expect(screen.queryByTestId('wo-page-pva-direct')).toBeNull();
   });
   it('shows an error with a retry that refetches', () => {
@@ -80,7 +81,7 @@ describe('PlanVsActualSection', () => {
   });
   it('AC-WPVA-009 says restricted, never a zero, for a role that cannot read the money', () => {
     render(<PlanVsActualSection workOrderId="A" query={ok(data([wo('A', 'WO-1')], [], [], true))} disciplines={[]} />);
-    expect(screen.getByRole('status').textContent).toMatch(/restricted/i);
+    expect(screen.getByRole('status').textContent).toMatch(/hidden for your role/i);
     expect(screen.queryByTestId('wo-page-pva-direct')).toBeNull();
   });
   it('shows one empty line when the work order has no figures in the read', () => {
@@ -126,12 +127,35 @@ describe('cost view switch', () => {
   });
 });
 
+describe('cost tab layout', () => {
+  it('puts the figure tiles on the page above the section, and the section holds only its heading, switch, plan button and table', () => {
+    const d = data([wo('A', 'WO-1')], [line({ workOrderId: 'A', amount: '10.00' })]);
+    render(<PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} canPlan projectId="p" />);
+    const region = screen.getByRole('region', { name: 'Cost by category' });
+    expect(within(region).queryByTestId('wo-cost-figures')).toBeNull();
+    expect(screen.getByTestId('wo-cost-figures').compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(region).getByTestId('wo-page-pva-categories')).toBeTruthy();
+    expect(screen.getByTestId('wo-page-pva').contains(screen.getByTestId('wo-page-pva-result'))).toBe(true);
+  });
+  it('puts the line naming unknown figures between the tiles and the section', () => {
+    const d = data([wo('A', 'WO-1', { revenue: null, revenueComplete: false })], [line({ workOrderId: 'A', amount: '10.00' })]);
+    render(<PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} />);
+    const tiles = screen.getByTestId('wo-cost-figures');
+    const note = screen.getByTestId('wo-cost-figures-recovery');
+    const region = screen.getByRole('region', { name: 'Cost by category' });
+    expect(tiles.contains(note)).toBe(true);
+    expect(tiles.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe('category breakdown', () => {
   it('shows direct total before one row per category with unknown plans', () => {
     const d = data([wo('A', '1')], [line({ workOrderId: 'A', source: 'equipment_usage', amount: '10.00' }), line({ workOrderId: 'A', source: 'vendor_bill', amount: '20.00' })]);
     render(<PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} />);
     const rows = within(screen.getByTestId('wo-page-pva-categories')).getAllByRole('row');
-    expect(rows).toHaveLength(5);
+    // The shared cost row now sits under the subtotal, inside the breakdown table.
+    expect(rows).toHaveLength(6);
+    expect(rows[5].textContent).toContain('Shared cost');
     expect(rows[1].textContent).toContain('Direct cost');
     expect(rows[2].textContent).toContain('No plan');
     expect(rows[2].textContent).toContain('Unknown');
@@ -162,8 +186,9 @@ describe('CategoryBreakdown renderer', () => {
 describe('category actual basis', () => {
   it('shows the empty state and a working costs destination when no direct category exists', () => {
     render(<MemoryRouter><CategoryBreakdown hasRecords={false} currency="IDR" directPlan={null} directActual="0.00" rows={[]} /></MemoryRouter>);
-    expect(screen.queryByTestId('wo-page-pva-categories')).toBeNull();
-    expect(screen.getByText('No cost records are shown in this work order’s cost summary. No direct costs are counted in IDR.')).toBeTruthy();
+    expect(screen.getByText('No costs are recorded for this work order yet.')).toBeTruthy();
+    // The total row stays, so a real zero is never hidden behind the empty line.
+    expect(screen.getByTestId('wo-page-pva-direct')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open costs' })).toHaveAttribute('href', '/expenses');
   });
   it('keeps a real zero when a counted category exists', () => {
@@ -188,8 +213,8 @@ it('keeps labelled plan, actual and difference in the phone card when plans are 
 
 
 describe.each([
-  { lang: 'en', numberLocale: 'en-US', noRecords: 'No cost records are shown in this work order’s cost summary. No direct costs are counted in IDR.', noDirect: 'No direct costs in IDR are included in this breakdown. Other records may be excluded or use another currency.' },
-  { lang: 'id', numberLocale: 'id-ID', noRecords: 'Tidak ada catatan biaya dalam ringkasan biaya SPK ini. Tidak ada biaya langsung yang dihitung dalam IDR.', noDirect: 'Tidak ada biaya langsung dalam IDR yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain.' },
+  { lang: 'en', numberLocale: 'en-US', noRecords: 'No costs are recorded for this work order yet.', noDirect: 'No direct costs in IDR are included in this breakdown. Other records may be excluded or use another currency.' },
+  { lang: 'id', numberLocale: 'id-ID', noRecords: 'Belum ada biaya tercatat untuk SPK ini.', noDirect: 'Tidak ada biaya langsung dalam IDR yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain.' },
 ])('empty basis in $lang', ({ lang, numberLocale, noRecords, noDirect }) => {
   const cases: Array<{ name: string; entries: () => CostAmountLine[]; message: 'none' | 'other'; margin: 'known' | 'foreign' }> = [
     { name: 'no records', entries: () => [line({ workOrderId: 'B', amount: '40.00' })], message: 'none', margin: 'known' },

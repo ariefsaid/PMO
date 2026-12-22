@@ -46,3 +46,9 @@ it('identifies out-of-plan claims in the selected evidence panel', () => {
   view.rerender(<MemoryRouter><ExpenseQueuePreview row={row} /></MemoryRouter>);
   expect(screen.queryByText('Out of plan')).not.toBeInTheDocument();
 });
+
+it('leaves the title and open link to the shared evidence header and lists each line under Details', () => {
+  render(<MemoryRouter><ExpenseQueuePreview row={row} /></MemoryRouter>);
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Taxi' })).toBeNull();
+});

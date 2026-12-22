@@ -239,7 +239,7 @@ describe('Contacts index — rows + states (AC-CRM-030)', () => {
     renderPage('Admin');
 
     expect(screen.queryByText(/No contacts yet/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/No contacts match your filters/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No contacts match these filters/i)).not.toBeInTheDocument();
     expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
     // …and the toolbar stays mounted, so the person can still clear a filter or search.
     expect(screen.getByLabelText(/Search contacts/i)).toBeInTheDocument();
@@ -394,7 +394,7 @@ describe('Contacts index — server paging (#1989)', () => {
   it('a filtered zero-match is the table empty state, NOT the collection-empty one (AC-LRC-012)', () => {
     h.directory = [contacts[0]];
     renderPage('Admin', '/contacts?q=zzz');
-    expect(screen.getByText(/No contacts match your filters/i)).toBeInTheDocument();
+    expect(screen.getByText(/No contacts match these filters/i)).toBeInTheDocument();
     expect(screen.queryByText(/No contacts yet/i)).not.toBeInTheDocument();
   });
 });
@@ -520,8 +520,8 @@ describe('Contacts index — list working set + return context (AC-LRC-007)', ()
   it('a zero-match filtered result offers Clear filters, which restores the rows', async () => {
     renderPage('Admin');
     await userEvent.type(screen.getByLabelText(/Search contacts/i), 'no-such-contact');
-    expect(await screen.findByText(/No contacts match your filters/i)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Clear filters/i }));
+    expect(await screen.findByText(/No contacts match these filters/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Clear all filters/i }));
     expect(screen.getByText('Jane Doe')).toBeInTheDocument();
     expect(screen.getByText('Marcus Webb')).toBeInTheDocument();
   });
@@ -531,9 +531,9 @@ describe('Contacts index — list working set + return context (AC-LRC-007)', ()
     renderPage('Admin', `/contacts?company=${GONE}`);
     // The control shows the URL's choice — never silently "All companies" while rows are narrowed.
     expect(screen.getByRole('combobox', { name: /Filter by company/i })).toHaveTextContent('Unavailable company');
-    expect(screen.getByText(/No contacts match your filters/i)).toBeInTheDocument();
+    expect(screen.getByText(/No contacts match these filters/i)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: /Clear filters/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Clear all filters/i }));
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
     expect(screen.getByRole('combobox', { name: /Filter by company/i })).toHaveTextContent('All companies');
     expect(screen.queryByText('Unavailable company')).not.toBeInTheDocument();
@@ -700,7 +700,7 @@ describe('Contacts index — title and email chips filter the loaded page (#3551
     h.total = 59;
     renderPage('Admin', '/contacts?title=manager');
     expect(await screen.findByText('No match on this page')).toBeInTheDocument();
-    expect(screen.queryByText('No contacts match your filters')).not.toBeInTheDocument();
+    expect(screen.queryByText('No contacts match these filters.')).not.toBeInTheDocument();
     expect(screen.getByText('Checked 1–50 of 59')).toBeInTheDocument();
     expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Next page/i })).toBeEnabled();
@@ -733,7 +733,7 @@ describe('Contacts index — title and email chips filter the loaded page (#3551
     h.directory = directoryOf(12);
     h.total = 12;
     renderPage('Admin', '/contacts?title=manager');
-    expect(await screen.findByText('No contacts match your filters')).toBeInTheDocument();
+    expect(await screen.findByText('No contacts match these filters.')).toBeInTheDocument();
     expect(screen.queryByText('No match on this page')).not.toBeInTheDocument();
   });
 
@@ -742,7 +742,7 @@ describe('Contacts index — title and email chips filter the loaded page (#3551
     h.total = 59;
     renderPage('Admin', '/contacts?title=manager');
     await screen.findByText('No match on this page');
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
     expect(await screen.findByText('Person 001')).toBeInTheDocument();
     expect(search()).not.toContain('title=');
   });
@@ -767,7 +767,7 @@ describe('Contacts index — title and email chips filter the loaded page (#3551
     h.pending = false;
     h.error = true;
     renderPage('Admin', '/contacts?title=manager');
-    expect(await screen.findByText("Couldn't load contacts")).toBeInTheDocument();
+    expect(await screen.findByText('Contacts could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('No match on this page')).not.toBeInTheDocument();
   });
 

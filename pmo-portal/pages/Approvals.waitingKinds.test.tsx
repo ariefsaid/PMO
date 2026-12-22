@@ -280,7 +280,7 @@ describe('the inbox lists the decisions the database says are waiting', () => {
         refetch: refetchLeave,
       };
       renderPage('leave');
-      expect(screen.getByText("Couldn't load the selected queue")).toBeInTheDocument();
+      expect(screen.getByText('The selected queue could not be loaded.')).toBeInTheDocument();
       expect(screen.getByText("Try again to refresh this queue.")).toBeInTheDocument();
       const retryBtn = within(screen.getByTestId('approvals-waiting-error')).getByRole('button', { name: /retry/i });
       await userEvent.click(retryBtn);
@@ -367,7 +367,7 @@ describe('the inbox lists the decisions the database says are waiting', () => {
         refetch: refetchImprest,
       };
       renderPage('imprest');
-      expect(screen.getByText("Couldn't load the selected queue")).toBeInTheDocument();
+      expect(screen.getByText('The selected queue could not be loaded.')).toBeInTheDocument();
       expect(screen.getByText("Try again to refresh this queue.")).toBeInTheDocument();
       const retryBtn = within(screen.getByTestId('approvals-waiting-error')).getByRole('button', { name: /retry/i });
       await userEvent.click(retryBtn);

@@ -4,7 +4,10 @@ import { PaginationFooter, type PaginationState } from './PaginationFooter';
 import { ListFooterContext } from './ListFooterContext';
 import { useTable, type ColumnDef, type RowSelectionState, type Updater } from '@tanstack/react-table';
 import { dataTableFeatures, type DataTableFeatures, type GridRow } from './dataTableFeatures';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { NativeSelect } from '@/src/components/shadcn/native-select';
+import { ListPhoneSortContext } from './ListPhoneSortContext';
 import { cn } from '@/src/lib/ui/cn';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
@@ -192,6 +195,8 @@ interface DataTablePropsBase<Row> {
   emptyActionVariant?: ButtonVariant;
   /** Empty copy and clear action when current filters exclude every row. */
   filteredEmpty?: FilteredEmptyOptions;
+  /** The plural record name in lower case ("invoices"): the shared empty and no-match lines take it. */
+  recordName?: string;
   errorTitle?: string;
   errorSub?: string;
   /**
@@ -322,6 +327,7 @@ export function DataTable<Row>({
   emptyAction,
   emptyActionVariant,
   filteredEmpty,
+  recordName,
   errorTitle = 'Could not load',
   errorSub,
   onRetry,
@@ -533,6 +539,29 @@ export function DataTable<Row>({
   const selectionLabel = (row: Row, primaryColumn?: Column<Row>) => selection?.rowLabel?.(row)
     ?? t('table.selectRow', 'Select {{row}}', { row: rowLabel?.(row)?.replace(/^Open\s+/i, '') ?? primaryColumn?.primaryTitle?.(row) ?? rowKey(row) });
 
+  // A list's phone toolbar row has a slot for the sort: cards carry no sort headers, so the table draws its sort there.
+  const phoneSortTarget = useContext(ListPhoneSortContext);
+  const phoneSortable = !isDesktop && phoneSortTarget && (!isControlledSort || onSortChange)
+    ? columns.filter((column) => !column.exportOnly && isColumnSortable(column, isControlledSort && !onSortChange, sortable)) : [];
+  const phoneSort = phoneSortable.length > 0 && phoneSortTarget ? createPortal(
+    <NativeSelect aria-label={t('ui:table.sort', 'Sort')} size="sm" className="min-w-0 max-w-full font-medium [&>select]:min-h-11"
+      value={activeSort ? `${activeSort.key}:${activeSort.dir}` : ''}
+      onChange={(event) => {
+        const value = event.target.value;
+        if (!value) { setSortExact(undefined); return; }
+        const [key, dir] = value.split(':');
+        setSortExact({ key, dir: dir as 'asc' | 'desc' });
+      }}>
+      <option value="">{t('ui:table.sortDefault', 'Sort')}</option>
+      {phoneSortable.flatMap((column) => {
+        const key = column.sortKey ?? column.key;
+        const label = column.label ?? (typeof column.header === 'string' ? column.header : column.key);
+        return (['asc', 'desc'] as const).map((dir) => <option key={`${key}:${dir}`} value={`${key}:${dir}`}>{label} {dir === 'asc' ? '↑' : '↓'}</option>);
+      })}
+    </NativeSelect>,
+    phoneSortTarget,
+  ) : null;
+
   const listFooter = useContext(ListFooterContext);
   const tableHasFooter = Boolean((pagination && total !== undefined) || (!pagination && (hasMore || total !== undefined)));
   const registerTableFooter = listFooter?.registerTableFooter;
@@ -550,11 +579,13 @@ export function DataTable<Row>({
       {state === 'empty' && (
         <ListState
           variant="empty"
-          title={filteredEmpty?.message ?? emptyTitleProp ?? t('table.emptyDefault', 'Nothing here yet')}
+          title={filteredEmpty
+            ? filteredEmpty.message ?? (recordName ? t('ui:listState.noMatch', { record: recordName, defaultValue: 'No {{record}} match these filters.' }) : t('ui:listState.noMatchDefault', 'Nothing matches these filters.'))
+            : emptyTitleProp ?? (recordName ? t('ui:listState.empty', { record: recordName, defaultValue: 'No {{record}} yet.' }) : t('table.emptyDefault', 'Nothing here yet'))}
           sub={filteredEmpty ? undefined : emptySub}
           icon={filteredEmpty ? 'search' : undefined}
           action={filteredEmpty
-            ? { label: filteredEmpty.clearFiltersLabel, onClick: filteredEmpty.onClearFilters }
+            ? { label: filteredEmpty.clearFiltersLabel ?? t('ui:listState.clearAllFilters', 'Clear all filters'), onClick: filteredEmpty.onClearFilters }
             : emptyAction}
           actionVariant={filteredEmpty ? 'outline' : emptyActionVariant}
         />
@@ -576,6 +607,7 @@ export function DataTable<Row>({
       cardInset === 'none' && '[&_[data-dt-cards]>li]:px-0',
       className,
     )}>
+      {phoneSort}
       {showColumnChooser && isDesktop && !state && (
         <div className="flex justify-end border-b border-border bg-card px-[var(--table-cell-inset)] py-1.5 print:hidden">
           <ColumnChooser {...internalVisibility.columnsConfig} />

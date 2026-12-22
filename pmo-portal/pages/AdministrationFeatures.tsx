@@ -271,7 +271,7 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
     return (
       <ListState
         variant="error"
-        title={t('console.loadFailed', 'The plan registry could not be loaded')}
+        title={t('console.loadFailed', 'The plan registry could not be loaded.')}
         sub={t('console.loadFailedBody', 'Nothing was changed. Try again; if it keeps failing, the registry read is unavailable.')}
         onRetry={() => {
           void orgs.refetch();
@@ -348,7 +348,7 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
       {bodyError ? (
         <ListState
           variant="error"
-          title={t('console.loadFailed', 'The plan registry could not be loaded')}
+          title={t('console.loadFailed', 'The plan registry could not be loaded.')}
           sub={t('console.loadFailedBody', 'Nothing was changed. Try again; if it keeps failing, the registry read is unavailable.')}
           onRetry={() => {
             void resolved.refetch();

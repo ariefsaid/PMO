@@ -1,4 +1,6 @@
 {
+  "countNoun_one": "insiden",
+  "countNoun_other": "insiden",
   "recordActivity": { "title": "Aktivitas", "description": "Tanggal yang tersedia pada catatan ini.", "reported": "Tanggal insiden" },
   "recordFrame": {
     "next": "Langkah berikutnya dan siapa yang dapat menutup masalah ini.",
@@ -35,8 +37,7 @@
   "action": {
     "edit": "Ubah",
     "delete": "Hapus",
-    "next": "Langkah berikutnya",
-    "clearFilters": "Hapus filter"
+    "next": "Langkah berikutnya"
   },
   "severity": {
     "Low": "Rendah",
@@ -45,14 +46,13 @@
     "Critical": "Kritis"
   },
   "error": {
-    "title": "Insiden tidak dapat dimuat",
+    "title": "Insiden tidak dapat dimuat.",
     "sub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi."
   },
   "empty": {
     "title": "Belum ada insiden",
     "sub": "Jika ada masalah di proyek atau lokasi, laporkan di sini agar bisa diselidiki dan ditutup.",
-    "noMatchTitle": "Tidak ada insiden yang cocok dengan filter",
-    "noMatchSub": "Coba status lain atau hapus pencarian."
+    "recordName": "insiden"
   },
   "groupBy": {
     "label": "Kelompokkan menurut",
@@ -102,7 +102,7 @@
   "detail": {
     "notFoundTitle": "Insiden tidak ditemukan",
     "notFoundSub": "Insiden ini tidak ada atau tidak terlihat oleh Anda. Kembali ke daftar untuk mencarinya.",
-    "errorTitle": "Insiden tidak dapat dimuat",
+    "errorTitle": "Insiden tidak dapat dimuat.",
     "errorSub": "Terjadi kesalahan saat mengambil laporan insiden.",
     "section": "Detail insiden",
     "description": "Deskripsi",
@@ -286,6 +286,11 @@
     "placeholder": "Mengapa ini terjadi, terpisah dari hambatan yang terlihat.",
     "save": "Simpan",
     "cancel": "Batal"
+  },
+  "holder": {
+    "nextOpen": "penanggung jawab mulai memeriksanya.",
+    "nextInvestigating": "penanggung jawab memperbaikinya lalu menutupnya.",
+    "nobody": "Belum ada penanggung jawab."
   },
   "nextSteps": {
     "title": "Apa yang terjadi selanjutnya",

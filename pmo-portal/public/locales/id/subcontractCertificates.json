@@ -61,8 +61,11 @@
     "vendor": "Subkontraktor"
   },
   "created": "Sertifikat disiapkan",
+  "holder": {
+    "nextDecide": "setujui atau kembalikan."
+  },
   "detail": {
-    "error": "Tidak dapat memuat sertifikat ini",
+    "error": "Sertifikat ini tidak dapat dimuat.",
     "notFound": "Sertifikat tidak ditemukan",
     "overview": "Ringkasan",
     "sections": "Bagian sertifikat"
@@ -71,7 +74,7 @@
   "effectiveTo": "Sampai",
   "empty": "Belum ada sertifikat",
   "emptyFiltered": "Tidak ada sertifikat dengan status ini",
-  "error": "Tidak dapat memuat sertifikat",
+  "error": "Sertifikat tidak dapat dimuat.",
   "errors": {
     "alreadyBilled": "Sertifikat ini sudah diajukan atau ditagih.",
     "alreadyCertified": "Sebagian pekerjaan atau potongan ini sudah masuk sertifikat aktif lain.",
@@ -126,7 +129,7 @@
   "rate": "Tarif",
   "rateCard": "Daftar tarif",
   "rateEmpty": "Belum ada tarif",
-  "rateError": "Tidak dapat memuat daftar tarif",
+  "rateError": "Daftar tarif tidak dapat dimuat.",
   "rateHelper": "Per {{unit}}, {{currency}}. Tarif purchase order adalah {{po}}.",
   "rateSaved": "Tarif tersimpan",
   "rateTitle": "Tetapkan tarif",

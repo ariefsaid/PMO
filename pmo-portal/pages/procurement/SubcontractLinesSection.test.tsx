@@ -133,7 +133,7 @@ describe('SubcontractLinesSection', () => {
   it('FR-SCA-050 a failed read shows the error notice and no figures, never 0', async () => {
     h.position = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
     renderSection();
-    expect(await screen.findByText(/could not load the subcontract position/i)).toBeInTheDocument();
+    expect(await screen.findByText(/The subcontract position could not be loaded/i)).toBeInTheDocument();
     expect(screen.queryByTestId('subcontract-billed-total')).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
   });

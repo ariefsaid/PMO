@@ -40,5 +40,5 @@ export function SettingsGroup({ id, title, note, children }: { id: string; title
 
 /** The stack of groups on one settings page: panels 24px apart (16px on a phone). */
 export function SettingsGroups({ children }: { children: ReactNode }) {
-  return <div className="min-w-0 max-w-4xl space-y-4 sm:space-y-6">{children}</div>;
+  return <div className="min-w-0 space-y-4 sm:space-y-6">{children}</div>;
 }

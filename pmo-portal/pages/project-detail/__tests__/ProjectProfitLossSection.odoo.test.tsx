@@ -30,7 +30,7 @@ describe('ProjectProfitLossSection by tier', () => {
     render(<FinanceI18nTestProvider><ProjectProfitLossSection projectId="p1" /></FinanceI18nTestProvider>);
     expect(screen.getByText('We could not check where these figures come from')).toBeInTheDocument();
     const notice = screen.getByText('We could not check where these figures come from');
-    const savedReport = screen.getByText("Couldn't load financial statements");
+    const savedReport = screen.getByText('Financial statements could not be loaded.');
     expect(notice.compareDocumentPosition(savedReport) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Retry ledger mode' }));
     expect(h.retry).toHaveBeenCalledTimes(1);

@@ -205,11 +205,11 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
           <CrewPicker id={crewField} value={crewId} crews={crews.data ?? []}
             read={{ pending: crews.isPending, error: crews.isError, retry: () => { if (!crews.isFetching) void crews.refetch(); } }}
             onChange={(v) => { setPickedCrew(v); if (v) setPickedPerson(''); }} />
-          {crews.isError && feedback(crewField, crews, t('new.crewsError', "Couldn't load crews."), t('new.loadingCrew', 'Loading crew…'))}
+          {crews.isError && feedback(crewField, crews, t('new.crewsError', 'Crews could not be loaded.'), t('new.loadingCrew', 'Loading crew…'))}
         </>)}
         <PersonPicker id={personField} value={pickedPerson} people={people.data ?? []}
           read={{ pending: people.isPending, error: false, retry: () => undefined }}
-          helper={feedback(personField, people, t('new.peopleError', "Couldn't load people."), t('new.loadingPeople', 'Loading people…'))}
+          helper={feedback(personField, people, t('new.peopleError', 'People could not be loaded.'), t('new.loadingPeople', 'Loading people…'))}
           disabled={Boolean(crewId) || people.isError}
           onChange={(v) => { setPickedPerson(v); if (v) setPickedCrew(''); }} />
       </FormGrid>

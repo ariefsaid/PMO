@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import type { MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
+import { metaLine } from '@/src/lib/ui/metaLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
@@ -68,7 +70,7 @@ const QuantityChangeDetail: React.FC = () => {
   const goBack = () => navigate('/quantity-changes');
   const back = <div className="hidden max-[920px]:block"><BackBar label={backLabel} onBack={goBack} /></div>;
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
-  if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', "Couldn't load this request")} onRetry={() => void query.refetch()} /></>);
+  if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', 'This request could not be loaded.')} onRetry={() => void query.refetch()} /></>);
   if (!query.data) return (<>{back}<ListState variant="empty" icon="reports" title={t('detail.notFound', 'Request not found')} /></>);
   return <RequestRecord detail={query.data} backLabel={backLabel} onBack={goBack} />;
 };
@@ -100,6 +102,22 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
   const waitingLine = status === 'pending_approval'
     ? waitingForText({ names: [], role: waitingRoleLabel('roleFinanceExecAdmin', t) }, t)
     : null;
+
+  // The held line: the author holds a draft or a returned request, the approvers hold a pending one and the client holds a sent one.
+  // The data names no holder once it is approved and not yet sent, so that state shows no line.
+  let holderProps: RecordHolderLineProps | null = null;
+  if (status === 'draft' || status === 'returned') {
+    holderProps = names.author
+      ? { holder: names.author, next: status === 'draft' ? t('holder.nextSubmit', 'submit it for approval.') : t('holder.nextResubmit', 'edit it and submit it again.') }
+      : { unavailable: t('holder.authorUnavailable', 'The author is not available to show.') };
+  } else if (status === 'pending_approval') {
+    const approvers = waitingRoleLabel('roleFinanceExecAdmin', t);
+    holderProps = { holder: approvers, next: t('holder.nextDecide', 'approve it or return it.'), whoCanAct: mayApproveRole && approval.data?.can_approve ? null : approvers };
+  } else if (status === 'sent_to_client') {
+    holderProps = { holder: t('holder.client', 'the client'), next: t('holder.nextRespond', 'accept or decline it.') };
+  } else if (status === 'client_accepted' || status === 'client_declined' || status === 'withdrawn') {
+    holderProps = {};
+  }
 
   const [dialog, setDialog] = useState<Dialog>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -203,16 +221,15 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
         panelInset actionsOnTitleRow clampNameOnMobile
         name={workOrder?.label ?? t('detail.title', 'Quantity change request')}
         status={<span data-testid="qcr-status" data-status={status}><StatusPill record="quantityChange" state={status} /></span>}
-        meta={
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>{formatDay(request.created_at)}</span>
-            {project && <Link to={`/projects/${project.id}`} className="text-primary-text hover:underline">{project.name}</Link>}
-            {workOrder && <Link to={`/work-orders/${workOrder.id}`} className="text-primary-text hover:underline">{t('detail.workOrder', 'Work order')}</Link>}
-            {names.author && <span>{t('detail.authoredBy', { defaultValue: 'Raised by {{name}}', name: names.author })}</span>}
-          </span>
-        }
+        meta={metaLine([
+          <span>{formatDay(request.created_at)}</span>,
+          project && <Link to={`/projects/${project.id}`} className="text-primary-text hover:underline">{project.name}</Link>,
+          workOrder && <Link to={`/work-orders/${workOrder.id}`} className="text-primary-text hover:underline">{t('detail.workOrder', 'Work order')}</Link>,
+          names.author && <span>{t('detail.authoredBy', { defaultValue: 'Raised by {{name}}', name: names.author })}</span>,
+        ])}
         stats={[{ label: t('lines.value', 'Value change'), value: <span data-testid="qcr-total-change">{money(totalChange)}</span> }]}
         leading={decisionNotice}
+        holder={holderProps ? <RecordHolderLine testId="qcr-holder" {...holderProps} /> : undefined}
         dockPrimaryOnMobile mobilePrimaryHidden={dialog !== null}
         primaryAction={primaryDecision && <Button variant={primaryDecision.variant ?? 'primary'} onClick={primaryDecision.onSelect} loading={primaryDecision.loading} disabled={primaryDecision.disabled}><Icon name={decisionIcon(primaryDecision.key)} />{primaryDecision.label}</Button>}
         menuItems={menuItems}

@@ -250,6 +250,39 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     expect(within(newestLine).getByRole('link', { name: 'Open record' })).toHaveAttribute('href', '/equipment/assets/asset-welder');
   });
 
+  it('shows a dated line with its year in muted normal weight, deeper than its machine, with the record link in the Status column', () => {
+    render(<Harness />);
+    fireEvent.click(within(screen.getByTestId('wo-category-equipment')).getByRole('button'));
+    const item = screen.getByTestId('wo-category-item-equipment-0');
+    fireEvent.click(within(item).getByRole('button'));
+    const line = screen.getByTestId('wo-category-line-eq-6');
+    const date = within(line).getByText(/26 Nov 2026/);
+    expect(date.className).toContain('text-muted-foreground');
+    expect(date.className).toContain('font-normal');
+    expect(date.closest('span.block')?.className ?? '').toContain('pl-14');
+    expect(within(item).getAllByRole('button')[0].className).toContain('pl-4');
+    const cells = within(line).getAllByRole('cell');
+    expect(within(cells[3]).getByRole('link', { name: 'Open record' })).toBeInTheDocument();
+    expect(date.textContent).not.toContain('Open record');
+  });
+
+  it('puts "show more" and "view in the cost ledger" on one row', () => {
+    render(<Harness />);
+    fireEvent.click(within(screen.getByTestId('wo-category-equipment')).getByRole('button'));
+    fireEvent.click(within(screen.getByTestId('wo-category-item-equipment-0')).getByRole('button'));
+    const more = screen.getByRole('button', { name: 'Show 2 more lines' });
+    const ledger = screen.getByRole('button', { name: /View 6 lines in cost ledger/ });
+    expect(more.closest('tr')).toBe(ledger.closest('tr'));
+  });
+
+  it('says "Unknown" under the dash when a category has no plan, so the difference keeps its meaning', () => {
+    render(<Harness />);
+    const category = screen.getByTestId('wo-category-equipment');
+    const cells = within(category).getAllByRole('cell');
+    expect(cells[2].textContent).toContain('—');
+    expect(cells[2].textContent).toContain('Unknown');
+  });
+
   it('reveals remaining machine lines, preserves the ledger, and resets on collapse', () => {
     render(<Harness />);
     fireEvent.click(within(screen.getByTestId('wo-category-equipment')).getByRole('button'));

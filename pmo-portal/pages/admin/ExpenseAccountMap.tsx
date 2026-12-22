@@ -220,7 +220,7 @@ const ExpenseAccountMap: React.FC = () => {
     return (
       <ListState
         variant="error"
-        title={t('admin.expenseMap.error.title', "Couldn't load the expense account map")}
+        title={t('admin.expenseMap.error.title', 'The expense account map could not be loaded.')}
         sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
         retryLabel={t('admin.retry', 'Retry')}
         onRetry={() => refetch()}

@@ -29,7 +29,7 @@ import {
 import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { useOptionalPageParam } from '@/src/hooks/usePageParam';
-import { Figure, StatTiles, type StatTile } from '@/src/components/blocks/figures';
+import { Figure, FigureHiddenLine, FigureScope, StatTiles, type StatTile } from '@/src/components/blocks/figures';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { VarianceCell } from '@/src/components/blocks/VarianceCell';
 import { ProgressCell } from '@/src/components/blocks/ProgressCell';
@@ -73,6 +73,10 @@ export interface BudgetTile {
   share: number | null;
   /** The line under the bar. */
   shareLine?: React.ReactNode;
+  /** The figure is still being read, or its read failed (with Retry). The tile keeps its label and shows no number. */
+  loading?: boolean;
+  error?: boolean;
+  onRetry?: () => void;
 }
 
 export type BudgetStatusTone = 'neutral' | 'warn' | 'lost';
@@ -335,7 +339,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
         id: 'category',
         accessorFn: (row) => (row.kind === 'category' ? row.name : row.description),
         enableHiding: false,
-        size: 250,
+        size: 210,
         minSize: 200,
         meta: { headerTitle: t('financeCopy.category', 'Category'), headerMenu: false, fillWidth: true },
         header: ({ column }) => <DataGridColumnHeader column={column} title={t('financeCopy.category', 'Category')} />,
@@ -454,19 +458,22 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
   const shareLabel = t('projectDetail.budget.shareOfBudget', 'of budget');
   const statTiles: StatTile[] = tiles.map((tile) => ({
     label: tile.label,
-    value: tile.value ?? '—',
+    // An unknown figure stays as "—" with "Unknown"; its reason and fix link go to the page's one line.
+    value: tile.value,
+    ...(tile.value === null && !tile.loading && !tile.error ? { keepWhenUnknown: true, unavailableReason: tile.caption ?? '', hiddenLink: tile.captionLink } : {}),
     exactValue: tile.value === null ? undefined : tile.exactValue,
     tone: tile.negative ? 'neg' : undefined,
     highlight: TILE_TONE[tile.tone],
     icon: <tile.icon />,
-    sub: tile.caption ? (
+    sub: tile.caption && tile.value !== null ? (
       <>
         {tile.caption.split(UNBREAKABLE).map((part, index) => UNBREAKABLE.test(part) ? <span key={index} className="whitespace-nowrap">{part}</span> : part)}
         {tile.captionNote && <span className="sr-only">{` (${tile.captionNote})`}</span>}
         {tile.value === null && tile.captionLink && <>{' · '}<Link to={tile.captionLink.to} className="font-medium text-primary-text underline-offset-4 hover:underline">{tile.captionLink.label}</Link></>}
       </>
     ) : undefined,
-    bar: { share: tile.share, line: tile.shareLine ?? (tile.share !== null ? <><span className="font-medium text-foreground">{Math.round(tile.share)}%</span> {shareLabel}</> : null) },
+    loading: tile.loading, error: tile.error, onRetry: tile.onRetry,
+    bar: tile.loading || tile.error ? undefined : { share: tile.share, line: tile.shareLine ?? (tile.share !== null ? <><span className="font-medium text-foreground">{Math.round(tile.share)}%</span> {shareLabel}</> : null) },
   }));
 
   const figuresLabel = t('projectDetail.budget.figures', 'Budget figures');
@@ -601,6 +608,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
   );
 
   return (
+    <FigureScope>
     <section aria-label={t('projectDetail.budget.budgetVsActual', 'Budget vs actual')} className="min-w-0">
       {/* 390: the work (view, version, categories) comes first and the figures close the board, so the work is above the fold. */}
       <ListPage
@@ -614,7 +622,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
         help={figureHelp}
         primaryAction={primaryAction ? <Button onClick={primaryAction.onClick}>{primaryAction.label}</Button> : undefined}
         summary={narrow ? undefined : figuresSummary}
-        banner={<div className="flex min-w-0 flex-col gap-1 text-control text-muted-foreground"><p>{unit}</p>{tilesNote && <p>{tilesNote}</p>}</div>}
+        banner={<div className="flex min-w-0 flex-col gap-1 text-control text-muted-foreground"><p>{unit}</p>{tilesNote && <p>{tilesNote}</p>}<FigureHiddenLine /></div>}
         viewsConfig={{
           options: [
             { value: 'actual', label: t('projectDetail.budget.budgetVsActual', 'Budget vs actual') },
@@ -651,6 +659,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
         </section>
       )}
     </section>
+    </FigureScope>
   );
 };
 

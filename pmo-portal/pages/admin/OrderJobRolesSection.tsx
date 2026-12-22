@@ -82,7 +82,7 @@ export default function OrderJobRolesSection() {
       <div className="mt-4 max-w-xl space-y-3">
         {shared && (dirty || Boolean(pick)) && (!canManage || query.isError || query.isPending) && <p role="status">{t('administration:purchaseDraftHeld', 'Unsaved changes are held until this setting is available again, or you reset them.')}</p>}
         {query.isError ? (
-          <ListState variant="error" title={t('orderRoles.loadError', 'Couldn’t load who can order purchases')} onRetry={() => void query.refetch()} />
+          <ListState variant="error" title={t('orderRoles.loadError', 'Who can order purchases could not be loaded.')} onRetry={() => void query.refetch()} />
         ) : query.isPending ? (
           <ListState variant="loading" rows={2} />
         ) : (

@@ -86,7 +86,7 @@ function PerformanceLimits() {
       </p></div>
       <div className="max-w-md">
         {query.isError ? (
-          <ListState variant="error" title={t('performanceIndices.loadError', "Couldn't load the performance settings")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
+          <ListState variant="error" title={t('performanceIndices.loadError', 'The performance settings could not be loaded.')} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
         ) : query.data === undefined ? (
           <ListState variant="loading" rows={1} testId="org-performance-indices-loading" />
         ) : canManage ? (
