@@ -722,8 +722,10 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         // The queue's row holds five more controls; a one-line strip there shrinks the tabs to a cut letter.
         horizontal: !queue,
       }}
-      filterBuilder={filtersNode}
-      filterBuilderPending={toolbarPending}
+      filterBuilder={embedded && !isDesktop ? undefined : filtersNode}
+      filterBuilderPending={embedded && !isDesktop ? undefined : toolbarPending}
+      // On a phone the filter buttons sit in the toolbar, not behind Options.
+      mobilePrimaryFilter={embedded && !isDesktop ? filtersNode : undefined}
       groupConfig={{
         label: t('finance:receivables.groupBy', 'Group by'),
         options: [
