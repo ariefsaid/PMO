@@ -37,8 +37,7 @@
   "action": {
     "edit": "Edit",
     "delete": "Delete",
-    "next": "Next action",
-    "clearFilters": "Clear filters"
+    "next": "Next action"
   },
   "severity": {
     "Low": "Low",
@@ -53,8 +52,7 @@
   "empty": {
     "title": "No incidents reported",
     "sub": "When something goes wrong on a project or site, file it here so it can be investigated and closed out.",
-    "noMatchTitle": "No incidents match your filters",
-    "noMatchSub": "Try a different status or clear the search."
+    "recordName": "incidents"
   },
   "groupBy": {
     "label": "Group by",

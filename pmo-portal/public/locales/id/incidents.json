@@ -37,8 +37,7 @@
   "action": {
     "edit": "Ubah",
     "delete": "Hapus",
-    "next": "Langkah berikutnya",
-    "clearFilters": "Hapus filter"
+    "next": "Langkah berikutnya"
   },
   "severity": {
     "Low": "Rendah",
@@ -53,8 +52,7 @@
   "empty": {
     "title": "Belum ada insiden",
     "sub": "Jika ada masalah di proyek atau lokasi, laporkan di sini agar bisa diselidiki dan ditutup.",
-    "noMatchTitle": "Tidak ada insiden yang cocok dengan filter",
-    "noMatchSub": "Coba status lain atau hapus pencarian."
+    "recordName": "insiden"
   },
   "groupBy": {
     "label": "Kelompokkan menurut",

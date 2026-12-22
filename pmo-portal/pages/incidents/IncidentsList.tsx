@@ -372,9 +372,8 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
           pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
           total={total}
           state={(rows ?? []).length === 0 ? 'empty' : undefined}
-          emptyTitle={t('empty.noMatchTitle', 'No incidents match your filters')}
-          emptySub={t('empty.noMatchSub', 'Try a different status or clear the search.')}
-          emptyAction={{ label: t('action.clearFilters', 'Clear filters'), onClick: () => clear() }}
+          recordName={t('empty.recordName', 'incidents')}
+          filteredEmpty={{ onClearFilters: () => clear() }}
           tableId="incidents"
         />
       )}
