@@ -296,7 +296,7 @@ const ImprestFloatDetail: React.FC = () => {
             { testId: 'figure-in-flight', label: t('imprest:position.inFlight', 'Top-up on its way'), value: money(pos.replenishment_in_flight) },
             { testId: 'figure-gap', label: t('imprest:position.gap', 'Still needed'), value:
               books?.kind === 'broken' ? <span role="status" className="text-destructive-text"><span>{t('imprest:position.gapFlag', 'Books do not balance')}</span> ({money(books.short)})</span>
-              : books?.kind === 'unfunded' ? <span className="font-normal text-muted-foreground">{t('imprest:position.notFunded', 'Not funded yet')}</span>
+              : books?.kind === 'unfunded' ? <span className="whitespace-normal text-control font-normal text-muted-foreground">{t('imprest:position.notFunded', 'Not funded yet')}</span>
               : books?.kind === 'topUp' ? money(books.due)
               : money(0) },
           ]} />

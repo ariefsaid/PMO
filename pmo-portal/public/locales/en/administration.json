@@ -1031,7 +1031,6 @@
     "noPromptTokens": "Cache hit-rate needs recorded prompt tokens.",
     "noCompletionTokens": "Reasoning share needs recorded completion tokens.",
     "noRunStats": "Cost per run and latency need recorded run statistics.",
-    "errorTitle": "Couldn't load agent cost metrics",
     "emptyTitle": "No agent cost data yet",
     "emptySub": "Agent cost telemetry appears here once your workspace starts using the assistant.",
     "cacheHit": "Cache hit-rate",

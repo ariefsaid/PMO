@@ -160,8 +160,7 @@ export const AgentCostMetrics: React.FC<AgentCostMetricsProps> = ({
     return (
       <ListState
         variant="error"
-        title={t('agentCost.errorTitle', "Couldn't load agent cost metrics")}
-        sub={t('usage.errorSub', 'The request failed. Check your connection and try again.')}
+        section={t('agentCost.overview', 'Agent cost overview')}
         onRetry={onRetry}
       />
     );
