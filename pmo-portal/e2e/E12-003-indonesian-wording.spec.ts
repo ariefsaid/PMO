@@ -18,9 +18,11 @@ async function assertIndonesianGroupControl(page: Page) {
   const groupSelect = page.getByRole('combobox', { name: 'Kelompokkan menurut' });
   await expect(groupSelect).toBeVisible();
   const options = await groupSelect.locator('option').allTextContents();
-  expect(options.length).toBeGreaterThan(0);
+  expect(options.filter((text) => text.includes(': ')).length).toBeGreaterThan(0);
+  expect(options.filter((text) => !text.includes(': ')).length).toBeLessThanOrEqual(1);
   for (const text of options) {
-    expect(text).toMatch(/^Kelompokkan menurut: \S+/);
+    // The "no grouping" option is the bare label (approved list picture); every real group follows a colon.
+    expect(text).toMatch(/^Kelompokkan menurut(: \S.*)?$/);
     expect(text).not.toMatch(/^(Group by|Group:|Kelompok:|Kelompokkan berdasarkan|Kelompokkan:)/);
   }
   await expect(page.getByRole('combobox', { name: 'Group by' })).toHaveCount(0);
