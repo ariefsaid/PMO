@@ -566,7 +566,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
           </React.Suspense>
         </MobileToolbarDisclosure>
         <div className="relative min-w-0 flex-1"><Icon name="sort" aria-hidden className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
-        <NativeSelect aria-label={t('all.phoneSort', 'Sort work orders')} className="w-full [&>select]:min-h-11 [&>select]:pl-9" value={defaultSort ? 'worst' : sort ? `${sort.key}:${sort.dir}` : 'none'} onChange={(event) => {
+        <NativeSelect aria-label={t('all.phoneSort', 'Sort work orders')} className="w-full [&>select]:min-h-11 [&>select]:pl-8 [&>select]:pr-2 [&>select]:text-ellipsis [&>svg:last-child]:hidden" value={defaultSort ? 'worst' : sort ? `${sort.key}:${sort.dir}` : 'none'} onChange={(event) => {
           const value = event.target.value;
           if (value === 'worst') { setDefaultSort(true); setSort({ key: 'missing', dir: 'desc' }); }
           else if (value === 'none') { setDefaultSort(false); setSort(undefined); }
@@ -652,7 +652,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
             <span className="min-w-0 font-semibold">{projectId ? (row.wo_number ?? row.title) : row.title}</span>
             {!projectId && <span className="shrink-0"><StatusPill record="workOrder" state={row.status} /></span>}
           </div>
-          {row.wo_number && <span className="block text-control text-muted-foreground">{projectId ? row.title : row.wo_number}</span>}
+          {row.wo_number && <span className={cn('block text-muted-foreground', projectId ? 'text-control' : 'text-label')}>{projectId ? row.title : row.wo_number}</span>}
           {projectId && <StatusPill record="workOrder" state={row.status} />}
           {billingMilestonePill(row)}
           {projectId && row.status === 'Draft' && may('transition', 'workOrder')

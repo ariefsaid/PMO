@@ -745,7 +745,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       <div className="space-y-4" data-first-content={(tab === 'orphans' ? orphanQuery.isPending : isPending && !initialHeadline) ? 'loading' : 'ready'}>
         <FigureHiddenLine />
         {!mayOrder && !mayReadAllCases && (isEngineer || ownProjectsOnly) && (
-          <p className="text-sm text-muted-foreground">
+          <p className="px-3 text-sm text-muted-foreground">
             {isEngineer
               ? t('description.engineer', 'Track the procurements you raised, from request through payment.')
               : t('description.projectManager', 'Procurements for projects you manage, from request through payment.')}

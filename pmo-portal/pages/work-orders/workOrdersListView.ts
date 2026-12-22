@@ -264,7 +264,7 @@ export function workOrderSummaryConfig(
     };
   });
 
-  return { exceptions, figures };
+  return { exceptions, figures, oneLineCaptions: true };
 }
 
 /**

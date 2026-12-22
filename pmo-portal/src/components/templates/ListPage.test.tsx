@@ -272,7 +272,7 @@ describe('ListPage template', () => {
 
     it('keeps the group select as narrow as its label, not as wide as its longest option', () => {
       renderPage({ groupConfig: { label: 'Group by', value: 'none', onChange: () => {}, options: [{ value: 'none', label: 'None' }, { value: 'next', label: 'Group by: Next step in the flow' }] } });
-      expect(screen.getByRole('combobox', { name: 'Group by' }).parentElement).toHaveClass('max-w-48');
+      expect(screen.getByRole('combobox', { name: 'Group by' }).parentElement).toHaveClass('max-w-56');
     });
 
     it('draws search, views menu, filters, group, columns, layout and count in one row', () => {
@@ -313,7 +313,7 @@ describe('ListPage template', () => {
     });
 
     it('keeps a figure caption on one line', () => {
-      renderPage({ summary: { exceptions: [{ key: 'a', label: 'Order value', value: 'Rp 1,92 M', sub: 'of 16 orders' }] } });
+      renderPage({ summary: { oneLineCaptions: true, exceptions: [{ key: 'a', label: 'Order value', value: 'Rp 1,92 M', sub: 'of 16 orders' }] } });
       expect(screen.getByText('of 16 orders')).toHaveClass('whitespace-nowrap');
     });
 

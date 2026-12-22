@@ -188,7 +188,14 @@ describe('site reports list', () => {
   });
 });
 
-it('explains that bulk decisions are unavailable', () => {
+it('explains that bulk decisions are unavailable only where there are reports to decide', () => {
+  h.rows = [row('a', 'submitted')];
   renderAt();
   expect(screen.getByText('Bulk decisions are unavailable. Review each item separately.')).toBeInTheDocument();
+});
+
+it('shows no bulk decision line when no report waits for a decision', () => {
+  h.rows = [row('b', 'draft')];
+  renderAt();
+  expect(screen.queryByText('Bulk decisions are unavailable. Review each item separately.')).toBeNull();
 });
