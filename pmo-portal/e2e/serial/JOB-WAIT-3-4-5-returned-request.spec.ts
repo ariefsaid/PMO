@@ -55,7 +55,7 @@ test('JOB-WAIT-3/4/5 a request names who it waits for, a return tells the reques
     }
     await page.goto(`/timesheets?week=${submitted.week_start_date}`);
     await expect(page.getByTestId('timesheet-waiting-for'))
-      .toHaveText('Waiting for Diego Salvatierra, line manager or Admin', { timeout: 20_000 });
+      .toHaveText('Waiting for Diego Salvatierra (line manager) or Admin', { timeout: 20_000 });
   } finally {
     if (fx) await fx.restore();
   }
