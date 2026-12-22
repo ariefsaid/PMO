@@ -65,7 +65,28 @@ describe('RecordHeader key facts', () => {
   });
 });
 
+describe('RecordHeader divider', () => {
+  it('draws one divider above the held line, and none above the facts', () => {
+    const { container } = render(<RecordHeader name="WO" status="Draft" holder={<RecordHolderLine holder="Depy" next="issue." />} stats={[{ label: 'Client', value: 'PHR' }]} />);
+    const separators = container.querySelectorAll('[data-slot=separator]');
+    expect(separators).toHaveLength(1);
+    expect(separators[0].nextElementSibling).toBe(screen.getByTestId('record-holder-line').parentElement!.parentElement);
+  });
+
+  it('draws the divider above the facts when there is no held line', () => {
+    const { container } = render(<RecordHeader name="WO" status="Draft" stats={[{ label: 'Client', value: 'PHR' }]} />);
+    const separators = container.querySelectorAll('[data-slot=separator]');
+    expect(separators).toHaveLength(1);
+    expect(separators[0].nextElementSibling).toHaveClass('grid');
+  });
+});
+
 describe('RecordHolderLine', () => {
+  it('shows the holder role in brackets after the name', () => {
+    render(<RecordHolderLine holder="Depy Prayoga" role="project manager" next="issue." />);
+    expect(screen.getByTestId('record-holder-line')).toHaveTextContent('Held by Depy Prayoga (project manager). Next: issue.');
+  });
+
   it('reads "Held by X. Next: Y." with a History link at the end', async () => {
     const onHistory = vi.fn();
     render(<RecordHolderLine holder="Depy" next="issue the work order." onHistory={onHistory} />);
