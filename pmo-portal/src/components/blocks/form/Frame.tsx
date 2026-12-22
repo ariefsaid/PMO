@@ -76,7 +76,7 @@ export interface FormGridProps {
  */
 export const FormGrid: React.FC<FormGridProps> = ({ children, className }) => (
   <div
-    className={cn('grid grid-cols-1 gap-x-4 gap-y-3.5 sm:[grid-template-columns:repeat(auto-fit,minmax(210px,1fr))]', className)}
+    className={cn('grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-[repeat(auto-fit,minmax(210px,1fr))]', className)}
   >
     {children}
   </div>

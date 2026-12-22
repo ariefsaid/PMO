@@ -213,4 +213,16 @@ describe('quantity suffix and phone shell', () => {
     expect(input.className).toContain('sm:min-h-[var(--control-height)]');
     expect(input.className).toContain('sm:text-control');
   });
+  it('hides the helper from view but keeps it as the accessible description', () => {
+    render(<NumberField label="Quantity" value="" onChange={() => {}} helper="Enter the quantity in bag." hideHelper />);
+    const input = screen.getByLabelText('Quantity');
+    expect(input).toHaveAccessibleDescription('Enter the quantity in bag.');
+    expect(screen.getByText('Enter the quantity in bag.')).toHaveClass('sr-only');
+  });
+  it('with a unit inside the field, the focus ring surrounds the whole box and not the input alone', () => {
+    render(<NumberField label="Quantity" value="" onChange={() => {}} suffix="kg" />);
+    const input = screen.getByLabelText('Quantity');
+    expect(input.className).toContain('focus-visible:outline-none');
+    expect(input.parentElement?.className).toContain('focus-within:ring-2');
+  });
 });

@@ -467,7 +467,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
 
           {canAuthor && !selfPostable && !countHasFormatError && countBarReason !== t('count.anotherPerson') && <p className="text-sm text-muted-foreground">{t('count.anotherPerson')}</p>}
           <FormBar
-            submitLabel={t(kind === 'count' ? 'count.post' : 'count.saveDraft')}
+            submitLabel={kind !== 'count' ? t('count.saveDraft') : canAuthor && linesSettled && canTryCountPost && !countMissingReason ? t('count.postCount', { count: lines.length }) : t('count.post')}
             cancelLabel={t('actions.cancel')}
             onCancel={() => guardLeave(() => navigate('/stock/documents'))}
             disabled={!canAuthor || !linesSettled || (kind === 'count' && (!canTryCountPost || Boolean(countMissingReason)))}

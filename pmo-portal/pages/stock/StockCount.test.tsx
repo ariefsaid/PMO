@@ -103,7 +103,7 @@ describe('StockCount', () => {
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), 'abc');
-    const post = screen.getByRole('button', { name: 'Post count' });
+    const post = screen.getByRole('button', { name: /^Post count/ });
     expect(post).toBeEnabled();
     expect(screen.queryByText(/Another person must post this/)).not.toBeInTheDocument();
     await userEvent.click(post);
@@ -114,7 +114,7 @@ describe('StockCount', () => {
     renderAt('/stock/new/count');
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     const bar = screen.getByTestId('form-bar');
-    const post = within(bar).getByRole('button', { name: 'Post count' });
+    const post = within(bar).getByRole('button', { name: /^Post count/ });
     expect(post).toBeDisabled();
     expect(post).toHaveAccessibleDescription(screen.getByTestId('form-bar-reason').textContent ?? '');
     expect(within(bar).getByRole('button', { name: 'Save draft' })).toBeEnabled();
@@ -123,7 +123,7 @@ describe('StockCount', () => {
     renderAt('/stock/new/count', 'Admin', 'Engineer');
     await screen.findByLabelText(/^Warehouse/);
     const bar = screen.getByTestId('form-bar');
-    expect(within(bar).getByRole('button', { name: 'Post count' })).toBeDisabled();
+    expect(within(bar).getByRole('button', { name: /^Post count/ })).toBeDisabled();
     expect(within(bar).getByTestId('form-bar-reason')).toHaveTextContent(/view/i);
     fireEvent.submit(screen.getByTestId('stock-count-form'));
     expect(documents.create).not.toHaveBeenCalled();
@@ -245,7 +245,7 @@ describe('StockCount', () => {
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '92');
     expect(await screen.findByText(/Another person must post this/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Post count' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Post count/ })).toBeDisabled();
     fireEvent.submit(screen.getByTestId('stock-count-form'));
     expect(documents.create).not.toHaveBeenCalled();
     await userEvent.type(screen.getByLabelText(/^Reason/), 'two rolls damaged');
@@ -278,7 +278,7 @@ describe('StockCount', () => {
     await userEvent.type(screen.getByLabelText(/^Client form number/), ' JC-117 ');
     const file = new File(['x'], 'joint-count.pdf', { type: 'application/pdf' });
     await userEvent.upload(screen.getByLabelText(/^Signed copy/), file);
-    await userEvent.click(await screen.findByRole('button', { name: 'Post count' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Post count/ }));
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
     expect(documents.create.mock.calls[0][0]).toMatchObject({ externalRef: 'JC-117' });
     await waitFor(() => expect(upload).toHaveBeenCalledWith('org-1', 'doc-1', file, null));
@@ -295,7 +295,7 @@ describe('StockCount', () => {
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '100');
-    await userEvent.click(await screen.findByRole('button', { name: 'Post count' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Post count/ }));
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
     expect(documents.create.mock.calls[0][1]).toMatchObject({ post: true });
   });
@@ -365,7 +365,7 @@ describe('StockCount', () => {
     expect(await screen.findByRole('combobox', { name: /^Item/ })).toHaveTextContent('CAB - Cable 4mm'); // the reopened line names its item
     await userEvent.clear(counted);
     await userEvent.type(counted, '100');
-    await userEvent.click(await screen.findByRole('button', { name: 'Post count' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Post count/ }));
     await waitFor(() => expect(documents.post).toHaveBeenCalledWith('d1', 2));   // the revision the save just made
     expect(documents.saveDraft).toHaveBeenCalledWith('d1', { kind: 'count', warehouseId: 'w1', lines: [{ itemId: 'i2', countedQuantity: '100' }] });
     expect(documents.saveDraft.mock.invocationCallOrder[0]).toBeLessThan(documents.post.mock.invocationCallOrder[0]);
@@ -418,7 +418,7 @@ describe('StockCount', () => {
     master.listKeepers.mockResolvedValue([]);
     renderAt('/stock/new/count');
     expect(await screen.findByText('You keep no warehouse')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Post count' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Post count/ })).toBeDisabled();
   });
 
   it('AC-STK-032 error shows a retry, never a fabricated zero', async () => {
@@ -496,7 +496,8 @@ describe('StockCount', () => {
 
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '92');
-    await userEvent.type(screen.getByLabelText(/^Reason/), 'joint count shortage');
+    await userEvent.click(screen.getByLabelText(/^Reason/));
+    await userEvent.paste('joint count shortage');
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
     expect(documents.create.mock.calls[0][0]).toEqual({
@@ -529,7 +530,7 @@ describe('E13 STO-4 and CF-SK-6 job events', () => {
     expect(jobTap()).toEqual(['user_job_started:STO-4', 'user_job_started:CF-SK-6']);
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '100');
-    await userEvent.click(await screen.findByRole('button', { name: 'Post count' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Post count/ }));
     await waitFor(() => expect(jobTap()).toEqual(['user_job_started:STO-4', 'user_job_started:CF-SK-6', 'user_job_done:STO-4', 'user_job_done:CF-SK-6']));
   });
 
@@ -539,7 +540,7 @@ describe('E13 STO-4 and CF-SK-6 job events', () => {
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '100');
-    await userEvent.click(await screen.findByRole('button', { name: 'Post count' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Post count/ }));
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
     expect(jobTap()).toEqual(['user_job_started:STO-4', 'user_job_started:CF-SK-6']);
   });
@@ -548,5 +549,13 @@ describe('E13 STO-4 and CF-SK-6 job events', () => {
     renderAt('/stock/new/adjustment', 'Project Manager');
     await screen.findByLabelText(/^Warehouse/);
     expect(jobTap()).toEqual([]);
+  });
+  it('the ready count primary names its result and the number of items', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    expect(within(screen.getByTestId('form-bar')).getByRole('button', { name: 'Post count' })).toBeDisabled();
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '100');
+    expect(within(screen.getByTestId('form-bar')).getByRole('button', { name: 'Post count of 1 item' })).toBeEnabled();
   });
 });
