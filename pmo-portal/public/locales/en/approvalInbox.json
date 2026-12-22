@@ -56,5 +56,6 @@
     "waiting": "Waiting",
     "since": "since {{date}}",
     "factsLabel": "Decision facts"
-  }
+  },
+  "openHistory": "Open approved history"
 }

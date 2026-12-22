@@ -1100,6 +1100,11 @@ const ApprovalsPageBody: React.FC = () => {
                 <p className="max-w-[60ch] text-control text-muted-foreground">
                   {t('approvals.caughtUp.sub', 'No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.', { kinds: caughtUpKinds })}
                 </p>
+                {canApproveTimesheets && (correctionSheets?.length ?? 0) > 0 && (
+                  <Link to={{ hash: '#approvals-history' }} replace className={buttonClasses('ghost', 'sm')}>
+                    {t('approvalInbox:openHistory', 'Open approved history')} ›
+                  </Link>
+                )}
               </QueueSummary>
             ) : (
               <DecisionBarProvider target={decisionBarTarget} blocked={sourceEvidenceFailed || sourceEvidencePending}>

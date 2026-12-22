@@ -1006,3 +1006,23 @@ describe('Story 6.6 — timesheet and expense review use the same decision parts
     expect(screen.getByRole('region', { name: /can be re-opened for correction/i })).toHaveTextContent('History Owner');
   });
 });
+
+describe('empty queue', () => {
+  it('names the fix with a link to the approved history when history exists', () => {
+    state.reopenable.data = [{
+      id: 'ts-reopen-1', user_id: 'u-other', week_start_date: '2026-11-01', status: 'Approved',
+      owner: { full_name: 'History Owner' }, entries: [], mirror: null, pushCommandState: null,
+    }];
+    renderApprovals('/approvals', 1440);
+    expect(screen.getByTestId('approvals-caught-up')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /open approved history/i });
+    expect(link).toHaveAttribute('href', expect.stringMatching(/#approvals-history$/));
+    expect(document.getElementById('approvals-history')).not.toBeNull();
+  });
+
+  it('shows no history link when there is no history to open', () => {
+    renderApprovals('/approvals', 1440);
+    expect(screen.getByTestId('approvals-caught-up')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /open approved history/i })).toBeNull();
+  });
+});

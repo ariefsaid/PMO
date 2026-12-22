@@ -56,5 +56,6 @@
     "waiting": "Menunggu",
     "since": "sejak {{date}}",
     "factsLabel": "Fakta keputusan"
-  }
+  },
+  "openHistory": "Buka riwayat disetujui"
 }
