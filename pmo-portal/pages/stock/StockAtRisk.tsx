@@ -68,8 +68,8 @@ const StockAtRisk: React.FC = () => {
         key: 'location', header: t('atRisk.columns.location'), rowHeader: true, stickyLeft: true,
         cell: (r) => (
           <div className="min-w-0">
-            <span className="block truncate record-id font-semibold text-foreground">{r.warehouseCode}</span>
-            <span className="block truncate text-sm text-muted-foreground">{r.warehouseName}</span>
+            <span className="block truncate font-semibold text-foreground">{r.warehouseName}</span>
+            <span className="block truncate record-id text-sm text-muted-foreground">{r.warehouseCode}</span>
           </div>
         ),
         exportValue: (r) => r.warehouseCode,
@@ -122,6 +122,7 @@ const StockAtRisk: React.FC = () => {
   return (
     <ListPage sectionNavigation={<StockTabs />}
       title={t('atRisk.title')}
+      help={unknown ? undefined : <>{t(showCost || showGuardCover ? 'atRisk.scope' : 'atRisk.scopeNoCost')}{noCoverCount > 0 && <> {t('atRisk.noCoverRiskBasis')}</>}</>}
       count={state === undefined ? rows.length : undefined}
       countLine={state === undefined ? t('atRisk.count', { count: rows.length }) : undefined}
       viewsConfig={{
@@ -170,7 +171,6 @@ const StockAtRisk: React.FC = () => {
       showing={unknown ? undefined : { shown: rows.length, total: all.length }}
     >
       {!maySeePrices && state === undefined && <WithheldPrice />}
-      {!unknown && <p className="mb-4 text-sm text-muted-foreground">{t(showCost || showGuardCover ? 'atRisk.scope' : 'atRisk.scopeNoCost')}{noCoverCount > 0 && <span> {t('atRisk.noCoverRiskBasis')}</span>}</p>}
       {state === undefined && (
         /* The two data findings that sit under the figures: how many locations are above cover, and
            how many the list holds. They read the data, they are not list controls. */
