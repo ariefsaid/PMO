@@ -230,6 +230,23 @@ export function parseMoneyInput(raw: string, locale = getNumberLocale()): number
 }
 
 /**
+ * The shared parsers keep Number()'s machine forms on purpose ("1e5", "0x10"; pinned by their tests and
+ * relied on by older screens). A person typing an amount never means those, so the typed-amount readers
+ * below refuse any letter. The shared parsers are unchanged.
+ */
+const hasLetter = (raw: string): boolean => /[a-z]/i.test(raw);
+
+/** `parseMoneyInputAtScale` for text a person typed: no exponent or hex/binary/octal forms. */
+export function parseTypedMoneyAtScale(raw: string, scale = 2, locale = getNumberLocale()): number | null {
+  return hasLetter(raw) ? null : parseMoneyInputAtScale(raw, scale, locale);
+}
+
+/** `normalizeLocalizedDecimal` for text a person typed: no exponent or hex/binary/octal forms. */
+export function normalizeTypedDecimal(raw: string, scale: number, locale = getNumberLocale()): string | null {
+  return hasLetter(raw) ? null : normalizeLocalizedDecimal(raw, scale, locale);
+}
+
+/**
  * Whether a normalized decimal can be represented at the requested fractional scale without
  * rounding. Trailing zeros do not consume scale (`1.2300` fits scale 2), and exponent notation is
  * interpreted exactly from its decimal digits (`1e-2` fits, `1e-3` does not).

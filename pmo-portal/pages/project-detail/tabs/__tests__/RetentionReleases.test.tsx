@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
 const h = vi.hoisted(() => ({ allowed: true, schedule: vi.fn(), release: vi.fn(), cancel: vi.fn(), readError: false, recorded: false, second: false, docError: false, docRetry: vi.fn(), retry: vi.fn() }));
 vi.mock('@/src/hooks/useDocuments', () => ({ useDocuments: () => ({ data: [{ id: 'd1', title: 'Handover', status: 'Approved', file_path: 'file' }], isError: h.docError, isPending: false, refetch: h.docRetry }) }));
@@ -15,6 +16,45 @@ import { RetentionReleases } from '../RetentionReleases';
 
 beforeEach(() => { h.allowed = true; h.readError = false; h.recorded = false; h.second = false; h.docError = false; h.docRetry.mockReset(); h.retry.mockReset(); h.schedule.mockReset().mockResolvedValue('r2'); h.release.mockReset().mockResolvedValue(undefined); h.cancel.mockReset().mockResolvedValue(undefined); });
 describe('RetentionReleases', () => {
+  it.each([
+    ['id-ID', '85.000', 85000], ['id-ID', '85.000,50', 85000.5], ['id-ID', '85,5', 85.5],
+    ['en-US', '85,000.50', 85000.5], ['en-US', '85,000', 85000], ['en-US', '85.5', 85.5],
+  ])('schedules a release typed in %s as "%s" for %d', async (numberLocale, typed, amount) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      const user = userEvent.setup();
+      render(<MemoryRouter><RetentionReleases claimId="c1" projectId="p1" currency="IDR" today="2026-03-20" withdrawn={false} /></MemoryRouter>);
+      await user.type(screen.getByRole('textbox', { name: 'Amount' }), typed);
+      await user.click(screen.getByRole('button', { name: 'Schedule release' }));
+      expect(h.schedule).toHaveBeenCalledWith({ claimId: 'c1', amount, dueOn: '2026-03-20', note: null });
+    } finally { resetActiveLocale(); }
+  });
+
+  it.each([['en-US', '1e5'], ['en-US', '0x10'], ['id-ID', '1e5'], ['id-ID', '85,000.50']])('shows a message at the amount field for "%s" typed in %s and does not schedule', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      const user = userEvent.setup();
+      render(<MemoryRouter><RetentionReleases claimId="c1" projectId="p1" currency="IDR" today="2026-03-20" withdrawn={false} /></MemoryRouter>);
+      const field = screen.getByRole('textbox', { name: 'Amount' });
+      await user.type(field, typed);
+      await user.tab();
+      expect(field).toHaveAccessibleDescription(/Enter an amount/);
+      expect(screen.getByRole('button', { name: 'Schedule release' })).toBeDisabled();
+      expect(h.schedule).not.toHaveBeenCalled();
+    } finally { resetActiveLocale(); }
+  });
+
+  it.each([['id-ID', '85,000.50'], ['id-ID', '85.5'], ['en-US', '85.000,50'], ['en-US', '85,5'], ['en-US', '85.123']])(
+    'refuses a mixed or over-precise amount typed in %s as "%s"', async (numberLocale, typed) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+      try {
+        const user = userEvent.setup();
+        render(<MemoryRouter><RetentionReleases claimId="c1" projectId="p1" currency="IDR" today="2026-03-20" withdrawn={false} /></MemoryRouter>);
+        await user.type(screen.getByRole('textbox', { name: 'Amount' }), typed);
+        expect(screen.getByRole('button', { name: 'Schedule release' })).toBeDisabled();
+      } finally { resetActiveLocale(); }
+    });
+
   it('lets Finance schedule, record and cancel a release', async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><RetentionReleases claimId="c1" projectId="p1" currency="IDR" today="2026-03-20" withdrawn={false} /></MemoryRouter>);
