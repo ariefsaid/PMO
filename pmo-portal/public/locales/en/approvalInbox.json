@@ -4,8 +4,8 @@
   "decisionBar": "Decision bar",
   "openRecord": "Open record",
   "nextItem": "Next: {{title}}",
-  "countLine": "{{count}} approvals waiting",
-  "countLine_one": "{{count}} approval waiting",
+  "countLine": "{{count}} waiting on your decision",
+  "countLine_one": "{{count}} waiting on your decision",
   "waitingCountLabel": "Waiting on your decision",
   "sortCaption": "Oldest waiting first, then largest",
   "search": {

@@ -53,7 +53,7 @@ export const DecisionBarFrame: React.FC<{
       data-testid="decision-bar"
       role="region"
       aria-label={t('approvalInbox:decisionBar', 'Decision bar')}
-      className={`${visible ? '' : 'hidden'} lg:col-span-2 flex min-w-0 items-center gap-3 border-t border-border bg-background p-3 lg:-mx-3 lg:px-6 lg:sticky lg:bottom-0 lg:z-20 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--phone-nav-height)] max-lg:z-30`}
+      className={`${visible ? '' : 'hidden'} lg:col-span-2 flex min-w-0 items-center gap-3 border-t border-border bg-background p-3 lg:-mx-3 lg:px-6 lg:rounded-b-xl lg:sticky lg:bottom-0 lg:z-20 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--phone-nav-height)] max-lg:z-30`}
     >
       {!bulk && title && <span className="text-control text-muted-foreground max-lg:hidden"><Trans t={t} i18nKey="approvalInbox:decisionFor" defaults="Decision for <b>{{title}}</b>" values={{ title }} components={{ b: <b className="font-semibold text-foreground" /> }} /></span>}
       {!bulk && evidenceFailed && <span role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}
@@ -96,7 +96,7 @@ export const DecisionEvidenceHeader: React.FC<{
           <span data-testid="decision-evidence-kind"><StatusBadge tone="neutral">{item.kindLabel}</StatusBadge></span>
           {item.code && <span data-testid="decision-evidence-code" className="record-id">{item.code}</span>}
         </div>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <div className="flex items-baseline justify-between gap-3">
           <h2 className="min-w-0 break-words text-lg font-semibold tracking-[-0.01em]">{item.title}</h2>
           {item.href && openWords && (
             <Link

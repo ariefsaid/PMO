@@ -710,7 +710,7 @@
     },
     "scope": {
       "all": "Semua",
-      "procurement": "Kasus pengadaan",
+      "procurement": "Pengadaan",
       "timesheets": "$t(common:terms.timesheet)",
       "expense": "Klaim biaya",
       "invoice": "Invoice pelanggan"

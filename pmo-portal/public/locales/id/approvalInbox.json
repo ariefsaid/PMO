@@ -4,8 +4,8 @@
   "decisionBar": "Bilah keputusan",
   "openRecord": "Buka catatan",
   "nextItem": "Berikutnya: {{title}}",
-  "countLine": "{{count}} persetujuan menunggu",
-  "countLine_one": "{{count}} persetujuan menunggu",
+  "countLine": "{{count}} menunggu keputusan Anda",
+  "countLine_one": "{{count}} menunggu keputusan Anda",
   "waitingCountLabel": "Menunggu keputusan Anda",
   "sortCaption": "Terlama menunggu, lalu terbesar",
   "search": {
