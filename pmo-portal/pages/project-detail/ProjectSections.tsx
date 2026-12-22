@@ -22,6 +22,7 @@ import {
   IssuesTab, ProcurementTab, OverviewContent, TasksTab, WorkOrdersTab, preloadProjectTab,
 } from './lazyProjectChunks';
 import { useOverdueReceivables } from '@/src/hooks/useProjectPosition';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { useBudgetFirstContent } from './BudgetFirstContentContext';
 
 import { AREAS, type Area } from './projectDetailAreas';
@@ -223,7 +224,12 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
       <div role="tabpanel" id={tabPanelId('project-detail', panel)} aria-labelledby={tabId('project-detail', panel)} data-testid={tabPanelId('project-detail', panel)} className="pt-0">
         <Suspended>
           {panel === 'overview' && overviewPending
-            ? <ListState variant="loading" shape="detail" rows={6} className="min-h-80" testId="project-detail-panel-loading" />
+            // The waiting sections carry their real titles, so the page keeps its shape and a slow one names itself.
+            ? <div data-testid="project-detail-panel-loading" className="flex flex-col gap-[var(--space-panel-gap)]">
+              {[t('projectDetail.money.positionTitle', 'Money position'), t('projectDetail.cost.title', 'Budget'), t('projectDetail.delivery.timelineTitle', 'Phase timeline')].map((title) => (
+                <RecordSection key={title} title={title}><ListState variant="loading" rows={3} section={title} holdClass="min-h-24" /></RecordSection>
+              ))}
+            </div>
             : panel === 'overview'
             ? <OverviewContent project={project} isPipeline={isPipeline} onOpen={setArea} lens={lens}
                 activity={isPipeline ? null : <ActivityFooter projectId={project.id} initialOpen={area === 'activity' && !openExternalActivity} openExternal={openExternalActivity} />} />

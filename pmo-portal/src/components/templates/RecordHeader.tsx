@@ -269,7 +269,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
       {stats && stats.length > 0 && (
         <>
           {!holder && <Separator className="mt-3" />}
-          <div className={cn(endBesideFacts && 'mt-3 flex items-start gap-3')}>
+          <div className={endBesideFacts ? 'mt-3 flex items-start gap-3' : 'contents'}>
           <div
             className={cn(endBesideFacts ? 'min-w-0 flex-1 grid gap-x-4 gap-y-2' : 'mt-3 grid gap-x-4 gap-y-2')}
             // Deliberate exception to "columns end level" (owner ruling): a long name wraps whole, so its fact ends lower.

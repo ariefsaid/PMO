@@ -34,6 +34,7 @@ import { formatRelativeTime } from '@/src/lib/relativeTime';
 import ProjectDetailHeader from './ProjectDetailHeader';
 import { ProjectBudgetFigures } from './ProjectBudgetFigures';
 import { HeaderFact } from './HeaderFact';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { RecordHolderLine } from '@/src/components/templates/RecordHolderLine';
 import { useFeature } from '@/src/auth/useFeature';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -101,6 +102,17 @@ export const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudget
   return (
     <section data-testid="project-facts-line" aria-label={t('projectDetail.facts.ariaLabel', 'Project facts')} className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-3 text-control sm:grid-cols-4">
       {facts.map((fact, i) => <React.Fragment key={i}>{fact}</React.Fragment>)}
+    </section>
+  );
+};
+
+/** The four header facts as waiting blocks, so the header keeps its height while the overview read runs. */
+const ProjectHeaderFactsPending: React.FC = () => {
+  const { t } = useTranslation('project');
+  const labels = [t('projects:filterBuilder.manager', 'Project manager'), t('projectDetail.facts.datesLabel', 'Dates'), t('projectDetail.facts.progress', 'Progress'), t('projects:columns.budgetUsed', 'Budget used')];
+  return (
+    <section data-testid="project-facts-pending" aria-busy="true" className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-3 text-control sm:grid-cols-4">
+      {labels.map((label) => <HeaderFact stacked key={label} label={label}><Skeleton aria-hidden="true" className="h-5 w-24" /></HeaderFact>)}
     </section>
   );
 };
@@ -320,7 +332,7 @@ const ProjectDetailBody: React.FC = () => {
     <>
       <ProjectDetailHeader project={project} metaEnd={isPipelineRecord ? undefined : <span className="sm:hidden" data-testid="project-updated-phone"><ProjectUpdated project={project} /></span>} holder={isPipelineRecord || !project.pm?.full_name?.trim() ? undefined : <RecordHolderLine holder={project.pm.full_name.trim()} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={() => setActivityOpen(true)} />} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
         primaryAction={primaryActionAllowed ? <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /> : undefined}
-        facts={(showsOverview && overview.isPending) || contractBatchPending ? undefined : <ProjectHeaderFacts project={project} showBudgetFigures />}
+        facts={(showsOverview && overview.isPending) || contractBatchPending ? <ProjectHeaderFactsPending /> : <ProjectHeaderFacts project={project} showBudgetFigures />}
         detailsFacts={undefined}
         menuContent={(
           <>

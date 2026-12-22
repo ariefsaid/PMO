@@ -99,6 +99,7 @@
     "engineerTasks": "task overdue or due this week",
     "myTaskOverdueOne": "task overdue",
     "myTaskOverdueOther": "tasks overdue",
+    "myTasksLoading": "Your tasks",
     "myTaskDueTodayOne": "task due today",
     "myTaskDueTodayOther": "tasks due today",
     "returnedExpense": "expense claim returned",

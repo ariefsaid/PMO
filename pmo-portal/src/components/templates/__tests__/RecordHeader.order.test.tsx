@@ -95,7 +95,7 @@ describe('RecordHeader divider', () => {
     const { container } = render(<RecordHeader name="WO" status="Draft" stats={[{ label: 'Client', value: 'PHR' }]} />);
     const separators = container.querySelectorAll('[data-slot=separator]');
     expect(separators).toHaveLength(1);
-    expect(separators[0].nextElementSibling).toHaveClass('grid');
+    expect(separators[0].nextElementSibling!.querySelector(':scope > .grid')).not.toBeNull();
   });
 });
 
