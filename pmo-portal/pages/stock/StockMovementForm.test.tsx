@@ -12,6 +12,7 @@ import { pickOption } from '@/src/test/pickCombobox';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
 import stockId from '@/public/locales/id/stock.json';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { AppError } from '@/src/lib/appError';
 import { StockDispatchError } from '@/src/lib/stockDispatchError';
 
@@ -315,6 +316,52 @@ describe('StockMovementForm', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
     await waitFor(() => expect(documents.create).toHaveBeenCalled());
     expect(documents.create.mock.calls[0][0].lines[0]).toMatchObject({ itemId: 'i1', quantity: '10', unitCost: '5.125' });
+  });
+
+  it.each([
+    ['id', 'id-ID', '85.000', '85000'],
+    ['id', 'id-ID', '85,5', '85.5'],
+    ['en', 'en-US', '85,000', '85000'],
+    ['en', 'en-US', '85.5', '85.5'],
+  ])('posts a unit cost typed as "%s" locale text "%s" as the number the person means', async (lang, numberLocale, typed, posted) => {
+    await i18next.changeLanguage(lang);
+    setActiveLocale({ locale: lang, numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      renderForm('receive', 'Project Manager');
+      await pickOption(await screen.findByLabelText(/^(Warehouse|Gudang)/), /SITE-A/);
+      await userEvent.click(screen.getByRole('combobox', { name: /^(Item|Barang)/ }));
+      await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+      await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+      await userEvent.type(screen.getByLabelText(/^(Quantity|Kuantitas)/), '4');
+      await userEvent.type(screen.getByLabelText(/^(Unit cost|Biaya satuan)/), typed);
+      await userEvent.click(screen.getByRole('button', { name: /^(Receive 1 item|Terima 1 barang)/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /^(Post|Posting)/ }));
+      await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
+      expect(documents.create.mock.calls[0][0].lines[0].unitCost).toBe(posted);
+    } finally {
+      await i18next.changeLanguage('en');
+      resetActiveLocale();
+    }
+  });
+
+  it.each([['id', 'id-ID', '85.5'], ['en', 'en-US', '85,5']])('refuses an ambiguous unit cost in %s and posts nothing', async (lang, numberLocale, typed) => {
+    await i18next.changeLanguage(lang);
+    setActiveLocale({ locale: lang, numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      renderForm('receive', 'Project Manager');
+      await pickOption(await screen.findByLabelText(/^(Warehouse|Gudang)/), /SITE-A/);
+      await userEvent.click(screen.getByRole('combobox', { name: /^(Item|Barang)/ }));
+      await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+      await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+      await userEvent.type(screen.getByLabelText(/^(Quantity|Kuantitas)/), '4');
+      await userEvent.type(screen.getByLabelText(/^(Unit cost|Biaya satuan)/), typed);
+      await userEvent.click(screen.getByRole('button', { name: /^(Receive 1 item|Terima 1 barang)/ }));
+      expect(await screen.findAllByRole('alert')).not.toHaveLength(0);
+      expect(documents.create).not.toHaveBeenCalled();
+    } finally {
+      await i18next.changeLanguage('en');
+      resetActiveLocale();
+    }
   });
 
   it('shows no guessed currency while the organisation currency loads, and keeps the unit cost editable', async () => {

@@ -31,7 +31,7 @@ import { searchSpendApproverPeople } from '@/src/lib/db/spendApproverPeople';
 import { usePagedPickerSearch } from '@/src/hooks/usePagedPickerSearch';
 import { Constants } from '@/src/lib/supabase/database.types';
 import type { SpendApproverRow } from '@/src/lib/db/spendApprovers';
-import { formatMoneyInputValue } from '@/src/lib/format';
+import { formatMoneyInputValue, parseTypedMoneyAtScale } from '@/src/lib/format';
 
 /**
  * Administration › Spend approvers (#803, migration 0242, ADR-0075). Spend charged to a project and
@@ -512,7 +512,8 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, submitError, 
         errors.projectId = t('administration:admin.spendApprovers.form.projectRequired', 'Choose a project.');
       }
       const raw = v.minAmount.trim();
-      if (raw !== '' && !(Number.isFinite(Number(raw)) && Number(raw) >= 0)) {
+      // min_amount is an unscaled numeric; money is entered to 2 decimals, read in the viewer's number convention. Empty = no minimum, 0 is allowed.
+      if (raw !== '' && !(parseTypedMoneyAtScale(raw, 2) !== null && (parseTypedMoneyAtScale(raw, 2) ?? -1) >= 0)) {
         errors.minAmount = t('administration:admin.spendApprovers.tiers.amountInvalid', 'Enter an amount of zero or more.');
       }
       return errors;
@@ -528,7 +529,7 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, submitError, 
       const raw = v.minAmount.trim();
       const projectId = mode === 'project' ? v.projectId : null;
       const project = projectId ? projectOptions?.find((option) => option.value === projectId)?.label ?? projectId : null;
-      await onSubmit(v.profileId, projectId, raw === '' ? null : Number(raw), person?.label ?? v.profileId, project);
+      await onSubmit(v.profileId, projectId, raw === '' ? null : (parseTypedMoneyAtScale(raw, 2) ?? 0), person?.label ?? v.profileId, project);
     });
   };
 
