@@ -407,7 +407,7 @@
     "noAccessDescription": "Saldo awal tersedia untuk peran Finance dan Admin."
   },
   "setupWorkflows": {
-    "help": "Izinkan impor perintah kerja dan tampilkan ringkasan saldo awal untuk organisasi ini.",
+    "help": "Saat aktif: impor SPK dari berkas dan ringkasan Saldo awal di Keuangan.",
     "loading": "Memeriksa akses alur kerja penyiapan",
     "error": "Pengaturan ini tidak dapat dimuat atau disimpan. Coba lagi.",
     "configure": "Atur di Administrasi"

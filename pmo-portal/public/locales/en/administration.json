@@ -1552,7 +1552,7 @@
     },
     "workLinks": {
       "crewTools": "Crew tool reports",
-      "billingPlan": "Billing target and currency",
+      "billingPlan": "Billing target and steps",
       "billingSteps": "Billing steps",
       "purchaseTypes": "Purchase types",
       "materialRequests": "Material requests",
@@ -1605,6 +1605,7 @@
     "readOnly": "Only an Admin, an Equipment Manager or a Project Manager can change these targets."
   },
   "setupWorkflows": {
+    "admins": "Admin to ask: {{names}}.",
     "title": "Work order import and opening balances",
     "settings": "Settings",
     "label": "Work order import and opening balances",

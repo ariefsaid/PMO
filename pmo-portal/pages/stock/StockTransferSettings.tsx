@@ -1,3 +1,4 @@
+import { SettingFieldRow } from '@/src/components/admin/SettingFieldRow';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { useSettingsSaveBusy } from '@/src/components/admin/settingsSaveContext';
 import { useStockSettingDraft } from '@/src/components/stock/useStockSettingDraft';
@@ -18,6 +19,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ReservationSettings } from '@/src/components/stock/ReservationSettings';
 import { DsrStockIssueSetting } from '@/src/components/stock/DsrStockIssueSetting';
 
+/** On the Administration page the settings are ordinary rows of the card. Elsewhere they keep their framed box. */
+const Frame: React.FC<{ deferred: boolean; label: string; children: React.ReactNode }> = ({ deferred, label, children }) =>
+  deferred ? <>{children}</> : <InsetSection className="mt-2 space-y-4" aria-label={label}>{children}</InsetSection>;
+
 const ruleOf = (tag: { proof_required?: string; paper_required: boolean }): ProofRule => (tag.proof_required as ProofRule | undefined) ?? (tag.paper_required ? 'paper' : 'none');
 
 function ProofRow({ id, name, value, rules, deferred, readOnly, change }: { id: string; name: string; value: ProofRule; rules: { value: ProofRule; label: string }[]; deferred: boolean; readOnly: boolean; change: (fn: () => Promise<void>) => void }) {
@@ -25,7 +30,8 @@ function ProofRow({ id, name, value, rules, deferred, readOnly, change }: { id: 
   const pageSaving = useSettingsSaveBusy();
   const locked = readOnly || (deferred && pageSaving);
   const row = useStockSettingDraft(value, deferred && !readOnly, (v) => repo.settings.setTagProof(id, v), async () => { await qc.invalidateQueries({ queryKey: ['stock-tags'] }); });
-  return <li><SelectField label={name} disabled={locked} value={row.value ?? value} error={row.error} onChange={(v) => deferred ? row.set(v as ProofRule) : change(() => repo.settings.setTagProof(id, v as ProofRule))} options={rules} /><SettingsChangedMark changed={row.dirty} /></li>;
+  const field = <SelectField label={name} hideLabel={deferred} disabled={locked} value={row.value ?? value} error={deferred ? undefined : row.error} onChange={(v) => deferred ? row.set(v as ProofRule) : change(() => repo.settings.setTagProof(id, v as ProofRule))} options={rules} />;
+  return deferred ? <SettingFieldRow label={name} mark={<SettingsChangedMark changed={row.dirty} />} error={row.error}>{field}</SettingFieldRow> : <li>{field}<SettingsChangedMark changed={row.dirty} /></li>;
 }
 function QualityRow({ id, name, checked, deferred, readOnly, change, trackDraft }: { trackDraft: (id: string, dirty: boolean) => void; id: string; name: string; checked: boolean; deferred: boolean; readOnly: boolean; change: (fn: () => Promise<void>) => void }) {
   const qc = useQueryClient();
@@ -72,26 +78,26 @@ export const StockTransferSettings: React.FC<{ deferred?: boolean; readOnly?: bo
   if (!settings.data) return null;
   const rules: ProofRule[] = twoStep ? ['none', 'paper', 'confirmation', 'either'] : ['none', 'paper'];
   return (
-    <div className="my-3">
+    <div className={deferred ? 'contents' : 'my-3'}>
       {!deferred && <Button variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}>{t('transferSettings.manage')}</Button>}
       {(open || deferred) && (
-        <InsetSection className="mt-2 space-y-4" aria-label={t('transferSettings.manage')}>
+        <Frame deferred={deferred} label={t('transferSettings.manage')}>
           <ReservationSettings deferred={deferred} readOnly={readOnly} /><DsrStockIssueSetting deferred={deferred} readOnly={readOnly} />
           {(tags.isError || items.isError) && <ListState variant="error" title={t('transferSettings.loadError')} onRetry={() => { if (tags.isError) void tags.refetch(); if (items.isError) void items.refetch(); }} />}
           {(tags.data ?? []).length > 0 && (
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold">{t('transferSettings.proofPerTag')}</h3>
-              <ul className="space-y-2">{(tags.data ?? []).map((tag) => (
+            <div className={deferred ? 'contents' : 'space-y-2'}>
+              <h3 className={deferred ? 'px-4 pt-4 text-control font-semibold text-foreground' : 'text-sm font-semibold'}>{t('transferSettings.proofPerTag')}</h3>
+              <ul className={deferred ? 'contents' : 'space-y-2'}>{(tags.data ?? []).map((tag) => (
                 <ProofRow key={tag.id} id={tag.id} name={tag.name} value={ruleOf(tag as never)} deferred={deferred} readOnly={readOnly} change={(fn) => change.mutate(fn)} rules={rules.filter((r) => r !== 'paper' || tag.zero_cost).map((r) => ({ value: r, label: t(`proof.rule.${r}`) }))} />))}</ul>
             </div>)}
           {showQuality && (
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold">{t('transferSettings.qualityItems')}</h3>
-              <ul className="max-h-64 space-y-1 overflow-y-auto">{(items.data ?? []).filter((item) => twoStep || qualityDrafts.has(item.id)).map((i) => (
+            <div className={deferred ? 'px-4 py-4' : 'space-y-2'}>
+              <h3 className={deferred ? 'text-control font-semibold text-foreground' : 'text-sm font-semibold'}>{t('transferSettings.qualityItems')}</h3>
+              <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto">{(items.data ?? []).filter((item) => twoStep || qualityDrafts.has(item.id)).map((i) => (
                 <QualityRow trackDraft={trackDraft} key={i.id} id={i.id} name={`${i.code} - ${i.name}`} checked={(i as { needs_quality_check?: boolean }).needs_quality_check === true} deferred={deferred} readOnly={readOnly} change={(fn) => change.mutate(fn)} />))}</ul>
             </div>)}
-          {error && <p role="alert">{error}</p>}
-        </InsetSection>)}
+          {error && <p role="alert" className={deferred ? 'px-4 py-3 text-control text-destructive-text' : undefined}>{error}</p>}
+        </Frame>)}
     </div>
   );
 };
