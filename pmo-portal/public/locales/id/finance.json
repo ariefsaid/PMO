@@ -1107,6 +1107,7 @@
     "save_other": "Simpan {{count}} baris valid",
     "done": "Selesai",
     "disabledReason": "Tempel baris dengan kolom kategori dan jumlah terpetakan, dengan minimal satu baris valid.",
+    "noValidRows": "Belum ada baris yang bisa disimpan. Perbaiki baris yang ditandai tidak valid di bawah, atau tempel ulang.",
     "discardTitle": "Tutup tanpa menyelesaikan?",
     "discardBody": "Baris tempelan yang belum disimpan dan baris yang belum terkonfirmasi akan dibuang. Periksa baris anggaran setelahnya.",
     "discardConfirm": "Tutup",

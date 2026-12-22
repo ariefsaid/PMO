@@ -204,8 +204,12 @@ describe('AC-BUPOT-018 withholding-slip details', () => {
     fireEvent.change(futureMonth, { target: { value: '2099-01' } });
     fireEvent.blur(futureMonth);
     expect(screen.getByText('Choose a tax month no later than the current month.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    // A wrong date or month is a wrong value, not a missing one: Save stays on and a press refuses it before any request.
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
     expect(state.correct).not.toHaveBeenCalled();
+    expect(screen.getByText('Choose a slip date no later than today.')).toBeInTheDocument();
   });
 
   it('AC-BUPOT-018 bounds correction dates and months to the organization day across the month boundary', async () => {
