@@ -209,7 +209,7 @@ const QuantityChanges: React.FC = () => {
           <ListState variant="error" title={t('quantityChanges:list.error', 'Requests could not be loaded.')} onRetry={() => void list.refetch()} />
         ) : list.data.rows.length === 0 ? (
           <DataTable
-            tableId="quantity-change-list"
+            tableId="quantity-change-list-empty"
             embedded
             rows={[]}
             rowKey={(r: QcrListRow) => r.id}

@@ -19,6 +19,12 @@ const sameWidths = (a: Record<string, number>, b: Record<string, number>) => {
   return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
 };
 
+/** A page that ends a text in an ellipsis accepts a narrower column, so that text sets no least width. */
+const endsInEllipsis = (element: Element, cell: Element) => {
+  const clipped = element.closest('.truncate, .text-ellipsis');
+  return clipped !== null && clipped !== cell && cell.contains(clipped);
+};
+
 /** Measure the painted text rather than guessing from its formatted value or font. */
 export function useUnwrappedColumnWidths(
   scrollerRef: RefObject<HTMLDivElement | null>,
@@ -67,7 +73,7 @@ export function useUnwrappedColumnWidths(
           if (!column.unwrapped) {
             // A text column may wrap, but a button in it never does: its natural width is the least the column needs.
             for (const control of cell.querySelectorAll<HTMLElement>('button, [role=button], [data-slot=progress-cell]')) {
-              if (index === 0 || control.closest('.sr-only')) continue;
+              if (index === 0 || control.closest('.sr-only') || endsInEllipsis(control, cell) || control.querySelector('.truncate, .text-ellipsis')) continue;
               const width = Math.max(control.scrollWidth, control.offsetWidth);
               if (width > 0 && width < 400) next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(width + paddingOf(index, cell)));
             }
@@ -95,11 +101,11 @@ export function useUnwrappedColumnWidths(
               }
               texts.set(parent, text);
             }
-            for (const text of texts.values()) {
+            for (const [block, text] of texts) {
               if (text.width === 0) continue;
               const inset = Math.min(LEAD_ROOM, Math.max(0, text.left)) / zoom + paddingOf(index, cell) / 2;
               // Text that cannot wrap is cut in a narrower column.
-              if (text.nowrap && text.width < 400) next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(text.width / zoom + inset));
+              if (text.nowrap && !endsInEllipsis(block, cell) && text.width < 400) next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(text.width / zoom + inset));
               const longest = text.nowrap ? text.content.length : Math.max(...text.content.trim().split(/\s+/).map((part) => part.length));
               natural[column.key] = Math.max(natural[column.key] ?? 0, Math.ceil(text.width / zoom + inset) + 4);
               word[column.key] = Math.max(word[column.key] ?? 0, Math.ceil((text.width / zoom) * Math.min(1, (longest * 1.1) / text.content.trim().length) + inset));

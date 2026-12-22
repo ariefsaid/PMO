@@ -36,6 +36,20 @@ describe('DataTable grid column widths', () => {
     expect(width('Person') + width('Projects') + width('Hours')).toBeLessThanOrEqual(1000);
   });
 
+  it('takes no width from other columns for a text the page ends in an ellipsis', async () => {
+    layout();
+    const long = 'Synthetic surge device for the north roof'; // 8 px a letter
+    const clipped = (element: React.ReactNode): Column<Row>[] => [
+      columns[0], { key: 'title', header: 'Title', cell: () => element }, { ...columns[1], cell: () => 'word '.repeat(300) }, columns[2],
+    ];
+    const { unmount } = render(<DataTable<Row> rows={rows} columns={clipped(<div style={{ whiteSpace: 'nowrap' }}>{long}</div>)} rowKey={(row) => row.id} />);
+    await waitFor(() => expect(width('Title')).toBeGreaterThanOrEqual(long.length * 8));
+    unmount();
+    render(<DataTable<Row> rows={rows} columns={clipped(<div className="truncate" style={{ whiteSpace: 'nowrap' }}>{long}</div>)} rowKey={(row) => row.id} />);
+    await waitFor(() => expect(width('Projects')).toBeGreaterThan(500));
+    expect(width('Title')).toBeLessThan(long.length * 8);
+  });
+
   it('keeps compact rows compact', () => {
     render(<DataTable<Row> compactRows rows={rows} columns={columns} rowKey={(row) => row.id} />);
     for (const cell of within(screen.getAllByRole('row')[1]).getAllByRole('cell')) {
