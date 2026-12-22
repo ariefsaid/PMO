@@ -30,7 +30,7 @@ function ProofRow({ id, name, value, rules, deferred, readOnly, change }: { id: 
   const pageSaving = useSettingsSaveBusy();
   const locked = readOnly || (deferred && pageSaving);
   const row = useStockSettingDraft(value, deferred && !readOnly, (v) => repo.settings.setTagProof(id, v), async () => { await qc.invalidateQueries({ queryKey: ['stock-tags'] }); });
-  const field = <SelectField label={name} hideLabel={deferred} disabled={locked} value={row.value ?? value} error={deferred ? undefined : row.error} onChange={(v) => deferred ? row.set(v as ProofRule) : change(() => repo.settings.setTagProof(id, v as ProofRule))} options={rules} />;
+  const field = <SelectField label={name} hideLabel={deferred} fullWidth={deferred} disabled={locked} value={row.value ?? value} error={deferred ? undefined : row.error} onChange={(v) => deferred ? row.set(v as ProofRule) : change(() => repo.settings.setTagProof(id, v as ProofRule))} options={rules} />;
   return deferred ? <SettingFieldRow label={name} mark={<SettingsChangedMark changed={row.dirty} />} error={row.error}>{field}</SettingFieldRow> : <li>{field}<SettingsChangedMark changed={row.dirty} /></li>;
 }
 function QualityRow({ id, name, checked, deferred, readOnly, change, trackDraft }: { trackDraft: (id: string, dirty: boolean) => void; id: string; name: string; checked: boolean; deferred: boolean; readOnly: boolean; change: (fn: () => Promise<void>) => void }) {

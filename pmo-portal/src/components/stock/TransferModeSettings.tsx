@@ -55,7 +55,7 @@ export const TransferModeSettings: React.FC<{ deferred?: boolean; readOnly?: boo
     <>
       {fields.map((f) => (
         <SettingFieldRow key={f.key} label={f.label} help={f.help} mark={<SettingsChangedMark changed={f.dirty} />}>
-          <SelectField label={f.label} hideLabel value={f.value} disabled={locked} error={f.error} onChange={f.onChange} options={f.options} />
+          <SelectField label={f.label} hideLabel fullWidth value={f.value} disabled={locked} error={f.error} onChange={f.onChange} options={f.options} />
         </SettingFieldRow>
       ))}
       {error && <p role="alert" className="px-4 py-3 text-control text-destructive-text">{error}</p>}
