@@ -77,6 +77,13 @@ describe('fix-waiting item 3: a waiting record names who it waits for', () => {
   });
 
   describe('named role inputs', () => {
+    it('puts the role in brackets when asked', async () => {
+      await t.changeLanguage('id');
+      expect(waitingForText({ names: ['Depy Prayoga'], role: waitingRoleLabel('roleManager', t.t), roleInBrackets: true }, t.t)).toBe('Menunggu Depy Prayoga (manajer langsung)');
+      await t.changeLanguage('en');
+      expect(waitingForText({ names: ['Ani'], role: waitingRoleLabel('roleManager', t.t), roleInBrackets: true }, t.t)).toBe('Waiting for Ani (line manager)');
+    });
+
     it('formats named person and roleManager in English and Indonesian', async () => {
       await t.changeLanguage('en');
       expect(waitingForText({ names: ['Ani'], role: waitingRoleLabel('roleManager', t.t) }, t.t)).toBe('Waiting for Ani, line manager');
