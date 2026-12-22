@@ -62,7 +62,7 @@ test('JOB-E06-01 project manager filters Approvals by kind chip, pages to page 2
 
   const scopeGroup = page.getByTestId('approvals-scope-scroll').getByRole('group');
   await expect(scopeGroup).toBeVisible({ timeout: 15_000 });
-  await scopeGroup.getByRole('button', { name: /Procurement cases|Kasus pengadaan/i }).click();
+  await scopeGroup.getByRole('button', { name: /Procurement cases|Pengadaan/i }).click();
   await expect(page).toHaveURL(/scope=procurement/);
 
   await page.getByRole('searchbox').fill(tag);

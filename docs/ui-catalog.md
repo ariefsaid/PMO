@@ -146,6 +146,8 @@ until their move lands.
 | `DecisionNotice` | Block | An announced decision with its date or source and reason | A returned or withdrawn record explains the decision | `pages/quantityChanges/QuantityChangeDetail.tsx` |
 | `ActiveContextFilter` | Block | An announced contextual filter value with its clear action | A list is scoped to a customer, project or other context | `pages/sales-invoices/SalesInvoicesFilters.tsx` |
 | `FramedList` | Block | A divided list with a shared boundary | A short group of settings or record rows needs one frame | `pages/admin/OrderJobRolesSection.tsx` |
+| `DecisionOutcomeBanner` | Block | An announced success line after a decision that names the item and the next one, with a dismiss action | A queue decision succeeds and one message must replace the toast | `pages/Approvals.tsx` |
+| `decisionOutcomeContext` | Block | A context and `useDecisionSuccess` hook that route one decision message to the queue banner, or to a toast outside a queue | A decision component reports its success | `pages/approvals/ProcurementApprovalRow.tsx` |
 | `StatusNotice` | Block | A framed neutral, warning or error message with caller-controlled announcement semantics | A status or error needs a short message and optional recovery action | `pages/project-budget/DistributionGrid.tsx` |
 | `AccessDenied` | Block | A centred page-level access-denied or not-found card with a single Back action | A role reaches a page it cannot open or a record is missing | `src/components/finance/FinanceAccessDenied.tsx` |
 | `HelpPopover` | Block | A `?` trigger button backed by shadcn `Popover` that opens a short explanation | A figure, column or setting needs an interactive help note | `pages/ExecutiveDashboard.tsx` |

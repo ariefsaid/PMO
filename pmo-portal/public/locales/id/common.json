@@ -651,7 +651,7 @@
       "and": "dan",
       "noKinds": "persetujuan",
       "sub": "Tidak ada {{kinds}} menunggu di PMO. Dokumen ERPNext disetujui di ERPNext.",
-      "title": "Semua sudah beres"
+      "title": "Tidak ada yang menunggu Anda."
     },
     "employeeLinks": {
       "uxs30": {
@@ -710,7 +710,7 @@
     },
     "scope": {
       "all": "Semua",
-      "procurement": "Kasus pengadaan",
+      "procurement": "Pengadaan",
       "timesheets": "$t(common:terms.timesheet)",
       "expense": "Klaim biaya",
       "invoice": "Invoice pelanggan"

@@ -1,3 +1,4 @@
+import { useDecisionSuccess, useQueueReasonCopy } from '@/src/components/blocks/decisionOutcomeContext';
 import { DecisionBar } from '@/src/components/blocks/DecisionBar';
 import { useDecisionEvidenceBlocked } from '@/src/components/blocks/decisionBarContext';
 import { InlinePreviewPanel } from '@/src/components/blocks/InlinePreviewPanel';
@@ -94,6 +95,7 @@ function useApprovalDecision(onDecided?: () => string | void, blocked = false, i
   const { t } = useTranslation(['common', 'timesheets']);
   const { approve, reject } = useTimesheetMutations();
   const { toast } = useToast();
+  const decided = useDecisionSuccess();
   const [pending, setPending] = useState<PendingApproval | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const pendingBlocked = blocked || Boolean(pending && isIdBlocked?.(pending.id));
@@ -124,7 +126,7 @@ function useApprovalDecision(onDecided?: () => string | void, blocked = false, i
       );
       setPending(null);
       const nextTitle = onDecided?.();
-      toast(okHeadline, nextTitle ? `${okDetail}. ${t('timesheets:approvalQueue.nextItem', 'Next: {{title}}', { title: nextTitle })}` : okDetail, 'success');
+      decided(okHeadline, nextTitle ? `${okDetail}. ${t('timesheets:approvalQueue.nextItem', 'Next: {{title}}', { title: nextTitle })}` : okDetail);
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
       setDecisionError(detail ? joinSentences(headline, detail) : headline);
@@ -149,11 +151,13 @@ const ApprovalDecisionConfirm: React.FC<{
   onConfirm: (reason?: string) => void | Promise<void>;
 }> = ({ pending, loading, error, onCancel, onConfirm }) => {
   const { t } = useTranslation(['common', 'timesheets']);
+  const reasonCopy = useQueueReasonCopy('return', pending.name);
   if (pending.kind === 'return') {
     return (
       <ReasonDialog
         open
         kind="return"
+        {...reasonCopy}
         subject={t('timesheets:approvalQueue.returnSubject', "{{name}}'s timesheet", { name: pending.name })}
         loading={loading}
         error={error}
@@ -181,6 +185,8 @@ export interface TimesheetApprovalPreviewProps {
   sheet: TimesheetAwaitingApproval;
   surface?: 'panel' | 'inline';
   eligibleFromQueue?: boolean;
+  /** The approvals queue already shows the shared evidence header, so the preview skips its own. */
+  headerShown?: boolean;
   onDecided?: () => string | void;
   viewerId?: string;
   onRetryEvidence: () => void;
@@ -190,6 +196,7 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
   sheet,
   surface = 'panel',
   eligibleFromQueue = false,
+  headerShown = false,
   onDecided,
   viewerId,
   onRetryEvidence,
@@ -243,6 +250,7 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
     <>
       <div className={isInline ? 'space-y-2.5' : 'flex h-full flex-col'}>
         {ownSheet && <p role="status" className="text-control text-muted-foreground">{t('timesheets:approvalQueue.ownSheet', 'You submitted this timesheet. Another user must approve it.')}</p>}
+        {!headerShown && (
         <div className={isInline ? undefined : 'border-b border-border pb-4'}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
@@ -255,6 +263,7 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
             </div>
           </div>
         </div>
+        )}
 
         <div className={isInline ? undefined : 'min-h-0 flex-1 overflow-y-auto pt-4'}>
           {evidenceMissing ? <ListState variant="error" title={t('timesheets:approvalQueue.evidenceFailure', "Couldn't load decision evidence")} onRetry={onRetryEvidence} /> : rows.length === 0 ? (

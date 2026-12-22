@@ -651,7 +651,7 @@
       "and": "and",
       "noKinds": "approvals",
       "sub": "No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.",
-      "title": "You’re all caught up"
+      "title": "Nothing is waiting on you."
     },
     "employeeLinks": {
       "uxs30": {

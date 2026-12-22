@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectableTile } from '@/src/components/blocks/SelectableTile';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { cn } from '@/src/components/shadcn/cn';
 import { formatNumberWhole } from '@/src/lib/format';
@@ -24,18 +25,20 @@ export interface DecisionQueueRowProps {
   ruleId?: string;
 }
 
+/** A flat row: the chosen one has a tint and a left accent line, the others a divider from their list. */
+// The accent is a selection mark the approved picture draws on the chosen row, not a status stripe on a card.
+const rowShell = (selected: boolean) => cn('relative flex items-center gap-2 pl-2', selected && 'bg-secondary/70 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary');
+
 export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
   item,
   selected,
   onSelect,
-  emphasizeWait,
   bulk,
   procurementBulk,
   ruleId: sharedRuleId,
 }) => {
   const { t } = useTranslation();
   const ruleId = React.useId();
-  const overdue = emphasizeWait && item.urgency === 'overdue';
   const ageText = item.ageDays === null
     ? '—'
     : item.ageDays === 0
@@ -48,16 +51,14 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
 
   const requesterText = item.requester
     ?? (item.kind === 'procurement' ? t('approvalInbox:row.unknownRequester', 'Unknown requester') : null);
-  const metaParts = [
-    requesterText,
-    item.projectName && item.projectName !== requesterText ? item.projectName : null,
-  ].filter(Boolean);
+  const metaParts = [requesterText].filter(Boolean);
 
   const rowButton = (
     <SelectableTile
       fullWidth
       selected={selected}
       onClick={onSelect}
+      className="rounded-none border-0 bg-transparent px-3 py-2.5 hover:border-0 hover:bg-transparent"
       data-queue-key={item.key}
       data-queue-kind={item.kind}
     >
@@ -73,10 +74,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
           {item.code && <>{' · '}<span data-testid="queue-row-code" className="record-id">{item.code}</span></>}
           {' · '}<span data-testid="queue-row-kind">{item.kindLabel}</span>
         </span>
-        <span
-          data-testid="queue-row-age"
-          className={overdue ? 'shrink-0 font-medium tabular-nums text-destructive-text' : 'shrink-0 tabular-nums'}
-        >
+        <span data-testid="queue-row-age" className="shrink-0 tabular-nums">
           {ageText}
         </span>
       </div>
@@ -86,7 +84,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
   if (item.payload.kind === 'procurement' && procurementBulk && procurementBulk.approvableIds.has(item.payload.row.id)) {
     const row = item.payload.row;
     return (
-      <div className="flex items-center gap-2">
+      <div className={rowShell(selected)}>
         <Checkbox
           checked={procurementBulk.selected.has(row.id)}
           onChange={() => procurementBulk.toggleSelected(row.id)}
@@ -101,7 +99,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
   if (item.payload.kind === 'timesheets' && bulk && bulk.approvableIds.has(item.payload.row.id)) {
     const row = item.payload.row;
     return (
-      <div className="flex items-center gap-2">
+      <div className={rowShell(selected)}>
         <Checkbox
           checked={bulk.selected.has(row.id)}
           onChange={() => bulk.toggleSelected(row.id)}
@@ -116,22 +114,24 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
     );
   }
 
-  if (isBulkKind(item.kind)) return rowButton;
+  if (isBulkKind(item.kind)) return <div className={rowShell(selected)}>{rowButton}</div>;
 
   const describedBy = sharedRuleId ?? ruleId;
+  const rule = bulkRuleText(item.kind, t);
   return (
-    <div className="flex items-center gap-2">
-      <Checkbox
-        disabled
-        checked={false}
-        onChange={() => undefined}
-        label={t('approvalInbox:row.selectItem', 'Select {{title}}', { title: item.title })}
-        describedBy={describedBy}
-      />
-      <div className="min-w-0 flex-1">
-        {rowButton}
-        {!sharedRuleId && <p id={ruleId} className="mt-1 px-3 text-control text-muted-foreground">{bulkRuleText(item.kind, t)}</p>}
-      </div>
+    <div className={rowShell(selected)}>
+      <Tooltip content={rule}>
+        <Checkbox
+          disabled
+          checked={false}
+          onChange={() => undefined}
+          label={t('approvalInbox:row.selectItem', 'Select {{title}}', { title: item.title })}
+          describedBy={describedBy}
+        />
+      </Tooltip>
+      {/* In the mixed queue the sentence is the box's description and tooltip only; one line above names it when one kind is filtered. */}
+      {!sharedRuleId && <span id={ruleId} className="sr-only">{rule}</span>}
+      <div className="min-w-0 flex-1">{rowButton}</div>
     </div>
   );
 };
@@ -189,7 +189,7 @@ export const QueuePagination: React.FC<QueuePaginationProps> = ({
   return (
     <div
       data-testid="approvals-queue-pagination"
-      className="mt-3 flex flex-col gap-2 border-t border-border pt-3"
+      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border px-2 py-3"
     >
       <p
         role="status"
