@@ -291,7 +291,7 @@ export function DataTableGrid<Row>({
       const unwrapped = col.kind === 'date' || isNumericColumn(col);
       const declaredMin = columnMinSize(col);
       const minSize = Math.max(declaredMin ?? 120, contentWidths[col.key]
-        ?? (!sortableColumn(col) && React.isValidElement(col.header) ? 0 : headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? '')));
+        ?? headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? ''));
       const declaredMax = columnMaxSize(col);
       const maxSize = declaredMax === undefined ? undefined : Math.max(declaredMax, minSize);
       const saved = columnSizing[col.key];
