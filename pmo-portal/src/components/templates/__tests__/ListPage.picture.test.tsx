@@ -24,7 +24,7 @@ describe('the list toolbar as the approved picture draws it', () => {
 
   it('shows the column chooser as its name only, with no hidden count', () => {
     render(<ListPage title="Work orders" columnsConfig={{
-      columns: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], hiddenKeys: new Set(['b']), onChange: vi.fn(), onReset: vi.fn(),
+      listId: 'picture-test', columns: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], hiddenKeys: new Set(['b']), onChange: vi.fn(), onReset: vi.fn(),
     }} />);
     expect(screen.getByTestId('list-columns-button')).toHaveTextContent(/^Columns$/);
     expect(screen.queryByTestId('list-columns-hidden-count')).toBeNull();
