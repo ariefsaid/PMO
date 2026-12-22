@@ -109,7 +109,7 @@ function SortMenu({ spec, clientKey, clientTitle, sort, onSortChange }: { spec: 
           <ArrowUpDownIcon aria-hidden className="size-3.5" />{t('finance:receivables.sort', 'Sort')}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent align="start" className="min-w-56">
         <DropdownMenuRadioGroup value={value} onValueChange={(next) => {
           const chosen = options.find((option) => `${option.key}:${option.dir}` === next);
           if (chosen) onSortChange({ key: chosen.key, dir: chosen.dir });
