@@ -4,7 +4,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
-import { Figure } from '@/src/components/blocks/figures';
+import { Figure, StatTiles } from '@/src/components/blocks/figures';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -40,10 +40,7 @@ export const BillingSection: React.FC<Props> = ({ contractHref = null, billing, 
   const row = billing?.row ?? null;
   const pm = perMonth?.months;
   const monthsNewestFirst = pm ? [...pm.months].reverse() : [];
-  const fig = (k: string, label: string, v: number) => (
-    <div key={k} className="min-w-0" data-testid={`billing-${k}`}><dt className="text-control text-muted-foreground">{label}</dt>
-      <dd className="break-words"><Figure>{formatTableMoney(v, row!.currency) ?? '—'}</Figure></dd></div>
-  );
+  const fig = (k: string, label: string, v: number) => ({ label, value: formatTableMoney(v, row!.currency) ?? '—', testId: `billing-${k}` });
   const link = contractHref
     ? <Link to={contractHref} className="text-control font-medium text-primary-text hover:underline" data-testid="wo-billing-contract-link">{t('billing.openContract', 'Claims and invoices')}</Link>
     : undefined;
@@ -57,13 +54,15 @@ export const BillingSection: React.FC<Props> = ({ contractHref = null, billing, 
           {!billingHold.pending && !billingHold.failed && !row && <p className="text-control text-muted-foreground">{t('billing.noFigures', 'No billing figures for this work order yet.')}</p>}
           {row && (
             // #3131: columns follow the card's own width, not the viewport, so a long amount wraps to a new row instead of running off.
-            <dl className="grid gap-x-6 gap-y-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))]">
-              {fig('invoiced', t('billing.invoiced', 'Invoiced'), row.invoiced)}
-              {fig('pending', t('billing.pending', 'Pending'), row.pending)}
-              {fig('paid', t('billing.paid', 'Paid'), row.paid)}
-              {fig('remaining', t('billing.remaining', 'Remaining'), row.remaining)}
-              {!row.figuresComplete && <p className="col-span-full text-control text-muted-foreground">{t('billing.incomplete', 'Some invoices could not be totalled, so these figures are incomplete.')}</p>}
-            </dl>
+            <div className="flex min-w-0 flex-col gap-3">
+              <StatTiles columns={4} tiles={[
+                fig('invoiced', t('billing.invoiced', 'Invoiced'), row.invoiced),
+                fig('pending', t('billing.pending', 'Pending'), row.pending),
+                fig('paid', t('billing.paid', 'Paid'), row.paid),
+                fig('remaining', t('billing.remaining', 'Remaining'), row.remaining),
+              ]} />
+              {!row.figuresComplete && <p className="text-control text-muted-foreground">{t('billing.incomplete', 'Some invoices could not be totalled, so these figures are incomplete.')}</p>}
+            </div>
           )}
         </RecordSection>
       )}
