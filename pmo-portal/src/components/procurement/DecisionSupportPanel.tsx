@@ -293,7 +293,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   const leftLabel = t('decisionSupport.leftAfterPurchase', 'Left after this purchase');
   const leftTooltip = t('decisionSupport.leftAfterPurchaseTooltip', 'Budget minus recorded spending, open orders, reserved requests and this purchase, each counted once, before tax.');
   // The figures Left is made of, in the order it subtracts them (plain-string labels; each layout dresses them).
-  type Part = { key: string; label: string; value: string; sub?: string; exactValue?: string };
+  type Part = { key: string; label: string; value: string; sub?: string; exactValue?: string; failed?: boolean };
   const procurementPart: Part = {
     key: 'procurement',
     label: t('decisionSupport.thisProcurement', 'Procurement total'),
@@ -327,6 +327,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
     label: t('decisionSupport.budgetUsed', 'Budget used'),
     value: '—',
     exactValue: t('decisionSupport.budgetUsedUnknown', 'Budget used is unknown or unavailable.'),
+    failed: true,
   } : null;
   const budgetPart: Part = { key: 'budget', label: t('decisionSupport.projectBudget', 'Project budget'), value: formatCurrency(budgetAmount, budgetCurrency) };
   const leftTile: StatTile | null = requestInOtherCurrency ? null : spendingKnown ? {
@@ -347,7 +348,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
     // Outside a figure scope the tile states the reason; inside one the page reports it once.
   };
   // The strip aligns labels and figures across each row itself (alignRows), so a label is plain text.
-  const asTile = (part: Part): StatTile => ({ label: part.label, value: part.value, ...(part.sub ? { sub: part.sub } : {}), ...(part.exactValue ? { exactValue: part.exactValue } : {}) });
+  const asTile = (part: Part): StatTile => ({ label: part.label, value: part.value, ...(part.sub ? { sub: part.sub } : {}), ...(part.exactValue ? { exactValue: part.exactValue } : {}), ...(part.failed ? { error: true, onRetry: () => { void positions.refetch(); }, retrying: positions.isFetching } : {}) });
   const tiles: StatTile[] = [
     asTile(procurementPart),
     asTile(reservedPart),

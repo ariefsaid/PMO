@@ -160,8 +160,7 @@ export const AgentCostMetrics: React.FC<AgentCostMetricsProps> = ({
     return (
       <ListState
         variant="error"
-        title={t('agentCost.errorTitle', "Couldn't load agent cost metrics")}
-        sub={t('usage.errorSub', 'The request failed. Check your connection and try again.')}
+        section={t('agentCost.overview', 'Agent cost overview')}
         onRetry={onRetry}
       />
     );
@@ -206,7 +205,7 @@ export const AgentCostMetrics: React.FC<AgentCostMetricsProps> = ({
             single-cohort statistic. */}
         <p className="mb-3 text-control text-muted-foreground">{t('agentCost.across', 'Across all actions and months.')}</p>
         <FigureScope>
-          <StatTiles tiles={tiles} columns={5} />
+          <StatTiles tiles={tiles.map((tile) => ({ ...tile, keepWhenUnknown: true }))} columns={5} />
           <FigureHiddenLine className="mt-3 text-control text-muted-foreground" />
         </FigureScope>
       </div>

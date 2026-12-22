@@ -90,7 +90,6 @@
     "notFound": "Kas lapangan tidak ditemukan",
     "notFoundSub": "Tidak ada, atau Anda tidak memiliki akses.",
     "position": "Posisi",
-    "positionError": "Gagal memuat posisi kas",
     "positionErrorSub": "Angka tidak ditampilkan dan tindakan dijeda sampai posisi dimuat.",
     "archived": "Diarsipkan",
     "floatRef": "Referensi {{id}}",

@@ -252,9 +252,9 @@ describe('Procurement drawer body', () => {
     for (const section of [documents, items]) {
       expect(within(section).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     }
-    // The plain, muted card the Documents section used to hand-roll is gone: its failure is now the
-    // SAME destructive-tinted alert card the Line items section uses.
-    expect(within(documents).getByRole('alert').className).toContain('border-destructive/30');
+    // Inside a panel the shared failure is plain, with no tinted frame, and both sections draw it the same.
+    expect(within(documents).getByRole('alert').className).toBe(within(items).getByRole('alert').className);
+    expect(within(documents).getByRole('alert').className).not.toContain('border-destructive');
 
     await userEvent.click(within(documents).getByRole('button', { name: 'Retry' }));
     expect(detailState.refetch).toHaveBeenCalledTimes(1);

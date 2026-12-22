@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { rollupProject, type CostAmountLine, type PvaWorkOrder, type PlanLine } from '@/src/lib/workOrderPlanVsActual';
 import { formatTableMoney } from '@/src/lib/format';
 import { PlanVsActualSection } from './PlanVsActualSection';
+import { CostFigures } from './CostFigures';
 
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' } }) }));
 const work: PvaWorkOrder = { id: 'w', woNumber: 'W1', title: 'Work', status: 'Issued', currency: 'IDR', revenue: '0.00', revenueComplete: true };
@@ -15,6 +16,21 @@ function show(w = work, lines = [line()], plans = [plan]) {
   const query = { data: { workOrders, plans, split: null, rollup: rollupProject({ workOrders, lines, plans, split: null, restricted: false }) }, isPending: false, isError: false, refetch: vi.fn() };
   return render(<MemoryRouter><PlanVsActualSection workOrderId="w" query={query} disciplines={[]} /></MemoryRouter>);
 }
+describe('cost figures states', () => {
+  it('every tile keeps an icon, and a loading tile shows a skeleton with no number', () => {
+    render(<MemoryRouter><CostFigures loading retry={vi.fn()} /></MemoryRouter>);
+    const tiles = within(screen.getByTestId('wo-cost-figures')).getAllByTestId(/^wo-cost-figure-/);
+    expect(tiles).toHaveLength(6);
+    tiles.forEach((tile) => { expect(tile.querySelector('svg')).not.toBeNull(); expect(within(tile).getByTestId('kpi-skeleton')).toBeInTheDocument(); expect(tile.textContent).not.toMatch(/\d|—/); });
+    expect(screen.queryByTestId('wo-cost-figures-recovery')).toBeNull();
+  });
+  it('a failed read keeps six tiles with Retry and no number', () => {
+    const retry = vi.fn();
+    render(<MemoryRouter><CostFigures failed retry={retry} /></MemoryRouter>);
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(6);
+    expect(screen.getByTestId('wo-cost-figures').textContent).not.toMatch(/\d|—/);
+  });
+});
 describe('cost figures and footer', () => {
   it('shows six figures with canonical values and explains a real zero', () => {
     show();

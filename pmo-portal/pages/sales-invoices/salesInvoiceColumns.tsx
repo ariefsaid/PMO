@@ -273,7 +273,7 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
   };
   const displayColumns = embedded
     // ponytail: e-Faktur lives in the drawer and the export on the embedded list, so the money columns fit at 1440.
-    ? [invoiceColumn, clientColumn, statusColumn, dueColumn, deliveryColumn, amountColumn, outstandingColumn, { ...efakturColumn, exportOnly: true }]
+    ? [clientColumn, invoiceColumn, statusColumn, dueColumn, deliveryColumn, amountColumn, outstandingColumn, { ...efakturColumn, exportOnly: true }]
     : columns;
   // AC-L10N-052: the download carries each row's own ISO code beside amount (export-only). Everything the
   // screen no longer shows (customer, invoice and received dates, the e-Faktur pair) stays in the download.

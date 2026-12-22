@@ -77,6 +77,10 @@ describe('timesheet week on the library data grid (owner ruling 21 Dec)', () => 
     expect(screen.getByTestId('tsgrid-grand-total')).toHaveTextContent('0');
     expect(table.contains(screen.getByTestId('timesheets-empty'))).toBe(true);
     expect(table.contains(screen.getByTestId('timesheets-add-project-control'))).toBe(true);
+    // Browser journeys find an empty week by "no row totals, empty line shown": the empty line and
+    // the add-row line are body rows too, so a bare "tbody tr" count no longer means "has rows".
+    expect(table.querySelectorAll('[data-testid^="tsgrid-row-total-"]')).toHaveLength(0);
+    expect(table.querySelectorAll('tbody tr').length).toBeGreaterThan(0);
   });
 
   it('keeps the add row and draft in the phone day view', () => {

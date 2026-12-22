@@ -89,6 +89,10 @@
   },
   "billing": {
     "noFigures": "Belum ada angka penagihan untuk $t(common:terms.clientWorkOrder) ini.",
+    "zeroInvoiced": "Belum ada invoice diajukan",
+    "zeroPending": "Tidak ada yang menunggu pembayaran",
+    "zeroPaid": "Belum ada pembayaran diterima",
+    "zeroRemaining": "Tidak ada sisa",
     "invoiced": "Ditagihkan",
     "pending": "Menunggu",
     "paid": "Dibayar",

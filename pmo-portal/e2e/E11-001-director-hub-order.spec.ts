@@ -10,7 +10,7 @@ import { overrideProfile } from './support/profile-override';
  * Role job as the organisation's director (the seeded Executive persona `exec@acme.test` — the
  * seed has no `director@mp-pmo.test` account): open the home dashboard, read the waiting block
  * first, follow a waiting row to the place its decision is made. Read-only navigation; the
- * follow-up group opens on its own tab when the queue splits (AC-1117's pattern).
+ * follow-up group shows beside the decisions when the queue splits.
  */
 
 /** Pin the signed-in persona's resolved locale to en for this journey, whatever the shared DB says. */
@@ -57,8 +57,6 @@ test.describe('story 11.1 — the director dashboard order', () => {
       await expect(page).toHaveURL(destination);
       return;
     }
-    const followTab = waits.getByRole('tab', { name: /^Follow-up work/ });
-    if (await followTab.count()) await followTab.click();
     const row = waits.getByRole('listitem').filter({ has: page.getByRole('link') }).first().getByRole('link');
     await expect(row).toBeVisible();
     const href = await row.getAttribute('href');

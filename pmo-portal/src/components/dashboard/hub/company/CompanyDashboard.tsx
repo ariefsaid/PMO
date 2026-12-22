@@ -84,7 +84,7 @@ const tableHold = <ListState variant="loading" shape="rows" rows={4} />;
 // #3490: the chart's own code is a separate chunk, so the opening screen does not parse and run it for its first paint.
 const PlanVsActualChart = React.lazy(() => import('./PlanVsActualChart').then((module) => ({ default: module.PlanVsActualChart })));
 
-type TileOpts = { icon?: IconName; tone?: KPITone; label?: string; sublabel?: string; linkLabel?: string; caption?: string; reason?: string; link?: { to: string; label: string }; hide?: boolean; trend?: number[]; trendLabel?: string };
+type TileOpts = { icon?: IconName; tone?: KPITone; label?: string; sublabel?: string; linkLabel?: string; caption?: string; reason?: string; link?: { to: string; label: string }; hide?: boolean; trend?: number[]; trendLabel?: string; compact?: boolean };
 const MARGIN_HINT_KEY = 'pmo.home.marginTile';
 /** The order of "waits on you" rows per role (a row is drawn only when its count is above zero). */
 const WAIT_ORDER: Record<'Executive' | 'Admin' | 'Finance', string[]> = {
@@ -283,7 +283,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       : figureStatus;
     // While loading, the caption line is held (a blank line) so the tile is already its filled height. Every band
     // caption is read whole, wrapping when a language needs it: a phone has no hover for a cut-off title.
-    return <KPITile key={figure.id} testId={status.error ? `figure-error-${figure.id}` : undefined} error={status.error} onRetry={() => status.retry?.()} icon={opts.icon ?? 'grid'} tone={opts.tone ?? 'blue'} label={label} sublabel={opts.sublabel} value={money?.primaryValue ?? null} exactValue={money?.primaryExact} facts={money?.footerFacts} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={opts.linkLabel ?? label} loading={status.pending} help={helpText[figure.id]} trend={opts.trend} trendLabel={opts.trendLabel} />;
+    return <KPITile key={figure.id} testId={status.error ? `figure-error-${figure.id}` : undefined} error={status.error} onRetry={() => status.retry?.()} icon={opts.icon ?? 'grid'} tone={opts.tone ?? 'blue'} label={label} sublabel={opts.sublabel} value={money?.primaryValue ?? null} exactValue={money?.primaryExact} facts={money?.footerFacts} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={opts.linkLabel ?? label} loading={status.pending} help={helpText[figure.id]} trend={opts.trend} trendLabel={opts.trendLabel} compact={opts.compact} />;
   };
 
   const supplier = todayFigure('supplier-payables');
@@ -467,6 +467,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     </div>
   );
   // Each tile carries its own error, so one failed read never hides the healthy figures beside it.
+  /** A quiet label over a group of the hub (Position, Lists): small capitals, no heading level, no frame. */
+  const groupLabel = (id: string, text: string) => <p data-testid={`group-label-${id}`} className="mb-2 text-control font-medium uppercase tracking-wide text-muted-foreground">{text}</p>;
   const tilesRow = (tileList: React.ReactNode[]) => <KPIRow panelInset dashboardCount={tileList.length} className="max-[639px]:grid-cols-2" aria-label={t('dashboard:hub.company.keyFigures', 'Company figures')}>{tileList}</KPIRow>;
 
   if (overview) {
@@ -497,10 +499,10 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       );
     })() : undefined;
     const bandTiles = [
-      moneyTile(todayFigure('contract-on-hand'), { icon: 'doc', tone: 'blue', label: t('hub.company.contractOnHandShort', 'Contract on hand'), sublabel: t('hub.company.excludingTax', 'excl. tax'), linkLabel: t('figures.contractOnHand', 'Contract on hand · excl. tax'), caption: onHandCount === undefined ? '' : t('home.signedContractCount', { count: onHandCount, defaultValue_one: '{{count}} with a signed contract', defaultValue_other: '{{count}} with a signed contract' }), reason: t('home.reasonContract', 'contract values are missing') }),
-      moneyTile(invoiced, { icon: 'invoices', tone: 'violet', label: t('home.invoiced', 'Invoiced'), caption: periodLabel, trend: figures.trendInvoicedByMonth && figures.trendInvoicedByMonth.length >= 3 ? figures.trendInvoicedByMonth.map((month) => month.amount) : undefined, trendLabel: t('home.invoicedByMonth', 'Invoiced · last 12 completed months') }),
-      moneyTile(collected, { ...collectedOpts, icon: 'payments', tone: 'green', trend: !collectedUnsynced && figures.collectedByMonth && trendMonths.length >= 3 ? trendMonths.map((month) => figures.collectedByMonth?.get(month) ?? 0) : undefined, trendLabel: t('home.collectedByMonth', 'Collected · last 12 completed months') }),
-      moneyTile(leftToBill, { icon: 'clock', tone: 'amber', label: t('home.leftToBill', 'Left to bill'), caption: leftToBillNote ?? t('home.onSignedContracts', 'On signed contracts') }),
+      moneyTile(todayFigure('contract-on-hand'), { compact: !finance, icon: 'doc', tone: 'blue', label: t('hub.company.contractOnHandShort', 'Contract on hand'), sublabel: t('hub.company.excludingTax', 'excl. tax'), linkLabel: t('figures.contractOnHand', 'Contract on hand · excl. tax'), caption: onHandCount === undefined ? '' : t('home.signedContractCount', { count: onHandCount, defaultValue_one: '{{count}} with a signed contract', defaultValue_other: '{{count}} with a signed contract' }), reason: t('home.reasonContract', 'contract values are missing') }),
+      moneyTile(invoiced, { compact: !finance, icon: 'invoices', tone: 'violet', label: t('home.invoiced', 'Invoiced'), caption: periodLabel, trend: figures.trendInvoicedByMonth && figures.trendInvoicedByMonth.length >= 3 ? figures.trendInvoicedByMonth.map((month) => month.amount) : undefined, trendLabel: t('home.invoicedByMonth', 'Invoiced · last 12 completed months') }),
+      moneyTile(collected, { ...collectedOpts, compact: !finance, icon: 'payments', tone: 'green', trend: !collectedUnsynced && figures.collectedByMonth && trendMonths.length >= 3 ? trendMonths.map((month) => figures.collectedByMonth?.get(month) ?? 0) : undefined, trendLabel: t('home.collectedByMonth', 'Collected · last 12 completed months') }),
+      moneyTile(leftToBill, { compact: !finance, icon: 'clock', tone: 'amber', label: t('home.leftToBill', 'Left to bill'), caption: leftToBillNote ?? t('home.onSignedContracts', 'On signed contracts') }),
       // Finance keeps its fifth card. One label in every state: the figure is always the known amount (AC-1414).
       finance && ((marginStatus.pending && marginShownBefore) || marginStatus.error || margin?.amounts)
         ? moneyTile(margin, { icon: 'chart-column', tone: 'blue', label: t('hub.company.knownMarginShort', 'Known margin'), sublabel: t('hub.company.onBilledWork', 'on billed work'), linkLabel: t('hub.company.knownMarginOnBilledWork', 'Known margin on billed work'), caption: t('home.marginCaption', 'Billed revenue less spending') }) : null,
@@ -518,6 +520,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         retry={retryOwed} />
     );
     // 900px and wider: Project health is the work queue, one table across the page. A phone keeps the list.
+    const positionLabel = groupLabel('position', t('home.groupPosition', 'Position · {{period}}', { period: periodLabel }));
     const healthState = !afterFirstData || projectsPending ? <ListState variant="loading" shape="rows" rows={5} section={t('home.projectHealth', 'Project health')} waiting={dashboardWaiting} readKey={dashboardReadKey} />
       : projectsError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} holdClass="min-h-[480px]" retrying={dashboardHold.retrying} onRetry={figures.dashboardRetry} quiet /> : undefined;
     // Director: the table sits in two thirds of the page, so the contract column shows only where it fits (1440px and wider, or below 1100px).
@@ -609,7 +612,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             rowClasses={{ main: 'max-sm:order-first' }}
           >
             {/* Director: the four figure tiles first, then Project health (two thirds) beside Waits on you (one third). */}
-            {!finance && <div ref={bandRef}>{tilesRow(bandTiles)}</div>}
+            {!finance && <div ref={bandRef}>{positionLabel}{tilesRow(bandTiles)}</div>}
             {!finance && (
               <div key="main" data-testid="health-waits-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 {healthCard}
@@ -619,7 +622,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             {/* Finance: Menunggu Anda first at full width, then Kesehatan proyek, then the position figures. */}
             {finance && waits}
             {finance && healthCard}
-            {finance && <div ref={bandRef}>{tilesRow(bandTiles)}</div>}
+            {finance && <div ref={bandRef}>{positionLabel}{tilesRow(bandTiles)}</div>}
             {billingBand}
             {finance ? owedCard : (
               <DashboardPair fit>
@@ -629,6 +632,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             )}
             {lowerRows}
             {/* Group 4: the list links, SPK and work in hand. */}
+            {groupLabel('lists', t('home.groupLists', 'Lists'))}
             <DashboardPair fit>
               <div ref={workOrdersRef}><WorkOrdersTile enabled={near(workOrdersNear)} /></div>
               <div ref={workInHandRef}><WorkInHandSummary testId="dashboard-work-in-hand" enabled={near(workInHandNear)} /></div>

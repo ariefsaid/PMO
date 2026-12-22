@@ -1,7 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -187,16 +186,16 @@ describe('CompanyDashboard queue groups', () => {
     expect(more).toHaveTextContent('Open all 6 approvals');
   });
 
-  it('a mixed queue shows two parallel groups with their own counts, and every approval and follow-up destination stays reachable', async () => {
+  it('a mixed queue shows two columns at once with their own counts, and every approval and follow-up destination stays reachable', async () => {
     h.needs = { items: [followUp], approvals: [approval], availableApprovals: [approval] };
     renderDashboard('Executive');
     const queue = await screen.findByTestId('waits-on-you');
-    expect(within(queue).getByRole('tab', { name: /To decide\s*1/ })).toBeInTheDocument();
-    expect(within(queue).getByRole('tab', { name: /Follow-up work\s*7/ })).toBeInTheDocument();
-    expect(within(queue).getByTestId('waits-count')).toHaveTextContent('8 entries in total');
+    expect(within(queue).queryByRole('tab')).toBeNull();
+    expect(within(queue).getByRole('heading', { name: /To decide\s*1/ })).toBeInTheDocument();
+    expect(within(queue).getByRole('heading', { name: /Follow-up work\s*7/ })).toBeInTheDocument();
+    expect(within(queue).queryByTestId('waits-count')).toBeNull();
     expect(within(queue).getByRole('link', { name: /Site lighting/ })).toHaveAttribute('href', '/procurement/p1');
     expect(within(queue).getByRole('link', { name: 'All 1 approvals' })).toHaveAttribute('href', '/approvals');
-    await userEvent.click(within(queue).getByRole('tab', { name: /Follow-up work/ }));
     expect(within(queue).getByRole('link', { name: /7 client invoices overdue/ })).toHaveAttribute('href', '/finance/receivables?overdue=true');
   });
 
@@ -205,17 +204,15 @@ describe('CompanyDashboard queue groups', () => {
     renderDashboard('Executive');
     const queue = await screen.findByTestId('waits-on-you');
     // E11-REQ-04: a missing waiting source shows the known count as a lower bound ("8+"), never a final-looking total.
-    expect(within(queue).getByTestId('waits-count')).toHaveTextContent('8+');
-    expect(within(queue).getByTestId('waits-count')).toHaveTextContent('at least 8');
     expect(within(queue).getByTestId('waits-breakdown')).toHaveTextContent('may rise');
-    expect(within(queue).getByRole('tab', { name: /Follow-up work.*at least 7/ })).toBeInTheDocument();
+    expect(within(queue).getByRole('heading', { name: /Follow-up work.*at least 7/ })).toBeInTheDocument();
   });
 
-  it('a failed follow-up source keeps the known total as a lower bound too', async () => {
+  it('a failed follow-up source marks the counts as a lower bound too', async () => {
     h.needs = { items: [followUp], approvals: [approval], availableApprovals: [approval], isError: true };
     renderDashboard('Executive');
     const queue = await screen.findByTestId('waits-on-you');
-    expect(within(queue).getByTestId('waits-count')).toHaveTextContent('8+');
+    expect(within(queue).getByRole('heading', { name: /To decide.*at least 1/ })).toBeInTheDocument();
   });
 
   it('a lone approval with no follow-up work is one compact list with no tabs', async () => {

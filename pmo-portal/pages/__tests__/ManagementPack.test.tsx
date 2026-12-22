@@ -191,7 +191,7 @@ describe('AC-MMP-013 honest states', () => {
   it('AC-MMP-013: a failed load shows the error and no figures', () => {
     h.query = { data: undefined, isPending: false, isError: true, error: new Error('boom'), refetch: vi.fn() };
     renderPage();
-    expect(screen.getByText("Couldn't load Reports")).toBeInTheDocument();
+    expect(screen.getByText("Reports could not be loaded.")).toBeInTheDocument();
     expect(screen.queryAllByTestId(/^pack-cell-/)).toHaveLength(0);
     expect(screen.queryByText(/[^\d]0[.,]00\b/)).toBeNull();
   });
@@ -532,7 +532,8 @@ describe('Management pack design polish', () => {
     const refetch = vi.fn();
     h.query = { data: undefined, isPending: false, isError: true, error: new Error('network unavailable'), refetch };
     const transportView = renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    // Each failed figure and the section offer Retry; the section's is last.
+    await userEvent.click(screen.getAllByRole('button', { name: 'Retry' }).at(-1)!);
     expect(refetch).toHaveBeenCalledOnce();
     transportView.unmount();
 

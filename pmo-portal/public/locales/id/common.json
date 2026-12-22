@@ -974,7 +974,7 @@
         "upTo30": "0–30 hari"
       },
       "columns": {
-        "advance": "Uang muka",
+        "advance": "Uang muka karyawan",
         "age": "Umur (hari)",
         "claimant": "Pengaju",
         "outstanding": "Belum diselesaikan",
@@ -1519,7 +1519,7 @@
           "recoveryPct": "Isi persentase di atas 0 dan paling tinggi 100, dengan paling banyak 3 angka desimal"
         },
         "kind": "Jenis tagihan",
-        "kindDownPayment": "Uang muka",
+        "kindDownPayment": "Uang muka klien",
         "kindProgress": "Progres: kuantitas terhadap bill of quantities",
         "linesLegend": "Kuantitas yang ditagih",
         "noLines": "Tidak ada baris bill of quantities dalam cakupan ini.",
@@ -1564,7 +1564,7 @@
         },
         "evidenceNeeded": "Lampirkan bukti sebelum menerbitkan",
         "kind": {
-          "downPayment": "Uang muka",
+          "downPayment": "Uang muka klien",
           "progress": "Progres"
         },
         "new": "Tagihan baru",
@@ -3080,7 +3080,6 @@
     "deleteDraft": "Hapus draf",
     "archive": "Arsipkan",
     "cloneToRevise": "Salin untuk revisi",
-    "somethingWentWrongFetchingTheBudgetData": "Terjadi kesalahan saat mengambil data anggaran.",
     "createBudgetVersion": "Buat versi anggaran?",
     "makeThisTheActiveBudget": "Jadikan anggaran ini aktif?",
     "cloneToANewDraft": "Salin menjadi draf baru?",
@@ -3205,7 +3204,6 @@
     "paymentCreated": "Pembayaran dibuat",
     "viewArchived": "Tampilan diarsipkan",
     "invoiceCount": "{{count}} invoice",
-    "budgetLoadFailed": "Anggaran tidak dapat dimuat",
     "createVersion": "Buat versi",
     "activateVersion": "Aktifkan versi",
     "cloneVersion": "Salin versi",
@@ -3390,7 +3388,6 @@
     "noAccessTitle": "Anda tidak memiliki akses ke laporan",
     "noAccessSub": "Laporan keuangan tersedia untuk peran Finance, Executive, dan Admin.",
     "errorTitle": "Laporan gagal dimuat",
-    "errorSub": "Permintaan gagal. Periksa koneksi Anda lalu coba lagi.",
     "invalidRange": "Pilih bulan awal pada atau sebelum bulan laporan, paling jauh 24 bulan.",
     "emptyTitle": "Tidak ada proyek untuk dilaporkan",
     "projectsAsAt": "Proyek per {{month}}",

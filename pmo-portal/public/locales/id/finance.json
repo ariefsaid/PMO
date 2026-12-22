@@ -157,6 +157,13 @@
     "stepClosed": "Selesai",
     "lateShort": "Terlambat {{n}} hari",
     "client": "Klien",
+    "invoiceNumberName": "Nomor invoice",
+    "sort": "Urutkan",
+    "sortMenu": "Urutan",
+    "sortAsc": "{{name}}, A ke Z",
+    "sortDesc": "{{name}}, Z ke A",
+    "sortLow": "{{name}}, kecil ke besar",
+    "sortHigh": "{{name}}, besar ke kecil",
     "invoiceColumn": "Invoice",
     "delivery": "Pengiriman",
     "projectManager": "Manajer proyek",
@@ -237,8 +244,8 @@
     "overdueCount_one": "{{count}} lewat jatuh tempo",
     "overdueCount_other": "{{count}} lewat jatuh tempo",
     "overduePercent": "{{percent}}% dari piutang",
-    "nextDue": "jatuh tempo berikutnya {{date}}",
-    "vsLastMonth": "{{delta}} dibanding bulan lalu",
+    "nextDue": "berikut {{date}}",
+    "vsLastMonth": "{{delta}} vs bulan lalu",
     "statusPartlyPaidLate_one": "Dibayar sebagian · Terlambat {{n}} hari",
     "statusPartlyPaidLate_other": "Dibayar sebagian · Terlambat {{n}} hari",
     "filters": "Filter",
@@ -249,9 +256,9 @@
     "allocation": "Alokasi",
     "unappliedOnly": "Ada kas belum teralokasi",
     "groupStatus": "Kelompokkan menurut: Status",
-    "overdueContext": "melewati tanggal jatuh tempo",
-    "dueSoonContext": "jatuh tempo dalam 30 hari",
-    "receivedContext": "pembayaran bulan ini"
+    "overdueContext": "lewat jatuh tempo",
+    "dueSoonContext": "belum dibayar",
+    "receivedContext": "pembayaran tercatat"
   },
   "invoices": {
     "clearProject": "Hapus filter proyek"

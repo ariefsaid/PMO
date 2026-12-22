@@ -284,6 +284,7 @@
     }
   },
   "categories": {
+    "section": "Cost by category",
     "atPlan": "At plan",
     "comparableSubtotal": "Comparable categories subtotal",
     "noComparable": "No comparable categories",
@@ -300,7 +301,7 @@
     "over": "Over plan",
     "near": "Near limit",
     "within": "Within plan",
-    "empty": "No cost records are shown in this work order’s cost summary. No direct costs are counted in {{currency}}.",
+    "empty": "No costs are recorded for this work order yet.",
     "openCosts": "Open costs",
     "emptyWithRecords": "No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency.",
     "unnamed": "Unnamed item",
@@ -310,7 +311,9 @@
     "showAllCosts": "Show all costs",
     "moreLines_one": "Show {{count}} more line",
     "moreLines_other": "Show {{count}} more lines",
-    "moreLinesBatch": "Show {{shown}} more ({{remaining}} left)"
+    "moreLinesBatch": "Show {{shown}} more ({{remaining}} left)",
+    "notCounted": "Not counted yet",
+    "allocated": "allocated"
   },
   "figures": {
     "plan": "Cost plan",

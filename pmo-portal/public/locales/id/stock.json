@@ -459,7 +459,7 @@
     },
     "receiveBar": {
       "connectionLost": "Koneksi terputus. Kami belum dapat memastikan apakah penerimaan sudah disimpan.",
-      "inputKept": "Data yang Anda isi tetap tersimpan.",
+      "inputKept": "Isian Anda masih ada.",
       "disabled": "Terima barang",
       "submit_one": "Terima {{count}} barang",
       "submit_other": "Terima {{count}} barang",
@@ -469,7 +469,9 @@
       "enterUnitCost": "Isi biaya satuan dulu",
       "linesLoading": "Barang masih dimuat",
       "linesFailed": "Barang belum termuat",
-      "notKeeper": "Hanya penjaga gudang ini yang dapat memposting"
+      "notKeeper": "Hanya penjaga gudang ini yang dapat memposting",
+      "notSaved": "Penerimaan belum tersimpan.",
+      "cause": "Koneksi atau server bermasalah."
     },
     "sections": {
       "where": "Lokasi",
@@ -514,7 +516,7 @@
     "quantity": "Kuantitas",
     "unitCost": "Biaya satuan",
     "unitPlaceholder": "satuan",
-    "unitCostBlindHelper": "Biaya ini tidak akan terlihat lagi oleh Anda.",
+    "unitCostBlindHelper": "Tidak terlihat lagi oleh Anda",
     "unitCostBlind": "Biaya satuan (tidak akan terlihat lagi oleh Anda)",
     "occurredOn": "Tanggal",
     "occurredOnHelp": "Kosongkan untuk hari ini.",
@@ -566,7 +568,15 @@
     "itemAskToAdd": "Anda tidak dapat menambah barang. Minta orang yang mengelola material untuk menambahkannya. Formulir ini tetap seperti sekarang.",
     "itemRequestAsk": "Minta \"{{name}}\" ditambahkan",
     "itemRequestSent": "Terkirim. Pengelola katalog sudah diberi tahu. Formulir ini tetap seperti sekarang.",
-    "itemRequestNobody": "Belum ada orang di organisasi Anda yang dapat menambah material. Minta administrator."
+    "itemRequestNobody": "Belum ada orang di organisasi Anda yang dapat menambah material. Minta administrator.",
+    "submitCount": {
+      "transfer_one": "Posting transfer stok {{count}} barang",
+      "transfer_other": "Posting transfer stok {{count}} barang",
+      "issue_one": "Posting pengeluaran {{count}} barang",
+      "issue_other": "Posting pengeluaran {{count}} barang",
+      "return_one": "Posting pengembalian stok {{count}} barang",
+      "return_other": "Posting pengembalian stok {{count}} barang"
+    }
   },
   "count": {
     "sections": {
@@ -627,7 +637,9 @@
     "workOrderNoun": "Perintah kerja",
     "workOrderNounPlural": "Perintah kerja",
     "workOrderEmpty": "Proyek ini belum memiliki perintah kerja aktif.",
-    "workOrderHelp": "Opsional: catat selisih hitungan ke perintah kerja ini."
+    "workOrderHelp": "Opsional: catat selisih hitungan ke perintah kerja ini.",
+    "postCount_one": "Posting hitungan {{count}} barang",
+    "postCount_other": "Posting hitungan {{count}} barang"
   },
   "consumption": {
     "from": "Dari bulan",
@@ -1365,7 +1377,9 @@
     "lines": "Baris pesanan",
     "qualityTitle": "Pemeriksaan mutu",
     "receipts": "Penerimaan",
-    "countedColumn": "Dihitung"
+    "countedColumn": "Dihitung",
+    "recordCount_one": "Catat penerimaan {{count}} baris",
+    "recordCount_other": "Catat penerimaan {{count}} baris"
   },
   "materialCompletion": {
     "title": "Penyelesaian material",
