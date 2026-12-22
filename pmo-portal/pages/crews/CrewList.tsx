@@ -352,6 +352,12 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
       {!crews.isPending && !crews.isError && (
         <DataTable<CrewRow> rows={rows} columns={columns} showColumnChooser
           toolbarStart={<SearchMini value={crewQuery} onChange={(e) => setCrewQuery(e.target.value)} placeholder={t('crews:search', 'Search crews')} aria-label={t('crews:search', 'Search crews')} containerClassName="w-64" />} paginateRows total={rows.length} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }} rowKey={(c) => c.id} tableId="crews-table"
+          mobileCardDetails={(c) => <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-control">
+            {columns.filter((column) => !['name', 'code'].includes(column.key)).map((column) => {
+              const value = column.cell(c);
+              return value == null || value === false ? null : <div key={column.key} className="min-w-0"><dt className="text-label text-muted-foreground">{column.header}</dt><dd className="min-w-0">{value}</dd></div>;
+            })}
+          </dl>}
           onActivate={(c) => setSelected(c.id)}
           rowLabel={(c) => t('crews:rowLabel', 'Show the people in {{name}}', { name: c.name })}
           rowMenu={(c) => (canManage ? [{ label: t('crews:archive', 'Archive'), onClick: () => setArchiving(c) }] : [])}
