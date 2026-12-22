@@ -9,7 +9,7 @@ import { cn } from '@/src/components/shadcn/cn';
 import { buttonVariants } from '@/src/components/shadcn/button';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
-import { RecordShell } from '@/src/components/templates/RecordShell';
+import { RecordShell, RecordShellSkeleton } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -314,7 +314,7 @@ const WorkOrderDetail: React.FC = () => {
     return (docs.data ?? []).filter((d) => (d.work_order_id === id && !isMicrosoftFolder(d)) || ids.has(d.id));
   }, [docs.data, acceptances, claimDocs.data, id]);
 
-  if (wo.isPending || (wo.data && wo.data.id !== id)) return <><BackBar label={backLabel} phoneOnly onBack={goBack} /><ListState variant="loading" shape="detail" rows={5} /></>;
+  if (wo.isPending || (wo.data && wo.data.id !== id)) return <><BackBar label={backLabel} phoneOnly onBack={goBack} /><RecordShellSkeleton /></>;
   if (wo.isError) {
     return <><BackBar label={backLabel} phoneOnly onBack={goBack} />
       <ListState variant="error" title={t('errorTitle', "Couldn't load this work order")} onRetry={() => void wo.refetch()} /></>;
@@ -397,6 +397,10 @@ const WorkOrderDetail: React.FC = () => {
     const count = countForArea(key);
     return { value: key, label: areaLabels[key], count: count ? count : null, countPresentation: 'inline' as const };
   });
+  const headerFactHelp = [
+    { id: 'header-progress', title: t('headerFacts.helpProgressTitle', 'Progress'), body: t('headerFacts.helpProgressBody', 'The share of contract lines accepted so far, weighted by the value of each line.') },
+    ...(maySeePrices ? [{ id: 'header-value', title: t('headerFacts.helpValueTitle', 'Order value'), body: t('headerFacts.helpValueBody', 'The agreed value of this work order. It is hidden for roles that may not see prices.') }] : []),
+  ];
   const areasLabel = t('pageIndex.label', 'Sections of this work order');
   // The record's own lines sit between the header and the section navigation: what the record is
   // waiting for, why it was cancelled, its supply risk, and today's safety doorway.
@@ -438,7 +442,7 @@ const WorkOrderDetail: React.FC = () => {
             className="[&>[data-slot=separator]]:mt-2 [&>[data-slot=separator]+div]:mt-2"
             hiddenFix={t('headerFacts.hiddenFix', 'Ask an administrator for access')}
             stats={[
-              { label: t('project', 'Project'), title: project?.name, value: <span className="line-clamp-2"><Link className={cn(buttonVariants({ variant: 'link' }), 'inline h-auto whitespace-normal p-0 text-left font-semibold text-primary-text')} to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link></span> },
+              { label: t('project', 'Project'), wide: true, title: project?.name, value: <span className="line-clamp-2"><Link className={cn(buttonVariants({ variant: 'link' }), 'inline h-auto whitespace-normal p-0 text-left font-semibold text-primary-text')} to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link></span> },
               { label: t('client', 'Client'), value: project?.client?.name ?? '—' },
               !maySeePrices
                 ? { label: t('orderValue', 'Order value'), value: null, state: 'hidden' as const }
@@ -446,12 +450,12 @@ const WorkOrderDetail: React.FC = () => {
                   ? { label: t('orderValue', 'Order value'), value: null, state: 'unknown' as const, caption: t('headerFacts.unknown', 'Not yet known') }
                   : { label: t('orderValue', 'Order value'), figure: true, value: <span data-testid="wo-order-value">{formatTableMoney(row.order_value, row.currency ?? '') ?? '—'}</span>, caption: Number(row.order_value) === 0 ? t('headerFacts.zeroValue', 'No order value recorded') : undefined },
               allocations.isError || boq.isError || bastList.isError
-                ? { label: t('complete', 'Complete'), value: null, state: 'failed' as const }
+                ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'failed' as const }
                 : allocations.isPending || boq.isPending || bastList.isPending || !checksReady
-                  ? { label: t('complete', 'Complete'), value: null, state: 'loading' as const }
+                  ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'loading' as const }
                   : progress?.overallPercent == null
-                    ? { label: t('complete', 'Complete'), value: null, state: 'unknown' as const, caption: t('headerFacts.unknown', 'Not yet known') }
-                    : { label: t('complete', 'Complete'), figure: true, value: <span data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span>, caption: progress.overallPercent === 0 ? t('headerFacts.zeroProgress', 'No progress recorded') : t('headerFacts.progressBasis', 'By contract value') },
+                    ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'unknown' as const, caption: t('headerFacts.unknown', 'Not yet known') }
+                    : { label: t('headerFacts.progress', 'Progress'), figure: true, value: <span data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span>, caption: progress.overallPercent === 0 ? t('headerFacts.zeroProgress', 'No progress recorded') : t('headerFacts.progressBasis', 'Weighted by contract line value') },
             ]}></RecordHeader></div>
         }
         beforeTabs={
@@ -461,7 +465,8 @@ const WorkOrderDetail: React.FC = () => {
           </div>
         }
         back={{ label: backLabel, onBack: goBack }}
-        tabsEnd={help.length > 0 ? <AreaHelpButton subject={areaLabels[area]} entries={help} /> : undefined}
+        // Every tab keeps the help at the end of the row: a tab with no definitions of its own defines the header facts.
+        tabsEnd={<AreaHelpButton subject={areaLabels[area]} entries={help.length > 0 ? help : headerFactHelp} />}
         items={tabItems}
         value={area}
         onChange={setArea}

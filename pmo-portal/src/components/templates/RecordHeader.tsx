@@ -35,6 +35,8 @@ export interface PageStat {
   title?: string;
   /** When `compactStatsOnMobile` is set, facts marked secondary sit behind a tap on phone (<640px) so the active content starts above the fold. */
   secondaryOnMobile?: boolean;
+  /** A long fact (a project name) takes the whole row on a phone. It keeps one column on a wide screen. */
+  wide?: boolean;
   /** A basis caption under the value, 6 words or fewer ("By contract value"). */
   caption?: React.ReactNode;
   /**
@@ -270,7 +272,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             {stats.map((s, i) => (
               // Each fact spans two rows of the header's grid: every label sits on the first (bottom-aligned, so labels
               // share one baseline even when one wraps), every value starts at the top of the second.
-              <div key={i} hidden={hasExtraStats && i >= 3 && !extraStatsOpen} className={cn('row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0.5', hasExtraStats && i >= 3 && !extraStatsOpen && 'hidden', hasSecondaryStats && s.secondaryOnMobile && !mobileStatsOpen && 'max-sm:hidden')}>
+              <div key={i} hidden={hasExtraStats && i >= 3 && !extraStatsOpen} className={cn('row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0.5', s.wide && 'max-sm:col-span-full', hasExtraStats && i >= 3 && !extraStatsOpen && 'hidden', hasSecondaryStats && s.secondaryOnMobile && !mobileStatsOpen && 'max-sm:hidden')}>
                 <div className="self-end text-xs font-medium text-muted-foreground">{s.label}</div>
                 <div className="flex min-w-0 max-w-full flex-col gap-0.5 self-start">
                 {s.state === 'loading' ? (

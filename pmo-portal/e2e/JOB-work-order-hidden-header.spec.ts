@@ -25,7 +25,7 @@ test('an engineer reads the work order header without a hidden price', async ({ 
     await page.goto(`/work-orders/${order.id}`);
     const header = page.getByTestId('record-header');
     await expect(header.getByRole('heading', { name: `${run} works` })).toBeVisible();
-    for (const label of ['Project', 'Client', 'Order value', 'Complete']) await expect(header.getByText(label, { exact: true })).toBeVisible();
+    for (const label of ['Project', 'Client', 'Order value', 'Progress']) await expect(header.getByText(label, { exact: true })).toBeVisible();
     await expect(header.getByText(/order value is hidden for your role/i)).toBeVisible();
     await expect(header.getByTestId('wo-order-value')).toHaveCount(0);
     await expect(header).not.toContainText('150,000');

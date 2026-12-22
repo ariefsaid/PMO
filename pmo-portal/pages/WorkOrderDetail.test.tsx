@@ -295,8 +295,9 @@ describe('WorkOrderDetail', () => {
     const header = screen.getByTestId('record-header');
     expect(within(header).getByRole('heading', { name: 'Pump install' })).toBeVisible();
     expect(within(header).getByText('WO-0007')).toBeVisible();
-    for (const label of ['Project', 'Client', 'Order value', 'Complete']) expect(within(header).getByText(label)).toBeVisible();
+    for (const label of ['Project', 'Client', 'Order value', 'Progress']) expect(within(header).getByText(label)).toBeVisible();
     expect(within(header).getByTestId('wo-complete')).toHaveTextContent('50%');
+    expect(within(header).getByText('Weighted by contract line value')).toBeVisible();
     expect(within(header).queryByTestId('record-header-details-toggle')).toBeNull();
   });
 
@@ -566,6 +567,18 @@ describe('WorkOrderDetail', () => {
     expect(h.reads.disciplines).toEqual([false]);
   });
 
+  it('draws the header-shaped skeleton while the record loads, with a back link and no generic detail silhouette', async () => {
+    h.wo = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    await renderPage();
+    expect(screen.getByTestId('record-shell-skeleton')).toBeInTheDocument();
+    expect(document.querySelector('[data-skeleton-shape="detail"]')).toBeNull();
+  });
+
+  it('gives the project fact the whole row on a phone', async () => {
+    await renderPage();
+    expect(within(screen.getByTestId('record-header')).getByText('Project').parentElement).toHaveClass('max-sm:col-span-full');
+  });
+
   it('#3079 first load reads only what the first tab shows; the others wait for their tab', async () => {
     await renderPage();
     // Scope tab: the record, its lines and scope figures, the open counts on the tab strip. Nothing from the other tabs.
@@ -655,6 +668,11 @@ describe('WorkOrderDetail', () => {
     expect(screen.getByRole('heading', { name: 'Pump install' })).toBeInTheDocument();
     expect(screen.getByTestId('wo-area-tabs')).toBeTruthy();
     expect(screen.getByTestId('wo-area-select')).toBeTruthy();
+  });
+  it('keeps the help control at the end of the tab row on the first tab too, defining the header facts', async () => {
+    await renderPage();
+    const help = await screen.findByRole('button', { name: /^About / });
+    expect(screen.getByTestId('wo-area-tabs')).toContainElement(help);
   });
   it('places the page help control beside the tab row', async () => {
     await renderPage('cost');
