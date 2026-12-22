@@ -183,6 +183,59 @@ it('clears a saved single-form term after the server fills its plural', async ()
   await waitFor(() => expect(within(screen.getByTestId('term-row-workOrder-en')).getByRole('textbox', { name: 'Plural' })).toHaveValue('Ticket'));
 });
 
+it('admin saves materialRequest and imprest in both languages, then resets only those terms through the real controls while retaining an unrelated override', async () => {
+  const { MemoryRouter } = await import('react-router');
+  permissions.write = true;
+  type Stored = { en: Record<string, { singular: string; plural: string }>; id: Record<string, { singular: string; plural: string }> };
+  const store: Stored = { en: { workOrder: { singular: 'Job card', plural: 'Job cards' } }, id: {} };
+  vi.mocked(listOrgTerminology).mockReset().mockImplementation(async () => JSON.parse(JSON.stringify(store)) as Stored);
+  save.mockReset().mockImplementation(async (input: { key: string; locale: 'en' | 'id'; singular: string; plural: string }) => {
+    store[input.locale][input.key] = { singular: input.singular, plural: input.plural };
+  });
+  reset.mockReset().mockImplementation(async (key: string, locale: 'en' | 'id') => {
+    delete store[locale][key];
+  });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><ToastProvider><SettingsSaveProvider administration><SettingsSaveAction /><AdministrationTerminology /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+
+  const fill = (key: 'materialRequest' | 'imprest', en: [string, string], id: [string, string]) => {
+    const enRow = screen.getByTestId(`term-row-${key}-en`);
+    const idRow = screen.getByTestId(`term-row-${key}-id`);
+    fireEvent.change(within(enRow).getByRole('textbox', { name: 'Singular' }), { target: { value: en[0] } });
+    fireEvent.change(within(enRow).getByRole('textbox', { name: 'Plural' }), { target: { value: en[1] } });
+    fireEvent.change(within(idRow).getByRole('textbox', { name: 'Singular' }), { target: { value: id[0] } });
+    fireEvent.change(within(idRow).getByRole('textbox', { name: 'Plural' }), { target: { value: id[1] } });
+  };
+  await screen.findByTestId('term-card-materialRequest');
+  fill('materialRequest', ['Material order', 'Material orders'], ['Pesanan material', 'Pesanan material']);
+  fill('imprest', ['Field float', 'Field floats'], ['Dana lapangan', 'Dana lapangan']);
+  fireEvent.click(within(screen.getByTestId('form-footer')).getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(4));
+  expect(save).toHaveBeenCalledWith({ key: 'materialRequest', locale: 'en', singular: 'Material order', plural: 'Material orders' });
+  expect(save).toHaveBeenCalledWith({ key: 'materialRequest', locale: 'id', singular: 'Pesanan material', plural: 'Pesanan material' });
+  expect(save).toHaveBeenCalledWith({ key: 'imprest', locale: 'en', singular: 'Field float', plural: 'Field floats' });
+  expect(save).toHaveBeenCalledWith({ key: 'imprest', locale: 'id', singular: 'Dana lapangan', plural: 'Dana lapangan' });
+  await waitFor(() => expect(screen.queryByTestId('form-footer')).not.toBeInTheDocument());
+  expect(store.en.workOrder).toEqual({ singular: 'Job card', plural: 'Job cards' });
+
+  fireEvent.click(within(screen.getByTestId('term-card-materialRequest')).getByRole('button', { name: 'Reset' }));
+  fireEvent.click(within(screen.getByTestId('term-card-imprest')).getByRole('button', { name: 'Reset' }));
+  fireEvent.click(within(screen.getByTestId('form-footer')).getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(reset).toHaveBeenCalledTimes(4));
+  expect(reset).toHaveBeenCalledWith('materialRequest', 'en');
+  expect(reset).toHaveBeenCalledWith('materialRequest', 'id');
+  expect(reset).toHaveBeenCalledWith('imprest', 'en');
+  expect(reset).toHaveBeenCalledWith('imprest', 'id');
+  expect(reset).not.toHaveBeenCalledWith('workOrder', 'en');
+  await waitFor(() => expect(screen.queryByTestId('form-footer')).not.toBeInTheDocument());
+  expect(store).toEqual({ en: { workOrder: { singular: 'Job card', plural: 'Job cards' } }, id: {} });
+  expect(within(screen.getByTestId('term-row-materialRequest-id')).getByRole('textbox', { name: 'Singular' })).toHaveValue('');
+  expect(within(screen.getByTestId('term-row-imprest-id')).getByRole('textbox', { name: 'Singular' })).toHaveValue('');
+  expect(within(screen.getByTestId('term-row-workOrder-en')).getByRole('textbox', { name: 'Singular' })).toHaveValue('Job card');
+  expect(within(screen.getByTestId('term-card-materialRequest')).getByRole('button', { name: 'Reset' })).toBeDisabled();
+  expect(within(screen.getByTestId('term-card-imprest')).getByRole('button', { name: 'Reset' })).toBeDisabled();
+  expect(within(screen.getByTestId('term-card-workOrder')).getByRole('button', { name: 'Reset' })).toBeEnabled();
+});
+
 it('marks a staged term field and clears the mark on the section Reset without writing', async () => {
   const { MemoryRouter } = await import('react-router');
   permissions.write = true;
