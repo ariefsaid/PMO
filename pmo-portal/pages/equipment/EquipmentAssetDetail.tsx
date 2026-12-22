@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Switch } from '@/src/components/blocks/Switch';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine } from '@/src/components/templates/RecordHolderLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordDateActivity } from '@/src/components/blocks/ActivityPanel';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -312,7 +313,7 @@ const EquipmentAssetDetail: React.FC = () => {
       back={{ label: t('equipment:assets.title', 'Assets'), onBack: () => navigate('/equipment/assets') }}
       items={[{ value: 'overview', label: t('equipment:assets.overview', 'Overview') }]} value="overview" onChange={() => undefined}
       ariaLabel={t('equipment:assets.sections', 'Asset sections')} idBase="equipment-asset"
-      header={<RecordHeader className="max-sm:[&_h1]:break-normal max-sm:[&_h1]:text-base" primaryAction={<Link className={buttonClasses('primary')} to="/equipment/availability">{t('equipment:nav.availability', 'Availability')}</Link>} dockPrimaryOnMobile menuItems={[{ key: 'hours', testId: 'asset-hours-log', label: t('equipment:assets.hoursLog', 'Hours log for this machine'), onSelect: () => navigate(`/equipment?view=hours&asset=${encodeURIComponent(asset.id)}`) }]} panelInset clampNameOnMobile statusNoShrinkOnMobile icon={<Icon name="equipment" />} name={asset.name}
+      header={<RecordHeader holder={<RecordHolderLine />} primaryAction={<Link className={buttonClasses('primary')} to="/equipment/availability">{t('equipment:nav.availability', 'Availability')}</Link>} dockPrimaryOnMobile menuItems={[{ key: 'hours', testId: 'asset-hours-log', label: t('equipment:assets.hoursLog', 'Hours log for this machine'), onSelect: () => navigate(`/equipment?view=hours&asset=${encodeURIComponent(asset.id)}`) }]} panelInset clampNameOnMobile statusNoShrinkOnMobile icon={<Icon name="equipment" />} name={asset.name}
         status={<span className="flex items-center gap-2"><StatusPill variant="neutral">{rented ? t('equipment:assets.rented', 'Rented') : t('equipment:assets.owned', 'Owned')}</StatusPill><StatusPill variant={clientPassVariant(asset.client_pass_status)}>{clientPassLabel(t, asset.client_pass_status)}</StatusPill></span>}
         meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>{asset.code}</span>

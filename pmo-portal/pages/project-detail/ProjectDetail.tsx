@@ -1,7 +1,6 @@
 import { BudgetFirstContentProvider } from './BudgetFirstContent';
 import { useBudgetFirstContent } from './BudgetFirstContentContext';
 import { usePermission } from '@/src/auth/usePermission';
-import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { ProjectStatementCatalogueProvider } from './ProjectStatementCatalogue';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { pickClassification } from '@/src/lib/projectClassification';
@@ -153,7 +152,6 @@ const SalesHistoryDisclosure: React.FC<{ projectId: string; className: string }>
  * A pipeline deal gets the deal banner above the tabs. Activity opens in a drawer from the Overview foot.
  */
 const ProjectDetailBody: React.FC = () => {
-  const showInlineBudget = useIsDesktop(640);
   const { ready: budgetContentReady } = useBudgetFirstContent();
   const may = usePermission();
   const incidentsOn = useFeature('incidents');
@@ -322,8 +320,8 @@ const ProjectDetailBody: React.FC = () => {
     <>
       <ProjectDetailHeader project={project} holder={isPipelineRecord || !project.pm?.full_name?.trim() ? undefined : <RecordHolderLine holder={project.pm.full_name.trim()} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={() => setActivityOpen(true)} />} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
         primaryAction={primaryActionAllowed ? <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /> : undefined}
-        facts={(showsOverview && overview.isPending) || contractBatchPending ? undefined : <ProjectHeaderFacts project={project} showBudgetFigures={showInlineBudget} />}
-        detailsFacts={!showInlineBudget && !(showsOverview && overview.isPending) && !contractBatchPending ? <ProjectHeaderFacts project={project} showBudgetFigures /> : undefined}
+        facts={(showsOverview && overview.isPending) || contractBatchPending ? undefined : <ProjectHeaderFacts project={project} showBudgetFigures />}
+        detailsFacts={undefined}
         menuContent={(
           <>
             <React.Suspense fallback={<ListState variant="loading" rows={2} />}><ProjectDetailRail project={project} detailsOnly /></React.Suspense>

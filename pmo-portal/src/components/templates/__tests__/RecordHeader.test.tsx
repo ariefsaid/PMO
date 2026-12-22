@@ -6,6 +6,14 @@ import { MemoryRouter, Link } from 'react-router';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 describe('RecordHeader', () => {
+  it('places a ready-made facts row after the held line, and gives the status pill its leading dot', () => {
+    render(<RecordHeader name="P" status={<span data-slot="badge">Berjalan</span>} holder={<p>Held by A</p>} factsRow={<div>Facts here</div>} />);
+    const held = screen.getByText('Held by A');
+    const facts = screen.getByText('Facts here');
+    expect(held.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('Berjalan').parentElement?.className).toContain('before:rounded-full');
+  });
+
   it('lets a long fact take the whole row on a phone and stay one column on a wide screen', () => {
     render(<RecordHeader name="WO" status="Draft" stats={[{ label: 'Project', value: 'A long project name', wide: true }, { label: 'Client', value: 'ACME' }]} />);
     const wide = screen.getByText('Project').parentElement!;

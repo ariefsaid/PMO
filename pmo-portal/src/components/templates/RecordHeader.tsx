@@ -77,6 +77,8 @@ export interface RecordHeaderProps {
   holderEnd?: React.ReactNode;
   /** Current holder and next step, above the facts. */
   holder?: React.ReactNode;
+  /** A ready-made facts row (a page with its own fact cells), placed after the held line like the stats. */
+  factsRow?: React.ReactNode;
   /** The key-facts row under the title (label + value pairs). */
   stats?: PageStat[];
   /** The fix named in the hidden-figure line, such as "Ask an administrator for access". */
@@ -150,6 +152,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   metaId,
   metaFullWidth = false,
   stats: allStats,
+  factsRow,
   hiddenFix,
   holder,
   holderEnd,
@@ -244,7 +247,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             {recordNumber != null && <span className="record-id shrink-0 text-sm text-muted-foreground">{recordNumber}</span>}
             {status != null && status !== false && <span className={cn(
               // The pill is never cut: its words wrap before they would ellipsize.
-              'min-w-0 max-w-full self-baseline [overflow-wrap:anywhere] [&>*]:h-auto [&>*]:min-h-5 [&>*]:whitespace-normal [&>*>span]:overflow-visible [&>*>span]:break-words',
+              'min-w-0 max-w-full self-baseline [overflow-wrap:anywhere] [&_[data-slot=badge]]:gap-1 [&_[data-slot=badge]]:before:size-1.5 [&_[data-slot=badge]]:before:shrink-0 [&_[data-slot=badge]]:before:rounded-full [&_[data-slot=badge]]:before:bg-current [&_[data-slot=badge]]:before:content-[\'\'] [&>*]:h-auto [&>*]:min-h-5 [&>*]:whitespace-normal [&>*>span]:overflow-visible [&>*>span]:break-words',
               statusNoShrinkOnMobile && 'max-sm:shrink-0',
               statusBelowMetaOnMobile && 'col-span-2 row-start-3 justify-self-start sm:col-span-1 sm:row-start-auto',
             )}>{status}</span>}
@@ -259,6 +262,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
       {meta && metaFullWidth && <div id={metaId} className="mt-0.5 text-sm font-normal text-muted-foreground">{meta}</div>}
       {(holder || holderEnd) && <Separator className="mt-3" />}
       {(holder || holderEnd) && <div className="mt-3 flex items-start justify-between gap-3 text-sm text-muted-foreground"><div className="min-w-0 flex-1">{holder}</div>{holderEnd && <div className="shrink-0">{holderEnd}</div>}</div>}
+      {factsRow && <>{!(holder || holderEnd) && <Separator className="mt-3" />}<div className="mt-3">{factsRow}</div></>}
       {stats && stats.length > 0 && (
         <>
           {!(holder || holderEnd) && <Separator className="mt-3" />}

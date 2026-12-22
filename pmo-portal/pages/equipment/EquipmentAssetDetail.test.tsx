@@ -364,11 +364,11 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
       expect(within(fact).getByText('Not yet known')).toBeVisible();
     });
 
-    it('draws no held line and no hidden-figure line: an asset has no holder and no header figure to hide', () => {
+    it('says plainly that no one holds an asset, and draws no hidden-figure line', () => {
       h.role = 'Engineer';
       renderPage();
       const header = screen.getByTestId('record-header');
-      expect(within(header).queryByTestId('record-holder-line')).toBeNull();
+      expect(within(header).getByTestId('record-holder-line')).toHaveTextContent('Held by no one. No next step.');
       expect(within(header).queryByTestId('record-header-hidden-line')).toBeNull();
     });
   });

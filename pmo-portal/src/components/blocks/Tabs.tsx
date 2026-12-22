@@ -144,9 +144,11 @@ export function Tabs<V extends string = string>({
       // Only a tab the strip itself cuts off is covered; a whole tab stays readable.
       const leftPartial = bounds.find((rect) => rect.left < track.left - 1 && rect.right > track.left + 1);
       const rightPartial = bounds.find((rect) => rect.left < track.right - 1 && rect.right > track.right + 1);
-      const lw = leftPartial ? Math.max(32, Math.ceil(leftPartial.right - track.left)) : 44;
-      const rw = rightPartial ? Math.max(32, Math.ceil(track.right - rightPartial.left)) : 44;
-      const leftCut = Boolean(leftPartial), rightCut = Boolean(rightPartial);
+      // The record picture draws the next tab cut at the edge before the arrow, so the cue keeps its own width.
+      const lw = 44;
+      const rw = 44;
+      const leftCut = false, rightCut = false;
+      void leftPartial; void rightPartial;
       setCueWidths((c) => (c.left === lw && c.right === rw && c.leftCut === leftCut && c.rightCut === rightCut ? c : { left: lw, right: rw, leftCut, rightCut }));
     }
   }, []);

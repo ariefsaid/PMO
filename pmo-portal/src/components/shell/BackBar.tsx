@@ -17,7 +17,7 @@ export interface BackBarProps {
 }
 
 /**
- * Page-drill return affordance (distinct from the breadcrumb). 30px outline btn. The whole
+ * Page-drill return affordance (distinct from the breadcrumb). A blue text link with an arrow, 44px tall. The whole
  * sentence is translated (word order differs by language), so pass an already-localized `label`.
  */
 export const BackBar: React.FC<BackBarProps> = ({ label, onBack, className, phoneOnly }) => {
@@ -27,7 +27,7 @@ export const BackBar: React.FC<BackBarProps> = ({ label, onBack, className, phon
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex h-auto min-h-[30px] max-w-full items-center gap-2 whitespace-normal break-words rounded-lg border border-border bg-background py-1 pl-2 pr-3 text-control font-medium text-foreground transition-colors hover:bg-accent active:translate-y-px [&_svg]:size-[15px]"
+        className="inline-flex h-auto min-h-11 max-w-full items-center gap-1 whitespace-normal break-words rounded-md text-control font-medium text-primary-text transition-colors hover:underline active:translate-y-px focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-4"
       >
         <Icon name="back" />
         {t('shell.backBar.label', 'Back to {{label}}', { label })}

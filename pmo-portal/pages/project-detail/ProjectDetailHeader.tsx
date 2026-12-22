@@ -655,7 +655,6 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   const statusWithEndDate = statusPill;
   const compactMeta = <div className="flex min-w-0 flex-col gap-1">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && <span>{orderReference}</span>}</div>
-    {facts}
   </div>;
   /** Existing explicit editor + role explanation; the idle value lives only in the metric. */
   const sodRow = isDelivery ? (
@@ -793,6 +792,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         menuItems={menuItems}
         menuLabel={t('projectDetail.header.projectActions', 'Project actions')}
         holder={holder}
+        factsRow={compact ? facts : undefined}
       /></div>
       {detailsPanel}
       {compact && secondaryAction}
