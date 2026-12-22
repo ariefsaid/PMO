@@ -5,6 +5,7 @@ import { orgDayNow } from '@/src/hooks/useOrgToday';
 import { efakturRefusal, normalizeEfakturValues, validateEfakturValues } from '@/src/lib/efaktur';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { type SubmitError } from '@/src/components/blocks/form';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { TextField } from '@/src/components/blocks/fields';
 import { DateField } from '@/src/components/blocks/fields';
 
@@ -57,7 +58,9 @@ export const EfakturModal: React.FC<EfakturModalProps> = ({
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (Object.keys(errors).length > 0 || loading) return;
+    if (loading) return;
+    // A wrong format or date: the message is at the field and nothing is saved.
+    if (Object.keys(errors).length > 0) { focusFirstInvalid(); return; }
     void onSave({ efakturNumber: normalized.number, efakturDate: normalized.date }).catch((error: unknown) => {
       const classified = classifyMutationError(error);
       // The setters' known refusals carry a stable DETAIL key (0272) — name them in the user's language.
@@ -93,7 +96,7 @@ export const EfakturModal: React.FC<EfakturModalProps> = ({
       onClose={onClose}
       loading={loading}
       dirty={numberDraft !== (number ?? '') || dateDraft !== (date ?? '')}
-      submitDisabled={Object.keys(errors).length > 0}
+      submitDisabled={errors.number === 'missing' || errors.date === 'missing'}
       submitError={saveError}
     >
       <div className="grid gap-4">
