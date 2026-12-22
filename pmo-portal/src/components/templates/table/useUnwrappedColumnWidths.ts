@@ -20,7 +20,7 @@ export function useUnwrappedColumnWidths(
       const zoom = scroller.currentCSSZoom || 1;
       for (const header of scroller.querySelectorAll<HTMLElement>('thead th[data-col-key]')) {
         const key = header.dataset.colKey;
-        const button = header.querySelector('button');
+        const button = header.querySelector<HTMLElement>('button, [data-header-label]');
         if (!key || !button?.offsetWidth) continue;
         const style = getComputedStyle(header);
         const rail = getComputedStyle(button.parentElement!);
@@ -32,7 +32,8 @@ export function useUnwrappedColumnWidths(
       for (const row of scroller.querySelectorAll('tbody tr')) {
         columns.forEach((column, index) => {
           const cell = row.children[index + offset] as HTMLElement | undefined;
-          if (!cell || cell.tagName !== 'TD') return;
+          // A heading that spans the whole row measures no column.
+          if (!cell || !/^T[DH]$/.test(cell.tagName) || (cell as HTMLTableCellElement).colSpan > 1) return;
           if (!column.unwrapped) {
             // A text column may wrap, but a button in it never does: its natural width is the least the column needs.
             const inset = (parseFloat(getComputedStyle(cell).paddingLeft) || 0) + (parseFloat(getComputedStyle(cell).paddingRight) || 0);

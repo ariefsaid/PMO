@@ -22,6 +22,8 @@ import { LeadSlot, PrimaryCell } from './DataTableShared';
 import { columnAlignmentClass, isNumericColumn, numericColumnClass } from './dataTableColumns';
 import { columnDefaultSize, columnMaxSize, columnMinSize } from '@/src/hooks/useTableColumnSizing';
 import { extractNodeText } from './dataTableSort';
+import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { useResponsiveColumns } from './useResponsiveColumns';
 import { headerMinWidth, useUnwrappedColumnWidths } from './useUnwrappedColumnWidths';
 import type { Column, SortState } from './DataTable';
 
@@ -39,16 +41,23 @@ type GridDatum<Row> =
   | { kind: 'group'; id: string; label: string; count: number; subRows: GridDatum<Row>[] };
 
 export interface DataTableGridProps<Row> {
+  /** Prefix for the ids of the parts one element names or describes. */
+  instanceId: string;
   columns: Column<Row>[];
   rows: Row[];
   rowIds: string[];
   groupBy?: (row: Row) => string;
   groupOrder?: readonly string[];
   groupLabel?: (key: string) => React.ReactNode;
+  /** Names of the groups a person closed. */
+  collapsedGroups: ReadonlySet<string>;
+  onToggleGroup: (label: string) => void;
   onActivate?: (row: Row) => void;
   accessibleRowLabel: (row: Row) => string | undefined;
   rowHref?: (row: Row) => string | undefined;
   rowTarget?: (row: Row) => string | undefined;
+  rowTestId?: (row: Row) => string | undefined;
+  accessibleName?: string;
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
   onRowMenuOpenChange?: (open: boolean) => void;
   sort?: SortState;
@@ -109,16 +118,21 @@ function useGridI18n(): DataGridI18nOverrides {
 }
 
 export function DataTableGrid<Row>({
-  columns,
+  instanceId,
+  columns: allColumns,
   rows,
   rowIds,
   groupBy,
   groupOrder,
   groupLabel,
+  collapsedGroups,
+  onToggleGroup,
   onActivate,
   accessibleRowLabel,
   rowHref,
   rowTarget,
+  rowTestId,
+  accessibleName,
   rowMenu,
   onRowMenuOpenChange,
   sort,
@@ -134,17 +148,16 @@ export function DataTableGrid<Row>({
 }: DataTableGridProps<Row>) {
   const { t } = useTranslation();
   const gridI18n = useGridI18n();
+  const columns = useResponsiveColumns(allColumns);
   const primaryKey = columns[0]?.key;
   // The leftover width goes to the column that names the row: the first primary column, else the first column.
   const fillIndex = Math.max(0, columns.findIndex((col) => col.kind === 'primary'));
-  // The identity column starts pinned; a person may unpin it from its header menu.
-  const [pinnedLeft, setPinnedLeft] = useState<string[]>(() => (primaryKey ? [primaryKey] : []));
+  const hasRowMenu = Boolean(rowMenu);
+  // The identity column is always pinned.
   const columnPinning = useMemo<ColumnPinningState>(
-    () => ({ start: pinnedLeft, end: rowMenu ? [ROW_MENU_COLUMN] : [] }),
-    [pinnedLeft, rowMenu],
+    () => ({ start: primaryKey ? [primaryKey] : [], end: hasRowMenu ? [ROW_MENU_COLUMN] : [] }),
+    [primaryKey, hasRowMenu],
   );
-  // Groups start open; the set holds the ones a person closed.
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
 
   const data = useMemo<GridDatum<Row>[]>(() => {
     const leaves = rows.map((row, index) => ({ kind: 'row' as const, id: rowIds[index] ?? String(index), row }));
@@ -156,19 +169,14 @@ export function DataTableGrid<Row>({
       if (members) members.push(leaf);
       else groups.set(key, [leaf]);
     });
-    return [...groups].filter(([, members]) => members.length > 0)
-      .map(([label, members]) => ({ kind: 'group' as const, id: `group:${label}`, label, count: members.length, subRows: members }));
+    // Every key of a fixed order keeps its heading, even with no rows.
+    return [...groups].map(([label, members]) => ({ kind: 'group' as const, id: `group:${label}`, label, count: members.length, subRows: members }));
   }, [rows, rowIds, groupBy, groupOrder]);
 
   const expanded = useMemo<ExpandedState>(
-    () => Object.fromEntries(data.filter((datum) => datum.kind === 'group' && !collapsed.has(datum.id)).map((datum) => [datum.id, true])),
-    [data, collapsed],
+    () => Object.fromEntries(data.filter((datum) => datum.kind === 'group' && !collapsedGroups.has(datum.label)).map((datum) => [datum.id, true])),
+    [data, collapsedGroups],
   );
-  const onExpandedChange = (updater: Updater<ExpandedState>) => {
-    const next = typeof updater === 'function' ? updater(expanded) : updater;
-    const open = next === true ? null : next;
-    setCollapsed(new Set(data.filter((datum) => datum.kind === 'group' && open !== null && !open[datum.id]).map((datum) => datum.id)));
-  };
 
   const sorting = useMemo<SortingState>(() => {
     if (!sort) return [];
@@ -238,7 +246,7 @@ export function DataTableGrid<Row>({
       const unwrapped = col.kind === 'date' || isNumericColumn(col);
       const declaredMin = columnMinSize(col);
       const minSize = Math.max(declaredMin ?? 120, contentWidths[col.key]
-        ?? headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? ''));
+        ?? (!sortableColumn(col) && React.isValidElement(col.header) ? 0 : headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? '')));
       const declaredMax = columnMaxSize(col);
       const maxSize = declaredMax === undefined ? undefined : Math.max(declaredMax, minSize);
       const saved = columnSizing[col.key];
@@ -258,6 +266,7 @@ export function DataTableGrid<Row>({
     }));
   }, [columns, columnSizing, rowMenu, available, contentWidths]);
 
+  const numberLocale = getNumberLocale();
   // Cached cells call the newest handler, not the one from the pass that painted them.
   const latest = useRef({ onActivate });
   useEffect(() => { latest.current = { onActivate }; });
@@ -266,7 +275,7 @@ export function DataTableGrid<Row>({
   const cellCache = useMemo(
     () => new WeakMap<object, Map<string, { key: string; node: React.ReactNode }>>(),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the cache is keyed on what changes a cell's output
-    [columns, t, Boolean(onActivate)],
+    [columns, t, numberLocale, Boolean(onActivate)],
   );
 
   // flexRender draws a function cell or header as a component, so a new function on each rebuild is a new
@@ -287,22 +296,30 @@ export function DataTableGrid<Row>({
   const gridColumns = useMemo<ColumnDef<DataGridFeatures, GridDatum<Row>>[]>(() => {
     const defs: ColumnDef<DataGridFeatures, GridDatum<Row>>[] = columns.map((col, colIndex) => {
       const spoken = (typeof col.header === 'string' ? col.header : extractNodeText(col.header)).replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim();
-      const title = col.label ?? spoken;
-      const hint = React.isValidElement(col.header) ? (col.header.props as { title?: string }).title : undefined;
+      const title = col.label ?? (spoken || col.key.charAt(0).toUpperCase() + col.key.slice(1));
+      const headerProps = React.isValidElement(col.header) ? (col.header.props as { title?: string; 'aria-label'?: string }) : undefined;
+      const hint = headerProps?.title;
+      const sortable = sortableColumn(col);
+      // A tooltip or a header of several lines is drawn as the caller wrote it. Its own text names the column.
+      const ownHeader = React.isValidElement(col.header) && (!sortable || typeof col.header.type !== 'string');
+      const labelId = `datatable-header-label-${instanceId}-${col.key}`;
+      const minimum = columnMinSize(col);
       const alignClass = cn(columnAlignmentClass(col), numericColumnClass(col), col.colClassName);
       const { size, minSize, maxSize } = fittedSizing[colIndex];
       return {
         id: col.key,
         accessorFn: (datum) => datum,
-        enableSorting: sortableColumn(col),
+        enableSorting: sortable,
         enablePinning: colIndex === 0,
-        enableResizing: true,
+        enableResizing: minimum === undefined || minimum !== columnMaxSize(col), // a fixed column has no handle
         size,
         minSize,
         ...(maxSize !== undefined ? { maxSize } : {}),
         meta: {
           headerTitle: title,
-          headerAriaLabel: spoken || title,
+          headerAriaLabel: headerProps?.['aria-label'] ?? (spoken || title),
+          ...(ownHeader ? { headerLabelledBy: labelId } : {}),
+          rowHeader: (datum: GridDatum<Row>) => (datum.kind === 'group' ? colIndex === 0 : col.rowHeader === true),
           headerMenu: false, // a header click sorts on every column (the list block's contract); the identity column stays pinned
           headerClassName: cn(alignClass, 'whitespace-nowrap text-xs text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end', columnAlignmentClass(col) === 'text-center' && '[&>div]:justify-center'),
           // DESIGN.md: a cell holds its text whole (a customer or project name wraps, never an ellipsis); the full text is also its title tooltip.
@@ -310,7 +327,12 @@ export function DataTableGrid<Row>({
           cellClassName: cn(alignClass, 'text-sm break-words overflow-visible! text-clip! [&_.truncate]:break-words [&_.truncate]:overflow-visible [&_.truncate]:text-clip', col.kind === 'date' || isNumericColumn(col) ? 'whitespace-nowrap [&_.truncate]:whitespace-nowrap' : 'whitespace-normal! [&_.truncate]:whitespace-normal'),
           fillWidth: colIndex === fillIndex && columnSizing[col.key] === undefined,
         },
-        header: ({ column }) => (hint
+        header: ({ column }) => (!sortable
+          // A column that does not sort offers no button.
+          ? <span id={labelId} data-header-label="" title={typeof col.header === 'string' ? col.header : undefined} className="inline-block whitespace-nowrap align-middle">{col.header}</span>
+          : ownHeader
+            ? <DataGridColumnHeader column={column} title="" icon={<span id={labelId}>{col.header}</span>} />
+          : hint
           // A header's own hover hint (its definition) stays on the library header.
           ? <div title={hint} className="flex h-full">{<DataGridColumnHeader column={column} title={title} />}</div>
           : <DataGridColumnHeader column={column} title={title} />),
@@ -325,7 +347,7 @@ export function DataTableGrid<Row>({
                 type="button"
                 aria-expanded={open}
                 title={open ? gridI18n.labels?.collapseRow : gridI18n.labels?.expandRow}
-                onClick={(event) => { event.stopPropagation(); row.toggleExpanded(); }}
+                onClick={(event) => { event.stopPropagation(); onToggleGroup(datum.label); }}
                 className="inline-flex items-center gap-1.5 rounded-lg font-semibold text-foreground"
               >
                 <ChevronRightIcon aria-hidden className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
@@ -388,7 +410,7 @@ export function DataTableGrid<Row>({
       if (typeof def.cell === 'function') def.cell = stableRenderer(`${def.id}:cell`, def.cell);
     }
     return defs;
-  }, [columns, columnSizing, fittedSizing, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache, fillIndex]);
+  }, [instanceId, onToggleGroup, columns, columnSizing, fittedSizing, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache, fillIndex]);
 
   const table = useTable<DataGridFeatures, GridDatum<Row>>({
     features: dataGridFeatures,
@@ -409,11 +431,6 @@ export function DataTableGrid<Row>({
       onColumnSizingChange(updater);
       if (!table.store.state.columnResizing.isResizingColumn) persistColumnSizing();
     },
-    onColumnPinningChange: (updater) => {
-      const next = typeof updater === 'function' ? updater(columnPinning) : updater;
-      setPinnedLeft(next.start ?? []);
-    },
-    onExpandedChange,
   });
 
   const resizingColumn = table.state.columnResizing.isResizingColumn;
@@ -428,6 +445,7 @@ export function DataTableGrid<Row>({
       table={table}
       i18n={gridI18n}
       recordCount={rows.length}
+      tableLabel={accessibleName}
       isLoading={isLoading}
       loadingMode="skeleton"
       emptyMessage={emptyMessage}
@@ -436,6 +454,7 @@ export function DataTableGrid<Row>({
       } : undefined}
       canClickRow={(datum: GridDatum<Row>) => datum.kind === 'row' && accessibleRowLabel(datum.row) !== ''}
       getRowDomId={(datum: GridDatum<Row>) => (datum.kind === 'row' ? rowTarget?.(datum.row) : undefined)}
+      getRowTestId={(datum: GridDatum<Row>) => (datum.kind === 'row' ? rowTestId?.(datum.row) : undefined)}
       tableLayout={{
         dense,
         headerSticky: true,
@@ -473,17 +492,17 @@ export function DataTableGrid<Row>({
       <div id={scrollerId} ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
         'min-w-0 w-full max-w-full overflow-x-auto overflow-y-auto',
         // PMO theme tokens are HSL channels. ReUI needs resolved colors to mask cells that scroll under a pin.
-        '[--data-grid-surface:hsl(var(--card))] [&_tr:not([data-row-id^=group]):hover>td[data-pinned]]:bg-[color:color-mix(in_oklab,hsl(var(--muted))_40%,hsl(var(--card)))]',
+        '[--data-grid-surface:hsl(var(--card))] [&_tr:not([data-row-id^=group]):hover>[data-pinned]]:bg-[color:color-mix(in_oklab,hsl(var(--muted))_40%,hsl(var(--card)))]',
         // Rules use the border token (the hand-built table's row rule is the same 70% border).
-        '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:h-10 [&_th]:whitespace-nowrap [&_tbody_tr[data-row-id^=group]>td]:h-10',
+        '[&_tbody_th]:border-border/70 [&_td]:border-border/70 [&_tr]:border-border [&_thead_th]:h-10 [&_thead_th]:whitespace-nowrap [&_tbody_tr[data-row-id^=group]>*]:h-10',
         // One row height per table: two lines when the first cell carries a name and a second line, else one.
-        columns.some((column) => column.kind === 'primary') ? '[&_tbody_tr:not([data-row-id^=group])>td]:h-14' : '[&_tbody_tr:not([data-row-id^=group])>td]:h-10',
+        columns.some((column) => column.kind === 'primary') ? '[&_tbody_tr:not([data-row-id^=group])>*]:h-14' : '[&_tbody_tr:not([data-row-id^=group])>*]:h-10',
         // Header: faint tint, muted regular type. Column rules are fainter than row rules. A group row takes the wash of its state.
-        '[&_th]:font-normal [&_th]:text-muted-foreground [&_th]:border-border/60 [&_td]:border-e-border/60',
-        '[&_tbody_tr[data-row-id^=group]>td]:bg-muted/50',
-        '[&_tbody_tr[data-row-id^=group]:has([data-group-tone=warning])>td]:bg-hl-badge-warning/50 [&_tbody_tr[data-row-id^=group]:has([data-group-tone=danger])>td]:bg-hl-badge-danger/50',
-        '[&_tbody_tr[data-row-id^=group]:has([data-group-tone=positive])>td]:bg-hl-badge-positive/50 [&_tbody_tr[data-row-id^=group]:has([data-group-tone=info])>td]:bg-hl-badge-info/50',
-        '[&_tbody_tr[data-row-id^=group]:has([data-group-tone=accent])>td]:bg-hl-badge-accent/50',
+        '[&_thead_th]:font-normal [&_thead_th]:text-muted-foreground [&_thead_th]:border-border/60 [&_tbody_th]:border-e-border/60 [&_td]:border-e-border/60',
+        '[&_tbody_tr[data-row-id^=group]>*]:bg-muted/50',
+        '[&_tbody_tr[data-row-id^=group]:has([data-group-tone=warning])>*]:bg-hl-badge-warning/50 [&_tbody_tr[data-row-id^=group]:has([data-group-tone=danger])>*]:bg-hl-badge-danger/50',
+        '[&_tbody_tr[data-row-id^=group]:has([data-group-tone=positive])>*]:bg-hl-badge-positive/50 [&_tbody_tr[data-row-id^=group]:has([data-group-tone=info])>*]:bg-hl-badge-info/50',
+        '[&_tbody_tr[data-row-id^=group]:has([data-group-tone=accent])>*]:bg-hl-badge-accent/50',
       )}>
         <DataGridTable />
       </div>

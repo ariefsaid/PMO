@@ -112,6 +112,10 @@ export interface DataGridColumnMeta<TData> {
   headerTitle?: string
   /** pmo: the header's accessible name when it differs from the visible title (a qualifier read only to AT). */
   headerAriaLabel?: string
+  /** pmo: id of the element that names the header, for a header drawn as its own content. Wins over the title. */
+  headerLabelledBy?: string
+  /** pmo: this column's cell is its row's header (`th scope="row"`), for every row or per row. */
+  rowHeader?: boolean | ((row: TData) => boolean)
   /** pmo: false keeps a pinned column fixed with no header menu, so a header click sorts (the list block's contract). */
   headerMenu?: boolean
   headerClassName?: string
@@ -835,6 +839,8 @@ export interface DataGridProps<
   canClickRow?: (row: TData) => boolean
   /** pmo: DOM id for a body row (list return-to-row and prefetch read `tr[id]`). */
   getRowDomId?: (row: TData) => string | undefined
+  /** pmo: `data-testid` for a body row, so a selector scoped to a record reaches every cell of it. */
+  getRowTestId?: (row: TData) => string | undefined
   /** pmo: the table's accessible name (a page with one grid names it, e.g. "Project tasks"). */
   tableLabel?: string
   /**
