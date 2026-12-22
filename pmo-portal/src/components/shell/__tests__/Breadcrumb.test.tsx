@@ -28,6 +28,11 @@ describe('Breadcrumb', () => {
     expect(screen.getByText('Pump install')).not.toHaveClass('max-sm:hidden');
   });
 
+  it('keeps the parent crumb on a phone for a form route, which has no back link of its own', () => {
+    render(<Breadcrumb parts={breadcrumbForPath('/projects/new')} />);
+    expect(screen.getByRole('link')).not.toHaveClass('max-sm:hidden');
+  });
+
   it('keeps the phone parent crumb at its own width so the arrow follows it closely', () => {
     const css = readFileSync(join(process.cwd(), 'index.css'), 'utf8');
     expect(css).toMatch(/\.route-labels > \.truncate:not\(\[aria-current\]\)\s*\{\s*flex:\s*0 1 auto/);
