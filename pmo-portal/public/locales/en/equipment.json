@@ -355,7 +355,7 @@
     "title": "Expiring documents",
     "subject": "Person / equipment",
     "filterSubject": "Subject",
-    "filterEmpty": "No documents match this filter",
+    "recordName": "documents",
     "type": "Document",
     "detail": "Number / status",
     "expires": "Expires",

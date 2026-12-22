@@ -119,7 +119,10 @@ const ExpiringDocumentsPage: React.FC = () => {
       )}
       {!isPending && !isError && (rows.length === 0
         ? kind && allRows.length > 0
-          ? <ListState variant="empty" title={t('equipment:expiry.filterEmpty', 'No documents match this filter')} />
+          ? <ListState variant="empty" icon="search"
+              title={t('ui:listState.noMatch', { record: t('equipment:expiry.recordName', 'documents'), defaultValue: 'No {{record}} match these filters.' })}
+              action={{ label: t('ui:listState.clearAllFilters', 'Clear all filters'), onClick: () => setParams((current) => { const updated = new URLSearchParams(current); updated.delete('kind'); return updated; }, { replace: true }) }}
+              actionVariant="outline" />
           : <ListState variant="empty" title={t('equipment:expiry.empty', 'Nothing expires in the next 30 days')}
               sub={t('equipment:expiry.emptySub', 'Documents for people and equipment show here as they come due.')} />
         : <DataTable<ExpiringDocumentRow> rows={[...rows].sort((x, y) => x.days_left - y.days_left)} columns={columns} rowKey={(d) => d.id} tableId="expiring-documents-table"
