@@ -566,7 +566,15 @@
     "itemAskToAdd": "You cannot add items. Ask someone who manages materials to add it. This form stays as it is.",
     "itemRequestAsk": "Ask for \"{{name}}\" to be added",
     "itemRequestSent": "Sent. The people who maintain the catalogue were told. This form stays as it is.",
-    "itemRequestNobody": "Nobody in your organisation can add materials yet. Ask an administrator."
+    "itemRequestNobody": "Nobody in your organisation can add materials yet. Ask an administrator.",
+    "submitCount": {
+      "transfer_one": "Post stock transfer of {{count}} item",
+      "transfer_other": "Post stock transfer of {{count}} items",
+      "issue_one": "Post issue of {{count}} item",
+      "issue_other": "Post issue of {{count}} items",
+      "return_one": "Post stock return of {{count}} item",
+      "return_other": "Post stock return of {{count}} items"
+    }
   },
   "count": {
     "sections": {
@@ -627,7 +635,9 @@
     "workOrderNoun": "work order",
     "workOrderNounPlural": "work orders",
     "workOrderEmpty": "This project has no open work orders.",
-    "workOrderHelp": "Optional: book any counted difference to this work order."
+    "workOrderHelp": "Optional: book any counted difference to this work order.",
+    "postCount_one": "Post count of {{count}} item",
+    "postCount_other": "Post count of {{count}} items"
   },
   "consumption": {
     "from": "From month",
