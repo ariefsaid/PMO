@@ -109,7 +109,7 @@ const SalesPipeline: React.FC = () => {
       // Reserve the translated count width so Options does not wrap when Won and Lost arrive.
       toolbarCount={ready ? (
         // The table view says the count in its tab and footer, so only screen readers get it there.
-        <span aria-live="polite" aria-busy={m.resultsPending} className={m.view === 'table' ? 'sr-only' : 'inline-block min-w-[10ch] text-end'}>
+        <span aria-live="polite" aria-busy={m.resultsPending} className={m.view === 'table' ? 'sr-only' : 'inline-block min-w-[15ch] text-end'}>
           {m.resultsComplete ? (
             m.filtered.length === 1
               ? t('sales:results.one', { count: 1, defaultValue: '{{count}} project' })
