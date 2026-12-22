@@ -78,8 +78,8 @@ export function QueueClientCell({ name, project, manager }: { name: string; proj
   const context = [projectShort, manager].filter(Boolean).join(' · ');
   return (
     <span className="flex min-w-0 max-w-[16rem] flex-col">
-      <span className="min-w-0 whitespace-normal break-words font-medium text-foreground" title={name}>{name}</span>
-      {context && <span className="min-w-0 whitespace-normal break-words font-normal text-muted-foreground" title={context}>{context}</span>}
+      <span className="line-clamp-2 min-w-0 whitespace-normal break-words font-medium text-foreground" title={name}>{name}</span>
+      {context && <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-normal text-muted-foreground" title={context}>{context}</span>}
     </span>
   );
 }
@@ -113,7 +113,7 @@ export function InvoiceQueueGrid<Row>({
     return () => observer.disconnect();
   }, []);
   const columnSizes = useMemo(() => {
-    const base = columns.map((col, index) => Math.max(col.size ?? 150, contentWidths[col.key] ?? 0, headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)), index === 0 ? 0 : 0));
+    const base = columns.map((col, index) => Math.max(col.size ?? 150, contentWidths[col.key] ?? 0, Math.min(headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)), 120)));
     const floors = columns.map((col, index) => measuredColumns[index].unwrapped ? base[index] : Math.min(base[index], Math.max(110, headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)))));
     const total = base.reduce((sum, size) => sum + size, 0) + 36 + 188 + 36;
     const room = base.reduce((sum, size, index) => sum + size - floors[index], 0);
@@ -297,7 +297,7 @@ export function InvoiceQueueGrid<Row>({
         data-testid="dt-table-branch"
         className={cn(
           'w-full overflow-auto border-t border-border',
-          '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:whitespace-nowrap [&_th]:h-10',
+          '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:whitespace-normal [&_th]:h-10',
           '[&_tbody_tr:not(:has([aria-expanded]))>td]:h-14 [&_tbody_tr:has([aria-expanded])>td]:h-[41px]',
           // A group header row reads as a band, like the reference.
           '[&_tr:has([aria-expanded])]:bg-muted/50',

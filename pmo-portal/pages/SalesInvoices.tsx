@@ -642,10 +642,12 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       label: column.key === 'amount' ? t('financeCopy.amount', 'Amount') : undefined,
       headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="text-xs normal-case tracking-normal" /> : undefined,
       align: column.align,
-      kind: column.kind,
-      size: ({ client: 190, si_number: 130, status: 125, due_date: 100, delivery: 105, amount: 105, erp_outstanding_amount: 100 } as Record<string, number>)[column.key],
+      kind: column.key === 'si_number' ? 'number' : column.kind,
+      size: ({ client: 190, si_number: 140, status: 125, due_date: 110, delivery: 105, amount: 105, erp_outstanding_amount: 100 } as Record<string, number>)[column.key],
       strong: column.key === 'erp_outstanding_amount',
-      cell: column.key === 'client'
+      cell: column.key === 'si_number'
+        ? (invoice: SalesInvoiceRow) => <span className="block whitespace-nowrap [&_*]:whitespace-nowrap [&_*]:break-normal">{column.cell(invoice)}</span>
+        : column.key === 'client'
         ? (invoice: SalesInvoiceRow) => <QueueClientCell name={invoice.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')} project={projectLabelOf(invoice) ?? null} manager={projectManagerNameOf(invoice)} />
         : column.cell,
     }));

@@ -119,3 +119,15 @@ describe('shared tab kinds', () => {
     expect(screen.getByRole('group', { name: 'Order by' })).toHaveAttribute('data-tab-kind', 'view');
   });
 });
+
+describe('section navigation count', () => {
+  it('shows the count as a quiet number and keeps "label · count" as the name', async () => {
+    const { render, screen } = await import('@testing-library/react');
+    const { MemoryRouter } = await import('react-router');
+    const { SectionNavigation } = await import('../Tabs');
+    render(<MemoryRouter><SectionNavigation ariaLabel="x" items={[{ to: '/a', label: 'Invoice', active: true, count: 2 }]} /></MemoryRouter>);
+    const link = screen.getByRole('link', { name: 'Invoice · 2' });
+    expect(screen.getByText('2').className).toContain('text-muted-foreground');
+    expect(link).toHaveAttribute('aria-current', 'page');
+  });
+});

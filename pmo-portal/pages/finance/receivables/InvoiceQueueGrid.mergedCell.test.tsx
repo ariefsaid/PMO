@@ -46,12 +46,12 @@ describe('receivables queue: the invoice code has its own column', () => {
     expect(onSortChange).toHaveBeenLastCalledWith({ key: 'si_number', dir: 'asc' });
   });
 
-  it('wraps the project and manager line instead of cutting it', () => {
+  it('shows the name on at most two lines and the project and manager on one cut line with the full text in its title', () => {
     render(<QueueClientCell name="Meridian Steelworks" project="Meridian Steelworks 4.2 MW Rooftop PV" manager="Diego Salvatierra" />);
+    expect(screen.getByTitle('Meridian Steelworks').className).toContain('line-clamp-2');
     const context = screen.getByTitle('4.2 MW Rooftop PV · Diego Salvatierra');
-    expect(context.className).toContain('whitespace-normal');
-    expect(context.className).not.toContain('text-ellipsis');
-    expect(context.className).not.toContain('whitespace-nowrap');
+    expect(context.className).toContain('text-ellipsis');
+    expect(context.className).toContain('whitespace-nowrap');
   });
 
   it('keeps the open control on the cell, named by the invoice', async () => {
