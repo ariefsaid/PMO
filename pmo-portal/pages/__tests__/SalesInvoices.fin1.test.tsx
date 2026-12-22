@@ -148,6 +148,10 @@ describe('FIN-S1 / AC-RD-TBL-INV-001: invoice list default state', () => {
     expect(screen.getByText('Invoice total excl. PPN').className).toContain('text-muted-foreground');
     expect(screen.getByText('Invoice total excl. PPN').className).toContain('whitespace-nowrap');
     expect(screen.getAllByText(/1,000/).length).toBeGreaterThan(0);
+    // The delivery text sits beside the due date, never on a line that starts with a dot.
+    const delivery = screen.getByTestId('invoice-card-delivery');
+    expect(delivery.textContent).not.toMatch(/^\s*·/);
+    expect(delivery.previousElementSibling).toHaveTextContent(/\d|—/);
     expect(screen.queryByText('Outstanding balance unknown')).not.toBeInTheDocument();
     vi.unstubAllGlobals();
   });
