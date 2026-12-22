@@ -372,7 +372,7 @@
     "attachments": "Lampiran",
     "decisionFor": "Putusan untuk {{title}}",
     "ownRequest": "Anda yang mengajukan permintaan ini. Pengguna lain yang menyetujuinya.",
-    "evidenceNotLoaded": "Bukti belum dimuat.",
+    "evidenceNotLoaded": "Bukti belum dimuat. Muat ulang sebelum memutuskan.",
     "approve": "Setujui",
     "unknownRequester": "Pemohon tidak diketahui",
     "loadErrorSub": "Dampak anggaran dan rincian barang gagal dimuat.",
@@ -389,7 +389,8 @@
     "returnShort": "Kembalikan",
     "returned": "Pengadaan dikembalikan",
     "returnedDetail": "{{title}} telah dikembalikan",
-    "details": "Rincian"
+    "details": "Rincian",
+    "noAttachments": "Tidak ada lampiran"
   },
   "decisionSupport": {
     "projectBudget": "Anggaran proyek",

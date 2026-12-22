@@ -17,7 +17,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { ExpenseClaimEvidencePreview } from './ExpenseClaimApprovalSection';
 
 export const ExpenseQueuePreview: React.FC<{ row: ExpenseClaimAwaiting; onDecided?: () => string | void }> = ({ row, onDecided }) => {
-  const { t } = useTranslation(['procurement', 'expenseClaims', 'imprest']);
+  const { t } = useTranslation(['procurement', 'expenseClaims', 'imprest', 'approvalInbox']);
   const { currentUser } = useAuth();
   const { realRole } = useEffectiveRole();
   const builtInRoleKey = useBuiltInRoleKey();
@@ -38,10 +38,13 @@ export const ExpenseQueuePreview: React.FC<{ row: ExpenseClaimAwaiting; onDecide
     {unavailable && !lines.isPending && !list.isPending && <>
       <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', 'Decision evidence could not be loaded.')}
         onRetry={() => { void lines.refetch(); void list.refetch(); }} />
-      <DecisionBar><span role="status" className="text-control text-muted-foreground">{t('approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span></DecisionBar>
+      <DecisionBar><span role="status" className="text-control text-muted-foreground">{t('approvalRow.evidenceNotLoaded', 'Evidence has not loaded. Reload it before you decide.')}</span></DecisionBar>
     </>}
     {own && realRole && ['Admin', 'Executive', 'Finance', 'Project Manager'].includes(realRole) && builtInRoleKey !== 'billing_officer' ? (
-      <DecisionBar><div className="flex w-full justify-end gap-2"><Button variant="primary" disabled>{t('common:expenses.actions.approve', 'Approve')}</Button></div></DecisionBar>
+      <DecisionBar><div className="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-2">
+        <span className="text-control text-muted-foreground">{t('approvalInbox:ownRequestRule', 'Approving your own request is not allowed.')}</span>
+        <div className="flex gap-2"><Button variant="outline" disabled>{t('common:expenses.actions.reject', 'Reject')}</Button><Button variant="primary" disabled>{t('common:expenses.actions.approve', 'Approve')}</Button></div>
+      </div></DecisionBar>
     ) : <ExpenseDecisionBar claim={claim} actions={actions} advanceOutstanding={null} decisionDisabled={unavailable} onDecided={onDecided} />}
   </div>;
 };

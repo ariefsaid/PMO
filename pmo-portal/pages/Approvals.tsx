@@ -31,6 +31,7 @@ import { EmployeeLinkConfirmSection } from './approvals/EmployeeLinkConfirmSecti
 import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection';
 import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { DecisionKindRule, DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
+import { DecisionRecordBar } from './approvals/DecisionRecordBar';
 import { isBulkKind } from './approvals/isBulkKind';
 import { DecisionOutcomeBanner } from '@/src/components/blocks/DecisionOutcomeBanner';
 import { DecisionOutcomeCtx, type DecisionOutcome } from '@/src/components/blocks/decisionOutcomeContext';
@@ -49,6 +50,7 @@ import {
   isDecisionQueueKind,
   paginateDecisionQueueItems,
   type DecisionQueueItem,
+  type DecisionQueueKind,
 } from './approvals/decisionQueueItems';
 import { ApprovalsInboxProvider } from '@/src/hooks/useApprovalsInbox';
 import { useInvoicesAwaitingViewer } from '@/src/hooks/useInvoicesAwaitingViewer';
@@ -925,6 +927,9 @@ const ApprovalsPageBody: React.FC = () => {
     && visibleQueueItems.every((entry) => entry.kind === activeScope) && !isBulkKind(visibleQueueItems[0].kind)
     ? visibleQueueItems[0].kind
     : null;
+  // A mixed view with a row that cannot be ticked draws one visible line, so the rule needs no hover and a phone reads it.
+  const queueRule: DecisionQueueKind | 'mixed' | null = singleKindRule
+    ?? (visibleQueueItems.some((entry) => !isBulkKind(entry.kind)) ? 'mixed' : null);
   const showWaitingError = (!activeScope || activeScope === 'all')
     ? hasDecisionWaitingError
     : activeFailedSources.some((source) => source.id !== 'material-headers');
@@ -1058,14 +1063,15 @@ const ApprovalsPageBody: React.FC = () => {
         <p className="text-sm text-muted-foreground">{t('procurement:approvalQueue.pickItem', 'Pick an item above to see it and decide.')}</p>
       )}
       {selectedItem?.href && !['procurement', 'timesheets', 'expense', 'invoice', 'leave'].includes(selectedItem.kind) && (
-        <DecisionBar><div className="flex w-full justify-end gap-2">
-          {recordEvidenceBlocked ? <div className="flex flex-col items-end gap-2">
-            {materialEvidenceBlocked && !materialHeadersPending && !sourceEvidenceFailed && !sourceEvidencePending && <p role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</p>}
-            <Button variant="primary" size="sm" disabled>{t('approvalInbox:openRecord', 'Open record')}</Button>
-          </div> : <Link data-return-open="record" to={selectedItem.href} state={returnState} className={buttonClasses('primary', 'sm')}>
-            {t('approvalInbox:openRecord', 'Open record')}
-          </Link>}
-        </div></DecisionBar>
+        <DecisionRecordBar
+          kind={selectedItem.kind}
+          href={selectedItem.href}
+          state={returnState}
+          blocked={recordEvidenceBlocked}
+          note={materialEvidenceBlocked && !materialHeadersPending && !sourceEvidenceFailed && !sourceEvidencePending
+            ? <p role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded. Reload it before you decide.')}</p>
+            : undefined}
+        />
       )}
     </Card>
   );
@@ -1127,7 +1133,7 @@ const ApprovalsPageBody: React.FC = () => {
               <DecisionBarProvider target={decisionBarTarget} blocked={sourceEvidenceFailed || sourceEvidencePending}>
               <DecisionOutcomeCtx.Provider value={publishOutcome}>
               <DecisionOutcomeBanner outcome={outcome} onDismiss={() => setOutcome(null)} />
-              <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start">
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)] lg:items-start">
                 <Card
                   variant="bare"
                   role="region"
@@ -1186,7 +1192,7 @@ const ApprovalsPageBody: React.FC = () => {
                     <ListState variant="loading" rows={3} framed="compact" />
                   ) : visibleQueueItems.length > 0 ? (
                     <div>
-                      {singleKindRule && <DecisionKindRule id={kindRuleId} kind={singleKindRule} />}
+                      {queueRule && <DecisionKindRule id={kindRuleId} kind={queueRule} />}
                       <div className="mt-2 divide-y divide-border" data-testid="approvals-queue-list">
                         {visibleQueueItems.map((item, index) => (
                           <React.Fragment key={item.key}>
@@ -1197,7 +1203,7 @@ const ApprovalsPageBody: React.FC = () => {
                             emphasizeWait={paginatedQueue.page === 1 && index === 0}
                             bulk={timesheetBulk}
                             procurementBulk={procurementBulk}
-                            ruleId={singleKindRule ? kindRuleId : undefined}
+                            ruleId={queueRule ? kindRuleId : undefined}
                           />
                             {!isLargeScreen && selectedKey === item.key && previewRegion}
                           </React.Fragment>
@@ -1235,14 +1241,19 @@ const ApprovalsPageBody: React.FC = () => {
                         : t('approvalInbox:queue.emptyScope', 'No items waiting in this kind.')}
                     </p>
                   ) : null}
+                  {selectedCount > 0 && (
+                    <div data-testid="approvals-bulk-bar" className="sticky bottom-0 z-20 -mx-px border-t border-border bg-background px-2 py-3 max-lg:bottom-[var(--phone-nav-height)]">
+                      <DecisionBulkBar count={selectedCount} amounts={bulkAmounts} onApprove={startBulk} onClear={clearBulk} running={procurementBulk.running || timesheetBulk.running} />
+                    </div>
+                  )}
                 </Card>
 
                 {isLargeScreen && previewRegion}
                 <DecisionBarFrame
-                  visible={Boolean(selectedItem || selectedCount)}
+                  visible={Boolean(selectedItem) && selectedCount === 0}
                   title={selectedItem?.title ?? null}
                   evidenceFailed={sourceEvidenceFailed}
-                  bulk={selectedCount > 0 ? <DecisionBulkBar count={selectedCount} amounts={bulkAmounts} onApprove={startBulk} onClear={clearBulk} running={procurementBulk.running || timesheetBulk.running} /> : null}
+                  bulk={null}
                   targetRef={setDecisionBarTarget}
                 />
               </div>

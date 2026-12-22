@@ -18,7 +18,7 @@
   },
   "row": {
     "selectItem": "Pilih {{title}}",
-    "reviewReceipt": "Periksa bukti tiap klaim satu per satu.",
+    "reviewReceipt": "Klaim biaya diputuskan satu per satu. Bukti klaim diperiksa dulu pada tiap klaim.",
     "bulkUnavailable": "Keputusan massal tidak tersedia. Tinjau setiap item satu per satu.",
     "bulkPurchaseUnavailable": "Permintaan pembelian massal tidak tersedia. Ajukan setiap item satu per satu.",
     "reviewIndividually": "Tinjau setiap pengajuan satu per satu.",
@@ -26,19 +26,22 @@
     "waitingDays": "{{count}} hari",
     "waitingDays_one": "{{count}} hari",
     "unknownRequester": "Pemohon tidak diketahui",
-    "invoiceFallback": "Invoice pelanggan"
+    "invoiceFallback": "Invoice pelanggan",
+    "bulkOnlyKinds": "Hanya pengadaan dan lembar waktu yang bisa diputuskan massal. Jenis lain diputuskan satu per satu."
   },
   "pagination": {
     "showing": "Menampilkan {{from}}–{{to}} dari {{total}}",
     "previous": "Sebelumnya",
     "next": "Berikutnya",
     "label": "Halaman antrean",
-    "page": "Halaman {{page}}"
+    "page": "Halaman {{page}}",
+    "position": "{{page}} / {{pages}}"
   },
   "queue": {
     "emptyFiltered": "Tidak ada persetujuan yang cocok dengan filter saat ini.",
     "emptyScope": "Tidak ada item menunggu pada jenis ini.",
-    "waitingOnYou": "menunggu keputusan Anda"
+    "waitingOnYou": "menunggu keputusan Anda",
+    "waitingShort": "menunggu"
   },
   "bulk": {
     "selectAll": "Pilih semua item yang dapat disetujui",
@@ -74,5 +77,28 @@
     "returnLabel": "Alasan pengembalian",
     "rejectLabel": "Alasan penolakan",
     "placeholder": "Pemohon akan membaca alasan ini."
-  }
+  },
+  "recordBar": {
+    "onRecordPage": "Keputusan diambil pada halaman catatan.",
+    "open": "Buka {{record}}",
+    "recordFallback": "catatan",
+    "names": {
+      "material": "permintaan material",
+      "daily_report": "laporan harian",
+      "work_order_issue": "perintah kerja",
+      "delivery_record": "pengiriman",
+      "work_order_acceptance": "BAST klien",
+      "transfer_receipt": "transfer stok",
+      "quantity_change": "perubahan kuantitas",
+      "certificate": "sertifikat",
+      "equipment_plan": "rencana peralatan",
+      "check_in": "absen masuk",
+      "stock_writeoff": "dokumen stok",
+      "attendance_decision": "laporan lapangan",
+      "order_receiving": "penerimaan",
+      "imprest": "kas lapangan"
+    }
+  },
+  "ownRequestRule": "Persetujuan sendiri tidak diizinkan.",
+  "evidenceReload": "Bukti belum dimuat. Muat ulang sebelum memutuskan."
 }

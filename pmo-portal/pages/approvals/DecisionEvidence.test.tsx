@@ -75,3 +75,8 @@ it('names each kind\'s open link the same way and draws none for a kind with no 
   view.rerender(<MemoryRouter><DecisionEvidenceHeader item={{ ...(headerItem as object), kind: 'timesheets', href: null } as never} /></MemoryRouter>);
   expect(screen.queryByRole('link')).toBeNull();
 });
+
+it('tells the approver to reload the evidence before deciding', () => {
+  render(<DecisionBarFrame visible title="P25" evidenceFailed bulk={null}><span /></DecisionBarFrame>);
+  expect(within(screen.getByRole('region', { name: 'Decision bar' })).getByRole('status')).toHaveTextContent('Evidence has not loaded. Reload it before you decide.');
+});

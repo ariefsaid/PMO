@@ -56,7 +56,7 @@ export const DecisionBarFrame: React.FC<{
       className={`${visible ? '' : 'hidden'} lg:col-span-2 flex min-w-0 items-center gap-3 border-t border-border bg-background p-3 lg:-mx-3 lg:px-6 lg:rounded-b-xl lg:sticky lg:bottom-0 lg:z-20 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--phone-nav-height)] max-lg:z-30`}
     >
       {!bulk && title && <span className="text-control text-muted-foreground max-lg:hidden"><Trans t={t} i18nKey="approvalInbox:decisionFor" defaults="Decision for <b>{{title}}</b>" values={{ title }} components={{ b: <b className="font-semibold text-foreground" /> }} /></span>}
-      {!bulk && evidenceFailed && <span role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}
+      {!bulk && evidenceFailed && <span role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded. Reload it before you decide.')}</span>}
       {bulk}
       {children}
       <div ref={targetRef} className={bulk ? 'hidden' : 'flex min-w-0 flex-1 justify-end'} />

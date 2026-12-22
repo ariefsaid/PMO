@@ -371,12 +371,13 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
 
-    // Click numbered Page 2 button -> URL becomes ?scope=procurement&page=2 and Next disables on last page
-    await userEvent.click(screen.getByRole('button', { name: 'Page 2' }));
+    expect(screen.getByTestId('approvals-queue-pagination-position')).toHaveTextContent('1 / 2');
+    // Next -> URL becomes ?scope=procurement&page=2 and Next disables on last page
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
     expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 26 to 27 of 27');
     expect(within(screen.getByTestId('approvals-queue-list')).getAllByRole('button')).toHaveLength(2);
-    expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('approvals-queue-pagination-position')).toHaveTextContent('2 / 2');
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
 
@@ -385,11 +386,6 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     expect(screen.getByTestId('dq-location')).not.toHaveTextContent('page=');
     expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 1 to 25 of 27');
 
-    // Click Next back to page 2, then click Page 1 directly
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
-    await userEvent.click(screen.getByRole('button', { name: 'Page 1' }));
-    expect(screen.getByTestId('dq-location')).not.toHaveTextContent('page=');
 
     // Go back to page 2 and change search -> resets page back to 1
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
@@ -864,7 +860,9 @@ it('places record-only decisions in an open-record bar', async () => {
   state.database.data = [{ kind: 'daily_report', recordId: 'd1', projectId: null, title: 'Site report', createdAt: '2026-11-15T08:00:00Z' }];
   renderApprovals('/approvals');
   await userEvent.click(screen.getByRole('button', { name: /Site report/i }));
-  expect(within(screen.getByTestId('decision-bar')).getByRole('link', { name: /open record/i })).toHaveAttribute('href', '/site-reports/d1');
+  const bar = screen.getByTestId('decision-bar');
+  expect(within(bar).getByRole('link', { name: /open daily report/i })).toHaveAttribute('href', '/site-reports/d1');
+  expect(bar).toHaveTextContent('The decision is made on the record page.');
 });
 
 it('disables the material record action when its evidence fails to load', async () => {
@@ -877,7 +875,7 @@ it('disables the material record action when its evidence fails to load', async 
   expect(row).toBeDefined();
   await userEvent.click(row!);
   const bar = screen.getByTestId('decision-bar');
-  expect(within(bar).getByRole('button', { name: /open record/i })).toBeDisabled();
+  expect(within(bar).getByRole('button', { name: /open material request/i })).toBeDisabled();
   expect(within(bar).getByText(/evidence has not loaded/i)).toBeInTheDocument();
 });
 
@@ -906,7 +904,7 @@ it('blocks the record action when a selected record kind fails to refresh', asyn
   renderApprovals('/approvals');
   await userEvent.click(screen.getByRole('button', { name: /Site report/i }));
   const bar = screen.getByTestId('decision-bar');
-  expect(within(bar).getByRole('button', { name: /open record/i })).toBeDisabled();
+  expect(within(bar).getByRole('button', { name: /open daily report/i })).toBeDisabled();
   expect(within(bar).getByText(/evidence has not loaded/i)).toBeInTheDocument();
   expect(within(screen.getByTestId('approvals-preview-region')).getByRole('button', { name: /retry/i })).toBeInTheDocument();
 });
@@ -942,7 +940,7 @@ it('restores the selected record after opening it from the shared bar', async ()
   </Routes></ToastProvider></ImpersonationProvider></MemoryRouter></QueryClientProvider>);
   await userEvent.click(screen.getByRole('button', { name: 'Next' }));
   await userEvent.click(screen.getByRole('button', { name: /Site report 26/i }));
-  await userEvent.click(within(screen.getByTestId('decision-bar')).getByRole('link', { name: /open record/i }));
+  await userEvent.click(within(screen.getByTestId('decision-bar')).getByRole('link', { name: /open daily report/i }));
   await userEvent.click(screen.getByRole('button', { name: 'Return to queue' }));
   await waitFor(() => {
     expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
@@ -961,12 +959,12 @@ describe('Story 6.5 — a kind not decided in bulk shows its rule', () => {
     state.expense.data = [claimEntry('1', '10'), claimEntry('2', '11')];
     renderApprovals('/approvals?scope=expense');
     const rule = screen.getByTestId('decision-kind-rule');
-    expect(rule).toHaveTextContent('Check each claim’s receipt separately.');
-    expect(screen.getAllByText('Check each claim’s receipt separately.')).toHaveLength(1);
+    expect(rule).toHaveTextContent('Expense claims are decided one by one. Each claim’s receipt is checked first.');
+    expect(screen.getAllByText('Expense claims are decided one by one. Each claim’s receipt is checked first.')).toHaveLength(1);
     for (const title of ['Site expense 1', 'Site expense 2']) {
       const box = screen.getByRole('checkbox', { name: `Select ${title}` });
       expect(box).toHaveAttribute('aria-disabled', 'true');
-      expect(box).toHaveAccessibleDescription('Check each claim’s receipt separately.');
+      expect(box).toHaveAccessibleDescription('Expense claims are decided one by one. Each claim’s receipt is checked first.');
     }
     expect(screen.queryByRole('checkbox', { name: 'Select all eligible items' })).toBeNull();
   });
@@ -976,8 +974,9 @@ describe('Story 6.5 — a kind not decided in bulk shows its rule', () => {
     state.proc.data = [makeProc('p1', 'Crane rental', '2026-11-09T08:00:00Z', 900)];
     state.expense.data = [claimEntry('1', '10')];
     renderApprovals('/approvals');
-    expect(screen.queryByTestId('decision-kind-rule')).toBeNull();
-    expect(screen.getByRole('checkbox', { name: 'Select Site expense 1' })).toHaveAccessibleDescription('Check each claim’s receipt separately.');
+    // The rule is one visible line (no hover needed, so a phone reads it too) and every disabled box points to it.
+    expect(screen.getByTestId('decision-kind-rule')).toHaveTextContent('Only purchases and timesheets are decided in bulk. Other kinds are decided one by one.');
+    expect(screen.getByRole('checkbox', { name: 'Select Site expense 1' })).toHaveAccessibleDescription('Only purchases and timesheets are decided in bulk. Other kinds are decided one by one.');
     expect(screen.getByRole('checkbox', { name: 'Select Crane rental' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 });
@@ -992,8 +991,9 @@ describe('Story 6.6 — timesheet and expense review use the same decision parts
     state.ts.data = [week('ts-1', 'u2', 'Dewi Worker'), week('ts-2', 'u3', 'Budi Worker')];
     renderApprovals('/approvals?scope=timesheets');
     await userEvent.click(screen.getByRole('checkbox', { name: /Dewi Worker/ }));
-    const bar = screen.getByTestId('decision-bar');
-    const bulk = within(bar).getByRole('group', { name: 'Bulk approve' });
+    // The bulk bar sits under the queue rows, inside the queue column, not in the frame-wide decision bar.
+    const bulk = within(screen.getByTestId('approvals-queue-region')).getByRole('group', { name: 'Bulk approve' });
+    expect(within(screen.getByTestId('decision-bar')).queryByRole('group', { name: 'Bulk approve' })).toBeNull();
     expect(bulk).toHaveTextContent('1 selected');
     expect(within(bulk).getByRole('button', { name: /Approve 1 item/ })).toBeEnabled();
     expect(within(bulk).getByRole('button', { name: 'Clear' })).toBeEnabled();

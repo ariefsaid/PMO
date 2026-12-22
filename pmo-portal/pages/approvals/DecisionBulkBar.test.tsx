@@ -22,3 +22,10 @@ it('disables both actions while the bulk decision runs', () => {
   expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled();
   expect(screen.getByRole('button', { name: /Approve 2 items/ })).toBeDisabled();
 });
+
+it('stacks the two actions at full width on a phone', () => {
+  render(<DecisionBulkBar count={2} amounts={[]} onApprove={vi.fn()} onClear={vi.fn()} running={false} />);
+  const actions = screen.getByRole('button', { name: 'Clear' }).parentElement as HTMLElement;
+  expect(actions.className).toMatch(/max-sm:w-full/);
+  expect(actions.className).toMatch(/max-sm:\[&>\*\]:flex-1/);
+});

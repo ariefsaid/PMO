@@ -18,7 +18,7 @@
   },
   "row": {
     "selectItem": "Select {{title}}",
-    "reviewReceipt": "Check each claim’s receipt separately.",
+    "reviewReceipt": "Expense claims are decided one by one. Each claim’s receipt is checked first.",
     "bulkUnavailable": "Bulk decisions are unavailable. Review each item separately.",
     "bulkPurchaseUnavailable": "Bulk purchase requests are unavailable. Request each item separately.",
     "reviewIndividually": "Review each item separately.",
@@ -26,19 +26,22 @@
     "waitingDays": "{{count}} days",
     "waitingDays_one": "{{count}} day",
     "unknownRequester": "Unknown requester",
-    "invoiceFallback": "Customer invoice"
+    "invoiceFallback": "Customer invoice",
+    "bulkOnlyKinds": "Only purchases and timesheets are decided in bulk. Other kinds are decided one by one."
   },
   "pagination": {
     "showing": "Showing {{from}} to {{to}} of {{total}}",
     "previous": "Previous",
     "next": "Next",
     "label": "Queue pages",
-    "page": "Page {{page}}"
+    "page": "Page {{page}}",
+    "position": "{{page}} / {{pages}}"
   },
   "queue": {
     "emptyFiltered": "No approvals match your current filter.",
     "emptyScope": "No items waiting in this kind.",
-    "waitingOnYou": "waiting on your decision"
+    "waitingOnYou": "waiting on your decision",
+    "waitingShort": "waiting"
   },
   "bulk": {
     "selectAll": "Select all eligible items",
@@ -74,5 +77,28 @@
     "returnLabel": "Reason for returning",
     "rejectLabel": "Reason for rejecting",
     "placeholder": "The requester will read this reason."
-  }
+  },
+  "recordBar": {
+    "onRecordPage": "The decision is made on the record page.",
+    "open": "Open {{record}}",
+    "recordFallback": "record",
+    "names": {
+      "material": "material request",
+      "daily_report": "daily report",
+      "work_order_issue": "work order",
+      "delivery_record": "delivery",
+      "work_order_acceptance": "client acceptance",
+      "transfer_receipt": "transfer",
+      "quantity_change": "quantity change",
+      "certificate": "certificate",
+      "equipment_plan": "equipment plan",
+      "check_in": "clock-ins",
+      "stock_writeoff": "stock document",
+      "attendance_decision": "site report",
+      "order_receiving": "receiving",
+      "imprest": "site cash"
+    }
+  },
+  "ownRequestRule": "Approving your own request is not allowed.",
+  "evidenceReload": "Evidence has not loaded. Reload it before you decide."
 }

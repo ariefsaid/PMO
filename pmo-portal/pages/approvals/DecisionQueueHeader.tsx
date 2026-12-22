@@ -15,7 +15,7 @@ export const DecisionQueueHeader: React.FC<{
 }> = ({ count, eligible, selected, onSelectAll, showSort, running = false }) => {
   const { t } = useTranslation('approvalInbox');
   return (
-    <div data-testid="approvals-waiting-summary" className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-2 pb-2">
+    <div data-testid="approvals-waiting-summary" className="flex min-h-11 flex-nowrap items-center gap-x-3 border-b border-border px-2 pb-2">
       {eligible > 0 && (
         <Checkbox
           checked={selected === 0 ? false : selected === eligible ? true : 'mixed'}
@@ -24,19 +24,20 @@ export const DecisionQueueHeader: React.FC<{
           label={t('bulk.selectAll', 'Select all eligible items')}
         />
       )}
-      <h2 className="flex min-w-0 items-baseline gap-1.5 text-sm font-medium text-foreground">
+      <h2 className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap text-sm font-medium text-foreground">
         <span data-testid="approvals-waiting-count" className="tabular-nums">{count === undefined ? '—' : formatNumberWhole(count)}</span>{' '}
-        <span>{t('queue.waitingOnYou', 'waiting on your decision')}</span>
+        <span>{t('queue.waitingShort', 'waiting')}</span>
       </h2>
       {selected > 0 ? (
-        <span className="text-control text-muted-foreground">
+        <span className="whitespace-nowrap text-control text-muted-foreground">
           {t('bulk.selectedOf', '{{selected}} of {{eligible}} selected', { selected: formatNumberWhole(selected), eligible: formatNumberWhole(eligible) })}
         </span>
       ) : eligible > 0 && (
-        <span className="text-control text-muted-foreground">{t('bulk.eligible', '{{count}} eligible', { count: eligible })}</span>
+        // The count of items that can be ticked stays for screen readers; the line holds the count and the sort only.
+        <span className="sr-only">{t('bulk.eligible', '{{count}} eligible', { count: eligible })}</span>
       )}
-      {showSort && (
-        <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground">
+      {showSort && selected === 0 && (
+        <span className="ml-auto inline-flex min-w-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
           <Icon name="sort" className="size-3" />
           {t('sortCaption', 'Oldest waiting first, then largest')}
         </span>

@@ -644,7 +644,7 @@ describe('approval queue summary', () => {
     renderPage('timesheets');
 
     const waiting = screen.getByTestId('approvals-waiting-summary');
-    expect(within(waiting).getByRole('heading', { name: /waiting on your decision/i })).toBeInTheDocument();
+    expect(within(waiting).getByRole('heading', { name: /^\d+ waiting$/ })).toBeInTheDocument();
     expect(within(waiting).getByTestId('approvals-waiting-count')).toHaveTextContent(String(submittedSheets.length));
   });
 });

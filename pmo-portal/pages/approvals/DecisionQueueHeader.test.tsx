@@ -9,10 +9,12 @@ it('puts the waiting count, select all and the sort order in one queue header li
   const selectAll = vi.fn();
   render(<DecisionQueueHeader count={37} eligible={5} selected={0} onSelectAll={selectAll} showSort />);
   const header = screen.getByTestId('approvals-waiting-summary');
-  expect(within(header).getByRole('heading', { name: /37 waiting on your decision/i })).toBeInTheDocument();
+  expect(within(header).getByRole('heading', { name: '37 waiting' })).toBeInTheDocument();
   expect(within(header).getByTestId('approvals-waiting-count')).toHaveTextContent('37');
   expect(header).toHaveTextContent('Oldest waiting first, then largest');
-  expect(within(header).getByText('5 eligible')).toBeInTheDocument();
+  // The eligible count stays for screen readers only, so the header holds one line.
+  expect(within(header).getByText('5 eligible')).toHaveClass('sr-only');
+  expect(header.className).toMatch(/flex-nowrap/);
   fireEvent.click(within(header).getByRole('checkbox', { name: 'Select all eligible items' }));
   expect(selectAll).toHaveBeenCalledOnce();
 });
@@ -23,6 +25,8 @@ it('shows the mixed box and how many of the eligible items are ticked', () => {
   expect(within(header).getByRole('checkbox')).toHaveAttribute('aria-checked', 'mixed');
   expect(header).toHaveTextContent('2 of 5 selected');
   expect(header).not.toHaveTextContent('5 eligible');
+  // The sort caption steps aside while rows are ticked, so the line fits a phone.
+  expect(header).not.toHaveTextContent('Oldest waiting first');
 });
 
 it('omits select all when no row can be decided in bulk and shows a dash while the count loads', () => {
