@@ -1,6 +1,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { openingFocusDone } from '@/test/openingFocus';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import i18next from 'i18next';
@@ -84,6 +85,7 @@ describe('FX manual rate form', () => {
 
   it('a publication date after today keeps Save on; a press shows the message at the field, focuses it and sends nothing', async () => {
     const { onSubmit } = renderForm();
+    await openingFocusDone();
     const date = screen.getByLabelText(/Publication date/);
     fireEvent.change(date, { target: { value: '2026-11-15' } });
     fireEvent.change(screen.getByLabelText(/IDR per USD/), { target: { value: '16300' } });

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { openingFocusDone } from '@/test/openingFocus';
 import React from 'react';
 import { ContactFormModal } from './ContactFormModal';
 
@@ -8,8 +9,7 @@ describe('contact form: a wrongly written email', () => {
     const onCreate = vi.fn().mockResolvedValue(undefined);
     render(<ContactFormModal contact={null} ownership="pmo" companyOptions={[{ value: 'c1', label: 'Acme' }]} lockedCompanyId="c1" lockedCompanyLabel="Acme"
       onClose={() => {}} onCreate={onCreate} onError={() => {}} />);
-    // Let the dialog finish its own opening focus (one frame) before the press.
-    await new Promise((r) => requestAnimationFrame(() => r(null)));
+    await openingFocusDone();
     fireEvent.change(screen.getByLabelText(/Full name/), { target: { value: 'Jane Doe' } });
     const email = screen.getByLabelText('Email');
     fireEvent.change(email, { target: { value: 'not-an-email' } });

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { openingFocusDone } from '@/test/openingFocus';
 import { describe, expect, it, vi } from 'vitest';
 import { SalesInvoiceDialogs } from './SalesInvoiceDialogs';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
@@ -21,6 +22,7 @@ function renderDialog(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
 describe('delivery date before the invoice date', () => {
   it('keeps Save on; a press shows the message at the field, focuses it and sends nothing', async () => {
     const send = renderDialog();
+    await openingFocusDone();
     const field = screen.getByLabelText('Delivered');
     fireEvent.change(field, { target: { value: '2026-10-01' } });
     const save = screen.getByRole('button', { name: 'Save' });
