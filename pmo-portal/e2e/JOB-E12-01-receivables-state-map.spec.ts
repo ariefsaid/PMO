@@ -59,9 +59,13 @@ test('E12-REQ-01 Finance finds one paid invoice in tab, list row, drawer, record
   await expect(statusSelect).toBeVisible();
   await expect(statusSelect.locator('option[value="Paid"]')).toContainText('Lunas');
   await expect(page.locator('[data-slot="badge"]', { hasText: 'Lunas' }).first()).toBeVisible();
+});
 
-  // 3. Payment tab, list row, and payment record header read "Diterima".
+test('E12-REQ-05 Finance finds one received payment in tab, list row and record header, all reading Diterima', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await overrideProfile(page, localePatch('id'));
+  await signIn(page, 'finance@acme.test');
+
   await page.goto('/finance/receivables?view=payments');
   const receivedTab = page.getByRole('tab', { name: 'Diterima', exact: true });
   await expect(receivedTab).toBeVisible();
