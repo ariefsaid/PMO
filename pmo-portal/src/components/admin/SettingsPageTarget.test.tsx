@@ -33,7 +33,7 @@ describe('Settings page: held changes', () => {
     expect(screen.queryByTestId('form-footer')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('switch', { name: 'Transfer stock' }));
     expect(mutation.mutateAsync).not.toHaveBeenCalled();
-    const mark = document.querySelector('[data-slot="status-badge"]')!;
+    const mark = document.querySelector('[data-slot="changed-mark"]')!;
     expect(mark).toHaveTextContent('Changed');
     expect(mark.querySelector('[aria-hidden]')).not.toBeNull();
     // The mark sits beside the switch, as drawn, not under the helper text.
