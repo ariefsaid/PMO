@@ -44,5 +44,5 @@ test('JOB-PU3 a request without a needed-by date is refused; with one it is save
   await signIn(page, 'pm@acme.test');
   await page.goto(requestUrl);
   const shown = new Date(needed).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  await expect(page.getByText(/needed by/i).first()).toContainText(shown, { timeout: 15_000 });
+  await expect(page.getByTestId('record-header')).toContainText(new RegExp(`Needed by\\s*${shown}`), { timeout: 15_000 });
 });
