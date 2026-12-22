@@ -59,6 +59,8 @@ const { budgetPositionsBox } = vi.hoisted(() => ({ budgetPositionsBox: { data: {
 const { financeBox } = vi.hoisted(() => ({
   financeBox: {
     isPending: false,
+    isError: false,
+    refetch: vi.fn(),
     data: {
       actuals: {
         currency: 'USD', total: '1800000.00', excludes_restricted_rows: false,
@@ -67,7 +69,7 @@ const { financeBox } = vi.hoisted(() => ({
     },
   },
 }));
-vi.mock('@/src/hooks/useProjectFinances', () => ({ useProjectFinances: () => ({ ...financeBox, isError: false }) }));
+vi.mock('@/src/hooks/useProjectFinances', () => ({ useProjectFinances: () => ({ ...financeBox }) }));
 vi.mock('@/src/hooks/useBudget', () => ({
   useProjectBudget: () => budgetBox,
 }));
@@ -767,7 +769,8 @@ describe('ProjectDetailHeader — Actual tile derives from mapped project financ
     // While the purchase-order read is still pending, that tile withholds — and Actual is unaffected by it.
     rerender(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} committedSpend={2_100_000}
       commitmentSource="pmo" ledgerBasis="pmo" commitmentPending /></ToastProvider></MemoryRouter>);
-    expect(tile('PMO purchase orders')).toHaveTextContent('Loading Actual…');
+    expect(within(tile('PMO purchase orders') as HTMLElement).getByTestId('stat-skeleton')).toBeInTheDocument();
+    expect(tile('PMO purchase orders')).not.toHaveTextContent('$2,100,000');
     expect(tile('Actual')).toHaveTextContent('$1,800,000');
   });
 
@@ -778,11 +781,28 @@ describe('ProjectDetailHeader — Actual tile derives from mapped project financ
       render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} committedSpend={2_100_000}
         commitmentSource="pmo" ledgerBasis="pmo" /></ToastProvider></MemoryRouter>);
       const actual = Array.from(document.querySelectorAll('[data-testid="stat-tile"]')).find((tile) => tile.textContent?.includes('Actual'));
-      expect(actual).toHaveTextContent('Loading Actual…');
+      expect(within(actual as HTMLElement).getByTestId('stat-skeleton')).toBeInTheDocument();
       expect(actual).not.toHaveTextContent('$1,800,000');
       expect(actual).not.toHaveTextContent('$2,100,000');
     } finally {
       financeBox.isPending = false;
+    }
+  });
+
+  it('a failed project-finances read shows Retry on the Actual tile and no number', async () => {
+    roleBox.value = 'Finance';
+    financeBox.isError = true;
+    financeBox.isPending = false;
+    financeBox.data = undefined as unknown as typeof financeBox.data;
+    try {
+      renderHeader('Finance', onHand, 2_100_000, 'not-tracked');
+      const actual = Array.from(document.querySelectorAll('[data-testid="stat-tile"]')).find((tile) => tile.textContent?.includes('Actual')) as HTMLElement;
+      expect(actual).toHaveTextContent('Could not be loaded');
+      expect(actual).not.toHaveTextContent('$1,800,000');
+      await userEvent.click(within(actual).getByRole('button', { name: 'Retry' }));
+      expect(financeBox.refetch).toHaveBeenCalled();
+    } finally {
+      financeBox.isError = false;
     }
   });
 

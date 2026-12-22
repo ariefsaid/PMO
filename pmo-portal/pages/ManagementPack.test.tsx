@@ -59,6 +59,13 @@ describe('Management pack money display (#1260, #1437)', () => {
     expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toBeNull();
     expect(screen.getByTestId('management-pack-table-card')).toContainElement(table);
   });
+  it('on a phone the figures sit under the title, before the table', () => {
+    renderPage();
+    const figures = screen.getByRole('region', { name: 'Report figures' });
+    expect(figures.parentElement).not.toHaveClass('max-sm:order-1');
+    expect(screen.getByTestId('management-pack-table-card').parentElement).not.toHaveClass('max-sm:order-first');
+  });
+
   it('leaves the earned-and-billed reads to their section below the table (read when it comes near or the browser is idle)', () => {
     vi.mocked(useManagementPackEarned).mockClear();
     state.pack = null;

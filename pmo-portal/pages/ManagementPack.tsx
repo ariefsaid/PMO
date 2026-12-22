@@ -627,7 +627,6 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     <FigureScope>
     <ListPage
       dashboard={!embedded}
-      dashboardFiguresAfterOnPhone
       forceFrame={!embedded}
       summary={!embedded ? reportFigures : undefined}
       title={embedded

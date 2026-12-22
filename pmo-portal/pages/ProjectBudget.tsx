@@ -811,6 +811,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       caption: [spentExcludedNote, totalSpent === null ? spentUnknownCaption : equivalentCaption(totalSpent, totalSpentCurrency)].filter(Boolean).join(' · ') || undefined,
       captionNote: equivalentNote(totalSpent, totalSpentCurrency),
       captionLink: spendingSetupLink,
+      loading: position.actualsPending, error: position.actualsError, onRetry: () => { void position.refetchActuals(); },
       help: withDetail(actualSource, totalSpent === null),
       share: shareOfBudget(totalSpent),
       shareLine: usedPercentShown !== null && usedPercentShown > 100 && shareOfBudget(totalSpent) !== null

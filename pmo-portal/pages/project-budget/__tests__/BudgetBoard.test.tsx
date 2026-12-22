@@ -38,6 +38,16 @@ describe('BudgetBoard', () => {
     expect(within(figures).getByText('$4,500,000')).toHaveClass('sr-only');
   });
 
+  it('a figure whose read failed shows Retry and no number', async () => {
+    const onRetry = vi.fn();
+    render(<Harness tiles={[{ key: 'spent', label: 'Spent', icon: WalletIcon, tone: 'blue', value: null, error: true, onRetry, help: 'h', share: null }]} />);
+    const figures = screen.getByRole('region', { name: 'Budget figures' });
+    expect(figures).toHaveTextContent('Could not be loaded');
+    expect(figures.textContent).not.toMatch(/\d|—/);
+    await userEvent.click(within(figures).getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
   it('on a phone the figures close the board, after the work (UIP-005 above the fold)', () => {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) => ({

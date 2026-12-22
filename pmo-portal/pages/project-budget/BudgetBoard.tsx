@@ -73,6 +73,10 @@ export interface BudgetTile {
   share: number | null;
   /** The line under the bar. */
   shareLine?: React.ReactNode;
+  /** The figure is still being read, or its read failed (with Retry). The tile keeps its label and shows no number. */
+  loading?: boolean;
+  error?: boolean;
+  onRetry?: () => void;
 }
 
 export type BudgetStatusTone = 'neutral' | 'warn' | 'lost';
@@ -466,7 +470,8 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
         {tile.value === null && tile.captionLink && <>{' · '}<Link to={tile.captionLink.to} className="font-medium text-primary-text underline-offset-4 hover:underline">{tile.captionLink.label}</Link></>}
       </>
     ) : undefined,
-    bar: { share: tile.share, line: tile.shareLine ?? (tile.share !== null ? <><span className="font-medium text-foreground">{Math.round(tile.share)}%</span> {shareLabel}</> : null) },
+    loading: tile.loading, error: tile.error, onRetry: tile.onRetry,
+    bar: tile.loading || tile.error ? undefined : { share: tile.share, line: tile.shareLine ?? (tile.share !== null ? <><span className="font-medium text-foreground">{Math.round(tile.share)}%</span> {shareLabel}</> : null) },
   }));
 
   const figuresLabel = t('projectDetail.budget.figures', 'Budget figures');

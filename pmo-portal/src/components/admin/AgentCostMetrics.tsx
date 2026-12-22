@@ -206,7 +206,7 @@ export const AgentCostMetrics: React.FC<AgentCostMetricsProps> = ({
             single-cohort statistic. */}
         <p className="mb-3 text-control text-muted-foreground">{t('agentCost.across', 'Across all actions and months.')}</p>
         <FigureScope>
-          <StatTiles tiles={tiles} columns={5} />
+          <StatTiles tiles={tiles.map((tile) => ({ ...tile, keepWhenUnknown: true }))} columns={5} />
           <FigureHiddenLine className="mt-3 text-control text-muted-foreground" />
         </FigureScope>
       </div>

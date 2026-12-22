@@ -193,6 +193,7 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
   const tile = (value: number) => formatTileMoney(value, project.currency) ?? whole(value);
   // Cash received is a figure of its own (receipts), so it joins the strip after Paid.
   const spentKnown = pos.canSeeActual && !pos.isPending && !pos.isError && pos.spent !== null;
+  const spentShown = pos.canSeeActual && (spentKnown || pos.isPending || pos.isError);
   const figures = [
     ...steps,
     // Received qualifies Paid (settled in accounting vs cash matched), so it is Paid's caption; its own figure only when Paid is unknown.
@@ -200,8 +201,8 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
       key: 'received', label: t('projectDetail.money.cashReceivedFigure', 'Received'), value: cashReceived,
       source: t('projectDetail.money.cashReceivedSource', 'Customer receipts matched to this project’s invoices.'),
     }]),
-    ...(spentKnown ? [{
-      key: 'spent', label: t('projectDetail.budget.spent', 'Spent'), value: pos.spent as number,
+    ...(spentShown ? [{
+      key: 'spent', label: t('projectDetail.budget.spent', 'Spent'), value: spentKnown ? pos.spent as number : 0,
       source: t('projectDetail.cost.summaryTooltip', 'Spent as a share of budget, before tax.'),
     }] : []),
   ];
@@ -217,6 +218,7 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
         value: tile(step.value),
         valueTestId: step.key === 'contract' ? 'contract-value-amount' : undefined,
         exactValue: whole(step.value),
+        ...(step.key === 'spent' ? { loading: pos.isPending, error: !pos.isPending && pos.isError, onRetry: () => { void pos.refetch(); } } : {}),
         sub: step.key === 'contract'
           ? <FxEquivalent amount={step.value} currency={project.currency} date={project.contract_date} compact />
           : pos.hasBudget && pos.budgetComparisonKnown && pos.budget !== null

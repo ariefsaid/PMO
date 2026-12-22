@@ -16,6 +16,7 @@
  * Ordered..Paid) — the SAME basis the dashboards use — NOT the static projects.spent.
  * All token references use DESIGN.md names — no hardcoded hex.
  */
+import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -63,6 +64,7 @@ const positionState = {
   reading: undefined as CanonicalBudgetReading | undefined,
   isPending: false,
   isError: false,
+  refetch: vi.fn(),
 };
 const positionArgs: string[][] = [];
 vi.mock('@/src/hooks/useProjectBudgetPositions', () => ({
@@ -72,6 +74,8 @@ vi.mock('@/src/hooks/useProjectBudgetPositions', () => ({
       data: positionState.reading ? Object.fromEntries(ids.map((id) => [id, positionState.reading])) : undefined,
       isPending: positionState.isPending,
       isError: positionState.isError,
+      isFetching: false,
+      refetch: positionState.refetch,
     };
   },
 }));
@@ -1115,14 +1119,16 @@ describe('S05 — the project\'s Budget used sits beside it', () => {
     expect(screen.queryByText(/unknown or unavailable/i)).not.toBeInTheDocument();
   });
 
-  it('a running project whose read failed keeps a short unknown mark in Budget used, never a sentence; only Left is in the hidden-figures line', async () => {
+  it('a running project whose read failed shows "Could not be loaded" with Retry in Budget used, no number; only Left is in the hidden-figures line', async () => {
     budgetState.data = 1000;
     positionState.reading = undefined;
     positionState.isError = true;
     renderPanel({ projectId: 'p1', totalValue: 25, projectName: 'X', projectStatus: 'Active', status: 'Requested' }, undefined, true);
     const tile = tileOf(/^budget used$/i);
-    expect(tile.textContent).toContain('—');
-    expect(tile.querySelector('[role="status"]')).toBeNull();
+    expect(tile).toHaveTextContent('Could not be loaded');
+    expect(tile.textContent).not.toMatch(/\d/);
+    await userEvent.click(within(tile).getByRole('button', { name: 'Retry' }));
+    expect(positionState.refetch).toHaveBeenCalled();
     expect(await screen.findByTestId('figures-hidden')).toHaveTextContent('Spending not known yet');
     expect(screen.getByTestId('figures-hidden')).not.toHaveTextContent('Budget used');
     expect(screen.getByText(/^project budget$/i)).toBeInTheDocument();

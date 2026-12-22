@@ -239,9 +239,12 @@ const ProjectFinancialSummary: React.FC<FinancialSummaryProps> = ({
               ? <UnknownFigure reason={actualUnavailable} />
               : formatCurrency(committedSpend, project.currency),
           ...(committedOtherCurrencies && committedOtherCurrencies.length > 0 ? { sub: <OtherCurrencyCommitments positions={committedOtherCurrencies} /> } : {}),
+          loading: commitmentPending, error: !commitmentPending && commitmentError,
         }]
       : []),
     { label: t('projectDetail.header.tile.actual', 'Actual'), value: actualFigure,
+      loading: moneyPosition.headlineState === 'loading',
+      error: financeQuery.isError && moneyPosition.headlineState === 'unavailable', onRetry: () => { void financeQuery.refetch(); }, retrying: financeQuery.isFetching,
       sub: actualPosition.complete
         ? <>{actualCoverage}{actualPosition.asOf && <span className="block">{t('uxs01.updated', 'Updated {{date}}', { date: formatDay(actualPosition.asOf) })}</span>}
           {attributedActual && actualPosition.currency && <span className="block" data-testid="actual-attributed-note">
