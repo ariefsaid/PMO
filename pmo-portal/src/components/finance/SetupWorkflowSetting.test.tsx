@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 
 const state = vi.hoisted(() => ({ isAdmin: true, mayReadUsers: false, mayReadSetting: true, admins: [] as { id: string; full_name: string | null; role: string; status: string }[], enabledArg: undefined as boolean | undefined, enabled: false, isLoading: false, isError: false, isLoadError: false, isSaveError: false, isSaving: false, setEnabledAsync: vi.fn(), refetch: vi.fn(), reset: vi.fn() }));
-vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string, subject: string) => subject === 'user' ? state.mayReadUsers : subject === 'openingBalance' ? state.mayReadSetting : state.isAdmin }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string, subject: string) => subject === 'user' ? state.mayReadUsers : action === 'view' && subject === 'setupWorkflowSettings' ? state.mayReadSetting : state.isAdmin }));
 vi.mock('@/src/hooks/useSetupWorkflows', () => ({ useSetupWorkflows: (enabled?: boolean) => { state.enabledArg = enabled; return state; } }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: (opts?: { enabled?: boolean; role?: string }) => ({ data: opts?.enabled === false ? undefined : state.admins.filter((p) => !opts?.role || p.role === opts.role) }) }));
 import { SetupWorkflowSetting } from './SetupWorkflowSetting';
@@ -73,6 +73,7 @@ describe('setup workflow setting', () => {
     state.mayReadUsers = true; setup();
     expect(screen.getByText('Only an Admin can change this. Admin to ask: Ratna Pertiwi.')).toBeInTheDocument();
   });
+  it('lets an Admin change the switch', () => { setup(); expect(screen.getByRole('switch')).toBeEnabled(); });
   it('describes the section as drawn', () => {
     setup();
     expect(screen.getByText('When on: work-order import from a file and the opening balances overview in Finance.')).toBeInTheDocument();
