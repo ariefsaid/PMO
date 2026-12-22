@@ -1608,6 +1608,8 @@
     "title": "Work order import and opening balances",
     "settings": "Settings",
     "label": "Work order import and opening balances",
+    "loadError": "{{section}} could not be loaded.",
+    "loadErrorSub": "Check the connection or the server.",
     "on": "On",
     "off": "Off"
   },

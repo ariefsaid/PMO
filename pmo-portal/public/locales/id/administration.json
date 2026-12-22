@@ -1608,6 +1608,8 @@
     "title": "Impor SPK dan saldo awal",
     "settings": "Pengaturan",
     "label": "Impor SPK dan ringkasan saldo awal",
+    "loadError": "{{section}} tidak dapat dimuat.",
+    "loadErrorSub": "Koneksi atau server bermasalah.",
     "on": "Aktif",
     "off": "Nonaktif"
   },
