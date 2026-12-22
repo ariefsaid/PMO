@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { makeTestQueryClient } from '@/test/testQueryClient';
 
@@ -20,23 +20,31 @@ describe('cancelled work order attribution', () => {
     expect(await screen.findByText(/Cancelled by Ayu Manager/)).toBeVisible();
     expect(state.lookup).toHaveBeenCalledWith(['p1']);
   });
-  it('does not resolve stale or denied history and shows an unavailable actor', () => {
+  it('does not resolve stale or denied history and names no actor', () => {
     state.history = { data: { pages: [{ events: [{ source: 'change', actorId: 'p1', changes: { status: { new: 'Cancelled' } } }] }] }, isError: true };
     renderBanner();
-    expect(screen.getByText(/Person unavailable/)).toBeVisible();
+    expect(screen.getByText(/^Cancelled/)).toBeVisible();
+    expect(screen.queryByText(/by |unavailable/i)).toBeNull();
     expect(state.lookup).not.toHaveBeenCalled();
   });
-  it('shows an unavailable actor when the profile read is denied', async () => {
+  it('names no actor when the profile read is denied', async () => {
     state.history.data = { pages: [{ events: [{ source: 'change', actorId: 'p1', changes: { status: { new: 'Cancelled' } } }] }] };
     state.lookup.mockRejectedValue(new Error('denied'));
     renderBanner();
-    expect(await screen.findByText(/Person unavailable/)).toBeVisible();
+    await waitFor(() => expect(state.lookup).toHaveBeenCalled());
+    expect(await screen.findByText(/^Cancelled/)).toBeVisible();
+    expect(screen.queryByText(/by |unavailable/i)).toBeNull();
     expect(state.lookup).toHaveBeenCalledWith(['p1']);
   });
   it('does not mistake an unrelated event for the cancelling actor', () => {
     state.history.data = { pages: [{ events: [{ source: 'change', actorId: 'p2', changes: { status: { new: 'Issued' } } }] }] };
     renderBanner();
-    expect(screen.getByText(/Person unavailable/)).toBeVisible();
+    expect(screen.getByText(/^Cancelled/)).toBeVisible();
+    expect(screen.queryByText(/by |unavailable/i)).toBeNull();
     expect(state.lookup).not.toHaveBeenCalled();
+  });
+  it('joins the card edges as the first row', () => {
+    renderBanner();
+    expect(screen.getByRole('status').className).toMatch(/-mx-4.*rounded-none|rounded-none.*-mx-4/);
   });
 });

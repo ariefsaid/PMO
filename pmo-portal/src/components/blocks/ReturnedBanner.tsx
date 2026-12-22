@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatDecisionDateTime } from '@/src/lib/format';
+import { formatDate, formatDecisionDateTime } from '@/src/lib/format';
 import { statusLabel, statusTone, type StatusRecord } from '@/src/lib/status/statusMap';
 import { Button } from '@/src/components/shadcn/button';
 import { cn } from '@/src/components/shadcn/cn';
@@ -14,19 +14,21 @@ export interface ReturnedBannerProps {
   /** Resolved from the record's existing profile foreign-key embed, like procurement history. */
   person?: string | null;
   at?: string | null;
+  /** Draw the date without the time of day. */
+  dateOnly?: boolean;
   action?: { label: string; onClick: () => void; disabled?: boolean };
   className?: string;
 }
 
 /** One decision summary for reversible returns and terminal rejections. */
-export const ReturnedBanner: React.FC<ReturnedBannerProps> = ({ record, reason, person, at, action, className }) => {
+export const ReturnedBanner: React.FC<ReturnedBannerProps> = ({ record, reason, person, at, dateOnly, action, className }) => {
   const { t } = useTranslation(['common', 'status']);
   const state = record === 'workOrder' ? 'Cancelled' : 'Rejected';
   const stateName = statusLabel(record, state, t);
   const isWaiting = statusTone(record, state) === 'waiting';
   const actorName = person?.trim() || null;
   const instant = at ? new Date(at) : null;
-  const decisionTime = instant && Number.isFinite(instant.getTime()) ? formatDecisionDateTime(instant) : null;
+  const decisionTime = instant && Number.isFinite(instant.getTime()) ? (dateOnly ? formatDate(at) : formatDecisionDateTime(instant)) : null;
   const title = [
     actorName ? `${stateName} ${t('status:decision.by', 'by')} ${actorName}` : stateName,
     decisionTime,

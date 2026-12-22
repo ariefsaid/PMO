@@ -34,7 +34,7 @@ describe('AC-WOC-002 issue or cancel a work order on its own page', () => {
 
   it('issues a Draft the reader may issue, after a confirm', async () => {
     renderWith(draft);
-    await userEvent.click(screen.getByRole('button', { name: 'Issue' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Issue work order' }));
     await userEvent.click(screen.getByRole('button', { name: 'Issue work order' }));
     expect(h.transition).toHaveBeenCalledWith({ id: 'wo-1', to: 'Issued' }, expect.anything());
   });
@@ -42,18 +42,18 @@ describe('AC-WOC-002 issue or cancel a work order on its own page', () => {
   it('AC-WOC-003 names the checks still open in the Issue confirm, and still lets it issue', async () => {
     h.checks = [{ name: 'Drawings checked', status: 'Done' }, { name: 'Permit checked', status: 'To Do' }];
     renderWith(draft);
-    await userEvent.click(screen.getByRole('button', { name: 'Issue' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Issue work order' }));
     expect(screen.getByTestId('wo-issue-open-checks')).toHaveTextContent('Still open: Permit checked');
     expect(screen.getByRole('button', { name: 'Issue work order' })).toBeEnabled();
   });
 
   it('offers no Issue while the value still needs someone else, nor to a role that cannot move work orders', () => {
     const { unmount } = renderWith({ ...draft, issue_eligibility: 'self' });
-    expect(screen.queryByRole('button', { name: 'Issue' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Issue work order' })).toBeNull();
     unmount();
     h.may = false;
     renderWith(draft);
-    expect(screen.queryByRole('button', { name: 'Issue' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Issue work order' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cancel work order' })).toBeNull();
   });
 
@@ -68,12 +68,12 @@ describe('AC-WOC-002 issue or cancel a work order on its own page', () => {
 
   it('an issued work order has no further lifecycle transition to promote as a primary action', () => {
     renderWith({ ...draft, status: 'Issued' });
-    expect(screen.queryByRole('button', { name: 'Issue' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Issue work order' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Cancel work order' })).toBeInTheDocument();
   });
   it('offers nothing on a cancelled work order', () => {
     renderWith({ ...draft, status: 'Cancelled', issue_eligibility: 'unavailable' });
-    expect(screen.queryByRole('button', { name: 'Issue' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Issue work order' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cancel work order' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Reopen work order' })).toBeNull();
   });

@@ -12,6 +12,7 @@ import { Popover } from '@base-ui/react/popover';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { menuItemClass, menuItemDanger } from '@/src/lib/ui/menuStyles';
+import { Icon } from '@/src/components/blocks/Icon';
 import { Figure } from '@/src/components/blocks/figures';
 import { MobileActionBar } from './MobileActionBar';
 
@@ -251,7 +252,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             {recordNumber != null && <span className="record-id shrink-0 text-sm text-muted-foreground">{recordNumber}</span>}
             {status != null && status !== false && <span className={cn(
               // The pill is never cut: its words wrap before they would ellipsize.
-              'min-w-0 max-w-full self-baseline [overflow-wrap:anywhere] [&_[data-slot=badge]]:gap-1 [&_[data-slot=badge]]:before:size-1.5 [&_[data-slot=badge]]:before:shrink-0 [&_[data-slot=badge]]:before:rounded-full [&_[data-slot=badge]]:before:bg-current [&_[data-slot=badge]]:before:content-[\'\'] [&>*]:h-auto [&>*]:min-h-5 [&>*]:whitespace-normal [&>*>span]:overflow-visible [&>*>span]:break-words',
+              'min-w-0 max-w-full self-baseline [overflow-wrap:anywhere] [&>*]:h-auto [&>*]:min-h-5 [&>*]:whitespace-normal [&>*>span]:overflow-visible [&>*>span]:break-words',
               statusNoShrinkOnMobile && 'max-sm:shrink-0',
               statusBelowMetaOnMobile && 'col-span-2 row-start-3 justify-self-start sm:col-span-1 sm:row-start-auto',
             )}><StatusDotProvider>{status}</StatusDotProvider></span>}
@@ -287,7 +288,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
                 {s.state === 'loading' ? (
                   <span role="status" className="self-start"><span className="sr-only">{t('ui:recordHeader.loading', 'Loading…')}</span><Skeleton aria-hidden="true" className="h-5 w-16" /></span>
                 ) : s.state === 'failed' ? (
-                  <div className="self-start text-sm font-normal text-muted-foreground"><span role="status">{t('ui:recordHeader.failed', 'Could not load')}</span>{s.onRetry && <> <Button type="button" variant="link" onClick={s.onRetry} className="h-auto p-0 text-primary-text max-sm:min-h-11">{t('ui:recordHeader.retry', 'Retry')}</Button></>}</div>
+                  <div className="flex flex-col items-start gap-0.5 self-start text-sm font-normal text-foreground"><span role="status" className="inline-flex items-center gap-1.5"><Icon name="alert" aria-hidden className="size-4 shrink-0 text-destructive" />{t('ui:recordHeader.failed', 'Could not load')}</span>{s.onRetry && <Button type="button" variant="link" onClick={s.onRetry} className="h-auto gap-1.5 p-0 text-primary-text max-sm:min-h-11"><Icon name="refresh" aria-hidden className="size-4" />{t('ui:recordHeader.retry', 'Retry')}</Button>}</div>
                 ) : s.state === 'unknown' ? (
                   <div className="self-start text-sm font-semibold">—</div>
                 ) : s.figure ? (

@@ -214,3 +214,15 @@ describe('BackBar — localized accessible name (AC-LRC-013)', () => {
     expect(screen.getByRole('button', { name: 'Kembali ke Perusahaan' })).toBeInTheDocument();
   });
 });
+
+describe('Breadcrumb: an incident record crumb', () => {
+  it('shows the stored type word in the reader language, like the page title', async () => {
+    const file = (lng: string) => JSON.parse(readFileSync(join(process.cwd(), `public/locales/${lng}/incidents.json`), 'utf8'));
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'common', resources: { en: { incidents: file('en') }, id: { incidents: file('id') } } });
+    window.history.pushState({}, '', '/incidents/abc');
+    render(<I18nextProvider i18n={i18n}><Breadcrumb parts={[{ label: 'Incidents', href: '/incidents' }, { label: 'Incident' }]} /></I18nextProvider>);
+    expect(screen.getByText('Insiden')).toBeInTheDocument();
+    window.history.pushState({}, '', '/');
+  });
+});

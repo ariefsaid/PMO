@@ -1,5 +1,6 @@
 import React from 'react';
 import { AuthContext } from '@/src/auth/AuthContext';
+import { BackBar } from '@/src/components/shell';
 import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
 import { Link } from 'react-router';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
@@ -141,10 +142,7 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
     : null;
     return (
       <main data-testid="invoice-record" className="w-full">
-        <Button variant="ghost" onClick={onBack} className="mb-4 -ml-3 sm:hidden">
-          <Icon name="back" className="size-4" />
-          {t('financeCopy.backToInvoices', 'Back to Receivables')}
-        </Button>
+        <div className="sm:hidden"><BackBar label={t('finance:receivables.parentName', 'Receivables')} onBack={onBack} /></div>
         {isPending && !viewTarget ? (
           <ListState variant="loading" rows={3} />
         ) : !viewTarget && (isError || !data) ? (

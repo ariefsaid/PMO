@@ -13,12 +13,12 @@ describe('RecordHeader', () => {
     expect(screen.getByRole('button', { name: 'Riwayat' }).parentElement).toHaveClass('shrink-0');
   });
 
-  it('places a ready-made facts row after the held line, and gives the status pill its leading dot', () => {
+  it('places a ready-made facts row after the held line, and leaves the single dot to the pill', () => {
     render(<RecordHeader name="P" status={<span data-slot="badge">Berjalan</span>} holder={<p>Held by A</p>} factsRow={<div>Facts here</div>} />);
     const held = screen.getByText('Held by A');
     const facts = screen.getByText('Facts here');
     expect(held.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText('Berjalan').parentElement?.className).toContain('before:rounded-full');
+    expect(screen.getByText('Berjalan').parentElement?.className).not.toContain('before:rounded-full');
   });
 
   it('lets a long fact take the whole row on a phone and stay one column on a wide screen', () => {
