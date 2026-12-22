@@ -2,6 +2,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { login } from './helpers';
 import { addIssueType } from './siteIssueFixture';
+import { returnTo } from './support/returnTo';
 
 /**
  * AC-INC-001  Incident detail page — the dead-end is gone (CW-4a, coherence-wave §4).
@@ -70,7 +71,7 @@ test.skip(
     // GET BACK: the breadcrumb "Incidents" crumb returns to the register (the desktop back
     // affordance; the in-content BackBar is the mobile-only escape). Either way the journey's
     // goal-oracle is the same: the user can get back out of the record to the list.
-    await page.getByRole('navigation', { name: /breadcrumb/i }).getByRole('link', { name: /^incidents$/i }).click();
+    await returnTo(page, 'Incidents');
     await expect(page).toHaveURL(/\/incidents$/, { timeout: 10_000 });
     await waitReady(page);
     // The just-filed incident's row is still in the register (the activation control names it

@@ -2,6 +2,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { login } from './helpers';
 import { chooseStatus, expectStatus } from './support/statusFilter';
+import { returnTo } from './support/returnTo';
 
 /**
  * AC-LRC-003 (list-working-set-return, #682): a narrowed Projects list, opened record, and a
@@ -67,10 +68,7 @@ test(
     await expect(page.getByTestId('record-header')).toContainText('Innovate Corp HQ Fit-Out');
 
     // ── Desktop parent breadcrumb return ──────────────────────────────────────────────────────
-    await page
-      .getByRole('navigation', { name: /breadcrumb/i })
-      .getByRole('link', { name: /^projects$/i })
-      .click();
+    await returnTo(page, 'Projects');
     await expect(page).toHaveURL(/[?&]filter=Ongoing/, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=Innovate/);
     await waitReady(page);
@@ -93,7 +91,7 @@ test(
     const mobileScrolledTop = await main.evaluate((el) => el.scrollTop);
     await page.getByTestId('projects-table-container').getByRole('link', { name: 'Innovate Corp HQ Fit-Out', exact: true }).click();
     await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+$/i, { timeout: 15_000 });
-    await page.getByRole('navigation', { name: /breadcrumb/i }).getByRole('link', { name: /^projects$/i }).click();
+    await returnTo(page, 'Projects');
     await expect(page).toHaveURL(/[?&]filter=Ongoing/, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=Innovate/);
     await waitReady(page);
