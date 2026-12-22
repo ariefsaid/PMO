@@ -19,7 +19,7 @@
     "sendFailedBody": "Jurnal sudah disetujui. Pengiriman ke buku besar gagal; kirim lagi."
   },
   "detail": {
-    "error": "Jurnal ini tidak dapat dimuat",
+    "error": "Jurnal ini tidak dapat dimuat.",
     "ledgerDate": "Tanggal di buku besar",
     "ledgerRef": "Referensi buku besar",
     "noLines": "Belum ada baris",
@@ -82,7 +82,7 @@
     "recordName": "jurnal",
     "date": "Tanggal",
     "empty": "Tidak ada jurnal pada tanggal ini",
-    "error": "Jurnal tidak dapat dimuat",
+    "error": "Jurnal tidak dapat dimuat.",
     "errorSub": "Permintaan gagal. Periksa koneksi Anda lalu coba lagi.",
     "from": "Dari",
     "memo": "Keterangan",

@@ -144,7 +144,7 @@ describe('subcontract certificate list', () => {
   it('AC-SPC-019 error: a failed read is an error state, not an empty list', () => {
     h.isError = true;
     renderPage();
-    expect(screen.getByText("Couldn't load certificates")).toBeInTheDocument();
+    expect(screen.getByText('Certificates could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('No certificates yet')).not.toBeInTheDocument();
   });
   it('AC-SPC-017 an Executive reads the list and the rate card but is offered no write', async () => {

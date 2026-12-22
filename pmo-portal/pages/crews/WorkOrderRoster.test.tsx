@@ -106,7 +106,7 @@ describe('work-order roster for a date (#2528)', () => {
     const refetch = vi.fn();
     h.placements = { data: undefined as unknown as unknown[], isPending: false, isError: true, refetch };
     renderAt('/crews?view=roster&wo=wo1&date=2026-11-05');
-    expect(screen.getByText("Couldn't load roster placements").closest('[role="alert"]')).toBeInTheDocument();
+    expect(screen.getByText('Roster placements could not be loaded.').closest('[role="alert"]')).toBeInTheDocument();
     expect(screen.queryByText('No crew has been rostered here')).toBeNull();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();
@@ -116,7 +116,7 @@ describe('work-order roster for a date (#2528)', () => {
     h.placements = { data: [], isPending: false, isError: false, refetch: vi.fn() };
     renderAt('/crews?view=roster&wo=wo1&date=2026-11-05');
     expect(screen.getByText('No crew has been rostered here')).toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load roster placements")).toBeNull();
+    expect(screen.queryByText('Roster placements could not be loaded.')).toBeNull();
   });
 
   it('#2976 a failed placements refresh keeps loaded rows visible alongside Retry', async () => {
@@ -128,7 +128,7 @@ describe('work-order roster for a date (#2528)', () => {
       refetch,
     };
     renderAt('/crews?view=roster&wo=wo1&date=2026-11-05');
-    expect(screen.getByText("Couldn't load roster placements").closest('[role="alert"]')).toBeInTheDocument();
+    expect(screen.getByText('Roster placements could not be loaded.').closest('[role="alert"]')).toBeInTheDocument();
     expect(screen.getByRole('row', { name: /Crew one/ })).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();

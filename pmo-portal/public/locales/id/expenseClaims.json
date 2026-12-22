@@ -7,12 +7,12 @@
   },
   "actions": {
     "cancelClaim": "Batalkan klaim",
-    "clearFilters": "Hapus filter",
+    "clearFilters": "Hapus semua filter",
     "submitNeedsLine": "Tambahkan rincian dulu",
     "requestAdvance": "Ajukan uang muka karyawan"
   },
   "list": {
-    "filteredEmptyTitle": "Tidak ada biaya yang cocok dengan filter ini",
+    "filteredEmptyTitle": "Tidak ada biaya yang cocok dengan filter ini.",
     "search": {
       "label": "Cari biaya",
       "placeholder": "Cari biaya…"

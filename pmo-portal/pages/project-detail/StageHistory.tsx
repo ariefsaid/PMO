@@ -34,7 +34,7 @@ export default function StageHistory({ projectId, hideHeading = false }: StageHi
     ? { min: entries[i + 1]?.entered_on ?? null, max: entries[i - 1]?.entered_on ?? today }
     : { min: entries[i + 1]?.entered_on ?? null, max: entries[i].entered_on };
   if (isLoading) return <ListState variant="loading" />;
-  if (error) return <ListState variant="error" title={t('projectDetail.stageHistory.loadError', 'Stage history could not load')} onRetry={() => void refetch()} />;
+  if (error) return <ListState variant="error" title={t('projectDetail.stageHistory.loadError', 'Stage history could not be loaded.')} onRetry={() => void refetch()} />;
   const entry = editing ? entries[editing.index] : null;
   return (
     <section aria-labelledby={hideHeading ? undefined : 'stage-history-heading'} aria-label={hideHeading ? t('projectDetail.stageHistory.heading', 'Stage history') : undefined} className="space-y-2">

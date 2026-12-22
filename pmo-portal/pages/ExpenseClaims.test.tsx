@@ -195,14 +195,14 @@ describe('ExpenseClaims page', () => {
     h.dynamicFilters = true;
     renderPage('/expenses?status=Rejected');
 
-    const clear = screen.getByRole('button', { name: 'Clear filters' });
+    const clear = screen.getByRole('button', { name: 'Clear all filters' });
     clear.focus();
     expect(clear).toHaveFocus();
     await userEvent.keyboard('{Enter}');
 
     expect(await screen.findByRole('row', { name: /Site visit/ })).toBeInTheDocument();
     expect(h.listSpy).toHaveBeenLastCalledWith({});
-    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear all filters' })).not.toBeInTheDocument();
   });
 
   it('move 2: hides table headers until expense rows exist', () => {

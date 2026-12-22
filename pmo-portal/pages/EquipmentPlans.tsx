@@ -294,7 +294,7 @@ const EquipmentPlansPage: React.FC = () => {
           <div className="w-44"><SelectField label={t('month', 'Month')} value={month} onChange={setMonth} options={months.some((o) => o.value === month) ? months : [...months, { value: month, label: month }]} /></div>
         </div> : undefined}
         view={settings.data?.enabled && isAdmin ? <Link className={buttonClasses('outline', 'sm')} to="/equipment-plans/settings">{t('settingsLink', 'Plan settings')}</Link> : undefined}>
-        {settings.isError && <ListState variant="error" title={t('loadError', "Couldn't load the plans")} onRetry={() => void settings.refetch()} />}
+        {settings.isError && <ListState variant="error" title={t('loadError', 'The plans could not be loaded.')} onRetry={() => void settings.refetch()} />}
         {settings.data && !settings.data.enabled && (
           <ListState variant="empty" icon="folder" testId="plan-off"
             title={t('off', 'The monthly plan is not turned on for your organisation.')}
@@ -304,7 +304,7 @@ const EquipmentPlansPage: React.FC = () => {
           <RecordStack>
             {!projectId && <p className="text-muted-foreground">{t('pickProject', 'Choose a project to see its plan for the month.')}</p>}
             {plans.isPending && projectId && <ListState variant="loading" rows={3} />}
-            {plans.isError && <ListState variant="error" title={t('loadError', "Couldn't load the plans")} onRetry={() => void plans.refetch()} />}
+            {plans.isError && <ListState variant="error" title={t('loadError', 'The plans could not be loaded.')} onRetry={() => void plans.refetch()} />}
             {projectId && plans.data && (
               <>
                 {!plan && <p className="text-muted-foreground">{t('noPlan', 'No plan for this project and month yet.')}</p>}

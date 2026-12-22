@@ -47,7 +47,7 @@ const LeaveRequestsPage: React.FC = () => {
         <ListState variant="empty" icon="cal" title={t('crews:leave.off', 'Leave requests are turned off for your organisation. An Admin can turn them on under Modules.')} />
       )}
       {enabled && requests.isError && (
-        <ListState variant="error" title={t('crews:leave.loadError', "Couldn't load leave requests")} onRetry={() => void requests.refetch()} retryLabel={t('crews:retry', 'Retry')} />
+        <ListState variant="error" title={t('crews:leave.loadError', 'Leave requests could not be loaded.')} onRetry={() => void requests.refetch()} retryLabel={t('crews:retry', 'Retry')} />
       )}
       {enabled && requests.isPending && <ListState variant="loading" shape="table" rows={4} />}
       {enabled && !requests.isPending && !requests.isError && (

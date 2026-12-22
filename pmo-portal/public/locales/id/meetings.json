@@ -27,7 +27,7 @@
   },
   "editDetails": "Ubah detail",
   "filters": {
-    "loadError": "Filter proyek gagal dimuat",
+    "loadError": "Filter proyek tidak dapat dimuat.",
     "loadingName": "Memuat nama…",
     "nameUnavailable": "Nama tidak tersedia",
     "clear": "Hapus semua",
@@ -47,7 +47,7 @@
     "loadedCount": "{{count}} rapat dimuat, masih ada lainnya",
     "loadMore": "Muat lebih banyak",
     "recordName": "rapat",
-    "loadMoreFailed": "Gagal memuat rapat berikutnya",
+    "loadMoreFailed": "Rapat berikutnya tidak dapat dimuat.",
     "mayBeMissing": "Sebagian hasil mungkin tidak tampil. Cari lagi untuk mencoba ulang."
   },
   "pill": {

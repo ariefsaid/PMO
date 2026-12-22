@@ -197,7 +197,7 @@ describe('AC-IFW-PROC-01: expanded panel — loading + error states', () => {
     detailState.isError = true;
     detailState.data = undefined as never;
     renderAs();
-    expect(screen.getByText(/couldn't load/i)).toBeInTheDocument();
+    expect(screen.getByText(/couldn't load|could not be loaded/i)).toBeInTheDocument();
   });
 });
 

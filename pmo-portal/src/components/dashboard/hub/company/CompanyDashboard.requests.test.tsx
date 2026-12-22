@@ -136,7 +136,7 @@ describe('company dashboard procurement reads (PERF-FIN-1)', () => {
     h.supplierTotals.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue([]);
     renderExec('Executive');
     const suppliers = await screen.findByTestId('owed-to-suppliers');
-    expect(await within(suppliers).findByText("Couldn't load invoices")).toBeInTheDocument();
+    expect(await within(suppliers).findByText('Invoices could not be loaded.')).toBeInTheDocument();
     await waitFor(() => expect(h.supplierTotals).toHaveBeenCalledTimes(1));
     await userEvent.click(within(suppliers).getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(h.supplierTotals).toHaveBeenCalledTimes(2));

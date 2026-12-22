@@ -111,7 +111,7 @@ describe('SalesPipeline — PGA05-006: lost query pending and error on desktop b
     expect(screen.queryByText(/No projects yet/i)).not.toBeInTheDocument();
 
     // Board must show lost error with retry
-    expect(screen.getByText(/Couldn't load lost projects/i)).toBeInTheDocument();
+    expect(screen.getByText(/Lost projects could not be loaded/i)).toBeInTheDocument();
     const retryBtn = screen.getByRole('button', { name: /retry/i });
     expect(retryBtn).toBeInTheDocument();
 
@@ -130,7 +130,7 @@ describe('SalesPipeline — PGA05-006: lost query pending and error on desktop b
     desktop = isDesktop;
     lostState.isError = true;
     const rendered = render(page(path));
-    expect(screen.getByText(/Couldn't load lost projects/i)).toBeInTheDocument();
+    expect(screen.getByText(/Lost projects could not be loaded/i)).toBeInTheDocument();
     lostState.refetch.mockImplementation(() => { lostState.isError = false; lostState.data = [lostDeal]; rendered.rerender(page(path)); });
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(screen.getByText('Recovered Lost Deal')).toBeInTheDocument();
@@ -143,7 +143,7 @@ describe('SalesPipeline — PGA05-006: lost query pending and error on desktop b
     wonState.isError = true;
     renderDesktop();
 
-    expect(screen.getByText(/Couldn't load won projects/i)).toBeInTheDocument();
+    expect(screen.getByText(/Won projects could not be loaded/i)).toBeInTheDocument();
     const retry = screen.getByRole('button', { name: /retry/i });
     await userEvent.click(retry);
 

@@ -98,7 +98,7 @@ export const YourPlan: React.FC = () => {
   const planError = (
     <ListState
       variant="error"
-      title={t('yourPlan.loadFailed', 'Your plan could not be loaded')}
+      title={t('yourPlan.loadFailed', 'Your plan could not be loaded.')}
       sub={t('yourPlan.loadFailedBody', 'Try again; if it keeps failing, ask your administrator.')}
       onRetry={() => {
         void plan.refetch();
@@ -109,7 +109,7 @@ export const YourPlan: React.FC = () => {
   const featuresErrorState = (
     <ListState
       variant="error"
-      title={t('yourPlan.loadFailed', 'Your plan could not be loaded')}
+      title={t('yourPlan.loadFailed', 'Your plan could not be loaded.')}
       sub={t('yourPlan.loadFailedBody', 'Try again; if it keeps failing, ask your administrator.')}
       onRetry={() => refetch()}
     />

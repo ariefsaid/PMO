@@ -207,12 +207,12 @@ describe('Equipment availability screen', () => {
 
   it('does not show an empty register when loading assets fails', () => {
     h.assets = []; h.assetsError = true; renderPage();
-    expect(screen.getByText("Couldn't load equipment")).toBeInTheDocument();
+    expect(screen.getByText('Equipment could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('No equipment yet')).not.toBeInTheDocument();
   });
   it('warns when status data could not be loaded', () => {
     h.statusError = true; renderPage();
-    expect(screen.getByText('Could not load statuses')).toHaveAttribute('role', 'alert');
+    expect(screen.getByText('Statuses could not be loaded.')).toHaveAttribute('role', 'alert');
   });
 
   it('shows a rented machine’s existing rate and dates before a change', async () => {
@@ -306,7 +306,7 @@ describe('Equipment availability next-page failure', () => {
   const failNext = () => { h.assets = Array.from({ length: 50 }, (_, i) => asset(`n${i}`, `EQU-N${i}`)); h.hasNext = true; h.continuationError = true; };
   it('keeps the loaded page usable and explains the interrupted continuation', () => {
     failNext(); renderPage();
-    expect(screen.getByText("Couldn't load more assets")).toBeInTheDocument();
+    expect(screen.getByText('More assets could not be loaded.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'EQU-N0' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Status of EQU-N0' })).toBeInTheDocument();
   });

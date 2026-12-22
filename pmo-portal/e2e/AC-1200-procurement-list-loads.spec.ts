@@ -16,7 +16,7 @@ test('AC-1200 procurement list renders rows and does not show error for PM role'
   await page.goto('/procurement');
 
   // The list must NOT be in error state
-  await expect(page.getByText("Couldn't load procurements")).not.toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Procurements could not be loaded.')).not.toBeVisible({ timeout: 15_000 });
 
   // At least one procurement row must render (seeded data has several)
   // The list renders rows with a "PROC-" code pattern

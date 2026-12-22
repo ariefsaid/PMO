@@ -145,7 +145,7 @@ const EquipmentAssetsPage: React.FC = () => {
       {problem && <p role="alert" className="mb-3 text-destructive-text">{problem}</p>}
       {isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!isPending && ((isError && !isFetchNextPageError) || !data) && (
-        <ListState variant="error" title={t('equipment:assets.error', "Couldn't load equipment assets")}
+        <ListState variant="error" title={t('equipment:assets.error', 'Equipment assets could not be loaded.')}
           sub={t('equipment:assets.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void refetch()}
           retryLabel={t('equipment:usage.retry', 'Retry')} />
       )}
@@ -165,7 +165,7 @@ const EquipmentAssetsPage: React.FC = () => {
             total={matchingTotal}
             hasMore={Boolean(hasNextPage)}
             isLoadingMore={isFetchingNextPage}
-            loadMoreError={isFetchNextPageError ? { title: t('equipment:assets.loadMoreFailed', "Couldn't load more assets") } : undefined}
+            loadMoreError={isFetchNextPageError ? { title: t('equipment:assets.loadMoreFailed', 'More assets could not be loaded.') } : undefined}
             onLoadMore={() => void fetchNextPage()}
             loadMoreLabel={t('equipment:assets.loadMore', 'Load more')}
             groupBy={group === 'none' ? undefined : (a) => (a.ownership === 'rented' ? t('equipment:assets.rented', 'Rented') : t('equipment:assets.owned', 'Owned'))}

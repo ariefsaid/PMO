@@ -367,7 +367,7 @@ describe('/journals (#895)', () => {
   it('a failed list read shows the error state', () => {
     h.list = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
     renderPage();
-    expect(screen.getByText("Couldn't load journals")).toBeInTheDocument();
+    expect(screen.getByText('Journals could not be loaded.')).toBeInTheDocument();
   });
 });
 

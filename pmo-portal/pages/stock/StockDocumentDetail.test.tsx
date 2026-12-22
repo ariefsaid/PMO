@@ -166,7 +166,7 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
   it('AC-STK-032 error with retry, and a not-found state for a missing or foreign document', async () => {
     documents.get.mockRejectedValueOnce(new AppError('boom'));
     const { unmount } = renderPage();
-    expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
     unmount();
     documents.get.mockResolvedValue(null);
     renderPage();
@@ -338,7 +338,7 @@ describe('C1 a failed line-cost read is not silent', () => {
     documents.get.mockResolvedValue(adjDraft());
     documents.costs.mockRejectedValueOnce(new AppError('boom'));
     renderPage('Project Manager');
-    expect(await screen.findByText("Couldn't load the line costs")).toBeInTheDocument();
+    expect(await screen.findByText('The line costs could not be loaded.')).toBeInTheDocument();
     documents.costs.mockResolvedValue([{ lineId: 'l1', hasCost: true, unitCost: '1000000.0000' }]);
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     const table = await screen.findByRole('table', { name: 'Lines' });
@@ -397,7 +397,7 @@ describe('AC-STK-032 floor: every control on the document record still works', (
   it('a failed document read offers a Retry that shows the record once the read succeeds', async () => {
     documents.get.mockRejectedValueOnce(new AppError('boom'));
     renderPage();
-    expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
     documents.get.mockResolvedValue(detail());
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('ISS-1')).toBeInTheDocument();

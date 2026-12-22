@@ -78,7 +78,7 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
   const title = t('costs.title', 'Costs');
   if (isPending) return <RecordSection title={title}><ListState variant="loading" rows={3} /></RecordSection>;
   if (isError || !groups) {
-    return <RecordSection title={title}><ListState variant="error" title={t('costs.error', "Couldn't load the costs")} onRetry={onRetry} /></RecordSection>;
+    return <RecordSection title={title}><ListState variant="error" title={t('costs.error', 'The costs could not be loaded.')} onRetry={onRetry} /></RecordSection>;
   }
   if (groups.length === 0) {
     return <RecordSection title={title} actions={<Link to="/expenses" className="text-control text-primary-text hover:underline">{t('costs.open', 'Open expenses')}</Link>}><p className="text-control text-muted-foreground">{t('costs.empty', 'No costs are visible to you for this work order.')}</p></RecordSection>;

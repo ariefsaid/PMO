@@ -79,11 +79,11 @@ export const SubcontractLinesEditor: React.FC<{
     <EntityFormModal open width="lg" title={t('subcontract.editor.title', 'Set BoQ lines')}
       submitLabel={t('subcontract.editor.save', 'Save lines')} onSubmit={(e) => { if (unavailable) { e.preventDefault(); return; } form.submit(e); }} submitError={form.saveError}
       submitDisabled={unavailable}
-      disabledReason={t('subcontract.editor.loadError', 'Could not load project BoQ items.')}
+      disabledReason={t('subcontract.editor.loadError', 'Project BoQ items could not be loaded.')}
       onClose={onClose} loading={form.saving} dirty={Object.values(form.values).some((v) => v !== '')}>
       <p className="mb-3 text-sm text-muted-foreground">{t('subcontract.editor.subtitle', 'Saving replaces the draft; issuing freezes it.')}</p>
       <FormSection legend={t('subcontract.editor.legend', 'Quantity per line')}>
-        {draftRead?.isError ? <ListState variant="error" quiet title={t('subcontract.lines.draftLoadError', 'Could not load draft BoQ lines.')} onRetry={draftRead.onRetry} /> : boq.isError ? <ListState variant="error" quiet title={t('subcontract.editor.loadError', 'Could not load project BoQ items.')} onRetry={() => void boq.refetch()} /> : boq.isPending || draftRead?.isPending ? <ListState variant="loading" rows={2} /> : items.length === 0 ? (
+        {draftRead?.isError ? <ListState variant="error" quiet title={t('subcontract.lines.draftLoadError', 'Draft BoQ lines could not be loaded.')} onRetry={draftRead.onRetry} /> : boq.isError ? <ListState variant="error" quiet title={t('subcontract.editor.loadError', 'Project BoQ items could not be loaded.')} onRetry={() => void boq.refetch()} /> : boq.isPending || draftRead?.isPending ? <ListState variant="loading" rows={2} /> : items.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('subcontract.editor.noBoq', 'This project has no BoQ items yet.')}</p>
         ) : (
           <FormGrid>

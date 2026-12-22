@@ -27,7 +27,7 @@
   },
   "editDetails": "Edit details",
   "filters": {
-    "loadError": "Couldn't load the project filter",
+    "loadError": "The project filter could not be loaded.",
     "loadingName": "Loading name…",
     "nameUnavailable": "Name unavailable",
     "clear": "Clear all",
@@ -47,7 +47,7 @@
     "loadedCount": "{{count}} meetings loaded, more available",
     "loadMore": "Load more",
     "recordName": "meetings",
-    "loadMoreFailed": "Couldn't load more meetings",
+    "loadMoreFailed": "More meetings could not be loaded.",
     "mayBeMissing": "Some matches may be missing. Search again to retry."
   },
   "pill": {

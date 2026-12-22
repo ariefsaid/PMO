@@ -375,7 +375,7 @@ describe('#3557 the new total is shown against each applicable limit', () => {
   it('a failed section read keeps the draft, blocks the send and is not shown as an unplanned request', async () => {
     h.sectionError = true;
     await setup(6, '3');
-    expect(screen.getByTestId('mrq-section-plan-error')).toHaveTextContent(/Couldn't load/);
+    expect(screen.getByTestId('mrq-section-plan-error')).toHaveTextContent(/Couldn't load|could not be loaded/);
     expect(screen.queryByTestId('mrq-no-plan')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
     expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
@@ -544,7 +544,7 @@ describe('raise a material request', () => {
       h.saveDraft.mutateAsync.mockClear();
       h.submit.mutateAsync.mockClear();
       await open();
-      expect(screen.getByText("Couldn't load delivery locations")).toBeInTheDocument();
+      expect(screen.getByText('Delivery locations could not be loaded.')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Send for approval' })).toBeDisabled();
       expect(screen.getByTestId('form-bar-reason')).toHaveTextContent("Delivery locations didn't load. Retry above.");
       expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();

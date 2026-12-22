@@ -115,7 +115,7 @@ describe('/equipment/assets list (S6.4)', () => {
     Object.assign(h.assetPages, { isError: true, isFetchNextPageError: true, hasNextPage: true, total: 8 });
     renderPage();
     expect(screen.getByRole('row', { name: /Crane/ })).toBeInTheDocument();
-    expect(screen.getByText("Couldn't load more assets")).toBeInTheDocument();
+    expect(screen.getByText('More assets could not be loaded.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(h.assetPages.fetchNextPage).toHaveBeenCalledOnce();
     expect(h.assetPages.refetch).not.toHaveBeenCalled();

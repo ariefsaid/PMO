@@ -216,7 +216,7 @@ describe('list states', () => {
   it('shows quantity source failure and retry even when no orders or lines loaded', async () => {
     lineState.isError = true;
     renderTab();
-    expect(screen.getByText(/couldn.t load the contract/i)).toBeInTheDocument();
+    expect(screen.getByText(/The contract could not be loaded/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(lineState.refetch).toHaveBeenCalled();
   });
@@ -225,7 +225,7 @@ describe('list states', () => {
     listState.data = [row()];
     lineState.isError = true;
     renderTab();
-    expect(screen.getByText(/couldn.t load the contract/i)).toBeInTheDocument();
+    expect(screen.getByText(/The contract could not be loaded/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(lineState.refetch).toHaveBeenCalled();
   });

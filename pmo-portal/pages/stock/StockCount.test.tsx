@@ -426,7 +426,7 @@ describe('StockCount', () => {
     renderAt('/stock/new/count');
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
-    expect(await screen.findByText("Couldn't load the quantities on hand")).toBeInTheDocument();
+    expect(await screen.findByText('The quantities on hand could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByTestId('system-1')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByTestId('system-1')).toHaveTextContent('100');

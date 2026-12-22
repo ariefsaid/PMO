@@ -37,7 +37,7 @@ function OdooPlanChoice() {
 
   if (links.isPending) return <ListState variant="loading" rows={1} />;
   if (links.isError || !links.data) {
-    return <ListState variant="error" title={t('administration:odoo.records.planLoadFailed', 'The analytic plans could not be loaded')} onRetry={() => void links.refetch()} retryLabel={t('administration:odoo.projectLink.retry', 'Retry')} />;
+    return <ListState variant="error" title={t('administration:odoo.records.planLoadFailed', 'The analytic plans could not be loaded.')} onRetry={() => void links.refetch()} retryLabel={t('administration:odoo.projectLink.retry', 'Retry')} />;
   }
   const { planId, plans = [] } = links.data;
   // Once the plan is saved the choice disappears; a failed census start stays visible so the Admin knows to press Check again.

@@ -74,7 +74,7 @@ export default function OrgProcurementGates() {
         {t('procurement:gates.heading', 'Purchase rules')}
       </h2>
       <div className="mt-3 max-w-md">
-        {query.isError ? <ListState variant="error" title={t('procurement:gates.loadError', 'Couldn’t load purchase rules')} onRetry={() => void query.refetch()} />
+        {query.isError ? <ListState variant="error" title={t('procurement:gates.loadError', 'Purchase rules could not be loaded.')} onRetry={() => void query.refetch()} />
           : query.isPending ? <ListState variant="loading" rows={4} />
           : (
             <ul className="space-y-1">

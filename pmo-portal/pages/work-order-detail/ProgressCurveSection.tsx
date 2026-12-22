@@ -81,7 +81,7 @@ export const ProgressCurveSection: React.FC<Props> = ({
         emptyIcon="cal"
         emptyTitle={t('scope.progressCurve.emptyTitle', 'No dated progress plan yet')}
         emptySub={t('scope.progressCurve.emptySub', 'Add start and end dates and allocate contract lines to compare planned and actual progress.')}
-        errorTitle={t('scope.progressCurve.loadError', "Couldn't load the progress curve")}
+        errorTitle={t('scope.progressCurve.loadError', 'The progress curve could not be loaded.')}
         errorSub={t('scope.progressCurve.errorSub', 'The work-order scope could not be read. Try again.')}
         onRetry={onRetry}
       >

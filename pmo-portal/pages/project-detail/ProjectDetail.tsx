@@ -287,7 +287,7 @@ const ProjectDetailBody: React.FC = () => {
           <ListState
             variant="error"
             titleAsPageHeading
-            title={t('projectDetail.loadError.title', "Couldn't load this project")}
+            title={t('projectDetail.loadError.title', 'This project could not be loaded.')}
             sub={t('projectDetail.loadError.sub', 'The request failed. Check your connection and try again.')}
             retryLabel={t('projectDetail.loadError.retry', 'Retry')}
             onRetry={() => {

@@ -2520,7 +2520,7 @@ it('withholds incomplete detail figures and retries failed accounting documents'
   Object.assign(detailState, { data: orderedProcurement, isPending: false, isError: false, error: null });
   linkedDocsState.isError = true;
   renderPage();
-  expect(screen.getByText("Couldn't load linked accounting documents")).toBeInTheDocument();
+  expect(screen.getByText('Linked accounting documents could not be loaded.')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
   expect(linkedDocsState.refetch).toHaveBeenCalled();
 });

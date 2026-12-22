@@ -709,13 +709,13 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
             )}
             {threadsError && (
               <p role="alert" className="border-b border-border px-4 py-2 text-panel text-destructive-text">
-                {t('loadConversationsError', "Couldn't load your conversations.")}
+                {t('loadConversationsError', 'Your conversations could not be loaded.')}
               </p>
             )}
             {!threadsLoading && !threadsError && (
               <>
                 <ThreadList threads={threads} activeThreadId={activeThreadId} onOpen={handleOpenThread} />
-                {threadsMoreError && <p role="alert" className="px-4 py-2 text-panel text-destructive-text">{t('loadConversationsError', "Couldn't load your conversations.")}</p>}
+                {threadsMoreError && <p role="alert" className="px-4 py-2 text-panel text-destructive-text">{t('loadConversationsError', 'Your conversations could not be loaded.')}</p>}
                 {threadsHaveMore && (
                   <button type="button" onClick={loadOlderThreads} disabled={threadsLoadingMore} className="min-h-10 rounded-sm px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50 max-sm:min-h-11">
                     {threadsLoadingMore ? t('loadingConversations', 'Loading conversations…') : t('loadOlderConversations', 'Load older conversations')}

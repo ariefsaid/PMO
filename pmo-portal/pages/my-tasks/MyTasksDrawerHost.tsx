@@ -93,7 +93,7 @@ export const MyTasksDrawerHost: React.FC<MyTasksDrawerHostProps> = ({
         ) : taskQuery.isError ? (
           <ListState
             variant="error"
-            title={tTasks('detail.loadFailed', "We couldn't load this task.")}
+            title={tTasks('detail.loadFailed', 'This task could not be loaded.')}
             onRetry={() => void taskQuery.refetch()}
           />
         ) : (

@@ -53,7 +53,7 @@ describe('async states', () => {
     state.isError = true;
     state.data = null;
     render(<ProjectDrawdown projectId="p1" />);
-    expect(screen.getByText("Couldn't load the drawdown")).toBeInTheDocument();
+    expect(screen.getByText('The drawdown could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByTestId('drawdown-committed')).not.toBeInTheDocument();
   });
 
@@ -62,7 +62,7 @@ describe('async states', () => {
     // would put a plausible number where an error belongs (#508).
     state.data = null;
     render(<ProjectDrawdown projectId="p1" />);
-    expect(screen.getByText("Couldn't load the drawdown")).toBeInTheDocument();
+    expect(screen.getByText('The drawdown could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('$0')).not.toBeInTheDocument();
   });
 });

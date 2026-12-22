@@ -9,7 +9,7 @@
   "month": "Month",
   "chooseProject": "Choose a project",
   "noPlan": "No plan for this project and month yet.",
-  "loadError": "Couldn't load the plans",
+  "loadError": "The plans could not be loaded.",
   "status": {
     "Draft": "Draft",
     "Submitted": "Waiting for approval",
@@ -94,7 +94,7 @@
     "selfApproval": "The author may approve their own plan",
     "save": "Save",
     "saved": "Plan settings updated",
-    "loadError": "Couldn't load the plan settings",
+    "loadError": "The plan settings could not be loaded.",
     "categoriesTitle": "Plan categories",
     "categoriesSub": "Your own list, for example kinds of equipment or service. Rename, add or retire them.",
     "name": "Name",

@@ -129,7 +129,7 @@ const ContactDetail: React.FC = () => {
         <BackBar label={t('contactDetail.backToContacts', 'Contacts')} phoneOnly onBack={goBack} />
         <ListState
           variant="error"
-          title={t('contactDetail.error.title', "Couldn't load contact")}
+          title={t('contactDetail.error.title', 'Contact could not be loaded.')}
           sub={t('contactDetail.error.sub', 'Something went wrong fetching this contact.')}
           onRetry={() => query.refetch()}
         />

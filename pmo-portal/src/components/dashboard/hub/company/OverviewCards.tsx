@@ -74,7 +74,7 @@ export const SalesOverviewCard: React.FC<{
           )}
         </div>
         {pending ? <ListState variant="loading" shape="bars" rows={4} />
-          : error ? <ListState variant="error" title={t('dashboard:hub.company.pipelineError', "Couldn't load pipeline stages")} onRetry={retry} quiet />
+          : error ? <ListState variant="error" title={t('dashboard:hub.company.pipelineError', 'Pipeline stages could not be loaded.')} onRetry={retry} quiet />
             : open.length === 0 ? <ListState variant="empty" icon="pipe" title={t('hub.company.noPipeline', 'No open pipeline stages')} />
               : (
                 // AC-1117: each stage bar is a link to the pipeline filtered to that stage (one scale, weighted value).
@@ -156,7 +156,7 @@ export const InvoicedCollectedCard: React.FC<{
   return (
     <ChartCard title={title} embedded={embedded} className={className} actions={embedded ? undefined : <CardLink to="/finance/receivables">{t('dashboard:hub.company.openInvoices', 'Open invoices')}</CardLink>}
       known={activeMonths >= 3} hiddenReason={t('home.reasonTrend', 'fewer than three months have invoiced or collected amounts')}
-      pending={pending} error={error ? { title: t('trend.error', "Couldn't load the invoiced trend"), retry } : undefined} pendingHeight={(chartHeight ?? 160) + 28} testId="chart-invoiced-collected">
+      pending={pending} error={error ? { title: t('trend.error', 'The invoiced trend could not be loaded.'), retry } : undefined} pendingHeight={(chartHeight ?? 160) + 28} testId="chart-invoiced-collected">
       <MonthColumns points={points} ariaLabel={collectionsPrimary ? `${title} · ${collectedName}` : title} seriesNames={collectionsPrimary ? [collectedName] : [invoicedName, collectedName]} tickInterval={points.length > 8 ? 1 : 0} height={chartHeight} fill={fill}
         valueAxis={embedded ? (value) => (value === 0 ? '0' : money(value, currency)) : undefined} />
       {gap && <p data-testid="invoiced-collected-gap" className="mt-2 text-control text-muted-foreground">{gap}</p>}
@@ -175,7 +175,7 @@ export const PurchasingCard: React.FC<{ counts: Array<{ status: ProcurementStage
   const countOf = (stage: ProcurementStage) => counts.find((row) => row.status === stage)?.count ?? 0;
   return (
     <ChartCard title={title} actions={<CardLink to="/procurement">{t('dashboard:hub.company.openProcurements', 'Open procurements')}</CardLink>} pending={pending}
-      error={error ? { title: t('dashboard:hub.company.purchasesError', "Couldn't load purchasing stages"), retry } : undefined} skeleton={{ shape: 'bars', rows: 1 }} testId="chart-purchasing" className={className}>
+      error={error ? { title: t('dashboard:hub.company.purchasesError', 'Purchasing stages could not be loaded.'), retry } : undefined} skeleton={{ shape: 'bars', rows: 1 }} testId="chart-purchasing" className={className}>
       {empty
         ? <p className="text-control text-muted-foreground">{t('dashboard:hub.company.noPurchases', 'No procurements to show')}</p>
         : (
@@ -235,7 +235,7 @@ export const LossReasonsCard: React.FC<{ range: WinRateRange; className?: string
   const body = (
     <>
         {isPending ? <ListState variant="loading" shape="bars" rows={3} />
-          : isError ? <ListState variant="error" title={tl('breakdown.errorTitle', "Couldn't load the loss breakdown")} onRetry={() => void refetch()} quiet />
+          : isError ? <ListState variant="error" title={tl('breakdown.errorTitle', 'The loss breakdown could not be loaded.')} onRetry={() => void refetch()} quiet />
           : (
             <>
               {reasons.length > 0 && <h4 className="mb-1.5 text-control font-semibold">{title}</h4>}
@@ -285,7 +285,7 @@ export const ReceivablesAgeCard: React.FC<{ ageing: Record<string, AgeingBuckets
   return (
     <ChartCard title={title} embedded={embedded} actions={embedded ? undefined : <CardLink to="/finance/receivables">{t('dashboard:hub.company.openInvoices', 'Open invoices')}</CardLink>}
       known={nothingOwed || (Boolean(buckets) && (noDueDateCount > 0 || owing))} hiddenReason={t('dashboard:home.reasonAgeing', 'no client balance is known')}
-      pending={pending} error={error ? { title: t('dashboard:home.overdueError', "Couldn't load overdue invoices"), retry } : undefined} skeleton={{ shape: 'bars', rows: 6 }} testId="chart-receivables-age" className={className}>
+      pending={pending} error={error ? { title: t('dashboard:home.overdueError', 'Overdue invoices could not be loaded.'), retry } : undefined} skeleton={{ shape: 'bars', rows: 6 }} testId="chart-receivables-age" className={className}>
       {nothingOwed
         ? <p className="text-control text-muted-foreground">{t('dashboard:home.nothingOwedByClients', 'Nothing owed by clients')}</p>
         : <BarList rows={rows} ariaLabel={title} rowPitch={rowPitch} />}

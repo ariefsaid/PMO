@@ -823,7 +823,7 @@ describe('MeetingDetail — action items + the external-tasks gate (spec §8.5)'
     actionItemsState.isError = true;
     renderPage('Engineer', 'actionitems');
 
-    const errorTitle = await screen.findByText("Couldn't load this meeting's action items.");
+    const errorTitle = await screen.findByText("This meeting's action items could not be loaded.");
     const error = errorTitle.closest('[role="alert"]') as HTMLElement | null;
     expect(error).not.toBeNull();
     await userEvent.click(within(error!).getByRole('button', { name: 'Retry' }));
@@ -899,7 +899,7 @@ describe('MeetingDetail — states', () => {
     meetingState.isError = true;
     meetingState.data = null;
     renderPage('Engineer');
-    expect(screen.getByText("Couldn't load meeting")).toBeInTheDocument();
+    expect(screen.getByText('Meeting could not be loaded.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Retry/i }));
     expect(meetingState.refetch).toHaveBeenCalled();
   });

@@ -484,7 +484,7 @@ describe('AC-PRJUX-002/005 — option loading/error/empty + no-match keep All an
     clientsState.isSuccess = false;
     renderPage();
     await user.click(screen.getByRole('button', { name: /^Options/i }));
-    expect(screen.getByText(/couldn't load options/i)).toBeInTheDocument();
+    expect(screen.getByText(/Options could not be loaded/i)).toBeInTheDocument();
     expect(clientsState.refetch).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: /Retry/i }));
     expect(clientsState.refetch).toHaveBeenCalled();

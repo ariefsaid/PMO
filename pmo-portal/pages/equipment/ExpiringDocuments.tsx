@@ -113,7 +113,7 @@ const ExpiringDocumentsPage: React.FC = () => {
       }, { replace: true })} />}>
       {isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!isPending && isError && (
-        <ListState variant="error" title={t('equipment:expiry.error', "Couldn't load expiring documents")}
+        <ListState variant="error" title={t('equipment:expiry.error', 'Expiring documents could not be loaded.')}
           sub={t('equipment:expiry.errorSub', 'The request failed. Check your connection and try again.')}
           onRetry={() => void refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} />
       )}

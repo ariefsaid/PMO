@@ -266,7 +266,7 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
         )}
 
         <div className={isInline ? undefined : 'min-h-0 flex-1 overflow-y-auto pt-4'}>
-          {evidenceMissing ? <ListState variant="error" title={t('timesheets:approvalQueue.evidenceFailure', "Couldn't load decision evidence")} onRetry={onRetryEvidence} /> : rows.length === 0 ? (
+          {evidenceMissing ? <ListState variant="error" title={t('timesheets:approvalQueue.evidenceFailure', 'Decision evidence could not be loaded.')} onRetry={onRetryEvidence} /> : rows.length === 0 ? (
             <p className="px-2 py-3 text-control text-muted-foreground">{t('timesheets:approvalQueue.noHours', 'No hours recorded for this week.')}</p>
           ) : (
             <WeekHoursTable days={days} rows={rows} />
@@ -335,7 +335,7 @@ export const ApprovalsQueue: React.FC = () => {
     return (
       <ListState
         variant="error"
-        title={t('timesheets:approvalQueue.loadError', "Couldn't load the approval queue")}
+        title={t('timesheets:approvalQueue.loadError', 'The approval queue could not be loaded.')}
         sub={t('timesheets:approvalQueue.loadErrorSub', 'Something went wrong fetching timesheets awaiting your approval.')}
         onRetry={() => refetch()}
       />

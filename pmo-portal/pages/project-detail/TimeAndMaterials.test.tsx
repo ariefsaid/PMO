@@ -606,8 +606,8 @@ describe('TimeAndMaterials', () => {
     h.rates = { ...h.rates, isError: true, isPending: false, refetch: retryRates };
     h.claims = { ...h.claims, isError: true, isPending: false, refetch: retryClaims };
     const { user } = renderPanel();
-    expect(screen.getByText(/Couldn't load the rate card/)).toBeInTheDocument();
-    expect(screen.getByText(/Couldn't load time-and-materials claims/)).toBeInTheDocument();
+    expect(screen.getByText(/The rate card could not be loaded/)).toBeInTheDocument();
+    expect(screen.getByText(/Time-and-materials claims could not be loaded/)).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: /Retry/ })[0]);
     expect(retryRates).toHaveBeenCalled();
   });
@@ -682,7 +682,7 @@ describe('TimeAndMaterials', () => {
   it('keeps the visible remove label inside its accessible name in Indonesian', async () => {
     const { user } = renderPanel({}, 'id');
     await user.click(await screen.findByRole('button', { name: /Buka klaim/ }));
-    const drawer = await screen.findByRole('dialog', { name: /Klaim waktu dan material/ });
+    const drawer = await screen.findByRole('dialog', { name: /Klaim waktu dan material tidak dapat dimuat/ });
     const remove = within(drawer).getByRole('button', { name: /Hapus 5 jam/ });
     expect(remove).toHaveTextContent(/^Hapus$/);
   });
@@ -935,8 +935,8 @@ describe('TimeAndMaterials', () => {
     h.rates = { ...h.rates, isError: true, isPending: false };
     h.assignees = { ...h.assignees, isError: true, isPending: false };
     renderPanel();
-    expect(await screen.findByText(/Couldn't load the rate card/)).toBeInTheDocument();
-    expect(screen.queryByText(/Couldn't load rate assignments/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/The rate card could not be loaded/)).toBeInTheDocument();
+    expect(screen.queryByText(/Rate assignments could not be loaded/)).not.toBeInTheDocument();
   });
 
   it('explains in the claim detail why a prepared claim is waiting', async () => {

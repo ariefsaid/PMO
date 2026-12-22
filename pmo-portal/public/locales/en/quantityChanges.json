@@ -35,7 +35,7 @@
     "waiting": "Waiting for approval"
   },
   "approvers": {
-    "error": "Couldn't load the reviewer roles",
+    "error": "The reviewer roles could not be loaded.",
     "help": "Admin, Executive and Finance can always approve or return a request. Tick other roles that may too. Whoever raised, edited or submitted a request still cannot approve it.",
     "inactive": "Saved reviewer roles only take effect when built-in roles are on.",
     "openSettings": "Open built-in role settings",
@@ -63,7 +63,7 @@
     "acceptedNote": "The client accepted. The contract quantities and allocations below now hold the new figures.",
     "authoredBy": "Raised by {{name}}",
     "declinedNote": "The client declined. No quantity changed.",
-    "error": "Couldn't load this request",
+    "error": "This request could not be loaded.",
     "notFound": "Request not found",
     "note": "Note",
     "project": "Project",
@@ -146,7 +146,7 @@
     "allProjects": "All projects",
     "allStatuses": "All statuses",
     "empty": "No quantity change requests yet",
-    "error": "Couldn't load requests",
+    "error": "Requests could not be loaded.",
     "line_one": "{{count}} line",
     "line_other": "{{count}} lines",
     "lines": "{{count}} lines",
@@ -173,7 +173,7 @@
     "excess": "Over by",
     "actions": "Actions",
     "contract": "Contract",
-    "error": "Couldn't load contract lines",
+    "error": "Contract lines could not be loaded.",
     "flag": "Over contract",
     "forecast": "Forecast",
     "forecastLabel": "Expected final quantity ({{unit}})",
@@ -257,8 +257,8 @@
     "search.placeholder": "Search requests…",
     "search.ariaLabel": "Search quantity change requests",
     "openRow": "Open the request of {{day}}",
-    "noMatchTitle": "No requests match these filters",
+    "noMatchTitle": "No requests match these filters.",
     "noMatchSub": "Try a different status or clear the search.",
-    "clearFilters": "Clear filters"
+    "clearFilters": "Clear all filters"
   }
 }

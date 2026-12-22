@@ -171,7 +171,7 @@ const CompanyDetail: React.FC = () => {
         <BackBar label={t('companyDetail.backToCompanies', 'Companies')} phoneOnly onBack={goBack} />
         <ListState
           variant="error"
-          title={t('companyDetail.error.title', "Couldn't load company")}
+          title={t('companyDetail.error.title', 'Company could not be loaded.')}
           sub={t('companyDetail.error.sub', 'Something went wrong fetching this company.')}
           onRetry={() => query.refetch()}
         />

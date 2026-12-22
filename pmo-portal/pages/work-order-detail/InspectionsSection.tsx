@@ -219,7 +219,7 @@ export const InspectionsSection: React.FC<Props> = ({ workOrderId, currency: ord
   const amountDraft = estimate.trim();
 
   if (list.isPending) return <RecordSection title={title0}><ListState variant="loading" rows={1} /></RecordSection>;
-  if (list.isError) return <RecordSection title={title0}><ListState variant="error" title={t('inspections.error', "Couldn't load the inspections")} onRetry={() => void list.refetch()} /></RecordSection>;
+  if (list.isError) return <RecordSection title={title0}><ListState variant="error" title={t('inspections.error', 'The inspections could not be loaded.')} onRetry={() => void list.refetch()} /></RecordSection>;
 
   const rows = list.data ?? [];
   const blockingBilling = rows.filter((r) => isInspectionBlocking(r) && r.required_for.includes('billing')).length; // FR-TPI-017: display only

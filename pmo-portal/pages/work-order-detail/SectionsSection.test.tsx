@@ -250,7 +250,7 @@ describe('SectionsSection (#2576)', () => {
     h.progress = { data: undefined, isPending: false, isError: true, refetch };
     await mount();
     expect(screen.getByTestId('wo-section-A')).toBeTruthy();
-    expect(screen.getByText("Couldn't load validated quantities").closest('[role="alert"]')).toBeInTheDocument();
+    expect(screen.getByText('Validated quantities could not be loaded.').closest('[role="alert"]')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(refetch).toHaveBeenCalledOnce();
   });

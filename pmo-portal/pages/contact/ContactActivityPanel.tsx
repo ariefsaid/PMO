@@ -150,7 +150,7 @@ export const ContactActivityPanel: React.FC<ContactActivityPanelProps> = ({
       {!isPending && isError && (
         <ListState
           variant="error"
-          title={t('contactDetail.activity.error.title', "Couldn't load activity")}
+          title={t('contactDetail.activity.error.title', 'Activity could not be loaded.')}
           sub={t('contactDetail.activity.error.sub', 'The request failed. Try again.')}
           onRetry={() => refetch()}
         />

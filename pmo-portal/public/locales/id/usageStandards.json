@@ -70,7 +70,7 @@
   },
   "plan": {
     "title": "Bahan habis pakai",
-    "error": "Rencana bahan habis pakai tidak dapat dimuat",
+    "error": "Rencana bahan habis pakai tidak dapat dimuat.",
     "generate": "Buat rencana",
     "regenerate": "Buat ulang",
     "addItem": "Tambah barang",
@@ -167,7 +167,7 @@
     "activityNeededBy": "Diperlukan pada {{date}}"
   },
   "countsFailed": {
-    "title": "Jumlah kecocokan tidak dapat dimuat",
+    "title": "Jumlah kecocokan tidak dapat dimuat.",
     "sub": "Anda tetap dapat meninjau standar di bawah ini.",
     "retry": "Coba lagi jumlah kecocokan"
   }

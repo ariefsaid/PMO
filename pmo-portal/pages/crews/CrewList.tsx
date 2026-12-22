@@ -273,7 +273,7 @@ const CrewMembersCard: React.FC<{ crew: CrewRow; canPlace: boolean; onClose: () 
       <div className="space-y-3">
         {problem && <p role="alert" className="text-sm text-destructive-text">{problem}</p>}
         {members.isPending ? <ListState variant="loading" shape="table" rows={3} /> : members.isError ? (
-          <ListState variant="error" title={t('crews:membersError', "Couldn't load this crew's people")} onRetry={() => void members.refetch()}
+          <ListState variant="error" title={t('crews:membersError', "This crew's people could not be loaded.")} onRetry={() => void members.refetch()}
             retryLabel={t('crews:retry', 'Retry')} />
         ) : (
           <DataTable<CrewMemberRow> rows={members.data ?? []} columns={columns} rowKey={(m) => m.id} tableId="crew-members-table"
@@ -344,7 +344,7 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
       {problem && <p role="alert" className="mb-3 text-sm text-destructive-text">{problem}</p>}
       {crews.isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!crews.isPending && crews.isError && (
-        <ListState variant="error" title={t('crews:error', "Couldn't load crews")} onRetry={() => void crews.refetch()} retryLabel={t('crews:retry', 'Retry')} />
+        <ListState variant="error" title={t('crews:error', 'Crews could not be loaded.')} onRetry={() => void crews.refetch()} retryLabel={t('crews:retry', 'Retry')} />
       )}
       {!crews.isPending && !crews.isError && (
         <DataTable<CrewRow> rows={rows} columns={columns} showColumnChooser paginateRows total={rows.length} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }} rowKey={(c) => c.id} tableId="crews-table"

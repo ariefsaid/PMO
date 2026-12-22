@@ -220,7 +220,7 @@ export const ProjectIntegrationsCard: React.FC<{ projectId: string; projectName?
             <Icon name="plug" />
             <h3 className="text-[15px] text-foreground font-semibold">{tierLabel('clickup')}</h3>
             <StatusPill variant="neutral" className="bg-destructive/10 text-destructive-text">
-              {t('administration:projectIntegrations.listsFailed', 'Failed to load lists')}
+              {t('administration:projectIntegrations.listsFailed', 'Lists could not be loaded.')}
             </StatusPill>
           </div>
           <div className="mt-3 flex items-center gap-2">
@@ -246,7 +246,7 @@ export const ProjectIntegrationsCard: React.FC<{ projectId: string; projectName?
             </StatusPill>
           </div>
           <div className="mt-3 flex items-center gap-2">
-            <p className="text-sm text-destructive">{bindingsError?.message ?? t('administration:projectIntegrations.bindingsFailedDetail', 'Failed to load project bindings')}</p>
+            <p className="text-sm text-destructive">{bindingsError?.message ?? t('administration:projectIntegrations.bindingsFailedDetail', 'Project bindings could not be loaded.')}</p>
             <Button variant="outline" size="sm" onClick={() => refetchBindings()}>
               <Icon name="refresh" className="size-3.55" aria-hidden="true" />
               {t('ui.listState.retry', 'Retry')}

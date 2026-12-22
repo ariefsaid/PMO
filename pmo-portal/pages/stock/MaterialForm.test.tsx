@@ -42,7 +42,7 @@ describe('MaterialForm unit read', () => {
     const refetch = vi.fn();
     h.units = { data: undefined, isPending: false, isError: true, isSuccess: false, refetch };
     mount();
-    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load units.");
+    expect(screen.getByRole('alert')).toHaveTextContent('Units could not be loaded.');
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledTimes(1);
   });
@@ -74,7 +74,7 @@ describe('MaterialForm tag read', () => {
     const refetch = vi.fn();
     h.tags = { data: undefined, isPending: false, isError: true, isSuccess: false, refetch };
     mount(true);
-    expect(screen.getByRole('alert')).toHaveTextContent('Could not load stock tags.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Stock tags could not be loaded.');
     expect(screen.getByRole('button', { name: 'Create item' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledTimes(1);

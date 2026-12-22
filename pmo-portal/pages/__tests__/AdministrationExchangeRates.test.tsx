@@ -282,7 +282,7 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
     h.list.mockClear();
     h.list.mockRejectedValueOnce(new Error('offline'));
     renderPage();
-    expect(await screen.findByText('Could not load exchange rates')).toBeInTheDocument();
+    expect(await screen.findByText('Exchange rates could not be loaded.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(h.list).toHaveBeenCalledTimes(2));
   });

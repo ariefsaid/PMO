@@ -1586,7 +1586,7 @@ describe('AssistantPanel', () => {
 
     await user.click(screen.getByRole('tab', { name: /history/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/couldn.t load your conversations/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Your conversations could not be loaded/i);
     // The empty-list ThreadList must not also render alongside the error.
     expect(screen.queryByRole('list', { name: /recent conversations/i })).not.toBeInTheDocument();
   });

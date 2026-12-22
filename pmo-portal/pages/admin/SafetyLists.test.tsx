@@ -111,7 +111,7 @@ it('holds pending rows and targets when a read fails', async () => {
   view.rerender(<SettingsSaveProvider><SafetyLists /><SettingsSaveAction /></SettingsSaveProvider>);
   expect(screen.getByText(/Fitness · Archived/)).toBeInTheDocument();
   expect(screen.getByLabelText('Worked hours')).toHaveValue('10');
-  expect(screen.getByText('Could not load safety targets')).toBeInTheDocument();
+  expect(screen.getByText('Safety targets could not be loaded.')).toBeInTheDocument();
 });
 
 it('guards navigation with an unsaved list change', async () => {

@@ -184,7 +184,7 @@ it('FR-ODC-111 a list that fails to load offers Retry and asks for it again', as
   const refetch = vi.fn();
   h.records.mockImplementation(() => ({ data: undefined, isPending: false, isError: true, isFetching: false, refetch }));
   mount('Admin');
-  expect(screen.getByText('This list could not be loaded')).toBeInTheDocument();
+  expect(screen.getByText('This list could not be loaded.')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(refetch).toHaveBeenCalled();
 });

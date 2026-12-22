@@ -46,7 +46,7 @@
     "Critical": "Critical"
   },
   "error": {
-    "title": "Couldn't load incidents",
+    "title": "Incidents could not be loaded.",
     "sub": "The request failed. Check your connection and try again."
   },
   "empty": {
@@ -62,7 +62,7 @@
     "unavailable": "SPK unavailable",
     "loading": "Loading SPK…",
     "notFound": "SPK not found",
-    "loadFailed": "Couldn't load SPK names.",
+    "loadFailed": "SPK names could not be loaded.",
     "retry": "Retry"
   },
   "pager": {
@@ -102,7 +102,7 @@
   "detail": {
     "notFoundTitle": "Incident not found",
     "notFoundSub": "This incident either doesn't exist or isn't visible to you. Return to the register to find it.",
-    "errorTitle": "Couldn't load incident",
+    "errorTitle": "Incident could not be loaded.",
     "errorSub": "Something went wrong fetching the incident report.",
     "section": "Incident detail",
     "description": "Description",

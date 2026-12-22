@@ -328,7 +328,7 @@ const StockDocumentDetail: React.FC = () => {
               <div className="px-4 py-3">
                 <ListState
                   variant="error"
-                  title={t('detail.costsFailed', "Couldn't load the line costs")}
+                  title={t('detail.costsFailed', 'The line costs could not be loaded.')}
                   sub={t('states.errorSub')}
                   retryLabel={t('actions.retry')}
                   onRetry={() => void costs.refetch()}

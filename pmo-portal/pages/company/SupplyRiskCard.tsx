@@ -153,7 +153,7 @@ export const SupplyRiskCard: React.FC<{ company: CompanyRow }> = ({ company }) =
       <Card variant="bare" className="mb-4" data-testid="supply-risk-exposure">
         <CardHead>{t('exposure.title', 'Work orders with open orders from this supplier')}</CardHead>
         <CardPad>
-          {exposure.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void exposure.refetch()} /> : exposure.isPending ? (
+          {exposure.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', 'This setting could not be loaded.')} onRetry={() => void exposure.refetch()} /> : exposure.isPending ? (
             <p className="text-control text-muted-foreground">{t('exposure.loading', 'Loading…')}</p>
           ) : workOrders.length === 0 ? (
             <p className="text-control text-muted-foreground">{t('exposure.empty', 'No work order has an open order from this supplier.')}</p>

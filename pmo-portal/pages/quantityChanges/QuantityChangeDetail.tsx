@@ -70,7 +70,7 @@ const QuantityChangeDetail: React.FC = () => {
   const goBack = () => navigate('/quantity-changes');
   const back = <div className="hidden max-[920px]:block"><BackBar label={backLabel} onBack={goBack} /></div>;
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
-  if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', "Couldn't load this request")} onRetry={() => void query.refetch()} /></>);
+  if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', 'This request could not be loaded.')} onRetry={() => void query.refetch()} /></>);
   if (!query.data) return (<>{back}<ListState variant="empty" icon="reports" title={t('detail.notFound', 'Request not found')} /></>);
   return <RequestRecord detail={query.data} backLabel={backLabel} onBack={goBack} />;
 };

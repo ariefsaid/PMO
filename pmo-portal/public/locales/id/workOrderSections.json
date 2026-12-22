@@ -31,7 +31,7 @@
   "historyEmpty": "Belum ada perubahan.",
   "historyLine": "{{state}} · {{who}} · {{when}}",
   "loadError": "Gagal memuat {{sections}}",
-  "progressError": "Gagal memuat jumlah yang divalidasi",
+  "progressError": "Jumlah yang divalidasi tidak dapat dimuat.",
   "materials": {
     "add": "Tambah",
     "allocFailed": "Rencana material tidak dapat dimuat.",

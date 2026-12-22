@@ -52,7 +52,7 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
       {canManage && live.length > 0 && <Button variant="outline" size="sm" disabled={blocked('new-assignment')} onClick={() => setAdding(rows)}>{t('labourCost.assignments.add', 'Assign a class')}</Button>}
     </div>
     <p className="text-sm text-muted-foreground">{t('labourCost.assignments.intro', 'People with no login are costed by their class: a class rate prices their approved attendance.')}</p>
-    {listQ.isError ? <ListState variant="error" title={t('labourCost.loadError', "Couldn't load labour cost settings")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void listQ.refetch()} />
+    {listQ.isError ? <ListState variant="error" title={t('labourCost.loadError', 'Labour cost settings could not be loaded.')} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void listQ.refetch()} />
       : !listQ.data ? <ListState variant="loading" rows={2} />
       : rows.length === 0 ? <p className="text-sm text-muted-foreground">{t('labourCost.assignments.empty', 'No crew member has a labour class yet. Admin or Finance adds one here; until then their approved hours carry no rate.')}</p>
       : <div className="overflow-x-auto"><Table containerClassName="contents" className="w-full text-sm" data-testid="labour-class-assignments">

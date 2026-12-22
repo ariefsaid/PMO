@@ -18,7 +18,7 @@ export const FloatReceiptsList: React.FC<{
   return (
     <ListPage embedded title={title} {...list.pageProps}>
       {query.isPending ? <ListState variant="loading" shape="table" rows={4} loadingRole="status" />
-        : query.isError ? <ListState variant="error" title={t('imprest:receipts.error', "Couldn't load these records")} onRetry={() => void query.refetch()} />
+        : query.isError ? <ListState variant="error" title={t('imprest:receipts.error', 'These records could not be loaded.')} onRetry={() => void query.refetch()} />
           : <DataTable<FloatReceiptRow> {...list.tableProps} rowKey={(c) => c.id} emptyTitle={t('imprest:history.noReceipts', 'No receipts yet')} />}
     </ListPage>
   );

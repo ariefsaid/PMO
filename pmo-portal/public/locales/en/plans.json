@@ -25,7 +25,7 @@
     "enterpriseFallback": "Enterprise",
     "deniedTitle": "Your plan",
     "deniedBody": "Your plan is visible to the organisation’s administrator.",
-    "loadFailed": "Your plan could not be loaded",
+    "loadFailed": "Your plan could not be loaded.",
     "loadFailedBody": "Try again; if it keeps failing, ask your administrator.",
     "group": {
       "crm": "CRM",
@@ -102,7 +102,7 @@
     "globalOffBody": "Every organisation loses it, whatever its plan or override.",
     "limitsSaved": "Limits saved",
     "limitsSavedBody": "New organisations on this plan inherit them.",
-    "loadFailed": "The plan registry could not be loaded",
+    "loadFailed": "The plan registry could not be loaded.",
     "loadFailedBody": "Nothing was changed. Try again; if it keeps failing, the registry read is unavailable.",
     "globalConfirmTitle": "Switch this off for every organisation?",
     "globalConfirmBody": "{{feature}} will be off for every organisation, whatever its plan or override. Data is kept; switching it back on restores it.",

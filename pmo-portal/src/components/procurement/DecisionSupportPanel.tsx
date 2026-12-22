@@ -133,7 +133,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   if (!scopedProjectId) return <>{aside}</>;
 
   if (onEvidenceStateChange && evidenceState === 'error') {
-    return <ListState variant="error" title={t('approvalRow.evidenceFailureTitle', "Couldn't load decision evidence")}
+    return <ListState variant="error" title={t('approvalRow.evidenceFailureTitle', 'Decision evidence could not be loaded.')}
       onRetry={() => { void budget.refetch(); void committed.refetch(); void reservedQ.refetch(); if (canReadPositions) void positions.refetch(); onEvidenceRetry?.(); }} />;
   }
 

@@ -171,7 +171,7 @@ const TimesheetReviewPage: React.FC = () => {
             onChange={(next) => setFilters({ from: next.from ?? '', to: next.to ?? '', project: next.project ?? '', person: next.person ?? '', page: '' })}
           />
           {projectsQuery.isError && <ListState quiet variant="error" title={t('timesheets:review.projectsError')} onRetry={() => void projectsQuery.refetch()} />}
-          {hasActiveFilters && <Button variant="ghost" size="sm" onClick={clearFilters}>{t('timesheets:review.clearFilters', 'Clear filters')}</Button>}
+          {hasActiveFilters && <Button variant="ghost" size="sm" onClick={clearFilters}>{t('timesheets:review.clearFilters', 'Clear all filters')}</Button>}
         </>
       }
       groupConfig={{ label: t('ui:listPage.groupBy', 'Group by'), value: groupBy,
@@ -196,7 +196,7 @@ const TimesheetReviewPage: React.FC = () => {
             icon="clock"
             title={
               hasActiveFilters
-                ? t('timesheets:review.filteredEmpty', 'No timesheets match these filters')
+                ? t('timesheets:review.filteredEmpty', 'No timesheets match these filters.')
                 : t('timesheets:review.empty', 'No timesheets recorded yet')
             }
             sub={
@@ -207,7 +207,7 @@ const TimesheetReviewPage: React.FC = () => {
                   className="text-primary-text underline underline-offset-2"
                   onClick={clearFilters}
                 >
-                  {t('timesheets:review.clearFilters', 'Clear filters')}
+                  {t('timesheets:review.clearFilters', 'Clear all filters')}
                 </Button>
               ) : undefined
             }

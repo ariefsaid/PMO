@@ -206,7 +206,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   const body = (
     <>
       {lookupFailed && (
-        <ListState variant="error" quiet className="mb-2" title={t('ledger.lookupFailed', "Couldn't load the item and warehouse choices")}
+        <ListState variant="error" quiet className="mb-2" title={t('ledger.lookupFailed', 'The item and warehouse choices could not be loaded.')}
           retrying={itemRetry.retrying || warehouseRetry.retrying} retryLabel={t('actions.retry')} onRetry={retryLookups} />
       )}
       {state === 'loading' && <ListState variant="loading" rows={6} framed />}
@@ -242,7 +242,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
             <div className="mt-3">
               <ListState
                 variant="error"
-                title={t('ledger.loadMoreFailed', "Couldn't load more entries")}
+                title={t('ledger.loadMoreFailed', 'More entries could not be loaded.')}
                 sub={t('states.errorSub')}
                 retryLabel={t('actions.retry')}
                 onRetry={() => { if (!ledger.isFetchingNextPage) void ledger.fetchNextPage(); }}

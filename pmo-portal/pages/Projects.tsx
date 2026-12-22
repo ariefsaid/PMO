@@ -241,7 +241,7 @@ const Projects: React.FC = () => {
       >
         <ListState
           variant="error"
-          title={t('projects.states.errorTitle', "Couldn't load projects")}
+          title={t('projects.states.errorTitle', 'Projects could not be loaded.')}
           sub={t('projects.states.errorSub', 'Something went wrong fetching your projects.')}
           onRetry={() => refetch()}
         />
@@ -351,7 +351,7 @@ const Projects: React.FC = () => {
         after={<WorkInHandSummary testId="projects-work-in-hand" />}
       >
       {projectScopeRead && tasksError && (
-        <ListState variant="error" title={t('projectDetail.tasks.errorTitle', "Couldn't load tasks")} onRetry={() => void refetchTasks()} />
+        <ListState variant="error" title={t('projectDetail.tasks.errorTitle', 'Tasks could not be loaded.')} onRetry={() => void refetchTasks()} />
       )}
       {riskScopeRead && moneyError && (
         <ListState

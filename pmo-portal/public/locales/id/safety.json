@@ -14,7 +14,7 @@
     "duplicate": "Entri itu sudah ada dalam daftar",
     "empty": "Belum ada isi",
     "helper": "Catatan keselamatan harian per $t(common:terms.clientWorkOrder). Jenis pemeriksaan, jenis izin kerja, dan butir daftar periksa adalah milik Anda: tambahkan yang dipakai di lokasi Anda. Mengarsipkan menyembunyikan entri dari hari baru; hari yang sudah memakainya tetap menyimpannya.",
-    "loadError": "Daftar tidak dapat dimuat",
+    "loadError": "Daftar tidak dapat dimuat.",
     "permitTypes": "Jenis izin kerja",
     "rename": "Ubah nama",
     "renameFor": "Nama untuk {{name}}",
@@ -81,7 +81,7 @@
   "form": {
     "back": "Kembali",
     "correction": "Koreksi: {{reason}}",
-    "error": "Hari keselamatan ini tidak dapat dimuat",
+    "error": "Hari keselamatan ini tidak dapat dimuat.",
     "notFound": "Hari keselamatan tidak ditemukan",
     "remove": "Hapus",
     "stillNeeded": "Masih dibutuhkan: {{parts}}",
@@ -128,7 +128,7 @@
   },
   "section": {
     "empty": "Tidak ada hari keselamatan dalam 30 hari terakhir",
-    "error": "Catatan keselamatan tidak dapat dimuat",
+    "error": "Catatan keselamatan tidak dapat dimuat.",
     "subline": "Pemeriksaan kebugaran, pengarahan keselamatan, daftar periksa sebelum kerja, izin kerja, dan laporan petugas keselamatan, per hari.",
     "summary": "Ringkasan bulanan",
     "title": "Catatan keselamatan harian"
@@ -138,8 +138,8 @@
     "backToFull": "Kembali ke ringkasan lengkap",
     "clientSubtitle": "Angka untuk bulan ini",
     "clientView": "Tampilan klien",
-    "detailError": "Baris tidak dapat dimuat",
-    "error": "Ringkasan tidak dapat dimuat",
+    "detailError": "Baris tidak dapat dimuat.",
+    "error": "Ringkasan tidak dapat dimuat.",
     "figure": {
       "completeDays": "Hari lengkap",
       "daysWithoutRecord": "Hari bekerja tanpa catatan keselamatan",
@@ -163,15 +163,15 @@
     "noAttendanceHours": "belum ada kehadiran terkunci atau disetujui pada bulan ini",
     "noAttendanceSafe": "belum ada kehadiran terkunci atau disetujui untuk dihitung",
     "target": "Target organisasi: {{value}}",
-    "targetError": "Target keselamatan tidak dapat dimuat",
+    "targetError": "Target keselamatan tidak dapat dimuat.",
     "projectsLoading": "Memuat proyek…",
-    "projectsError": "Proyek tidak dapat dimuat",
+    "projectsError": "Proyek tidak dapat dimuat.",
     "projectMissing": "Proyek tidak ada dalam daftar",
     "projectUnavailable": "Proyek terpilih (nama tidak tersedia)",
     "projectLoading": "Memuat proyek…",
     "retry": "Coba lagi",
     "openIncidents": "Insiden terbuka",
-    "incidentsUnavailable": "Tidak dapat memuat insiden terbuka"
+    "incidentsUnavailable": "Insiden terbuka tidak dapat dimuat."
   },
   "toast": {
     "corrected": "Koreksi dimulai",

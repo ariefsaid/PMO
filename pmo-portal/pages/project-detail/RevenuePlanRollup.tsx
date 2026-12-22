@@ -37,7 +37,7 @@ const RollupInner: React.FC<Props> = ({ projectId }) => {
   if ((q.error as { code?: string } | null)?.code === '42501') {
     return <Card data-testid="project-revenue-plan">{head}<CardPad><p role="status" className="text-control text-muted-foreground">{t('restricted', 'The revenue plan is restricted for your role.')}</p></CardPad></Card>;
   }
-  if (q.isError) return <Card data-testid="project-revenue-plan">{head}<CardPad><ListState variant="error" title={t('loadError', "Couldn't load the revenue plan")} retryLabel={t('retry', 'Try again')} onRetry={() => void q.refetch()} /></CardPad></Card>;
+  if (q.isError) return <Card data-testid="project-revenue-plan">{head}<CardPad><ListState variant="error" title={t('loadError', 'The revenue plan could not be loaded.')} retryLabel={t('retry', 'Try again')} onRetry={() => void q.refetch()} /></CardPad></Card>;
   const data = q.data;
   if (!data) return null;
   const money = (v: string, currency: string) => formatTableMoney(v, currency) ?? v;

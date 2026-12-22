@@ -81,7 +81,7 @@ it('AC-WHT-004: a failed account read can be retried without offering a setting 
   h.get.mockRejectedValueOnce(new Error('Temporary read failure')).mockResolvedValue(only('Tax Prepaid - DEMO'));
   renderSetting();
   const user = userEvent.setup();
-  expect(await screen.findByText("Couldn't load the tax-prepaid account")).toBeInTheDocument();
+  expect(await screen.findByText('The tax-prepaid account could not be loaded.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Save account' })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: /retry|try again/i }));
   expect(await screen.findByRole('combobox', { name: 'Default account' })).toHaveTextContent('Tax Prepaid - DEMO');

@@ -45,7 +45,7 @@ export const RevenuePlanSection: React.FC<Props> = ({ workOrderId, woLabel, froz
     return <RecordSection title={title} data-testid="wo-page-revenue-plan"><p role="status" className="text-control text-muted-foreground">{t('restricted', 'The revenue plan is restricted for your role.')}</p></RecordSection>;
   }
   if (q.isError) {
-    return <RecordSection title={title} data-testid="wo-page-revenue-plan"><ListState variant="error" title={t('loadError', "Couldn't load the revenue plan")} retryLabel={t('retry', 'Try again')} onRetry={() => void q.refetch()} /></RecordSection>;
+    return <RecordSection title={title} data-testid="wo-page-revenue-plan"><ListState variant="error" title={t('loadError', 'The revenue plan could not be loaded.')} retryLabel={t('retry', 'Try again')} onRetry={() => void q.refetch()} /></RecordSection>;
   }
   if (!data) return null;
 

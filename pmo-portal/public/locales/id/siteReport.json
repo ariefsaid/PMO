@@ -14,7 +14,7 @@
     "file": "Berkas foto",
     "flag": "Titik pemeriksaan terlambat hari ini",
     "flagLink": "Lihat regu",
-    "loadError": "Titik pemeriksaan tidak dapat dimuat",
+    "loadError": "Titik pemeriksaan tidak dapat dimuat.",
     "next": "Berikutnya",
     "note": "Catatan (opsional)",
     "photoNeeded": "Foto wajib",
@@ -78,7 +78,7 @@
   },
   "detail": {
     "correction": "Koreksi: {{reason}}",
-    "error": "Laporan ini tidak dapat dimuat",
+    "error": "Laporan ini tidak dapat dimuat.",
     "needsPhoto": "Foto formulir kertas diperlukan untuk validasi",
     "nobodyCanValidate": "Saat ini tidak ada anggota aktif yang dapat memvalidasi laporan ini.",
     "notFound": "Laporan tidak ditemukan",
@@ -160,7 +160,7 @@
     "emptyPage": "Tidak ada laporan di halaman ini",
     "firstPage": "Halaman pertama",
     "empty": "Belum ada laporan lapangan",
-    "error": "Laporan tidak dapat dimuat",
+    "error": "Laporan tidak dapat dimuat.",
     "next": "Berikutnya",
     "pages": "Halaman",
     "previous": "Sebelumnya",
@@ -219,7 +219,7 @@
     "retryPeople": "Coba lagi",
     "startOver": "Mulai dari awal",
     "loadingCrew": "Memuat regu…",
-    "crewsError": "Tidak bisa memuat regu."
+    "crewsError": "Regu tidak dapat dimuat."
   },
   "newReport": "Laporan baru",
   "note": {
@@ -308,7 +308,7 @@
     "moreItems": "Tampilkan lebih banyak item kontrak",
     "loadingItem": "Memuat item kontrak…",
     "itemUnavailable": "Item kontrak tidak tersedia",
-    "savedItemsError": "Gagal memuat item kontrak yang tersimpan.",
+    "savedItemsError": "Item kontrak yang tersimpan tidak dapat dimuat.",
     "itemNoun": "item kontrak",
     "pickItem": "Pilih item",
     "quantity": "Jumlah",
@@ -422,7 +422,7 @@
   "woSection": {
     "title": "Laporan lapangan",
     "empty": "Belum ada laporan lapangan pada perintah kerja ini.",
-    "error": "Laporan lapangan tidak dapat dimuat",
+    "error": "Laporan lapangan tidak dapat dimuat.",
     "more": "Semua laporan lapangan",
     "open": "Buka laporan",
     "filter.status": "Filter menurut status",
@@ -438,9 +438,9 @@
     "search.placeholder": "Cari laporan lapangan…",
     "search.ariaLabel": "Cari laporan lapangan",
     "openRow": "Buka laporan tanggal {{day}}",
-    "noMatchTitle": "Tidak ada laporan lapangan yang cocok dengan filter ini",
+    "noMatchTitle": "Tidak ada laporan lapangan yang cocok dengan filter ini.",
     "noMatchSub": "Coba status lain atau kosongkan pencarian.",
-    "clearFilters": "Kosongkan filter"
+    "clearFilters": "Hapus semua filter"
   },
   "conflict": {
     "toastTitle": "Tidak tersimpan: laporan berubah",

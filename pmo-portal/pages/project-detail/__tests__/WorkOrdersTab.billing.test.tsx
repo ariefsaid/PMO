@@ -241,7 +241,7 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
     h.documents = { data: undefined, isPending: false, isError: true, refetch: retryDocuments };
     view.rerender(<MemoryRouter initialEntries={['/']}><ToastProvider><WorkOrdersTabInClient projectId="p1" currency="USD" clientId="c-1" /><RouteSearch /></ToastProvider></MemoryRouter>);
 
-    expect(within(dialog).getByText("Couldn't load evidence documents")).toBeInTheDocument();
+    expect(within(dialog).getByText('Evidence documents could not be loaded.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Retry' }));
     expect(retryDocuments).toHaveBeenCalledTimes(1);
   });
@@ -596,7 +596,7 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
     const order = screen.getByTestId('customer-order-wo-1');
     expect(order).not.toHaveTextContent('Invoiced $0');
     expect(order).not.toHaveTextContent('Paid $0');
-    expect(within(order).getByText("Couldn't load invoice figures.")).toBeInTheDocument();
+    expect(within(order).getByText('Invoice figures could not be loaded.')).toBeInTheDocument();
     expect(within(order).getByRole('button', { name: 'Retry invoice figures' })).toBeInTheDocument();
   });
 
@@ -686,7 +686,7 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
     renderTab();
 
     const section = screen.getByRole('region', { name: 'Invoices without a customer order' });
-    expect(within(section).getByText("Couldn't load invoice figures.")).toBeInTheDocument();
+    expect(within(section).getByText('Invoice figures could not be loaded.')).toBeInTheDocument();
     expect(within(section).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 });

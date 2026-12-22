@@ -105,7 +105,7 @@ const SiteCheckpointTemplate: React.FC = () => {
         {shared && dirty && 'error' in validation && <FieldError>{t(`admin.siteCheckpoints.invalid.${validation.error}`, 'Check the checkpoints')}</FieldError>}
         {error && <FieldError id="site-checkpoints-error">{error}</FieldError>}
         {query.isError ? (
-          <ListState variant="error" title={t('admin.siteCheckpoints.loadError', "Couldn't load the checkpoints")} onRetry={() => void query.refetch()} />
+          <ListState variant="error" title={t('admin.siteCheckpoints.loadError', 'The checkpoints could not be loaded.')} onRetry={() => void query.refetch()} />
         ) : !query.data ? (
           <ListState variant="loading" rows={3} />
         ) : (

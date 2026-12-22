@@ -183,7 +183,7 @@ const MyViewsPage: React.FC = () => {
       {isError ? (
         <ListState
           variant="error"
-          title={t('financeCopy.couldNotLoadViews', "Could not load views.")}
+          title={t('financeCopy.couldNotLoadViews', 'Views could not be loaded.')}
           sub={t('financeCopy.aNetworkOrServerErrorOccurred', "A network or server error occurred.")}
           onRetry={refetch}
         />
@@ -205,8 +205,8 @@ const MyViewsPage: React.FC = () => {
           }
         />
       ) : filteredRows.length === 0 ? (
-        <ListState variant="empty" title={t('viewBuilder:list.noViewsMatch', 'No views match these filters')}
-          action={{ label: t('viewBuilder:list.clearFilters', 'Clear filters'), onClick: () => setFilters({ q: '', view: '', scope: '' }) }} actionVariant="outline" />
+        <ListState variant="empty" title={t('viewBuilder:list.noViewsMatch', 'No views match these filters.')}
+          action={{ label: t('viewBuilder:list.clearFilters', 'Clear all filters'), onClick: () => setFilters({ q: '', view: '', scope: '' }) }} actionVariant="outline" />
       ) : (
         <DataTable
           columns={columns}

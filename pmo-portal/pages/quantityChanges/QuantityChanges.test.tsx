@@ -267,7 +267,7 @@ describe('QuantityChanges hub', () => {
     h.listState = { isPending: false, isError: true, refetch: vi.fn() };
     const user = userEvent.setup();
     view();
-    expect(screen.getByText("Couldn't load requests")).toBeInTheDocument();
+    expect(screen.getByText('Requests could not be loaded.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(h.listState.refetch).toHaveBeenCalledTimes(1);
   });

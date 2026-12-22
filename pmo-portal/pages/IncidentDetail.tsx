@@ -111,7 +111,7 @@ const IncidentDetail: React.FC = () => {
         <BackBar label={t('title', 'Incidents')} phoneOnly onBack={goBack} />
         <ListState
           variant="error"
-          title={t('detail.errorTitle', "Couldn't load incident")}
+          title={t('detail.errorTitle', 'Incident could not be loaded.')}
           sub={t('detail.errorSub', 'Something went wrong fetching the incident report.')}
           onRetry={() => query.refetch()}
         />

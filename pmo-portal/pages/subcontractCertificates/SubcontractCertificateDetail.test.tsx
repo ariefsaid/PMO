@@ -259,7 +259,7 @@ describe('subcontract certificate screen', () => {
   it('AC-SPC-019 error: a failed read shows an error state with retry, never totals', () => {
     h.isError = true;
     renderPage();
-    expect(screen.getByText("Couldn't load this certificate")).toBeInTheDocument();
+    expect(screen.getByText('This certificate could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByTestId('spc-gross')).not.toBeInTheDocument();
   });
   it('AC-SPC-017 a role without the permission sees no actions (an Engineer cannot read it at all; Executive sees it read-only)', () => {

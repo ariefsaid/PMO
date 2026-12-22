@@ -14,7 +14,7 @@
     "file": "Photo file",
     "flag": "Checkpoint late today",
     "flagLink": "See crews",
-    "loadError": "Couldn't load the checkpoints",
+    "loadError": "The checkpoints could not be loaded.",
     "next": "Next",
     "note": "Note (optional)",
     "photoNeeded": "A photo is needed",
@@ -78,7 +78,7 @@
   },
   "detail": {
     "correction": "Correction: {{reason}}",
-    "error": "Couldn't load this report",
+    "error": "This report could not be loaded.",
     "needsPhoto": "A photo of the paper form is needed to validate",
     "nobodyCanValidate": "Nobody active can validate this report right now.",
     "notFound": "Report not found",
@@ -160,7 +160,7 @@
     "emptyPage": "No reports on this page",
     "firstPage": "First page",
     "empty": "No site reports yet",
-    "error": "Couldn't load reports",
+    "error": "Reports could not be loaded.",
     "next": "Next",
     "pages": "Pages",
     "previous": "Previous",
@@ -204,7 +204,7 @@
     "noPerson": "No person",
     "loadingProjects": "Loading projects…",
     "unavailable": "Unavailable",
-    "projectsError": "Couldn't load projects.",
+    "projectsError": "Projects could not be loaded.",
     "noProjects": "No projects available",
     "loadingWorkOrders": "Loading work orders…",
     "searchWorkOrders": "Search work orders",
@@ -215,11 +215,11 @@
     "workOrdersError": "Couldn't load work orders.",
     "noWorkOrders": "No open work orders",
     "loadingPeople": "Loading people…",
-    "peopleError": "Couldn't load people.",
+    "peopleError": "People could not be loaded.",
     "retryPeople": "Retry",
     "startOver": "Start over",
     "loadingCrew": "Loading crew…",
-    "crewsError": "Couldn't load crews."
+    "crewsError": "Crews could not be loaded."
   },
   "newReport": "New report",
   "note": {
@@ -308,7 +308,7 @@
     "moreItems": "Show more contract items",
     "loadingItem": "Loading contract item…",
     "itemUnavailable": "Contract item unavailable",
-    "savedItemsError": "Couldn't load saved contract items.",
+    "savedItemsError": "Saved contract items could not be loaded.",
     "itemNoun": "contract item",
     "pickItem": "Choose an item",
     "quantity": "Quantity",
@@ -422,7 +422,7 @@
   "woSection": {
     "title": "Site reports",
     "empty": "No site reports on this work order yet.",
-    "error": "Couldn't load the site reports",
+    "error": "The site reports could not be loaded.",
     "more": "All site reports",
     "open": "Open reports",
     "filter.status": "Filter by status",
@@ -438,9 +438,9 @@
     "search.placeholder": "Search site reports…",
     "search.ariaLabel": "Search site reports",
     "openRow": "Open the report of {{day}}",
-    "noMatchTitle": "No site reports match these filters",
+    "noMatchTitle": "No site reports match these filters.",
     "noMatchSub": "Try a different status or clear the search.",
-    "clearFilters": "Clear filters"
+    "clearFilters": "Clear all filters"
   },
   "conflict": {
     "toastTitle": "Not saved: the report changed",

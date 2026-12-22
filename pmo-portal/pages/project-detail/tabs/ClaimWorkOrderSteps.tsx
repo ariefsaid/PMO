@@ -14,7 +14,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 const Body: React.FC<{ workOrderId: string }> = ({ workOrderId }) => {
   const { t } = useTranslation('billingSteps');
   const query = useWorkOrderSteps(workOrderId);
-  if (query.isError) return <ListState variant="error" title={t('loadError', "Couldn't load the billing steps")} onRetry={() => void query.refetch()} />;
+  if (query.isError) return <ListState variant="error" title={t('loadError', 'The billing steps could not be loaded.')} onRetry={() => void query.refetch()} />;
   if (query.isPending) return <ListState variant="loading" rows={2} />;
   const steps = query.data ?? [];
   if (steps.length === 0) return null;

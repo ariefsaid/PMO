@@ -65,7 +65,7 @@ it('AC-PB-011 a failed read offers retry and no writer', async () => {
   h.get.mockRejectedValueOnce(new Error('Temporary read failure')).mockResolvedValue('PB-DOWN-PAYMENT');
   renderSetting();
   const user = userEvent.setup();
-  expect(await screen.findByText("Couldn't load the down payment item")).toBeInTheDocument();
+  expect(await screen.findByText('The down payment item could not be loaded.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Save item' })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: /retry|try again/i }));
   expect(await screen.findByRole('combobox', { name: 'Down payment item' })).toHaveTextContent('PB-DOWN-PAYMENT');

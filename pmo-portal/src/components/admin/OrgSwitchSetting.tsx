@@ -39,7 +39,7 @@ export function OrgSwitchSetting({ setting, label, helper, title, id, children, 
   const reportSaved = () => { if (isModule) safeTrack(() => trackJobDone('ADM-6')); };
   const pageSave = useSettingsSaveEntry(deferSave && canManage ? { dirty: draft !== null && draft !== q.data, busy: m.isPending, reset: () => { setDraft(null); m.reset(); }, save: async () => { if (draft !== null) { await m.mutateAsync(draft); reportSaved(); setDraft(null); } } } : null);
   const err = m.isError ? classifyMutationError(m.error) : null;
-  const body = q.isError ? <ListState variant="error" title={t('orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void q.refetch()} />
+  const body = q.isError ? <ListState variant="error" title={t('orgSwitch.loadError', 'This setting could not be loaded.')} onRetry={() => void q.refetch()} />
     : q.data === undefined ? <ListState variant="loading" rows={1} />
     : (
       <>

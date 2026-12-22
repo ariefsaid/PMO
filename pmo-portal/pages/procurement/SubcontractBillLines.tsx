@@ -64,7 +64,7 @@ export const SubcontractBillLines: React.FC<SubcontractBillLinesProps> = ({ poId
 
   if (position.isPending) return <ListState variant="loading" rows={2} loadingLabel={t('subcontract.bill.loading', 'Loading the BoQ lines…')} />;
   if (position.isError) {
-    return <p role="alert" className="text-sm text-destructive-text">{t('subcontract.lines.loadError', 'Could not load the subcontract position.')}</p>;
+    return <p role="alert" className="text-sm text-destructive-text">{t('subcontract.lines.loadError', 'The subcontract position could not be loaded.')}</p>;
   }
 
   if (rows.length === 0) return null;

@@ -316,7 +316,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
       {state === 'error' && (
         <ListState
           variant="error"
-          title={t('error.title', "Couldn't load incidents")}
+          title={t('error.title', 'Incidents could not be loaded.')}
           sub={t('error.sub', 'The request failed. Check your connection and try again.')}
           onRetry={() => refetch()}
         />
@@ -337,7 +337,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
 
       {state === undefined && groupMode === 'workOrder' && recovery.visible && (
         <div role="status" className="flex items-center gap-2 px-1 pb-2 text-sm text-muted-foreground">
-          <span>{recovery.retrying ? t('groupBy.loading', 'Loading SPK…') : t('groupBy.loadFailed', "Couldn't load SPK names.")}</span>
+          <span>{recovery.retrying ? t('groupBy.loading', 'Loading SPK…') : t('groupBy.loadFailed', 'SPK names could not be loaded.')}</span>
           <Button variant="outline" size="sm" {...recovery.button}>
             {t('groupBy.retry', 'Retry')}
           </Button>

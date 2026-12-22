@@ -241,7 +241,7 @@ const StockReorder: React.FC = () => {
             {/* C1: a failed suggestion is a read that can be re-run, not a bare sentence. */}
             <ListState
               variant="error"
-              title={t('reorder.panel.suggestionFailed', "Couldn't load the reorder suggestion")}
+              title={t('reorder.panel.suggestionFailed', 'The reorder suggestion could not be loaded.')}
               sub={t('states.errorSub')}
               retryLabel={t('actions.retry')}
               retrying={suggestionRetry.retrying} onRetry={suggestionRetry.button.onClick}

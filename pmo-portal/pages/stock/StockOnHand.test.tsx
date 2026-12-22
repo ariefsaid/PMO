@@ -204,7 +204,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
   it('AC-STK-032 error shows a retry, never a zero', async () => {
     reports.onHand.mockRejectedValueOnce(new AppError('boom'));
     renderPage();
-    expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
     reports.onHand.mockResolvedValue([row]);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByText('CEM')).toBeInTheDocument();
@@ -215,7 +215,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     const failedScreen = async (path: string, role: Role = 'Engineer') => {
       realRole = role; effectiveRole = null;
       renderAt(path);
-      expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+      expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
       await waitFor(() => expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument());
       const before = calls();
       await userEvent.click(screen.getByRole('button', { name: /retry/i }));

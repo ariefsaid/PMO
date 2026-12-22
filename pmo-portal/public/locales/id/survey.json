@@ -1,7 +1,7 @@
 {
   "title": "Survei",
   "subline": "Apa yang diukur di lapangan, per baris. Setiap survei yang dikonfirmasi MENAMBAH kuantitas tersertifikasi baris itu, yang membatasi tagihan. Isi apa yang diukur survei ini, bukan total berjalan; untuk mengubah survei yang keliru gunakan Koreksi.",
-  "loadError": "Survei tidak dapat dimuat",
+  "loadError": "Survei tidak dapat dimuat.",
   "record": "Catat survei",
   "correct": "Koreksi",
   "confirm": "Konfirmasi",

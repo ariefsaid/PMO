@@ -56,7 +56,7 @@ const SubcontractCertificateDetail: React.FC = () => {
   const goBack = () => navigate('/subcontract-certificates');
   const back = <div className="hidden max-[920px]:block"><BackBar label={backLabel} onBack={goBack} /></div>;
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
-  if (query.isError) return (<>{back}<ListState variant="error" title={t('subcontractCertificates:detail.error', "Couldn't load this certificate")} onRetry={() => void query.refetch()} /></>);
+  if (query.isError) return (<>{back}<ListState variant="error" title={t('subcontractCertificates:detail.error', 'This certificate could not be loaded.')} onRetry={() => void query.refetch()} /></>);
   if (!query.data?.certificate) return (<>{back}<ListState variant="empty" icon="reports" title={t('subcontractCertificates:detail.notFound', 'Certificate not found')} /></>);
   return <CertificateRecord key={query.data.certificate.id} view={query.data} backLabel={backLabel} onBack={goBack} />;
 };

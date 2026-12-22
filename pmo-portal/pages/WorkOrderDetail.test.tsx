@@ -959,7 +959,7 @@ describe('WorkOrderDetail', () => {
     const refetch = vi.fn();
     h.money = q(undefined, { isError: true, refetch });
     await renderPage('cost');
-    expect(screen.getByText("Couldn't load the costs")).toBeTruthy();
+    expect(screen.getByText('The costs could not be loaded.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
   });
@@ -1206,7 +1206,7 @@ it('retries a failed shared cost request from the cost section', async () => {
   const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => Promise.resolve(++calls === 1 ? { data: null, error: { code: 'NETWORK_DOWN', message: 'offline' } } : bundleWire([row]))) as never);
   try {
     await renderPage('cost');
-    await screen.findByText("Couldn't load the costs");
+    await screen.findByText('The costs could not be loaded.');
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     await waitFor(() => expect(screen.getByTestId('cost-group-equipment_usage')).toHaveTextContent('12,345'));
     expect(rpc).toHaveBeenCalledTimes(2);

@@ -201,7 +201,7 @@ const OpeningBalances: React.FC = () => {
     return frame(<ListState variant="loading" shape="table" rows={4} loadingLabel={t('openingBalances.loading', 'Loading opening balances')} />);
   }
   if (query.isError || !query.data) {
-    return frame(<ListState variant="error" title={t('openingBalances.error', "Couldn't load opening balances")} retryLabel={t('openingBalances.retry', 'Try again')} onRetry={() => void query.refetch()} />);
+    return frame(<ListState variant="error" title={t('openingBalances.error', 'Opening balances could not be loaded.')} retryLabel={t('openingBalances.retry', 'Try again')} onRetry={() => void query.refetch()} />);
   }
 
   const stock = query.data.filter((r): r is OpeningStock => r.kind === 'stock');

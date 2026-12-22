@@ -44,7 +44,7 @@ export const ImprestApprovalSection: React.FC<{ selectedItemKey?: string }> = ({
   const { panelRef, remember } = useRowReturn({ scope: 'imprest', rowIds, ready: !isPending && !isError });
   if (isPending) return null;
   if (isError) {
-    return <div className="mb-4"><ListState variant="error" title={t('imprest:approvals.error', "Couldn't load site cash awaiting you")}
+    return <div className="mb-4"><ListState variant="error" title={t('imprest:approvals.error', 'Site cash awaiting you could not be loaded.')}
       sub={t('imprest:approvals.errorSub', 'Everything else below is unaffected.')} onRetry={() => void refetch()} /></div>;
   }
   if (visibleRows.length === 0) return null;

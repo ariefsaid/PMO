@@ -57,7 +57,7 @@ export const AdministrationUsage: React.FC<AdministrationUsageProps> = ({
     return inTemplate(
       <ListState
         variant="error"
-        title={t('usage.errorTitle', "Couldn't load usage")}
+        title={t('usage.errorTitle', 'Usage could not be loaded.')}
         sub={t('usage.errorSub', 'The request failed. Check your connection and try again.')}
         onRetry={onRetry}
       />,

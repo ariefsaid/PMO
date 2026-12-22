@@ -148,7 +148,7 @@ const SiteReportDetail: React.FC = () => {
   const navigate = useNavigate();
   const back = <div className="hidden max-[920px]:block"><BackBar label={t('title', 'Site reports')} onBack={() => navigate('/site-reports')} /></div>;
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
-  if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', "Couldn't load this report")} onRetry={() => void query.refetch()} /></>);
+  if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', 'This report could not be loaded.')} onRetry={() => void query.refetch()} /></>);
   if (!query.data) return (<>{back}<ListState variant="empty" icon="reports" title={t('detail.notFound', 'Report not found')} /></>);
   return <SiteReportScope detail={query.data} />;
 };
@@ -618,7 +618,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           <p role={itemNameRetry.retrying ? 'status' : 'alert'} className="flex flex-wrap items-center gap-x-2">
             {itemNameRetry.retrying
               ? t('progress.loadingItem', 'Loading contract item…')
-              : t('progress.savedItemsError', "Couldn't load saved contract items.")}
+              : t('progress.savedItemsError', 'Saved contract items could not be loaded.')}
             <Button variant="ghost" size="sm" {...itemNameRetry.button}>{t('common:ui.listState.retry', 'Retry')}</Button>
           </p>
         )}

@@ -29,7 +29,7 @@ export const NeedsYouList: React.FC<NeedsYouListProps> = ({
   if (isError) return (
     <ListState
       variant="error"
-      title={t('needs.error', "Couldn't load what needs your attention")}
+      title={t('needs.error', 'What needs your attention could not be loaded.')}
       sub={t('needs.errorSub', 'Retry to check the latest items.')}
       onRetry={onRetry!}
       className={className}

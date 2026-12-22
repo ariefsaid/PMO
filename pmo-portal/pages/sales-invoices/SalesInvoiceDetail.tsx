@@ -150,7 +150,7 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
         ) : !viewTarget && (isError || !data) ? (
           <ListState
             variant="error"
-            title={t('financeCopy.salesInvoicesLoadFailed', "Couldn't load sales invoices")}
+            title={t('financeCopy.salesInvoicesLoadFailed', 'Sales invoices could not be loaded.')}
             sub={t('financeCopy.theRequestFailedCheckYourConnectionAndTryAgain', "The request failed. Check your connection and try again.")}
             onRetry={() => refetch()}
           />

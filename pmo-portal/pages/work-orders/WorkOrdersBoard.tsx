@@ -704,7 +704,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       {/* A figure with no strip cell of its own keeps the single line of recovery; a failed cell carries its own Retry. */}
       {all.figuresError && (projectId || !(all.exceptionError || all.costError || all.billingError)) && (
         <p className="mt-2 text-control text-muted-foreground" role="status">
-          {t('all.figuresError', "Some figures couldn't load.")}{' '}
+          {t('all.figuresError', 'Some figures could not be loaded.')}{' '}
           <button type="button" className="font-medium text-primary-text hover:underline" onClick={() => { void all.retryFigures(); }}>{ts('ui.listState.retry', 'Retry')}</button>
         </p>
       )}

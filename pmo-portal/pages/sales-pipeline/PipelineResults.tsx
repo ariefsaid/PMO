@@ -103,7 +103,7 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
     return (
       <ListState
         variant="error"
-        title={t('sales.error.title', "Couldn't load the sales pipeline")}
+        title={t('sales.error.title', 'The sales pipeline could not be loaded.')}
         sub={t('sales.error.sub', 'Something went wrong fetching your pipeline.')}
         onRetry={refetchPipeline}
       />
@@ -148,7 +148,7 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
         {wonError && (
           <ListState
             variant="error"
-            title={t('sales:wonError.title', "Couldn't load won projects")}
+            title={t('sales:wonError.title', 'Won projects could not be loaded.')}
             sub={t('sales:wonError.sub', 'Something went wrong fetching won projects.')}
             onRetry={refetchWon}
           />
@@ -156,7 +156,7 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
         {lostError && (
           <ListState
             variant="error"
-            title={t('sales.lostError.title', "Couldn't load lost projects")}
+            title={t('sales.lostError.title', 'Lost projects could not be loaded.')}
             sub={t('sales.lostError.sub', 'Something went wrong fetching lost projects.')}
             onRetry={refetchLost}
           />
@@ -172,7 +172,7 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
       return (
         <ListState
           variant="error"
-          title={t('sales:wonError.title', "Couldn't load won projects")}
+          title={t('sales:wonError.title', 'Won projects could not be loaded.')}
           sub={t('sales:wonError.sub', 'Something went wrong fetching won projects.')}
           onRetry={refetchWon}
         />
@@ -183,7 +183,7 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
       return (
         <ListState
           variant="error"
-          title={t('sales.lostError.title', "Couldn't load lost projects")}
+          title={t('sales.lostError.title', 'Lost projects could not be loaded.')}
           sub={t('sales.lostError.sub', 'Something went wrong fetching lost projects.')}
           onRetry={refetchLost}
         />
@@ -246,7 +246,7 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
     return (
       <ListState
         variant="error"
-        title={t('sales:wonError.title', "Couldn't load won projects")}
+        title={t('sales:wonError.title', 'Won projects could not be loaded.')}
         sub={t('sales:wonError.sub', 'Something went wrong fetching won projects.')}
         onRetry={refetchWon}
       />
@@ -257,7 +257,7 @@ export const PipelineResults: React.FC<PipelineResultsProps> = ({
     return (
       <ListState
         variant="error"
-        title={t('sales.lostError.title', "Couldn't load lost projects")}
+        title={t('sales.lostError.title', 'Lost projects could not be loaded.')}
         sub={t('sales.lostError.sub', 'Something went wrong fetching lost projects.')}
         onRetry={refetchLost}
       />

@@ -15,7 +15,7 @@ export const ScopeSection: React.FC<Props> = ({ projectId, workOrderId, progress
   const title = t('scope.title', 'Scope and progress');
   if (isPending) return <RecordSection title={title} subline={t('recordFrame.scope', 'Allocated contract lines and accepted progress.')}><ListState variant="loading" rows={2} /></RecordSection>;
   if (isError || !progress) {
-    return <RecordSection title={title} subline={t('recordFrame.scope', 'Allocated contract lines and accepted progress.')}><ListState variant="error" title={t('scope.error', "Couldn't load the scope")} onRetry={onRetry} /></RecordSection>;
+    return <RecordSection title={title} subline={t('recordFrame.scope', 'Allocated contract lines and accepted progress.')}><ListState variant="error" title={t('scope.error', 'The scope could not be loaded.')} onRetry={onRetry} /></RecordSection>;
   }
   if (progress.lines.length === 0) {
     return (

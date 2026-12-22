@@ -71,7 +71,7 @@ export const OwnerMaterialRollup: React.FC<{ sectionNavigation?: React.ReactNode
     }];
     if (expandedId !== r.workOrderId) return list;
     if (locations.isPending) list.push(note(`loading-${r.workOrderId}`, <ListState variant="loading" rows={2} />));
-    else if (locations.isError) list.push(note(`error-${r.workOrderId}`, <ListState variant="error" title={t('rollup.locationsError', "Couldn't load the locations")} onRetry={() => void locations.refetch()} />));
+    else if (locations.isError) list.push(note(`error-${r.workOrderId}`, <ListState variant="error" title={t('rollup.locationsError', 'The locations could not be loaded.')} onRetry={() => void locations.refetch()} />));
     else if ((locations.data ?? []).length === 0) list.push(note(`empty-${r.workOrderId}`, <span className="text-control text-muted-foreground">{t('rollup.noLocations', 'No locations yet.')}</span>));
     else for (const s of locations.data ?? []) {
       list.push({
@@ -110,11 +110,11 @@ export const OwnerMaterialRollup: React.FC<{ sectionNavigation?: React.ReactNode
   ];
 
   let body: React.ReactNode;
-  if (choices.isError) body = <ListState variant="error" title={t('rollup.error', "Couldn't load the material rollup")} onRetry={() => void choices.refetch()} />;
+  if (choices.isError) body = <ListState variant="error" title={t('rollup.error', 'The material rollup could not be loaded.')} onRetry={() => void choices.refetch()} />;
   else if (choices.isSuccess && !projectId) body = <p className="p-[var(--panel-inset)] text-control text-muted-foreground" data-testid="omr-choose">{choices.data?.length ? t('rollup.chooseProject', 'Choose a project to see its material.') : t('rollup.noProject', 'No project to show.')}</p>;
   else if (choices.isPending || q.isPending) body = <div className="p-[var(--panel-inset)]"><ListState variant="loading" rows={5} /></div>;
   else if (q.isError && isDenied(q.error)) body = <p role="alert" className="p-[var(--panel-inset)] text-control text-muted-foreground" data-testid="omr-denied">{t('rollup.denied', "You can't view the material rollup.")}</p>;
-  else if (q.isError) body = <div className="p-[var(--panel-inset)]"><ListState variant="error" title={t('rollup.error', "Couldn't load the material rollup")} onRetry={() => void q.refetch()} /></div>;
+  else if (q.isError) body = <div className="p-[var(--panel-inset)]"><ListState variant="error" title={t('rollup.error', 'The material rollup could not be loaded.')} onRetry={() => void q.refetch()} /></div>;
   else if (q.data.total === 0) body = <p className="p-[var(--panel-inset)] text-control text-muted-foreground" data-testid="omr-empty">{t('rollup.empty', 'No work order of this project has material planned.')}</p>;
   else body = (
     <>

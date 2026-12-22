@@ -77,7 +77,7 @@ export const LinkedErpDocuments: React.FC<{ procurementId: string }> = ({ procur
     // A panel of the record's Files tab: heading on the panel inset, table flush with its first column on the same inset.
     <RecordSection headingId={headingId} title={t('erpLinks.linkedTitle', 'Documents from ERPNext')} flush={!query.isError}>
       {query.isError ? (
-        <ListState variant="error" title={t('erpLinks.linkedError', "Couldn't load the documents from ERPNext")} onRetry={() => void query.refetch()} />
+        <ListState variant="error" title={t('erpLinks.linkedError', 'The documents from ERPNext could not be loaded.')} onRetry={() => void query.refetch()} />
       ) : (
         <DataTable<ErpPurchaseRow>
           embedded

@@ -86,7 +86,7 @@ export const SubcontractLinesSection: React.FC<SubcontractLinesSectionProps> = (
       <Card>
         <CardHead>{t('subcontract.lines.title', 'Subcontract BoQ lines')}</CardHead>
         <CardPad>
-          <ListState variant="error" title={t('subcontract.lines.loadError', 'Could not load the subcontract position.')}
+          <ListState variant="error" title={t('subcontract.lines.loadError', 'The subcontract position could not be loaded.')}
             onRetry={() => void position.refetch()} retryLabel={t('subcontract.lines.retry', 'Retry')} />
         </CardPad>
       </Card>
@@ -133,7 +133,7 @@ export const SubcontractLinesSection: React.FC<SubcontractLinesSectionProps> = (
       </CardHead>
       <CardPad className="flex flex-col gap-3">
         {!issued && draft.isError ? (
-          <ListState variant="error" quiet title={t('subcontract.lines.draftLoadError', 'Could not load draft BoQ lines.')} onRetry={() => void draft.refetch()} />
+          <ListState variant="error" quiet title={t('subcontract.lines.draftLoadError', 'Draft BoQ lines could not be loaded.')} onRetry={() => void draft.refetch()} />
         ) : !issued && draft.isPending ? <ListState variant="loading" rows={2} /> : !issued ? (
           <div className="flex flex-col gap-2">
             <p className="text-sm font-medium">{t('subcontract.lines.empty', 'No BoQ lines issued')}</p>
@@ -244,7 +244,7 @@ export const SubcontractLinesSection: React.FC<SubcontractLinesSectionProps> = (
             {acceptances.isPending ? (
               <ListState variant="loading" rows={1} />
             ) : acceptances.isError ? (
-              <ListState variant="error" title={t('subcontract.acceptance.loadError', 'Could not load the acceptances.')}
+              <ListState variant="error" title={t('subcontract.acceptance.loadError', 'The acceptances could not be loaded.')}
                 onRetry={() => void acceptances.refetch()} retryLabel={t('subcontract.lines.retry', 'Retry')} />
             ) : (acceptances.data ?? []).length === 0 ? (
               <p className="text-sm text-muted-foreground">{t('subcontract.acceptance.empty', 'No acceptances recorded')}</p>

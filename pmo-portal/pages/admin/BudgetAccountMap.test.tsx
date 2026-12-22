@@ -372,7 +372,7 @@ describe('BudgetAccountMap — all categories always present (AC-BUD-010/011/012
   it('shows an error state with retry on a failed fetch', async () => {
     listMock.mockRejectedValue(new Error('boom'));
     renderPage('Admin', '/administration/accounting', 'live');
-    expect(await screen.findByText(/couldn.t load/i)).toBeInTheDocument();
+    expect(await screen.findByText(/couldn.t load|could not be loaded/i)).toBeInTheDocument();
   });
 });
 

@@ -764,7 +764,7 @@ describe('ProjectIntegrationsCard', () => {
       // Quiet state: nothing at all
       expect(container).toBeEmptyDOMElement();
       // No integration-error UI of any kind
-      expect(screen.queryByText('Failed to load lists')).not.toBeInTheDocument();
+      expect(screen.queryByText('Lists could not be loaded.')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Retry/i })).not.toBeInTheDocument();
       expect(screen.queryByText(/Edge Function/i)).not.toBeInTheDocument();
       // Not connected ⇒ no Link affordance
@@ -783,7 +783,7 @@ describe('ProjectIntegrationsCard', () => {
 
       wrapWithRole('Admin', <ProjectIntegrationsCard projectId="proj-1" />);
 
-      await waitFor(() => expect(screen.getByText('Failed to load lists')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('Lists could not be loaded.')).toBeInTheDocument());
       // Human copy in the app's established "Couldn't …" voice
       expect(screen.getByText(/Couldn't reach ClickUp/i)).toBeInTheDocument();
       // Raw transport string never reaches the DOM
