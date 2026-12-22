@@ -32,7 +32,7 @@ import { useMaterialRequestMinLead, useLinePlans, useMaterialRequest, useMateria
 import { useLiveSections, useSectionLinePlans } from '@/src/hooks/useWorkOrderSectionMaterials';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { draftLineErrors, hasNoPlan, linePlanStatus } from '@/src/lib/repositories/materialRequests';
-import { isPositiveDecimal, isWholeQuantity, quantityInputValue, readQuantity } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { useRefusalText } from './materialRequests/useMaterialRequestText';
 import { UsageWarning } from './materialRequests/UsageWarning';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
@@ -94,7 +94,7 @@ const MaterialRequestNewPage: React.FC = () => {
   if (requestId && req && !seeded) {
     setSeeded(true);
     setProjectId(req.projectId); setWorkOrderId(req.workOrderId); setSectionId(req.sectionId ?? ''); setNeededBy(req.neededBy); setNote(req.note ?? ''); setToWarehouseId(req.toWarehouseId ?? '');
-    setLines(req.lines.map((l) => ({ key: l.id, itemId: l.itemId, quantity: quantityInputValue(String(l.quantity)), reason: l.overPlanReason ?? '' })));
+    setLines(req.lines.map((l) => ({ key: l.id, itemId: l.itemId, quantity: unitCostFieldText(String(l.quantity)), reason: l.overPlanReason ?? '' })));
   }
 
   const dirty = !saved && (requestId

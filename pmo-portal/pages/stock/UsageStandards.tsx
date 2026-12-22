@@ -21,7 +21,7 @@ import { useStandardMatchCounts, useUsageStandardMutations, useUsageStandards } 
 import { USAGE_STANDARDS_PAGE_SIZE, type UsageStandardRow, type UsageStandardInput } from '@/src/lib/repositories/usageStandards';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatNumberExact, normalizeLocalizedDecimal } from '@/src/lib/format';
-import { quantityInputValue } from '@/src/lib/stockFormat';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
 
 import { DataTable, useColumnVisibility, type Column, type RowMenuItem } from '@/src/components/templates/table';
 import { usePageSize } from '@/src/hooks/usePageSize';
@@ -243,7 +243,7 @@ const StandardForm: React.FC<{
     return e;
   };
   const form = useEntityForm<Values>({
-    initialValues: { itemId: row?.itemId ?? '', workUnit: row?.workUnit ?? '', boqCodePrefix: row?.boqCodePrefix ?? '', qtyPerUnit: row ? quantityInputValue(plain(row.qtyPerUnit)) : '', marginPct: row ? quantityInputValue(plain(row.marginPct)) : '' },
+    initialValues: { itemId: row?.itemId ?? '', workUnit: row?.workUnit ?? '', boqCodePrefix: row?.boqCodePrefix ?? '', qtyPerUnit: row ? unitCostFieldText(plain(row.qtyPerUnit)) : '', marginPct: row ? unitCostFieldText(plain(row.marginPct)) : '' },
     validate, idPrefix: 'usage-standard-form', requiredFields: ['itemId', 'workUnit', 'qtyPerUnit'], module: 'stock',
   });
   const f = { item: form.fieldProps('itemId'), unit: form.fieldProps('workUnit'), prefix: form.fieldProps('boqCodePrefix'), qty: form.fieldProps('qtyPerUnit'), margin: form.fieldProps('marginPct') };

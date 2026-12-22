@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { formatQuantity, parseQuantity, quantityInputValue, readQuantity, parseUnitCost, formatStockValue, isWholeQuantity, stockValuePreview, subtractDecimal, sumDecimal } from './stockFormat';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
+import { formatQuantity, parseQuantity, readQuantity, parseUnitCost, unitCostFieldText, formatStockValue, isWholeQuantity, stockValuePreview, subtractDecimal, sumDecimal } from './stockFormat';
 
 describe('stockFormat', () => {
   it('sums stock values exactly, with no float drift', () => {
@@ -87,9 +88,17 @@ describe('parseQuantity reads a typed quantity in the viewer number convention',
     expect(readQuantity('1.000', 'id-ID')).toBe('1000');
   });
   it('shows a stored dot quantity in the viewer convention and reads it back unchanged', () => {
-    expect(quantityInputValue('1500.5', 'id-ID')).toBe('1500,5');
-    expect(parseQuantity(quantityInputValue('1500.5', 'id-ID'), 'id-ID')).toBe('1500.5');
-    expect(quantityInputValue('1500.5', 'en-US')).toBe('1500.5');
-    expect(parseQuantity(quantityInputValue('1500.5', 'en-US'), 'en-US')).toBe('1500.5');
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    expect(unitCostFieldText('1500.5')).toBe('1500,5');
+    expect(unitCostFieldText('70.000')).toBe('70,000');
+    expect(parseQuantity(unitCostFieldText('70.000'), 'id-ID')).toBe('70');
+    expect(parseQuantity(unitCostFieldText('1500.5'), 'id-ID')).toBe('1500.5');
+    setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'Asia/Jakarta' });
+    expect(unitCostFieldText('1500.5')).toBe('1500.5');
+    expect(parseQuantity(unitCostFieldText('1500.5'), 'en-US')).toBe('1500.5');
+    resetActiveLocale();
   });
+describe('unitCostFieldText puts a stored cost in the viewer convention and keeps every digit', () => {
+  it('id', () => { setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' }); try { expect(unitCostFieldText('70.0000')).toBe('70,0000'); expect(parseUnitCost(unitCostFieldText('1250.5000'))).toBe('1250.5'); } finally { resetActiveLocale(); } });
+  it('en', () => { expect(unitCostFieldText('70.0000')).toBe('70.0000'); expect(unitCostFieldText('abc')).toBe('abc'); });
 });

@@ -10,7 +10,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { useAllowanceMutations, useAllowances, useStockItems } from '@/src/hooks/useStock';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { formatQuantity, isPositiveDecimal, quantityInputValue, readQuantity } from '@/src/lib/stockFormat';
+import { formatQuantity, isPositiveDecimal, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 export interface MaterialAllowanceModalProps {
@@ -43,7 +43,7 @@ const MaterialAllowanceModal: React.FC<MaterialAllowanceModalProps> = ({ project
   const pickItem = (id: string) => {
     setItemId(id);
     const found = mine.find((a) => a.itemId === id);
-    setQty(found ? quantityInputValue(found.plannedQuantity) : '');
+    setQty(found ? unitCostFieldText(found.plannedQuantity) : '');
     setQtyError(null);
   };
   const fail = (err: unknown) => {

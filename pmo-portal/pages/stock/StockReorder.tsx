@@ -21,7 +21,7 @@ import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useBelowReorder, useReorderSuggestion, useSetReorderLevel, useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
-import { formatQuantity, quantityInputValue, readQuantity } from '@/src/lib/stockFormat';
+import { formatQuantity, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useRequestPurchase } from '@/src/components/stock/useRequestPurchase';
@@ -82,7 +82,7 @@ const StockReorder: React.FC = () => {
     if (dirty && (after !== undefined || nextItem !== itemId || nextWarehouse !== warehouseId)) guardLeave(apply);
     else apply();
   };
-  const startEdit = (lv: string, qty: string | null) => { const values = { level: quantityInputValue(lv), quantity: qty ? quantityInputValue(qty) : '' }; setLevel(values.level); setQuantity(values.quantity); setEditBaseline(values); setFormErrors({}); setSubmitError(null); setEditing(true); };
+  const startEdit = (lv: string, qty: string | null) => { const values = { level: unitCostFieldText(lv), quantity: qty ? unitCostFieldText(qty) : '' }; setLevel(values.level); setQuantity(values.quantity); setEditBaseline(values); setFormErrors({}); setSubmitError(null); setEditing(true); };
 
   const save = async (a: { level: string | null; quantity?: string | null }, okKey: 'saved' | 'cleared', target = { warehouseId, itemId }) => {
     setSubmitError(null);

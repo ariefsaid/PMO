@@ -36,7 +36,7 @@ import { useOperationalWaitingRoute } from '@/src/hooks/useOperationalWaitingRou
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { formatDecisionDateTime } from '@/src/lib/format';
 import { TRANSFER_VARIANT, openShortfalls } from './transferStatus';
-import { formatQuantity, parseQuantity, quantityInputValue, readQuantity } from '@/src/lib/stockFormat';
+import { formatQuantity, parseQuantity, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { SHORT_REASONS } from '@/src/lib/stockShortReasons';
 import { stockTransfersRepository as repo, type HandoverStage, type ProofRule, type QualityResult, type ShortReasonCode, type ShortResolution, type StockTransfer, type StockTransferLine } from '@/src/lib/repositories/stockTransfers';
@@ -116,7 +116,7 @@ const StockTransferDetail: React.FC = () => {
   const myCount = siteCounts.find((c) => c.countedBy === me?.id);
   const siteLine = (l: StockTransferLine) => siteCounts.at(-1)?.lines.find((x) => x.lineId === l.id);
   const countOf = (l: StockTransferLine): Count => counts[l.id]
-    ?? { counted: quantityInputValue(String(siteLine(l)?.counted ?? l.qtySent)), accepted: quantityInputValue(String(siteLine(l)?.accepted ?? l.qtySent)), reason: '', quality: '' };
+    ?? { counted: unitCostFieldText(String(siteLine(l)?.counted ?? l.qtySent)), accepted: unitCostFieldText(String(siteLine(l)?.accepted ?? l.qtySent)), reason: '', quality: '' };
   const setCount = (l: StockTransferLine, patch: Partial<Count>) => {
     if (!countOnly && !jobStarted.current) { jobStarted.current = true; safeTrack(() => trackJobStarted('STO-3', 'CF-SK-2')); }
     setCounts((c) => ({ ...c, [l.id]: { ...countOf(l), ...patch } }));

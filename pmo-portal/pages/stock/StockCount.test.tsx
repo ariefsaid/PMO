@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
@@ -358,6 +359,21 @@ describe('StockCount', () => {
     expect(cost.parentElement).not.toHaveTextContent('IDR');
   });
 
+  const adjInDraft = () => draft({ number: 'ADJ-1', kind: 'adjustment', reason: 'found',
+    lines: [{ ...draft().lines[0], quantity: '10', counted_quantity: null, direction: 'in' }] });
+  it.each([['id-ID', '70,0000'], ['en-US', '70.0000']])('an untouched adjust-in draft with a stored unit cost opens in %s as "%s" and saves with that same cost', async (numberLocale, shown) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'UTC' });
+    try {
+      documents.get.mockResolvedValue(adjInDraft());
+      documents.costs.mockResolvedValue([{ lineId: 'l1', hasCost: true, unitCost: '70.0000' }]);
+      renderAt('/stock/documents/d1/edit', 'Project Manager');
+      expect(await screen.findByDisplayValue(shown)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      await waitFor(() => expect(documents.saveDraft).toHaveBeenCalled());
+      expect(documents.saveDraft.mock.calls[0][1].lines).toEqual([{ itemId: 'i2', quantity: '10', direction: 'in', unitCost: '70' }]);
+    } finally { resetActiveLocale(); }
+  });
+
   it('a Draft can be saved, reopened and edited, then posted (save first, then post)', async () => {
     renderAt('/stock/documents/d1/edit');
     const counted = await screen.findByLabelText(/^Counted/);
@@ -372,8 +388,6 @@ describe('StockCount', () => {
     expect(await screen.findByText('document page')).toBeInTheDocument();
   });
 
-  const adjInDraft = () => draft({ number: 'ADJ-1', kind: 'adjustment', reason: 'found',
-    lines: [{ ...draft().lines[0], quantity: '10', counted_quantity: null, direction: 'in' }] });
   it('FR-STK-024 a reopened adjust-in with a cost on file says so and keeps it (the save sends no cost, the server keeps the stored one)', async () => {
     documents.get.mockResolvedValue(adjInDraft());
     documents.costs.mockResolvedValue([{ lineId: 'l1', hasCost: true }]);             // below rank 20: the cost itself is not sent

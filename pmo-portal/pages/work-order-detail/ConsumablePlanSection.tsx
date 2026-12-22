@@ -21,7 +21,7 @@ import { useConsumablePlan, useConsumablePlanMutations, usePlanInputs } from '@/
 import { consumablePlanRefusal, type ConsumablePlanLine } from '@/src/lib/repositories/usageStandards';
 import { computeConsumablePlan, diffPlan, remainingQuantity } from '@/src/lib/consumablePlan';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { formatQuantity, isPositiveDecimal, quantityInputValue, readQuantity } from '@/src/lib/stockFormat';
+import { formatQuantity, isPositiveDecimal, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 interface Props {
@@ -253,7 +253,7 @@ const AdjustForm: React.FC<{
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
   type V = { itemId: string; qty: string; reason: string };
   const form = useEntityForm<V>({
-    initialValues: { itemId: line?.itemId ?? '', qty: line ? quantityInputValue(line.plannedQty.trim().replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')) : '', reason: line?.adjustReason ?? '' },
+    initialValues: { itemId: line?.itemId ?? '', qty: line ? unitCostFieldText(line.plannedQty.trim().replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')) : '', reason: line?.adjustReason ?? '' },
     validate: (v) => {
       const e: Partial<Record<keyof V, string>> = {};
       if (!v.itemId) e.itemId = t('plan.form.itemRequired', 'Choose the item.');

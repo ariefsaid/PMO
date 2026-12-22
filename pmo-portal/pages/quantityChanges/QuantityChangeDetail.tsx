@@ -28,7 +28,7 @@ import {
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { formatCurrency, formatDay } from '@/src/lib/format';
-import { quantityInputValue, readQuantity } from '@/src/lib/stockFormat';
+import { unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
 import { lineValueCents, validateRequestedQuantity, versionValueChanges } from '@/src/lib/quantityChangeRules';
 import { formatExactCents, sumDecimal } from '@/src/lib/exactDecimal';
@@ -147,7 +147,7 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
       const ok = await run(() => m.updateDraft.mutateAsync({ id: request.id, lines: null }), t('toast.saved', 'Saved'));
       if (!ok) return;
     }
-    setEdits(Object.fromEntries(lines.map((l) => [l.id, { quantity: quantityInputValue(String(l.requested_quantity)), reason: l.reason }])));
+    setEdits(Object.fromEntries(lines.map((l) => [l.id, { quantity: unitCostFieldText(String(l.requested_quantity)), reason: l.reason }])));
     setEditing(true);
   };
   const editErrors = lines.map((l) => {

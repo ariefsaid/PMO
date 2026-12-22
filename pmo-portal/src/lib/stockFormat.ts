@@ -47,8 +47,11 @@ export function parseQuantity(raw: string, locale?: string): string | null {
  * digit check refuses it. It is never a number the poster could send.
  */
 export const readQuantity = (raw: string, locale?: string): string => parseQuantity(raw, locale) ?? `?${raw.trim()}`;
-/** A stored dot quantity shown in a field in the viewer's convention, with no grouping so the digits stay exact. */
-export const quantityInputValue = (stored: string, locale?: string): string => stored.trim().replace('.', numberSymbols(locale).decimal);
+/** A stored cost or quantity ("70.0000", "70.000") placed in a field in the viewer's convention ("70,0000" in Indonesian, never "70.000" read back as seventy thousand). Every digit is kept, so the field reads back as the same number. */
+export function unitCostFieldText(stored: string): string {
+  const text = stored.trim();
+  return /^\d+(\.\d+)?$/.test(text) ? text.replace('.', numberSymbols().decimal) : stored;
+}
 export const isPositiveDecimal = (v: string): boolean => /^\d+(\.\d{1,3})?$/.test(v) && /[1-9]/.test(v);
 
 const scaled = (v: string, places = 3): bigint => { const [i, f = ''] = v.trim().split('.'); const neg = i.startsWith('-'); const n = BigInt(i.replace('-', '') + f.padEnd(places, '0').slice(0, places)); return neg ? -n : n; };
