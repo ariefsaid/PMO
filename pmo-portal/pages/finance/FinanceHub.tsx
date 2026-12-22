@@ -149,6 +149,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
     <KPIRow
       aria-label={t('financeHub:hub.areas', 'Finance areas')}
       dashboardCount={shownTiles}
+      className="max-[639px]:grid-cols-2"
     >
       {hasRevenue && <KPITile keepWhenUnknown
         icon="invoices" tone="violet" to="/finance/receivables" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.receivables', 'Receivables') })}

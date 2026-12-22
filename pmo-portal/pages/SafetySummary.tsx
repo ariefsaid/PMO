@@ -116,7 +116,7 @@ const SafetySummary: React.FC = () => {
       dashboard
       title={t('summary.title', 'Safety summary')}
       summary={<div className="space-y-[var(--space-panel-gap)]">
-        <ToolbarRow variant="filters" className="max-[639px]:grid max-[639px]:grid-cols-2 max-[639px]:gap-3 max-[639px]:[&>*]:min-w-0">
+        <ToolbarRow variant="filters" className="max-[639px]:grid max-[639px]:grid-cols-2 max-[639px]:px-0 max-[639px]:gap-3 max-[639px]:[&>*]:min-w-0">
           <DateField label={t('summary.month', 'Month')} value={month ? `${month}-01` : ''} onChange={(v) => { setMonth(v.slice(0, 7)); setOpen(null); }} />
           {!client && <ProjectSearchField label={t('summary.project', 'Project')} value={project} selected={pickedProject}
             onChange={(v, picked) => { setPickedProject(picked); setProject(v); setOpen(null); }} noneLabel={t('summary.allProjects', 'All projects')} />}

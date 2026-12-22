@@ -252,6 +252,16 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
         </div>;
       } }] : []),
   ];
+  const col = (k: string) => columns.find((c) => c.key === k);
+  // Phone card: the name as the title, "code · recorded" under it, then the select without its visible label.
+  const mobileCardTitle = (a: EquipmentAssetRow) => <div className="min-w-0">
+    <Link to={`/equipment/assets/${a.id}`} className="font-medium text-primary-text hover:underline">{a.name}</Link>
+    <p className="text-control text-muted-foreground">{a.code} · {col('recorded')?.cell(a)}</p>
+  </div>;
+  const mobileCardDetails = (a: EquipmentAssetRow) => {
+    const rest = ['proof', 'flag', 'set'].map((k) => col(k)?.cell(a)).filter((c) => c != null && c !== false);
+    return rest.length === 0 ? null : <div className="flex flex-col gap-2">{rest.map((c, i) => <div key={i}>{c}</div>)}</div>;
+  };
   const missingProof = rows.filter((a) => {
     const saved = todays.get(a.id);
     return saved && isDownStatus(saved) && !proven(a);
@@ -279,9 +289,9 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
       </div>}
       {embedded && readyRows.length > 0 && <div className="px-[var(--space-content-inset)] pb-3"><Button variant="outline" aria-expanded={showReady} onClick={() => setShowReady((v) => !v)}>{showReady ? t('equipment:home.hideReady', 'Hide ready machines') : t('equipment:home.showReady', 'Show ready machines ({{count}})', { count: readyRows.length })}</Button></div>}
       {externallyPaged
-        ? <DataTable<EquipmentAssetRow> embedded rows={orderedRows} columns={columns} rowKey={(a) => a.id} tableId="equipment-status"
+        ? <DataTable<EquipmentAssetRow> embedded rows={orderedRows} columns={columns} rowKey={(a) => a.id} tableId="equipment-status" mobileCardTitle={mobileCardTitle} mobileCardDetails={mobileCardDetails}
           accessibleName={t('equipment:availability.statusHeading', 'Equipment status')} />
-        : <AutoPagedDataTable<EquipmentAssetRow> embedded rows={orderedRows} columns={columns} rowKey={(a) => a.id} tableId="equipment-status"
+        : <AutoPagedDataTable<EquipmentAssetRow> embedded rows={orderedRows} columns={columns} rowKey={(a) => a.id} tableId="equipment-status" mobileCardTitle={mobileCardTitle} mobileCardDetails={mobileCardDetails}
           accessibleName={t('equipment:availability.statusHeading', 'Equipment status')} />}
     </RecordSection>}
     </>

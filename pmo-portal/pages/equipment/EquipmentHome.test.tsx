@@ -196,7 +196,7 @@ describe('Equipment home', () => {
     h.metrics = [{ asset_id: 'a1', availability_pct: 75 }];
     renderAt();
     const region = screen.getByRole('region', { name: 'Availability this month' });
-    expect(within(region).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Machine', 'Availability', 'Target']);
+    expect(within(region).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Machine', 'Availability']);
     const row = within(region).getByRole('row', { name: /EX-1/ });
     expect(row).toHaveTextContent('75%');
   });

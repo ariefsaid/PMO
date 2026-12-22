@@ -81,13 +81,13 @@ const MachinesView: React.FC = () => {
                     <TableHeader><TableRow className="hover:bg-transparent">
                       <TableHead className="ps-0 text-muted-foreground">{t('equipment:home.availColMachine', 'Machine')}</TableHead>
                       <TableHead className="text-muted-foreground">{t('equipment:home.availColAvailability', 'Availability')}</TableHead>
-                      <TableHead className="pe-0 text-right text-muted-foreground">{t('equipment:home.availColTarget', 'Target')}</TableHead>
+                      {target != null && <TableHead className="pe-0 text-right text-muted-foreground">{t('equipment:home.availColTarget', 'Target')}</TableHead>}
                     </TableRow></TableHeader>
                     <TableBody>{metrics.data.map((m) => (
                       <TableRow key={`${m.asset_id}-${m.bucket_start}`}>
                         <TableCell className="ps-0 font-medium">{rows.find((a) => a.id === m.asset_id)?.code}</TableCell>
                         <TableCell className="tabular">{m.availability_pct == null ? t('equipment:home.availUnknown', 'Unknown') : `${m.availability_pct}%`}{target != null && m.availability_pct != null && Number(m.availability_pct) < Number(target) && <span className="ms-2 text-destructive-text">{t('equipment:availability.belowTarget', 'Below target')}</span>}</TableCell>
-                        <TableCell className="pe-0 text-right tabular text-muted-foreground">{target != null ? `${target}%` : ''}</TableCell>
+                        {target != null && <TableCell className="pe-0 text-right tabular text-muted-foreground">{`${target}%`}</TableCell>}
                       </TableRow>
                     ))}</TableBody>
                   </Table>
