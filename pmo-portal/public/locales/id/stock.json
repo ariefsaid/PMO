@@ -459,7 +459,7 @@
     },
     "receiveBar": {
       "connectionLost": "Koneksi terputus. Kami belum dapat memastikan apakah penerimaan sudah disimpan.",
-      "inputKept": "Data yang Anda isi tetap tersimpan.",
+      "inputKept": "Isian Anda masih ada.",
       "disabled": "Terima barang",
       "submit_one": "Terima {{count}} barang",
       "submit_other": "Terima {{count}} barang",
@@ -469,7 +469,9 @@
       "enterUnitCost": "Isi biaya satuan dulu",
       "linesLoading": "Barang masih dimuat",
       "linesFailed": "Barang belum termuat",
-      "notKeeper": "Hanya penjaga gudang ini yang dapat memposting"
+      "notKeeper": "Hanya penjaga gudang ini yang dapat memposting",
+      "notSaved": "Penerimaan belum tersimpan.",
+      "cause": "Koneksi atau server bermasalah."
     },
     "sections": {
       "where": "Lokasi",
@@ -514,7 +516,7 @@
     "quantity": "Kuantitas",
     "unitCost": "Biaya satuan",
     "unitPlaceholder": "satuan",
-    "unitCostBlindHelper": "Biaya ini tidak akan terlihat lagi oleh Anda.",
+    "unitCostBlindHelper": "Tidak terlihat lagi oleh Anda",
     "unitCostBlind": "Biaya satuan (tidak akan terlihat lagi oleh Anda)",
     "occurredOn": "Tanggal",
     "occurredOnHelp": "Kosongkan untuk hari ini.",

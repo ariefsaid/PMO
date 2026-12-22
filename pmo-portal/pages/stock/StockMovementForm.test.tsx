@@ -133,6 +133,20 @@ describe('StockMovementForm', () => {
     }
   });
 
+  it('lays a receipt out as drawn: warehouse at 40%, the item on its own row, quantity and cost together, date beside note', async () => {
+    renderForm('receive');
+    const warehouse = await screen.findByLabelText(/^Warehouse/);
+    expect(warehouse.closest('.grid')?.className).toContain('sm:max-w-[40%]');
+    const item = screen.getByRole('combobox', { name: /^Item/ });
+    expect(item.closest('.col-span-full')).not.toBeNull();
+    const quantity = screen.getByLabelText(/^Quantity/);
+    const cost = screen.getByLabelText(/^Unit cost/);
+    expect(quantity.closest('.col-span-full')).toBeNull();
+    expect(quantity.closest('.grid')).toBe(cost.closest('.grid'));
+    expect(quantity.closest('.grid')?.className).toContain('repeat(2,minmax(0,1fr))]!');
+    expect(screen.getByLabelText(/^Date/).closest('.grid')).toBe(screen.getByLabelText(/^Note/).closest('.grid'));
+  });
+
   it('the ready transfer primary names its result and the number of items', async () => {
     renderForm('transfer');
     await pickOption(await screen.findByLabelText(/^From warehouse/), /SITE-A/);

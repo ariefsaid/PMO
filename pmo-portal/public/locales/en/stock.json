@@ -469,7 +469,9 @@
       "enterUnitCost": "Enter unit cost first",
       "linesLoading": "Items are still loading",
       "linesFailed": "Items could not be loaded",
-      "notKeeper": "Only a keeper of this warehouse can post"
+      "notKeeper": "Only a keeper of this warehouse can post",
+      "notSaved": "The receipt was not saved.",
+      "cause": "The connection or the server has a problem."
     },
     "sections": {
       "where": "Where",

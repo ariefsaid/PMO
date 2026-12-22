@@ -36,6 +36,7 @@ import {
   useIssuableWorkItems, useProjectIssueLinesByIds, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockUnits, useStockWarehouses,
 } from '@/src/hooks/useStock';
 import { parseRefusal } from '@/src/lib/refusals';
+import { AppError } from '@/src/lib/appError';
 import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
 import type { StockDocumentInput, StockDocumentKind, StockLineInput } from '@/src/lib/db/stockDocuments';
 import StockCount from './StockCount';
@@ -306,6 +307,9 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const staleSource = (id: string) => Boolean(id) && chosenSources.isSuccess && !chosenSources.isFetching && !chosenSources.isPlaceholderData && !(chosenSources.data ?? []).some((r) => r.id === id);
   const receiptConnectionLost = kind === 'receive' && (isNoReplyError(submitError)
     || (submitError instanceof Error && /^connection lost$/i.test(submitError.message)));
+  // A receipt that failed with no named reason: say it was not saved, that the input stays, and where the fault probably is.
+  const receiveUnnamedFailure = kind === 'receive' && Boolean(submitError) && !receiptConnectionLost && !parseRefusal(submitError)
+    && !(submitError instanceof AppError && submitError.code);
   const insufficient = parseRefusal(submitError)?.code === 'STK_INSUFFICIENT';
 
   return (
@@ -335,9 +339,17 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
           className={kind === 'receive' ? 'space-y-4 pb-24 sm:pb-0 max-sm:[&_button]:min-h-11' : 'space-y-4'}
         >
           {viewOnly && <p className="text-sm text-muted-foreground">{t('form.viewOnly')}</p>}
+          {!insufficient && <FormErrorStrip
+            action={kind === 'receive' && submitError ? <Button type="button" variant="outline" disabled={create.isPending || Boolean(receiveReason)} onClick={() => {
+              if (!canSubmit || !linesSettled || receiveReason) return;
+              // Only the original details have already been confirmed.
+              if (failedSnapshot.current !== snapshot) askToPost();
+              else void submit();
+            }}>{t('actions.retry')}</Button> : undefined}
+          >{submitError ? (receiveUnnamedFailure ? `${t('form.receiveBar.notSaved')} ${t('form.receiveBar.inputKept')} ${t('form.receiveBar.cause')}` : `${receiptConnectionLost ? t('form.receiveBar.connectionLost') : errorText(submitError)}${kind === 'receive' ? ` ${t('form.receiveBar.inputKept')}` : ''}`) : null}</FormErrorStrip>}
           <div data-testid="stock-movement-header">
           <FormSection legend={t('form.sections.where')}>
-            <FormGrid>
+            <FormGrid className={kind === 'receive' || (kind === 'issue' && !needsProject) ? 'sm:max-w-[40%] sm:grid-cols-[minmax(0,1fr)]!' : undefined}>
               <WarehouseField
                 label={kind === 'transfer' ? t('form.fromWarehouse') : t('form.warehouse')}
                 required
@@ -388,10 +400,10 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                 const n = lines.length > 1 ? ` ${idx + 1}` : '';
                 const src = pickedSources[l.sourceLineId] ?? (chosenSources.data ?? []).find((r) => r.id === l.sourceLineId);
                 return (
-                  <FormLine key={l.key} surface="card">
-                    <FormGrid>
+                  <FormLine key={l.key} surface="card" className="relative">
+                    <FormGrid className="sm:grid-cols-[repeat(2,minmax(0,1fr))]!">
                       {kind === 'return' ? (
-                        <StockReturnSourcePicker
+                        <div className="col-span-full"><StockReturnSourcePicker
                           key={projectId}
                           label={`${t('form.cite')}${n}`}
                           projectId={projectId}
@@ -400,12 +412,12 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                           stale={staleSource(l.sourceLineId)}
                           onChange={(v, s) => { setPickedSources((m) => ({ ...m, [v]: s })); setLine(l.key, { sourceLineId: v, itemId: s.item_id }); if (!warehouseId) setWarehouseId(s.document.warehouse_id); if (s.document.work_order_id && !attribution.workOrderId) setAttribution({ ...attribution, workOrderId: s.document.work_order_id }); }}
                           error={fieldErrors[`source${l.key}`]}
-                        />
+                        /></div>
                       ) : (
-                        <ItemPicker label={`${t('form.item')}${n}`} required value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })} error={fieldErrors[`item${l.key}`]} />
+                        <div className="col-span-full"><ItemPicker label={`${t('form.item')}${n}`} required value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })} error={fieldErrors[`item${l.key}`]} /></div>
                       )}
                       {kind === 'issue' && (
-                        <WorkItemSelect projectId={projectId} value={l.boqItemId} onChange={(v) => setLine(l.key, { boqItemId: v })} label={`${t('form.workItem')}${n}`} error={fieldErrors[`boq${l.key}`]} />
+                        <div className="col-span-full"><WorkItemSelect projectId={projectId} value={l.boqItemId} onChange={(v) => setLine(l.key, { boqItemId: v })} label={`${t('form.workItem')}${n}`} error={fieldErrors[`boq${l.key}`]} /></div>
                       )}
                       <NumberField
                         suffix={unitCodeOfLine(l) ? stockUnitCode(unitCodeOfLine(l), t) : t('form.unitPlaceholder')}
@@ -446,7 +458,8 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                       </div>
                     )}
                     {lines.length > 1 && (
-                      <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                      <Button type="button" variant="ghost" size="sm" className="absolute right-2 top-1.5" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                        <Icon name="trash" />
                         {t('form.removeLine')}
                       </Button>
                     )}
@@ -462,22 +475,12 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
           </FormSection>
 
           <FormSection legend={t('form.sections.details')}>
-            <div className="max-w-[260px]">
+            <FormGrid className="sm:grid-cols-[minmax(0,260px)_minmax(0,24rem)]!">
               <DateField label={t('form.occurredOn')} value={occurredOn} onChange={setOccurredOn} helper={t('form.occurredOnHelp')} max={today ?? undefined} />
-            </div>
-            <div className="mt-3">
               <TextArea label={t('form.note')} value={note} onChange={setNote} rows={2} />
-            </div>
+            </FormGrid>
           </FormSection>
 
-          {!insufficient && <FormErrorStrip
-            action={kind === 'receive' && submitError ? <Button type="button" variant="outline" disabled={create.isPending || Boolean(receiveReason)} onClick={() => {
-              if (!canSubmit || !linesSettled || receiveReason) return;
-              // Only the original details have already been confirmed.
-              if (failedSnapshot.current !== snapshot) askToPost();
-              else void submit();
-            }}>{t('actions.retry')}</Button> : undefined}
-          >{submitError ? `${receiptConnectionLost ? t('form.receiveBar.connectionLost') : errorText(submitError)}${kind === 'receive' ? ` ${t('form.receiveBar.inputKept')}` : ''}` : null}</FormErrorStrip>}
 
           {kind === 'receive' ? (
             <FormBar
