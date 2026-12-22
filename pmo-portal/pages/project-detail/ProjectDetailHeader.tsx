@@ -103,6 +103,8 @@ export interface ProjectDetailHeaderProps {
   ledgerBasis?: 'pmo' | 'erp' | 'unavailable';
   commitmentPending?: boolean;
   commitmentError?: boolean;
+  /** Re-reads the purchase-order total; the failed tile offers it as Retry. */
+  onCommitmentRetry?: () => void;
   onEditProject?: () => void;
   editIsPrimary?: boolean;
   /** The one filled action for the project's state, top-right of the title row (UX AC1/AC2). */
@@ -122,7 +124,7 @@ export interface ProjectDetailHeaderProps {
   detailsFacts?: React.ReactNode;
 }
 
-interface FinancialSummaryProps extends Pick<ProjectDetailHeaderProps, 'project' | 'committedSpend' | 'committedOtherCurrencies' | 'commitmentSource' | 'ledgerBasis' | 'commitmentPending' | 'commitmentError'> {
+interface FinancialSummaryProps extends Pick<ProjectDetailHeaderProps, 'project' | 'committedSpend' | 'committedOtherCurrencies' | 'commitmentSource' | 'ledgerBasis' | 'commitmentPending' | 'commitmentError' | 'onCommitmentRetry'> {
   isOnHand: boolean;
   isFinanceForward: boolean;
   canViewActual: boolean;
@@ -143,6 +145,7 @@ const ProjectFinancialSummary: React.FC<FinancialSummaryProps> = ({
   ledgerBasis = 'unavailable',
   commitmentPending = false,
   commitmentError = false,
+  onCommitmentRetry,
   isOnHand,
   isFinanceForward,
   canViewActual,
@@ -239,7 +242,7 @@ const ProjectFinancialSummary: React.FC<FinancialSummaryProps> = ({
               ? <UnknownFigure reason={actualUnavailable} />
               : formatCurrency(committedSpend, project.currency),
           ...(committedOtherCurrencies && committedOtherCurrencies.length > 0 ? { sub: <OtherCurrencyCommitments positions={committedOtherCurrencies} /> } : {}),
-          loading: commitmentPending, error: !commitmentPending && commitmentError,
+          loading: commitmentPending, error: !commitmentPending && commitmentError, onRetry: onCommitmentRetry,
         }]
       : []),
     { label: t('projectDetail.header.tile.actual', 'Actual'), value: actualFigure,
@@ -305,6 +308,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   ledgerBasis = 'unavailable',
   commitmentPending = false,
   commitmentError = false,
+  onCommitmentRetry,
   onEditProject,
   primaryAction,
   compact = false,
@@ -814,6 +818,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
             ledgerBasis={ledgerBasis}
             commitmentPending={commitmentPending}
             commitmentError={commitmentError}
+            onCommitmentRetry={onCommitmentRetry}
             isOnHand={isOnHand}
             isFinanceForward={isFinanceForward}
             canViewActual={canViewMoney}

@@ -806,6 +806,16 @@ describe('ProjectDetailHeader — Actual tile derives from mapped project financ
     }
   });
 
+  it('a failed PMO purchase-order read shows Retry on its tile and calls the page refetch', async () => {
+    roleBox.value = 'Finance';
+    const onCommitmentRetry = vi.fn();
+    render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} commitmentSource="pmo" ledgerBasis="pmo" commitmentError onCommitmentRetry={onCommitmentRetry} /></ToastProvider></MemoryRouter>);
+    const tile = Array.from(document.querySelectorAll('[data-testid="stat-tile"]')).find((el) => el.textContent?.startsWith('PMO purchase orders')) as HTMLElement;
+    expect(tile).toHaveTextContent('Could not be loaded');
+    await userEvent.click(within(tile).getByRole('button', { name: 'Retry' }));
+    expect(onCommitmentRetry).toHaveBeenCalledOnce();
+  });
+
   it('AC-CAT-016 names attributed cost under the Actual tile only when there is some', () => {
     financeBox.data = { actuals: { currency: 'USD', total: '1800000.00', tagged_total: '1500000.00', attributed_total: '300000.00',
       excludes_restricted_rows: false, categories: [{ category: 'Labor', mapped: true, amount: '1800000.00' }] } } as typeof financeBox.data;
