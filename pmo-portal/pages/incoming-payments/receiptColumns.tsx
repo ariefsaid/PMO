@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, type useLocation } from 'react-router';
 import type { useTranslation } from 'react-i18next';
+import { RecordNameCell } from '@/src/components/blocks/RecordNameCell';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { withCurrencyColumn } from '@/src/components/export';
 import { formatCurrency, formatCurrencyCents, formatDayYear } from '@/src/lib/format';
@@ -50,23 +51,15 @@ export function receiptColumns({ t, embedded, location, invoiceNumberById, odoo 
     primaryTitle: (p) => p.customer_name ?? receiptNumber(p) ?? '',
     cell: (p) => {
       const client = p.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded');
-      const code = receiptNumber(p) ?? '—';
-      if (embedded) {
-        return (
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="min-w-0 truncate font-medium text-foreground" title={client}>{client}</span>
-            <span className="min-w-0 truncate record-id text-muted-foreground" title={receiptNumber(p) ?? ''}>{code}</span>
-          </span>
-        );
-      }
+      const code = receiptNumber(p);
+      if (embedded) return <RecordNameCell name={client} code={code} />;
       return (
         <Link
           to={`/incoming-payments/${encodeURIComponent(p.id)}${location.search}`}
           state={{ recordContext: { listPath: `${location.pathname}${location.search}${location.hash}` } }}
-          className="flex min-w-0 flex-col gap-0.5 underline-offset-2 hover:underline focus-visible:underline"
+          className="flex min-w-0 underline-offset-2 hover:underline focus-visible:underline"
         >
-          <span className="min-w-0 truncate font-semibold text-foreground" title={client}>{client}</span>
-          <span className="min-w-0 truncate record-id text-muted-foreground" title={receiptNumber(p) ?? ''}>{code}</span>
+          <RecordNameCell name={client} code={code} strong />
         </Link>
       );
     },

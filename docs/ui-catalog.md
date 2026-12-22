@@ -119,6 +119,7 @@ until their move lands.
 | `FigureCard` | Block | One figure with a coloured dot, a count chip and a caption. It is a button when it filters the list | A list page shows what needs you, what waits and what is next | `pages/Procurement.tsx` |
 | `GroupHeader` | Block | The line that opens a group of rows: a coloured dot, the name, a hint and the row count | A list groups its rows (for example by next step) | `pages/Procurement.tsx` |
 | `TwoLineCell` | Block | The first cell of a row: a name over one grey line, each line cut to one row | A table cell holds a name and a small fact | `pages/Procurement.tsx` |
+| `RecordNameCell` | Block | The first cell of a record list: the name first, the record code muted under it | A list row leads with a client or record name and has a code | `pages/incoming-payments/receiptColumns.tsx` |
 | `OwnerCell` | Block | The person who owns a row: an avatar, the name and a grey line. `size="md"` gives the people-list size (larger avatar, medium-weight name) | A table cell shows who owns a row | `pages/Procurement.tsx` |
 | `VarianceCell` | Block | An amount that is a difference, in equal-width digits. Below zero it takes the warning variance role | A table cell shows what is left, over or under | `pages/project-budget/BudgetBoard.tsx` |
 | `ProgressCell` | Block | A small bar with its number, filled from the bar highlight roles | A table cell shows how much of a limit is used | `pages/project-budget/BudgetBoard.tsx` |
