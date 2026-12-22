@@ -88,12 +88,12 @@
     }
   },
   "companies": {
-    "countSummary": "{{count}} perusahaan, {{clients}} klien, {{suppliers}} pemasok",
+    "countSummary": "{{count}} perusahaan, {{clients}} klien, {{suppliers}} supplier",
     "countSummaryDetailed": "{{count}} perusahaan, {{clients}}, {{suppliers}}, {{internal}}",
     "clientCount_one": "{{count}} klien",
     "clientCount_other": "{{count}} klien",
-    "supplierCount_one": "{{count}} pemasok",
-    "supplierCount_other": "{{count}} pemasok",
+    "supplierCount_one": "{{count}} supplier",
+    "supplierCount_other": "{{count}} supplier",
     "internalCount_one": "{{count}} internal",
     "internalCount_other": "{{count}} internal",
     "count_one": "{{count}} perusahaan",

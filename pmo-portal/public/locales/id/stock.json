@@ -1353,7 +1353,7 @@
     "order": "Pesanan pembelian",
     "chooseOrder": "Pilih pesanan",
     "orderNoun": "pesanan pembelian",
-    "searchOrders": "Cari berdasarkan nomor pesanan, judul, proyek, atau pemasok",
+    "searchOrders": "Cari berdasarkan nomor pesanan, judul, proyek, atau supplier",
     "moreOrders": "Tampilkan lebih banyak pesanan",
     "orderNameLoading": "Memuat nama pesanan…",
     "orderNameError": "Nama pesanan belum dimuat",
