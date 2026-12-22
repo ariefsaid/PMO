@@ -61,6 +61,9 @@
     "vendor": "Subcontractor"
   },
   "created": "Certificate prepared",
+  "holder": {
+    "nextDecide": "approve it or return it."
+  },
   "detail": {
     "error": "Couldn't load this certificate",
     "notFound": "Certificate not found",
