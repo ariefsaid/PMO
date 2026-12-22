@@ -96,6 +96,7 @@ export const TaskDetailHeader: React.FC<TaskDetailHeaderProps> = ({
       showAllStats
       dockPrimaryOnMobile
       actionsOnTitleRow
+      statusNoShrinkOnMobile
       icon={<Icon name="tasks" aria-hidden />}
       name={task.name}
       status={<StatusPill record="task" state={task.status} />}
