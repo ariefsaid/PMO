@@ -46,7 +46,8 @@ describe('PlanVsActualSection', () => {
     const direct = screen.getByTestId('wo-page-pva-direct').closest('tr') as HTMLElement;
     const over = within(direct).getByText(/^Over plan by/);
     expect(over.textContent).toBe('Over plan by ' + formatTableMoney('50.00', 'IDR'));
-    expect(over.className).toContain('text-destructive');
+    // The total row stays plain: only the single worst category row takes the danger tone.
+    expect(over.className).not.toContain('text-destructive');
     expect(screen.getByTestId('wo-page-pva-allocated').textContent).toBe(formatTableMoney('60.00', 'IDR'));
     expect(screen.getByTestId('wo-page-pva-revenue').textContent).toContain(formatTableMoney('1000.00', 'IDR'));
     expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toContain(formatTableMoney('400.00', 'IDR'));
@@ -69,7 +70,7 @@ describe('PlanVsActualSection', () => {
   });
   it('shows a loading state', () => {
     render(<PlanVsActualSection workOrderId="A" query={{ isPending: true, isError: false, refetch: vi.fn() }} disciplines={[]} />);
-    expect(screen.getByText('Plan vs actual')).toBeTruthy();
+    expect(screen.getByText('Cost by category')).toBeTruthy();
     expect(screen.queryByTestId('wo-page-pva-direct')).toBeNull();
   });
   it('shows an error with a retry that refetches', () => {
@@ -80,7 +81,7 @@ describe('PlanVsActualSection', () => {
   });
   it('AC-WPVA-009 says restricted, never a zero, for a role that cannot read the money', () => {
     render(<PlanVsActualSection workOrderId="A" query={ok(data([wo('A', 'WO-1')], [], [], true))} disciplines={[]} />);
-    expect(screen.getByRole('status').textContent).toMatch(/restricted/i);
+    expect(screen.getByRole('status').textContent).toMatch(/hidden for your role/i);
     expect(screen.queryByTestId('wo-page-pva-direct')).toBeNull();
   });
   it('shows one empty line when the work order has no figures in the read', () => {
@@ -164,8 +165,9 @@ describe('CategoryBreakdown renderer', () => {
 describe('category actual basis', () => {
   it('shows the empty state and a working costs destination when no direct category exists', () => {
     render(<MemoryRouter><CategoryBreakdown hasRecords={false} currency="IDR" directPlan={null} directActual="0.00" rows={[]} /></MemoryRouter>);
-    expect(screen.queryByTestId('wo-page-pva-categories')).toBeNull();
-    expect(screen.getByText('No cost records are shown in this work order’s cost summary. No direct costs are counted in IDR.')).toBeTruthy();
+    expect(screen.getByText('No costs are recorded for this work order yet.')).toBeTruthy();
+    // The total row stays, so a real zero is never hidden behind the empty line.
+    expect(screen.getByTestId('wo-page-pva-direct')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open costs' })).toHaveAttribute('href', '/expenses');
   });
   it('keeps a real zero when a counted category exists', () => {
@@ -190,8 +192,8 @@ it('keeps labelled plan, actual and difference in the phone card when plans are 
 
 
 describe.each([
-  { lang: 'en', numberLocale: 'en-US', noRecords: 'No cost records are shown in this work order’s cost summary. No direct costs are counted in IDR.', noDirect: 'No direct costs in IDR are included in this breakdown. Other records may be excluded or use another currency.' },
-  { lang: 'id', numberLocale: 'id-ID', noRecords: 'Tidak ada catatan biaya dalam ringkasan biaya SPK ini. Tidak ada biaya langsung yang dihitung dalam IDR.', noDirect: 'Tidak ada biaya langsung dalam IDR yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain.' },
+  { lang: 'en', numberLocale: 'en-US', noRecords: 'No costs are recorded for this work order yet.', noDirect: 'No direct costs in IDR are included in this breakdown. Other records may be excluded or use another currency.' },
+  { lang: 'id', numberLocale: 'id-ID', noRecords: 'Belum ada biaya tercatat untuk SPK ini.', noDirect: 'Tidak ada biaya langsung dalam IDR yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain.' },
 ])('empty basis in $lang', ({ lang, numberLocale, noRecords, noDirect }) => {
   const cases: Array<{ name: string; entries: () => CostAmountLine[]; message: 'none' | 'other'; margin: 'known' | 'foreign' }> = [
     { name: 'no records', entries: () => [line({ workOrderId: 'B', amount: '40.00' })], message: 'none', margin: 'known' },

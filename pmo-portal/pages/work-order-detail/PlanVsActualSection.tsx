@@ -64,16 +64,13 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
       ? t('overPlan', 'Over plan by {{amount}}', { amount: money(variance.by) })
       : t('underPlan', '{{amount}} left', { amount: money(variance.by) });
   };
-  if (rows.length === 0) return <div data-testid="wo-page-pva-categories-empty" className="text-control text-muted-foreground">
-    {hasRecords ? t('categories.emptyWithRecords', 'No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency.', { currency }) : t('categories.empty', 'No cost records are shown in this work order’s cost summary. No direct costs are counted in {{currency}}.', { currency })} <Link className="text-primary-text underline" to="/expenses">{t('categories.openCosts', 'Open costs')}</Link>
-  </div>;
   const statusOf = (plan: string | null, actual: string | null) => {
     const status = categoryStatus(plan, actual);
     const atPlan = status === 'over' && planVariance(plan, actual).state === 'within';
     return atPlan ? t('categories.atPlan', 'At plan') : status === 'over' ? t('categories.over', 'Over plan') : status === 'near' ? t('categories.near', 'Near limit') : status === 'within' ? t('categories.within', 'Within plan') : status === 'no-plan' ? t('categories.noPlan', 'No plan') : t('unknown', 'Unknown');
   };
   const tableRows: BreakdownTableRow[] = [
-    { key: 'total', testId: 'wo-category-direct-total', label: t('col.direct', 'Direct cost'), total: true, cells: { plan: directPlan === null ? t('noPlan', 'No plan') : money(directPlan), actual: money(directActual), difference: difference(directPlan, directActual), status: statusOf(directPlan, directActual) } },
+    { key: 'total', testId: 'wo-category-direct-total', label: t('col.direct', 'Direct cost'), total: true, cells: { plan: <span data-testid="wo-page-pva-plan-direct">{directPlan === null ? t('noPlan', 'No plan') : money(directPlan)}</span>, actual: <span data-testid="wo-page-pva-direct">{money(directActual)}</span>, difference: difference(directPlan, directActual), status: statusOf(directPlan, directActual) } },
     ...ordered.flatMap((row, index): BreakdownTableRow[] => {
       const status = categoryStatus(row.plan, row.actual);
       const variance = planVariance(row.plan, row.actual);
@@ -112,16 +109,19 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
       });
       return [category, ...itemRows];
     }),
-    { key: 'subtotal', testId: 'wo-category-subtotal', label: t('categories.comparableSubtotal', 'Comparable categories subtotal'), total: true, cells: comparable.count
+    ...(rows.length === 0 ? [] : [{ key: 'subtotal', testId: 'wo-category-subtotal', label: t('categories.comparableSubtotal', 'Comparable categories subtotal'), total: true, cells: comparable.count
       ? { plan: money(moneyText(comparable.plan)), actual: money(moneyText(comparable.actual)), difference: difference(moneyText(comparable.plan), moneyText(comparable.actual)), status: '—' }
-      : { plan: t('categories.noComparable', 'No comparable categories'), actual: '—', difference: '—', status: '—' } },
-    ...(commitmentCount > 0 ? [{ key: 'commitments', testId: 'wo-category-commitments', label: t('figures.commitments', 'Purchase commitments'), meta: t('figures.commitmentsReason', 'Not counted until the supplier bill is recorded'), cells: { plan: '—', actual: '—', difference: '—', status: t('categories.notCounted', 'Not counted yet') } } satisfies BreakdownTableRow] : []),
-    ...(sharedActual !== undefined ? [{ key: 'shared', testId: 'wo-category-shared', label: t('col.shared', 'Shared cost'), meta: t('categories.allocated', 'allocated'), cells: { plan: sharedPlan == null ? t('noPlan', 'No plan') : money(sharedPlan), actual: money(sharedActual), difference: difference(sharedPlan ?? null, sharedActual), status: statusOf(sharedPlan ?? null, sharedActual) } } satisfies BreakdownTableRow] : []),
+      : { plan: t('categories.noComparable', 'No comparable categories'), actual: '—', difference: '—', status: '—' } } satisfies BreakdownTableRow]),
+    ...(commitmentCount > 0 ? [{ key: 'commitments', testId: 'wo-cost-commitments', label: t('figures.commitments', 'Purchase commitments'), meta: t('figures.commitmentsReason', 'Not counted until the supplier bill is recorded'), cells: { plan: '—', actual: '—', difference: '—', status: t('categories.notCounted', 'Not counted yet') } } satisfies BreakdownTableRow] : []),
+    ...(sharedActual !== undefined ? [{ key: 'shared', testId: 'wo-category-shared', label: t('col.shared', 'Shared cost'), meta: t('categories.allocated', 'allocated'), cells: { plan: <span data-testid="wo-page-pva-plan-indirect">{sharedPlan == null ? t('noPlan', 'No plan') : money(sharedPlan)}</span>, actual: <span data-testid="wo-page-pva-allocated">{money(sharedActual)}</span>, difference: difference(sharedPlan ?? null, sharedActual), status: statusOf(sharedPlan ?? null, sharedActual) } } satisfies BreakdownTableRow] : []),
   ];
-  return <BreakdownTable testId="wo-page-pva-categories" caption={t('categories.title', 'Cost by category')} firstColumn={t('categories.category', 'Category')}
+  const emptyNote = rows.length === 0 && <p data-testid="wo-page-pva-categories-empty" className="px-1 pb-2 text-control text-muted-foreground">
+    {hasRecords ? t('categories.emptyWithRecords', 'No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency.', { currency }) : t('categories.empty', 'No costs are recorded for this work order yet.', { currency })} <Link className="text-primary-text underline" to="/expenses">{t('categories.openCosts', 'Open costs')}</Link>
+  </p>;
+  return <>{emptyNote}<BreakdownTable testId="wo-page-pva-categories" caption={t('categories.title', 'Cost by category')} firstColumn={t('categories.category', 'Category')}
     columns={['plan', 'actual', 'difference', 'status']} tableId="wo-category-breakdown"
     columnLabels={{ plan: t('col.planShort', 'Plan'), actual: t('col.actualShort', 'Actual'), difference: t('col.difference', 'Left or over'), quantity: t('col.quantity', 'Quantity'), status: t('categories.status', 'Status') }}
-    rows={tableRows} />;
+    rows={tableRows} /></>;
 };
 
 /**
@@ -131,22 +131,23 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
  * that cannot read the money sees "restricted", never a zero (FR-WPVA-013).
  */
 export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disciplines, projectId, canPlan = false, links, labels, onOpenMachineLedger, ledgerGroups, idleScope }) => {
-  const { t } = useTranslation('workOrderPva');
-  useAreaHelp('cost-basis', t('title', 'Plan vs actual'), t('actualBasis', 'Actual follows project financial actuals; the costs below include other records.'));
+  const { t } = useTranslation(['workOrderPva', 'workOrders']);
+  useAreaHelp('cost-basis', t('categories.section', 'Cost by category'), t('actualBasis', 'Actual follows project financial actuals; the costs below include other records.'));
   const [planning, setPlanning] = useState(false);
   const [costView, setCostView] = useState<'category' | 'discipline'>('category');
-  const title = t('title', 'Plan vs actual');
-  if (query.isPending) return <RecordSection title={title} data-testid="wo-page-pva"><ListState variant="loading" shape="table" rows={3} section={title} holdClass="min-h-48" /></RecordSection>;
+  const title = t('categories.section', 'Cost by category');
+  if (query.isPending) return <RecordSection title={title} data-testid="wo-page-pva"><ListState variant="loading" shape="table" rows={3} section={title.toLowerCase()} holdClass="min-h-48" /></RecordSection>;
   if (query.isError || !query.data) {
     return (
       <RecordSection title={title} data-testid="wo-page-pva">
         <CostFigures failed retry={() => void query.refetch()} />
+        <ListState variant="error" section={title} onRetry={() => void query.refetch()} />
       </RecordSection>
     );
   }
   const { rollup, workOrders } = query.data;
   if (rollup.restricted) {
-    return <p role="status" className="text-control text-muted-foreground">{t('restrictedNote', 'Work-order cost and margin are restricted for your role.')}</p>;
+    return <p role="status" data-testid="wo-page-pva-hidden" className="text-control text-muted-foreground">{t('workOrders:costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')}</p>;
   }
   const f = rollup.workOrders.find((x) => x.workOrderId === workOrderId);
   const w = workOrders.find((x) => x.id === workOrderId);
@@ -184,7 +185,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
     <RecordSection title={title} actions={<><ViewToggle semantics="toggle" variant="segmented" ariaLabel={t('views.label', 'Cost breakdown view')} value={costView} onChange={setCostView} options={[{ value: 'category', label: t('views.category', 'By category') }, { value: 'discipline', label: t('views.discipline', 'By discipline') }]} />{planAction}</>} data-testid="wo-page-pva">
       <CostFigures work={w} figures={f} retry={() => void query.refetch()} onOpenPlan={planAction ? () => setPlanning(true) : undefined} />
       {(f.directMargin.reason === 'different-currencies' || f.result.reason === 'different-currencies') && <OtherCurrencyNote />}
-      <div hidden={costView !== 'category'}><CategoryBreakdown workOrderId={workOrderId} currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0} sharedPlan={f.plan.indirect_budget} sharedActual={f.allocated} commitmentCount={f.lines.filter((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)).length}
+      <div hidden={costView !== 'category'}><CategoryBreakdown workOrderId={workOrderId} currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0} sharedPlan={f.plan.indirect_budget} sharedActual={f.allocated ?? null} commitmentCount={f.lines.filter((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)).length}
         lines={f.lines} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} ledgerGroups={ledgerGroups}
         rows={Object.entries(f.directByCategory).map(([id, actual]) => ({ id: id as DirectCategory, plan: null, actual: actual ?? null }))} /></div>
       <section hidden={costView !== 'discipline'} className="mt-4 border-t border-border pt-4" data-testid="wo-page-pva-disciplines">
@@ -195,11 +196,6 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
             legRow(`s:${d.disciplineId ?? 'none'}`, <>{nameOf(d.disciplineId)} <span className="text-muted-foreground">· {t('sharedShort', 'shared')}</span></>, d.planIndirect, d.allocated),
           ])} /> : <p className="text-control text-muted-foreground">{t('views.noDisciplines', 'No discipline costs or plans are recorded.')}</p>}
       </section>
-      {f.lines.some((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)) && <p data-testid="wo-cost-commitments" className="mt-3 text-control"><strong>{t('figures.commitments', 'Purchase commitments')}</strong> · {t('figures.commitmentsReason', 'Not counted until the supplier bill is recorded')}</p>}
-      <PvaTable dense testId="wo-page-pva-cost" caption={title} firstColumn={<span className="sr-only">{t('col.cost', 'Cost')}</span>} columns={columns} rows={[
-        legRow('direct', t('col.direct', 'Direct cost'), f.plan.direct_budget, f.direct, 'wo-page-pva-plan-direct', 'wo-page-pva-direct'),
-        legRow('shared', t('col.shared', 'Shared cost'), f.plan.indirect_budget, f.allocated, 'wo-page-pva-plan-indirect', 'wo-page-pva-allocated'),
-      ]} />
       <CostLeftOutBlock workOrderId={workOrderId} />
       {f.otherCurrency.map((o) => <p key={o.currency} className="mt-3 text-control">{t('otherCurrency', 'Cost in {{currency}}, listed apart', { currency: o.currency })}: <span data-testid={`wo-page-pva-other-${o.currency}`}>{money(o.amount, o.currency)}</span></p>)}
       {f.labour && f.labour.length > 0 && <LabourByClass labour={f.labour} currency={cur} testId="wo-page-pva-labour" />}
