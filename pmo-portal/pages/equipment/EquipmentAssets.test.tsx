@@ -106,6 +106,13 @@ describe('/equipment/assets list (S6.4)', () => {
     expect(h.assetPages.fetchNextPage).toHaveBeenCalledOnce();
   });
 
+  it('shows the asset count once, at the right end of the toolbar, with no line under the title', () => {
+    renderPage();
+    const count = screen.getByTestId('list-page-count');
+    expect(count).toHaveTextContent(/^\d+ assets?$/);
+    expect(within(screen.getByTestId('list-page-header')).queryByText(/^\d+ assets?$/)).toBeNull();
+  });
+
   it('AC-EQU-017 an Engineer sees the list but no New asset', () => {
     h.role = 'Engineer';
     renderPage();
