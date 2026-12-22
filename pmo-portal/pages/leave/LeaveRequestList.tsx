@@ -1,4 +1,4 @@
-import { useDecisionSuccess } from '@/src/components/blocks/decisionOutcomeContext';
+import { useDecisionSuccess, useQueueReasonCopy } from '@/src/components/blocks/decisionOutcomeContext';
 import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -44,6 +44,7 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
   const canDecide = may('decide', 'leaveRequest', { record });
   const canCancel = may('cancel', 'leaveRequest', { record });
   const [rejecting, setRejecting] = useState<LeaveRequestRow | null>(null);
+  const reasonCopy = useQueueReasonCopy('reject', rejecting?.person_name ?? '');
   const [openId, setOpenId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => { if (blocked) setRejecting(null); }, [blocked]);
@@ -130,7 +131,7 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
           </dl>
         )}
       </Drawer>
-      <ReasonDialog open={rejecting !== null} kind="reject" subject={t('crews:leave.subject', 'leave request')}
+      <ReasonDialog open={rejecting !== null} kind="reject" {...reasonCopy} subject={t('crews:leave.subject', 'leave request')}
         loading={decide.isPending} onCancel={() => setRejecting(null)}
         onConfirm={(note) => {
           const r = rejecting;

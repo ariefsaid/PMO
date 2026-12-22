@@ -9,15 +9,16 @@ import type { DecisionOutcome } from './decisionOutcomeContext';
 export const DecisionOutcomeBanner: React.FC<{ outcome: DecisionOutcome | null; onDismiss: () => void }> = ({ outcome, onDismiss }) => {
   const { t } = useTranslation('approvalInbox');
   if (!outcome) return null;
+  const warning = outcome.tone === 'warning';
   return (
     <StatusNotice
-      tone="plain"
+      tone={warning ? 'warning' : 'plain'}
       layout="row"
-      role="status"
+      role={warning ? 'alert' : 'status'}
       data-testid="decision-outcome"
-      className="mb-3 items-center border-success/30 bg-success/10"
+      className={warning ? 'mb-3 items-center' : 'mb-3 items-center border-success/30 bg-success/10'}
     >
-      <Icon name="check" className="size-4 shrink-0 text-success-text" aria-hidden />
+      <Icon name={warning ? 'alert' : 'check'} className={warning ? 'size-4 shrink-0' : 'size-4 shrink-0 text-success-text'} aria-hidden />
       <p className="min-w-0 flex-1 text-control text-foreground">
         <span className="font-semibold">{outcome.headline}</span>
         {outcome.detail && <span>{'. '}{outcome.detail}</span>}

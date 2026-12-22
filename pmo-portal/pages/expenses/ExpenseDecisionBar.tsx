@@ -1,4 +1,5 @@
-import { useDecisionSuccess } from '@/src/components/blocks/decisionOutcomeContext';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useDecisionSuccess, useQueueReasonCopy } from '@/src/components/blocks/decisionOutcomeContext';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DecisionBar } from '@/src/components/blocks/DecisionBar';
@@ -41,6 +42,7 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
   const { t } = useTranslation(['common', 'expenseClaims']);
   const { toast } = useToast();
   const decided = useDecisionSuccess();
+  const reasonCopy = useQueueReasonCopy('reject', claim.title);
   const { transition, recordReturn } = useExpenseClaimMutations();
   const sourceBlocked = useDecisionEvidenceBlocked();
   const decisionsBlocked = decisionDisabled || sourceBlocked;
@@ -111,6 +113,7 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
           <span className="flex flex-wrap items-center gap-2" data-testid="expense-decision-bar">
             {barActions.map((action) => (
               <Button key={action.key} variant={action.variant} disabled={action.disabled} onClick={action.onSelect}>
+                {action.key === 'approve' && <Icon name="check" />}
                 {action.label}
               </Button>
             ))}
@@ -132,6 +135,7 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
       <ReasonDialog
         open={dialog === 'reject' && actions.includes('reject')}
         kind="reject"
+        {...reasonCopy}
         subject={claim.claim_number ?? claim.title}
         context={decisionContext}
         loading={transition.isPending}
