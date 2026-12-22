@@ -20,6 +20,13 @@ describe('record frame', () => {
     expect(screen.getByTestId('original-back')).not.toBeVisible();
   });
 
+  it('keeps a phone back link under the top bar when the page opts in', () => {
+    render(<MemoryRouter><RecordShell parentInBreadcrumb backOnPhone trail={[{ label: 'Harbour', href: '/projects/p1' }, { label: 'Acme' }]} back={{ label: 'Harbour', onBack: vi.fn(), testId: 'phone-back' }} header={<RecordHeader name="Acme" status="Active" />} items={[]} value="overview" onChange={() => {}} ariaLabel="Sections" idBase="record"><p>Body</p></RecordShell></MemoryRouter>);
+    expect(screen.getByTestId('phone-back')).toHaveClass('sm:hidden');
+    expect(screen.getByTestId('phone-back')).not.toHaveAttribute('hidden');
+    expect(screen.getByRole('button', { name: /back to harbour/i })).toBeInTheDocument();
+  });
+
   it('does not duplicate the page path below the top bar', () => {
     render(<MemoryRouter><RecordShell trail={[{ label: 'Harbour', href: '/projects/p1' }, { label: 'WO-1' }]} header={<RecordHeader name="WO-1" status="Issued" />} items={[]} value="overview" onChange={() => {}} ariaLabel="Sections" idBase="record"><p>Body</p></RecordShell></MemoryRouter>);
     expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();

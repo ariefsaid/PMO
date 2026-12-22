@@ -11,7 +11,8 @@
     "failed": "Pemegang perintah kerja tidak dapat dimuat.",
     "assigned": "Dipegang oleh {{holder}}. Berikutnya: terbitkan perintah kerja.",
     "nextCloseout": "selesaikan pemeriksaan penutupan.",
-    "nextIssue": "terbitkan perintah kerja."
+    "nextIssue": "terbitkan perintah kerja.",
+    "nextReplace": "buat perintah kerja pengganti bila pekerjaan berlanjut."
   },
   "headerFacts": {
     "progressBasis": "Berdasarkan nilai kontrak",
@@ -669,5 +670,6 @@
       "board": "Pekerjaan",
       "viewLabel": "Tampilan pekerjaan"
     }
-  }
+  },
+  "backToProject": "Proyek"
 }

@@ -254,7 +254,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
         {zone && <div className={cn('flex shrink-0 items-center gap-2', actionsOnTitleRow ? 'ml-auto max-w-full' : cn('w-full', !isDrawer && 'ml-auto sm:w-auto'), !isDrawer && 'max-sm:absolute max-sm:right-4 max-sm:top-3')}>{zone}</div>}
       </div>
       {meta && metaFullWidth && <div id={metaId} className="mt-0.5 text-sm font-normal text-muted-foreground">{meta}</div>}
-      {(holder || holderEnd) && <div className="mt-3 flex items-start justify-between gap-3 text-sm text-muted-foreground"><div className="min-w-0">{holder}</div>{holderEnd && <div className="shrink-0">{holderEnd}</div>}</div>}
+      {(holder || holderEnd) && <div className="mt-3 flex items-start justify-between gap-3 text-sm text-muted-foreground"><div className="min-w-0 flex-1">{holder}</div>{holderEnd && <div className="shrink-0">{holderEnd}</div>}</div>}
       {stats && stats.length > 0 && (
         <>
           <Separator className="mt-3" />
@@ -270,6 +270,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
               // share one baseline even when one wraps), every value starts at the top of the second.
               <div key={i} hidden={hasExtraStats && i >= 3 && !extraStatsOpen} className={cn('row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0.5', hasExtraStats && i >= 3 && !extraStatsOpen && 'hidden', hasSecondaryStats && s.secondaryOnMobile && !mobileStatsOpen && 'max-sm:hidden')}>
                 <div className="self-end text-xs font-medium text-muted-foreground">{s.label}</div>
+                <div className="flex min-w-0 max-w-full flex-col gap-0.5 self-start">
                 {s.state === 'loading' ? (
                   <span role="status" className="self-start"><span className="sr-only">{t('ui:recordHeader.loading', 'Loading…')}</span><Skeleton aria-hidden="true" className="h-5 w-16" /></span>
                 ) : s.state === 'failed' ? (
@@ -288,6 +289,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
                   <div className="min-w-0 max-w-full self-start text-sm font-semibold tabular [overflow-wrap:anywhere]" title={s.title ?? (typeof s.value === 'string' ? s.value : undefined)}>{s.value}</div>
                 )}
                 {(s.state === 'unknown' || (s.caption && s.state !== 'loading' && s.state !== 'failed')) && <div className="text-xs font-normal text-muted-foreground">{s.caption ?? t('ui:recordHeader.unknown', 'Not yet known')}</div>}
+                </div>
               </div>
             ))}
           </div>

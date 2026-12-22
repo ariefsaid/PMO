@@ -175,16 +175,12 @@ it('loads project detail actions only when the details popover opens', async () 
 });
 
 describe('ProjectDetailHeader — content', () => {
-  it('R2-P1b #14 flags an unfinished project past its end date in organization days', () => {
+  it('R2-P1b #14 keeps one status pill; the days past the end date show under the dates in the facts row', () => {
     const pastEnd = { ...onHand, end_date: '2026-06-30' } as ProjectWithRefs;
-    const first = renderHeader('Project Manager', pastEnd);
+    renderHeader('Project Manager', pastEnd);
 
-    expect(screen.getByText('134 days past end date')).toBeInTheDocument();
     expect(screen.getByText('Ongoing')).toBeInTheDocument();
-    first.unmount();
-
-    renderHeader('Project Manager', { ...pastEnd, status: 'Close Out' } as ProjectWithRefs);
-    expect(screen.queryByText(/Past end date/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/past end date/i)).not.toBeInTheDocument();
   });
 
   it('#1339: the status pill names the project status in the viewer\'s language', () => {

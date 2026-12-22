@@ -285,7 +285,7 @@ const WorkOrderDetail: React.FC = () => {
     issues: t('pageIndex.issues', 'Issues'),
     tasks: t('pageIndex.tasks', 'Tasks'),
   };
-  const backLabel = t('back', 'Work orders');
+  const backLabel = projectId ? t('backToProject', 'Project') : t('back', 'Work orders');
   const goBack = useQueueBack(() => navigate(projectId ? `/projects/${encodeURIComponent(projectId)}/orders?wo=${encodeURIComponent(id ?? '')}` : '/work-orders'));
 
   const acceptances = useMemo(() => (bastList.data ?? []).filter((a) => a.work_order_id === id), [bastList.data, id]);
@@ -355,7 +355,9 @@ const WorkOrderDetail: React.FC = () => {
       : issueWaiting.isPending || !checksReady ? { state: 'loading' }
         : waitingHolder ? { holder: waitingHolder, next: t('holder.nextIssue', 'issue work order.'), whoCanAct } : null;
   } else if (row.status === 'Closed' || row.status === 'Cancelled') {
-    holderProps = {};
+    holderProps = row.status === 'Cancelled' && may('create', 'workOrder')
+      ? { noHolder: true, next: t('holder.nextReplace', 'create a replacement work order if the work continues.') }
+      : {};
   }
   const orgId = currentUser?.org_id;
   // Pointer over or focus on a tab starts that tab's reads, so opening it is instant (read from the tab's id; the Tabs component stays shared and untouched).
@@ -411,6 +413,7 @@ const WorkOrderDetail: React.FC = () => {
       <AreaHelpProvider>{(help, notes) => (<>
       <RecordShell<Area>
         parentInBreadcrumb
+        backOnPhone
         trail={[
           { label: t('common:shell.nav.projects', 'Projects'), href: '/projects' },
           ...(project ? [{ label: project.name, href: `/projects/${row.project_id}` }] : []),
@@ -419,7 +422,7 @@ const WorkOrderDetail: React.FC = () => {
         // The page's ONE help control sits at the end of the title row (the record pattern); the
         // definitions belong to the open area, so it is built here where the provider hands them over.
         header={
-          <div data-first-content="ready"><RecordHeader panelInset actionsOnTitleRow showAllStats dockPrimaryOnMobile name={row.title}
+          <div data-first-content="ready"><RecordHeader panelInset actionsOnTitleRow showAllStats dockPrimaryOnMobile statusBelowMetaOnMobile name={row.title}
             leading={row.status === 'Cancelled' ? <WorkOrderCancellation id={row.id} reason={row.cancel_reason} at={row.cancelled_at} /> : undefined}
             status={<StatusPill record="workOrder" state={row.status} />}
             meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -451,7 +454,7 @@ const WorkOrderDetail: React.FC = () => {
             ]}></RecordHeader></div>
         }
         beforeTabs={
-          <div data-testid="wo-record-band" className="mb-[var(--space-section)] empty:hidden">
+          <div data-testid="wo-record-band" className="mb-[var(--space-panel-gap)] empty:hidden">
             <WorkOrderAheadBadge workOrderId={row.id} alertCount={row.counts.materialAlerts} href={`/projects/${encodeURIComponent(row.project_id)}/orders?wo=${encodeURIComponent(row.id)}`} />
             <React.Suspense fallback={<ListState variant="loading" testId="wo-band-loading" />}>{recordBand}</React.Suspense>
           </div>
@@ -468,7 +471,7 @@ const WorkOrderDetail: React.FC = () => {
         tabsInsetFirstTab="panel"
         onTabIntent={prefetchFromTab}
       >
-      <div role="tabpanel" id={tabPanelId('wo', area)} aria-labelledby={tabId('wo', area)} data-testid={`wo-area-${area}`} className="pt-4 md:pt-6">
+      <div role="tabpanel" id={tabPanelId('wo', area)} aria-labelledby={tabId('wo', area)} data-testid={`wo-area-${area}`}>
         <AreaNotes notes={notes} />
         <React.Suspense fallback={<ListState variant="loading" testId="wo-area-loading" />}>
         <RecordStack className="[&>[data-near-viewport=seen]:empty]:hidden">

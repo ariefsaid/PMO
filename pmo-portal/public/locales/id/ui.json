@@ -91,6 +91,7 @@
     "failed": "Tidak dapat dimuat",
     "unknown": "Belum diketahui",
     "hiddenFigures_other": "{{count}} angka disembunyikan untuk peran Anda: {{figures}}",
-    "hiddenFigures_one": "{{count}} angka disembunyikan untuk peran Anda: {{figures}}"
+    "hiddenFigures_one": "{{count}} angka disembunyikan untuk peran Anda: {{figures}}",
+    "heldByNoneShort": "Tidak dipegang siapa pun."
   }
 }
