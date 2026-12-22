@@ -114,7 +114,7 @@ test('AC-3282 site engineer works SPK Tasks (filter Mine, add task) and Issues (
     await expect(page.getByText(`Future check ${run}`)).toBeVisible();
     await expect(page.getByText(`Sibling leak ${run}`)).toBeHidden();
 
-    await page.getByRole('button', { name: 'Overdue', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Filter by status' }).selectOption('Overdue');
     await expect(page.getByText(`Overdue leak ${run}`)).toBeVisible();
     await expect(page.getByText(`Future check ${run}`)).toBeHidden();
 
