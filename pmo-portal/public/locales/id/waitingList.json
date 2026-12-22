@@ -47,7 +47,7 @@
     "roleFinanceAdmin": "Keuangan atau Admin",
     "roleFinanceExecAdmin": "Keuangan, Eksekutif, atau Admin",
     "roleFlat": "manajer proyek atau Keuangan",
-    "roleManager": "atasan langsung",
+    "roleManager": "manajer langsung",
     "roleOrg": "penyetuju senior",
     "roleProject": "penyetuju proyek",
     "withStep": "Menunggu {{who}} (langkah {{n}} dari {{of}})"

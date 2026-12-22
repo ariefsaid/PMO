@@ -273,18 +273,27 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
   ) : (
     // Read-only: the project name links to /projects/:id when projectId is present (AC-JR-W1-08).
     <div className="min-w-0 whitespace-normal">
-      <ProjectNameLink
-        projectId={r.projectId}
-        name={r.project}
-        legalName={r.projectLegalName}
-        className="break-words text-control font-medium"
-      />
-      {r.code && (
-        <div className="min-w-0">
-          <span className="record-id">{r.code}</span>
-        </div>
+      {r.workOrderTitle ? (
+        <>
+          <div className="break-words text-control font-medium text-foreground">{r.workOrderTitle}</div>
+          <div title={r.projectLegalName} className="break-words text-label text-muted-foreground">{[r.workOrderNumber, r.code, r.project].filter(Boolean).join(' · ')}</div>
+        </>
+      ) : (
+        <>
+          <ProjectNameLink
+            projectId={r.projectId}
+            name={r.project}
+            legalName={r.projectLegalName}
+            className="break-words text-control font-medium"
+          />
+          {r.code && (
+            <div className="min-w-0">
+              <span className="record-id">{r.code}</span>
+            </div>
+          )}
+          {r.workOrderLabel && <div className="break-words text-control text-muted-foreground">{r.workOrderLabel}</div>}
+        </>
       )}
-      {r.workOrderLabel && <div className="break-words text-control text-muted-foreground">{r.workOrderLabel}</div>}
     </div>
   );
 
@@ -328,7 +337,7 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
         aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: d.label })}
         className={cn(
           'mx-auto grid h-9 min-w-[44px] place-items-center rounded-md text-control tabular',
-          filled ? 'bg-primary/[0.07] font-semibold text-foreground' : 'text-muted-foreground/45'
+          filled ? 'font-semibold text-foreground' : 'text-muted-foreground/45'
         )}
       >
         {filled ? formatNumberExact(h) : '·'}
@@ -577,7 +586,12 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 {editable && renderIdentity && <span id={`ts-identity-${encodeURIComponent(r.id)}`} className="sr-only">{renderIdentity(r.id)}</span>}
-                {renderAttribution ? renderAttribution(r.id) : (
+                {renderAttribution ? renderAttribution(r.id) : !editable && r.workOrderTitle ? (
+                  <>
+                    <div className="break-words text-control font-medium text-foreground">{r.workOrderTitle}</div>
+                    <div title={r.projectLegalName} className="break-words text-label text-muted-foreground">{[r.workOrderNumber, r.code, r.project].filter(Boolean).join(' · ')}</div>
+                  </>
+                ) : (
                   <>
                     {editable ? (
                       // Editable mobile: plain text (no link while editing)
@@ -652,7 +666,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                     aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: day?.label })}
                     className="flex min-h-11 items-start justify-end text-control tabular text-foreground"
                   >
-                    {h > 0 ? <span className="font-semibold">{formatNumberExact(h)} <span className="font-normal text-muted-foreground">{t('timesheets:hoursUnit', 'hours')}</span></span> : <span className="text-muted-foreground">0 <span className="font-normal">{t('timesheets:hoursUnit', 'hours')}</span></span>}
+                    {h > 0 ? <span className="font-semibold">{formatNumberExact(h)} <span className="font-normal text-muted-foreground">{t('timesheets:hoursUnit', 'hours')}</span></span> : <span className="text-muted-foreground/45">·</span>}
                   </div>
                 )}
                 {invalid && (
