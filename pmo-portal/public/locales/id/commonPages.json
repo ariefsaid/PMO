@@ -117,10 +117,10 @@
   },
   "meetingDetail": {
     "action": {
-      "externalGate": "Tugas dikelola oleh sistem tugas yang terhubung, jadi tindak lanjut tidak dapat dibuat dari notulen ini.",
+      "externalGate": "Tugas dikelola oleh sistem tugas yang terhubung, jadi action item tidak dapat dibuat dari notulen ini.",
       "modalSection": "Tugas tindak lanjut",
       "modalSubmit": "Buat tugas",
-      "modalTitle": "Tindak lanjut baru",
+      "modalTitle": "Action item baru",
       "personNoun": "orang",
       "nameHelper": "Terlihat oleh semua orang yang dapat melihat tugas. Diisi dari baris notulen.",
       "nameLabel": "Nama tugas",
@@ -128,13 +128,13 @@
       "projectFixed": "(terkunci ke proyek rapat ini)",
       "projectLabel": "Proyek",
       "projectNone": "Tanpa proyek",
-      "readDeniedDetail": "Anda hanya dapat membuat tindak lanjut pada rapat yang dapat Anda akses.",
-      "readDeniedHeadline": "Tindak lanjut tidak dibuat"
+      "readDeniedDetail": "Anda hanya dapat membuat action item pada rapat yang dapat Anda akses.",
+      "readDeniedHeadline": "Action item tidak dibuat"
     },
     "actionItems": {
-      "empty": "Belum ada tindak lanjut. Ketik /action di notulen untuk membuatnya.",
-      "error": "Tindak lanjut rapat ini tidak dapat dimuat.",
-      "title": "Tindak lanjut"
+      "empty": "Belum ada action item. Ketik /action di notulen untuk membuatnya.",
+      "error": "Action item rapat ini tidak dapat dimuat.",
+      "title": "Action item"
     },
     "archive": "Arsipkan",
     "attendees": {
@@ -153,10 +153,10 @@
     "backToMeetings": "Rapat",
     "confirm": {
       "archiveConfirm": "Arsipkan rapat",
-      "archiveDescription": "Rapat akan disembunyikan dari daftar default. Notulen, peserta, dan tindak lanjut-nya tetap utuh.",
+      "archiveDescription": "Rapat akan disembunyikan dari daftar default. Notulen, peserta, dan action item-nya tetap utuh.",
       "archiveTitle": "Arsipkan rapat ini?",
       "deleteConfirm": "Hapus rapat",
-      "deleteDescription": "Tindakan ini menghapus rapat beserta notulennya secara permanen. Rapat yang tindak lanjut-nya masih ada sebagai tugas tidak dapat dihapus; arsipkan saja.",
+      "deleteDescription": "Tindakan ini menghapus rapat beserta notulennya secara permanen. Rapat yang action item-nya masih ada sebagai tugas tidak dapat dihapus; arsipkan saja.",
       "deleteTitle": "Hapus rapat ini?"
     },
     "delete": "Hapus",
@@ -187,9 +187,9 @@
       }
     },
     "minutes": {
-      "actionError": "Tindak lanjut ini tidak dapat dimuat.",
-      "actionLoading": "Memuat tindak lanjut…",
-      "actionTombstone": "Tindak lanjut ini sudah tidak tersedia.",
+      "actionError": "Action item ini tidak dapat dimuat.",
+      "actionLoading": "Memuat action item…",
+      "actionTombstone": "Action item ini sudah tidak tersedia.",
       "openTask": "Buka tugas: {{name}}",
       "ownerLabel": "Penanggung jawab",
       "dueLabel": "Tenggat",
@@ -198,7 +198,7 @@
       "empty": "Tidak ada notulen yang tercatat untuk rapat ini.",
       "save": "Simpan notulen",
       "slash": {
-        "actionTitle": "Tindak lanjut",
+        "actionTitle": "Action item",
         "actionSubtext": "Buat tugas dari baris ini",
         "actionGroup": "Tindakan",
         "actionAliases": "action,aksi,tindakan,tugas,todo"
@@ -224,7 +224,7 @@
       "title": "Berbagi"
     },
     "toast": {
-      "actionCreated": "Tindak lanjut dibuat",
+      "actionCreated": "Action item dibuat",
       "archived": "Rapat diarsipkan",
       "deleted": "Rapat dihapus",
       "minutesSaved": "Notulen disimpan",
