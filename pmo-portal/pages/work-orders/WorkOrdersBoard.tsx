@@ -13,6 +13,7 @@ import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { NativeSelect } from '@/src/components/shadcn/native-select';
+import { cn } from '@/src/lib/ui/cn';
 import { Drawer, DrawerTotals } from '@/src/components/templates/Drawer';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
@@ -120,7 +121,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     </div>
   );
   const newButton = canCreate ? (
-    <Button ref={newOrderRef} id="new-work-order" variant="primary" aria-disabled={waitingForChoices || undefined}
+    <Button ref={newOrderRef} id="new-work-order" variant="primary" className={projectId ? undefined : 'max-sm:px-2.5 max-sm:text-control'} aria-disabled={waitingForChoices || undefined}
       onClick={() => { if (!waitingForChoices) setCreating(true); }}>
       <Icon name="plus" />
       {t('new.action', 'New work order')}
@@ -175,6 +176,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   // #3488: below the list block's wide toolbar (1280px) the status views are one dropdown with counts,
   // as on the procurement list, so no view is cut off; the wide row stays as it was.
   const wideViews = useIsDesktop(1280);
+  const phone = !useIsDesktop(640);
   const viewMenuOptions = useMemo(() => wideViews ? viewOptions : viewOptions.map((o) => ({
     ...o, count: (o.value === 'late' && (all.exceptionPending || all.exceptionError)) || (o.value === 'over' && (all.costPending || all.costError))
       ? undefined : applyWorkOrderListView(rows, { ...EMPTY_WORK_ORDER_LIST_VIEW, status: o.value }).length,
@@ -247,14 +249,14 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const columns = useMemo<Column<DashboardRow>[]>(() => [
     { key: 'number', header: t('all.col.workOrder', 'Work order'), kind: 'primary', rowHeader: true,
       // A work order with no number leads with its title, so unnumbered rows do not all read the same.
-      cell: (r) => projectId ? (r.wo_number ?? <span className="line-clamp-2" title={r.title}>{r.title}</span>) : <span className="line-clamp-2 [overflow-wrap:anywhere]" title={r.title}>{r.title}</span>,
+      cell: (r) => projectId ? (r.wo_number ?? <span className="line-clamp-2" title={r.title}>{r.title}</span>) : <span className="line-clamp-1" title={r.title}>{r.title}</span>,
       secondaryCell: (r) => <>
         {r.wo_number && (projectId ? <span className="line-clamp-2" title={r.title}>{r.title}</span> : <span className="text-muted-foreground [overflow-wrap:anywhere]">{r.wo_number}</span>)}
         {projectId && r.status === 'Draft' && may('transition', 'workOrder')
           && projectOrderMetadata.get(r.id)?.issue_eligibility !== 'allowed' && issueGate(r.id)}
       </>, size: 200,
       primaryTitle: (r) => `${r.wo_number ?? ''} ${r.title}`.trim(), sortValue: (r) => projectId ? (r.wo_number ?? r.title).toLowerCase() : r.title.toLowerCase(), exportValue: (r) => r.wo_number ?? '' },
-    ...(projectId ? [] : [{ key: 'project', header: t('project', 'Project'), size: 200, minSize: 96, colClassName: '[overflow-wrap:anywhere]', cell: (r: DashboardRow) => (r.project_name ? <span className="line-clamp-2" title={r.project_name}>{r.project_name}</span> : '—'), exportValue: (r: DashboardRow) => r.project_name ?? '' }]),
+    ...(projectId ? [] : [{ key: 'project', header: t('project', 'Project'), size: 200, minSize: 96, colClassName: '[overflow-wrap:anywhere]', cell: (r: DashboardRow) => (r.project_name ? <span className="line-clamp-2 text-label text-muted-foreground" title={r.project_name}>{r.project_name}</span> : '—'), exportValue: (r: DashboardRow) => r.project_name ?? '' }]),
     { key: 'status', header: t('common:projects.columns.status', 'Status'), kind: 'status', size: 122, cell: (r) => <div className="flex flex-wrap items-center gap-1">
       <StatusPill record="workOrder" state={r.status} />
       {billingMilestonePill(r)}
@@ -281,13 +283,13 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     { key: 'progress', header: t('all.col.progress', 'Progress'), kind: 'percent', size: 96, keepWhenBlank: true,
       cell: (r) => r.progress === null ? pendingMark : (
         <span className="flex items-center justify-end gap-2" data-testid={`wo-progress-${r.id}`}>
-          <ProgressBar value={r.progress} tone="primary" compact widthless className="w-14" aria-label={t('all.col.progress', 'Progress')} />
+          <ProgressBar value={r.progress} tone="info" compact widthless className="w-14" aria-label={t('all.col.progress', 'Progress')} />
           <span className="w-10 text-right tabular-nums">{Math.round(r.progress)}%</span>
         </span>
       ),
       exportValue: (r) => (r.progress === null ? '' : Math.round(r.progress)), exportType: 'number' },
     ...(costState === 'shown' ? [{ key: 'cost', header: t('all.col.cost', 'Direct cost'), kind: 'money' as const, size: 176, keepWhenBlank: true,
-      cell: (r: DashboardRow) => !r.cost || r.cost.direct === null ? pendingMark : <span data-testid={`wo-cost-${r.id}`}>{formatTableMoney(r.cost.direct, r.cost.currency)}</span>,
+      cell: (r: DashboardRow) => !r.cost || r.cost.direct === null ? pendingMark : !projectId && r.status === 'Draft' ? '—' : <span data-testid={`wo-cost-${r.id}`}>{formatTableMoney(r.cost.direct, r.cost.currency)}</span>,
       exportValue: (r: DashboardRow) => r.cost?.direct ?? '', exportType: 'number' as const },
     { key: 'costBasis', header: projectId ? t('all.col.costBasis', 'Budget / overrun') : t('all.col.budgetVariance', 'Budget variance'), kind: 'money' as const, size: projectId ? 208 : 160,
       // Let the explanation wrap without splitting the amount or pushing the last column off screen.
@@ -301,7 +303,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         if (!r.cost || r.cost.direct === null) return pendingMark;
         const v = planVariance(r.cost.plan, r.cost.direct);
         return v.state === 'over'
-          ? <span className={projectId || worstIds.has(r.id) ? "text-destructive-text" : undefined}>{t('all.costOver', 'Over budget by {{amount}}', { amount: formatTableMoney(v.by, r.cost.currency) })}</span>
+          ? <span className={projectId ? "text-destructive-text" : worstIds.has(r.id) ? "rounded-md bg-destructive/10 px-2 py-0.5 text-destructive-text" : undefined}>{t('all.costOver', 'Over budget by {{amount}}', { amount: formatTableMoney(v.by, r.cost.currency) })}</span>
           : v.state === 'within' && !projectId ? t('all.costRemaining', 'Remaining {{amount}}', { amount: formatTableMoney(v.by, r.cost.currency) }) : r.cost.plan !== null ? t('all.costBudget', 'Budget {{amount}}', { amount: formatTableMoney(r.cost.plan, r.cost.currency) }) : '—';
       },
       exportValue: (r: DashboardRow) => {
@@ -312,7 +314,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ...(!projectId && costState === 'shown' ? [{ key: 'budget', header: t('all.col.budget', 'Budget'), kind: 'money' as const, size: 150, defaultHidden: true, cell: (r: DashboardRow) => r.cost?.plan != null ? formatTableMoney(r.cost.plan, r.cost.currency) : pendingMark, exportValue: (r: DashboardRow) => r.cost?.plan ?? '' }] : []),
     ...(canBilling ? [{ key: 'value', header: t('all.tile.orderValue', 'Order value'), kind: 'money' as const, size: 176, defaultHidden: !projectId, cell: (r: DashboardRow) => r.billing?.complete ? formatTableMoney(r.billing.orderNet, r.billing.currency) : pendingMark, exportValue: (r: DashboardRow) => r.billing?.complete ? r.billing.orderNet : '' }] : []),
     ...(canBilling ? [{ key: 'billed', header: t('all.col.billed', 'Billed'), kind: 'money' as const, size: 176, minSize: projectId ? undefined : 96, keepWhenBlank: true,
-      cell: (r: DashboardRow) => (!r.billing ? pendingMark : !r.billing.complete ? t('all.cannotTotal', "Can't total")
+      cell: (r: DashboardRow) => (!r.billing ? pendingMark : !r.billing.complete ? t('all.cannotTotal', "Can't total") : !projectId && r.status === 'Draft' ? '—'
         : <span data-testid={`wo-billed-${r.id}`} className="tabular-nums whitespace-nowrap">{formatTableMoney(r.billing.invoiced, r.billing.currency)}</span>),
       exportValue: (r: DashboardRow) => (r.billing?.complete ? r.billing.invoiced : ''), exportType: 'number' as const }] : []),
     ...(projectId && canBilling ? [{ key: 'closing', header: t('projectBoard.closingValue', 'Closing value'), kind: 'money' as const, size: 176, keepWhenBlank: true,
@@ -334,7 +336,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       cell: (r) => all.exceptionPending ? '…' : all.exceptionError ? '—' : (r.openSteps === 0 && r.late === 0 ? '—' : (
         <span className="block text-right tabular-nums" data-testid={`wo-missing-${r.id}`}>
           {!projectId && lateLine(r)}
-          {r.openSteps > 0 && <span className="block whitespace-nowrap">{t('all.openSteps', '{{count}} open', { count: r.openSteps })}</span>}
+          {r.openSteps > 0 && <span className={projectId ? 'block whitespace-nowrap' : 'block whitespace-nowrap text-muted-foreground'}>{t('all.openSteps', '{{count}} open', { count: r.openSteps })}</span>}
           {projectId && lateLine(r)}
         </span>
       )) },
@@ -520,6 +522,11 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ? t('listCount', { count: rows.length, defaultValue_one: '{{count}} work order', defaultValue_other: '{{count}} work orders' })
     : undefined;
   const anyFilterActive = Boolean(values.q.trim() || values.status || values.project || values.discipline || values.wo);
+  // The number reads dark and bold, the words muted ("16 work orders").
+  const countFigure = (text: string | undefined) => {
+    const match = text ? /^(\d[\d.,]*)(.*)$/.exec(text) : null;
+    return match ? <><span className="font-semibold text-foreground">{match[1]}</span>{match[2]}</> : text;
+  };
   const toolbarCount = isModuleList && totalKnown
     ? (anyFilterActive && filteredKnown
       // The plural follows the total: "1 of 2 work orders".
@@ -529,6 +536,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       })
       : listCountLine)
     : undefined;
+  const toolbarCountNode = countFigure(toolbarCount);
   // A role without a right sees fewer strip figures. One line names them, the reason and the fix (picture, "hidden for this role").
   const hiddenFigureNames = isModuleList && totalKnown && rows.length > 0 ? [
     ...(canBilling ? [] : [t('all.tile.orderValue', 'Order value'), t('all.tile.billed', 'Billed'), t('all.tile.toBill', 'Left to bill')]),
@@ -545,18 +553,20 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       count={totalKnown ? rows.length : undefined}
       countLine={totalKnown ? t('listCount', { count: rows.length, defaultValue_one: '{{count}} work order', defaultValue_other: '{{count}} work orders' }) : undefined}
       primaryAction={newButton}
-      toolbarCount={toolbarCount}
+      toolbarCount={toolbarCountNode}
       banner={choiceFeedback || hiddenFiguresLine ? <>{choiceFeedback}{hiddenFiguresLine}</> : undefined}
       headerSecondaryActions={workInHand}
       summary={rows.length > 0 ? summary : undefined}
       phoneSummaryAfterList={!projectId}
+      headerActionBesideOnPhone={!projectId}
       phoneListControls={!projectId ? <>
-        <MobileToolbarDisclosure label={t('ui:filters', 'Filters')} className="relative shrink-0 [&>[role=region]]:absolute! [&>[role=region]]:left-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:w-[min(20rem,calc(100vw-2rem))]" panelClassName="mt-1 shadow-md">
+        <MobileToolbarDisclosure label={t('ui:filters', 'Filters')} icon="funnel" className="relative shrink-0 [&>[role=region]]:absolute! [&>[role=region]]:left-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:w-[min(20rem,calc(100vw-2rem))]" panelClassName="mt-1 shadow-md">
           <React.Suspense fallback={<span role="status">{ts('common:ui.listState.loading', 'Loading…')}</span>}>
             <ListFilterChips defs={filterDefs} values={filterValues} onChange={(next) => setFilters({ status: next.status === ALL_STATUS_OPTION ? '' : next.status ?? '', project: next.project ?? '', discipline: next.discipline ?? '', wo: next.wo ?? '', page: '' })} />
           </React.Suspense>
         </MobileToolbarDisclosure>
-        <NativeSelect aria-label={t('all.phoneSort', 'Sort work orders')} className="min-w-0 flex-1 [&>select]:min-h-11" value={defaultSort ? 'worst' : sort ? `${sort.key}:${sort.dir}` : 'none'} onChange={(event) => {
+        <div className="relative min-w-0 flex-1"><Icon name="sort" aria-hidden className="pointer-events-none absolute left-2 top-1/2 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <NativeSelect aria-label={t('all.phoneSort', 'Sort work orders')} className="w-full [&>select]:min-h-11 [&>select]:text-control [&>select]:pl-6 [&>select]:pr-1 [&>select]:text-ellipsis [&>svg:last-child]:hidden" value={defaultSort ? 'worst' : sort ? `${sort.key}:${sort.dir}` : 'none'} onChange={(event) => {
           const value = event.target.value;
           if (value === 'worst') { setDefaultSort(true); setSort({ key: 'missing', dir: 'desc' }); }
           else if (value === 'none') { setDefaultSort(false); setSort(undefined); }
@@ -565,7 +575,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
           <option value="worst">{t('all.phoneWorstFirst', 'Late first')}</option>
           <option value="none">{t('all.phoneUnsorted', 'Original order')}</option>
           {tableColumns.flatMap((column) => ['asc', 'desc'].map((dir) => <option key={`${column.key}:${dir}`} value={`${column.key}:${dir}`}>{column.header} ({dir === 'asc' ? '↑' : '↓'})</option>))}
-        </NativeSelect>
+        </NativeSelect></div>
       </> : undefined}
       exportImport={{
         content: <>
@@ -583,7 +593,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       searchConfig={{
         value: values.q,
         onChange: (value) => setFilters({ q: value, page: '' }),
-        placeholder: t('all.searchShort', 'Search'),
+        placeholder: phone ? t('all.searchPhone', 'Search work orders') : t('all.searchPlaceholder', 'Search work orders, titles or projects'),
         ariaLabel: t('all.search', 'Search by number, title or project'),
         searchSurface: 'work-orders-list',
         module: 'work-orders',
@@ -638,19 +648,27 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         sort={sort}
         onSort={onSort}
         mobileCardTitle={(row) => <div className="space-y-1.5">
-          <span className="block font-semibold">{projectId ? (row.wo_number ?? row.title) : row.title}</span>
-          {row.wo_number && <span className="block text-control text-muted-foreground">{projectId ? row.title : row.wo_number}</span>}
-          <StatusPill record="workOrder" state={row.status} />
+          <div data-testid="wo-card-head" className="flex items-start justify-between gap-2">
+            <span className="min-w-0 font-semibold">{projectId ? (row.wo_number ?? row.title) : row.title}</span>
+            {!projectId && <span className="shrink-0"><StatusPill record="workOrder" state={row.status} /></span>}
+          </div>
+          {row.wo_number && <span className={cn('block text-muted-foreground', projectId ? 'text-control' : 'text-label')}>{projectId ? row.title : row.wo_number}</span>}
+          {projectId && <StatusPill record="workOrder" state={row.status} />}
           {billingMilestonePill(row)}
           {projectId && row.status === 'Draft' && may('transition', 'workOrder')
             && projectOrderMetadata.get(row.id)?.issue_eligibility !== 'allowed' && issueGate(row.id)}
         </div>}
         mobileCardDetails={(row) => <dl className={projectId ? "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-control" : "grid grid-cols-2 gap-x-3 gap-y-2 text-control"}>
           {mobileColumns.map((column) => <div key={column.key} className={projectId ? "contents" : "min-w-0"}>
-            <dt className="text-muted-foreground">{column.header}</dt>
+            <dt className={cn('text-muted-foreground', !projectId && 'text-label')}>{column.header}</dt>
             <dd className={projectId ? "min-w-0 text-right tabular-nums" : "min-w-0 tabular-nums"}>{!projectId && column.key === 'missing' && !all.exceptionPending && !all.exceptionError && (row.late > 0 || row.openSteps > 0)
-              ? [row.late > 0 ? t('all.late', '{{count}} late', { count: row.late }) : null, row.openSteps > 0 ? t('all.openSteps', '{{count}} open', { count: row.openSteps }) : null].filter(Boolean).join(' · ')
-              : column.cell(row)}</dd>
+              ? <>{row.late > 0 && <span className={worstIds.has(row.id) ? 'text-destructive-text' : undefined}>{t('all.late', '{{count}} late', { count: row.late })}</span>}{row.late > 0 && row.openSteps > 0 && ' · '}{row.openSteps > 0 && <span className="text-muted-foreground">{t('all.openSteps', '{{count}} open', { count: row.openSteps })}</span>}</>
+              : !projectId && column.key === 'progress' && row.progress !== null
+                ? <span className="flex items-center justify-start gap-2" data-testid={`wo-progress-${row.id}`}>
+                  <ProgressBar value={row.progress} tone="info" compact widthless className="w-14" aria-label={t('all.col.progress', 'Progress')} />
+                  <span className="tabular-nums">{Math.round(row.progress)}%</span>
+                </span>
+                : column.cell(row)}</dd>
           </div>)}
         </dl>}
         rowKey={(r) => r.id}

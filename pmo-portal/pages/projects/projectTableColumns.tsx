@@ -175,21 +175,20 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
         const metadata = [clientName, ids, endClientName].filter(Boolean).join(' · ');
         return (
           // A separator never ends a line: each "·" travels with the clause after it (nowrap to the clause's first word).
-          <span className="flex min-w-0 flex-wrap items-baseline gap-x-1" title={metadata} onClick={(event) => event.stopPropagation()}>
-            {clientName && <span className="min-w-0 break-words"><CompanyNameLink companyId={p.client_id} name={clientName} className="inline" /></span>}
-            {/* Each id is its own piece, so the line wraps between the PMO number and the code; one very long id ends in an ellipsis inside the cell. */}
-            {idPieces.map((piece, index) => (
-              <Fragment key={piece.key}>
-                {index > 0 && ' '}
-                <span className="max-w-full truncate" title={piece.value}>
-                  {(clientName || index > 0) && <span aria-hidden>·{'\u00a0'}</span>}
+          <span className="block min-w-0" title={metadata} onClick={(event) => event.stopPropagation()}>
+            {(clientName || endClientName) && <span className="line-clamp-1">
+              {clientName && <span className="min-w-0"><CompanyNameLink companyId={p.client_id} name={clientName} className="inline" /></span>}
+              {endClientName && <span className="min-w-0 text-muted-foreground">{clientName && <span aria-hidden> ·{'\u00a0'}</span>}{endClientName}</span>}
+            </span>}
+            {/* Each id is its own piece on its own line, so a code is never cut in the middle. */}
+            {idPieces.length > 0 && <span className="line-clamp-1">
+              {idPieces.map((piece, index) => (
+                <Fragment key={piece.key}>
+                  {index > 0 && <span aria-hidden> ·{'\u00a0'}</span>}
                   {piece.key === 'pmo' && <span className="sr-only">{t('projects.identifiers.pmo', 'PMO Project Number')}: </span>}
-                  <span className="record-id">{piece.value}</span>
-                </span>
-              </Fragment>
-            ))}
-            {endClientName && <span className="min-w-0 break-words text-muted-foreground">
-              {(clientName || ids) && <span aria-hidden>·{'\u00a0'}</span>}{endClientName}
+                  <span className="record-id" title={piece.value}>{piece.value}</span>
+                </Fragment>
+              ))}
             </span>}
           </span>
         );
@@ -226,7 +225,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
                   e.preventDefault();
                   onOpen(p);
                 }}
-                className="min-w-0 flex-1 break-words text-left font-semibold hover:text-primary-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="line-clamp-1 min-w-0 flex-1 break-words text-left font-semibold hover:text-primary-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 title={p.name}
                 aria-describedby={projectDisplayName(p) !== p.name ? `project-legal-${p.id}` : undefined}
               >

@@ -586,6 +586,7 @@
       "over": "Melebihi anggaran",
       "lateShow": "Tampilkan $t(common:terms.clientWorkOrder) yang terlambat ({{count}})",
       "overShow": "Tampilkan $t(common:terms.clientWorkOrder) yang melebihi anggaran ({{count}})",
+      "ofCount": "dari {{count}}",
       "ofWorkOrders_one": "dari {{count}} $t(common:terms.clientWorkOrder)",
       "ofWorkOrders_other": "dari {{count}} $t(common:terms.clientWorkOrder)"
     },
@@ -595,6 +596,8 @@
     "phoneWorstFirst": "Terlambat dulu",
     "phoneUnsorted": "Urutan awal",
     "searchShort": "Cari",
+    "searchPlaceholder": "Cari $t(common:terms.clientWorkOrder), judul atau proyek",
+    "searchPhone": "Cari $t(common:terms.clientWorkOrder)",
     "workInHand": "Pekerjaan dalam tangan",
     "group": {
       "label": "Kelompokkan menurut"

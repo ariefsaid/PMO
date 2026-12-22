@@ -122,6 +122,10 @@ export interface ListPageProps {
   /** Optional phone-only controls and placement for a list-specific layout. */
   phoneListControls?: React.ReactNode;
   phoneSummaryAfterList?: boolean;
+  /** On a phone the primary action stays at the right of the title. */
+  headerActionBesideOnPhone?: boolean;
+  /** On a wide screen the layout switch rides the title row beside the page actions, so a long toolbar keeps one row. */
+  layoutsInHeader?: boolean;
   /** Page H1 (the entity noun — "Companies", "Projects", "Pipeline", …). */
   title: React.ReactNode;
   /** Embedded pages use a compact h2 while standalone list routes remain h1. */
@@ -205,6 +209,8 @@ export interface ListPageProps {
    * toolbar) instead of the header count line and footer count line, which are then suppressed.
    */
   toolbarCount?: React.ReactNode;
+  /** A longer count line (the sum with its parts) drawn in the footer when the toolbar carries the short count. */
+  footerCount?: React.ReactNode;
   /** Optional bulk-action bar rendered between the toolbar and the body. */
   bulkBar?: React.ReactNode;
   /** Optional bottom pager for non-table layouts (DataTable renders its own when passed directly). */
@@ -303,6 +309,8 @@ export const ListPage: React.FC<ListPageProps> = ({
   summaryFlush = false,
   phoneListControls,
   phoneSummaryAfterList = false,
+  headerActionBesideOnPhone = false,
+  layoutsInHeader = false,
   searchConfig,
   viewsConfig,
   viewsOwnRow = false,
@@ -314,6 +322,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   columnsConfig,
   showing,
   toolbarCount,
+  footerCount,
   bulkBar,
   pagination,
   paginationTotal,
@@ -416,6 +425,8 @@ export const ListPage: React.FC<ListPageProps> = ({
       ariaLabel={layouts.ariaLabel}
       variant={layouts.variant ?? 'segmented'}
       semantics={layouts.semantics}
+      // Three or more icon layouts draw as icons: their names stay for screen readers, and the toolbar keeps one row.
+      labelClassName={layouts.options.length >= 3 && layouts.options.every((option) => option.icon) ? 'sr-only' : undefined}
     />
   ) : null;
 
@@ -436,7 +447,8 @@ export const ListPage: React.FC<ListPageProps> = ({
     ) : null;
 
   // On a wide screen the layout switch rides the toolbar row's far end; the title band keeps the page actions.
-  const hasDesktopHeaderControls = Boolean(headerSecondaryActions || exportImportMenu || embeddedExportToHeader);
+  const layoutInHeader = Boolean(layoutsInHeader && layoutSwitch && isWideAssembled && !hideHeader);
+  const hasDesktopHeaderControls = Boolean(headerSecondaryActions || exportImportMenu || embeddedExportToHeader || layoutInHeader);
   // The wrapper stays whether or not the controls exist yet: when the Export & import menu appears
   // (after the first read), the primary action must keep its place in the tree, or a click that is
   // already under way lands on a button that has just been replaced.
@@ -446,6 +458,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       {searchInHeader && renderSearchField('w-64 shrink-0')}
       {hasDesktopHeaderControls && (
         <span data-testid="list-page-header-controls" className="flex flex-wrap items-center gap-2">
+          {layoutInHeader && layoutSwitch}
           {headerSecondaryActions}
           {embeddedExportToHeader && <span ref={setExportTarget} />}
           {!hideHeader && exportImportMenu}
@@ -464,7 +477,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   const localExport = hideHeader && parentExportTarget ? undefined : exportImport;
   const hasAssembledToolbar = Boolean(
     (searchConfig && !searchInHeader) || viewsConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || toolbarCount != null
-    || (isWideAssembled && (layoutSwitch || (hideHeader && !parentExportTarget && exportImportMenu)))
+    || (isWideAssembled && ((layoutSwitch && !layoutInHeader) || (hideHeader && !parentExportTarget && exportImportMenu)))
     || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || localExport || embeddedExportToOptions)),
   );
 
@@ -517,13 +530,13 @@ export const ListPage: React.FC<ListPageProps> = ({
       );
     }
     return (
-      <div data-testid={viewsConfig.semantics === 'menu' ? undefined : 'status-filter-scroll'} className="inline-flex min-w-0 max-w-full items-center gap-2">
+      <div data-testid="status-filter-scroll" className="inline-flex min-w-0 max-w-full items-center gap-2">
           <NativeSelect
             aria-label={viewsConfig.ariaLabel}
             size="sm"
             value={viewsConfig.value}
             onChange={(e) => viewsConfig.onChange(e.target.value)}
-            className="min-w-0 max-w-full font-medium [&>select]:pl-2.5 [&>select]:pr-7 [&>select]:text-ellipsis"
+            className="min-w-0 max-w-full font-medium lg:max-w-36 [&>select]:pl-2.5 [&>select]:pr-7 [&>select]:text-ellipsis"
           >
             {viewOptions.map((o) => (
               <option key={o.value} value={o.value} data-testid={o.testId} aria-label={o.ariaLabel}>{[(o.count ?? (o.value === viewsConfig.value ? count : undefined)) === undefined ? o.label : `${o.label} ${o.count ?? count}`, o.detail].filter(Boolean).join(' · ')}</option>
@@ -550,10 +563,11 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   const renderGroupControl = () =>
     showGroup && groupConfig ? (
-      <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+      <div className="flex min-w-0 shrink items-center gap-1.5">
         <NativeSelect
           id="list-page-group-by"
           size="sm"
+          className="max-w-72 [&>select]:text-ellipsis"
           aria-label={groupConfig.label}
           value={groupConfig.value}
           onChange={(e) => groupConfig.onChange(e.target.value)}
@@ -642,7 +656,7 @@ export const ListPage: React.FC<ListPageProps> = ({
                 ) : viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 max-w-full">
                   {renderViewPills(viewsConfig.options.length > 3)}
                 </div>}
-                {toolbarCount != null && <span data-testid="list-page-count" className={cn('text-control text-muted-foreground tabular-nums', phoneRow ? 'w-full text-end' : cn('shrink-0', !optionsMenu && 'ms-auto'))}>{toolbarCount}</span>}
+                {toolbarCount != null && <span data-testid="list-page-count" className={cn('text-control text-muted-foreground tabular-nums', phoneRow || (phone && phoneListControls) ? 'w-full text-end' : cn('shrink-0', !optionsMenu && 'ms-auto'))}>{toolbarCount}</span>}
                 {!phoneRow && !(phone && phoneListControls) && optionsMenu}
               </Toolbar>
             )}
@@ -653,7 +667,7 @@ export const ListPage: React.FC<ListPageProps> = ({
     }
 
     const hasControls = Boolean(
-      viewsConfig || (searchConfig && !searchInHeader) || filterBuilder || filterBuilderPending || showGroup || showColumns || layoutSwitch || toolbarCount != null || (hideHeader && !parentExportTarget && exportImportMenu),
+      viewsConfig || (searchConfig && !searchInHeader) || filterBuilder || filterBuilderPending || showGroup || showColumns || (layoutSwitch && !layoutInHeader) || toolbarCount != null || (hideHeader && !parentExportTarget && exportImportMenu),
     );
     return (
       <div data-testid="list-page-toolbar">
@@ -661,7 +675,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           <Toolbar flat className={desktopToolbarClassName}>
             <div data-testid={desktopToolbarTestId} className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2 [&_[data-slot=button]]:h-8 [&_[data-slot=native-select]]:h-8">
               {viewsConfig && (viewsOwnRow ? <div className="basis-full">{renderViewPills()}</div> : renderViewPills())}
-              {!searchInHeader && renderSearchField(busyToolbar ? 'w-40 shrink-0' : 'w-56 shrink-0')}
+              {!searchInHeader && renderSearchField(busyToolbar ? 'w-40 shrink-0' : viewsConfig || layoutSwitch ? 'w-48 min-w-36 shrink' : 'w-72 min-w-36 shrink')}
               {/* Floor at the slot's own fit-content width (the widest control inside, e.g. a longer
                   locale's `+ Tambah filter` button): flex-basis 0 with a `min-w-0` floor let the row
                   shrink the slot under the Group select instead of wrapping it (#1202). The row is
@@ -675,9 +689,9 @@ export const ListPage: React.FC<ListPageProps> = ({
               {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} compact={busyToolbar} />}
               {/* An embedded list without a parent header target keeps its export menu here. */}
               {hideHeader && !parentExportTarget && exportImportMenu}
-              {(layoutSwitch || toolbarCount != null) && (
+              {((layoutSwitch && !layoutInHeader) || toolbarCount != null) && (
                 <div className="ms-auto flex shrink-0 items-center gap-x-2">
-                  {layoutSwitch}
+                  {!layoutInHeader && layoutSwitch}
                   {toolbarCount != null && <span data-testid="list-page-count" className="text-control text-muted-foreground tabular-nums">{toolbarCount}</span>}
                 </div>
               )}
@@ -803,6 +817,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       action={headerAction}
       countAsLine
       keepActionBeside={headerKeepsAction}
+      actionBesideOnPhone={headerActionBesideOnPhone && phone}
       count={dashboard ? undefined : headerCount}
     />
   );
@@ -838,6 +853,9 @@ export const ListPage: React.FC<ListPageProps> = ({
             {showingFooterText}
           </p>
         )}
+        {!resultsPending && footerCount && (
+          <p data-testid="list-page-footer-count" aria-live="polite" className="border-t px-3 py-2 text-xs text-muted-foreground tabular-nums">{footerCount}</p>
+        )}
         {!resultsPending && hasPager && pagination && (
           <PaginationFooter
             pagination={pagination}
@@ -847,7 +865,7 @@ export const ListPage: React.FC<ListPageProps> = ({
         )}
       </div>
       </Card>
-      {!dashboard && phone && phoneSummaryAfterList && summaryInCard && <div className="mt-3 overflow-hidden rounded-card border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} /></div>}
+      {!dashboard && phone && phoneSummaryAfterList && summaryInCard && <div className="mt-3 overflow-hidden rounded-card border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} phoneRows /></div>}
     </>
   );
 

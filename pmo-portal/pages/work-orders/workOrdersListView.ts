@@ -229,7 +229,8 @@ export function workOrderSummaryConfig(
     billed.reduce((total, billing) => total + pick(billing), 0);
 
   const context = t('workOrders:all.tile.ofWorkOrders', { count: rows.length, defaultValue_one: 'of {{count}} work order', defaultValue_other: 'of {{count}} work orders' });
-  const billedContext = t('workOrders:all.tile.ofWorkOrders', { count: billed.length, defaultValue_one: 'of {{count}} work order', defaultValue_other: 'of {{count}} work orders' });
+  // The money figures carry the short caption so it stays on the figure's own line in a longer language.
+  const billedContext = t('workOrders:all.tile.ofCount', { count: billed.length, defaultValue: 'of {{count}}' });
   const figures = options.canBilling && currency && !billed.some((b) => b.currency !== currency)
     ? [
       { label: t('workOrders:all.tile.orderValue', 'Order value'), value: options.billingError ? undefined : formatBandMoney(sum((b) => b.orderNet), currency), exactValue: options.billingError ? undefined : formatCurrency(sum((b) => b.orderNet), currency, { precision: 'minor' }), sub: billedContext, error: Boolean(options.billingError), ...(options.billingError && options.onRetryFigures ? { onRetry: options.onRetryFigures } : {}) },
@@ -263,7 +264,7 @@ export function workOrderSummaryConfig(
     };
   });
 
-  return { exceptions, figures };
+  return { exceptions, figures, oneLineCaptions: true };
 }
 
 /**

@@ -23,6 +23,7 @@ import type { CanonicalBudgetReading, ProjectMoneyRead } from '@/src/lib/db/proj
 import { formatExactMoney } from '@/src/lib/format';
 import { getNumberLocale, resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { BahasaProvider } from '@/test/bahasa';
+import { pickView, expectView, expectViewOffered, viewMenu } from '@/src/test/pickView';
 
 // The transfer actions and the board are lazily loaded parts; load them before the tests so the first open is not cold (#3524).
 await Promise.all([import('./projects/ProjectsTransferActions'), import('../components/ProjectKanbanBoard')]);
@@ -364,17 +365,16 @@ describe('Projects index — IA-3 (real data)', () => {
   // All / My Projects / Ongoing / Completed.
   it('AC-IXD-PROJ-001a: the status SegFilter does NOT offer a "Leads" tab (leads live in the Pipeline)', () => {
     renderPage();
-    const statusTabs = screen.getByRole('tablist', { name: /status filter/i });
-    expect(within(statusTabs).queryByRole('tab', { name: /^Leads$/ })).toBeNull();
-    expect(within(statusTabs).getByRole('tab', { name: /^All\s*\d*$/ })).toBeInTheDocument();
-    expect(within(statusTabs).getByRole('tab', { name: /^My Projects$/ })).toBeInTheDocument();
-    expect(within(statusTabs).getByRole('tab', { name: /^Ongoing$/ })).toBeInTheDocument();
-    expect(within(statusTabs).getByRole('tab', { name: /^Completed$/ })).toBeInTheDocument();
+    expect(within(viewMenu(/status filter/i)).queryByRole('option', { name: /^Leads/ })).toBeNull();
+    expectViewOffered(/status filter/i, 'All');
+    expectViewOffered(/status filter/i, 'My Projects');
+    expectViewOffered(/status filter/i, 'Ongoing');
+    expectViewOffered(/status filter/i, 'Completed');
   });
 
   it('filters to Ongoing via the status SegFilter (AC-403)', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('tab', { name: /^Ongoing$/ }));
+    await pickView(/status filter/i, 'Ongoing');
     // Ongoing = Won/Ongoing/On-Hold delivery work; the pre-win deals are excluded.
     expect(screen.getByText('Innovate Corp HQ Fit-Out')).toBeInTheDocument();
     expect(screen.queryByText('Regional Services Program')).not.toBeInTheDocument();
@@ -404,7 +404,7 @@ describe('Projects index — IA-3 (real data)', () => {
 
   it('"My Projects" uses the real profile id (AC-402)', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('tab', { name: /My Projects/ }));
+    await pickView(/status filter/i, 'My Projects');
     expect(screen.getByText('Innovate Corp HQ Fit-Out')).toBeInTheDocument(); // u-alice manages all
   });
 });
@@ -714,7 +714,7 @@ describe('Projects table — compact layout (#1)', () => {
     renderPage('Admin');
     expect(screen.getByRole('button', { name: /^Add filter$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Export and import/ })).toBeInTheDocument();
-    expect(screen.getByRole('tablist', { name: /status filter/i })).toBeVisible();
+    expect(viewMenu(/status filter/i)).toBeVisible();
     expect(screen.getByRole('tablist', { name: /projects view/i })).toBeVisible();
     expect(screen.getByPlaceholderText(/Search projects/i)).toBeVisible();
   });
@@ -1171,11 +1171,7 @@ describe('Projects list working set — AC-LRC-001/002', () => {
     // search text, so it is the row that must render as a card under this combined URL state.
     renderAt('/projects?filter=Ongoing&q=Innovate&view=cards');
     // The URL-driven filter segment is selected.
-    const statusTabs = screen.getByRole('tablist', { name: /status filter/i });
-    expect(within(statusTabs).getByRole('tab', { name: /^Ongoing$/ })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expectView(/status filter/i, 'Ongoing');
     // The URL-driven search is present in the search box.
     expect(screen.getByPlaceholderText(/Search projects/i)).toHaveValue('Innovate');
     // The URL-driven view renders card carriers.
@@ -1183,13 +1179,13 @@ describe('Projects list working set — AC-LRC-001/002', () => {
     // Re-rendering from the same URL (a refresh / copied link) reproduces the same controls.
     cleanup();
     renderAt('/projects?filter=Ongoing&q=Innovate&view=cards');
-    expect(within(screen.getByRole('tablist', { name: /status filter/i })).getByRole('tab', { name: /^Ongoing$/ })).toHaveAttribute('aria-selected', 'true');
+    expectView(/status filter/i, 'Ongoing');
   });
 
   it('AC-LRC-001: a control change writes ONE replace of the list URL (no history entry per click)', async () => {
     renderAt('/projects');
     const probe = screen.getByTestId('location-probe');
-    await userEvent.click(screen.getByRole('tab', { name: /^Ongoing$/ }));
+    await pickView(/status filter/i, 'Ongoing');
     expect(probe.dataset.search).toBe('?filter=Ongoing');
     // View change persists AND writes the URL in one event (kanban renders, the status filter
     // set moments earlier survives untouched — it is not a keystroke this event should drop).
@@ -1210,22 +1206,17 @@ describe('Projects list working set — AC-LRC-001/002', () => {
 
   it('AC-LRC-002: a dashboard ?filter= drill link keeps its intended subset selected on later control changes', async () => {
     renderAt('/projects?filter=my+projects', 'Engineer');
-    const statusTabs = screen.getByRole('tablist', { name: /status filter/i });
     // The dashboard drill lands on "My Projects" for an Engineer, and it stays the effective
     // filter (an inch-scrollable source) even after an unrelated URL edit is written.
-    expect(within(statusTabs).getByRole('tab', { name: /My Projects/i })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expectView(/status filter/i, 'My Projects');
   });
 
   it('filter round-trips through the URL (R2-c2b)', async () => {
     renderAt('/projects?filter=Ongoing');
-    const statusTabs = screen.getByRole('tablist', { name: /status filter/i });
-    expect(within(statusTabs).getByRole('tab', { name: /^Ongoing$/ })).toHaveAttribute('aria-selected', 'true');
+    expectView(/status filter/i, 'Ongoing');
 
     const probe = screen.getByTestId('location-probe');
-    await userEvent.click(within(statusTabs).getByRole('tab', { name: /^Completed$/ }));
+    await pickView(/status filter/i, 'Completed');
     await waitFor(() => expect(probe.dataset.search).toBe('?filter=Completed'));
   });
 });

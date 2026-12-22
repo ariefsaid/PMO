@@ -2,6 +2,7 @@
   "recordPlural": "procurements",
   "orphanCountNoun_one": "document",
   "orphanCountNoun_other": "documents",
+  "listCountShort": "{{count}} purchases",
   "listCountSummary": "{{count}} purchases, {{approval}} need approval",
   "quoteComparison": {
     "selected": "Selected",

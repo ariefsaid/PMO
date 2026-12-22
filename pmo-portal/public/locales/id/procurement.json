@@ -2,6 +2,7 @@
   "recordPlural": "pengadaan",
   "orphanCountNoun_one": "dokumen",
   "orphanCountNoun_other": "dokumen",
+  "listCountShort": "{{count}} pembelian",
   "listCountSummary": "{{count}} pembelian, {{approval}} perlu persetujuan",
   "quoteComparison": {
     "selected": "Dipilih",

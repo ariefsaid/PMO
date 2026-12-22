@@ -114,7 +114,7 @@ const SiteReports: React.FC = () => {
         value: status ?? '',
         onChange: (next) => setParam('status', next || null),
         ariaLabel: t('list.status', 'Status'),
-        semantics: 'toggle',
+        semantics: 'menu',
       }}
       filterBuilder={crewOptions.length === 0 ? undefined : (
         <ListFilterChips
@@ -137,7 +137,7 @@ const SiteReports: React.FC = () => {
     >
       <div className="space-y-3">
       <section aria-label={t('list.title', 'Reports')} className="space-y-3">
-        <IndividualDecisionNotice />
+        {mayValidate && list.data?.rows.some((row) => row.status === 'submitted') && <IndividualDecisionNotice />}
         {list.isPending ? (
           <ListState variant="loading" rows={4} />
         ) : list.isError ? (

@@ -50,8 +50,8 @@ export function incidentColumns(input: {
       lead: () => <RecordHeaderIcon variant="quiet"><Icon name="alert" /></RecordHeaderIcon>,
       cell: (i) => (
         <span className="block min-w-0" title={i.description ?? i.type}>
-          <span className="block truncate font-semibold">{t(`type.${i.type}`, i.type)}</span>
-          {i.description && <span className="block truncate text-xs font-normal text-muted-foreground">{i.description}</span>}
+          <span className="line-clamp-1 font-semibold">{t(`type.${i.type}`, i.type)}</span>
+          {i.description && <span className="line-clamp-1 text-xs font-normal text-muted-foreground">{i.description}</span>}
         </span>
       ),
       exportValue: (i) => i.type,
@@ -106,7 +106,7 @@ export function incidentColumns(input: {
       header: t('col.location', 'Location'),
       sortKey: 'location',
       cell: (i) => (
-        <span className="block min-w-0 break-words whitespace-normal text-muted-foreground" title={i.location ?? ''}>
+        <span className="line-clamp-2 min-w-0 break-words whitespace-normal text-muted-foreground" title={i.location ?? ''}>
           {i.location || '—'}
         </span>
       ),
