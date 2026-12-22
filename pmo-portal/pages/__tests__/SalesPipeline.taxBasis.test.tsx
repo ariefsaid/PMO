@@ -86,7 +86,9 @@ describe('OD-TAX-1 §2: the pipeline table states each deal’s own tax basis (#
   it('AC-TAX-306: labels an inclusive row and an exclusive row from the rows themselves', () => {
     renderPage();
     expect(within(rowFor('Inclusive Deal Alpha')).getByTestId('tax-basis')).toHaveAttribute('data-tax-basis', 'inclusive');
-    expect(within(rowFor('Exclusive Deal Beta')).getByTestId('tax-basis')).toHaveAttribute('data-tax-basis', 'exclusive');
+    // The note under the summary says "excl. PPN" once, so an exclusive row repeats no label; an inclusive row keeps its own.
+    expect(within(rowFor('Exclusive Deal Beta')).queryByTestId('tax-basis')).toBeNull();
+    expect(screen.getByText(/Amounts excl\. PPN/)).toBeInTheDocument();
   });
 
   it('AC-TAX-307: renders no basis where the row holds none, rather than falling back to the org default', () => {

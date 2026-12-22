@@ -80,7 +80,9 @@ const SalesPipeline: React.FC = () => {
   const unavailable = t('sales:funnel.unavailable', 'Not available');
   // The band sums open projects, so its summary condition also governs desktop card labels.
   const summarizesOpenExclusiveTaxBasis = canSummarizeExclusiveTaxBasis(m.openProjects);
-  const boardCaption = summarizesOpenExclusiveTaxBasis
+  // The note under the summary says it once for whichever view is open: the board reads the open deals, the table every deal.
+  const noteSaysExclusive = m.view === 'table' ? m.tableSummarizesExclusiveTaxBasis : summarizesOpenExclusiveTaxBasis;
+  const boardCaption = noteSaysExclusive
     ? t('sales:boardBasisAndChanceCaption', 'Amounts excl. PPN · % = chance to win')
     : t('sales:boardChanceCaption', '% = chance to win');
   // The three figures are the shared figure strip of the page card.
@@ -125,7 +127,7 @@ const SalesPipeline: React.FC = () => {
         after: <>
           {attentionDeals(m).length > 0 && <div className="min-w-0 border-b px-3 py-3"><NeedsAttentionCard m={m} onOpen={setPreview} compact omitCount omitLinks /></div>}
           <PipelineFunnel bare titleActions={outcomeLinks} projection={m.funnel} selectedIndex={m.stageIndex} stageLabel={m.stageLabel} onSelectStage={(s) => m.selectStage(s)} />
-          {m.view === 'kanban' && <p className="border-b px-3 py-2 text-control text-muted-foreground">{boardCaption}</p>}
+          <p className="border-b px-3 py-2 text-control text-muted-foreground">{boardCaption}</p>
         </>,
       } : undefined}
       layouts={{
@@ -186,6 +188,9 @@ const SalesPipeline: React.FC = () => {
         ],
       } : undefined}
       columnsConfig={m.state !== 'loading' && m.view === 'table' ? columnVisibility.columnsConfig : undefined}
+      footerCount={ready && m.isDesktop && m.view === 'table' && m.resultsComplete && m.filtered.length > 0
+        ? t('sales:results.footer', { from: 1, to: m.filtered.length, total: m.filtered.length, defaultValue: 'Showing {{from}}–{{to}} of {{total}}' })
+        : undefined}
       showing={m.state !== 'loading' && m.allResultsComplete ? { shown: m.filtered.length, total: m.allDeals.length } : undefined}
     >
       <SalesKanbanBoardTaxBasisContext.Provider value={summarizesOpenExclusiveTaxBasis}>
