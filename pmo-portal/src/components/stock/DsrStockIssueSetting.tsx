@@ -2,6 +2,7 @@ import { SettingFieldRow } from '@/src/components/admin/SettingFieldRow';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Switch } from '@/src/components/blocks/Switch';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SelectField } from '@/src/components/blocks/fields';
@@ -39,7 +40,7 @@ export const DsrStockIssueSetting: React.FC<{ deferred?: boolean; readOnly?: boo
   const apply = (enabled: boolean, items: 'all' | 'consumables') => deferred ? setDraft({ enabled, items }) : setSettings.mutate({ enabled, items }, { onSuccess: () => setError(''), onError: (e) => setError(errorText(e)) });
   return <>
     <SettingFieldRow label={t('dsrIssue.setting')} help={t('dsrIssue.settingHelp')} mark={<SettingsChangedMark changed={deferred && draft !== null && draft.enabled !== q.data?.enabled} />}>
-      <Checkbox label={t('dsrIssue.setting')} disabled={locked} checked={shown.enabled} onChange={(c) => apply(c === true, shown.items)}>{t('dsrIssue.setting')}</Checkbox>
+      <Switch label={t('dsrIssue.setting')} disabled={locked} checked={shown.enabled} onChange={(c) => apply(c, shown.items)} />
     </SettingFieldRow>
     {shown.enabled && <SettingFieldRow label={t('dsrIssue.items')} mark={<SettingsChangedMark changed={deferred && draft !== null && draft.items !== q.data?.items} />}>
       <SelectField label={t('dsrIssue.items')} hideLabel disabled={locked} value={shown.items} onChange={(v) => apply(true, v as 'all' | 'consumables')} options={[{ value: 'all', label: t('dsrIssue.itemsAll') }, { value: 'consumables', label: t('dsrIssue.itemsConsumables') }]} />

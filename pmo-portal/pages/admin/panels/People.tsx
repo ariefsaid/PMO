@@ -19,7 +19,7 @@ export default function PeoplePanel({ label }: PanelProps) {
       <SectionName name={label('people')} />
       {/* #3275: Administration keeps the people SETTINGS only — the register itself is HR › People. */}
       <AdministrationActions>
-        <Link to="/people" className="touch-target inline-flex min-h-9 items-center rounded-sm text-control font-medium text-primary-text underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" data-testid="administration-people-list-link">
+        <Link to="/people" className="touch-target inline-flex min-h-9 items-center rounded-sm text-control font-medium text-primary-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" data-testid="administration-people-list-link">
           {t('administration:people.openList', 'Open the people list')}
         </Link>
       </AdministrationActions>

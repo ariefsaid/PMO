@@ -19,7 +19,7 @@ export const SetupWorkflowSetting: React.FC = () => {
   const mayRead = mayConfigure || may('view', 'openingBalance');
   // Admin names come from the shared profile cache, and only for a role that can already view the user directory.
   const mayReadUsers = !mayConfigure && may('view', 'user');
-  const admins = useAssignableProfiles({ enabled: mayReadUsers, role: 'Admin' }).data?.filter((profile) => profile.role === 'Admin' && profile.status === 'active' && profile.full_name) ?? [];
+  const admins = useAssignableProfiles({ enabled: mayReadUsers, role: 'Admin' }).data?.filter((profile) => profile.status === 'active' && profile.full_name) ?? [];
   const setting = useSetupWorkflows(mayRead);
   const [draft, setDraft] = React.useState<boolean | null>(null);
   useSettingsSaveEntry(mayConfigure ? {

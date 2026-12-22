@@ -11,7 +11,7 @@ import { TextField } from '@/src/components/blocks/fields';
 import { ListState } from '@/src/components/blocks/ListState';
 
 export default function QuantityLimit() {
-  const { t } = useTranslation('quantityChanges');
+  const { t } = useTranslation(['quantityChanges', 'administration']);
   const saving = useContext(SettingsSaveContext)?.saving ?? false;
   const { realRole } = useEffectiveRole();
   const mayEdit = can('manage', 'quantityChange', { realRole });

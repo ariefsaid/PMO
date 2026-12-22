@@ -69,7 +69,7 @@ const TypeRow: React.FC<{ type: PurchaseType | null; canManage: boolean; nextPos
       {canManage && (
         <>
           <span className="flex min-h-10 flex-wrap items-center gap-2 md:mt-6">
-            {!pageSave && <Button variant={type ? 'outline' : 'primary'} size="sm" disabled={!dirty || !name.trim()} loading={m.upsert.isPending} onClick={() => { void save().catch(() => undefined); }}>
+            {(!pageSave || !type) && <Button variant={type ? 'outline' : 'outline'} size="sm" disabled={!dirty || !name.trim()} loading={m.upsert.isPending} onClick={() => { void save().catch(() => undefined); }}>
               {type ? t('settings.save', 'Save') : t('settings.add', 'Add type')}
             </Button>}
             {type && <Button variant="outline" size="sm" onClick={() => setActive(!active)}>{active ? t('settings.retire', 'Retire') : t('settings.restore', 'Restore')}</Button>}
