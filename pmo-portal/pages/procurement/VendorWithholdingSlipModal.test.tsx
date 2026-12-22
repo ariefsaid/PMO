@@ -297,6 +297,7 @@ describe('AC-BUPOT-017 capture form', () => {
     expect(recordBtn).toBeEnabled();
     fireEvent.click(recordBtn);
     expect(h.save).not.toHaveBeenCalled();
+    await waitFor(() => expect(slipDateInput).toHaveFocus());
     expect(screen.getByText('Choose a slip date no later than today.')).toBeInTheDocument();
 
     // Valid slip date, future tax period: same, the press refuses and focuses the month
@@ -305,6 +306,7 @@ describe('AC-BUPOT-017 capture form', () => {
     expect(recordBtn).toBeEnabled();
     fireEvent.click(recordBtn);
     expect(h.save).not.toHaveBeenCalled();
+    await waitFor(() => expect(taxPeriodInput).toHaveFocus());
     expect(screen.getByText('Choose a tax month no later than the current month.')).toBeInTheDocument();
 
     // Valid tax period enables submission
