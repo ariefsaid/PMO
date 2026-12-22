@@ -270,6 +270,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
       figuresLabel={t('financeHub:hub.areas', 'Finance areas')}
       tiles={[]}
       header={<><PageHeader
+        actionBesideOnPhone
         title={t('financeHub:hub.title', 'Finance')}
         subtitleLine={<FigureHiddenLine compact />}
         help={<>
