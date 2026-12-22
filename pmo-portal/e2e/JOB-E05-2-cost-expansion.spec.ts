@@ -49,6 +49,8 @@ test('a project manager opens equipment days, its source and the filtered ledger
   expect(href).toBeTruthy();
   await record.click();
   await expect(page).toHaveURL(new RegExp(href!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  // The address changes before the next page draws. Going back before then keeps the category open, and the click below closes it.
+  await expect(category).toBeHidden();
   await page.goBack();
   await category.getByRole('button').click();
   await item.getByRole('button').click();
