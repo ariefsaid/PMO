@@ -99,6 +99,7 @@
     "engineerTasks": "tugas lewat tenggat atau jatuh tempo minggu ini",
     "myTaskOverdueOne": "tugas lewat tenggat",
     "myTaskOverdueOther": "tugas lewat tenggat",
+    "myTasksLoading": "Tugas Anda",
     "myTaskDueTodayOne": "tugas jatuh tempo hari ini",
     "myTaskDueTodayOther": "tugas jatuh tempo hari ini",
     "returnedExpense": "klaim biaya dikembalikan",

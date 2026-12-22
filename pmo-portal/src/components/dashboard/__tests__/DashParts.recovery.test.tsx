@@ -24,6 +24,14 @@ afterEach(() => {
 });
 
 describe('dashboard personal task recovery (#3546)', () => {
+  it('keeps the place of the tasks figure as a waiting block while that read runs, so the row does not shrink', () => {
+    Object.assign(tasks, { isPending: true, fetchStatus: 'fetching' });
+    render(queue());
+    const cell = screen.getByText('Your tasks').closest('li');
+    expect(cell).toHaveAttribute('aria-busy', 'true');
+    expect(cell!.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+  });
+
   it('keeps other work accessible and retries only the failed personal task read', () => {
     tasks.isError = true;
     render(queue());
@@ -161,5 +169,10 @@ describe('the hold height belongs to loading and failed states only', () => {
     view.unmount();
     rows({ error: true });
     expect(body().className).toContain('min-h-[378px]');
+  });
+
+  it('keeps the Delivery column in its place while the delivery read runs', () => {
+    rows({ deliveryPending: true, rows: [{ id: 'p1', name: 'Pump', reason: null, delivery: null, budgetUsed: null, status: 'Ongoing Project' } as never] });
+    expect(screen.getAllByText('Delivery').length).toBeGreaterThan(0);
   });
 });

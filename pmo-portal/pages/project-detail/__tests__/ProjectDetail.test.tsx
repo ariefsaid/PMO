@@ -695,6 +695,18 @@ describe('ProjectDetail shell (decomposition)', () => {
 
 });
 
+it('keeps the four header facts as waiting blocks and names the waiting sections while the overview read runs', async () => {
+ statementStartup.overview.isLoading = true;
+ (statementStartup.overview as { isPending?: boolean }).isPending = true;
+ roleBox.value = 'Finance';
+ render(<QueryClientProvider client={freshClient()}><MemoryRouter initialEntries={['/projects/p1']}><ToastProvider><Routes><Route path='/projects/:projectId' element={<ProjectDetail />} /></Routes></ToastProvider></MemoryRouter></QueryClientProvider>);
+ const panel = await screen.findByTestId('project-detail-panel-loading');
+ expect(within(panel).getByRole('heading', { name: 'Money position' })).toBeInTheDocument();
+ expect(within(panel).getByRole('heading', { name: 'Budget' })).toBeInTheDocument();
+ expect(screen.getByTestId('project-facts-pending').querySelectorAll('[data-slot="skeleton"]')).toHaveLength(4);
+ delete (statementStartup.overview as { isPending?: boolean }).isPending;
+});
+
 it('starts the guarded statement catalogue while the independent overview snapshot is pending', async () => {
  statementStartup.overview.isLoading = true;
  roleBox.value = 'Finance';

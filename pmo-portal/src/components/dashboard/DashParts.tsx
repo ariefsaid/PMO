@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Card, CardHead } from '@/src/components/blocks/Card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
 import { Icon } from '@/src/components/blocks/Icon';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { loadingCopy } from '@/src/lib/i18n/loading';
@@ -36,6 +37,8 @@ export interface WaitRow {
   tone: DashTone;
   /** The read behind this row failed: the row keeps its label, shows the failure in place of the count and offers Retry. */
   failed?: boolean;
+  /** The read behind this row is still running: the cell keeps its place as a waiting block, so the row does not change size when the figure arrives. */
+  loading?: boolean;
   /** The failed cell's read is running again: the message stays and the button shows the spinner. */
   retrying?: boolean;
 }
@@ -249,7 +252,15 @@ const FailedWaitItem: React.FC<{ row: WaitRow; band: boolean; onRetry: () => voi
   );
 };
 
-const WaitItem: React.FC<{ row: WaitRow; band?: boolean; onRetry?: () => void; retrying?: boolean }> = ({ row, band = false, onRetry, retrying }) => row.failed && onRetry ? <FailedWaitItem row={row} band={band} onRetry={onRetry} retrying={retrying} /> : band ? (
+/** A queue cell whose read is still running: its label stays, a waiting block stands where the count will be. */
+const LoadingWaitItem: React.FC<{ row: WaitRow; band: boolean }> = ({ row, band }) => (
+  <li aria-busy="true" className={cn('min-h-[84px] py-2.5', band && 'min-[900px]:px-[var(--panel-inset)] min-[900px]:first:pl-0 min-[900px]:last:pr-0')}>
+    <span className="block break-words text-control font-medium text-foreground">{row.label}</span>
+    <Skeleton aria-hidden="true" className="mt-2 h-6 w-16" />
+  </li>
+);
+
+const WaitItem: React.FC<{ row: WaitRow; band?: boolean; onRetry?: () => void; retrying?: boolean }> = ({ row, band = false, onRetry, retrying }) => row.loading ? <LoadingWaitItem row={row} band={band} /> : row.failed && onRetry ? <FailedWaitItem row={row} band={band} onRetry={onRetry} retrying={retrying} /> : band ? (
   // In a band each kind is a figure: the count large, what it counts under it, the chevron pinned to the cell's edge.
   <li className="min-[900px]:px-[var(--panel-inset)] min-[900px]:first:pl-0 min-[900px]:last:pr-0">
     <Link
@@ -361,7 +372,8 @@ export const DashboardWaitsOnYou: React.FC<{
   const total = count !== undefined
     ? taskRows.reduce((sum, row) => sum + row.count, 0) + count
     : undefined;
-  const rowsWithTasks = [...taskRows, ...rows].map((row) => (overdueOnly && row.tone === 'warn' ? { ...row, tone: 'neutral' as const } : row));
+  const waitingTasks = tasksEnabled && tasks.isPending && tasks.fetchStatus === 'fetching' && taskRows.length === 0 && rows.length > 0;
+  const rowsWithTasks = [...(waitingTasks ? [{ id: 'my-tasks-loading', count: '', label: t('needs.myTasksLoading', 'Your tasks'), href: '/my-tasks', tone: 'neutral' as const, loading: true }] : []), ...taskRows, ...rows].map((row) => (overdueOnly && row.tone === 'warn' ? { ...row, tone: 'neutral' as const } : row));
   const taskWaiting = tasksEnabled && tasks.isPending && tasks.fetchStatus === 'fetching';
   const readWaiting = waiting ?? pending;
 
@@ -446,10 +458,12 @@ export const ProjectRows: React.FC<{
   testId?: string;
   /** Rows the loading and failed states hold (default 5). */
   skeletonRows?: number;
-}> = ({ title, rows, pending = false, error = false, retrying = false, holdClass, onRetry, allLink, emptyLabel, footer, testId = 'project-rows', skeletonRows = 5 }) => {
+  /** The delivery read is still running: the Delivery column keeps its place with a dash until the figures arrive. */
+  deliveryPending?: boolean;
+}> = ({ title, rows, pending = false, error = false, retrying = false, holdClass, onRetry, allLink, emptyLabel, footer, deliveryPending = false, testId = 'project-rows', skeletonRows = 5 }) => {
   const { t } = useTranslation('dashboard');
   const { t: ts } = useTranslation('status');
-  const showDelivery = rows.some((row) => row.delivery !== null);
+  const showDelivery = deliveryPending || rows.some((row) => row.delivery !== null);
   const showBudget = rows.some((row) => row.budgetUsed !== null);
   const showReason = rows.some((row) => row.reason);
   const showStructuredNeeds = rows.some((row) => row.needs !== undefined);
