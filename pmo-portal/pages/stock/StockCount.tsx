@@ -28,7 +28,7 @@ import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useStockDocument, useStockDocumentCosts, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockOnHand, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
-import { isPositiveDecimal, isWholeQuantity, normalizeDecimal, subtractDecimal } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, normalizeDecimal, parseUnitCost, subtractDecimal } from '@/src/lib/stockFormat';
 import type { StockDocumentDetail, StockDocumentInput, StockLineCost, StockLineInput } from '@/src/lib/db/stockDocuments';
 
 type WriteOffKind = 'adjustment' | 'count';
@@ -36,7 +36,6 @@ type WriteOffKind = 'adjustment' | 'count';
 interface Line { key: number; itemId: string | null; counted: string; quantity: string; direction: 'in' | 'out'; unitCost: string; costOnFile?: boolean }
 const blank = (key: number, itemId: string | null = null): Line => ({ key, itemId, counted: '', quantity: '', direction: 'out', unitCost: '' });
 const COUNTED = /^\d+(\.\d{1,3})?$/;
-const COST = /^\d+(\.\d{1,4})?$/;
 
 /**
  * One count/adjustment line. Memoised on primitives (#2103): a 500-line count used to re-render every
@@ -274,9 +273,10 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
       if (!l.itemId) e[`item${l.key}`] = t('form.errors.item');
       else if (kind === 'count' && seen.has(l.itemId)) e[`item${l.key}`] = t('count.errors.duplicate');
       if (l.itemId) seen.add(l.itemId);
-      const cost = normalizeDecimal(l.unitCost);
+      const parsedCost = parseUnitCost(l.unitCost);
+      const cost = parsedCost ?? '';
       const sys = systemOf(l.itemId);
-      if (cost && !COST.test(cost)) e[`cost${l.key}`] = t('form.errors.unitCost');
+      if (parsedCost === null) e[`cost${l.key}`] = t('form.errors.unitCost');
       if (kind === 'count') {
         const c = normalizeDecimal(l.counted);
         if (!COUNTED.test(c)) e[`qty${l.key}`] = t('count.errors.counted');

@@ -1,4 +1,4 @@
-import { formatCurrencyDecimal4, formatDecimalString, formatExactMoney } from '@/src/lib/format';
+import { formatCurrencyDecimal4, formatDecimalString, formatExactMoney, normalizeLocalizedDecimal } from '@/src/lib/format';
 
 /** Exact decimal-string formatting: `Intl.NumberFormat` accepts a numeric string and keeps all digits (NFR-STK-007). */
 export function formatQuantity(value: string, locale: string): string {
@@ -18,6 +18,18 @@ export const isWholeQuantity = (value: string): boolean => /^-?\d+(\.0+)?$/.test
 
 /** A user-typed quantity in a decimal-comma locale becomes the dot form the RPC takes. */
 export const normalizeDecimal = (raw: string): string => raw.trim().replace(',', '.');
+/**
+ * A typed unit cost as the plain dot decimal the RPC takes, read in the viewer's number convention:
+ * Indonesian "85.000" is 85000 and "85,5" is 85.5, English "85,000" is 85000. '' for blank text.
+ * null when the text is not a valid cost under that convention (wrong grouping, e.g. "85.5" in
+ * Indonesian, a negative, or more than 4 decimals), so ambiguous text is refused, never guessed.
+ */
+export function parseUnitCost(raw: string, locale?: string): string | null {
+  const text = raw.trim();
+  if (text === '') return '';
+  const value = normalizeLocalizedDecimal(text, 4, locale);
+  return value !== null && /^\d+(\.\d{1,4})?$/.test(value) ? value : null;
+}
 export const isPositiveDecimal = (v: string): boolean => /^\d+(\.\d{1,3})?$/.test(v) && /[1-9]/.test(v);
 
 const scaled = (v: string, places = 3): bigint => { const [i, f = ''] = v.trim().split('.'); const neg = i.startsWith('-'); const n = BigInt(i.replace('-', '') + f.padEnd(places, '0').slice(0, places)); return neg ? -n : n; };
