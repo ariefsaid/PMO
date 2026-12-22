@@ -101,4 +101,14 @@ describe('breakdown section states', () => {
     expect(screen.getAllByTestId(/^wo-cost-figure-/)).toHaveLength(6);
     expect(screen.getAllByRole('button', { name: /retry/i })).toHaveLength(7);
   });
+  it('opens the whole cost ledger from one link under the breakdown, so every cost record stays reachable', () => {
+    const onOpenLedger = vi.fn();
+    const rollupLine = { source: 'vendor_bill', recordId: '1', projectId: 'p', workOrderId: 'w', disciplineId: null, occurredOn: null, reference: 'Invoice', currency: 'IDR', amount: '100.00', reason: 'counted', quantity: null, quantityUnit: null, personId: null };
+    const workOrders = [{ id: 'w', woNumber: 'W1', title: 'Work', status: 'Issued', currency: 'IDR', revenue: '0.00', revenueComplete: true }];
+    const data = { workOrders, plans: [], split: null, rollup: { restricted: false, workOrders: [{ workOrderId: 'w', plan: { direct_budget: null, indirect_budget: null }, direct: '100.00', allocated: null, lines: [rollupLine], directByCategory: { invoice: '100.00' }, disciplines: [], otherCurrency: [], directMargin: { amount: null }, result: { amount: null } }] } } as never;
+    const group = { source: 'timesheet_entry', lines: [{ source: 'timesheet_entry', recordId: 't1' }, { source: 'timesheet_entry', recordId: 't2' }], totals: [], disciplines: [], restricted: false } as never;
+    render(<I18nextProvider i18n={i18n('en')}><MemoryRouter><PlanVsActualSection workOrderId="w" onOpenLedger={onOpenLedger} ledgerGroups={[group]} query={{ data, isPending: false, isError: false, refetch: vi.fn() }} disciplines={[]} /></MemoryRouter></I18nextProvider>);
+    screen.getByTestId('wo-cost-ledger-open').click();
+    expect(onOpenLedger).toHaveBeenCalled();
+  });
 });

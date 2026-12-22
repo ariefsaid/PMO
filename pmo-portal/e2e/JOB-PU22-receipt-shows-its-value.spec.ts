@@ -9,6 +9,7 @@ import { signIn } from './helpers';
 import { orgToday } from './support/jobJourney';
 import { serviceClient, SEED_SUPPLIER_ID } from './procurement-fixture';
 import { openWorkOrderArea } from './support/workOrderArea';
+import { openCostLedger } from './costLedger';
 
 test.setTimeout(120_000);
 
@@ -206,6 +207,7 @@ test('JOB-PU22 the receipt row shows its value read from the order lines (Rp 45 
   await expect(page.getByRole('heading', { name: woNumber })).toBeVisible({ timeout: 20_000 });
 
   // Assert goods receipt commitment explanation: no bill recorded, so 0 recognized direct cost
+  await openCostLedger(page);
   const receiptGroup = page.getByTestId('cost-group-goods_receipt');
   await expect(receiptGroup).toBeVisible({ timeout: 15_000 });
   const commitment = page.getByTestId('cost-commitment-goods_receipt');

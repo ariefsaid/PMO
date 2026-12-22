@@ -63,15 +63,15 @@ test('a project manager reads two actual cost categories on desktop and phone, w
       for (const [category, actual] of [['equipment', '300'], ['claims', '125']]) {
         const row = table.getByTestId('wo-category-' + category);
         await expect(row).toContainText('No plan');
-        await expect(row).toContainText('Unknown');
+        await expect(row).toContainText('Not known yet');
         await expect(row).toContainText(actual);
       }
       if (width === 390) {
         await waitForFonts(page);
-        const cards = table.getByTestId('dt-card-branch');
-        await expect(cards).toBeVisible();
-        await expect(table.getByTestId('dt-table-branch')).toHaveCount(0);
-        const card = cards.getByTestId('wo-category-equipment');
+        // On a phone the rows are stacked: no table, one block per category.
+        await expect(table.getByRole('table')).toHaveCount(0);
+        const card = table.getByTestId('wo-category-equipment');
+        await expect(card).toBeVisible();
         for (const label of ['Plan', 'Actual', 'Difference']) await expect(card.locator('dt', { hasText: label })).toBeVisible();
         const labelPositions = await card.locator('dt').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
         expect(labelPositions.every((top, i) => i === 0 || top > labelPositions[i - 1])).toBe(true);
