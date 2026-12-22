@@ -427,6 +427,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                         autoComplete="off"
                         value={l.quantity}
                         onChange={(v) => setLine(l.key, { quantity: v })}
+                        hideHelper={!(kind === 'return' && src)}
                         helper={kind === 'return' && src ? t('form.issuedHelper', { qty: src.quantity, unit: stockUnitCode(src.item?.unit.code ?? '', t) }) : unitCodeOfLine(l) ? t('form.qtyUnitHelp', 'Enter the quantity in {{unit}}.', { unit: stockUnitCode(unitCodeOfLine(l), t) }) : undefined}
                         error={fieldErrors[`qty${l.key}`]}
                       />
@@ -458,7 +459,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                       </div>
                     )}
                     {lines.length > 1 && (
-                      <Button type="button" variant="ghost" size="sm" className="absolute right-2 top-1.5" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                      <Button type="button" variant="ghost" size="sm" className="mt-2 sm:absolute sm:right-2 sm:top-1.5 sm:mt-0" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
                         <Icon name="trash" />
                         {t('form.removeLine')}
                       </Button>

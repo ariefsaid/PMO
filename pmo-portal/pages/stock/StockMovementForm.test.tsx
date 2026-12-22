@@ -145,6 +145,11 @@ describe('StockMovementForm', () => {
     expect(quantity.closest('.grid')).toBe(cost.closest('.grid'));
     expect(quantity.closest('.grid')?.className).toContain('repeat(2,minmax(0,1fr))]!');
     expect(screen.getByLabelText(/^Date/).closest('.grid')).toBe(screen.getByLabelText(/^Note/).closest('.grid'));
+    await userEvent.click(screen.getByRole('button', { name: 'Add another line' }));
+    const remove = screen.getAllByRole('button', { name: 'Remove line' })[0];
+    // Top right of the line from sm up; below the fields on a phone, where a long label would run under it.
+    expect(remove.className).toContain('sm:absolute');
+    expect(remove.className).not.toMatch(/(^|\s)absolute(\s|$)/);
   });
 
   it('the ready transfer primary names its result and the number of items', async () => {
