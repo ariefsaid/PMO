@@ -203,15 +203,19 @@ const WaitGroups: React.FC<{
             ? t('home.queueMissingSources', '{{sources}} not loaded yet, so the count may rise.', { sources: missingSources.join(', ') })
             : t('home.queueBreakdownPartial', 'Some sources are still loading or unavailable, so these counts may rise.')}</p>
         )}
-        <p data-testid="waits-strip" className="text-control font-medium tabular">{t('home.waitsStrip', '{{decide}} to decide · {{follow}} follow-up · {{own}} your own', { decide: decisions, follow: followUp ?? '…', own: own ?? '…' })}</p>
+        <p data-testid="waits-strip" className="text-control font-medium tabular">{[
+          decisions > 0 && t('home.waitsStripDecide', '{{n}} to decide', { n: decisions }),
+          (followUp ?? 1) > 0 && t('home.waitsStripFollow', '{{n}} follow-up', { n: followUp ?? '…' }),
+          (own ?? 1) > 0 && t('home.waitsStripOwn', '{{n}} your own', { n: own ?? '…' }),
+        ].filter(Boolean).join(' · ')}</p>
         <details data-testid="waits-howcounted" className="text-control text-muted-foreground">
           <summary className="cursor-pointer font-medium text-primary-text">{t('home.howCounted', 'How this is counted')}</summary>
           <p className="mt-1">{t('home.howCountedBody', 'Each entry is one line in a list below. A record that fits two lists is one entry in each.')}</p>
         </details>
         <Tabs defaultValue="decide">
           <TabsList variant="line" className="w-full justify-start gap-4 border-b border-border">
-            <TabsTrigger value="decide" className="flex-none gap-2 group-data-[orientation=horizontal]/tabs:after:!bottom-[-4px]">{t('home.groupDecide', 'To decide')}<GroupCount value={decisions} atLeast={!complete} /></TabsTrigger>
-            <TabsTrigger value="follow" className="flex-none gap-2 group-data-[orientation=horizontal]/tabs:after:!bottom-[-4px]">{t('home.groupFollowUp', 'Follow-up work')}<GroupCount value={followUp} atLeast={!complete} /></TabsTrigger>
+            <TabsTrigger value="decide" className="flex-none gap-2 group-data-[orientation=horizontal]/tabs:after:!bottom-[-4px] max-[640px]:group-data-[orientation=horizontal]/tabs:after:!bottom-[5.5px]">{t('home.groupDecide', 'To decide')}<GroupCount value={decisions} atLeast={!complete} /></TabsTrigger>
+            <TabsTrigger value="follow" className="flex-none gap-2 group-data-[orientation=horizontal]/tabs:after:!bottom-[-4px] max-[640px]:group-data-[orientation=horizontal]/tabs:after:!bottom-[5.5px]">{t('home.groupFollowUp', 'Follow-up work')}<GroupCount value={followUp} atLeast={!complete} /></TabsTrigger>
           </TabsList>
           <TabsContent value="decide" data-testid="waits-col-decide" className="min-w-0"><ul className="divide-y divide-border">{lead}</ul></TabsContent>
           <TabsContent value="follow" data-testid="waits-col-follow" className="min-w-0"><ul className="divide-y divide-border">{work.map((row) => <WaitItem key={row.id} row={row} />)}</ul></TabsContent>
