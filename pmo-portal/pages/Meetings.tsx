@@ -329,9 +329,8 @@ const Meetings: React.FC = () => {
           loadMoreError={isFetchNextPageError ? { title: tMeetings('list.loadMoreFailed', "Couldn't load more meetings") } : undefined}
           onLoadMore={() => void fetchNextPage()}
           state={rows.length === 0 ? 'empty' : undefined}
-          emptyTitle={t('meetings.table.emptyTitle', 'No meetings match')}
-          emptyActionVariant="outline"
-            emptyAction={{ label: t('meetings.table.clearFilters', 'Clear filters'), onClick: clear }}
+          recordName={tMeetings('list.recordName', 'meetings')}
+          filteredEmpty={{ onClearFilters: clear }}
           tableId="meetings"
         />
       )}

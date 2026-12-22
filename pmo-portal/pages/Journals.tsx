@@ -62,6 +62,7 @@ const JournalsPage: React.FC = () => {
   const kindFilter = chipFilters.kind ?? '';
   const statusFilter = chipFilters.status ?? '';
   const originFilter = chipFilters.origin ?? '';
+  const filtering = Boolean(search.trim() || kindFilter || statusFilter || originFilter);
   const rows = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
     return all.filter((r) => {
@@ -164,7 +165,7 @@ const JournalsPage: React.FC = () => {
         </Button>
       </CanWrite> : undefined}
       filterBuilder={<div className="flex min-w-0 flex-wrap items-end gap-3">
-        <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2">
+        <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-[9.5rem_9.5rem]">
           <DateField label={t('journals:list.from', 'From')} value={range.from} max={range.to}
             onChange={(v) => { if (v) setRange((r) => ({ ...r, from: v })); }} />
           <DateField label={t('journals:list.to', 'To')} value={range.to} min={range.from}
@@ -223,9 +224,11 @@ const JournalsPage: React.FC = () => {
           }}
           rowLabel={(r) => t('journals:list.rowLabel', 'Open {{memo}}', { memo: r.memo ?? r.ledger_name ?? '' })}
           state={rows.length === 0 ? 'empty' : undefined}
-          emptyTitle={search.trim() ? t('journals:list.noMatch', 'No journals match this search') : t('journals:list.empty', 'No journals in these dates')}
+          recordName={t('journals:list.recordName', 'journals')}
+          filteredEmpty={filtering && all.length > 0 ? { onClearFilters: () => { setSearch(''); setChipFilters({}); } } : undefined}
+          emptyTitle={t('journals:list.empty', 'No journals in these dates')}
           emptySub={t('journals:list.emptySub', 'Journals appear here for the selected dates.')}
-          emptyAction={canCreate && !search.trim() ? { label: t('journals:actions.new', 'New journal'), onClick: () => setForm({}) } : undefined}
+          emptyAction={canCreate ? { label: t('journals:actions.new', 'New journal'), onClick: () => setForm({}) } : undefined}
           emptyActionVariant="outline"
           tableId="journals-table" />
       )}

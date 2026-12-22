@@ -260,7 +260,7 @@ describe('/equipment/assets list (S6.4)', () => {
       h.assetPages = page([asset('a1', 'EQU-1', 'Loader 1')], { hasNextPage: false, total: 1 });
       renderPage();
       await user.type(screen.getByRole('searchbox', { name: 'Search assets' }), 'Grader');
-      expect(screen.getByText('No assets match')).toBeInTheDocument();
+      expect(screen.getByText('No assets match these filters.')).toBeInTheDocument();
       expect(screen.queryByText('No assets yet')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
     });

@@ -171,12 +171,12 @@ const EquipmentAssetsPage: React.FC = () => {
             groupBy={group === 'none' ? undefined : (a) => (a.ownership === 'rented' ? t('equipment:assets.rented', 'Rented') : t('equipment:assets.owned', 'Owned'))}
             groupHeaderSpan
             state={rows.length === 0 ? 'empty' : undefined}
+            recordName={t('equipment:assets.recordName', 'assets')}
+            filteredEmpty={filtering && !partialMiss ? { onClearFilters: () => { setSearch(''); setOwnership(''); setUnit(''); } } : undefined}
             emptyTitle={!filtering ? t('equipment:assets.empty', 'No assets yet')
-              : partialMiss ? t('equipment:assets.noLoadedMatch', 'No loaded assets match')
-              : t('equipment:assets.noMatch', 'No assets match')}
+              : t('equipment:assets.noLoadedMatch', 'No loaded assets match')}
             emptySub={!filtering ? t('equipment:assets.emptySub', 'Add the machines crews log their hours against.')
-              : partialMiss ? t('equipment:assets.noLoadedMatchSub', 'More assets can be searched. Load more to keep looking.')
-              : t('equipment:assets.noMatchSub', 'Change or clear the search and filters.')}
+              : t('equipment:assets.noLoadedMatchSub', 'More assets can be searched. Load more to keep looking.')}
             emptyAction={partialMiss
               ? { label: t('equipment:assets.loadMore', 'Load more'), onClick: () => { if (!isFetchingNextPage) void fetchNextPage(); } }
               : !filtering && may('create', 'equipmentAsset', writeCtx)

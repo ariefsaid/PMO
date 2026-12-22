@@ -46,6 +46,7 @@
     "oneMeeting": "1 rapat",
     "loadedCount": "{{count}} rapat dimuat, masih ada lainnya",
     "loadMore": "Muat lebih banyak",
+    "recordName": "rapat",
     "loadMoreFailed": "Gagal memuat rapat berikutnya",
     "mayBeMissing": "Sebagian hasil mungkin tidak tampil. Cari lagi untuk mencoba ulang."
   },

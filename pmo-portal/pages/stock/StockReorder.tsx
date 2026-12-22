@@ -196,12 +196,16 @@ const StockReorder: React.FC = () => {
       <IndividualDecisionNotice purchase />
       {!canEdit && <p className="mb-3 text-control text-muted-foreground">{t('reorder.readOnlyHint')}</p>}
 
-      <h2 className="mb-2 text-base font-semibold">{t('reorder.worklist.title')}</h2>
+      <h2 className="mb-2 px-3 text-base font-semibold">{t('reorder.worklist.title')}</h2>
       {state === 'loading' && <ListState variant="loading" rows={4} framed />}
       {state === 'error' && (
         <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} retrying={retry.retrying} onRetry={retry.button.onClick} />
       )}
-      {state === 'empty' && <ListState variant="empty" icon="folder" title={t('reorder.worklist.emptyTitle')} sub={t('reorder.worklist.emptySub')} />}
+      {state === 'empty' && <DataTable<BelowReorderRow> rows={[]} columns={columns} rowKey={(r) => `${r.itemId}:${r.warehouseId}`} state="empty"
+        recordName={t('reorder.worklist.recordName', 'items')}
+        emptyTitle={t('reorder.worklist.emptyTitle')} emptySub={t('reorder.worklist.emptySub')}
+        filteredEmpty={loaded.length > 0 ? { onClearFilters: () => { setSearch(''); pick(itemId, ''); } } : undefined}
+        tableId="stock-below-reorder" accessibleName={t('reorder.worklist.title')} />}
       {state === undefined && (
         <DataTable<BelowReorderRow>
           rows={rows}

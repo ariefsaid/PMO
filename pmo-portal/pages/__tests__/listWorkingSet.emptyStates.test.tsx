@@ -284,7 +284,7 @@ describe('AC-LRC-012 — Meetings', () => {
     renderList(Meetings);
     await addBuilderFilter(userEvent.setup(), 'Filter by project', { value: 'Harbour Upgrade' });
     expect(await screen.findByText(/No meetings match/i)).toBeInTheDocument();
-    const clear = screen.getByRole('button', { name: /Clear filters/i });
+    const clear = screen.getByRole('button', { name: /Clear all filters/i });
     await userEvent.click(clear);
     expect(await screen.findByText('Kickoff')).toBeInTheDocument();
   });

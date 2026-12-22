@@ -245,31 +245,20 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
       toolbarCount={!isPending && !isError && !isPlaceholderData && allTotal !== undefined
         ? listCountText(t, { shown: total, total: allTotal, noun: t('countNoun', { count: allTotal, defaultValue_one: 'incident', defaultValue_other: 'incidents' }) })
         : undefined}
-      primaryAction={
-        closingReportSettings?.enabled ? (
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={() => navigate('/incidents/closing-time')}
-              data-testid="incidents-closing-report-btn"
-            >
-              <Icon name="reports" />
-              {t('viewClosingReport', 'Closing-time report')}
-            </Button>
-            {canCreate && (
-              <Button variant="primary" onClick={() => setFormTarget({ incident: null })}>
-                <Icon name="plus" />
-                {t('file', 'File incident')}
-              </Button>
-            )}
-          </div>
-        ) : canCreate ? (
-          <Button variant="primary" onClick={() => setFormTarget({ incident: null })}>
-            <Icon name="plus" />
-            {t('file', 'File incident')}
-          </Button>
-        ) : null
-      }
+      // The closing-time report is a secondary action: it sits in the header beside Export on a wide screen and in
+      // Options on a phone, so the primary stays whole in the header.
+      headerSecondaryActions={closingReportSettings?.enabled ? (
+        <Button variant="outline" onClick={() => navigate('/incidents/closing-time')} data-testid="incidents-closing-report-btn">
+          <Icon name="reports" />
+          {t('viewClosingReport', 'Closing-time report')}
+        </Button>
+      ) : undefined}
+      primaryAction={canCreate ? (
+        <Button variant="primary" onClick={() => setFormTarget({ incident: null })}>
+          <Icon name="plus" />
+          {t('file', 'File incident')}
+        </Button>
+      ) : null}
       // #1991: the page holds ONE server page; Export still delivers EVERY incident matching
       // the current status/search, read at click time.
       exportImport={{
@@ -372,9 +361,8 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
           pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
           total={total}
           state={(rows ?? []).length === 0 ? 'empty' : undefined}
-          emptyTitle={t('empty.noMatchTitle', 'No incidents match your filters')}
-          emptySub={t('empty.noMatchSub', 'Try a different status or clear the search.')}
-          emptyAction={{ label: t('action.clearFilters', 'Clear filters'), onClick: () => clear() }}
+          recordName={t('empty.recordName', 'incidents')}
+          filteredEmpty={{ onClearFilters: () => clear() }}
           tableId="incidents"
         />
       )}
