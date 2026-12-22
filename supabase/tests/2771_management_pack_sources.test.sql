@@ -116,7 +116,7 @@ begin
   when 'orders' then
     select coalesce(jsonb_agg(jsonb_build_object('id',w.id,'wo_number',w.wo_number,'title',w.title,'status',w.status,'currency',w.currency) order by w.id),'[]'::jsonb) into v from work_orders w where w.project_id=p_id;
   when 'plans' then
-    select coalesce(jsonb_agg(jsonb_build_object('id',l.id,'work_order_id',l.work_order_id,'section_id',l.section_id,'discipline_id',l.discipline_id,'kind',l.kind,'value',l.value::text,'note',l.note) order by l.id),'[]'::jsonb) into v from work_order_plan_lines l where l.project_id=p_id;
+    select coalesce(jsonb_agg(jsonb_build_object('id',l.id,'work_order_id',l.work_order_id,'section_id',l.section_id,'discipline_id',l.discipline_id,'category_id',l.category_id,'kind',l.kind,'value',l.value::text,'note',l.note) order by l.id),'[]'::jsonb) into v from work_order_plan_lines l where l.project_id=p_id;
   when 'split' then
     select coalesce(jsonb_agg(jsonb_build_object('work_order_id',s.work_order_id,'percent',s.percent) order by s.work_order_id),'[]'::jsonb) into v from project_shared_cost_splits s where s.project_id=p_id;
   when 'billing' then

@@ -32,6 +32,7 @@ export type Action =
   | 'create'
   | 'edit'
   | 'archive'
+  | 'restore'
   | 'delete'
   | 'transition'
   | 'editContractValue'
@@ -179,6 +180,7 @@ export type Entity =
   | 'taskTemplate'
   | 'workOrderCheck'
   | 'costDiscipline'
+  | 'costCategory'
   | 'workOrderList'
   | 'billMatch'
   | 'billingWork'
@@ -259,6 +261,8 @@ export interface PolicyContext {
   builtInRoleKey?: string | null;
   /** 2290: built-in job role keys assigned `daily_report_validate` in the caller's organisation (`organizations.daily_report_validate_roles`). */
   dailyReportValidateRoles?: readonly string[] | null;
+  /** Whether the signed-in profile is an active member (default true; false mirrors the DB's is_active_member refusal). */
+  activeMember?: boolean;
   /** The database's own ordering-audience answer for the real person (`useMayOrderPurchases`): a buyer reads vendor bills only while it is true. */
   mayOrderPurchases?: boolean;
   /** The current user's id — for record-scoped checks (own task, requester, author). */
@@ -493,6 +497,9 @@ const expiryDocumentRenew: Predicate = (role, ctx) =>
 /** 2895: the Billing Officer job role runs billing steps only; Finance raises, approves and pays (refuse_billing_officer). */
 const notBillingOfficer = (p: Predicate): Predicate => (role, ctx) => !holds(ctx, 'billing_officer') && p(role, ctx);
 const allowUnlessViewOnly = (set: Role[]): Predicate => (role, ctx) => has(set, role) && ctx.record?.viewOnly !== true;
+/** Mirror of migration 3039's write gate: active, non-light Admin only (view-as is view-only). */
+const activeNonLightAdmin: Predicate = (role, ctx) =>
+  has(ADMIN, role) && !isLightRoleKey(ctx.builtInRoleKey) && ctx.activeMember !== false && ctx.record?.viewOnly !== true;
 
 /** Stock master data (#1512, 0412): mirrors the RLS - rank >= 20 writes, Admin deletes. UX only; RLS is the authority. */
 const isOwnProjectPm: Predicate = (role, ctx) =>
@@ -1370,6 +1377,18 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   siteCheckpointList: { manage: allow(ADMIN) },
   // #2623 (FR-WCA-011): the organisation's cost disciplines. Mirrors 0950's RLS (insert/update/delete: active Admin). UX ONLY.
   costDiscipline: { create: allow(ADMIN), edit: allow(ADMIN), archive: allow(ADMIN) },
+  /**
+   * MP3.12 (migration 3039): the organisation's work-order cost category catalogue. Mirrors RLS and the
+   * guarded RPCs: active non-light members read their own org's rows (live and archived); only an active
+   * non-light Admin may create, rename, archive or restore. UX ONLY — RLS and the RPCs are the authority.
+   */
+  costCategory: {
+    view: (role, ctx) => has(ALL, role) && !isLightRoleKey(ctx.builtInRoleKey) && ctx.activeMember !== false,
+    create: activeNonLightAdmin,
+    edit: activeNonLightAdmin,
+    archive: activeNonLightAdmin,
+    restore: activeNonLightAdmin,
+  },
   // #2668 (FR-WAG-002): the organisation's work-order area and group lists. Mirrors 1382's RLS (Admin writes). UX ONLY.
   workOrderList: { create: allow(ADMIN), edit: allow(ADMIN), archive: allow(ADMIN) },
   // #2622 (1018): a bill's three-way match. get_bill_match reads for Admin/Executive/PM/Finance; approve_bill_match_exception
