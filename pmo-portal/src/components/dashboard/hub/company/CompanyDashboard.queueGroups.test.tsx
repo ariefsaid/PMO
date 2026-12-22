@@ -192,7 +192,8 @@ describe('CompanyDashboard queue groups', () => {
     renderDashboard('Executive');
     const queue = await screen.findByTestId('waits-on-you');
     expect(within(queue).getByTestId('waits-total')).toHaveTextContent('8 entries in total');
-    expect(within(queue).getByTestId('waits-strip')).toHaveTextContent('1 to decide · 7 follow-up · 0 your own');
+    expect(within(queue).getByTestId('waits-strip')).toHaveTextContent('1 to decide · 7 follow-up');
+    expect(within(queue).getByTestId('waits-strip')).not.toHaveTextContent('your own');
     expect(within(queue).getByText('How this is counted')).toBeInTheDocument();
     expect(within(queue).getByRole('tab', { name: /To decide\s*1/ })).toBeInTheDocument();
     expect(within(queue).getByRole('tab', { name: /Follow-up work\s*7/ })).toBeInTheDocument();

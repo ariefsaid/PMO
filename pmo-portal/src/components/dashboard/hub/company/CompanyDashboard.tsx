@@ -383,7 +383,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   );
   const billingCard = (
     <Card>
-      <CardHead level={2} actions={billingActions}>{t('home.billing', 'Billing')}</CardHead>
+      <CardHead level={2} shortTitle actions={billingActions}>{t('home.billing', 'Billing')}</CardHead>
       <CardPad className="grid gap-3">
         <InvoicedTrendCard bare trend={figures.invoicedTrend} pending={figures.trendPending} error={figures.trendError} onRetry={figures.trendRetry} />
       </CardPad>
@@ -468,7 +468,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   );
   // Each tile carries its own error, so one failed read never hides the healthy figures beside it.
   /** A quiet label over a group of the hub (Position, Lists): small capitals, no heading level, no frame. */
-  const groupLabel = (id: string, text: string) => <p data-testid={`group-label-${id}`} className="mb-2 text-control font-medium uppercase tracking-wide text-muted-foreground">{text}</p>;
+  // The director dashboard (approved 21 Dec picture) draws no visible Position label: it stays for screen readers so the figures keep their group name.
+  const groupLabel = (id: string, text: string, quiet = false) => <p data-testid={`group-label-${id}`} className={cn('mb-2 text-control font-medium uppercase tracking-wide text-muted-foreground', quiet && 'sr-only')}>{text}</p>;
   const tilesRow = (tileList: React.ReactNode[]) => <KPIRow panelInset dashboardCount={tileList.length} className="max-[639px]:grid-cols-2" aria-label={t('dashboard:hub.company.keyFigures', 'Company figures')}>{tileList}</KPIRow>;
 
   if (overview) {
@@ -520,7 +521,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         retry={retryOwed} />
     );
     // 900px and wider: Project health is the work queue, one table across the page. A phone keeps the list.
-    const positionLabel = groupLabel('position', t('home.groupPosition', 'Position · {{period}}', { period: periodLabel }));
+    const positionLabel = groupLabel('position', t('home.groupPosition', 'Position · {{period}}', { period: periodLabel }), !finance);
     const healthState = !afterFirstData || projectsPending ? <ListState variant="loading" shape="rows" rows={5} section={t('home.projectHealth', 'Project health')} waiting={dashboardWaiting} readKey={dashboardReadKey} />
       : projectsError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} holdClass="min-h-[480px]" retrying={dashboardHold.retrying} onRetry={figures.dashboardRetry} quiet /> : undefined;
     // Director: the table sits in two thirds of the page, so the contract column shows only where it fits (1440px and wider, or below 1100px).
@@ -559,7 +560,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     const billingBand = (
       <div ref={billingRef}>
       <Card data-testid="billing">
-        <CardHead level={2} actions={billingActions}>{t('home.billing', 'Billing')}</CardHead>
+        <CardHead level={2} shortTitle actions={billingActions}>{t('home.billing', 'Billing')}</CardHead>
         {/* The main block is 8 columns: the chart takes the card's width, with what is left to bill under it. */}
         <CardPad data-testid="billing-body" className={cn('grid gap-y-5', !finance && 'min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] min-[1100px]:gap-x-6')}>
           <InvoicedCollectedCard className={cn('min-w-0', !finance && 'min-[1100px]:h-full')} fill={!finance} embedded chartHeight={188} months={figures.trendInvoicedByMonth} periodMonths={trendMonths} collectedByMonth={figures.collectedByMonth} collectedUnsynced={collectedUnsynced} pending={figures.trendPending || figures.collectedPending} error={figures.trendError} retry={figures.trendRetry} currency={orgCurrency} />
