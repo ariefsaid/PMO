@@ -98,14 +98,17 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
       {visibleParts.map((part, i) => {
         const last = i === visibleParts.length - 1;
         const label = resolveCrumb(part);
-        const parentTruncation = i > 0 ? 'min-w-0 truncate max-w-[10rem]' : 'min-w-0 max-w-[6rem] truncate';
+        // On a record page a phone shows only the last level: the back link under the bar names the parent. A form or list
+        // route (its last crumb is a fixed route label) keeps its parent crumb, since it has no such back link.
+        const onlyLastOnPhone = !visibleParts[visibleParts.length - 1].i18nKey;
+        const parentTruncation = i > 0 ? cn('min-w-0 truncate max-w-[10rem]', onlyLastOnPhone && 'max-sm:hidden') : cn('min-w-0 max-w-[6rem] truncate', onlyLastOnPhone && 'max-sm:hidden');
         return (
           <React.Fragment key={i}>
             {i > 0 && (
               // The parent remains a visible way back at phone widths.
               <span
                 aria-hidden
-                className="shrink-0 opacity-50 [&_svg]:size-3.5"
+                className={cn("shrink-0 opacity-50 [&_svg]:size-3.5", onlyLastOnPhone && "max-sm:hidden")}
               >
                 <Icon name="chev" />
               </span>

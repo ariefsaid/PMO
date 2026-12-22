@@ -1113,7 +1113,7 @@
     "title": "Keuangan proyek",
     "invoiced": "Ditagihkan",
     "settled": "Diselesaikan",
-    "outstanding": "Belum dibayar",
+    "outstanding": "Saldo",
     "settlementNote": "Penyelesaian tagihan (kas, potongan pajak, dan kredit), bukan kas diterima.",
     "margin": "Margin",
     "restricted": "Sebagian pengeluaran disembunyikan sesuai akses Anda.",

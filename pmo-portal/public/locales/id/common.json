@@ -198,7 +198,7 @@
       },
       "orderNeededBy": {
         "name": "Tanggal dibutuhkan pada pesanan",
-        "summary": "Mewajibkan tanggal dibutuhkan sebelum pesanan dikirim ke pemasok."
+        "summary": "Mewajibkan tanggal dibutuhkan sebelum pesanan dikirim ke supplier."
       },
       "setupWorkflows": {
         "name": "Alur penyiapan",
@@ -900,7 +900,7 @@
     "uxs36CustomerFilterClear": "Hapus filter klien",
     "uxs36CollectionsHeading": "Piutang pelanggan",
     "uxs36CollectionsUnavailableTitle": "Posisi umur piutang pelanggan tidak tersedia",
-    "uxs36CollectionsAmbiguous": "Pelanggan ERP ini terhubung ke beberapa perusahaan. Jumlah umur piutangnya tidak diberikan ke perusahaan ini.",
+    "uxs36CollectionsAmbiguous": "Klien ERP ini terhubung ke beberapa perusahaan. Jumlah umur piutangnya tidak diberikan ke perusahaan ini.",
     "uxs36CollectionsReadError": "Data piutang pelanggan tidak dapat dimuat.",
     "uxs36OpenInvoices": "Buka invoice",
     "uxs36OverdueInvoicesFirst": "Invoice terlambat lebih dulu",
@@ -1936,7 +1936,7 @@
     "rail": {
       "actionsAriaLabel": "Tindakan panel proyek",
       "ariaLabel": "Panel detail proyek",
-      "customer": "Pelanggan",
+      "customer": "Klien",
       "customerPoRef": "Ref PO klien",
       "detailsHeading": "Detail",
       "notSet": "Belum diisi",
@@ -2453,7 +2453,7 @@
       "title": "Anda tidak memiliki akses ke Pipeline Penjualan"
     },
     "column": {
-      "customer": "Pelanggan",
+      "customer": "Klien",
       "lastTouch": "Aktivitas terakhir",
       "owner": "Pemilik",
       "project": "Proyek",
@@ -2700,12 +2700,12 @@
       "title": "Belum ada jam tercatat minggu ini"
     },
     "emptyEdit": {
-      "title": "Belum ada jam tercatat minggu ini"
+      "title": "Belum ada baris minggu ini."
     },
     "enterHoursToSubmit": "Isi jam untuk mengajukan",
     "error": {
-      "sub": "Terjadi kesalahan saat mengambil jam Anda.",
-      "title": "Gagal memuat $t(common:terms.timesheet)"
+      "sub": "Koneksi atau server bermasalah.",
+      "title": "Lembar waktu minggu ini tidak dapat dimuat."
     },
     "hoursThisWeek": "{{hours}} jam minggu ini",
     "saveDraft": "Simpan draf",
@@ -2717,7 +2717,7 @@
     "noteForProject": "Catatan {{project}}",
     "addNoteForProject": "Tambahkan catatan untuk {{project}}",
     "deleteProjectRow": "Hapus baris {{project}}",
-    "invalidHours": "Hanya 0–24 jam",
+    "invalidHours": "0-24 saja",
     "nextWeek": "Minggu berikutnya",
     "picker": {
       "none": "Tidak ada proyek untuk ditambahkan",
@@ -3001,7 +3001,7 @@
     "nativeSelectProject": "Pilih proyek…",
     "approve": "Setujui",
     "approveInvoiceNamed": "Setujui invoice untuk {{customer}}?",
-    "approveInvoiceBody": "Persetujuan menerbitkan invoice: invoice mendapat nomor, menjadi Belum Dibayar, dan dapat menerima pembayaran. Pembuatnya tidak dapat menyetujuinya.",
+    "approveInvoiceBody": "Persetujuan menerbitkan invoice: invoice mendapat nomor, menjadi Belum dibayar, dan dapat menerima pembayaran. Pembuatnya tidak dapat menyetujuinya.",
     "approveInvoice": "Setujui invoice",
     "invoiceApproved": "Invoice disetujui",
     "nativeCancelInvoiceBody": "Ini membatalkan invoice di PMO sehingga tidak lagi dihitung sebagai tagihan. Invoice yang memiliki penerimaan hanya dapat dibatalkan setelah penerimaannya dibatalkan.",

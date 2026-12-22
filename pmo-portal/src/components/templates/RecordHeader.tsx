@@ -1,3 +1,4 @@
+import { StatusDotProvider } from '@/src/components/blocks/StatusPill';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +36,8 @@ export interface PageStat {
   title?: string;
   /** When `compactStatsOnMobile` is set, facts marked secondary sit behind a tap on phone (<640px) so the active content starts above the fold. */
   secondaryOnMobile?: boolean;
+  /** A long fact (a project name) takes the whole row on a phone. It keeps one column on a wide screen. */
+  wide?: boolean;
   /** A basis caption under the value, 6 words or fewer ("By contract value"). */
   caption?: React.ReactNode;
   /**
@@ -75,6 +78,8 @@ export interface RecordHeaderProps {
   holderEnd?: React.ReactNode;
   /** Current holder and next step, above the facts. */
   holder?: React.ReactNode;
+  /** A ready-made facts row (a page with its own fact cells), placed after the held line like the stats. */
+  factsRow?: React.ReactNode;
   /** The key-facts row under the title (label + value pairs). */
   stats?: PageStat[];
   /** The fix named in the hidden-figure line, such as "Ask an administrator for access". */
@@ -148,6 +153,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   metaId,
   metaFullWidth = false,
   stats: allStats,
+  factsRow,
   hiddenFix,
   holder,
   holderEnd,
@@ -174,6 +180,9 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   const stats = allStats?.filter((s) => s.state !== 'hidden');
   const hiddenLabels = (allStats ?? []).filter((s) => s.state === 'hidden').map((s) => s.label);
   const hasMenu = Boolean(menuItems && menuItems.length > 0);
+  // With no held line, the end control (History) sits at the right of the facts row instead of alone on a line.
+  const hasFacts = Boolean(factsRow || (stats && stats.length > 0));
+  const endBesideFacts = !holder && holderEnd && hasFacts;
   const isDrawer = variant === 'drawer';
   // The record template puts the actions top right at every width, as its model does. A drawer keeps them on their own row.
   const actionsOnTitleRow = actionsOnTitleRowProp ?? !isDrawer;
@@ -242,10 +251,10 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             {recordNumber != null && <span className="record-id shrink-0 text-sm text-muted-foreground">{recordNumber}</span>}
             {status != null && status !== false && <span className={cn(
               // The pill is never cut: its words wrap before they would ellipsize.
-              'min-w-0 max-w-full self-baseline [overflow-wrap:anywhere] [&>*]:h-auto [&>*]:min-h-5 [&>*]:whitespace-normal [&>*>span]:overflow-visible [&>*>span]:break-words',
+              'min-w-0 max-w-full self-baseline [overflow-wrap:anywhere] [&_[data-slot=badge]]:gap-1 [&_[data-slot=badge]]:before:size-1.5 [&_[data-slot=badge]]:before:shrink-0 [&_[data-slot=badge]]:before:rounded-full [&_[data-slot=badge]]:before:bg-current [&_[data-slot=badge]]:before:content-[\'\'] [&>*]:h-auto [&>*]:min-h-5 [&>*]:whitespace-normal [&>*>span]:overflow-visible [&>*>span]:break-words',
               statusNoShrinkOnMobile && 'max-sm:shrink-0',
               statusBelowMetaOnMobile && 'col-span-2 row-start-3 justify-self-start sm:col-span-1 sm:row-start-auto',
-            )}>{status}</span>}
+            )}><StatusDotProvider>{status}</StatusDotProvider></span>}
           </div>
           {meta && !metaFullWidth && <div id={metaId} className={cn(
             'mt-0.5 text-sm font-normal text-muted-foreground',
@@ -255,13 +264,15 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
         {zone && <div className={cn('flex shrink-0 items-center gap-2', actionsOnTitleRow ? 'ml-auto max-w-full' : cn('w-full', !isDrawer && 'ml-auto sm:w-auto'), !isDrawer && 'max-sm:absolute max-sm:right-4 max-sm:top-3')}>{zone}</div>}
       </div>
       {meta && metaFullWidth && <div id={metaId} className="mt-0.5 text-sm font-normal text-muted-foreground">{meta}</div>}
-      {(holder || holderEnd) && <Separator className="mt-3" />}
-      {(holder || holderEnd) && <div className="mt-3 flex items-start justify-between gap-3 text-sm text-muted-foreground"><div className="min-w-0 flex-1">{holder}</div>{holderEnd && <div className="shrink-0">{holderEnd}</div>}</div>}
+      {(holder || (holderEnd && !hasFacts)) && <Separator className="mt-3" />}
+      {(holder || (holderEnd && !hasFacts)) && <div className="mt-3 flex items-start justify-between gap-3 text-sm text-muted-foreground"><div className="min-w-0 flex-1">{holder}</div>{holderEnd && <div className="shrink-0">{holderEnd}</div>}</div>}
+      {factsRow && <>{!holder && <Separator className="mt-3" />}<div className={cn('mt-3', endBesideFacts && 'flex items-start gap-3')}><div className="min-w-0 flex-1">{factsRow}</div>{endBesideFacts && !(stats && stats.length > 0) && <div className="shrink-0">{holderEnd}</div>}</div></>}
       {stats && stats.length > 0 && (
         <>
-          {!(holder || holderEnd) && <Separator className="mt-3" />}
+          {!holder && <Separator className="mt-3" />}
+          <div className={endBesideFacts ? 'mt-3 flex items-start gap-3' : 'contents'}>
           <div
-            className="mt-3 grid gap-x-4 gap-y-2"
+            className={cn(endBesideFacts ? 'min-w-0 flex-1 grid gap-x-4 gap-y-2' : 'mt-3 grid gap-x-4 gap-y-2')}
             // Deliberate exception to "columns end level" (owner ruling): a long name wraps whole, so its fact ends lower.
             data-layout-ignore
             // Wraps to as many columns as fit (two on a phone) instead of squeezing five facts into 390px.
@@ -270,7 +281,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             {stats.map((s, i) => (
               // Each fact spans two rows of the header's grid: every label sits on the first (bottom-aligned, so labels
               // share one baseline even when one wraps), every value starts at the top of the second.
-              <div key={i} hidden={hasExtraStats && i >= 3 && !extraStatsOpen} className={cn('row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0.5', hasExtraStats && i >= 3 && !extraStatsOpen && 'hidden', hasSecondaryStats && s.secondaryOnMobile && !mobileStatsOpen && 'max-sm:hidden')}>
+              <div key={i} hidden={hasExtraStats && i >= 3 && !extraStatsOpen} className={cn('row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0.5', s.wide && 'max-sm:col-span-full', hasExtraStats && i >= 3 && !extraStatsOpen && 'hidden', hasSecondaryStats && s.secondaryOnMobile && !mobileStatsOpen && 'max-sm:hidden')}>
                 <div className="self-end text-xs font-medium text-muted-foreground">{s.label}</div>
                 <div className="flex min-w-0 max-w-full flex-col gap-0.5 self-start">
                 {s.state === 'loading' ? (
@@ -294,6 +305,8 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
                 </div>
               </div>
             ))}
+          </div>
+          {endBesideFacts && !factsRow && <div className="shrink-0">{holderEnd}</div>}
           </div>
         </>
       )}

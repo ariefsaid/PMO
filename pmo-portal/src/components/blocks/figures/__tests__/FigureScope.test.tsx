@@ -16,15 +16,13 @@ const ReportedReason: React.FC = () => {
 };
 
 describe('figure tiles: unknown value hides the tile and reports to ONE page line', () => {
-  it('a child-reported reason appears in the shared Why list with its fix link', async () => {
+  it('the compact line is one short line; the figure, the reason and the fix link sit under it in the page', async () => {
     wrap(<><FigureHiddenLine compact /><ReportedReason /></>);
 
     const line = await screen.findByTestId('figures-hidden');
-    expect(line).toHaveTextContent('1 figure hidden · Why');
-    await userEvent.click(within(line).getByRole('button', { name: 'Why' }));
-
-    expect(await screen.findByText('Invoice balance is unknown')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'See invoices' })).toHaveAttribute('href', '/finance/receivables');
+    expect(line.querySelector('summary')).toHaveTextContent(/^1 figure hidden · Why$/);
+    expect(line).toHaveTextContent('1 figure hidden: Receivables. Invoice balance is unknown · See invoices');
+    expect(within(line).getByRole('link', { name: 'See invoices' })).toHaveAttribute('href', '/finance/receivables');
   });
 
   it('KPITile with an unavailable reason renders nothing and is counted in the line, with its fix link', async () => {
@@ -173,12 +171,12 @@ describe('FigureHiddenLine caveats: a shown figure that leaves something out', (
     expect(text.indexOf('1 figure unknown: U')).toBeLessThan(text.indexOf('C: caveat reason'));
   });
 
-  it('entries with neither flag render exactly as before (default and compact)', async () => {
+  it('entries with neither flag render as before (default) and compact names the figure', async () => {
     const { unmount } = wrap(<><FigureHiddenLine /><Caveat entries={[{ label: 'H', reason: 'no ledger', link: { to: '/x', label: 'Set up' } }]} /></>);
     expect(await screen.findByTestId('figures-hidden')).toHaveTextContent(/^1 figure hidden: no ledger · Set up$/);
     unmount();
     wrap(<><FigureHiddenLine compact /><Caveat entries={[{ label: 'H', reason: 'no ledger' }]} /></>);
-    expect(await screen.findByTestId('figures-hidden')).toHaveTextContent(/^1 figure hidden · Why$/);
+    expect(await screen.findByTestId('figures-hidden')).toHaveTextContent(/1 figure hidden: H\. No ledger$/);
   });
 });
 

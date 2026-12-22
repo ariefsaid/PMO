@@ -246,11 +246,11 @@ const IncidentDetail: React.FC = () => {
       sidePanel={<RecordDateActivity title={t('recordActivity.title')} description={t('recordActivity.description')} label={t('recordActivity.reported')} date={formatDay(incident.incident_date)} />}
       parentInBreadcrumb
       backOnPhone
-      trail={[{ label: t('title', 'Incidents'), href: '/incidents' }, { label: incident.type }]}
+      trail={[{ label: t('title', 'Incidents'), href: '/incidents' }, { label: t(`type.${incident.type}`, incident.type) }]}
       back={{ label: t('title', 'Incidents'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
         statusBelowMetaOnMobile
-        name={incident.type}
+        name={t(`type.${incident.type}`, incident.type)}
         iconColor="hsl(var(--primary-text))"
         icon={<Icon name="alert" />}
         status={
@@ -328,7 +328,7 @@ const IncidentDetail: React.FC = () => {
       {/* Body — the incident's fields (read-only; edit-in-modal). */}
       {knownTab === 'overview' && <RecordSection title={t('detail.section', 'Incident detail')} subline={t('recordFrame.details', 'Status, location and responsibility.')}>
           <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
-            <Field label={t('detail.type', 'Type')} value={incident.type} />
+            <Field label={t('detail.type', 'Type')} value={t(`type.${incident.type}`, incident.type)} />
             <Field label={t('col.date', 'Date')} value={formatDay(incident.incident_date)} />
             <Field label={t('col.severity', 'Severity')} value={severityLabel(t, incident.severity)} />
             <Field label={t('col.status', 'Status')} value={statusLabel('incident', incident.status, tStatus)} />

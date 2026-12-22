@@ -114,7 +114,7 @@ describe('Timesheets error classification (W2-8)', () => {
     renderPage();
 
     // Click "Submit week" — opens confirm dialog
-    const submitBtn = await screen.findByRole('button', { name: /submit .* hours for week/i });
+    const submitBtn = await screen.findByRole('button', { name: /^submit (.* hours for )?week/i });
     await user.click(submitBtn);
 
     // Confirm dialog — confirm

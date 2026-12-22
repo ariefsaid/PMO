@@ -194,6 +194,9 @@
     "workInHand": "Pekerjaan dalam tangan",
     "waitingForYou": "Menunggu keputusan Anda",
     "figures": "Angka keuangan",
+    "groupOffTrack": "Di luar jalur",
+    "groupLinks": "Tautan",
+    "waitingAllBare": "Semua persetujuan",
     "waitingNone": "Tidak ada yang menunggu keputusan Anda.",
     "waitingAll_one": "Semua {{count}} persetujuan",
     "waitingAll_other": "Semua {{count}} persetujuan",
@@ -212,10 +215,10 @@
     "group": {
       "label": "Kelompokkan menurut",
       "none": "Kelompokkan menurut: Tidak ada",
-      "supplier": "Kelompokkan menurut: Pemasok",
+      "supplier": "Kelompokkan menurut: Supplier",
       "project": "Kelompokkan menurut: Proyek"
     },
-    "invoiceAgeContext": "sejak tanggal tagihan pemasok"
+    "invoiceAgeContext": "sejak tanggal invoice supplier"
   },
   "nav": {
     "finance": "Keuangan",
@@ -224,6 +227,8 @@
     "overview": "Ringkasan"
   },
   "managementPack": {
+    "projectCount_one": "{{count}} proyek",
+    "projectCount_other": "{{count}} proyek",
     "basisEarned": "Nilai terealisasi",
     "search": "Cari proyek",
     "projectManager": "Manajer proyek",
@@ -273,7 +278,7 @@
       "invoicedToDateZeroCaption": "Belum ada invoice",
       "leftToBillZeroCaption": "Kontrak sudah ditagih penuh",
       "zeroMixed": "Belum ada yang diakui",
-      "zeroProgress": "Progres tercatat 0%",
+      "zeroProgress": "Menurut progres 0%, {{month}}",
       "zeroEarned": "Nilai capaian 0",
       "leftToBillCaveat": "invoice mata uang asing yang belum direkonsiliasi tidak termasuk",
       "unpricedCaveat": "invoice yang belum memiliki nilai tidak termasuk",
@@ -407,7 +412,7 @@
     "noAccessDescription": "Saldo awal tersedia untuk peran Finance dan Admin."
   },
   "setupWorkflows": {
-    "help": "Izinkan impor perintah kerja dan tampilkan ringkasan saldo awal untuk organisasi ini.",
+    "help": "Saat aktif: impor SPK dari berkas dan ringkasan Saldo awal di Keuangan.",
     "loading": "Memeriksa akses alur kerja penyiapan",
     "error": "Pengaturan ini tidak dapat dimuat atau disimpan. Coba lagi.",
     "configure": "Atur di Administrasi"

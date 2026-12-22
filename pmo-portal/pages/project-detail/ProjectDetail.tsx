@@ -1,7 +1,6 @@
 import { BudgetFirstContentProvider } from './BudgetFirstContent';
 import { useBudgetFirstContent } from './BudgetFirstContentContext';
 import { usePermission } from '@/src/auth/usePermission';
-import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { ProjectStatementCatalogueProvider } from './ProjectStatementCatalogue';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { pickClassification } from '@/src/lib/projectClassification';
@@ -35,7 +34,9 @@ import { formatRelativeTime } from '@/src/lib/relativeTime';
 import ProjectDetailHeader from './ProjectDetailHeader';
 import { ProjectBudgetFigures } from './ProjectBudgetFigures';
 import { HeaderFact } from './HeaderFact';
-import { ProjectIssuesLink } from './ProjectIssuesLink';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
+import { RecordHolderLine } from '@/src/components/templates/RecordHolderLine';
+import { useFeature } from '@/src/auth/useFeature';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { projectLateDays } from '@/src/lib/projects/projectHealth';
 import ProjectSections, { PrimaryProjectAction } from './ProjectSections';
@@ -105,12 +106,23 @@ export const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudget
   );
 };
 
+/** The four header facts as waiting blocks, so the header keeps its height while the overview read runs. */
+const ProjectHeaderFactsPending: React.FC = () => {
+  const { t } = useTranslation('project');
+  const labels = [t('projects:filterBuilder.manager', 'Project manager'), t('projectDetail.facts.datesLabel', 'Dates'), t('projectDetail.facts.progress', 'Progress'), t('projects:columns.budgetUsed', 'Budget used')];
+  return (
+    <section data-testid="project-facts-pending" aria-busy="true" className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-3 text-control sm:grid-cols-4">
+      {labels.map((label) => <HeaderFact stacked key={label} label={label}><Skeleton aria-hidden="true" className="h-5 w-24" /></HeaderFact>)}
+    </section>
+  );
+};
+
 /** "Updated 5 days ago", on the same row as the incidents link under the header facts. */
 const ProjectUpdated: React.FC<{ project: ProjectWithRefs }> = ({ project }) => {
   const { t } = useTranslation('project');
   if (!project.last_update) return null;
   return (
-    <span className="ml-auto text-xs">
+    <span className="text-xs">
       <Tooltip content={t('projectDetail.facts.updatedTooltip', 'Last updated on {{date}}.', { date: formatDay(project.last_update) })}>
         <time tabIndex={0} dateTime={project.last_update} className="whitespace-nowrap text-muted-foreground">
           {t('projectDetail.facts.updated', 'Updated {{when}}', { when: formatRelativeTime(project.last_update) })}
@@ -152,9 +164,9 @@ const SalesHistoryDisclosure: React.FC<{ projectId: string; className: string }>
  * A pipeline deal gets the deal banner above the tabs. Activity opens in a drawer from the Overview foot.
  */
 const ProjectDetailBody: React.FC = () => {
-  const showInlineBudget = useIsDesktop(640);
   const { ready: budgetContentReady } = useBudgetFirstContent();
   const may = usePermission();
+  const incidentsOn = useFeature('incidents');
   const { projectId = '', tab: tabParam } = useParams<{ projectId: string; tab?: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -318,10 +330,10 @@ const ProjectDetailBody: React.FC = () => {
   // with the tabs directly under it. Sales history sits in the Project details panel.
   const header = (
     <>
-      <ProjectDetailHeader project={project} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
+      <ProjectDetailHeader project={project} metaEnd={isPipelineRecord ? undefined : <span className="sm:hidden" data-testid="project-updated-phone"><ProjectUpdated project={project} /></span>} holder={isPipelineRecord || !project.pm?.full_name?.trim() ? undefined : <RecordHolderLine holder={project.pm.full_name.trim()} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={() => setActivityOpen(true)} />} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
         primaryAction={primaryActionAllowed ? <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /> : undefined}
-        facts={(showsOverview && overview.isPending) || contractBatchPending ? undefined : <ProjectHeaderFacts project={project} showBudgetFigures={showInlineBudget} />}
-        detailsFacts={!showInlineBudget && !(showsOverview && overview.isPending) && !contractBatchPending ? <ProjectHeaderFacts project={project} showBudgetFigures /> : undefined}
+        facts={(showsOverview && overview.isPending) || contractBatchPending ? <ProjectHeaderFactsPending /> : <ProjectHeaderFacts project={project} showBudgetFigures />}
+        detailsFacts={undefined}
         menuContent={(
           <>
             <React.Suspense fallback={<ListState variant="loading" rows={2} />}><ProjectDetailRail project={project} detailsOnly /></React.Suspense>
@@ -344,7 +356,8 @@ const ProjectDetailBody: React.FC = () => {
           setArea={setArea}
           isPipeline={isPipelineRecord}
           header={header}
-          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} /></React.Suspense></div> : <div className="flex items-center gap-3 px-4 pt-3 empty:hidden"><ProjectIssuesLink projectId={project.id} /><ProjectUpdated project={project} /></div>}
+          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} /></React.Suspense></div> : undefined}
+          tabsEnd={isPipelineRecord ? undefined : <span className="max-sm:hidden"><ProjectUpdated project={project} /></span>}
           back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
           overviewPending={overview.isLoading}
           openExternalActivity={activityEntry ? () => setActivityOpen(true) : undefined}

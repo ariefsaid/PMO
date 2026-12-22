@@ -100,6 +100,7 @@ const SalesPipeline: React.FC = () => {
     <ListPage
       dashboard
       forceFrame
+      headerActionBesideOnPhone
       title={t('shell.nav.sales', 'Sales Pipeline')}
       // Reserve the translated count width so Options does not wrap when Won and Lost arrive.
       toolbarCount={ready ? (

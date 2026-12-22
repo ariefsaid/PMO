@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { DateField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { Card } from '@/src/components/shadcn/card';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -105,7 +104,7 @@ const SafetySectionBody: React.FC<{ workOrderId: string; projectManagerId: strin
 };
 
 /**
- * Today's safety record, one line under the work-order header (walk finding: the record was eight screens down).
+ * Safety today, one line under the work-order header (walk finding: the record was eight screens down).
  * Same switch and the same open/create path as the section below; renders nothing while safety records are off.
  */
 export const SafetyTodayLink: React.FC<{ workOrderId: string; projectManagerId: string | null; status: string }> = (props) => {
@@ -136,17 +135,15 @@ const SafetyTodayBody: React.FC<{ workOrderId: string; projectManagerId: string 
     try { navigate(`/safety-days/${await m.createDay.mutateAsync({ workOrderId, workDate: todayIso })}`); }
     catch (err) { const { headline, detail } = classifyMutationError(err); toast(headline, detail, 'warning'); }
   };
+  const state = !row?.day_id ? t('today.none', 'Not started') : row.status === 'locked' ? t('day.locked', 'Locked') : t('day.draft', 'Draft');
+  const title = t('today.title', "Safety today");
+  // One muted link as the record-header picture draws it. The link still opens today's record or starts it.
   return (
-    <Card size="sm" className="mt-3 flex-row items-center justify-between gap-3 px-3 [--card-spacing:--spacing(2)] sm:justify-start" data-testid="safety-today">
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="text-control font-medium">{t('today.title', "Today's safety record")}</span>
-        <span className="text-control text-muted-foreground">
-          {!row?.day_id ? t('today.none', 'Not started') : row.status === 'locked' ? t('day.locked', 'Locked') : t('day.draft', 'Draft')}
-        </span>
-      </div>
-      <Button variant="outline" size="sm" className="shrink-0" onClick={() => void go()} data-testid="safety-today-open">
-        {row?.day_id ? t('day.open', 'Open') : t('day.recordShort', 'Record')}
-      </Button>
-    </Card>
+    <div className="mt-3" data-testid="safety-today">
+      <button type="button" onClick={() => void go()} data-testid="safety-today-open" aria-label={`${title}: ${state}`}
+        className="inline-flex min-h-8 items-center gap-1 rounded-sm text-control text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+        {title}<span aria-hidden="true">›</span>
+      </button>
+    </div>
   );
 };

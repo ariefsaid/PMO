@@ -61,7 +61,7 @@ const CrewsPage: React.FC = () => {
       title={t('crews:title', 'Crews')}
       countLine={view === 'crews' && crewCount !== undefined ? t('crews:countLine', { count: crewCount, defaultValue: '{{count}} crews' }) : undefined}
       sectionNavigation={<Tabs kind="section" items={tabs} value={view} onChange={(v) => setFilter('view', v === 'crews' ? '' : v)}
-        ariaLabel={t('crews:tabsLabel', 'Crew views')} idBase="crews" className="mb-4" />}
+        ariaLabel={t('crews:tabsLabel', 'Crew views')} idBase="crews" className="mb-4 max-sm:[&>*]:px-2 max-sm:[&>*]:first:px-0" />}
       primaryAction={(
         <span className="flex flex-wrap justify-end gap-2">
           {view === 'crews' && <CrewImports />}

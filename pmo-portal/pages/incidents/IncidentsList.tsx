@@ -286,7 +286,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
         value: viewValue,
         onChange: onViewChange,
         ariaLabel: t('filterByStatus', 'Filter by status'),
-        semantics: 'toggle',
+        semantics: 'menu',
       }}
       filterBuilder={isScoped ? undefined : (
         <ListFilterChips

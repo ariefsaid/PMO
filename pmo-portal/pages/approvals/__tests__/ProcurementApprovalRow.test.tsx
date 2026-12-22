@@ -342,6 +342,12 @@ it('shows the available purchase attachments in the evidence pane', () => {
   expect(screen.getByText('Request drawing.pdf')).toBeInTheDocument();
 });
 
+it('says there are no attachments when the purchase has none', () => {
+  Object.assign(detailData, { purchase_requests: [], rfqs: [], quotations: [] });
+  renderAs();
+  expect(screen.getByText('No attachments')).toBeInTheDocument();
+});
+
 it('names the decided purchase and the next item on success', async () => {
   transitionMutate.mockResolvedValueOnce(undefined);
   render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider>

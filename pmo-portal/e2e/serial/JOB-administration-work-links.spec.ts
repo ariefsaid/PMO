@@ -8,7 +8,7 @@ test('Admin opens the billing target, steps and crew tool reports from Administr
   await pinEnglishLocale(page);
   await signIn(page, 'admin@acme.test', { goto: '/administration/users' });
   const nav = page.getByRole('navigation', { name: 'Administration sections' });
-  await nav.getByRole('link', { name: 'Billing target and currency' }).click();
+  await nav.getByRole('link', { name: 'Billing target and steps' }).click();
   await expect(page).toHaveURL(/\/finance\/billing-plan(?:\?|$)/);
   await page.getByTestId('billing-plan-settings-button').click();
   await expect(page.getByRole('dialog').getByLabel('Default monthly target')).toBeVisible();

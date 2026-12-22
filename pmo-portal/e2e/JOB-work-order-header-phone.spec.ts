@@ -22,15 +22,17 @@ test('a project manager reads the work order facts on a phone', async ({ page })
     await expect(header.getByRole('heading', { level: 1 })).toHaveText(order.title);
     await expect(header).toContainText(order.number);
     await expect(header.getByText('Issued', { exact: true })).toBeVisible();
-    for (const label of ['Project', 'Client', 'Order value', 'Complete']) await expect(header.getByText(label, { exact: true })).toBeVisible();
+    for (const label of ['Project', 'Client', 'Order value', 'Progress']) await expect(header.getByText(label, { exact: true })).toBeVisible();
     await expect(header.getByTestId('wo-order-value')).toBeVisible();
     await expect(header.getByTestId('record-header-details-toggle')).toHaveCount(0);
     await waitForFonts(page);
-    const positions = await Promise.all(['Project', 'Client', 'Order value', 'Complete'].map((label) => header.getByText(label, { exact: true }).boundingBox()));
+    const positions = await Promise.all(['Project', 'Client', 'Order value', 'Progress'].map((label) => header.getByText(label, { exact: true }).boundingBox()));
     expect(positions.every(Boolean)).toBe(true);
-    expect(positions[0]!.y).toBe(positions[1]!.y);
-    expect(positions[2]!.y).toBe(positions[3]!.y);
-    expect(positions[2]!.y).toBeGreaterThan(positions[0]!.y);
+    // Approved phone header: the project has its own row, the client and the order value share the next, progress is last.
+    const [project, client, orderValue, progress] = positions.map((box) => box!.y);
+    expect(client).toBeGreaterThan(project);
+    expect(orderValue).toBe(client);
+    expect(progress).toBeGreaterThan(client);
   } finally {
     await cleanupAll(admin, [['work_orders', 'id', orderId ? [orderId] : []], ['projects', 'id', projectId ? [projectId] : []]]);
     await manager.cleanup();

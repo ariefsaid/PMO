@@ -85,7 +85,7 @@ describe('AC-EML-014 Administration email settings', () => {
   it('reads in Bahasa Indonesia', async () => {
     renderUi(<EmailNotificationsSetting />, 'Admin', 'id');
     expect(await screen.findByRole('switch', { name: 'Permintaan persetujuan' })).toBeInTheDocument();
-    expect(screen.getByText('Notifikasi email')).toBeInTheDocument();
+    expect(screen.getByText(/Kirim email selain/)).toBeInTheDocument();
     expect(screen.getByLabelText('Bahasa email')).toBeInTheDocument();
   });
 

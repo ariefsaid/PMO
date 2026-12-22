@@ -143,13 +143,13 @@ describe('StockMovementForm', () => {
     const cost = screen.getByLabelText(/^Unit cost/);
     expect(quantity.closest('.col-span-full')).toBeNull();
     expect(quantity.closest('.grid')).toBe(cost.closest('.grid'));
-    expect(quantity.closest('.grid')?.className).toContain('repeat(2,minmax(0,1fr))]!');
+    expect(quantity.closest('.grid')?.className).toContain('grid-cols-2');
     expect(screen.getByLabelText(/^Date/).closest('.grid')).toBe(screen.getByLabelText(/^Note/).closest('.grid'));
     await userEvent.click(screen.getByRole('button', { name: 'Add another line' }));
     const remove = screen.getAllByRole('button', { name: 'Remove line' })[0];
-    // Top right of the line from sm up; below the fields on a phone, where a long label would run under it.
-    expect(remove.className).toContain('sm:absolute');
-    expect(remove.className).not.toMatch(/(^|\s)absolute(\s|$)/);
+    // Top right of the line card at every width, beside the item title, as drawn.
+    expect(remove.className).toMatch(/(^|\s)absolute(\s|$)/);
+    expect(remove.className).not.toContain('sm:absolute');
   });
 
   it('the ready transfer primary names its result and the number of items', async () => {
@@ -499,7 +499,7 @@ describe('StockMovementForm', () => {
     expect(await within(lines).findByRole('button', { name: /retry/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Warehouse/)).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Receive items' })).toBeDisabled();
-    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Items could not be loaded.');
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Items have not loaded');
     await userEvent.click(within(lines).getByRole('button', { name: /retry/i }));
     expect(await screen.findByRole('combobox', { name: /^Item/ })).toBeInTheDocument();
     // E07: the retry settles the lines and the reason advances to the next missing step.

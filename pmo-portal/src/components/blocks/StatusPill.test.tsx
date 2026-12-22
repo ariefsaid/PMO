@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { StatusPill } from './StatusPill';
+import { StatusPill, StatusDotProvider } from './StatusPill';
 
 // A light library badge: its tone is the badge variant's classes (the *-text colours), not inline style.
 const pillFor = (label: string) => screen.getByText(label).parentElement!;
@@ -55,5 +55,24 @@ describe('StatusPill reads the shared status map', () => {
   it('a long status name keeps its full text on hover and for assistive tech instead of wrapping', () => {
     render(<StatusPill record="procurement" state="Vendor Quoted" />);
     expect(screen.getByTitle('Supplier quote')).toBeInTheDocument();
+  });
+
+  it('draws no dot unless the screen asks for one', () => {
+    render(<StatusPill record="salesInvoice" state="Paid" />);
+    expect(screen.getByText('Paid').parentElement!.querySelector('[data-slot="status-dot"]')).toBeNull();
+  });
+
+  it('shows a small dot before the name when asked, hidden from screen readers, in the pill tone', () => {
+    render(<StatusPill record="salesInvoice" state="Paid" dot />);
+    const pill = screen.getByText('Paid').parentElement!;
+    const dot = pill.querySelector('[data-slot="status-dot"]')!;
+    expect(dot).toHaveAttribute('aria-hidden', 'true');
+    expect(dot.className).toContain('bg-current');
+    expect(pill).toHaveTextContent(/^Paid$/);
+  });
+
+  it('shows the dot inside a dot provider (the record header)', () => {
+    render(<StatusDotProvider><StatusPill record="salesInvoice" state="Paid" /></StatusDotProvider>);
+    expect(screen.getByText('Paid').parentElement!.querySelector('[data-slot="status-dot"]')).not.toBeNull();
   });
 });

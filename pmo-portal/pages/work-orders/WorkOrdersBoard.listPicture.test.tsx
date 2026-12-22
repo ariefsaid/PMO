@@ -76,7 +76,12 @@ describe('plain states', () => {
     h.listError = true;
     renderBoard();
     expect(screen.getByText("Work orders couldn't load.")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /retry/i }).length).toBeGreaterThan(0);
+  });
+  it('shows the strip figures as failed, not absent, when the list read fails', () => {
+    h.listError = true;
+    renderBoard();
+    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
   });
   it('adds the read time limit to the failed section only when the read timed out', () => {
     h.listError = true;
@@ -103,7 +108,12 @@ describe('hidden for the role', () => {
   it('names the hidden strip figures, the reason and the fix in one line', () => {
     h.canBilling = false;
     renderBoard();
-    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('3 figures hidden: order value, billed, left to bill. Your role does not see them. Ask an admin for access.');
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('5 figures hidden: order value, billed, left to bill, late, still missing. Your role does not see them. Ask an admin for access.');
+  });
+  it('draws no Still missing column for a role that sees only some steps', () => {
+    h.canBilling = false;
+    renderBoard();
+    expect(screen.queryByRole('columnheader', { name: /still missing/i })).toBeNull();
   });
   it('names the over budget figure when cost is hidden', () => {
     h.costState = 'hidden';
@@ -151,5 +161,64 @@ describe('Still missing, as the picture draws it', () => {
       expect(card).not.toHaveTextContent('Tower A');
       expect(card).toHaveTextContent('2 late · 1 open');
     } finally { window.matchMedia = old; }
+  });
+});
+
+describe('rows and strip as the picture draws them', () => {
+  it('shows a dash for the cost and billed of a draft order, and the pale red pill on the worst over-budget row only', () => {
+    h.rows = [{ ...row('wo-1', 'Bridge work', 'Draft', 2), cost: { currency: 'USD', direct: '0', plan: '200' } }, { ...row('wo-2', 'Pump work', 'Issued', 3), cost: { currency: 'USD', direct: '500', plan: '200' } }];
+    renderBoard();
+    expect(screen.queryByTestId('wo-cost-wo-1')).toBeNull();
+    expect(screen.queryByTestId('wo-billed-wo-1')).toBeNull();
+    expect(screen.getByText(/Over budget by/)).toHaveClass('bg-destructive/10');
+  });
+  it('names what the search finds', () => {
+    renderBoard();
+    expect(screen.getByPlaceholderText('Search work orders, titles or projects')).toBeInTheDocument();
+  });
+  it('draws the count as a bold number and muted words', () => {
+    renderBoard();
+    expect(screen.getByTestId('list-page-count').querySelector('.font-semibold')).toHaveTextContent('3');
+  });
+  it('shows the title on one clamped line above the number, and the project on two small muted lines', () => {
+    renderBoard();
+    const title = screen.getAllByTitle('Bridge work')[0];
+    expect(title).toHaveClass('line-clamp-1');
+    expect(title.closest('tr')).toHaveTextContent('WO-1');
+    const project = screen.getAllByTitle('Tower A')[0];
+    expect(project).toHaveClass('line-clamp-2', 'text-muted-foreground');
+  });
+  it('words the money figures as "of n" so the caption stays on the figure line, and keeps the work order noun on the counts', () => {
+    renderBoard();
+    const tiles = screen.getAllByTestId('stat-tile');
+    expect(tiles.length).toBeGreaterThan(0);
+    for (const tile of tiles) expect(tile).toHaveTextContent(/of 3(?! work)/);
+    expect(screen.getByTestId('work-orders-tile-late')).toHaveTextContent('of 3 work orders');
+  });
+  it('puts the status pill at the right of the title on the phone card and left-aligns the progress figure', () => {
+    const old = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      render(<MemoryRouter><ToastProvider><WorkOrdersBoard /></ToastProvider></MemoryRouter>);
+      const card = within(screen.getByTestId('dt-card-branch')).getAllByRole('listitem')[0];
+      const head = within(card).getByTestId('wo-card-head');
+      expect(head).toHaveTextContent('Bridge work');
+      expect(head).toHaveTextContent('Draft');
+      expect(within(card).getByTestId('wo-progress-wo-1')).toHaveClass('justify-start');
+    } finally { window.matchMedia = old; }
+  });
+  it('right-aligns the count on the phone and keeps the figure strip after the list', () => {
+    const old = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      render(<MemoryRouter><ToastProvider><WorkOrdersBoard /></ToastProvider></MemoryRouter>);
+      expect(screen.getByTestId('list-page-count')).toHaveClass('text-end');
+      expect(screen.getByTestId('list-figure-band')).toHaveAttribute('data-phone-rows', 'true');
+      expect(screen.getByTestId('list-page-header')).toHaveClass('flex-nowrap');
+    } finally { window.matchMedia = old; }
+  });
+  it('shows "3 of 16" style counts with the chips when a filter applies', async () => {
+    renderBoard('/work-orders?status=Issued');
+    expect(await screen.findByTestId('list-page-count')).toHaveTextContent('2 of 3 work orders');
   });
 });

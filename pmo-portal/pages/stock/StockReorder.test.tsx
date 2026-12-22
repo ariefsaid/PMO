@@ -440,7 +440,7 @@ describe('StockReorder', () => {
   });
 });
 
-it('explains that bulk decisions are unavailable', () => {
+it('does not explain that bulk requests are unavailable', () => {
   renderPage();
-  expect(screen.getByText('Bulk purchase requests are unavailable. Request each item separately.')).toBeInTheDocument();
+  expect(screen.queryByText('Bulk purchase requests are unavailable. Request each item separately.')).toBeNull();
 });

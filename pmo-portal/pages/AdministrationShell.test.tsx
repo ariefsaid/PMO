@@ -511,7 +511,8 @@ describe('Administration route-backed shell', () => {
     async (path) => {
       renderShell(path);
 
-      expect(screen.getByRole('link', { name: 'Numbering and project lists' })).toHaveAttribute('aria-current', 'page');
+      // The route table loads the Administration page lazily, so the menu arrives after the redirect.
+      expect(await screen.findByRole('link', { name: 'Numbering and project lists' })).toHaveAttribute('aria-current', 'page');
       // The Project setup panel is its own chunk (#3243): the deep link's target mounts after that import.
       await waitFor(() => expect(document.activeElement).toHaveAttribute('id', 'org-project-number-pattern'));
       expect(screen.getByTestId('location')).toHaveTextContent('/administration/projects#org-project-number-pattern');

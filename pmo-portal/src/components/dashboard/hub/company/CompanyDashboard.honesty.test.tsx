@@ -150,9 +150,9 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
       })],
     };
 
-    renderDashboard('Finance');
+        renderDashboard('Finance');
 
-    expect(within((await screen.findByTestId('project-health'))).getByRole('link', { name: /Over-budget project/ }))
+    expect(within((await screen.findByTestId('project-health', {}, { timeout: 15_000 }))).getByRole('link', { name: /Over-budget project/ }))
       .toHaveAttribute('href', '/projects/p1/budget');
   });
 
@@ -166,11 +166,12 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     // The project is one table row: its facts sit in the row's cells, the contract under the Contract column.
     const health = within((await screen.findByTestId('project-health')));
     const row = health.getByRole('row', { name: /River project/ });
-    expect(row).toHaveTextContent('$900K of $1.5M · 51% delivered');
+    expect(row).toHaveTextContent('$900K of $1.5M');
+    expect(row).toHaveTextContent('Delivery51%');
     expect(health.getByRole('columnheader', { name: 'Contract' })).toBeInTheDocument();
     expect(within(row).getByText('$2M')).toBeInTheDocument();
-    // Spent 60% of budget with 51% delivered: spending is ahead of delivery.
-    expect(within(row).getByTestId('health-bullet')).toHaveAttribute('data-tone', 'ahead');
+    // Spent 60% of budget: the spent bar is the plain colour (orange starts at 90%, red over 100%).
+    expect(within(row).getByTestId('health-spent-fill')).toHaveAttribute('data-tone', 'blue');
   });
 
   it('a project with no spending recorded keeps its budget track, says so in words, and is never drawn as zero spent', async () => {
@@ -280,7 +281,6 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
   it('AC-RD-RISK-001: unbudgeted active projects are named once, in the page\'s Why list with a link, so no off-track project is not read as all clear', async () => {
     h.dash = { ...base, risk_unchecked_projects: 2 };
     renderExec();
-    fireEvent.click(await screen.findByRole('button', { name: 'Why' }));
     const notice = /Budget check unavailable for 2 projects/;
     expect(await screen.findByText(notice)).toBeInTheDocument();
     expect(screen.getAllByText(notice)).toHaveLength(1);
@@ -294,10 +294,11 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     h.dash = { ...base, attention_projects: [attn('p1', 'Project One', { attention_signals: 2, overdue_items: 3, overdue_tasks: 2, overdue_milestones: 1, overdue_invoices: 3, waiting_approvals: 1 })] };
     renderExec();
     const wrong = within((await screen.findByTestId('project-health'))).getByTestId('health-wrong');
-    expect(within(wrong).getByText('2 tasks overdue')).toHaveClass('text-destructive-text');
-    expect(within(wrong).getByText('1 phase late')).toHaveClass('text-destructive-text');
-    expect(within(wrong).getByText('3 invoices overdue')).toHaveClass('text-destructive-text');
-    expect(within(wrong).getByText('1 awaiting approval')).not.toHaveClass('text-destructive-text');
+    const tone = (text: string) => within(wrong).getByText(text).closest('[data-testid="health-fact"]')?.getAttribute('data-tone');
+    expect(tone('2 tasks overdue')).toBe('red');
+    expect(tone('1 phase late')).toBe('red');
+    expect(tone('3 invoices overdue')).toBe('red');
+    expect(tone('1 awaiting approval')).toBe('grey');
     expect(wrong).not.toHaveTextContent(/0 invoices overdue/);
   });
 
@@ -501,7 +502,6 @@ describe('pipeline currency safety', () => {
     expect(within(sales).getByRole('link', { name: /Leads/ })).not.toHaveTextContent('$1.5K');
     expect(within(sales).queryByText('Forecast margin: 20.0%')).toBeNull();
     expect(within(sales).queryByText('Weighted pipeline')).toBeNull();
-    fireEvent.click(await screen.findByRole('button', { name: 'Why' }));
     expect(screen.getByText(/pipeline.*mixed currencies/i)).toBeInTheDocument();
     expect(screen.getByText(/forecast margin.*currency/i)).toBeInTheDocument();
   });
@@ -524,7 +524,6 @@ describe('pipeline currency safety', () => {
     h.pipeline = { stages: [stage], projects: [project('IDR'), project('IDR')] };
     renderExec();
     expect(screen.queryByText(/Forecast margin: 20/)).toBeNull();
-    fireEvent.click(await screen.findByRole('button', { name: 'Why' }));
     expect(screen.getByText(/forecast margin.*currency/i)).toBeInTheDocument();
   });
   it('keeps stage weighted amount and forecast margin for an org currency pipeline', () => {

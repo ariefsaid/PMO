@@ -142,7 +142,16 @@ describe('FIN-S1 / AC-RD-TBL-INV-001: invoice list default state', () => {
     vi.stubGlobal('matchMedia', vi.fn().mockImplementation((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() })));
     h.invoices.data = [invoice('INV-001', { amount: 1000, tax_amount: 100, erp_outstanding_amount: null })];
     renderAt('/sales-invoices', 'Finance', undefined, true);
-    expect(screen.getByText(/Invoice total excl. PPN:.*1,000/)).toBeInTheDocument();
+    // Label left, value right, on one line each (amount, then total, then balance).
+    expect(screen.getByText('Invoice total excl. PPN')).toBeInTheDocument();
+    expect(screen.getByText('Invoice total excl. PPN').nextElementSibling!.className).toContain('text-right');
+    expect(screen.getByText('Invoice total excl. PPN').className).toContain('text-muted-foreground');
+    expect(screen.getByText('Invoice total excl. PPN').className).toContain('whitespace-nowrap');
+    expect(screen.getAllByText(/1,000/).length).toBeGreaterThan(0);
+    // The delivery text sits beside the due date, never on a line that starts with a dot.
+    const delivery = screen.getByTestId('invoice-card-delivery');
+    expect(delivery.textContent).not.toMatch(/^\s*·/);
+    expect(delivery.previousElementSibling).toHaveTextContent(/\d|—/);
     expect(screen.queryByText('Outstanding balance unknown')).not.toBeInTheDocument();
     vi.unstubAllGlobals();
   });

@@ -31,6 +31,14 @@ it('explains an own claim and leaves approval disabled for a synthetic own item'
   expect(screen.getByRole('button', { name: /^approve$/i })).toBeDisabled();
 });
 
+it('shows both disabled actions and the reason for an own claim', () => {
+  const own = { ...(row as object), claim: { ...(row as { claim: object }).claim, claimant_id: 'pm' } } as never;
+  render(<MemoryRouter><ExpenseQueuePreview row={own} /></MemoryRouter>);
+  expect(screen.getByText('Approving your own request is not allowed.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^reject$/i })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /^approve$/i })).toBeDisabled();
+});
+
 
 it('offers a retry when claim evidence fails', async () => {
   state.linesError = true;

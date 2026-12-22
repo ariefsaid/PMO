@@ -72,7 +72,7 @@ describe('fix-waiting item 3: a waiting record names who it waits for', () => {
       await t.changeLanguage('en');
       expect(waitingForText({ names: [], role: waitingRoleLabel('roleManager', t.t) }, t.t)).toBe('Waiting for line manager');
       await t.changeLanguage('id');
-      expect(waitingForText({ names: [], role: waitingRoleLabel('roleManager', t.t) }, t.t)).toBe('Menunggu atasan langsung');
+      expect(waitingForText({ names: [], role: waitingRoleLabel('roleManager', t.t) }, t.t)).toBe('Menunggu manajer langsung');
     });
   });
 
@@ -81,7 +81,7 @@ describe('fix-waiting item 3: a waiting record names who it waits for', () => {
       await t.changeLanguage('en');
       expect(waitingForText({ names: ['Ani'], role: waitingRoleLabel('roleManager', t.t) }, t.t)).toBe('Waiting for Ani, line manager');
       await t.changeLanguage('id');
-      expect(waitingForText({ names: ['Ani'], role: waitingRoleLabel('roleManager', t.t) }, t.t)).toBe('Menunggu Ani, atasan langsung');
+      expect(waitingForText({ names: ['Ani'], role: waitingRoleLabel('roleManager', t.t) }, t.t)).toBe('Menunggu Ani, manajer langsung');
     });
 
     it('formats named person and roleProject in English and Indonesian', async () => {
@@ -106,7 +106,7 @@ describe('fix-waiting item 3: a waiting record names who it waits for', () => {
         names: ['Ani'],
         role: waitingRoleLabel('roleManager', t.t),
         alternativeRoles: [waitingRoleLabel('roleAdmin', t.t)],
-      }, t.t)).toBe('Menunggu Ani, atasan langsung atau Admin');
+      }, t.t)).toBe('Menunggu Ani, manajer langsung atau Admin');
     });
 
     it('formats named project approver with alternative Finance or Admin roles', async () => {
@@ -138,7 +138,7 @@ describe('fix-waiting item 3: a waiting record names who it waits for', () => {
         names: [],
         role: waitingRoleLabel('roleManager', t.t),
         alternativeRoles: [waitingRoleLabel('roleAdmin', t.t)],
-      }, t.t)).toBe('Menunggu atasan langsung atau Admin');
+      }, t.t)).toBe('Menunggu manajer langsung atau Admin');
     });
   });
 
@@ -200,7 +200,7 @@ describe('fix-waiting item 3: a waiting record names who it waits for', () => {
         role: waitingRoleLabel('roleManager', t.t),
         alternativeRoles: [waitingRoleLabel('roleAdmin', t.t)],
         step: { n: 1, of: 2 },
-      }, t.t)).toBe('Menunggu Ani, atasan langsung atau Admin (langkah 1 dari 2)');
+      }, t.t)).toBe('Menunggu Ani, manajer langsung atau Admin (langkah 1 dari 2)');
     });
 
     it('omits step count when step.of <= 1 (single decision)', async () => {

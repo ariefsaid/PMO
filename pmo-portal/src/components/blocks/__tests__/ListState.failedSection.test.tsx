@@ -61,4 +61,31 @@ describe('ListState: a failed section says what failed and offers Retry', () => 
     act(() => { vi.advanceTimersByTime(5_000); });
     expect(screen.getAllByText('Still loading My projects…').length).toBeGreaterThan(0);
   });
+
+  it('a failed read whose caller gives its own title still says the cause in one muted line', () => {
+    render(<ListState variant="error" title="Couldn't load history" onRetry={() => undefined} />);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't load history");
+    expect(alert).toHaveTextContent('The connection or the server has a problem.');
+  });
+
+  it('a caller\'s own supporting copy still replaces the cause line', () => {
+    render(<ListState variant="error" title="Couldn't load history" sub="Your session ended." onRetry={() => undefined} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Your session ended.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('connection');
+  });
+
+  it('the slow wait names the labelled panel it sits in when the caller passes no section', () => {
+    vi.useFakeTimers();
+    render(<section aria-labelledby="h-act"><h2 id="h-act">Activity</h2><ListState variant="loading" /></section>);
+    act(() => { vi.advanceTimersByTime(5_000); });
+    expect(screen.getAllByText('Still loading Activity…').length).toBeGreaterThan(0);
+  });
+
+  it('the slow wait keeps the generic copy when no panel names itself', () => {
+    vi.useFakeTimers();
+    render(<ListState variant="loading" />);
+    act(() => { vi.advanceTimersByTime(5_000); });
+    expect(screen.getAllByText('This section is taking longer than usual…').length).toBeGreaterThan(0);
+  });
 });

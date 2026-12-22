@@ -118,7 +118,7 @@ const PurchaseOrderPrintPage: React.FC = () => {
       value: procurement.code,
     },
     {
-      label: t('purchaseOrderPrint.vendor', 'Supplier / Vendor'),
+      label: t('purchaseOrderPrint.vendor', 'Supplier'),
       value: procurement.vendor?.name ?? '—',
     },
     {

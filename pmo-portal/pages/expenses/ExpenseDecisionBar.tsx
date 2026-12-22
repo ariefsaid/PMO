@@ -135,6 +135,7 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
       <ReasonDialog
         open={dialog === 'reject' && actions.includes('reject')}
         kind="reject"
+        actionsInlineOnMobile
         {...reasonCopy}
         subject={claim.claim_number ?? claim.title}
         context={decisionContext}

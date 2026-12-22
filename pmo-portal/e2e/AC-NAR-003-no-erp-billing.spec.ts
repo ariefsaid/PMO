@@ -114,7 +114,7 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   await expect(form).toBeHidden({ timeout: 15_000 });
   let row = await invoiceRow(page);
   // #1405 copy: invoice states keep their core value and add the visible approval/due detail.
-  await expect(row.getByText(localizedExact('Draft · needs a second approver', 'Draf · perlu penyetuju kedua'))).toBeVisible({ timeout: 15_000 });
+  await expect(row.getByText(localizedExact('Needs a second approver', 'Perlu penyetuju kedua'))).toBeVisible({ timeout: 15_000 });
 
   // The draft has a stable record URL; reload keeps its project identity, and its author gets no approval action.
   await row.getByRole('button', { name: localized('Row actions', 'Tindakan baris') }).click();
@@ -130,7 +130,7 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   await page.getByRole('navigation', { name: localized('Breadcrumb', 'Jejak navigasi') }).getByRole('link', { name: localized('Receivables', 'Piutang') }).click();
   await expect(page).toHaveURL(/\/finance\/receivables\?q=/);
   await expect(page.getByLabel(localized('Search sales invoices', 'Cari invoice penjualan'))).toHaveValue(`${tag} Client`);
-  await expect(page.getByTestId('list-page-count').filter({ hasText: /1 (?:of|dari) / })).toBeVisible();
+  await expect(page.getByText(/^(?:Showing 1 of|Menampilkan 1 dari) \d+$/)).toBeVisible();
 
   // A second person — an Admin — selects it from the unified Approvals queue and approves it in preview.
   await signIn(page, 'admin@acme.test');

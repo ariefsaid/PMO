@@ -78,6 +78,7 @@ test('E12-REQ-06..09 Finance reads Invoice and Pembayaran tabs in Indonesian and
     await expect(page.getByRole('link', { name: 'Pembayaran · 0' })).toBeVisible();
     await expect(page.getByText('Saldo klien', { exact: true })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Klien' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Invoice' })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Pengiriman' })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Saldo' })).toBeVisible();
 

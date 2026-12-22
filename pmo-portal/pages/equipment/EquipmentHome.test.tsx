@@ -49,7 +49,7 @@ vi.mock('@/src/hooks/useEquipmentPlans', () => ({ useEquipmentPlanSettings: () =
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({
   useLatestStatusDays: () => ({ data: h.latestError || h.latestMissing ? undefined : h.statusRows, isError: h.latestError, refetch: h.refetch }),
   useEquipmentMetrics: () => ({ data: h.metricsError || h.metricsMissing ? undefined : h.metrics, isError: h.metricsError, refetch: h.refetch }),
-  useEquipmentProofs: () => ({ data: h.proofError ? undefined : [], isFetching: false, isError: h.proofError }),
+  useEquipmentProofs: () => ({ data: h.proofError ? undefined : [], isFetching: false, isError: h.proofError, refetch: h.refetch }),
   useDowntimeFlags: () => ({ data: h.flags }),
   useSetStatusBulk: () => ({ mutateAsync: h.bulk, isPending: false }),
   useAttachProof: () => ({ mutateAsync: h.proof, isPending: false }),
@@ -95,28 +95,57 @@ describe('Equipment home', () => {
     expect(screen.queryByText('Hours log page')).not.toBeInTheDocument();
   });
 
-  it('places attention and the worst machine before the status grid and machine figure', async () => {
+  it('follows the hub order: waits, then the status grid under Off track, then Position, then the links last', async () => {
     h.statusRows = [
       { asset_id: 'a1', status_date: '2026-09-11', status: 'ready' },
       { asset_id: 'a2', status_date: '2026-09-11', status: 'broken' },
     ];
     renderAt();
-    const attention = screen.getByRole('heading', { name: 'Needs attention' });
+    const waits = screen.getByTestId('equipment-waits');
+    const offTrack = screen.getByTestId('group-label-off-track');
     const grid = screen.getByRole('heading', { name: 'Equipment status' });
+    const position = screen.getByTestId('group-label-position');
     const figure = screen.getByTestId('equipment-machine-total');
-    expect(attention.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(grid.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const links = screen.getByTestId('group-label-links');
+    const nav = screen.getByRole('navigation', { name: 'Equipment pages' });
+    const inOrder = [waits, offTrack, grid, position, figure, links, nav];
+    inOrder.slice(1).forEach((el, i) => expect(inOrder[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+    expect(waits.className).toContain('bg-waiting-surface');
+    expect(within(waits).getByRole('heading', { name: 'Waits on you' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Show ready machines/ }));
-    const links = screen.getAllByRole('link').filter((link) => ['EX-1', 'CR-2'].includes(link.textContent ?? ''));
-    expect(links.map((link) => link.textContent)).toEqual(['CR-2', 'EX-1']);
+    const machineLinks = screen.getAllByRole('link').filter((link) => ['EX-1', 'CR-2'].includes(link.textContent ?? ''));
+    expect(machineLinks.map((link) => link.textContent)).toEqual(['CR-2', 'EX-1']);
   });
 
-  it('shows unknown proof and a retry for failed documents without hiding the grid', () => {
+  it('draws only what waits: a zero count is not an alert line, and a clear day is one calm line', () => {
+    renderAt();
+    const waits = screen.getByTestId('equipment-waits');
+    expect(waits.tagName).toBe('P');
+    expect(waits).toHaveTextContent('Nothing waits on you.');
+    expect(screen.queryByText(/Machines down more than/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Machines without proof/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Expiring equipment documents/)).not.toBeInTheDocument();
+  });
+
+  it('a down machine without proof is a counted row in the waiting block, linking to the grid', () => {
+    h.statusRows = [{ asset_id: 'a2', status_date: '2026-09-11', status: 'broken' }];
+    h.flags = [{ asset_id: 'a2' }];
+    renderAt();
+    const waits = screen.getByTestId('equipment-waits');
+    expect(within(waits).getByRole('link', { name: /Machines down more than \d+ days/ })).toHaveTextContent('1');
+    expect(within(waits).getByRole('link', { name: /Machines without proof/ })).toHaveTextContent('1');
+    expect(within(waits).getByRole('link', { name: /Machines without proof/ })).toHaveAttribute('href', '/equipment#eav-status-h');
+  });
+
+  it('shows unknown proof and a retry for failed documents without hiding the grid', async () => {
     h.proofError = true; h.documentsError = true;
     renderAt();
-    expect(screen.getByText('Machines without proof: —')).toBeInTheDocument();
-    expect(screen.getByText(/Expiring documents could not be loaded/)).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2);
+    const waits = screen.getByTestId('equipment-waits');
+    expect(within(waits).getByRole('link', { name: 'Machines without proof' })).toBeInTheDocument();
+    expect(within(waits).getByRole('link', { name: 'Expiring equipment documents' })).toBeInTheDocument();
+    expect(within(waits).getAllByRole('button', { name: 'Retry' })).toHaveLength(2);
+    await userEvent.click(within(waits).getAllByRole('button', { name: 'Retry' })[1]);
+    expect(h.refetch).toHaveBeenCalled();
     expect(screen.getByRole('heading', { name: 'Equipment status' })).toBeInTheDocument();
   });
 
@@ -143,7 +172,7 @@ describe('Equipment home', () => {
   it('shows unknown for failed status and availability reads while retaining other sections', () => {
     h.latestError = true; h.metricsError = true;
     renderAt();
-    expect(screen.getByText('Machines without proof: —')).toBeInTheDocument();
+    expect(within(screen.getByTestId('equipment-waits')).getByRole('link', { name: 'Machines without proof' })).toBeInTheDocument();
     expect(screen.getByText(/Statuses could not be loaded/)).toBeInTheDocument();
     expect(screen.getByText(/Metrics for this period could not be loaded/)).toBeInTheDocument();
     expect(screen.getByTestId('equipment-machine-total')).toBeInTheDocument();
@@ -152,9 +181,9 @@ describe('Equipment home', () => {
   it('does not treat missing reads as empty results', () => {
     h.latestMissing = true; h.metricsMissing = true;
     renderAt();
-    expect(screen.getByText('Machines without proof: —')).toBeInTheDocument();
+    expect(screen.queryByText(/Machines without proof/)).not.toBeInTheDocument();
     expect(screen.queryByText('Not recorded')).not.toBeInTheDocument();
-    expect(screen.getByText('Availability: — Unknown')).toBeInTheDocument();
+    expect(screen.getByText('Availability: unknown')).toBeInTheDocument();
   });
 
   it('does not expose availability figures to a role without metrics access', () => {
@@ -166,7 +195,10 @@ describe('Equipment home', () => {
   it('shows the existing per-machine availability figures without inventing a fleet average', () => {
     h.metrics = [{ asset_id: 'a1', availability_pct: 75 }];
     renderAt();
-    expect(screen.getByText(/EX-1: 75%/)).toBeInTheDocument();
+    const region = screen.getByRole('region', { name: 'Availability this month' });
+    expect(within(region).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Machine', 'Availability']);
+    const row = within(region).getByRole('row', { name: /EX-1/ });
+    expect(row).toHaveTextContent('75%');
   });
 
   it('shows the known machine total in the dashboard figure row', () => {
@@ -277,5 +309,24 @@ describe('Equipment home', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save statuses' }));
     expect(await screen.findByText(/Status saved, but the photo for CR-2 did not upload/)).toBeInTheDocument();
     expect(h.bulk).toHaveBeenCalled();
+  });
+});
+
+describe('Equipment home availability', () => {
+  it('writes Unknown once per machine row, with no dash before it', () => {
+    h.metrics = [{ asset_id: 'a1', availability_pct: null }];
+    renderAt();
+    const row = within(screen.getByRole('region', { name: 'Availability this month' })).getByRole('row', { name: /EX-1/ });
+    expect(row.textContent).toMatch(/Unknown/);
+    expect(row.textContent).not.toContain('—');
+    expect((row.textContent ?? '').match(/Unknown/g)).toHaveLength(1);
+  });
+
+  it('puts each group on the page background with its own card, not inside one frame', () => {
+    renderAt();
+    // The list page's outer card is bare (transparent, no border): the groups sit on the page background.
+    expect(screen.getByTestId('equipment-waits').closest('[data-slot="card"]')?.className).toContain('bg-transparent');
+    expect(screen.getByRole('heading', { name: 'Equipment status' }).closest('[data-slot="card"]')).not.toBeNull();
+    expect(screen.getByRole('region', { name: 'Availability this month' }).closest('[data-slot="card"]')).not.toBeNull();
   });
 });

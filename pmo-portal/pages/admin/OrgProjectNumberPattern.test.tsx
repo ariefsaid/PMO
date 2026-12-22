@@ -105,7 +105,7 @@ describe('AC-CODE-001 organisation PMO number pattern', () => {
       expect(input).toHaveValue('PRE-{CLIENT}-{YY}-{SEQ4}');
       expect(events()).toEqual([['user_job_started', { job_id: 'ADM-5' }]]);
       fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-      await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Changes saved', 'success'));
+      await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Changes saved', undefined, 'success'));
       expect(events()).toEqual([
         ['user_job_started', { job_id: 'ADM-5' }],
         ['user_job_done', { job_id: 'ADM-5', duration_ms: expect.any(Number) }],
@@ -122,7 +122,7 @@ describe('AC-CODE-001 organisation PMO number pattern', () => {
     const input = await screen.findByRole('textbox', { name: /project number pattern/i });
     fireEvent.change(input, { target: { value: 'PRE-{CLIENT}-{YY}-{SEQ4}' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Changes saved', 'success'));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Changes saved', undefined, 'success'));
     expect(h.save).toHaveBeenCalledWith('PRE-{CLIENT}-{YY}-{SEQ4}');
     expect(h.toast).toHaveBeenCalledTimes(1);
   });

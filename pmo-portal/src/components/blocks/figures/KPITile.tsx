@@ -304,7 +304,7 @@ export function KPITile({
     const min = Math.min(...trend);
     const range = Math.max(...trend) - min || 1;
     const points = trend.map((v, i) => `${(i / (trend.length - 1)) * 100},${18 - ((v - min) / range) * 16}`).join(' ');
-    return <svg role={trendLabel ? 'img' : undefined} aria-label={trendLabel} aria-hidden={trendLabel ? undefined : true} viewBox="0 0 100 20" preserveAspectRatio="none" className={cn('h-6 text-primary', compact ? 'w-16 flex-none' : 'w-full')}><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
+    return <svg role={trendLabel ? 'img' : undefined} aria-label={trendLabel} aria-hidden={trendLabel ? undefined : true} viewBox="0 0 100 20" preserveAspectRatio="none" className={cn('h-6 text-primary', compact ? 'w-16 flex-none max-sm:hidden' : 'w-full')}><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
   })() : null;
   const valueLine = row === 'band'
     ? <><div data-band-value-line tabIndex={0} className="flex min-w-0 items-baseline gap-x-2 overflow-x-auto whitespace-nowrap max-sm:flex-col max-sm:items-start max-sm:gap-y-0.5">{figure}{!stackCaptions && captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}{!stackCaptions && footerContent}</div>{stackCaptions && captionLine}{stackCaptions && footerContent && <div className="min-w-0">{footerContent}</div>}</>

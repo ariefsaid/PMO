@@ -45,13 +45,13 @@ export const ReturnedBanner: React.FC<ReturnedBannerProps> = ({ record, reason, 
       <Icon name="alert" className={cn('mt-px size-[17px] shrink-0', isWaiting ? '[color:hsl(var(--warning-icon))]' : 'text-destructive-text')} aria-hidden />
       <div className="min-w-0 flex-1">
         <div className={cn('break-words text-control font-semibold', isWaiting ? 'text-warning-foreground' : 'text-destructive-text')}>{title}</div>
-        <div className="break-words text-control text-foreground">{decisionReason}</div>
       </div>
       {action && (
         <Button type="button" variant="default" size="sm" onClick={action.onClick} disabled={action.disabled} className="touch-target shrink-0">
           {action.label}
         </Button>
       )}
+      <div className="basis-full break-words ps-7 text-control text-foreground">{decisionReason}</div>
     </div>
   );
 };

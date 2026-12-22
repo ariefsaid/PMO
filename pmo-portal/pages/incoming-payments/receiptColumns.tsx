@@ -107,7 +107,7 @@ export function receiptColumns({ t, embedded, location, invoiceNumberById, odoo 
     // I-5: a live PMO receipt reads Received — the same word as its filter.
     cell: (p) => {
       const state = displayStatus(p);
-      const fallback = <StatusPill variant={statusVariantOf('receipt', state)}>{statusLabel('receipt', state, t)}</StatusPill>;
+      const fallback = <StatusPill dot variant={statusVariantOf('receipt', state)}>{statusLabel('receipt', state, t)}</StatusPill>;
       return odoo ? <OdooReceiptStatus receipt={p} fallback={fallback} /> : fallback;
     },
     exportValue: (p) => statusLabel('receipt', displayStatus(p), t),

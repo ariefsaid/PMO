@@ -111,10 +111,11 @@ beforeEach(() => {
 });
 
 describe('a Billing Officer runs the invoices list', () => {
-  it('shows matching and total invoices in the toolbar', async () => {
+  it('embedded in Receivables the count sits in the footer, not the toolbar', async () => {
     mount('/sales-invoices', true);
     await userEvent.type(screen.getByLabelText('Search sales invoices'), 'acme');
-    await waitFor(() => expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2'));
+    expect(screen.queryByTestId('list-page-count')).toBeNull();
+    await waitFor(() => expect(screen.getByText(/Showing 1 to 1 of 1/)).toBeInTheDocument());
   });
   it('finds an invoice and shows only what is still unpaid', async () => {
     mount();
@@ -144,6 +145,15 @@ describe('a Billing Officer runs the invoices list', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Previous page' }));
     await userEvent.click(screen.getByRole('button', { name: 'Open INV-00' }));
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', expect.stringContaining('open=inv-0'));
+  });
+
+  it('below 1440 px the Delivery column folds under the due date and its text stays on screen', async () => {
+    vi.stubGlobal('matchMedia', vi.fn((media: string) => ({ matches: !/min-width:\s*1440px/.test(media), media, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    mount('/sales-invoices', true);
+    expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('columnheader', { name: /^Delivery/ })).toBeNull();
+    expect(screen.getAllByText(/Not delivered yet|Delivered /).length).toBeGreaterThan(0);
+    vi.unstubAllGlobals();
   });
 
   it('exports the rows on screen', async () => {

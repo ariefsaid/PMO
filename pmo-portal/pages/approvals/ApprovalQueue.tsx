@@ -6,7 +6,6 @@ import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { cn } from '@/src/components/shadcn/cn';
 import { formatNumberWhole } from '@/src/lib/format';
-import { pageWindow } from '@/src/lib/ui/pageWindow';
 import { NativeSelect } from '@/src/components/shadcn/native-select';
 import { PAGE_SIZE_CHOICES } from '@/src/hooks/usePageSize';
 import { weekLabel, type BulkController } from '../timesheets/TimesheetBulkApprove';
@@ -27,7 +26,7 @@ export interface DecisionQueueRowProps {
 
 /** A flat row: the chosen one has a tint and a left accent line, the others a divider from their list. */
 // The accent is a selection mark the approved picture draws on the chosen row, not a status stripe on a card.
-const rowShell = (selected: boolean) => cn('relative flex items-center gap-2 pl-2', selected && 'bg-secondary/70 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary');
+const rowShell = (selected: boolean) => cn('relative flex items-center gap-2 pl-2', selected && 'bg-primary/10 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary');
 
 export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
   item,
@@ -71,7 +70,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
       <div data-testid="queue-row-meta" className="mt-0.5 flex min-w-0 items-baseline justify-between gap-3 text-xs text-muted-foreground">
         <span className="min-w-0 truncate" title={[metaParts.join(' · '), item.code, item.kindLabel].filter(Boolean).join(' · ')}>
           <span data-testid="queue-row-requester">{metaParts.length > 0 ? metaParts.join(' · ') : '—'}</span>
-          {item.code && <>{' · '}<span data-testid="queue-row-code" className="record-id">{item.code}</span></>}
+          {item.code && <>{' · '}<span data-testid="queue-row-code" className="record-id text-xs">{item.code}</span></>}
           {' · '}<span data-testid="queue-row-kind">{item.kindLabel}</span>
         </span>
         <span data-testid="queue-row-age" className="shrink-0 tabular-nums">
@@ -129,7 +128,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
           describedBy={describedBy}
         />
       </Tooltip>
-      {/* In the mixed queue the sentence is the box's description and tooltip only; one line above names it when one kind is filtered. */}
+      {/* Without a shared line above the rows, the sentence is the box's description and tooltip. */}
       {!sharedRuleId && <span id={ruleId} className="sr-only">{rule}</span>}
       <div className="min-w-0 flex-1">{rowButton}</div>
     </div>
@@ -138,7 +137,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
 
 type RuleTranslate = (key: string, fallback: string) => string;
 const bulkRuleText = (kind: DecisionQueueKind, t: RuleTranslate) => kind === 'expense'
-  ? t('approvalInbox:row.reviewReceipt', 'Check each claim’s receipt separately.')
+  ? t('approvalInbox:row.reviewReceipt', 'Expense claims are decided one by one. Each claim’s receipt is checked first.')
   : t('approvalInbox:row.reviewIndividually', 'Review each item separately.');
 
 /** The one line that names the rule when the queue shows a single kind that is not decided in bulk. */
@@ -189,7 +188,7 @@ export const QueuePagination: React.FC<QueuePaginationProps> = ({
   return (
     <div
       data-testid="approvals-queue-pagination"
-      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border px-2 py-3"
+      className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 border-t border-border px-2 py-3"
     >
       <p
         role="status"
@@ -202,18 +201,10 @@ export const QueuePagination: React.FC<QueuePaginationProps> = ({
           total: formatNumberWhole(total),
         })}
       </p>
-      {onPageSizeChange && pageSize !== undefined && (
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span>{tUi('listPage.rowsPerPage', 'Rows per page')}</span>
-          <NativeSelect size="sm" value={pageSize} aria-label={tUi('listPage.rowsPerPage', 'Rows per page')} onChange={(event) => onPageSizeChange(Number(event.target.value))}>
-            {PAGE_SIZE_CHOICES.map((size) => <option key={size} value={size}>{size}</option>)}
-          </NativeSelect>
-        </label>
-      )}
       {pageCount > 1 && <nav
         ref={navRef}
         aria-label={t('pagination.label', 'Queue pages')}
-        className="flex flex-wrap items-center gap-1"
+        className="ml-auto flex items-center gap-1"
       >
         <Button
           type="button"
@@ -225,29 +216,9 @@ export const QueuePagination: React.FC<QueuePaginationProps> = ({
         >
           {t('pagination.previous', 'Previous')}
         </Button>
-        {pageWindow(page, pageCount, 1).map((entry, index) =>
-          entry === 'gap' ? (
-            <span key={`gap-${index}`} aria-hidden="true" className="px-1 text-xs text-muted-foreground">
-              …
-            </span>
-          ) : (
-            <Button
-              key={entry}
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label={t('pagination.page', 'Page {{page}}', { page: entry })}
-              aria-current={entry === page ? 'page' : undefined}
-              onClick={() => changePage(entry)}
-              className={cn(
-                'min-h-11 min-w-11 px-2 tabular-nums sm:min-h-8 sm:min-w-8',
-                entry === page && 'bg-muted font-medium text-foreground',
-              )}
-            >
-              {entry}
-            </Button>
-          ),
-        )}
+        <span data-testid="approvals-queue-pagination-position" aria-current="page" className="px-1 text-xs tabular-nums text-muted-foreground">
+          {t('pagination.position', '{{page}} / {{pages}}', { page: formatNumberWhole(page), pages: formatNumberWhole(pageCount) })}
+        </span>
         <Button
           type="button"
           variant="ghost"
@@ -259,6 +230,14 @@ export const QueuePagination: React.FC<QueuePaginationProps> = ({
           {t('pagination.next', 'Next')}
         </Button>
       </nav>}
+      {onPageSizeChange && pageSize !== undefined && (
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="sr-only">{tUi('listPage.rowsPerPage', 'Rows per page')}</span>
+          <NativeSelect size="sm" value={pageSize} title={tUi('listPage.rowsPerPage', 'Rows per page')} aria-label={tUi('listPage.rowsPerPage', 'Rows per page')} onChange={(event) => onPageSizeChange(Number(event.target.value))}>
+            {PAGE_SIZE_CHOICES.map((size) => <option key={size} value={size}>{size}</option>)}
+          </NativeSelect>
+        </label>
+      )}
     </div>
   );
 };

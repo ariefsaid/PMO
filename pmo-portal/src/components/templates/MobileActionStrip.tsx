@@ -87,7 +87,7 @@ export const MobileActionStrip: React.FC<MobileActionStripProps> = ({
           >
             {saveFailed
               ? t('timesheets:retrySave', 'Retry save')
-              : t('timesheets.saveDraft', 'Save draft')}
+              : saving ? t('timesheets:saveState.savingShort', 'Saving') : t('timesheets.saveDraft', 'Save draft')}
           </Button>
           <Button
             variant="primary"

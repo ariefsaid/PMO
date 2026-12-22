@@ -36,6 +36,8 @@ export interface MobileToolbarDisclosureProps {
   children: React.ReactNode;
   /** Optional count badge on the trigger (e.g. active secondary-filter count). */
   count?: number;
+  /** Draw the trigger without its arrow (a trigger that opens a filter list, not a menu). */
+  hideChevron?: boolean;
   /** Classes for the outer wrapper (trigger + panel). */
   className?: string;
   /** Classes for the panel region. */
@@ -71,6 +73,7 @@ function hasActiveDialog(): boolean {
 export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = ({
   label,
   icon,
+  hideChevron = false,
   children,
   count,
   className,
@@ -192,7 +195,7 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
               {count}
             </span>
           )}
-          <Icon name="chev" className={`size-3.5 transition-transform ${isOpen ? '-rotate-90' : 'rotate-90'}`} />
+          {!hideChevron && <Icon name="chev" className={`size-3.5 transition-transform ${isOpen ? '-rotate-90' : 'rotate-90'}`} />}
         </span>
       </Collapsible.Trigger>
       <Collapsible.Panel

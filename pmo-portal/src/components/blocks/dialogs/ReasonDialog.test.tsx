@@ -81,4 +81,11 @@ describe('ReasonDialog: one Return / Reject dialog', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Send back for correction' });
     expect(within(dialog).getByRole('button', { name: 'Send back' })).toBeInTheDocument();
   });
+
+  it('passes the phone side-by-side actions through to the dialog', () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, media: '', addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() }));
+    setup({ actionsInlineOnMobile: true });
+    expect(screen.getByTestId('confirm-action-row').className).not.toMatch(/flex-col/);
+    vi.unstubAllGlobals();
+  });
 });

@@ -10,7 +10,7 @@ import type { LeaveRequestRow } from '@/src/lib/db/leave';
 import type { AwaitingPlan, AwaitingReplenishment } from '@/src/lib/db/imprest';
 import type { AcceptanceAwaitingConfirmationRow } from '@/src/lib/db/workOrderAcceptances';
 import type { WaitingDecisionRow } from '@/src/lib/db/waitingDecisions';
-import { formatDay, formatDayRange, formatMonthYearShort, formatNumberExact, formatTableMoney } from '@/src/lib/format';
+import { formatDay, formatDayRange, formatDayYear, formatMonthYearShort, formatNumberExact, formatTableMoney } from '@/src/lib/format';
 import { invoiceGross, invoiceNumber } from '@/src/lib/revenue/nativeInvoice';
 import { matchesApprovalSearch } from './approvalSearch';
 
@@ -408,7 +408,7 @@ export function mapEntryToDecisionQueueItem(
         key: entry.key,
         kind,
         kindLabel,
-        title: row.title || kindLabel,
+        title: readableDates(row.title) || kindLabel,
         requester: null,
         code: null,
         projectName: null,
@@ -423,6 +423,9 @@ export function mapEntryToDecisionQueueItem(
     }
   }
 }
+
+/** A database-listed title may end in a plain ISO day, such as "2026-12-20". It reads as "20 Dec 2026". */
+const readableDates = (title: string | null | undefined): string => (title ?? '').replace(/\b\d{4}-\d{2}-\d{2}\b/g, (day) => { const text = formatDayYear(day); return text === '—' ? day : text; });
 
 /**
  * Unified decision-queue order (E06-REQ-03):

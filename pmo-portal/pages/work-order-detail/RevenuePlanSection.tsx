@@ -29,6 +29,7 @@ export const RevenuePlanSection: React.FC<Props> = ({ workOrderId, woLabel, froz
   const q = useWorkOrderRevenuePlan(workOrderId);
   const [open, setOpen] = useState(false);
   const title = t('title', 'Revenue plan');
+  const sectionTitle = t('sectionTitle', 'Revenue plan curve against actual');
   useAreaHelp('revenue-plan', title, t('actualBasis', 'Actual is validated daily revenue.'));
   const data = q.data;
   const series = useMemo(() => (data?.series ?? []).map((p) => ({ date: p.date, plan: Number(p.cumPlan), actual: Number(p.cumActual) })), [data]);
@@ -40,12 +41,12 @@ export const RevenuePlanSection: React.FC<Props> = ({ workOrderId, woLabel, froz
   ] : [];
   const inStrip = usePlanFigureReport('revenue', summaryEntries, () => void q.refetch());
 
-  if (q.isPending) return <RecordSection title={title} data-testid="wo-page-revenue-plan"><ListState variant="loading" rows={3} /></RecordSection>;
+  if (q.isPending) return <RecordSection title={sectionTitle} data-testid="wo-page-revenue-plan"><ListState variant="loading" rows={3} /></RecordSection>;
   if ((q.error as { code?: string } | null)?.code === '42501') {
-    return <RecordSection title={title} data-testid="wo-page-revenue-plan"><p role="status" className="text-control text-muted-foreground">{t('restricted', 'The revenue plan is restricted for your role.')}</p></RecordSection>;
+    return <RecordSection title={sectionTitle} data-testid="wo-page-revenue-plan"><p role="status" className="text-control text-muted-foreground">{t('restricted', 'The revenue plan is restricted for your role.')}</p></RecordSection>;
   }
   if (q.isError) {
-    return <RecordSection title={title} data-testid="wo-page-revenue-plan"><ListState variant="error" title={t('loadError', 'The revenue plan could not be loaded.')} retryLabel={t('retry', 'Try again')} onRetry={() => void q.refetch()} /></RecordSection>;
+    return <RecordSection title={sectionTitle} data-testid="wo-page-revenue-plan"><ListState variant="error" title={t('loadError', 'The revenue plan could not be loaded.')} retryLabel={t('retry', 'Try again')} onRetry={() => void q.refetch()} /></RecordSection>;
   }
   if (!data) return null;
 
@@ -66,7 +67,7 @@ export const RevenuePlanSection: React.FC<Props> = ({ workOrderId, woLabel, froz
   const summary = t('chartSummary', 'Cumulative revenue: plan {{plan}}, actual {{actual}} to {{date}}.', { plan: money(data.planToDate), actual: money(data.actualToDate), date: formatIsoDay(data.asOf) });
 
   return (
-    <RecordSection title={title} data-testid="wo-page-revenue-plan"
+    <RecordSection title={sectionTitle} data-testid="wo-page-revenue-plan"
       actions={canManage ? <Button variant="outline" size="sm" onClick={() => setOpen(true)}>{t('enter', 'Enter plan')}</Button> : undefined}>
       <p className="mb-3 text-control text-muted-foreground" data-testid="wo-revenue-plan-asof">{t('asOfDate', 'As of {{date}}', { date: formatIsoDay(data.asOf) })}</p>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-control sm:grid-cols-4">

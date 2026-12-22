@@ -100,14 +100,14 @@ export const PlanVsActualChart: React.FC<PlanVsActualChartProps> = ({ projects, 
   // Dense: a project is two bars; on a phone the contract figure takes a third line under them (no room beside).
   const densePitch = DENSE_BAR * 2 + DENSE_GAP + (compact ? 34 : 14);
   const chartHeight = dense ? rows.length * densePitch + 8 : Math.max(300, rows.length * 72);
-  // The longest bar ends where its label still fits inside the plot (14px bold is about 7.5px a character).
+  // The longest bar ends where its label still fits inside the plot (14px bold is about 9px a character with the wider Bahasa figures, plus a margin so no label is cut).
   const nameColumn = compact ? 112 : 148;
   const denseBudgetLabel = (row: (typeof rows)[number]) => (compact ? row.labelBudget ?? '' : [row.labelBudget, row.labelPlan].filter(Boolean).join(' · '));
   const labelChars = dense
     ? rows.flatMap((row) => [denseBudgetLabel(row), row.labelActual ?? '', compact ? row.labelPlan : ''])
     : rows.flatMap((row) => [row.labelPlan, row.labelBudget ?? '', row.labelActual ?? '']);
-  const labelPx = Math.max(0, ...labelChars.map((label) => label.length)) * 7.5 + 14;
-  const plotWidth = chartWidth > 0 ? chartWidth - nameColumn : 0;
+  const labelPx = Math.max(0, ...labelChars.map((label) => label.length)) * 9 + 24;
+  const plotWidth = chartWidth > 0 ? chartWidth - nameColumn - 16 : 0;
   const domainMax = plotWidth > 0 ? maxValue * plotWidth / Math.max(plotWidth - labelPx, plotWidth * 0.35) : maxValue * 1.3;
   const xFor = (value: number) => (plotWidth > 0 ? plotWidth * value / domainMax : 0);
   // The budget bar carries the contract as a tick at its value, and the label starts after whichever ends further.
@@ -129,7 +129,7 @@ export const PlanVsActualChart: React.FC<PlanVsActualChartProps> = ({ projects, 
     );
   };
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-w-0 flex-col">
       {dense && (
         <ul aria-hidden className="mb-2 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-control text-muted-foreground">
           <li className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[3px] bg-primary-text" />{actualLabel}</li>

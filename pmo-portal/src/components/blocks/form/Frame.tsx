@@ -54,12 +54,15 @@ export const FormErrorStrip: React.FC<FormErrorStripProps> = ({ children, action
       role="alert"
       tabIndex={-1}
       className={cn(
-        'rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-sm text-destructive-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         className,
       )}
     >
-      {children}
-      {action && <> {action}</>}
+      <div className="flex items-start gap-2">
+        <Icon name="alert" aria-hidden className="mt-0.5 size-4 shrink-0" />
+        <div className="min-w-0">{children}</div>
+      </div>
+      {action && <div className="mt-2 ps-6">{action}</div>}
     </div>
   );
 };

@@ -18,12 +18,22 @@ async function assertIndonesianGroupControl(page: Page) {
   const groupSelect = page.getByRole('combobox', { name: 'Kelompokkan menurut' });
   await expect(groupSelect).toBeVisible();
   const options = await groupSelect.locator('option').allTextContents();
-  expect(options.length).toBeGreaterThan(0);
+  expect(options.filter((text) => text.includes(': ')).length).toBeGreaterThan(0);
+  expect(options.filter((text) => !text.includes(': ')).length).toBeLessThanOrEqual(1);
   for (const text of options) {
-    expect(text).toMatch(/^Kelompokkan menurut: \S+/);
+    // The "no grouping" option is the bare label (approved list picture); every real group follows a colon.
+    expect(text).toMatch(/^Kelompokkan menurut(: \S.*)?$/);
     expect(text).not.toMatch(/^(Group by|Group:|Kelompok:|Kelompokkan berdasarkan|Kelompokkan:)/);
   }
   await expect(page.getByRole('combobox', { name: 'Group by' })).toHaveCount(0);
+}
+
+/** These lists have more views than fit as buttons, so the views are the options of one select. */
+async function assertFirstViewOption(page: Page, indonesian: RegExp, english: RegExp) {
+  const select = page.getByRole('combobox').filter({ has: page.locator('option', { hasText: indonesian }) });
+  await expect(select).toBeVisible();
+  await expect(select.locator('option').first()).toHaveText(indonesian);
+  await expect(page.locator('option', { hasText: english })).toHaveCount(0);
 }
 
 test.describe('story 12.3 — Indonesian group, tab and menu wording', () => {
@@ -34,8 +44,7 @@ test.describe('story 12.3 — Indonesian group, tab and menu wording', () => {
     // Incidents list (/incidents)
     await openAppPath(page, '/incidents');
     await expect(page.getByRole('heading', { name: 'Insiden', level: 1 })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Semua insiden( [\d.]+)?$/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^All incidents( [\d.]+)?$/ })).toHaveCount(0);
+    await assertFirstViewOption(page, /^Semua insiden( [\d.]+)?$/, /^All incidents( [\d.]+)?$/);
     await assertIndonesianGroupControl(page);
 
     // Meetings list (/meetings)
@@ -48,8 +57,7 @@ test.describe('story 12.3 — Indonesian group, tab and menu wording', () => {
     // Quantity changes list (/quantity-changes)
     await openAppPath(page, '/quantity-changes');
     await expect(page.getByRole('heading', { name: 'Permintaan perubahan kuantitas', level: 1 })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Semua permintaan( [\d.]+)?$/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^All requests( [\d.]+)?$/ })).toHaveCount(0);
+    await assertFirstViewOption(page, /^Semua permintaan( [\d.]+)?$/, /^All requests( [\d.]+)?$/);
     await assertIndonesianGroupControl(page);
 
     // Subcontract certificates list (/subcontract-certificates)

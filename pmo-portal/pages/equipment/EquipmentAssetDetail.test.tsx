@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { setActiveLocale, setActiveOrgTimezone, resetActiveLocale } from '@/src/lib/locale/activeLocale';
@@ -56,9 +56,10 @@ const alloc = (over: Record<string, unknown> = {}) => ({
   status: 'allocated', reason: null, driver: 'units', work_units: null, standby_units: null, work_rate: null, standby_rate: null, pool: 800, driver_value: 6,
   driver_total: 8, share: 0.75, amount: 600, category: 'Equipment', line_count: 2, entry_count: 3, unit: 'hours', ...over,
 });
+const SearchProbe = () => <output data-testid="equipment-search">{useLocation().search}</output>;
 const renderPage = () => render(
   <MemoryRouter initialEntries={['/equipment/assets/a1']}><ToastProvider>
-    <Routes><Route path="/equipment/assets/:assetId" element={<EquipmentAssetDetail />} /></Routes>
+    <Routes><Route path="/equipment/assets/:assetId" element={<EquipmentAssetDetail />} /><Route path="/equipment" element={<SearchProbe />} /></Routes>
   </ToastProvider></MemoryRouter>,
 );
 
@@ -137,6 +138,14 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     const header = screen.getByTestId('record-header');
     expect(within(header).getByRole('link', { name: 'Availability' })).toHaveAttribute('href', '/equipment/availability');
     expect(within(header).getByText('EQU-1').parentElement).toHaveTextContent('ERP reference AST-1');
+  });
+
+  it('keeps Availability as the one primary and puts this machine\'s hours log in the action menu', async () => {
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    await userEvent.click(within(header).getByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Hours log for this machine' }));
+    expect(screen.getByTestId('equipment-search')).toHaveTextContent('?view=hours&asset=a1');
   });
 
   it('renders inside the record template with the register in the top bar', () => {
@@ -355,11 +364,11 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
       expect(within(fact).getByText('Not yet known')).toBeVisible();
     });
 
-    it('draws no held line and no hidden-figure line: an asset has no holder and no header figure to hide', () => {
+    it('says plainly that no one holds an asset, and draws no hidden-figure line', () => {
       h.role = 'Engineer';
       renderPage();
       const header = screen.getByTestId('record-header');
-      expect(within(header).queryByTestId('record-holder-line')).toBeNull();
+      expect(within(header).getByTestId('record-holder-line')).toHaveTextContent('Held by no one. No next step.');
       expect(within(header).queryByTestId('record-header-hidden-line')).toBeNull();
     });
   });

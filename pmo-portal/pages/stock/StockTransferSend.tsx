@@ -3,8 +3,7 @@ import { personOption } from '@/src/lib/personLabel';
 import { useUnsavedChangesGuard } from "@/src/hooks/useUnsavedChangesGuard";
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FormBar } from '@/src/components/blocks/form/FormBar';
-import { PageHeader } from '@/src/components/templates/PageHeader';
+import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { UnsavedChangesDialog, ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormSection } from '@/src/components/blocks/form';
 import { Combobox, TextField } from '@/src/components/blocks/fields';
@@ -178,8 +177,9 @@ const StockTransferSend: React.FC = () => {
 
   return (
     <div>
-      <PageHeader title={t('transfers.sendTitle')} />
-      <form className="max-w-3xl space-y-4 pb-24 md:pb-0" onSubmit={(e) => { e.preventDefault(); if (!barReason) askToSend(); }} noValidate>
+      <form className="max-w-3xl" onSubmit={(e) => { e.preventDefault(); if (!barReason) askToSend(); }} noValidate>
+      <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
+      <FormCardTitle>{t('transfers.sendTitle')}</FormCardTitle>
         {settingsStale && (
           <div id="transfer-settings-stale">
             <ListState variant="error" quiet title={t('transfers.settingsStale.title')} sub={t('transfers.settingsStale.sub')}
@@ -220,7 +220,9 @@ const StockTransferSend: React.FC = () => {
         <FormSection legend={t('form.sections.details')}>
           <TextField label={t('form.note')} value={note} onChange={setNote} />
         </FormSection>
-        <FormBar submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} disabled={Boolean(barReason)} reason={barReason} />
+      </div>
+        <FormBar placement="card" submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} disabled={Boolean(barReason)} reason={barReason} />
+      </div>
       </form>
       <UnsavedChangesDialog open={pendingLeave !== null} onDiscard={() => { const p = pendingLeave; setPendingLeave(null); p?.leave(); }} onKeepEditing={() => { const p = pendingLeave; setPendingLeave(null); p?.stay(); }} />
       <ConfirmDialog

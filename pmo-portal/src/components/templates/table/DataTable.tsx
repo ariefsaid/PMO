@@ -189,6 +189,8 @@ interface DataTablePropsBase<Row> {
   hiddenColumns?: ReadonlySet<string>;
   /** Render a built-in column chooser strip above the table when used standalone without `ListPage`. */
   showColumnChooser?: boolean;
+  /** Drawn at the start of the standalone column chooser strip, so search and Columns share one toolbar row. */
+  toolbarStart?: React.ReactNode;
   emptyTitle?: string;
   emptySub?: string;
   emptyAction?: { label: string; onClick: () => void };
@@ -319,6 +321,7 @@ export function DataTable<Row>({
   defaultSort,
   hiddenColumns: controlledHiddenColumns,
   showColumnChooser = false,
+  toolbarStart,
   state,
   emptyTitle: emptyTitleProp,
   emptySub,
@@ -609,8 +612,9 @@ export function DataTable<Row>({
       className,
     )}>
       {phoneSort}
-      {showColumnChooser && isDesktop && !state && (
-        <div className="flex justify-end border-b border-border bg-card px-[var(--table-cell-inset)] py-1.5 print:hidden">
+      {showColumnChooser && isDesktop && (!state || toolbarStart) && (
+        <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-[var(--table-cell-inset)] py-1.5 print:hidden">
+          {toolbarStart ?? <span />}
           <ColumnChooser {...internalVisibility.columnsConfig} />
         </div>
       )}

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -38,6 +38,7 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
 
 import SiteReports from './SiteReports';
+import { viewMenu, pickView } from '@/src/test/pickView';
 
 const row = (id: string, status: string, crew_name: string | null = null) => ({
   id, work_date: '2026-03-10', work_order_label: `WO ${id}`, author_name: 'Field One', status, crew_name, person_name: null,
@@ -63,11 +64,11 @@ describe('#3284 the Quantity Surveyor finds, filters and exports on /site-report
     h.rows = [{ ...row('a', 'submitted', 'Pipe crew'), work_date: '2026-03-01' }];
     renderPage();
     expect(screen.queryByTestId('dsr-queue')).toBeNull();
-    const tab = screen.getByRole('button', { name: /Waiting to validate/ });
+    const tab = within(viewMenu(/^Status$/)).getByRole('option', { name: /Waiting to validate/ });
     expect(tab).toHaveTextContent('3');
     expect(screen.getByTestId('dsr-waiting')).toHaveTextContent(/\d+ days/);
     expect(screen.getByTestId('dsr-crew')).toHaveTextContent('Crew Pipe crew');
-    await userEvent.click(tab);
+    await pickView(/^Status$/, 'Waiting to validate');
     await waitFor(() => expect(h.calls.at(-1)).toEqual([{ status: 'submitted' }, 0]));
   });
 
@@ -75,7 +76,7 @@ describe('#3284 the Quantity Surveyor finds, filters and exports on /site-report
     h.rows = [row('a', 'submitted', 'Pipe crew'), row('b', 'draft')];
     renderPage('/site-reports?crew=c1');
     // The status pills are the block's toggle strip; the crew chip rides the address.
-    await userEvent.click(screen.getByRole('button', { name: /Waiting to validate/ }));
+    await pickView(/^Status$/, 'Waiting to validate');
     await waitFor(() => expect(h.calls.at(-1)).toEqual([{ status: 'submitted', crewId: 'c1' }, 0]));
   });
 
