@@ -173,7 +173,7 @@ describe('AC-CLR-009 the person checklist', () => {
     h.checklist.mockResolvedValue([row({})]);
     h.due.mockRejectedValue(new Error('permission denied'));
     renderAt(<PersonClearance />);
-    expect(await screen.findByText(/load this checklist/)).toBeInTheDocument();
+    expect(await screen.findByText(/checklist could not be loaded/i)).toBeInTheDocument();
   });
 });
 
@@ -331,7 +331,7 @@ describe('AC-CLR-009 the Clearance section', () => {
     h.people.mockResolvedValue([{ id: 'p1', name: 'Test Person', code: 'P-0001' }]);
     h.due.mockRejectedValue(new Error('permission denied'));
     renderAt(<Clearance />, '/administration/clearance');
-    expect(await screen.findByText(/load the people/)).toBeInTheDocument();
+    expect(await screen.findByText(/people could not be loaded/i)).toBeInTheDocument();
   });
 });
 

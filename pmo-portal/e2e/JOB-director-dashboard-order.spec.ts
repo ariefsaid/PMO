@@ -45,9 +45,9 @@ for (const email of ['exec@acme.test', 'admin@acme.test']) {
       const health = blocks[byId('project-health')];
       const waits = blocks[byId('waits-on-you')];
       const billing = blocks[byId('billing')];
-      // The tiles sit first and end near y 325.
+      // The tiles sit first; the subtitle line that names hidden figures puts their end near y 368.
       expect(kpi.y + kpi.height).toBeGreaterThan(290);
-      expect(kpi.y + kpi.height).toBeLessThan(360);
+      expect(kpi.y + kpi.height).toBeLessThan(376);
       expect(health.y).toBeGreaterThan(kpi.y + kpi.height - 1);
       // Health and waits share one row: health on the left and about twice as wide.
       expect(Math.abs(health.y - waits.y)).toBeLessThan(8);

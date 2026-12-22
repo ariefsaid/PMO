@@ -98,7 +98,7 @@ test('AC-EXP-070 a field claim is filed, approved by the project approver, paid 
   const box = queue.getByRole('checkbox', { name: `Select ${title}`, exact: true });
   await expect(box).toBeDisabled();
   await expect(box).toHaveAccessibleDescription('Check each claim’s receipt separately.');
-  await expect(queue.getByText('Check each claim’s receipt separately.')).toBeVisible();
+  await expect(page.getByTestId('decision-kind-rule')).toHaveText('Check each claim’s receipt separately.');
   await queue.getByRole('button').filter({ hasText: title }).click();
   await expect(page.getByTestId('approvals-preview-region')).toContainText(title);
   await page.goto(claimUrl);

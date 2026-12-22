@@ -63,7 +63,7 @@ test('AC-WPVA-016 the work-order page plan-vs-actual matches the project tab row
     await expect(row).toBeVisible({ timeout: 15_000 });
     // The amount is each cell's first line; a variance note may follow it (the page also notes shared cost against its plan).
     const amountOf = async (testId: string) => (await row.getByTestId(testId).innerText()).split('\n')[0].trim();
-    const sameAmount = (amount: string) => new RegExp('^' + amount.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\d.,])');
+    const sameAmount = (amount: string) => new RegExp('(?<![\\d.,−-])' + amount.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\d.,])');
     const tab = {
       direct: sameAmount(await amountOf('wo-pva-direct')),
       allocated: sameAmount(await amountOf('wo-pva-allocated')),

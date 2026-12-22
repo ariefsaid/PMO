@@ -3,7 +3,7 @@
 import { execFileSync, execSync } from 'node:child_process';
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { requireServiceRoleKey, SEED_PASSWORD, pickComboboxOption, exactly } from './helpers';
+import { requireServiceRoleKey, SEED_PASSWORD, pickComboboxOption, exactly, openPurchaseMenu } from './helpers';
 import { e2eDbContainer } from './support/jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import type { Database, TablesInsert } from '../src/lib/supabase/database.types';
@@ -31,7 +31,7 @@ async function capture(page: Page, testInfo: TestInfo, state: string) {
 }
 
 async function captureBill(page: Page, itemCode: string, quantity: string) {
-  await page.getByRole('button', { name: 'Record another document' }).click();
+  await openPurchaseMenu(page);
   await page.getByRole('menuitem', { name: 'Supplier invoice' }).click();
   const billInput = page.getByTestId('subcontract-bill-lines').getByRole('textbox', { name: new RegExp(itemCode) });
   await billInput.fill(quantity);

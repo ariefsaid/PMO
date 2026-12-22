@@ -144,18 +144,6 @@ const seed = [
   },
 ];
 
-const archivedSeed = {
-  id: 'm-archived',
-  title: 'Archived planning session',
-  occurred_at: '2026-08-19T09:00:00Z',
-  location: null,
-  project_id: null,
-  project: null,
-  created_by_id: 'u1',
-  archived_at: '2026-08-21T09:00:00Z',
-  is_template: false,
-};
-
 // list-working-set-return (#683): reads the REAL router location so tests can assert the URL
 // (filter/search round-trip) and the record-open return-context `location.state`.
 const RouteContent: React.FC = () => {

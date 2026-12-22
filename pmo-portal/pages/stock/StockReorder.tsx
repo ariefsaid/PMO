@@ -205,7 +205,7 @@ const StockReorder: React.FC = () => {
         recordName={t('reorder.worklist.recordName', 'items')}
         emptyTitle={t('reorder.worklist.emptyTitle')} emptySub={t('reorder.worklist.emptySub')}
         filteredEmpty={loaded.length > 0 ? { onClearFilters: () => { setSearch(''); pick(itemId, ''); } } : undefined}
-        tableId="stock-below-reorder" accessibleName={t('reorder.worklist.title')} />}
+        tableId="stock-below-reorder-empty" accessibleName={t('reorder.worklist.title')} />}
       {state === undefined && (
         <DataTable<BelowReorderRow>
           rows={rows}

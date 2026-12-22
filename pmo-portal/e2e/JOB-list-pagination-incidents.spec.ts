@@ -24,7 +24,7 @@ test('a project manager filters, pages and opens an issue', async ({ page }) => 
     await page.goto('/incidents');
     await page.getByRole('searchbox', { name: 'Search incidents' }).fill('Journey');
     await expect(page).toHaveURL(/[?&]q=Journey(?:&|$)/);
-    await expect(page.getByTestId('list-page-count')).toContainText('51 of 51');
+    await expect(page.getByTestId('list-page-count')).toHaveText('51 incidents');
     await expect(page.getByRole('row').filter({ hasText: 'Journey location 00' })).toBeVisible();
     await page.getByRole('button', { name: 'Next page' }).click();
     await expect(page.getByRole('row').filter({ hasText: 'Journey location 50' })).toBeVisible();

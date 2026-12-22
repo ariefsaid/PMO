@@ -2,7 +2,7 @@ import { installJobTap, expectJobEvents } from '../support/jobAnalytics';
 // @e2e-isolation: serial — this journey changes the organisation-wide project-number pattern and restores it in finally.
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
-import { login, pickComboboxOption, requireServiceRoleKey, visibleToast } from '../helpers';
+import { login, pickComboboxOption, requireServiceRoleKey, visibleToast, openProjectDetails } from '../helpers';
 
 test.setTimeout(120_000);
 
@@ -73,7 +73,7 @@ test('AC-CODE-001 + AC-CODE-002: Admin saves a client-segment pattern and a PM c
     await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/u, { timeout: 15_000 });
 
     await expect(page.getByRole('heading', { name: projectName })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole('button', { name: 'Project details', exact: true }).click();
+    await openProjectDetails(page);
     await expect(page.getByText('PMO Project Number', { exact: true }).locator('..')).toContainText(chosenNumber);
     await expect(page.getByText('Client Project Code', { exact: true }).locator('..')).toContainText(clientCode);
   } finally {

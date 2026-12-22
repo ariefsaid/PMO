@@ -29,6 +29,11 @@ export function visibleToast(page: Page, text: string | RegExp): Locator {
   return page.locator('[data-sonner-toast]').filter({ hasText: text }).last();
 }
 
+/** The line inside the approvals queue that names what a decision did; the queue shows it instead of a toast. */
+export function decisionOutcome(page: Page, text: string | RegExp): Locator {
+  return page.getByTestId('decision-outcome').filter({ hasText: text });
+}
+
 /** Keep project-create journeys independent of the seeded ERP host; native project persistence remains real. */
 export async function stubErpProjectSync(page: Page): Promise<void> {
   await page.route('**/functions/v1/external-set-company', async (route) => {
@@ -448,6 +453,17 @@ export async function stubM365StatusUnavailable(page: Page): Promise<void> {
       body: JSON.stringify({ error: 'INTERNAL_ERROR', message: 'stubbed' }),
     });
   });
+}
+
+/** A project's details (codes, status control, contract lock, linked systems) open from its one header menu. */
+export async function openProjectDetails(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Project actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Project details', exact: true }).click();
+}
+
+/** A purchase's further documents (order, receipt, supplier invoice, payment) are items of its one header menu. */
+export async function openPurchaseMenu(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'More procurement actions', exact: true }).click();
 }
 
 /** Row action on an ERPNext document not in a purchase. Works whether the actions are two buttons or one "Link…" menu. */

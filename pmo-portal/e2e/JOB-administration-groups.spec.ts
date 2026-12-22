@@ -14,7 +14,8 @@ test('admin finds the nine Administration groups and their destinations', async 
   }
   for (const [name, id] of [['Tax and fiscal year', 'accounting-tax'], ['Spend approvals', 'accounting-approvals'], ['Purchasing rules', 'accounting-orders'], ['Costs and account mapping', 'accounting-posting'], ['Numbering and project lists', 'projects-numbering'], ['Daily site reports', 'projects-site'], ['Work orders', 'projects-work-orders'], ['Issues', 'projects-issues']]) {
     await nav.getByRole('link', { name, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`#${id}$`));
+    // The first accounting group is the page itself; every other group has its own anchor.
+    await expect(page).toHaveURL(id === 'accounting-tax' ? /\/administration\/accounting$/ : new RegExp(`#${id}$`));
     await expect(page.locator('[data-settings-group]:visible')).toHaveCount(1);
     await expect(page.locator(`#${id}`)).toBeVisible();
   }

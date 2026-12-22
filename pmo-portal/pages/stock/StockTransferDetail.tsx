@@ -32,7 +32,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useDeliveryNoteSettings } from '@/src/hooks/useMaterialRequests';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { useProofStatus, useStockTransfer, useTransferConfirmations, useTransferRefresh, useTransferSettings } from '@/src/hooks/useStockTransfers';
-import { useOperationalWaitingRoute, operationalWaitingForText } from '@/src/hooks/useOperationalWaitingRoute';
+import { useOperationalWaitingRoute } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { formatDecisionDateTime } from '@/src/lib/format';
 import { TRANSFER_VARIANT, openShortfalls } from './transferStatus';
@@ -140,7 +140,6 @@ const StockTransferDetail: React.FC = () => {
   const waitingOthers = waitingRoute.data
     ? { approvers: waitingRoute.data.approvers.filter((p) => p.id !== transfer.toUserId), routeKind: waitingRoute.data.routeKind }
     : undefined;
-  const waitingText = operationalWaitingForText(waitingOthers, t, { roleLabel, empty: 'none' });
   // An error is surfaced whenever the read failed: the summary names only the addressed person, so the extra people
   // are unknown until the read succeeds.
   const waitingFailed = waitingRoute.isError;

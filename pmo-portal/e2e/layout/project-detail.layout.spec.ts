@@ -20,7 +20,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { login, signIn, waitForFonts } from '../helpers';
+import { login, signIn, waitForFonts, openProjectDetails } from '../helpers';
 import { formatDay } from '../../src/lib/format';
 import { registerLayoutSweep } from '../support/layout-sweep';
 import {
@@ -291,7 +291,7 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
   // #1402 copy: Delivery phases -> Phase timeline
   await expect(page.getByRole('heading', { name: 'Phase timeline', exact: true })).toHaveCount(0);
   // #1402 recomposition: the old compact phase summary is now weighted Project progress in the persistent Project facts region.
-  if (viewport.width === 390) await page.getByRole('button', { name: 'Project details', exact: true }).click();
+  if (viewport.width === 390) await openProjectDetails(page);
   const projectFacts = page.getByRole('region', { name: 'Project facts', exact: true });
   await expect(projectFacts.getByText('Progress', { exact: true })).toBeVisible();
   await expect(projectFacts.getByRole('progressbar')).toBeVisible();
@@ -344,18 +344,14 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
     await panel.getByRole('region', { name: 'Phase timeline', exact: true }).getByRole('button', { name: 'Done', exact: true }).click();
     await expect(panel.getByRole('region', { name: 'Phase timeline', exact: true }).getByRole('button', { name: 'Update phases', exact: true })).toBeVisible();
     if (viewport.width === 390) {
-      // #2057: Project details is the header's own popover (Base UI): closed at rest, opens from the
-      // keyboard, Escape closes it and returns focus to its trigger.
-      const projectDetails = page.getByRole('button', { name: 'Project details', exact: true });
-      await expect(projectDetails).toBeVisible();
-      await expect(projectDetails).toHaveAttribute('aria-expanded', 'false');
-      await projectDetails.focus();
+      // #2057: Project details is closed at rest, opens from the header menu by keyboard, and Escape closes it.
+      await expect(page.getByTestId('project-detail-rail')).not.toBeVisible();
+      await page.getByRole('button', { name: 'Project actions', exact: true }).focus();
       await page.keyboard.press('Enter');
-      await expect(projectDetails).toHaveAttribute('aria-expanded', 'true');
+      await page.getByRole('menuitem', { name: 'Project details', exact: true }).press('Enter');
       await expect(page.getByTestId('project-detail-rail')).toBeVisible();
       await page.keyboard.press('Escape');
-      await expect(projectDetails).toHaveAttribute('aria-expanded', 'false');
-      await expect(projectDetails).toBeFocused();
+      await expect(page.getByTestId('project-detail-rail')).not.toBeVisible();
     }
     // #1402 recomposition: the old overdue-phase doorway is now Open timeline in Phase timeline.
     const openTimeline = phaseTimeline.getByRole('link', { name: 'Open timeline', exact: true });
