@@ -471,10 +471,8 @@ export async function assertProjectsTableLayout(page: Page) {
       await expect(table.getByRole('columnheader', { name: header, exact: true }),
         `core Projects column "${header}" should be visible at 1440px`).toBeVisible();
     }
-    // The money column carries its tax basis in the header whenever the visible rows share one
-    // ("Contract (excl. PPN)" — pages/projects/projectTableColumns.tsx), so its name is a prefix
-    // match; every other core header above stays an exact match.
-    await expect(table.getByRole('columnheader', { name: /^Contract/ }),
+    // The shared tax basis is said in the note above the table, so the money heading stays short.
+    await expect(table.getByRole('columnheader', { name: 'Contract', exact: true }),
       'core Projects column "Contract" should be visible at 1440px').toBeVisible();
     await expect(page.getByRole('button', { name: /optional columns/i })).toHaveCount(0);
     for (const header of ['Progress', '% of budget used']) {

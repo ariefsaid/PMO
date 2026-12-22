@@ -161,7 +161,7 @@ describe('AC-L10N-052 Projects and Procurement exports carry the row currency', 
 
   it('AC-L10N-052: Projects exports a per-row Currency column right after Contract (USD + IDR)', async () => {
     const { ws, col } = await exportFrom(<ProjectsPage />);
-    // The contract column carries its tax basis in the header — once, for the whole list — because
+    // The export names the tax basis in the contract heading — once, for the whole list — because
     // both fixtures are 'exclusive' (OD-TAX-1 §2, a2 merge 5be3126a0). The export keeps that basis.
     const contract = col('Contract (excl. PPN)');
     expect(contract).toBeGreaterThan(0);

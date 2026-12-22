@@ -175,7 +175,7 @@ const Projects: React.FC = () => {
     }
   };
 
-  const { tableColumns, actualHiddenReason, absenceNote, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
+  const { tableColumns, actualHiddenReason, absenceNote, contractBasisNote, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
     filtered: displayFiltered, availability, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
     moneyError, canViewMoney, viewerId: currentUser?.id, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
   });
@@ -346,7 +346,9 @@ const Projects: React.FC = () => {
             <FigureScope>
               <ProjectsHiddenFigures reason={actualHiddenReason} setupLink={canManageAccounting ? { to: '/administration/accounting#budget-account-map', label: t('projects:coverage.setUp', 'Set up') } : undefined} />
             </FigureScope>
-            {sharedManager && <p>{t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager })}</p>}
+            {(sharedManager || contractBasisNote) && (
+              <p>{[sharedManager && t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager }), contractBasisNote].filter(Boolean).join(' · ')}</p>
+            )}
           </>
         )}
       >

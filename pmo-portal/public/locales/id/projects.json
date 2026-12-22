@@ -119,6 +119,7 @@
   },
   "contractBasisNote": "Nilai kontrak {{basis}}.",
   "sharedManagerNote": "Manajer proyek: {{name}}",
+  "contractBasisNote": "Kontrak {{basis}}",
   "projectForm": {
     "deputy": {
       "label": "Wakil manajer",
