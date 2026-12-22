@@ -332,9 +332,10 @@ describe('E12-REQ-01..05: invoice and payment states read STATUS_MAP', () => {
     expect(latePill.className).toMatch(/destructive/);
     expect(within(lateRow).queryByText(/Telat/)).toBeNull();
 
-    // Part-paid late row pill (E12-REQ-05): red Dibayar sebagian · Terlambat 18 hari
+    // Part-paid late row (E12-REQ-05): its own name in one pill, the late age in a red pill beside it
     const partLateRow = screen.getByText('INV-PART-LATE').closest('tr')!;
-    const partLatePill = within(partLateRow).getByText('Dibayar sebagian · Terlambat 18 hari').closest('[data-slot="badge"]')!;
+    expect(within(partLateRow).getByText('Dibayar sebagian').closest('[data-slot="badge"]')).toBeInTheDocument();
+    const partLatePill = within(partLateRow).getByText('Terlambat 18 hari').closest('[data-slot="badge"]')!;
     expect(partLatePill.className).toMatch(/destructive/);
 
     // Open paid invoice drawer and verify drawer header pill reads Lunas (green)

@@ -45,9 +45,11 @@ test('engineer cannot send a missing SPK and can submit project-level time with 
     await expect(phoneRow.getByRole('alert')).toHaveText('Choose a work order. This project uses work orders.');
     await expect(phoneRow.getByRole('textbox', { name: new RegExp(`${run}-site project.*No work order selected.*Mon`) })).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 900 });
-    await row.getByRole('button', { name: 'Edit work order and discipline' }).click();
+    // The edit control sits on the row's action line, beside Note.
+    const table = page.getByTestId('tsgrid-table');
+    await table.getByRole('button', { name: 'Edit work order and discipline' }).click();
     await expect(page.getByRole('group', { name: 'Edit work order and discipline' }).getByRole('combobox', { name: 'Work order' })).not.toContainText('Project level');
-    await row.getByRole('button', { name: 'Done' }).click();
+    await table.getByRole('button', { name: 'Done' }).click();
     await page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run}-site project.*No work order selected.*Mon`) }).fill('2');
     await expect(page.getByTestId('timesheets-footer').getByRole('button', { name: /^submit (.* hours for )?week/i })).toBeDisabled();
     await expect(page.getByTestId('timesheets-footer').getByRole('button', { name: 'Save draft' })).toBeEnabled();
