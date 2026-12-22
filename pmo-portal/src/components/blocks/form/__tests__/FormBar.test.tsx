@@ -64,15 +64,35 @@ describe('FormBar', () => {
     expect(bar.textContent).toContain('Pilih gudang dulu');
   });
 
-  it('docks to the window foot on every width: fixed on a phone, sticky with a top border and card ground from sm', () => {
+  it('docks to the window foot on every width, also on a short form: fixed from a phone up, over the card ground with a top border', () => {
     renderBar();
     const cls = screen.getByTestId('form-bar').className;
     expect(cls).toContain('fixed');
-    expect(cls).toContain('sm:sticky');
-    expect(cls).toContain('sm:bottom-0');
+    expect(cls).toContain('bottom-0');
     expect(cls).toContain('sm:border-t');
     expect(cls).toContain('bg-card');
     expect(cls).not.toContain('sm:static');
+    expect(cls).not.toContain('sm:sticky');
     expect(cls).not.toContain('sm:bg-transparent');
+  });
+
+  it('spans only the content area beside the sidebar, so it never covers the navigation', () => {
+    const real = Element.prototype.getBoundingClientRect;
+    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.tagName === 'MAIN' ? ({ left: 240, right: 1255, top: 0, bottom: 0, width: 1015, height: 0, x: 240, y: 0, toJSON: () => ({}) } as DOMRect) : real.call(this);
+    });
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000);
+    render(
+      <main>
+        <form onSubmit={(e) => e.preventDefault()}>
+          <FormBar submitLabel="Terima 2 barang" cancelLabel="Batal" onCancel={vi.fn()} />
+        </form>
+      </main>,
+    );
+    const bar = screen.getByTestId('form-bar');
+    expect(bar.style.getPropertyValue('--form-bar-left')).toBe('240px');
+    expect(bar.style.getPropertyValue('--form-bar-right')).toBe(`${window.innerWidth - 1240}px`);
+    spy.mockRestore();
+    width.mockRestore();
   });
 });
