@@ -31,3 +31,10 @@ it('draws the pager as the picture does: range at the left, Previous, one positi
   expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: /^Page \d/ })).toBeNull();
 });
+
+it('keeps the range, the rows-per-page choice and the pager on one line by naming the choice for screen readers only', () => {
+  render(<QueuePagination {...base} pageSize={25} defaultPageSize={25} onPageSizeChange={() => {}} />);
+  expect(screen.getByText('Rows per page')).toHaveClass('sr-only');
+  expect(screen.getByRole('combobox', { name: /rows per page/i })).toBeInTheDocument();
+  expect(screen.getByRole('navigation', { name: 'Queue pages' }).className).toMatch(/ml-auto/);
+});
