@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { signIn } from './helpers';
 import { ORG_ID, cleanupAll, cleanupEquipment, equipmentCost, projectWithWorkOrders, runId, serviceClient, type EquipmentCostFixture } from './support/jobFixtures';
 import { inDays } from './support/jobJourney';
+import { chooseStatus } from './support/statusFilter';
 
 test.setTimeout(120_000);
 
@@ -48,7 +49,9 @@ test('JOB-E09-4 managers filter exceptions and engineers retain their existing f
     await expect(count).toHaveText(/^3 of \d+ work orders$/);
     const total = Number((await count.innerText()).split(' ')[2]);
     expect(total).toBeGreaterThanOrEqual(3);
-    await page.getByTestId('work-orders-tile-late').click();
+    // Someone who reads only some billing steps gets no late count, and chooses Late from the status views.
+    await expect(page.getByTestId('work-orders-tile-late')).toHaveCount(0);
+    await chooseStatus(page, /^Late/);
     await expect(chips).toContainText('Late');
     // The engineer can see the work order, but the unassigned billing step is outside their role.
     await expect(count).toHaveText(`0 of ${total} work orders`);

@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { serviceClient, need, orgToday } from './support/jobJourney';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
 import { openWorkOrderArea } from './support/workOrderArea';
+import { openCostLedgerIfOffered } from './costLedger';
 
 test.setTimeout(90000);
 test('JOB-PC9 Project Control Manager identifies the machine allocated to its work order', async ({ page }) => {
@@ -18,6 +19,7 @@ test('JOB-PC9 Project Control Manager identifies the machine allocated to its wo
     await pcm.signIn(page);
     await page.goto(`/work-orders/${wo.id}`);
     await openWorkOrderArea(page, 'cost');
+    await openCostLedgerIfOffered(page);
     // Each cost record is one row: the machine's usage line, not its #3163 total row.
     const equipment = page.locator('tr', { hasText: 'CR-1 · Site crane' }).filter({ hasNotText: /: total/ });
     await expect(equipment).toContainText('CR-1 · Site crane');
