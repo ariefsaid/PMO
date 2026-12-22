@@ -50,7 +50,7 @@ export const BreakdownTable: React.FC<{
     if (!row.expandable) return <span className={cn('block', indent, row.total && 'font-semibold')}>{content}</span>;
     return (
       <Button variant="ghost" ref={row.toggleRef} aria-expanded={row.expanded === true} onClick={row.onToggle}
-        className={cn('h-auto min-h-11 w-full justify-start gap-2 px-0 text-left font-normal whitespace-normal hover:bg-transparent', indent, row.total && 'font-semibold')}>
+        className={cn('h-auto min-h-11 w-full justify-start gap-2 px-0 text-left font-normal whitespace-normal hover:bg-transparent aria-expanded:bg-transparent', indent, row.total && 'font-semibold')}>
         <Icon name="chev" className={cn('shrink-0 transition-transform', row.expanded && 'rotate-90')} />
         <span>{content}</span>
       </Button>
