@@ -12,6 +12,7 @@ import { TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { listCountText } from '@/src/lib/ui/listCount';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
 import { ExportButton } from '@/src/components/export';
@@ -27,7 +28,7 @@ import { useOverContract, useQuantityChangeApproverRoles, useQuantityChangeMutat
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { ORG_SETTINGS } from '@/src/lib/orgSettingsCatalogue';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import type { OverContractRow } from '@/src/lib/db/quantityChanges';
+import type { OverContractRow, QcrListRow } from '@/src/lib/db/quantityChanges';
 import type { RequestStatus } from '@/src/lib/quantityChangeRules';
 import {
   QCR_STATUSES, quantityChangeColumns, quantityChangeFilterDefs, quantityChangeGroupOf,
@@ -86,9 +87,7 @@ const QuantityChanges: React.FC = () => {
       title={t('quantityChanges:title', 'Quantity change requests')}
       count={list.data && !list.data.hasMore ? page * pageSize + list.data.rows.length : undefined}
       toolbarCount={list.data && !list.data.hasMore && !list.isPending && !list.isError
-        ? page * pageSize + list.data.rows.length === 1
-          ? t('ui:listPage.singleResult', '1 result')
-          : t('ui:listPage.searchResults', { count: page * pageSize + list.data.rows.length, defaultValue: '{{count}} results' })
+        ? listCountText(t, { shown: page * pageSize + list.data.rows.length, total: page * pageSize + list.data.rows.length, noun: t('quantityChanges:list.countNoun', { count: page * pageSize + list.data.rows.length, defaultValue_one: 'request', defaultValue_other: 'requests' }) })
         : undefined}
       countLine={list.data?.hasMore ? t('quantityChanges:list.loadedCount', { count: list.data.rows.length, defaultValue: '{{count}} requests loaded, more available' }) : undefined}
       primaryAction={mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}>{t('quantityChanges:newRequest', 'New request')}</Button> : null}
@@ -209,7 +208,17 @@ const QuantityChanges: React.FC = () => {
         ) : list.isError ? (
           <ListState variant="error" title={t('quantityChanges:list.error', "Couldn't load requests")} onRetry={() => void list.refetch()} />
         ) : list.data.rows.length === 0 ? (
-          <p className="text-muted-foreground">{t('quantityChanges:list.empty', 'No quantity change requests yet')}</p>
+          <DataTable
+            tableId="quantity-change-list"
+            embedded
+            rows={[]}
+            rowKey={(r: QcrListRow) => r.id}
+            columns={columns}
+            state="empty"
+            recordName={t('quantityChanges:list.recordName', 'requests')}
+            emptyTitle={t('quantityChanges:list.empty', 'No quantity change requests yet')}
+            filteredEmpty={status || projectId ? { onClearFilters: () => { const next = new URLSearchParams(params); next.delete('status'); next.delete('project'); next.delete('page'); setParams(next); } } : undefined}
+          />
         ) : (
           <>
             <div data-testid="qcr-list">

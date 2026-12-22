@@ -255,7 +255,7 @@ describe('QuantityChanges hub', () => {
   it('places the settled request count in the shared toolbar', () => {
     h.list = { rows: [listRow()], hasMore: false };
     view();
-    expect(within(screen.getByTestId('qcr-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('1 result');
+    expect(within(screen.getByTestId('qcr-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('1 request');
   });
 
   it('no requests yet shows the empty sentence', () => {
