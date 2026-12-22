@@ -6,6 +6,7 @@ import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 import { useTranslation } from 'react-i18next';
 import { LifecycleStepper } from '@/src/components/blocks/LifecycleStepper';
 import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
+import { RecordHolderLine } from '@/src/components/templates/RecordHolderLine';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -16,7 +17,7 @@ import { RecordActivity } from '@/src/components/blocks/RecordActivity';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { invoiceTimelineSteps } from './invoiceTimeline';
 import { usePermission } from '@/src/auth/usePermission';
-import { invoiceWaitingForText, useInvoiceApprovalRoute } from '@/src/hooks/useInvoiceApprovalRoute';
+import { invoiceApproverNames, invoiceWaitingForText, useInvoiceApprovalRoute } from '@/src/hooks/useInvoiceApprovalRoute';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import type { UserRole } from '@/src/lib/db/adminUsers';
 import { useInvoicePdfDownload } from '@/src/hooks/useInvoicePdfDownload';
@@ -51,30 +52,24 @@ function InvoiceWaitingNote({ invoiceId }: { invoiceId: string }) {
   const roleLabels = useRoleLabels();
   const approvalRoute = useInvoiceApprovalRoute(invoiceId);
   const [showAll, setShowAll] = React.useState(false);
-  const hiddenCount = approvalRoute.data?.routeKind === 'named' ? Math.max(0, approvalRoute.data.approvers.length - 2) : 0;
-  const visibleRoute = approvalRoute.data?.routeKind === 'named' && !showAll
-    ? { ...approvalRoute.data, approvers: approvalRoute.data.approvers.slice(0, 2) }
-    : approvalRoute.data;
-  const line = approvalRoute.isPending
-    ? t('waitingList:waitingFor.plain', 'Waiting for approval')
-    : approvalRoute.isError
-      ? t('common:uxs32.routeUnavailable', "Couldn't verify who can approve right now.")
-      : invoiceWaitingForText(visibleRoute, t, { role: (role) => roleLabels.label(role as UserRole) });
-  if (!line) return null;
+  const route = approvalRoute.data;
+  // The held line: the approvers the database names for this draft. Each message below is a fact the route returned.
+  if (approvalRoute.isPending) return <RecordHolderLine testId="invoice-waiting-for" state="loading" />;
+  if (approvalRoute.isError) return <RecordHolderLine testId="invoice-waiting-for" state="failed" onRetry={() => void approvalRoute.refetch()} />;
+  if (route?.routeKind === 'missing_author' || route?.routeKind === 'nobody') {
+    return <RecordHolderLine testId="invoice-waiting-for" unavailable={invoiceWaitingForText(route, t, { role: (role) => roleLabels.label(role as UserRole) })} />;
+  }
+  const people = route ? invoiceApproverNames(route, { role: (role) => roleLabels.label(role as UserRole) }) : [];
+  if (people.length === 0) return null;
+  const orSeparator = t('waitingList:waitingFor.or', ' or ');
+  const hiddenCount = Math.max(0, people.length - 2);
+  const shown = showAll ? people : people.slice(0, 2);
   return (
-    <span data-testid="invoice-waiting-for" className="text-control font-normal text-muted-foreground">
-      {line}
-      {hiddenCount > 0 && !showAll && <button type="button" className="ml-1 underline" onClick={() => setShowAll(true)}>+{hiddenCount}</button>}
-      {approvalRoute.isError && (
-        <button
-          type="button"
-          onClick={() => void approvalRoute.refetch()}
-          className="ml-2 underline underline-offset-2 hover:text-foreground"
-        >
-          {t('finance:invoice.waiting.retry', 'Try again')}
-        </button>
-      )}
-    </span>
+    <RecordHolderLine
+      testId="invoice-waiting-for"
+      holder={<>{shown.join(orSeparator)}{hiddenCount > 0 && !showAll && <button type="button" className="ml-1 underline" onClick={() => setShowAll(true)}>+{hiddenCount}</button>}</>}
+      next={t('finance:invoice.waiting.next', 'approve it.')}
+    />
   );
 }
 

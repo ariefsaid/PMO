@@ -479,15 +479,14 @@ describe('#2442 paid sales invoice wording', () => {
       const waiting = await screen.findByTestId('invoice-waiting-for');
       await waitFor(() => expect(waiting).toHaveTextContent('Finance Three, Finance'));
       expect(waiting).toHaveTextContent('Admin Four, Admin');
-      // The old static role label is NOT the sentence any more.
-      expect(waiting).not.toHaveTextContent('Waiting for Finance or Admin');
+      expect(waiting).toHaveTextContent('Held by Finance Three, Finance or Admin Four, Admin. Next: approve it.');
       expect(routeRead.get).toHaveBeenCalledWith('invoice-1');
 
       cleanup();
       await financeTestI18n.changeLanguage('id');
       renderInvoice(nativeDraft);
       const waitingId = await screen.findByTestId('invoice-waiting-for');
-      await waitFor(() => expect(waitingId).toHaveTextContent('Menunggu Finance Three, Keuangan atau Admin Four, Admin'));
+      await waitFor(() => expect(waitingId).toHaveTextContent('Finance Three, Keuangan atau Admin Four, Admin'));
     });
 
     it('keeps the title and gross total visible while a long approval route can be expanded', async () => {
@@ -529,6 +528,17 @@ describe('#2442 paid sales invoice wording', () => {
       expect(waiting).not.toHaveTextContent('Coauthor Finance');
     });
 
+    it('shows the key facts beside the held line and no hidden-figure line for this role', async () => {
+      routeRead.get.mockResolvedValue({ routeKind: 'named', approvers: [{ id: 'u-fin', name: 'Finance Three', role: 'Finance' }] });
+      renderInvoice(nativeDraft);
+      const header = screen.getByTestId('record-header');
+      expect(within(header).getByText('Invoice total')).toBeVisible();
+      expect(within(header).getByText('Project')).toBeVisible();
+      expect(within(header).getByText('Invoice date')).toBeVisible();
+      await waitFor(() => expect(within(header).getByTestId('invoice-waiting-for')).toHaveTextContent('Held by Finance Three, Finance. Next: approve it.'));
+      expect(within(header).queryByTestId('record-header-hidden-line')).toBeNull();
+    });
+
     it('shows no waiting line — and issues no read — on external ERP draft invoices', () => {
       const erpDraft: SalesInvoiceRow = { ...target, pmo_native: false, status: 'Draft', si_number: null };
       renderInvoice(erpDraft);
@@ -545,20 +555,20 @@ describe('#2442 paid sales invoice wording', () => {
       expect(routeRead.get).not.toHaveBeenCalled();
     });
 
-    it('shows a plain, honest sentence while the route is still loading', async () => {
+    it('keeps the held line in place, as a loading state, while the route is still loading', async () => {
       routeRead.get.mockImplementation(() => new Promise(() => {}));
       renderInvoice(nativeDraft);
       const waiting = await screen.findByTestId('invoice-waiting-for');
-      expect(waiting).toHaveTextContent('Waiting for approval');
+      expect(within(waiting).getByRole('status', { name: 'Loading holder' })).toBeInTheDocument();
     });
 
     it('offers a retry on a failed route read and never shows a stale empty or invented names', async () => {
       routeRead.get.mockRejectedValue(new Error('boom'));
       renderInvoice(nativeDraft);
       const waiting = await screen.findByTestId('invoice-waiting-for');
-      await waitFor(() => expect(waiting).toHaveTextContent("Couldn't verify who can approve right now."));
+      await waitFor(() => expect(waiting).toHaveTextContent('Could not load who holds this record.'));
       expect(waiting).not.toHaveTextContent(/No other Finance|no recorded author/);
-      const retry = within(waiting).getByRole('button', { name: 'Try again' });
+      const retry = within(waiting).getByRole('button', { name: 'Retry' });
       fireEvent.click(retry);
       await waitFor(() => expect(routeRead.get.mock.calls.length).toBeGreaterThan(1));
     });
