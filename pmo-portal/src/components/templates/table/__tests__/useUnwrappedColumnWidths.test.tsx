@@ -58,3 +58,23 @@ it('coalesces separate mutations before a frame into one measurement', async () 
   unmount();
   expect(frames.size).toBe(0);
 });
+
+it('counts a progress bar inside a flex cell at its minimum plus its percentage', async () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.dataset.w ? Number(this.dataset.w) : 0;
+  });
+  function BarTable() {
+    const ref = useRef<HTMLDivElement>(null);
+    const widths = useUnwrappedColumnWidths(ref, columns, null, null);
+    return <>
+      <output data-testid="width">{widths.least.amount ?? 0}</output>
+      <div ref={ref}><table><tbody><tr><td style={{ padding: 0, paddingLeft: 12, paddingRight: 12 }}>
+        {/* The browser reports an inline-flex child of a flex box as "flex", as wide as the column. */}
+        <span style={{ display: 'flex', columnGap: 6 }} data-w="70"><span data-slot="progress" style={{ minWidth: 48 }} /><span data-w="40">78%</span></span>
+      </td></tr></tbody></table></div>
+    </>;
+  }
+  render(<BarTable />);
+  // 48 bar + 6 gap + 40 percentage + 24 padding
+  await vi.waitFor(() => expect(screen.getByTestId('width')).toHaveTextContent('118'));
+});

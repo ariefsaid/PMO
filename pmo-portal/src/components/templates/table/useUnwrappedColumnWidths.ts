@@ -130,10 +130,13 @@ export function useUnwrappedColumnWidths(
           }
           for (const progress of cell.querySelectorAll('[data-slot="progress"]')) {
             const figure = progress.parentElement;
-            if (figure && getComputedStyle(figure).display === 'inline-flex') {
-              // ProgressBar's intrinsic wrapper holds both the track and the unwrapped percentage.
-              next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(figure.offsetWidth + paddingOf(index, cell)));
-            }
+            // The bar flexes and its percentage does not. Inside a flex cell the wrapper takes the column's own width, so add up
+            // the parts: the bar at its minimum, what stands beside it, and the gaps.
+            if (!figure || !getComputedStyle(figure).display.endsWith('flex')) continue;
+            const beside = Array.from(figure.children).filter((part): part is HTMLElement => part !== progress && part instanceof HTMLElement);
+            const parts = (parseFloat(getComputedStyle(progress).minWidth) || 0) + beside.reduce((sum, part) => sum + part.offsetWidth, 0)
+              + (parseFloat(getComputedStyle(figure).columnGap) || 0) * beside.length;
+            next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(parts + paddingOf(index, cell)));
           }
         });
       });
