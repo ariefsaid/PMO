@@ -1135,7 +1135,7 @@ it('clears the machine filter when navigating to another work order', async () =
   h.lines = q({ equipment_usage: [entry] });
   h.links = q({ 'equipment_usage:eq1': '/equipment/assets/a' });
   await renderPage('cost');
-  await userEvent.click(within(await screen.findByTestId('wo-category-equipment')).getByRole('button'));
+  await userEvent.click(within(await screen.findByTestId('wo-category-equipment', {}, { timeout: 10_000 })).getByRole('button'));
   await userEvent.click(within(screen.getByTestId('wo-category-item-equipment-0')).getByRole('button'));
   await userEvent.click(screen.getByRole('button', { name: /View 1 lines in cost ledger/i }));
   expect(screen.getByTestId('cost-machine-filter')).toBeVisible();

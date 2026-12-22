@@ -224,7 +224,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
             legRow(`s:${d.disciplineId ?? 'none'}`, nameOf(d.disciplineId), t('sharedShort', 'shared'), d.planIndirect, d.allocated),
           ])} /></div> : <p className="text-control text-muted-foreground">{t('views.noDisciplines', 'No discipline costs or plans are recorded.')}</p>}
       </section>
-      {onOpenLedger && ledgerLineCount > 0 && <p className="-mt-2"><Button variant="ghost" data-testid="wo-cost-ledger-open" className="h-auto min-h-11 justify-start px-0 text-left text-primary-text" onClick={onOpenLedger}>{t('categories.viewLedger', 'View {{count}} lines in cost ledger', { count: ledgerLineCount })}</Button></p>}
+      {onOpenLedger && ledgerLineCount > 0 && <p className="-mt-2"><Button variant="ghost" data-testid="wo-cost-ledger-open" className="h-auto min-h-11 justify-start px-0 text-left text-primary-text" onClick={onOpenLedger}>{t('categories.viewAllLedger', { count: ledgerLineCount, defaultValue_one: 'View all {{count}} line in cost ledger', defaultValue_other: 'View all {{count}} lines in cost ledger' })}</Button></p>}
       <CostLeftOutBlock workOrderId={workOrderId} />
       {f.otherCurrency.map((o) => <p key={o.currency} className="mt-3 text-control">{t('otherCurrency', 'Cost in {{currency}}, listed apart', { currency: o.currency })}: <span data-testid={`wo-page-pva-other-${o.currency}`}>{money(o.amount, o.currency)}</span></p>)}
       {f.labour && f.labour.length > 0 && <LabourByClass labour={f.labour} currency={cur} testId="wo-page-pva-labour" />}

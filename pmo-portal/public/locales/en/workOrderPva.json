@@ -329,7 +329,9 @@
       "claims_other": "{{count}} claims",
       "other_one": "{{count}} item",
       "other_other": "{{count}} items"
-    }
+    },
+    "viewAllLedger_one": "View all {{count}} line in cost ledger",
+    "viewAllLedger_other": "View all {{count}} lines in cost ledger"
   },
   "figures": {
     "plan": "Cost plan",
