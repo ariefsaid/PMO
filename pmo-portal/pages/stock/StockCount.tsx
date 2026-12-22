@@ -28,7 +28,7 @@ import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useStockDocument, useStockDocumentCosts, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockOnHand, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
-import { isPositiveDecimal, isWholeQuantity, normalizeDecimal, parseUnitCost, subtractDecimal } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, normalizeDecimal, parseUnitCost, subtractDecimal, unitCostFieldText } from '@/src/lib/stockFormat';
 import type { StockDocumentDetail, StockDocumentInput, StockLineCost, StockLineInput } from '@/src/lib/db/stockDocuments';
 
 type WriteOffKind = 'adjustment' | 'count';
@@ -157,7 +157,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
   const [lines, setLines] = useState<Line[]>(() => draft?.lines.length
     ? draft.lines.map((l, i) => {
       const c = costs?.find((x) => x.lineId === l.id);
-      return { key: i + 1, itemId: l.item_id, counted: l.counted_quantity ?? '', quantity: l.quantity ?? '', direction: l.direction ?? 'out', unitCost: c?.unitCost ?? '', costOnFile: Boolean(c?.hasCost && !c.unitCost) };
+      return { key: i + 1, itemId: l.item_id, counted: l.counted_quantity ?? '', quantity: l.quantity ?? '', direction: l.direction ?? 'out', unitCost: c?.unitCost ? unitCostFieldText(c.unitCost) : '', costOnFile: Boolean(c?.hasCost && !c.unitCost) };
     })
     : [blank(1)]);
   const [submitError, setSubmitError] = useState<unknown>(null);

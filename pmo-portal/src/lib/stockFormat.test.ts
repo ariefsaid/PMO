@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { formatQuantity, parseUnitCost, formatStockValue, isWholeQuantity, stockValuePreview, subtractDecimal, sumDecimal } from './stockFormat';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
+import { formatQuantity, parseUnitCost, unitCostFieldText, formatStockValue, isWholeQuantity, stockValuePreview, subtractDecimal, sumDecimal } from './stockFormat';
 
 describe('stockFormat', () => {
   it('sums stock values exactly, with no float drift', () => {
@@ -68,4 +69,9 @@ describe('parseUnitCost reads the typed cost in the viewer number convention', (
     ['en-US', '85,5'], ['en-US', '85.000,5'], ['en-US', '1,25'],
     ['id-ID', '-5'], ['id-ID', '85,12345'], ['id-ID', 'abc'], ['id-ID', '0x10'],
   ])('%s refuses "%s" instead of guessing', (locale, typed) => expect(parseUnitCost(typed, locale)).toBeNull());
+});
+
+describe('unitCostFieldText puts a stored cost in the viewer convention and keeps every digit', () => {
+  it('id', () => { setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' }); try { expect(unitCostFieldText('70.0000')).toBe('70,0000'); expect(parseUnitCost(unitCostFieldText('1250.5000'))).toBe('1250.5'); } finally { resetActiveLocale(); } });
+  it('en', () => { expect(unitCostFieldText('70.0000')).toBe('70.0000'); expect(unitCostFieldText('abc')).toBe('abc'); });
 });

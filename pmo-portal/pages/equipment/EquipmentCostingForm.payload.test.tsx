@@ -71,15 +71,32 @@ describe('#2544 EquipmentCostingForm payloads', () => {
     } finally { resetActiveLocale(); }
   });
 
-  it.each([['id-ID', '85,000.50'], ['id-ID', '85.5'], ['en-US', '85.000,50'], ['en-US', '85,5']])('does not let a work rate typed in %s as "%s" be saved', async (numberLocale, typed) => {
+  it.each([
+    ['id-ID', 'work', '85,000.50'], ['id-ID', 'work', '85.5'], ['en-US', 'work', '85.000,50'], ['en-US', 'work', '85,5'],
+    ['id-ID', 'standby', '85.5'], ['en-US', 'standby', '85,5'], ['en-US', 'standby', 'abc'],
+  ])('in %s an unreadable %s rate typed as "%s" is not saved and shows a message at the field', async (numberLocale, which, typed) => {
     setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'UTC' });
     try {
       const user = userEvent.setup({ advanceTimers: () => {} });
       mount();
       await user.click(screen.getByRole('radio', { name: 'Hire rate' }));
-      await user.type(screen.getByLabelText(/Work rate per unit/), typed);
-      expect(screen.getByRole('button', { name: 'Save costing' })).toBeDisabled();
+      await user.type(screen.getByLabelText(/Work rate per unit/), which === 'work' ? typed : '100');
+      if (which === 'standby') await user.type(screen.getByLabelText(/Standby rate per unit/), typed);
+      await user.click(screen.getByRole('button', { name: 'Save costing' }));
+      const field = screen.getByLabelText(which === 'work' ? /Work rate per unit/ : /Standby rate per unit/);
+      expect(field).toHaveAccessibleDescription(/Enter a rate/);
+      expect(h.save.mutateAsync).not.toHaveBeenCalled();
+      expect(h.preview.mutateAsync).not.toHaveBeenCalled();
     } finally { resetActiveLocale(); }
+  });
+
+  it('saves a blank standby rate as no standby rate', async () => {
+    const user = userEvent.setup({ advanceTimers: () => {} });
+    mount();
+    await user.click(screen.getByRole('radio', { name: 'Hire rate' }));
+    await user.type(screen.getByLabelText(/Work rate per unit/), '100');
+    await user.click(screen.getByRole('button', { name: 'Save costing' }));
+    expect(h.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ work_rate: 100, standby_rate: null }));
   });
 
   it.each([['id-ID', '85.000,5', '1.500,25', 85000.5, 1500.25], ['en-US', '85,000.5', '1,500.25', 85000.5, 1500.25]])(
