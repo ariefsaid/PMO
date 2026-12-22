@@ -624,6 +624,7 @@ export function DataTable<Row>({
           persistColumnSizing={persistColumnSizing}
           emptyMessage={listStateNode}
           dense
+          compactRows={compactRows}
         />
       ) : isDesktop ? (
         <DataTableDesktop

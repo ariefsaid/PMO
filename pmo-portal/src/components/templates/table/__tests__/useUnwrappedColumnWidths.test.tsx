@@ -9,7 +9,7 @@ function MeasuredTable() {
   const ref = useRef<HTMLDivElement>(null);
   const widths = useUnwrappedColumnWidths(ref, columns, null, null);
   return <>
-    <output data-testid="width">{widths.amount ?? 0}</output>
+    <output data-testid="width">{widths.least.amount ?? 0}</output>
     <div ref={ref}><table><tbody>
       <tr><td style={{ padding: 0 }}>First</td></tr>
       <tr><td style={{ padding: 0 }}>Second</td></tr>

@@ -31,6 +31,7 @@ import { columnDefaultSize, columnMaxSize, columnMinSize } from '@/src/hooks/use
 import { extractNodeText } from './dataTableSort';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useResponsiveColumns } from './useResponsiveColumns';
+import { splitColumnWidths } from './splitColumnWidths';
 import { headerMinWidth, useUnwrappedColumnWidths } from './useUnwrappedColumnWidths';
 import type { Column, DataTableProps, SortState } from './DataTable';
 
@@ -96,6 +97,8 @@ export interface DataTableGridProps<Row> {
   onColumnSizingChange: (updater: Updater<ColumnSizingState>) => void;
   persistColumnSizing: () => void;
   dense?: boolean;
+  /** Two-line rows keep their height: less space above and below the text. */
+  compactRows?: boolean;
   isLoading?: boolean;
   /** A failed read: the headers stay for a screen reader only. */
   failed?: boolean;
@@ -183,6 +186,7 @@ export function DataTableGrid<Row>({
   onColumnSizingChange,
   persistColumnSizing,
   dense = false,
+  compactRows = false,
   isLoading = false,
   failed = false,
   emptyMessage,
@@ -285,31 +289,36 @@ export function DataTableGrid<Row>({
     updateScrollEdges(element);
   };
   const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.kind === 'date' || isNumericColumn(col) })), [columns]);
-  const contentWidths = useUnwrappedColumnWidths(scrollerRef, measuredColumns, rows, t, hasSelection ? 1 : 0);
+  const { least: contentWidths, natural: naturalWidths, word: wordWidths } = useUnwrappedColumnWidths(scrollerRef, measuredColumns, rows, t, hasSelection ? 1 : 0);
   const fittedSizing = useMemo(() => {
     const tracks = columns.map((col) => {
       const unwrapped = col.kind === 'date' || isNumericColumn(col);
-      const declaredMin = columnMinSize(col);
-      const minSize = Math.max(declaredMin ?? 120, contentWidths[col.key]
-        ?? headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? ''));
-      const declaredMax = columnMaxSize(col);
-      const maxSize = declaredMax === undefined ? undefined : Math.max(declaredMax, minSize);
-      const saved = columnSizing[col.key];
-      const preferred = saved ?? columnDefaultSize(col) ?? (unwrapped ? 96 : 190);
-      const base = Math.min(maxSize ?? Infinity, Math.max(minSize, preferred));
-      // A saved width consumes space before flexible defaults are fitted. Figures and dates without
-      // an explicit minimum also keep their preferred width.
-      const shrinkable = saved === undefined && (!unwrapped || declaredMin !== undefined);
-      return { base, minSize, maxSize, slack: shrinkable ? base - minSize : 0 };
+      const preferred = columnDefaultSize(col) ?? (unwrapped ? 96 : 190);
+      const measured = contentWidths[col.key];
+      const header = measured ?? headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? '');
+      const declared = columnMinSize(col) ?? (unwrapped ? preferred : 120);
+      const most = columnMaxSize(col);
+      const natural = unwrapped ? measured : naturalWidths[col.key];
+      // Text that fits a narrower column does not need the declared minimum. A column with one fixed width keeps it.
+      const least = Math.max(declared === most ? declared : Math.min(declared, natural ?? declared), header);
+      return {
+        least,
+        squeezed: unwrapped || declared === most ? undefined : Math.max(header, wordWidths[col.key] ?? least),
+        preferred,
+        most: most === undefined ? undefined : Math.max(most, least),
+        natural: natural === undefined ? undefined : Math.max(natural, least),
+        saved: columnSizing[col.key],
+        grows: !unwrapped && col.kind !== 'status' && col.kind !== 'actions' && col.kind !== 'select',
+      };
     });
-    // ReUI's table width is the sum of these tracks and the pinned action track. Its filler only uses spare space.
-    const total = tracks.reduce((sum, track) => sum + track.base, (hasRowMenu ? ROW_MENU_WIDTH : 0) + (hasSelection ? SELECT_WIDTH : 0));
-    const room = tracks.reduce((sum, track) => sum + track.slack, 0);
-    const factor = available && total > available && room > 0 ? Math.min(1, (total - available) / room) : 0;
-    return tracks.map(({ base, minSize, maxSize, slack }) => ({
-      size: Math.max(minSize, Math.floor(base - slack * factor)), minSize, maxSize,
+    const reserved = (hasRowMenu ? ROW_MENU_WIDTH : 0) + (hasSelection ? SELECT_WIDTH : 0);
+    return splitColumnWidths(tracks, available && available - reserved).map((size, index) => ({
+      size,
+      minSize: Math.min(size, tracks[index].least),
+      // A wide screen can give a column more than its most. The grid would cut it back to that size.
+      maxSize: tracks[index].most === undefined ? undefined : Math.max(tracks[index].most!, tracks[index].saved === undefined ? size : 0),
     }));
-  }, [columns, columnSizing, hasRowMenu, hasSelection, available, contentWidths]);
+  }, [columns, columnSizing, hasRowMenu, hasSelection, available, contentWidths, naturalWidths, wordWidths]);
 
   const numberLocale = getNumberLocale();
   // Cached cells call the newest handler, not the one from the pass that painted them.
@@ -347,7 +356,8 @@ export function DataTableGrid<Row>({
         aria-expanded={open}
         title={open ? gridI18n.labels?.collapseRow : gridI18n.labels?.expandRow}
         onClick={(event) => { event.stopPropagation(); onToggleGroup(datum.label); }}
-        className="inline-flex items-center gap-1.5 rounded-lg font-semibold text-foreground"
+        // A `GroupHeader` label draws its own chevron.
+        className="inline-flex items-center gap-1.5 rounded-lg font-semibold text-foreground has-[[data-group-tone]]:[&>svg]:hidden"
       >
         <ChevronRightIcon aria-hidden className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
         {groupLabel ? groupLabel(datum.label) : <>{datum.label}<span className="font-normal text-muted-foreground">{datum.count}</span></>}
@@ -389,10 +399,11 @@ export function DataTableGrid<Row>({
           ...(col.caveat ? { headerDescribedBy: caveatId } : {}),
           rowHeader: (datum: GridDatum<Row>) => (datum.kind === 'group' ? colIndex === 0 : col.rowHeader === true),
           headerMenu: false, // a header click sorts on every column (the list block's contract); the identity column stays pinned
-          headerClassName: cn(alignClass, 'whitespace-nowrap text-xs text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end', columnAlignmentClass(col) === 'text-center' && '[&>div]:justify-center'),
+          // The last header keeps the inset of its cells, so its name lines up with its figures.
+          headerClassName: cn(alignClass, 'pe-2 whitespace-nowrap text-sm text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end', columnAlignmentClass(col) === 'text-center' && '[&>div]:justify-center'),
           // DESIGN.md: a cell holds its text whole (a customer or project name wraps, never an ellipsis); the full text is also its title tooltip.
           // A cell's own `.truncate` span (a column's `cell()` often returns one) is rewritten like the hand-built table does: left alone, an inline `truncate` span neither clips nor wraps and its text runs over the next column.
-          cellClassName: cn(alignClass, 'text-sm break-words overflow-visible! text-clip! [&_.truncate]:break-words [&_.truncate]:overflow-visible [&_.truncate]:text-clip', col.kind === 'date' || isNumericColumn(col) ? 'whitespace-nowrap [&_.truncate]:whitespace-nowrap' : 'whitespace-normal! [&_.truncate]:whitespace-normal'),
+          cellClassName: cn(alignClass, compactRows && 'py-0.5', 'text-sm break-words overflow-visible! text-clip! [&_.truncate]:break-words [&_.truncate]:overflow-visible [&_.truncate]:text-clip', col.kind === 'date' || isNumericColumn(col) ? 'whitespace-nowrap [&_.truncate]:whitespace-nowrap' : 'whitespace-normal! [&_.truncate]:whitespace-normal'),
           fillWidth: colIndex === fillIndex && columnSizing[col.key] === undefined,
         },
         header: ({ column }) => (!sortable
@@ -470,7 +481,7 @@ export function DataTableGrid<Row>({
         size: ROW_MENU_WIDTH,
         minSize: ROW_MENU_WIDTH,
         maxSize: ROW_MENU_WIDTH,
-        meta: { headerTitle: t('table.actions', { ns: 'projects', defaultValue: 'Actions' }), cellClassName: 'px-1.5' },
+        meta: { headerTitle: t('table.actions', { ns: 'projects', defaultValue: 'Actions' }), cellClassName: cn('px-1.5', compactRows && 'py-0.5') },
         header: () => <span className="sr-only">{t('table.actions', { ns: 'projects', defaultValue: 'Actions' })}</span>,
         cell: ({ row }) => {
           if (row.original.kind !== 'row') return null;
@@ -486,7 +497,7 @@ export function DataTableGrid<Row>({
       if (typeof def.cell === 'function') def.cell = stableRenderer(`${def.id}:cell`, def.cell);
     }
     return defs;
-  }, [instanceId, caveatId, groupHeading, selection, columns, columnSizing, fittedSizing, sortableColumn, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, cellCache, fillIndex]);
+  }, [instanceId, caveatId, groupHeading, selection, columns, columnSizing, fittedSizing, sortableColumn, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, cellCache, fillIndex, compactRows]);
 
   const table = useTable<DataGridFeatures, GridDatum<Row>>({
     features: dataGridFeatures,
