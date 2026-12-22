@@ -80,6 +80,9 @@ import { clearOwnershipCache, setTaskOwnership, setProjectBindings, setProjectBi
 import { act } from '@testing-library/react';
 import { formatDay } from '@/src/lib/format';
 
+// The task drawer and form are lazily loaded parts; load them before the tests so the first open is not cold (#3524).
+await Promise.all([import('../tabs/TaskRecordDrawer'), import('../tabs/TaskFormModal')]);
+
 // The toast library's store replays still-active toasts into the next provider — clear them.
 afterEach(async () => {
   act(() => { sonnerToast.dismiss(); });

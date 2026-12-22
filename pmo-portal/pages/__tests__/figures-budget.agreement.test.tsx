@@ -17,6 +17,8 @@ await Promise.all([
   OverviewContent.preload(), import('../../components/ProjectCard'), import('../project-detail/tabs/BudgetTab'),
   import('../project-detail/ProjectDetailRail'), import('../project-detail/ProjectPerformance'), import('../project-detail/ProjectActivity'),
   import('../../components/ProjectStatusControl'), import('../project-detail/ProjectErpLink'), import('../project-detail/ProjectApprovalPins'),
+  import('../projects/ProjectListActions'), import('../project-detail/budget/BudgetErpNotice'), import('../BudgetProjection'),
+  import('../project-detail/AttributedSpendingNote'), import('../project-budget/BudgetLineItemEditor'),
 ]);
 
 vi.unmock('@/src/hooks/useProjectsMoneyCollection');
@@ -184,7 +186,8 @@ describe('S01 budget figure agreement on real screens', () => {
       consumptionVariance: null, riskEligible: false, atRisk: null,
     });
     const { container } = await renderBudgetAgreementRoute();
-    await waitFor(() => expect(container.textContent).toContain('Spending is not linked'));
+    // The budget page reads spending after its lines are painted, so it draws three times: 0.5 to 0.9 s measured, close to the 1 s default (#3524).
+    await waitFor(() => expect(container.textContent).toContain('Spending is not linked'), { timeout: 3_000 });
     expect(container.textContent).not.toMatch(/Budget used\s*0%/u);
     expect(container.textContent).not.toMatch(/Budget used\s*0(?:\.0+)?% of/u);
   });
@@ -257,7 +260,7 @@ describe('S01 budget figure agreement on real screens', () => {
     expect(overview.container.querySelector('[data-testid="project-budget-figures"]')).not.toHaveTextContent('0%');
     overview.unmount();
     const budget = await renderBudgetAgreementRoute();
-    await waitFor(() => expect(budget.container.textContent).toContain('Spending is not linked'));
+    await waitFor(() => expect(budget.container.textContent).toContain('Spending is not linked'), { timeout: 3_000 }); // The same late read as above.
     expect(budget.container.textContent).not.toMatch(/Budget used\s*0%/u);
     budget.unmount();
   });

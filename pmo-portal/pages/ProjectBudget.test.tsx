@@ -177,6 +177,9 @@ afterEach(() => {
 });
 
 
+// The line editor is a lazily loaded part; load it before the tests so the first open is not cold (#3524).
+await import('./project-budget/BudgetLineItemEditor');
+
 const EN_LOCALE = { locale: 'en', numberLocale: 'en-US', timezone: 'UTC' };
 const ID_LOCALE = { locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' };
 
@@ -1563,9 +1566,15 @@ describe('ProjectBudget line-item add form (Draft)', () => {
     budgetState.data = 0;
     versionsState.data = [draftVersion];
     renderPage();
-    await userEvent.click(screen.getByText(/\+ Add line item/i));
-    const scrollRegion = screen.getByRole('combobox', { name: 'Line item category' }).closest('table')!.parentElement;
-    expect(scrollRegion).toHaveClass('relative', 'overflow-x-auto');
+    await userEvent.click(await screen.findByText(/\+ Add line item/i));
+    const table = screen.getByRole('combobox', { name: 'Line item category' }).closest('table')!;
+    // The grid scrolls one element further out than the positioned frame around its table. A hidden label is placed
+    // against that frame, so the scrolling region outside it still clips the label.
+    const frame = table.parentElement!;
+    expect(frame).toHaveClass('relative');
+    const scrollRegion = frame.parentElement;
+    expect(scrollRegion).toBe(table.closest('[data-testid="dt-table-branch"]'));
+    expect(scrollRegion).toHaveClass('overflow-x-auto');
   });
 
   it('AC-CAT-005: the Bahasa picker uses Biaya khusus but saves the canonical enum value', async () => {
