@@ -2309,9 +2309,6 @@
       "archiveTitle": "Arsipkan proyek ini?"
     },
     "empty": {
-      "clearFilters": "Hapus filter",
-      "noMatchSub": "Coba status, klien, PM, atau kata kunci lain.",
-      "noMatchTitle": "Tidak ada proyek yang cocok dengan filter",
       "nothingAtRiskSub": "Belum ada sinyal risiko anggaran yang terkonfirmasi. Data pengeluaran atau Anggaran Aktif yang tidak lengkap belum dapat dinilai.",
       "nothingAtRiskTitle": "Tidak ada yang berisiko"
     },
@@ -2508,7 +2505,6 @@
       }
     },
     "tableEmpty": {
-      "clearFilters": "Hapus filter",
       "lost": {
         "sub": "Proyek yang ditandai kalah akan muncul di sini.",
         "title": "Tidak ada proyek yang kalah"
@@ -2516,10 +2512,6 @@
       "needsAttention": {
         "sub": "Tidak ada proyek yang tak tersentuh selama {{days}}+ hari. Pipeline aktif.",
         "title": "Tidak ada proyek yang perlu perhatian"
-      },
-      "search": {
-        "sub": "Coba nama atau klien lain.",
-        "title": "Tidak ada proyek yang cocok dengan pencarian"
       }
     },
     "view": {
@@ -3109,8 +3101,6 @@
     "filterByStatus": "Filter berdasarkan status",
     "searchInvoices": "Cari invoice…",
     "searchSalesInvoices": "Cari invoice penjualan",
-    "noSalesInvoicesYet": "Belum ada invoice",
-    "noInvoicesMatchYourFilters": "Tidak ada invoice yang cocok dengan filter",
     "tryADifferentStatusOrClearTheSearch": "Coba status lain atau hapus pencarian.",
     "thisCancelsTheInvoiceInERPNextDocstatus12TheInvoiceWillBeMarkedCancelledAndCanNoLongerBeSubmittedOutstandingAmountIsReleased": "Tindakan ini membatalkan invoice di ERPNext (docstatus 1→2). Invoice akan berstatus Dibatalkan dan tidak dapat diajukan lagi. Jumlah terutang akan dilepaskan.",
     "cancelInvoice": "Batalkan invoice",
