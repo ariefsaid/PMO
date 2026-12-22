@@ -190,6 +190,8 @@ const freshClient = () => new QueryClient({ defaultOptions: { queries: { retry: 
 const preloadTab = async (path: string | { pathname: string }) => {
   const pathname = typeof path === 'string' ? path : path.pathname;
   const tab = pathname.split('/')[3] ?? 'overview';
+  // The header loads its status control, ERP link and approval pins on demand, on every tab.
+  await Promise.all([import('../../../components/ProjectStatusControl'), import('../ProjectErpLink'), import('../ProjectApprovalPins')]);
   switch (tab) {
     case 'budget': await import('../tabs/BudgetTab'); break;
     case 'procurement': await import('../tabs/ProcurementTab'); break;
@@ -200,7 +202,7 @@ const preloadTab = async (path: string | { pathname: string }) => {
     // The overview is not a lazy tab module, but it loads the activity footer, the side rail, the form and the
     // performance prefetch on demand. Load them first so the wait below measures the shell, not a cold module transform.
     default:
-      await Promise.all([import('../ProjectActivity'), import('../ProjectDetailRail'), import('../../../components/ProjectFormModal'), import('../ProjectPerformance'), import('../lazyProjectChunks')]);
+      await Promise.all([import('../ProjectActivity'), import('../ProjectDetailRail'), import('../../../components/ProjectFormModal'), import('../ProjectPerformance'), import('../lazyProjectChunks'), import('../StageHistory'), import('../../sales/DealBand')]);
       break;
   }
 };
