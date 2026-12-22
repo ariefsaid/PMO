@@ -642,7 +642,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       key: column.key,
       header: column.header,
       label: column.key === 'amount' ? t('financeCopy.amount', 'Amount') : column.key === 'due_date' ? t('finance:receivables.dueShort', 'Due date') : undefined,
-      headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="whitespace-nowrap text-xs normal-case tracking-normal" /> : undefined,
+      headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="whitespace-nowrap! text-xs normal-case tracking-normal" /> : undefined,
       align: column.align,
       // The due date is short: it keeps its set width, and its heading may wrap.
       kind: column.key === 'si_number' ? 'number' : column.key === 'due_date' ? 'text' : column.kind,
@@ -731,6 +731,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       filterBuilderPending={embedded && !isDesktop ? undefined : toolbarPending}
       // On a phone the filter buttons sit in the toolbar, not behind Options.
       mobilePrimaryFilter={embedded && !isDesktop ? filtersNode : undefined}
+      phoneControlsAfterFilters={embedded}
       groupConfig={{
         label: t('finance:receivables.groupBy', 'Group by'),
         options: [

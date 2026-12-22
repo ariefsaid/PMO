@@ -9,6 +9,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ExportButton } from '@/src/components/export';
@@ -66,6 +67,7 @@ interface IncomingPaymentsProps {
 
 const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, secondaryAction: _secondaryAction, selectedKeys, onSelectionChange, onPaidFromInvoice }) => {
   const { t } = useTranslation();
+  const isDesktop = useIsDesktop();
   const may = usePermission();
   const { realRole } = useEffectiveRole();
   const navigate = useNavigate();
@@ -409,6 +411,30 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
     ? <BulkBar count={effectiveSelectedKeys.size} onClear={() => handleSelectionChange(new Set())} />
     : undefined;
 
+  const paymentFilters = (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {filtersPendingNode}
+          <ListFilterChips
+            defs={filterDefs}
+            values={{
+              customer: customerFilter,
+              todo: todoFilter,
+              from: fromFilter,
+              to: toFilter,
+            }}
+            onChange={(next) => setSearchParams((current) => {
+              const updated = new URLSearchParams(current);
+              for (const key of ['customer', 'todo', 'from', 'to'] as const) {
+                if (next[key]) updated.set(key, next[key]);
+                else updated.delete(key);
+              }
+              return updated;
+            }, { replace: true })}
+            testId="incoming-payments-filters"
+          />
+        </div>
+  );
+
   return (
     <ListPage
       title={receiptId ? t('financeHub:nav.paymentRecord', 'Payment record') : embedded ? t('finance:area.paymentsList', 'Payments received') : t('financeCopy.incomingPayments', "Incoming Payments")}
@@ -437,29 +463,9 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
         ariaLabel: t('financeCopy.filterByStatus', 'Filter by status'),
         semantics: 'tabs',
       } : undefined}
-      filterBuilder={state !== 'loading' ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {filtersPendingNode}
-          <ListFilterChips
-            defs={filterDefs}
-            values={{
-              customer: customerFilter,
-              todo: todoFilter,
-              from: fromFilter,
-              to: toFilter,
-            }}
-            onChange={(next) => setSearchParams((current) => {
-              const updated = new URLSearchParams(current);
-              for (const key of ['customer', 'todo', 'from', 'to'] as const) {
-                if (next[key]) updated.set(key, next[key]);
-                else updated.delete(key);
-              }
-              return updated;
-            }, { replace: true })}
-            testId="incoming-payments-filters"
-          />
-        </div>
-      ) : undefined}
+      filterBuilder={state !== 'loading' && !(embedded && !isDesktop) ? paymentFilters : undefined}
+      mobilePrimaryFilter={state !== 'loading' && embedded && !isDesktop ? paymentFilters : undefined}
+      phoneControlsAfterFilters={embedded}
       groupConfig={state !== 'loading' ? {
         label: t('finance:receivables.groupBy', 'Group by'),
         value: groupMode,
