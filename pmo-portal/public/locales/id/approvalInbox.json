@@ -100,5 +100,6 @@
     }
   },
   "ownRequestRule": "Persetujuan sendiri tidak diizinkan.",
-  "evidenceReload": "Bukti belum dimuat. Muat ulang sebelum memutuskan."
+  "evidenceReload": "Bukti belum dimuat. Muat ulang sebelum memutuskan.",
+  "ownExpense": "Anda yang mengajukan klaim ini. Pengguna lain yang menyetujuinya."
 }

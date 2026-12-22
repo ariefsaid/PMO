@@ -29,7 +29,7 @@ export const ExpenseQueuePreview: React.FC<{ row: ExpenseClaimAwaiting; onDecide
   const actions = availableExpenseActions({ claim, userId: currentUser?.id, realRole, route, floatCustodianId: claim.imprest_float_id ? claim.float?.custodian_id ?? null : null, builtInRoleKey }).filter((action) => action === 'approve' || action === 'reject');
   return <div className="space-y-4">
     {route?.isException && <StatusPill variant="warn">{t('imprest:plan.exception', 'Out of plan')}</StatusPill>}
-    {own && <GateNotice variant="blocked"><Icon name="lock" aria-hidden />{t('approvalRow.ownRequest', 'You submitted this request. Another user must approve it.')}</GateNotice>}
+    {own && <GateNotice variant="blocked"><Icon name="lock" aria-hidden />{t('approvalInbox:ownExpense', 'You submitted this claim. Another user must approve it.')}</GateNotice>}
     <ExpenseClaimEvidencePreview claim={claim} />
     {lines.data && lines.data.length > 0 && <section>
       <h3 className="mb-2 text-control font-semibold text-muted-foreground">{t('procurement:approvalRow.details', 'Details')}</h3>
