@@ -1,7 +1,7 @@
-import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { Card, CardPad } from '@/src/components/blocks/Card';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -203,7 +203,6 @@ const QuantityChanges: React.FC = () => {
       </RecordSection>
 
       <RecordSection title={t('quantityChanges:list.title', 'Requests')} data-testid="qcr-requests">
-        <IndividualDecisionNotice />
         {list.isPending ? (
           <ListState variant="loading" rows={4} />
         ) : list.isError ? (
@@ -242,7 +241,7 @@ const QuantityChanges: React.FC = () => {
         )}
       </RecordSection>
 
-      {mayLimit && <Link to="/administration/quantity-limit" className="text-primary-text underline">{t('limit.title', 'Request limit')}</Link>}
+      {mayLimit && <Card data-testid="qcr-limit-link"><CardPad><Link to="/administration/quantity-limit" className="text-control font-medium text-primary-text underline-offset-4 hover:underline">{t('limit.title', 'Request limit')}</Link></CardPad></Card>}
       {mayLimit && <ApproverRolesSection />}
       {raiseOpen && <RaiseQuantityChangeDialog presetProjectId={projectId || undefined} onClose={() => setRaiseOpen(false)} onCreated={(id) => navigate(`/quantity-changes/${id}`)} />}
       {forecastFor && <ForecastDialog row={forecastFor} onClose={() => setForecastFor(null)} />}

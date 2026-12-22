@@ -46,7 +46,7 @@ test('AC-QCR-025 a PM sees the over-contract flag, raises a request, and a diffe
 
   await signIn(page, 'finance@acme.test');
   await page.goto(`/quantity-changes?project=${f.projectId}&status=pending_approval`);
-    await expect(page.getByText(/Bulk decisions are unavailable|Keputusan massal tidak tersedia/)).toBeVisible();
+    await expect(page.getByText(/Bulk decisions are unavailable|Keputusan massal tidak tersedia/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Approve selected|Setujui yang dipilih/i })).toHaveCount(0);
   const request = page.getByTestId('qcr-list').getByRole('link', { name: `${f.tag} work order`, exact: true });
   await expect(request).toHaveAttribute('href', new URL(requestUrl).pathname);

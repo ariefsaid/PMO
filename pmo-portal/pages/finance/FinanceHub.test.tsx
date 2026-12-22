@@ -308,7 +308,7 @@ describe('Finance hub', () => {
 
     expect(screen.getByRole('link', { name: 'Open Receivables' }).parentElement).toHaveTextContent('—');
     expect(screen.getByRole('link', { name: 'Open Receivables' }).parentElement).toHaveTextContent('Unknown');
-    expect(screen.getByText(/invoice balances unknown/)).toBeInTheDocument();
+    expect(screen.getByText(/invoice balances unknown/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'See invoices' })).toHaveAttribute('href', '/finance/receivables');
     expect(screen.getByRole('region', { name: /Receivables/ })).toHaveTextContent('1 balance unknown');
     const unbilled = screen.getByRole('link', { name: 'Open Reports' }).parentElement as HTMLElement;
@@ -415,7 +415,7 @@ describe('Finance hub', () => {
     expect(screen.queryByText('Not available yet')).not.toBeInTheDocument();
     const hidden = screen.getByTestId('figures-hidden');
     expect(hidden).toHaveTextContent('1 figure');
-    expect(screen.getAllByText(/accounting disconnected/)).toHaveLength(1);
+    expect(screen.getAllByText(/accounting disconnected/i)).toHaveLength(1);
   });
 
   it('C4: with no statement yet, an Admin gets the link to where statements are set up', async () => {

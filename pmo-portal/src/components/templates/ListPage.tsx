@@ -632,8 +632,8 @@ export const ListPage: React.FC<ListPageProps> = ({
                 {phoneRow ? (
                   // The picture's phone row: the view, the sort and Options side by side, the count under them.
                   <div data-testid="list-page-phone-controls" className="flex w-full min-w-0 items-center gap-2">
-                    {viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 flex-1">{renderViewPills(true)}</div>}
-                    <div ref={setPhoneSortTarget} data-testid="list-page-phone-sort" className="min-w-0 flex-1 empty:hidden" />
+                    {viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 flex-[3]">{renderViewPills(true)}</div>}
+                    <div ref={setPhoneSortTarget} data-testid="list-page-phone-sort" className="min-w-0 flex-[2] empty:hidden" />
                     {optionsMenu}
                   </div>
                 ) : viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 max-w-full">
