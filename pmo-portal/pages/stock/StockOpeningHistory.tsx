@@ -174,7 +174,7 @@ const StockOpeningHistory: React.FC = () => {
           action={{ label: t('stock:opening.done.openLedger'), onClick: () => navigate('/stock/ledger') }} />
       ) : (
         <div className="flex flex-col gap-3 pb-24 md:pb-0">
-          <RecordSection title={t('stock:opening.template.title')} headingId="osh-template" flush>
+          <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('stock:opening.template.title')} headingId="osh-template" flush>
             <DataTable
               rows={descriptor.fields} columns={templateColumns} rowKey={(f) => f.key} tableId="stock-opening-template" accessibleName={t('stock:opening.template.title')}
               mobileCardTitle={(f) => <span className="block min-h-11 font-semibold text-foreground">{f.label}</span>}
@@ -188,7 +188,7 @@ const StockOpeningHistory: React.FC = () => {
             <div className="px-4 py-3"><Button variant="outline" size="sm" onClick={downloadTemplate} data-testid="opening-download-template">{t('stock:opening.template.download')}</Button></div>
           </RecordSection>
 
-          <RecordSection title={t('stock:opening.file.title')} headingId="osh-file" bodyClassName="flex flex-col gap-3">
+          <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('stock:opening.file.title')} headingId="osh-file" bodyClassName="flex flex-col gap-3">
             <div className="max-w-xs">
               <DateField label={t('stock:opening.asOf')} value={asOf} onChange={setAsOf} max={todayIso()} required />
             </div>
@@ -206,7 +206,7 @@ const StockOpeningHistory: React.FC = () => {
           </RecordSection>
 
           {file && file.clientErrors.length > 0 && (
-            <RecordSection title={t('stock:opening.preview.title')} headingId="osh-errors" flush>
+            <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('stock:opening.preview.title')} headingId="osh-errors" flush>
               <DataTable rows={file.clientErrors.slice(0, MAX_SHOWN_CLIENT_ERRORS)} columns={errorColumns} rowKey={(e) => `${e.row}-${e.column}`} tableId="stock-opening-file-errors" accessibleName={t('stock:opening.preview.title')}
                 mobileCardTitle={(e) => <span className="block min-h-11 font-semibold text-foreground">{t('stock:opening.preview.rowN', { n: e.row })} · {e.column}</span>}
                 mobileCardDetails={(e) => <p className="text-sm text-destructive-text">{e.message}</p>} />
@@ -214,7 +214,7 @@ const StockOpeningHistory: React.FC = () => {
           )}
 
           {ready && (
-            <RecordSection title={t('stock:opening.preview.title')} headingId="osh-preview" flush>
+            <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('stock:opening.preview.title')} headingId="osh-preview" flush>
               {previewing && <ListState variant="loading" rows={4} />}
               {preview.isError && (
                 <p role="alert" className="px-4 pb-3 text-sm font-medium text-destructive-text">{refusal(preview.error).headline}</p>

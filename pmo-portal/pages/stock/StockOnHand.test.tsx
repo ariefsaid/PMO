@@ -103,7 +103,7 @@ describe('stock balance identity', () => {
     const table = await screen.findByRole('table');
     const desktopRow = within(table).getByRole('row', { name: /CEM/ });
     const desktopIdentity = within(desktopRow).getByRole('rowheader');
-    const desktopCode = within(desktopIdentity).getByRole('link', { name: 'CEM' });
+    const desktopCode = within(desktopIdentity).getByRole('link', { name: 'Cement 50kg' });
     expect(desktopCode).toHaveAttribute('href', '/stock/ledger?item=i1');
     expect(desktopIdentity).toHaveTextContent('Cement 50kg');
     expect(within(desktopIdentity).queryByRole('button', { name: /Cement 50kg/ })).not.toBeInTheDocument();
@@ -116,7 +116,7 @@ describe('stock balance identity', () => {
     renderPage();
     const cards = await screen.findByTestId('dt-card-branch');
     const phoneCard = within(cards).getAllByRole('listitem')[0];
-    const phoneCode = within(phoneCard).getByRole('link', { name: 'CEM' });
+    const phoneCode = within(phoneCard).getByRole('link', { name: 'Cement 50kg' });
     expect(phoneCode).toHaveAttribute('href', '/stock/ledger?item=i1');
     expect(phoneCard).toHaveTextContent('Cement 50kg');
     expect(within(phoneCard).queryByRole('button', { name: /Cement 50kg/ })).not.toBeInTheDocument();
@@ -130,7 +130,7 @@ describe('stock balance identity', () => {
     renderPage();
     const cards = await screen.findByTestId('dt-card-branch');
     const phoneCard = within(cards).getAllByRole('listitem')[0];
-    const phoneCode = within(phoneCard).getByRole('link', { name: 'CEM' });
+    const phoneCode = within(phoneCard).getByRole('link', { name: 'Cement 50kg' });
 
     expect(phoneCode).toHaveClass('min-h-11');
   });
@@ -317,7 +317,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     })));
     const desktop = renderRouted();
     await screen.findByText('CEM');
-    const codeLink = screen.getByRole('link', { name: 'CEM' });
+    const codeLink = screen.getByRole('link', { name: 'Cement 50kg' });
     expect(codeLink).toHaveAttribute('href', '/stock/ledger?item=i1');
     const balanceRow = within(screen.getByRole('table')).getByRole('row', { name: /CEM/ });
     await userEvent.click(within(balanceRow).getByText('Site A'));
@@ -330,7 +330,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     })));
     renderRouted();
     await screen.findByText('CEM');
-    const phoneCodeLink = screen.getByRole('link', { name: 'CEM' });
+    const phoneCodeLink = screen.getByRole('link', { name: 'Cement 50kg' });
     phoneCodeLink.focus();
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByText('ledger page')).toBeInTheDocument();

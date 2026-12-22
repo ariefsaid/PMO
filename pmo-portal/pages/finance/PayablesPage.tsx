@@ -140,7 +140,7 @@ const PayablesPage: React.FC = () => {
       key: 'supplier',
       header: t('financeHub:hub.supplier', 'Supplier'),
       kind: 'text',
-      size: 220, maxSize: 230,
+      size: 280, minSize: 220, maxSize: 320,
       rowHeader: true,
       cell: (row) => <QueueClientCell name={row.procurement.vendor?.name ?? t('financeHub:hub.unknownSupplier', 'Supplier not recorded')} project={row.procurement.project ? projectDisplayName(row.procurement.project) : null} manager={projectManagers.get(row.procurement.project_id ?? '') ?? ''} />,
       exportValue: (row) => row.procurement.vendor?.name ?? '',
@@ -170,7 +170,7 @@ const PayablesPage: React.FC = () => {
       header: t('procurement:paymentChannel.columnHeader', 'Payment channel'),
       keepWhenBlank: true,
       kind: 'text' as const,
-      size: 110,
+      size: 90,
       cell: (row: PayableRow) => <span className="min-w-0 truncate text-muted-foreground">{channelNames.data?.[row.procurement.id] ?? '—'}</span>,
       exportValue: (row: PayableRow) => channelNames.data?.[row.procurement.id] ?? '',
     }] : []),
@@ -324,6 +324,7 @@ const PayablesPage: React.FC = () => {
       count={isPending || isError || (overdueFilter && (agePending || ageError)) ? undefined : sortedRows.length}
       total={isPending || isError ? undefined : payablesPosition.payables.length}
       viewsConfig={{
+        compact: true,
         ariaLabel: t('financeHub:hub.payablesTitle', 'Payables'),
         value: overdueFilter ? 'overdue' : 'all',
         onChange: (value) => setFilter('overdue', value === 'overdue' ? 'true' : ''),

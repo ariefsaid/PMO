@@ -152,8 +152,8 @@ const StockOnHand: React.FC = () => {
         key: 'item', header: t('onHand.columns.item'), rowHeader: true, stickyLeft: true,
         cell: (r) => (
           <div className="min-w-0">
-            <Link to={`/stock/ledger?item=${r.itemId}`} className="block truncate record-id font-semibold text-foreground hover:underline">{r.itemCode}</Link>
-            <span className="block truncate text-sm font-normal text-muted-foreground">{r.itemName}</span>
+            <Link to={`/stock/ledger?item=${r.itemId}`} className="block truncate font-semibold text-foreground hover:underline">{r.itemName}</Link>
+            <span className="block truncate record-id text-sm font-normal text-muted-foreground">{r.itemCode}</span>
             <StockItemTag name={r.tagName} />
           </div>
         ),
@@ -362,8 +362,8 @@ const StockOnHand: React.FC = () => {
           // laid out as a tight two-column list so the card stays short without losing a line.
           mobileCardTitle={(r) => (
             <div className="min-w-0">
-              <Link to={`/stock/ledger?item=${r.itemId}`} className="block min-h-11 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap record-id font-semibold text-foreground hover:underline">{r.itemCode}</Link>
-              <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-sm text-muted-foreground">{r.itemName}</span>
+              <Link to={`/stock/ledger?item=${r.itemId}`} className="block min-h-11 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-semibold text-foreground hover:underline">{r.itemName}</Link>
+              <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap record-id text-sm text-muted-foreground">{r.itemCode}</span>
               <StockItemTag name={r.tagName} />
             </div>
           )}
