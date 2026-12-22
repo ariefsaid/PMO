@@ -201,14 +201,6 @@ export const QueuePagination: React.FC<QueuePaginationProps> = ({
           total: formatNumberWhole(total),
         })}
       </p>
-      {onPageSizeChange && pageSize !== undefined && (
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="sr-only">{tUi('listPage.rowsPerPage', 'Rows per page')}</span>
-          <NativeSelect size="sm" value={pageSize} title={tUi('listPage.rowsPerPage', 'Rows per page')} aria-label={tUi('listPage.rowsPerPage', 'Rows per page')} onChange={(event) => onPageSizeChange(Number(event.target.value))}>
-            {PAGE_SIZE_CHOICES.map((size) => <option key={size} value={size}>{size}</option>)}
-          </NativeSelect>
-        </label>
-      )}
       {pageCount > 1 && <nav
         ref={navRef}
         aria-label={t('pagination.label', 'Queue pages')}
@@ -238,6 +230,14 @@ export const QueuePagination: React.FC<QueuePaginationProps> = ({
           {t('pagination.next', 'Next')}
         </Button>
       </nav>}
+      {onPageSizeChange && pageSize !== undefined && (
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="sr-only">{tUi('listPage.rowsPerPage', 'Rows per page')}</span>
+          <NativeSelect size="sm" value={pageSize} title={tUi('listPage.rowsPerPage', 'Rows per page')} aria-label={tUi('listPage.rowsPerPage', 'Rows per page')} onChange={(event) => onPageSizeChange(Number(event.target.value))}>
+            {PAGE_SIZE_CHOICES.map((size) => <option key={size} value={size}>{size}</option>)}
+          </NativeSelect>
+        </label>
+      )}
     </div>
   );
 };

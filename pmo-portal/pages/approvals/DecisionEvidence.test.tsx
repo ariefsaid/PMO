@@ -85,3 +85,8 @@ it('draws the record code at the same small size as the kind badge line', () => 
   render(<MemoryRouter><DecisionEvidenceHeader item={{ kind: 'procurement', kindLabel: 'Procurement', code: 'PR-1', title: 'T', href: '/procurement/1', projectName: null, ...item }} /></MemoryRouter>);
   expect(screen.getByTestId('decision-evidence-code')).toHaveClass('text-xs');
 });
+
+it('names the person who submitted a timesheet, not its week, as who requested it', () => {
+  render(<MemoryRouter><DecisionEvidenceHeader item={{ kind: 'timesheets', kindLabel: 'Timesheets', code: null, title: 'Tomas Beck', href: null, projectName: null, ...item, requester: 'Week of 14 Dec' }} /></MemoryRouter>);
+  expect(screen.getByText('Requested by').nextSibling).toHaveTextContent('Tomas Beck');
+});
