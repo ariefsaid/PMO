@@ -18,6 +18,20 @@ function viewport(desktop: boolean) {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('list frame', () => {
+  it('draws no card of its own for a list inside another list\'s card, so no square corner shows over the rounded one', () => {
+    viewport(true);
+    const { container } = render(
+      <ListPage title="Outer" forceFrame>
+        <ListPage title="Inner" hideHeader forceFrame><div>rows</div></ListPage>
+      </ListPage>,
+    );
+    const cards = Array.from(container.querySelectorAll('[data-slot=card]'));
+    expect(cards).toHaveLength(2);
+    expect(cards[0].className).not.toContain('bg-transparent');
+    expect(cards[1].className).toContain('bg-transparent');
+    expect(cards[1].className).toContain('rounded-none');
+  });
+
   it('uses a neutral singular for a single result and preserves the supplied count line', () => {
     viewport(true);
     const example = (count?: number, countLine?: string) => (
