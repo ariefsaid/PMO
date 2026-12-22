@@ -54,7 +54,7 @@ const costLine = (extra: Partial<WorkOrderCostLine>): WorkOrderCostLine => ({
   workOrderId: 'wo-1',
   disciplineId: null,
   occurredOn: '2026-11-10',
-  reference: 'EQ-1 · Welding machine 4',
+  reference: 'Welding machine 4 · EQ-1',
   quantity: 1,
   quantityUnit: 'days',
   ...extra,
@@ -163,8 +163,8 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
       rollup: rollupProject({ workOrders, lines: allAmountLines, plans: [], split: null, restricted: false }),
     };
     const rawCostLines: WorkOrderCostLine[] = [
-      ...sixEquipmentDays.map((l) => costLine({ recordId: l.recordId!, occurredOn: l.occurredOn, reference: 'EQ-1 · Welding machine 4', quantity: l.quantity, quantityUnit: l.quantityUnit })),
-      costLine({ recordId: 'eq-7', occurredOn: '2026-11-25', reference: 'EQ-2 · Genset 100 kVA', quantity: 5, quantityUnit: 'days' }),
+      ...sixEquipmentDays.map((l) => costLine({ recordId: l.recordId!, occurredOn: l.occurredOn, reference: 'Welding machine 4 · EQ-1', quantity: l.quantity, quantityUnit: l.quantityUnit })),
+      costLine({ recordId: 'eq-7', occurredOn: '2026-11-25', reference: 'Genset 100 kVA · EQ-2', quantity: 5, quantityUnit: 'days' }),
       costLine({ source: 'expense_claim', recordId: 'cl-1', occurredOn: '2026-11-22', reference: 'EXP-1 · Site transport', quantity: null, quantityUnit: null }),
     ];
     const groups = buildCostView(rawCostLines, {
@@ -214,10 +214,10 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
 
     const welderItem = screen.getByTestId('wo-category-item-equipment-0');
     const gensetItem = screen.getByTestId('wo-category-item-equipment-1');
-    expect(welderItem.textContent).toContain('EQ-1 · Welding machine 4');
+    expect(welderItem.textContent).toContain('Welding machine 4 · EQ-1');
     expect(welderItem.textContent).toContain('6 days');
     expect(welderItem.textContent).toContain(formatTableMoney('600.00', 'IDR'));
-    expect(gensetItem.textContent).toContain('EQ-2 · Genset 100 kVA');
+    expect(gensetItem.textContent).toContain('Genset 100 kVA · EQ-2');
     expect(gensetItem.textContent).toContain('5 days');
     expect(gensetItem.textContent).toContain(formatTableMoney('250.00', 'IDR'));
 
@@ -329,7 +329,7 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     fireEvent.click(ledgerLink);
 
     // Filtered CostSection keeps only EQ-1 · Welding machine 4 lines and hides EQ-2 and expense claims.
-    expect(screen.getByTestId('cost-machine-filter')).toHaveTextContent('EQ-1 · Welding machine 4');
+    expect(screen.getByTestId('cost-machine-filter')).toHaveTextContent('Welding machine 4 · EQ-1');
     expect(screen.getByTestId('cost-line-eq-6')).toBeInTheDocument();
     expect(screen.getByTestId('cost-line-eq-1')).toBeInTheDocument();
     expect(screen.queryByTestId('cost-line-eq-7')).toBeNull();

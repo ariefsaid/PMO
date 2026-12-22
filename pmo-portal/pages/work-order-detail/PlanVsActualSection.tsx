@@ -99,7 +99,13 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
         const itemKey = `${row.id}:${item.key}`;
         const expanded = openItems.includes(itemKey);
         const quantity = item.quantity === null ? '—' : formatQuantityUnit(item.quantity, item.quantityUnit);
-        const itemRow: BreakdownTableRow = { key: itemKey, testId: `wo-category-item-${row.id}-${itemIndex}`, depth: 1, label: item.label ?? t('categories.unnamed', 'Unnamed item'), meta: quantity, expandable: true, expanded,
+        // A machine reads by its name, with its code after the count: "Welding machine 4" over "UXG-WM4 · 72 h".
+        const nameParts = item.machineFilterValue && item.label ? item.label.split(' · ') : [];
+        // The code is the part without spaces, whichever side of the dot it is on.
+        const codeFirst = nameParts.length === 2 && !/\s/.test(nameParts[0].trim());
+        const codeSecond = nameParts.length === 2 && !codeFirst && !/\s/.test(nameParts[1].trim());
+        const [machineCode, machineName] = codeFirst ? [nameParts[0], nameParts[1]] : codeSecond ? [nameParts[1], nameParts[0]] : [null, null];
+        const itemRow: BreakdownTableRow = { key: itemKey, testId: `wo-category-item-${row.id}-${itemIndex}`, depth: 1, label: machineName ?? item.label ?? t('categories.unnamed', 'Unnamed item'), meta: machineCode ? `${machineCode} · ${quantity}` : quantity, expandable: true, expanded,
           toggleRef: (element) => { itemButtons.current[itemKey] = element; },
           onToggle: () => { if (expanded) setExtraLinesByItem((old) => ({ ...old, [itemKey]: 0 })); toggle(itemKey, setOpenItems); },
           cells: { actual: item.actual === null ? '—' : money(item.actual) } };
@@ -204,7 +210,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
     <div data-testid="wo-page-pva" className="space-y-4">
       <CostFigures work={w} figures={f} overCategories={categoryRows.filter((r) => planVariance(r.plan, r.actual).state === 'over').length} retry={() => void query.refetch()} onOpenLedger={onOpenLedger} onOpenPlan={planAction ? () => setPlanning(true) : undefined} />
       {(f.directMargin.reason === 'different-currencies' || f.result.reason === 'different-currencies') && <OtherCurrencyNote />}
-    <RecordSection title={title} actions={<><ViewToggle semantics="toggle" variant="segmented" ariaLabel={t('views.label', 'Cost breakdown view')} value={costView} onChange={setCostView} options={[{ value: 'category', label: t('views.category', 'By category') }, { value: 'discipline', label: t('views.discipline', 'By discipline') }]} />{planAction}</>}>
+    <RecordSection title={title} actions={<><ViewToggle semantics="toggle" variant="segmented" ariaLabel={t('views.label', 'Cost breakdown view')} className="border border-border bg-card max-sm:h-auto" value={costView} onChange={setCostView} options={[{ value: 'category', label: t('views.category', 'By category') }, { value: 'discipline', label: t('views.discipline', 'By discipline') }]} />{planAction}</>}>
       <div hidden={costView !== 'category'} className="-mx-[var(--space-content-inset)]"><CategoryBreakdown workOrderId={workOrderId} currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0} sharedPlan={f.plan.indirect_budget} sharedActual={f.allocated ?? null} commitmentCount={f.lines.filter((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)).length}
         lines={f.lines} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} onOpenLedger={onOpenLedger} ledgerGroups={ledgerGroups}
         rows={categoryRows} /></div>

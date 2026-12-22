@@ -54,6 +54,7 @@ export const BreakdownTable: React.FC<{
   const figure = (row: BreakdownTableRow, key: BreakdownColumn) => {
     const value = row.cells[key];
     if (value == null) return null;
+    if (key === 'status' && value === '—') return <span className="text-muted-foreground">—</span>;
     if (key === 'status' && typeof value === 'string') return <StatusBadge tone={row.danger ? 'danger' : 'neutral'}>{value}</StatusBadge>;
     return <span className={cn('tabular-nums', row.total && 'font-semibold', key === 'difference' && row.danger && 'text-destructive')}>{value}</span>;
   };
@@ -103,7 +104,7 @@ export const BreakdownTable: React.FC<{
   const figureColumns = columns.filter((key) => key !== 'status');
   const phoneRow = (row: BreakdownTableRow) => {
     const depth = row.depth ?? 0;
-    const status = columns.includes('status') ? figure(row, 'status') : null;
+    const status = columns.includes('status') && row.cells.status !== '—' ? figure(row, 'status') : null;
     if (depth === 0) {
       const heading = (
         <>
@@ -139,7 +140,7 @@ export const BreakdownTable: React.FC<{
         {row.meta != null && <span className="block text-label text-muted-foreground">{row.meta}</span>}
       </span>
     );
-    const box = cn('flex min-h-11 w-full items-center justify-between gap-2 border-t border-border bg-surface/60 pe-4 text-left', PHONE_INDENT[depth]);
+    const box = cn('flex min-h-11 w-full items-center justify-between gap-2 border-t border-border bg-surface/60 py-2 pe-4 text-left', PHONE_INDENT[depth]);
     const right = amount != null && <span className={cn('shrink-0 whitespace-nowrap tabular-nums', depth === 2 && 'text-muted-foreground')}>{amount}</span>;
     if (row.expandable) {
       return (
