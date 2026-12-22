@@ -97,7 +97,7 @@ const MeetingDetail: React.FC = () => {
         <BackBar label={backLabel} phoneOnly onBack={goBack} />
         <ListState
           variant="error"
-          title={t('meetingDetail.error.title', "Couldn't load meeting")}
+          title={t('meetingDetail.error.title', 'Meeting could not be loaded.')}
           sub={t('meetingDetail.error.sub', 'Something went wrong fetching this meeting.')}
           onRetry={() => query.refetch()}
         />

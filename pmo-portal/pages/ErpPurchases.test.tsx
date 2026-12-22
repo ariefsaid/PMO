@@ -110,7 +110,7 @@ describe('Procurement "Not in a procurement" tab', () => {
     orphansMock.mockReturnValue({ data: [], isPending: false, isError: false });
     render(<AfterFirstDataContext.Provider value={false}><QueryClientProvider client={client()}><ToastProvider><MemoryRouter initialEntries={['/procurement?tab=orphans']}><Procurement /></MemoryRouter></ToastProvider></QueryClientProvider></AfterFirstDataContext.Provider>);
     expect(screen.getByText('Every accounting-system document is in a procurement')).toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load procurements")).not.toBeInTheDocument();
+    expect(screen.queryByText('Procurements could not be loaded.')).not.toBeInTheDocument();
   });
 
   it('opens the procurement list first for a role that cannot open the orphan tab', () => {
@@ -153,7 +153,7 @@ describe('Procurement "Not in a procurement" tab', () => {
   it('shows an error state instead of a table', () => {
     orphansMock.mockReturnValue({ data: undefined, isPending: false, isError: true, refetch: vi.fn() });
     renderOrphans();
-    expect(screen.getByText("Couldn't load documents not in a procurement")).toBeInTheDocument();
+    expect(screen.getByText('Documents not in a procurement could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Link PUR-ORD-/ })).toBeNull();
   });
 

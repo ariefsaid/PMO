@@ -214,7 +214,7 @@ describe('Project consumption report', () => {
   it('FR-STK-044 an RPC failure shows an error with retry and never a zero', async () => {
     consumption.report.mockRejectedValueOnce(new Error('boom'));
     renderIt();
-    expect(await screen.findByText('Consumption could not be loaded')).toBeInTheDocument();
+    expect(await screen.findByText('Consumption could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.queryByText('0')).not.toBeInTheDocument();
     consumption.report.mockResolvedValue(report());
@@ -238,7 +238,7 @@ describe('Project consumption report', () => {
     consumption.report.mockClear();
     fireEvent.change(screen.getByLabelText('From month'), { target: { value: '2026-12' } });
     expect(await screen.findByRole('alert')).toHaveTextContent('The first month is after the last month. Choose a start month on or before the end month.');
-    expect(screen.queryByText('Consumption could not be loaded')).toBeNull();
+    expect(screen.queryByText('Consumption could not be loaded.')).toBeNull();
     expect(consumption.report).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('From month'), { target: { value: '2026-09' } });
     await screen.findByRole('table', { name: 'By month' });

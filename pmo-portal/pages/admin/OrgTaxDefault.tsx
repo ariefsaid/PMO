@@ -90,7 +90,7 @@ const OrgTaxDefault: React.FC = () => {
         {loadFailed ? (
           <ListState
             variant="error"
-            title={t('admin.taxDefault.loadError.title', "Couldn't load the default tax treatment")}
+            title={t('admin.taxDefault.loadError.title', 'The default tax treatment could not be loaded.')}
             sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
             retryLabel={t('admin.retry', 'Retry')}
             onRetry={() => void refetch()}

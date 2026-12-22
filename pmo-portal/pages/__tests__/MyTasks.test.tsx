@@ -255,7 +255,7 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
     const user = userEvent.setup();
     renderMyTasks();
     await user.type(screen.getByRole('searchbox', { name: 'Search your tasks' }), 'missing');
-    expect(screen.getByText('No tasks match your search')).toBeInTheDocument();
+    expect(screen.getByText('No tasks match these filters.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clear search' })).toBeInTheDocument();
   });
 
@@ -295,7 +295,7 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
       tasksState.data = [{ id: 'a', name: 'Alpha', status: 'To Do', project_id: 'p1', project_name: 'P', end_date: null }];
       renderMyTasks();
       return userEvent.setup().type(screen.getByRole('searchbox'), 'zzz').then(() => {
-        expect(screen.getByText(/no tasks match your search/i)).toBeInTheDocument();
+        expect(screen.getByText(/No tasks match these filters/i)).toBeInTheDocument();
       });
     });
 

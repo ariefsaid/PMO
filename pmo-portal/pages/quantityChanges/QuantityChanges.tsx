@@ -129,7 +129,7 @@ const QuantityChanges: React.FC = () => {
         ) : over.isPending ? (
           <ListState variant="loading" rows={3} />
         ) : over.isError ? (
-          <ListState variant="error" title={t('quantityChanges:over.error', "Couldn't load contract lines")} onRetry={() => void over.refetch()} />
+          <ListState variant="error" title={t('quantityChanges:over.error', 'Contract lines could not be loaded.')} onRetry={() => void over.refetch()} />
         ) : over.data.length === 0 ? (
           <p className="text-muted-foreground">{t('quantityChanges:over.none', 'No contract line is over its contract quantity')}</p>
         ) : (
@@ -207,7 +207,7 @@ const QuantityChanges: React.FC = () => {
         {list.isPending ? (
           <ListState variant="loading" rows={4} />
         ) : list.isError ? (
-          <ListState variant="error" title={t('quantityChanges:list.error', "Couldn't load requests")} onRetry={() => void list.refetch()} />
+          <ListState variant="error" title={t('quantityChanges:list.error', 'Requests could not be loaded.')} onRetry={() => void list.refetch()} />
         ) : list.data.rows.length === 0 ? (
           <DataTable
             tableId="quantity-change-list"
@@ -285,7 +285,7 @@ const ApproverRolesSection: React.FC = () => {
         </p>
       )}
       {query.isError ? (
-        <ListState variant="error" title={t('approvers.error', "Couldn't load the reviewer roles")} onRetry={() => void query.refetch()} />
+        <ListState variant="error" title={t('approvers.error', 'The reviewer roles could not be loaded.')} onRetry={() => void query.refetch()} />
       ) : query.data === undefined ? (
         <ListState variant="loading" rows={2} />
       ) : (

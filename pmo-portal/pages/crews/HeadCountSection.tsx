@@ -120,7 +120,7 @@ export const HeadCountSection: React.FC<Props> = ({ crewId, fieldControllerId, w
         {problem && <p role="alert" className="mb-3 text-sm text-destructive-text">{problem}</p>}
         {day.isPending && <ListState variant="loading" shape="table" rows={2} />}
         {!day.isPending && day.isError && (
-          <ListState variant="error" title={t('headCount.error', "Couldn't load the head count")} onRetry={() => { void day.refetch(); }} retryLabel={t('crews:retry', 'Retry')} />
+          <ListState variant="error" title={t('headCount.error', 'The head count could not be loaded.')} onRetry={() => { void day.refetch(); }} retryLabel={t('crews:retry', 'Retry')} />
         )}
         {!day.isPending && !day.isError && lines.length === 0 && (
           <p className="mb-4 text-sm text-foreground">{t('headCount.emptyDay', 'No head count for this day')}</p>

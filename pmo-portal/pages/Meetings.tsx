@@ -274,7 +274,7 @@ const Meetings: React.FC = () => {
       mobileCountTestId="meetings-mobile-count"
     >
       {projectReadFailed && (
-        <ListState quiet variant="error" title={tMeetings('filters.loadError', "Couldn't load the project filter")}
+        <ListState quiet variant="error" title={tMeetings('filters.loadError', 'The project filter could not be loaded.')}
           retrying={retryingProjects} onRetry={() => void projectQuery.refetch()} />
       )}
       {(state === 'loading' || (state === undefined && awaitingRows)) && (
@@ -284,7 +284,7 @@ const Meetings: React.FC = () => {
       {state === 'error' && (
         <ListState
           variant="error"
-          title={t('meetings.states.errorTitle', "Couldn't load meetings")}
+          title={t('meetings.states.errorTitle', 'Meetings could not be loaded.')}
           sub={t('meetings.states.errorSub', 'The request failed. Check your connection and try again.')}
           onRetry={() => refetch()}
         />
@@ -326,7 +326,7 @@ const Meetings: React.FC = () => {
           total={total}
           hasMore={Boolean(hasNextPage) && !isPlaceholderData}
           isLoadingMore={isFetchingNextPage}
-          loadMoreError={isFetchNextPageError ? { title: tMeetings('list.loadMoreFailed', "Couldn't load more meetings") } : undefined}
+          loadMoreError={isFetchNextPageError ? { title: tMeetings('list.loadMoreFailed', 'More meetings could not be loaded.') } : undefined}
           onLoadMore={() => void fetchNextPage()}
           state={rows.length === 0 ? 'empty' : undefined}
           recordName={tMeetings('list.recordName', 'meetings')}

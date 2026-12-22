@@ -212,9 +212,9 @@ describe('Receivables page — floor', () => {
     const user = userEvent.setup();
 
     const financeActivityRetry = () => {
-      // Both page error states share one title ("Couldn't load finance activity") and the error
+      // Both page error states share one title ('Finance activity could not be loaded.') and the error
       // ListState carries no test id, so find the page-level alert by its title text.
-      const alert = screen.getAllByRole('alert').find((el) => el.textContent?.includes("Couldn't load finance activity"));
+      const alert = screen.getAllByRole('alert').find((el) => el.textContent?.includes('Finance activity could not be loaded.'));
       expect(alert).toBeDefined();
       return within(alert!).getByRole('button');
     };

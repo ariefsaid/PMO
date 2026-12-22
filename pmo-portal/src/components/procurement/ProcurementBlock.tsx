@@ -1072,7 +1072,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
           ? t('uxs19.projectEmptyScope', 'Purchases recorded in ERPNext appear below.')
           // The company list says what it leaves out, so an empty list is not read as "no purchases at all".
           : !projectId ? t('procurement.empty.scopeNote', 'Purchases recorded only in the accounting system are not listed here.') : undefined}
-        errorTitle={projectId ? t('projectDetail.procurement.error.title', "Couldn't load procurement") : t('procurement.error.title', "Couldn't load procurement")}
+        errorTitle={projectId ? t('projectDetail.procurement.error.title', 'Procurement could not be loaded.') : t('procurement.error.title', 'Procurement could not be loaded.')}
         errorSub={globalErrorSub}
         onRetry={() => { void refetch(); }}
       >

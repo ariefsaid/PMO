@@ -31,7 +31,7 @@ const PersonDetail: React.FC = () => {
   // The trail: the shell's breadcrumb carries it on a desktop; on a phone this is the way back (map #3277 rule 9).
   const back = <BackBar phoneOnly label={t('equipment:people.title', 'People')} onBack={() => navigate('/equipment/people')} />;
   if (q.isPending) return <>{back}<ListState variant="loading" rows={3} /></>;
-  if (q.isError) return <>{back}<ListState variant="error" title={t('equipment:people.error', "Couldn't load this person")}
+  if (q.isError) return <>{back}<ListState variant="error" title={t('equipment:people.error', 'This person could not be loaded.')}
     sub={t('equipment:expiry.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} /></>;
   if (!q.data) return <>{back}<ListState variant="empty" framed title={t('equipment:people.notFound', 'This person was not found')}
     sub={t('equipment:people.notFoundSub', 'They may have been archived, or you may not have access.')}
@@ -56,7 +56,7 @@ const PersonDetail: React.FC = () => {
           actions={<Link to={`/clearance/${q.data.id}`} className={buttonClasses('outline', 'sm')}>{t('administration:clearance.person.open', 'Open checklist')}</Link>}>
           <p className="text-control text-muted-foreground">
             {checklist.isPending ? t('common:ui.listState.loading', 'Loading…')
-              : checklist.isError ? t('administration:clearance.person.loadError', 'Couldn’t load this checklist')
+              : checklist.isError ? t('administration:clearance.person.loadError', 'This checklist could not be loaded.')
               : t('administration:clearance.person.progress', '{{done}} of {{count}} done', { done: checklist.data.filter((r) => r.state === 'done' || r.state === 'expiring').length, count: checklist.data.length })}
           </p>
         </RecordSection>

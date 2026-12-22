@@ -7,12 +7,12 @@
   },
   "actions": {
     "cancelClaim": "Cancel claim",
-    "clearFilters": "Clear filters",
+    "clearFilters": "Clear all filters",
     "submitNeedsLine": "Add a line first",
     "requestAdvance": "Request advance"
   },
   "list": {
-    "filteredEmptyTitle": "No expenses match these filters",
+    "filteredEmptyTitle": "No expenses match these filters.",
     "search": {
       "label": "Search expenses",
       "placeholder": "Search expenses…"

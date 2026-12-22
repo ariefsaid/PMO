@@ -142,7 +142,7 @@ it('AC-VWH-029 a failed read offers a retry and no write', async () => {
   h.get.mockRejectedValueOnce(new Error('Temporary read failure')).mockResolvedValue(NONE);
   renderSetting();
   const user = userEvent.setup();
-  expect(await screen.findByText("Couldn't load the tax accounts")).toBeInTheDocument();
+  expect(await screen.findByText('The tax accounts could not be loaded.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Save accounts' })).toBeNull();
   await user.click(screen.getByRole('button', { name: /retry|try again/i }));
   expect(await screen.findByRole('combobox', { name: 'Input VAT account' })).toBeInTheDocument();

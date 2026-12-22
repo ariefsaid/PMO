@@ -233,8 +233,8 @@ describe('AC-LRC-012 — Companies', () => {
     ];
     renderList(Companies);
     await userEvent.type(screen.getByLabelText(/Search companies/i), 'no-such-company');
-    expect(await screen.findByText(/No companies match your filters/i)).toBeInTheDocument();
-    const clear = screen.getByRole('button', { name: 'Clear filters' });
+    expect(await screen.findByText(/No companies match these filters/i)).toBeInTheDocument();
+    const clear = screen.getByRole('button', { name: 'Clear all filters' });
     await userEvent.click(clear);
     expect(screen.getByText('Cascade Port Authority')).toBeInTheDocument();
   });
@@ -258,8 +258,8 @@ describe('AC-LRC-012 — Contacts', () => {
     ];
     renderList(Contacts);
     await userEvent.type(screen.getByLabelText(/Search contacts/i), 'no-such-contact');
-    expect(await screen.findByText(/No contacts match your filters/i)).toBeInTheDocument();
-    const clear = screen.getByRole('button', { name: 'Clear filters' });
+    expect(await screen.findByText(/No contacts match these filters/i)).toBeInTheDocument();
+    const clear = screen.getByRole('button', { name: 'Clear all filters' });
     await userEvent.click(clear);
     expect(screen.getByText('Jane Doe')).toBeInTheDocument();
   });

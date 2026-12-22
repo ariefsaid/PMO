@@ -219,7 +219,7 @@ const StockDocuments: React.FC = () => {
             hasMore={Boolean(q.hasNextPage)}
             isLoadingMore={q.isFetchingNextPage}
             loadMoreError={q.isFetchNextPageError ? {
-              title: t('documents.loadMoreFailed', "Couldn't load more documents"),
+              title: t('documents.loadMoreFailed', 'More documents could not be loaded.'),
               sub: t('states.errorSub'),
               retryLabel: t('actions.retry'),
             } : undefined}

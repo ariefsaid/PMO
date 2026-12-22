@@ -173,12 +173,12 @@ describe('AC-NBR-020 invoice deep link does not wait for the list', () => {
     hoisted.getInvoice.mockResolvedValue(row({ id: 'inv-9', si_number: 'ACC-SINV-2026-00009' }));
     renderAt('/sales-invoices/inv-9');
     expect((await screen.findAllByText(/ACC-SINV-2026-00009/)).length).toBeGreaterThan(0);
-    expect(screen.queryByText("Couldn't load sales invoices")).not.toBeInTheDocument();
+    expect(screen.queryByText('Sales invoices could not be loaded.')).not.toBeInTheDocument();
   });
   it('(F) by-id failed, list ready but unlisted: the detail error state', async () => {
     hoisted.getInvoice.mockRejectedValue(new Error('network'));
     renderAt('/sales-invoices/inv-missing');
-    expect(await screen.findByText("Couldn't load sales invoices")).toBeInTheDocument();
+    expect(await screen.findByText('Sales invoices could not be loaded.')).toBeInTheDocument();
   });
   it('a list error does not mask a loaded by-id record', async () => {
     hoisted.list.data = undefined;

@@ -942,7 +942,7 @@ const ApprovalsPageBody: React.FC = () => {
       return (
         <ListState
           variant="error"
-          title={t('approvals.previewError.title', "Couldn't load the selected queue")}
+          title={t('approvals.previewError.title', 'The selected queue could not be loaded.')}
           sub={t(
             'approvals.previewError.sub',
             'Retry from the queue pane to refresh the latest approvals.',
@@ -1045,7 +1045,7 @@ const ApprovalsPageBody: React.FC = () => {
         onOpen={selectedItem.kind === 'procurement' ? (event) => remember(event, selectedItem.key, 'open', selectedItem.key) : undefined}
       />}
       {sourceEvidenceFailed && selectedItem && !['invoice', 'leave'].includes(selectedItem.kind) && (
-        <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', "Couldn't load decision evidence")} onRetry={retryFailedWaiting} />
+        <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', 'Decision evidence could not be loaded.')} onRetry={retryFailedWaiting} />
       )}
       {selectedItem ? renderPreviewItem(selectedItem) : previewFallback ?? (
         <p className="text-sm text-muted-foreground">{t('procurement:approvalQueue.pickItem', 'Pick an item above to see it and decide.')}</p>

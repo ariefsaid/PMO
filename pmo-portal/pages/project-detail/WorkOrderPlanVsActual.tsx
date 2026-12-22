@@ -81,7 +81,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
         <CardHead level={2} className="text-base">{title}</CardHead>
         <CardPad className="pt-0">
           {query.isError
-            ? <ListState variant="error" title={t('loadError', "Couldn't load plan vs actual")} retryLabel={t('retry', 'Try again')} onRetry={() => void query.refetch()} />
+            ? <ListState variant="error" title={t('loadError', 'Plan vs actual could not be loaded.')} retryLabel={t('retry', 'Try again')} onRetry={() => void query.refetch()} />
             : <ListState variant="loading" rows={3} />}
         </CardPad>
       </Card>

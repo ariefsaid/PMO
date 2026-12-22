@@ -41,7 +41,7 @@
   },
   "wonError": {
     "sub": "Terjadi kesalahan saat mengambil proyek yang menang.",
-    "title": "Gagal memuat proyek yang menang"
+    "title": "Proyek yang menang tidak dapat dimuat."
   },
   "tableEmpty": {
     "won": {

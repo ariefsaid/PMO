@@ -57,7 +57,7 @@ export const ProjectEquipmentPanel: React.FC<{ projectId: string; currency: stri
   );
   if (totals.isError || !totals.data) return (
     <div role="alert" className="text-sm">
-      {t('equipment:panel.error', "Couldn't load equipment.")}{' '}
+      {t('equipment:panel.error', 'Equipment could not be loaded.')}{' '}
       <Button variant="outline" size="sm" onClick={() => void totals.refetch()}>{t('equipment:usage.retry', 'Retry')}</Button>
     </div>
   );

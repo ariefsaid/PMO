@@ -105,7 +105,7 @@ export const ExpensePostingsCard: React.FC<{ claimId: string; noteInHeader?: boo
     return (
       <ListState
         variant="error"
-        title={t('expenses.postings.errorTitle', "Couldn't load ledger postings")}
+        title={t('expenses.postings.errorTitle', 'Ledger postings could not be loaded.')}
         sub={t('expenses.postings.errorSub', 'The claim itself is unaffected. Try again.')}
         retryLabel={t('admin.retry', 'Retry')}
         onRetry={() => refetch()}

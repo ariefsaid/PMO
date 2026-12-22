@@ -196,7 +196,7 @@ describe('Work in hand screen', () => {
     state.error = true;
     state.facts = undefined;
     renderPage();
-    expect(screen.getByText("Couldn't load work in hand")).toBeInTheDocument();
+    expect(screen.getByText('Work in hand could not be loaded.')).toBeInTheDocument();
     const retry = screen.getByRole('button', { name: 'Try again' });
     expect(retry).toHaveClass('text-foreground');
 

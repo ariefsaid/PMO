@@ -15,7 +15,7 @@
   "seriesPlan": "Plan",
   "seriesActual": "Actual",
   "restricted": "The revenue plan is restricted for your role.",
-  "loadError": "Couldn't load the revenue plan",
+  "loadError": "The revenue plan could not be loaded.",
   "retry": "Try again",
   "form": {
     "title": "Revenue plan for {{label}}",
@@ -50,7 +50,7 @@
     "weekdaysHelp": "A month amount is spread evenly over these weekdays.",
     "save": "Save",
     "saved": "Revenue plan settings saved",
-    "loadError": "Couldn't load the setting"
+    "loadError": "The setting could not be loaded."
   },
   "daily": {
     "monthTarget": "Month target",
@@ -81,7 +81,7 @@
     "nonWorking": "Non-working day",
     "nonWorkingLabelled": "Non-working day: {{label}}",
     "empty": "No working days in this month.",
-    "loadError": "Couldn't load the daily target",
+    "loadError": "The daily target could not be loaded.",
     "nothing": "No target and no actual in {{month}}.",
     "cost": {
       "labour": "Labour",
@@ -123,7 +123,7 @@
     "removeTitle": "Remove non-working date",
     "removeBody": "This date counts as a working day again. Targets already entered do not change.",
     "empty": "No non-working dates. Every working day counts.",
-    "loadError": "Couldn't load the non-working dates"
+    "loadError": "The non-working dates could not be loaded."
   },
   "asOfDate": "As of {{date}}",
   "actualBasis": "Actual is validated daily revenue.",

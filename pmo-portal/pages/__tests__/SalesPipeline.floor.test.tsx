@@ -286,7 +286,7 @@ describe('Sales pipeline floor — recoveries', () => {
     wonState.isError = true;
     renderPage('/sales?view=kanban');
 
-    const wonError = await screen.findByText("Couldn't load won projects");
+    const wonError = await screen.findByText('Won projects could not be loaded.');
     const alert = wonError.closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
 

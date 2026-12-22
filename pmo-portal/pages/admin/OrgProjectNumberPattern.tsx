@@ -146,7 +146,7 @@ const OrgProjectNumberPattern: React.FC = () => {
         {loadFailed ? (
           <ListState
             variant="error"
-            title={t('admin.projectNumberPattern.loadError.title', "Couldn't load the project number pattern")}
+            title={t('admin.projectNumberPattern.loadError.title', 'The project number pattern could not be loaded.')}
             sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
             retryLabel={t('admin.retry', 'Retry')}
             onRetry={() => void refetch()}

@@ -56,7 +56,7 @@
     "retire": "Nonaktifkan",
     "restore": "Aktifkan lagi",
     "retired": "Nonaktif",
-    "loadError": "Jenis pembelian tidak dapat dimuat",
+    "loadError": "Jenis pembelian tidak dapat dimuat.",
     "adminOnly": "Hanya Admin yang dapat mengubah jenis pembelian.",
     "rentalColumn": "Masa sewa"
   }

@@ -103,5 +103,5 @@ it('UIP-004 keyboard removal of the last applied classification returns focus to
 it.each(['loading', 'error'])('UIP-004 Projects preserves its explicit %s state', (kind) => {
   state.isPending = kind === 'loading'; state.isError = kind === 'error'; page();
   if (kind === 'loading') expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
-  else expect(screen.getByText("Couldn't load projects")).toBeVisible();
+  else expect(screen.getByText('Projects could not be loaded.')).toBeVisible();
 });

@@ -119,7 +119,7 @@ describe('NewSiteReportDialog crew read states', () => {
     const user = userEvent.setup();
     view();
     expect(screen.getByRole('combobox', { name: /Crew/ })).toBeInTheDocument();
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load crews.");
+    expect(await screen.findByRole('alert')).toHaveTextContent('Crews could not be loaded.');
     await user.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('combobox', { name: /Crew/ }));

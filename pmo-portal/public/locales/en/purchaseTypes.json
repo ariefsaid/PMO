@@ -56,7 +56,7 @@
     "retire": "Retire",
     "restore": "Restore",
     "retired": "Retired",
-    "loadError": "Couldn't load purchase types",
+    "loadError": "Purchase types could not be loaded.",
     "adminOnly": "Only an Admin can change purchase types.",
     "rentalColumn": "Rental period"
   }

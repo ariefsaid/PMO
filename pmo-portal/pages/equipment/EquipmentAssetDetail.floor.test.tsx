@@ -106,7 +106,7 @@ describe('EquipmentAssetDetail — floor (floor-tests/equipment-asset-record.md)
       view.rerender();
     }) };
     view.rerender();
-    const alert = screen.getByText("Couldn't load equipment assets").closest('[role="alert"]') as HTMLElement;
+    const alert = screen.getByText('Equipment assets could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('heading', { name: 'Loader 1' })).toBeInTheDocument();
   });
@@ -119,7 +119,7 @@ describe('EquipmentAssetDetail — floor (floor-tests/equipment-asset-record.md)
     }) };
     view.rerender();
     const usage = screen.getByRole('region', { name: 'Usage' });
-    const alert = within(usage).getByText("Couldn't load usage totals").closest('[role="alert"]') as HTMLElement;
+    const alert = within(usage).getByText('Usage totals could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     await userEvent.click(within(usage).getByRole('button', { name: 'Usage by month' }));
     expect(await within(usage).findByRole('row', { name: /EQU P1/ })).toBeInTheDocument();
@@ -130,7 +130,7 @@ describe('EquipmentAssetDetail — floor (floor-tests/equipment-asset-record.md)
     h.costing = { data: undefined, isPending: false, isError: true, refetch: vi.fn(async () => { h.costing = ok([setting()]); view.rerender(); }) };
     view.rerender();
     const costing = screen.getByRole('region', { name: 'Costing' });
-    const alert = within(costing).getByText("Couldn't load the costing setting").closest('[role="alert"]') as HTMLElement;
+    const alert = within(costing).getByText('The costing setting could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(await within(costing).findByText('Actual cost by usage')).toBeInTheDocument();
   });

@@ -9,6 +9,6 @@
   "breakdown": {
     "reasonsTitle": "Why deals were lost", "clientsTitle": "Win and loss by client", "none": "No lost deals in this period.",
     "lostCount": "{{n}} lost", "declinedCount": "{{n}} declined", "wonLost": "{{won}} won, {{lost}} lost",
-    "unknownClient": "Unknown client", "errorTitle": "Couldn't load the loss breakdown", "retry": "Try again"
+    "unknownClient": "Unknown client", "errorTitle": "The loss breakdown could not be loaded.", "retry": "Try again"
   }
 }

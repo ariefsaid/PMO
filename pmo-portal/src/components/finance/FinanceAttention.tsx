@@ -80,7 +80,7 @@ export const FinanceAttention: React.FC<FinanceAttentionProps> = ({
     }] : []),
   ];
 
-  if (isError) return <ListState variant="error" quiet title={t('finance:area.attentionLoadError', "Couldn't load finance activity")} onRetry={onRetry} />;
+  if (isError) return <ListState variant="error" quiet title={t('finance:area.attentionLoadError', 'Finance activity could not be loaded.')} onRetry={onRetry} />;
   if (isPending) return <ListState variant="loading" shape="cards" rows={4} testId="finance-attention-loading" />;
 
   const overdueCount = position.overdue.length;

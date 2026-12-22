@@ -90,7 +90,7 @@ export default function OrgThreeWayMatch() {
         {t('procurement:threeWayMatchSettings.heading', 'Three-way match')}
       </h2>
       <div className="mt-3 max-w-md">
-        {query.isError ? <ListState variant="error" title={t('procurement:threeWayMatchSettings.loadError', 'Couldn’t load the three-way match setting')} onRetry={() => void query.refetch()} />
+        {query.isError ? <ListState variant="error" title={t('procurement:threeWayMatchSettings.loadError', 'The three-way match setting could not be loaded.')} onRetry={() => void query.refetch()} />
           : query.isPending ? <ListState variant="loading" rows={3} />
           : (
             <form onSubmit={onSubmit} noValidate className="space-y-3">
@@ -125,7 +125,7 @@ export default function OrgThreeWayMatch() {
                   error={(tried || shared) && amtValue === null ? toleranceError : undefined}
                   helper={t('procurement:threeWayMatchSettings.amountHelp', 'How far a rate or the bill total may exceed the order.')} />
               </div>
-              {switchingOff && (heldCount.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void heldCount.refetch()} /> : heldCount.isPending ? <ListState variant="loading" rows={1} /> : null)}
+              {switchingOff && (heldCount.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', 'This setting could not be loaded.')} onRetry={() => void heldCount.refetch()} /> : heldCount.isPending ? <ListState variant="loading" rows={1} /> : null)}
               {switchingOff && held !== undefined && held > 0 && (
                 <p role="status" data-testid="three-way-match-held-notice" className="text-control text-warning-foreground">
                   {t('procurement:threeWayMatchSettings.heldNotice', { count: held, defaultValue_one: '{{count}} bill is held now. Switching the match off releases its hold.', defaultValue_other: '{{count}} bills are held now. Switching the match off releases their holds.' })}

@@ -308,7 +308,7 @@ describe('site report record — walk fixes', () => {
     renderPage();
     const progress = within(screen.getByTestId('dsr-progress'));
     const picker = progress.getByRole('combobox', { name: 'Contract item' });
-    const failure = await screen.findByText("Couldn't load saved contract items.", { selector: '[role="alert"]' }, { timeout: 10_000 });
+    const failure = await screen.findByText('Saved contract items could not be loaded.', { selector: '[role="alert"]' }, { timeout: 10_000 });
     expect(picker).toHaveTextContent('Contract item unavailable');
     const note = screen.getByRole('textbox', { name: /^Note$/ });
     await userEvent.type(note, 'Checked on site');

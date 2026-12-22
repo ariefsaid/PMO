@@ -375,7 +375,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
         {state === 'error' && (
           <ListState
             variant="error"
-            title={t('admin.users.error.title', "Couldn't load users")}
+            title={t('admin.users.error.title', 'Users could not be loaded.')}
             sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
             retryLabel={t('admin.retry', 'Retry')}
             onRetry={onRetry}

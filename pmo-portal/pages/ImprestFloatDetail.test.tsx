@@ -239,7 +239,7 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     h.floats = { data: undefined, isPending: false, isError: true, refetch: retry };
     const user = userEvent.setup();
     renderPage();
-    const alert = screen.getByText("Couldn't load this site cash").closest('[role="alert"]') as HTMLElement;
+    const alert = screen.getByText('This site cash could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await user.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledTimes(1);
   });
@@ -283,8 +283,8 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     h.counts = { data: undefined, isPending: false, isError: true, refetch: countsRetry };
     renderPage();
 
-    const receiptsError = await screen.findByText("Couldn't load these records");
-    const countsError = await screen.findByText("Couldn't load counts");
+    const receiptsError = await screen.findByText('These records could not be loaded.');
+    const countsError = await screen.findByText('Counts could not be loaded.');
     await userEvent.click(within(receiptsError.closest('[role="alert"]') as HTMLElement).getByRole('button', { name: 'Retry' }));
     await userEvent.click(within(countsError.closest('[role="alert"]') as HTMLElement).getByRole('button', { name: 'Retry' }));
     expect(receiptsRetry).toHaveBeenCalledTimes(1);
@@ -358,7 +358,7 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     h.reps = { data: undefined, isPending: false, isError: true, refetch: retry };
     const user = userEvent.setup();
     renderPage();
-    const alert = screen.getByText("Couldn't load top-ups").closest('[role="alert"]') as HTMLElement;
+    const alert = screen.getByText('Top-ups could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await user.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledTimes(1);
   });
@@ -516,7 +516,7 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     renderPage();
     // C1 fix round: this failure is the SHARED error card (same anatomy as the records/counts
     // reads beside it), so the alert is the enclosing card and Retry re-reads only this read.
-    const alert = screen.getByText("Couldn't load the ERP posting status").closest('[role="alert"]') as HTMLElement;
+    const alert = screen.getByText('The ERP posting status could not be loaded.').closest('[role="alert"]') as HTMLElement;
     expect(alert).toBeInTheDocument();
     fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(postingsRefetch).toHaveBeenCalledTimes(1);

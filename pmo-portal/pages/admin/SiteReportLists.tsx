@@ -19,7 +19,7 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: DsrListKi
     addLabel={t('admin.siteReportLists.addLabel', 'New {{list}} entry', { list: title.toLowerCase() })}
     saved={t('admin.siteReportLists.saved', 'List saved')}
     duplicate={t('admin.siteReportLists.duplicate', 'That name is already in the list')}
-    loadError={t('admin.siteReportLists.loadError', "Couldn't load the list")} />;
+    loadError={t('admin.siteReportLists.loadError', 'The list could not be loaded.')} />;
 }
 
 const SiteReportLists: React.FC = () => {

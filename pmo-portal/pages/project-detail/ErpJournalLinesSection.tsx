@@ -98,7 +98,7 @@ export const ErpJournalLinesSection: React.FC<{ projectId: string; className?: s
         {rows.some((l) => !l.linkId && !l.isCancelled) && <p className="text-sm text-muted-foreground">{noPurchase}</p>}
       </div>
       {query.isError ? (
-        <ListState variant="error" title={t('erpJournal.loadError', "Couldn't load the journal entries")} onRetry={() => void query.refetch()} />
+        <ListState variant="error" title={t('erpJournal.loadError', 'The journal entries could not be loaded.')} onRetry={() => void query.refetch()} />
       ) : (
         <DataTable<ErpJournalLine>
           rows={rows}

@@ -209,7 +209,7 @@ const JournalsPage: React.FC = () => {
       </GateNotice>}
       {isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!isPending && (isError || !data) && (
-        <ListState variant="error" title={t('journals:list.error', "Couldn't load journals")}
+        <ListState variant="error" title={t('journals:list.error', 'Journals could not be loaded.')}
           sub={t('journals:list.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void refetch()} />
       )}
       {!isPending && !isError && data && (

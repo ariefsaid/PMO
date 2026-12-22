@@ -150,9 +150,9 @@ const TasksGrid: React.FC<TasksGridProps> = ({
         </div>
         {countsReady && shown === 0 && total > 0 && <div className="flex flex-col items-center gap-2 border-b px-3 py-8 text-center">
           <SearchXIcon aria-hidden className="size-5 text-muted-foreground" />
-          <p className="text-sm font-medium">{t('projectDetail.tasks.filteredEmptyTitle', 'No tasks match these filters')}</p>
+          <p className="text-sm font-medium">{t('projectDetail.tasks.filteredEmptyTitle', 'No tasks match these filters.')}</p>
           <p className="text-sm text-muted-foreground">{t('projectDetail.tasks.filteredEmptySub', 'Try another status, assignee, or search term.')}</p>
-          <Button variant="outline" size="sm" onClick={onClearFilters}>{t('projectDetail.tasks.clearFilters', 'Clear filters')}</Button>
+          <Button variant="outline" size="sm" onClick={onClearFilters}>{t('projectDetail.tasks.clearFilters', 'Clear all filters')}</Button>
         </div>}
         {children}
         {countsReady && <div className="border-t px-3 py-2 text-xs text-muted-foreground">

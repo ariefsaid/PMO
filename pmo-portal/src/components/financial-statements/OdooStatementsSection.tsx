@@ -58,7 +58,7 @@ export function OdooStatementsSection({ projectId }: { projectId?: string }) {
   const complete = read?.state === 'complete' ? read : null;
 
   if (catalogueQuery.isError) {
-    return <ListState variant="error" title={tc('financialStatements.error', "Couldn't load financial statements")} sub={tc('financialStatements.errorDescription', 'The request failed. Check your connection and try again.')}
+    return <ListState variant="error" title={tc('financialStatements.error', 'Financial statements could not be loaded.')} sub={tc('financialStatements.errorDescription', 'The request failed. Check your connection and try again.')}
       onRetry={() => void catalogueQuery.refetch()} retryLabel={tc('financialStatements.retry', 'Retry')} />;
   }
   if (catalogueQuery.isPending || !catalogue) return <ListState variant="loading" shape="table" rows={5} />;
@@ -153,7 +153,7 @@ export function OdooStatementsSection({ projectId }: { projectId?: string }) {
           unavailableDescription: t('odooLedger.statement.unavailableSub', 'Statements appear when PMO has read posted lines from Odoo.'),
           noActivity: tc('financialStatements.noActivity', 'No activity in this period'),
           noActivityDescription: tc('financialStatements.noActivityDescription', 'There was no activity in the selected period.'),
-          error: tc('financialStatements.error', "Couldn't load financial statements"),
+          error: tc('financialStatements.error', 'Financial statements could not be loaded.'),
           errorDescription: tc('financialStatements.errorDescription', 'The request failed. Check your connection and try again.'),
           retry: tc('financialStatements.retry', 'Retry'),
           updated: tc('financialStatements.updated', 'Updated'),

@@ -235,7 +235,7 @@ export const WorkOrderRoster: React.FC = () => {
         <ReadState
           query={roster}
           loading={{ shape: 'table', rows: 3 }}
-          errorTitle={t('crews:rosterError', "Couldn't load the roster")}
+          errorTitle={t('crews:rosterError', 'The roster could not be loaded.')}
           retryLabel={t('crews:retry', 'Retry')}
           empty={(
             <div className="flex flex-wrap items-center gap-3">
@@ -261,7 +261,7 @@ export const WorkOrderRoster: React.FC = () => {
             query={placements}
             renderLoading={() => <CardPad><ListState variant="loading" shape="table" rows={2} /></CardPad>}
             wrapError={(node) => <CardPad>{node}</CardPad>}
-            errorTitle={t('crews:placementsError', "Couldn't load roster placements")}
+            errorTitle={t('crews:placementsError', 'Roster placements could not be loaded.')}
             retryLabel={t('crews:retry', 'Retry')}
             empty={(
               <DataTable<WorkOrderCrewRow> embedded rows={[]} columns={columns} rowKey={(p) => p.id} tableId="work-order-crews-empty-table"

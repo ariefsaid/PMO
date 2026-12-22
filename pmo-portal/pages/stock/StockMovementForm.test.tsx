@@ -472,7 +472,7 @@ describe('StockMovementForm', () => {
   it('AC-STK-032 error shows a retry, never a zero', async () => {
     master.listWarehouses.mockRejectedValueOnce(new Error('boom'));
     renderForm('receive');
-    expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
     master.listWarehouses.mockResolvedValue([wh('w1', 'SITE-A')]);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByLabelText(/^Warehouse/)).toBeInTheDocument();
@@ -499,7 +499,7 @@ describe('StockMovementForm', () => {
     expect(await within(lines).findByRole('button', { name: /retry/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Warehouse/)).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Receive items' })).toBeDisabled();
-    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Items could not be loaded');
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Items could not be loaded.');
     await userEvent.click(within(lines).getByRole('button', { name: /retry/i }));
     expect(await screen.findByRole('combobox', { name: /^Item/ })).toBeInTheDocument();
     // E07: the retry settles the lines and the reason advances to the next missing step.

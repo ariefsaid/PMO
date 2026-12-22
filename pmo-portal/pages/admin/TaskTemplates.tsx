@@ -247,7 +247,7 @@ const TemplateEditor: React.FC<{
       hideSubmit={archivedAlready}
       extraActions={id && before && !archivedAlready ? <Button type="button" variant="ghost" onClick={() => setConfirmArchive(true)}>{t('templates.archive', 'Archive')}</Button> : undefined}>
       {!value ? (
-        loaded.isError ? <ListState variant="error" title={t('templates.loadOneError', "Couldn't load this template")} onRetry={() => void loaded.refetch()} />
+        loaded.isError ? <ListState variant="error" title={t('templates.loadOneError', 'This template could not be loaded.')} onRetry={() => void loaded.refetch()} />
           : <ListState variant="loading" rows={3} />
       ) : (
         <div className="space-y-4">
@@ -411,7 +411,7 @@ const TaskTemplates: React.FC = () => {
         }}
       >
         {q.isPending && <ListState variant="loading" shape="table" rows={3} />}
-        {!q.isPending && q.isError && <ListState variant="error" title={t('templates.loadError', "Couldn't load the task templates")} onRetry={() => void q.refetch()} />}
+        {!q.isPending && q.isError && <ListState variant="error" title={t('templates.loadError', 'The task templates could not be loaded.')} onRetry={() => void q.refetch()} />}
         {!q.isPending && !q.isError && (rows.length === 0
           ? <ListState variant="empty" title={t('templates.empty', 'No task templates yet.')}
               action={!saving && filter === 'active' ? { label: t('templates.new', 'New template'), onClick: () => setEditing('new') } : undefined} />

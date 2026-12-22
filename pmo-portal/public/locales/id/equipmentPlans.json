@@ -9,7 +9,7 @@
   "month": "Bulan",
   "chooseProject": "Pilih proyek",
   "noPlan": "Belum ada rencana untuk proyek dan bulan ini.",
-  "loadError": "Rencana tidak dapat dimuat",
+  "loadError": "Rencana tidak dapat dimuat.",
   "status": {
     "Draft": "Draf",
     "Submitted": "Menunggu persetujuan",
@@ -94,7 +94,7 @@
     "selfApproval": "Penyusun boleh menyetujui rencananya sendiri",
     "save": "Simpan",
     "saved": "Pengaturan rencana diperbarui",
-    "loadError": "Pengaturan rencana tidak dapat dimuat",
+    "loadError": "Pengaturan rencana tidak dapat dimuat.",
     "categoriesTitle": "Kategori rencana",
     "categoriesSub": "Daftar Anda sendiri, misalnya jenis peralatan atau jasa. Ubah nama, tambah, atau nonaktifkan.",
     "name": "Nama",

@@ -20,7 +20,7 @@
     "progressBasis": "Berdasarkan nilai kontrak",
     "unknown": "Belum diketahui",
     "zeroValue": "Belum ada nilai pesanan",
-    "progressFailed": "Progres tidak dapat dimuat",
+    "progressFailed": "Progres tidak dapat dimuat.",
     "loading": "Memuat…",
     "zeroProgress": "Belum ada progres tercatat",
     "hiddenValue": "Nilai pesanan disembunyikan untuk peran Anda. Minta akses kepada administrator.",
@@ -48,7 +48,7 @@
   "orderValue": "Nilai pesanan",
   "scope": {
     "title": "Lingkup dan kemajuan",
-    "error": "Lingkup tidak dapat dimuat",
+    "error": "Lingkup tidak dapat dimuat.",
     "empty": "Belum ada baris kontrak yang dialokasikan ke $t(common:terms.clientWorkOrder) ini.",
     "allocate": "Alokasikan baris di proyek",
     "lump": "{{done}} dari {{all}}",
@@ -62,7 +62,7 @@
       "title": "Kurva kemajuan",
       "emptyTitle": "Belum ada rencana kemajuan bertanggal",
       "emptySub": "Tambahkan tanggal mulai dan selesai serta alokasikan baris kontrak untuk membandingkan kemajuan rencana dan aktual.",
-      "loadError": "Kurva kemajuan tidak dapat dimuat",
+      "loadError": "Kurva kemajuan tidak dapat dimuat.",
       "errorSub": "Lingkup perintah kerja tidak dapat dibaca. Coba lagi.",
       "planned": "Rencana",
       "actual": "Aktual",
@@ -71,7 +71,7 @@
   },
   "costs": {
     "title": "Biaya",
-    "error": "Biaya tidak dapat dimuat",
+    "error": "Biaya tidak dapat dimuat.",
     "empty": "Tidak ada biaya yang terlihat untuk Anda pada perintah kerja ini.",
     "noDiscipline": "Tanpa disiplin",
     "machineTotal": "Total {{machine}}",
@@ -147,7 +147,7 @@
     "invoicesTitle": "Invoice",
     "doneNotClaimed": {
       "title": "Selesai, belum diklaim",
-      "loadError": "Pekerjaan yang belum diklaim tidak dapat dimuat",
+      "loadError": "Pekerjaan yang belum diklaim tidak dapat dimuat.",
       "allClaimed": "Semua pekerjaan yang diterima pada SPK ini sudah diklaim.",
       "leftToClaim": "Sisa untuk diklaim",
       "unclaimedQty": "{{qty}} {{unit}} diterima, belum diklaim",
@@ -158,7 +158,7 @@
   },
   "documents": {
     "title": "Dokumen",
-    "error": "Dokumen tidak dapat dimuat",
+    "error": "Dokumen tidak dapat dimuat.",
     "empty": "Belum ada dokumen yang dapat Anda lihat untuk $t(common:terms.clientWorkOrder) ini.",
     "add": "Tambah dokumen",
     "uploadAria": "Pilih file dokumen",
@@ -178,14 +178,14 @@
     },
     "search.placeholder": "Cari dokumen…",
     "search.ariaLabel": "Cari dokumen",
-    "noMatchTitle": "Tidak ada dokumen yang cocok dengan filter ini",
+    "noMatchTitle": "Tidak ada dokumen yang cocok dengan filter ini.",
     "noMatchSub": "Coba kategori lain atau kosongkan pencarian.",
-    "clearFilters": "Kosongkan filter"
+    "clearFilters": "Hapus semua filter"
   },
   "openPage": "Buka halaman",
   "issues": {
     "title": "Masalah",
-    "error": "Masalah tidak dapat dimuat",
+    "error": "Masalah tidak dapat dimuat.",
     "empty": "Tidak ada masalah yang menyebut $t(common:terms.clientWorkOrder) ini.",
     "due": "Selesaikan sebelum {{date}}",
     "noDue": "Tanpa batas waktu",
@@ -194,7 +194,7 @@
   },
   "openTasks": {
     "title": "Tugas terbuka",
-    "error": "Tugas terbuka tidak dapat dimuat",
+    "error": "Tugas terbuka tidak dapat dimuat.",
     "empty": "Tidak ada tugas terbuka yang menyebut $t(common:terms.clientWorkOrder) ini.",
     "unassigned": "Belum ditugaskan",
     "noDue": "Tanpa tenggat",
@@ -221,7 +221,7 @@
   },
   "inspections": {
     "title": "Inspeksi pihak ketiga",
-    "error": "Inspeksi tidak dapat dimuat",
+    "error": "Inspeksi tidak dapat dimuat.",
     "empty": "Belum ada inspeksi pihak ketiga pada $t(common:terms.clientWorkOrder) ini.",
     "request": "Ajukan inspeksi",
     "create": "Ajukan",
@@ -314,7 +314,7 @@
     "confirmArchiveDescription": "Entri ini keluar dari pilihan. $t(common:terms.clientWorkOrder) yang sudah menyebutnya tetap memakainya.",
     "confirmArchive": "Arsipkan",
     "empty": "Belum ada",
-    "loadError": "Daftar tidak dapat dimuat",
+    "loadError": "Daftar tidak dapat dimuat.",
     "duplicateCode": "Entri aktif lain sudah memakai kode ini.",
     "adminOnly": "Hanya Admin yang dapat mengubah daftar ini.",
     "tooLong": "Gunakan paling banyak {{max}} karakter.",
@@ -365,7 +365,7 @@
     "collected": "Sudah diambil",
     "edit": "Ubah",
     "empty": "Belum ada material klien yang diminta untuk $t(common:terms.clientWorkOrder) ini.",
-    "error": "Material klien tidak dapat dimuat",
+    "error": "Material klien tidak dapat dimuat.",
     "form": {
       "addLine": "Tambah item",
       "allocation": "Baris kontrak (opsional)",
@@ -390,9 +390,9 @@
       "save": "Simpan perubahan",
       "takeoff": "Kuantitas take-off",
       "choicesLoading": "Memuat pilihan barang",
-      "tagsError": "Grup barang tidak dapat dimuat",
-      "itemsError": "Barang tidak dapat dimuat",
-      "unitsError": "Nama satuan tidak dapat dimuat",
+      "tagsError": "Grup barang tidak dapat dimuat.",
+      "itemsError": "Barang tidak dapat dimuat.",
+      "unitsError": "Nama satuan tidak dapat dimuat.",
       "choicesRetry": "Coba lagi"
     },
     "history": "Reservasi dan pengambilan",
@@ -469,7 +469,7 @@
     "title": "Masih kurang",
     "export": "Ekspor CSV",
     "fileStem": "Kekurangan",
-    "error": "Tidak dapat memuat apa yang masih kurang pada perintah kerja ini",
+    "error": "Apa yang masih kurang pada perintah kerja ini tidak dapat dimuat.",
     "empty": "Tidak ada yang kurang: tidak ada langkah terbuka, dan setiap kuantitas yang dilaporkan sudah diterima dan diklaim.",
     "closed": "Perintah kerja ini sudah ditutup atau dibatalkan, jadi tidak ada yang menunggu.",
     "whoAdds": "Yang menambahkan: {{who}}",
@@ -590,7 +590,7 @@
       "ofWorkOrders_other": "dari {{count}} $t(common:terms.clientWorkOrder)"
     },
     "openRow": "Buka {{label}}",
-    "figuresError": "Sebagian angka gagal dimuat.",
+    "figuresError": "Sebagian angka tidak dapat dimuat.",
     "phoneSort": "Urutkan SPK",
     "phoneWorstFirst": "Terlambat dulu",
     "phoneUnsorted": "Urutan awal",
@@ -615,14 +615,14 @@
   "crewsToday": {
     "title": "Regu hari ini",
     "open": "Buka jadwal kru",
-    "loadError": "Regu hari ini tidak dapat dimuat",
+    "loadError": "Regu hari ini tidak dapat dimuat.",
     "none": "Tidak ada regu terjadwal hari ini",
     "people_one": "{{count}} orang",
     "people_other": "{{count}} orang"
   },
   "checks": {
     "title": "Pemeriksaan sebelum terbit",
-    "error": "Pemeriksaan tidak dapat dimuat",
+    "error": "Pemeriksaan tidak dapat dimuat.",
     "empty": "Belum ada pemeriksaan.",
     "allDone": "Semua {{count}} selesai",
     "openCount": "{{open}} dari {{count}} terbuka",
@@ -651,7 +651,7 @@
   },
   "candidateRecords": {
     "title": "Kandidat $t(common:terms.clientWorkOrder) terdahulu",
-    "error": "Kandidat terdahulu tidak dapat dimuat",
+    "error": "Kandidat terdahulu tidak dapat dimuat.",
     "status": {
       "assessing": "Belum diputuskan",
       "accepted": "Diterima",

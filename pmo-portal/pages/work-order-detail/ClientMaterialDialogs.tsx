@@ -86,7 +86,7 @@ export const RequisitionFormDialog: React.FC<RequisitionFormProps> = ({ title, s
             <p role="status" className="text-control text-muted-foreground">{t('clientMaterial.form.choicesLoading', 'Loading the item choices')}</p>
           )}
           {choices?.failures.map((f) => (
-            <ListState key={f.key} variant="error" quiet title={f.key === 'tags' ? t('clientMaterial.form.tagsError', "Couldn't load the item groups") : f.key === 'items' ? t('clientMaterial.form.itemsError', "Couldn't load the items") : t('clientMaterial.form.unitsError', "Couldn't load the unit names")}
+            <ListState key={f.key} variant="error" quiet title={f.key === 'tags' ? t('clientMaterial.form.tagsError', 'The item groups could not be loaded.') : f.key === 'items' ? t('clientMaterial.form.itemsError', 'The items could not be loaded.') : t('clientMaterial.form.unitsError', 'The unit names could not be loaded.')}
               retryLabel={t('clientMaterial.form.choicesRetry', 'Try again')} onRetry={f.onRetry} retrying={f.retrying} />
           ))}
           {lines.map((l, i) => (

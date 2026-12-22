@@ -372,7 +372,7 @@ describe('StockTransferDetail recorded handovers while the read is pending or fa
   it('a failed confirmation read shows the failure with one Retry, not the empty message', async () => {
     h.confirm.error = true;
     renderPage();
-    expect(await screen.findByText('Handover confirmations could not load.')).toBeInTheDocument();
+    expect(await screen.findByText('Handover confirmations could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText(NONE)).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
     expect(screen.getByRole('textbox', { name: /^Counted/ })).toHaveValue('10.000');

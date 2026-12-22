@@ -134,7 +134,7 @@ describe('attendance tick screen (#2528)', () => {
     h.day = { ...day, isFetching: true, isFetched: true };
     h.roster = { ...roster, isFetching: true, isFetched: true };
     view.rerender(attendance());
-    expect(screen.queryByText("Couldn't load the roster")).toBeNull();
+    expect(screen.queryByText('The roster could not be loaded.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 
@@ -142,7 +142,7 @@ describe('attendance tick screen (#2528)', () => {
     h.roster = { data: undefined, isPending: true, isError: false, isFetching: true, refetch: vi.fn() };
     h.day = { data: undefined, isPending: false, isError: true, isFetching: false, refetch: vi.fn() };
     renderAt();
-    expect(screen.getByText("Couldn't load attendance for this day")).toBeInTheDocument();
+    expect(screen.getByText('Attendance for this day could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByTestId('liststate-loading')).toBeNull();
   });
 
@@ -151,7 +151,7 @@ describe('attendance tick screen (#2528)', () => {
     h.day = { data: [], isPending: false, isError: false, isFetching: false, refetch: vi.fn() };
     renderAt();
     expect(screen.getByText('No crew serves this work order that day')).toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load the roster")).toBeNull();
+    expect(screen.queryByText('The roster could not be loaded.')).toBeNull();
   });
 
   it('searches the full rostered crew list and switches the tick roster by the saved crew id', async () => {
@@ -577,7 +577,7 @@ describe('attendance tick screen (#2528)', () => {
     h.awaiting = { data: undefined as unknown as unknown[], isPending: false, isError: true, refetch };
     renderAt();
     const region = screen.getByRole('region', { name: 'Weeks waiting for your approval' });
-    expect(within(region).getByRole('alert')).toHaveTextContent("Couldn't load weeks waiting for your approval");
+    expect(within(region).getByRole('alert')).toHaveTextContent('Weeks waiting for your approval could not be loaded.');
     await userEvent.setup().click(within(region).getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();
   });
@@ -594,7 +594,7 @@ describe('attendance tick screen (#2528)', () => {
     };
     renderAt();
     const region = screen.getByRole('region', { name: 'Weeks waiting for your approval' });
-    expect(within(region).getByRole('alert')).toHaveTextContent("Couldn't load weeks waiting for your approval");
+    expect(within(region).getByRole('alert')).toHaveTextContent('Weeks waiting for your approval could not be loaded.');
     expect(within(region).getByRole('row', { name: /Vendor One/ })).toBeInTheDocument();
     await userEvent.setup().click(within(region).getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();

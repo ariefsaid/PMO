@@ -293,7 +293,7 @@ const TimesheetsPage: React.FC = () => {
     project: (
       <>
         {projectsPending ? <span role="status">{t('timesheets:picker.loading', 'Loading projects…')}</span> : projectsError ? (
-          <span role="alert">{t('timesheets:picker.error', 'Could not load projects.')} <Button variant="outline" onClick={() => refetchProjects()}>{t('timesheets:picker.retry', 'Retry projects')}</Button></span>
+          <span role="alert">{t('timesheets:picker.error', 'Projects could not be loaded.')} <Button variant="outline" onClick={() => refetchProjects()}>{t('timesheets:picker.retry', 'Retry projects')}</Button></span>
         ) : (
           <Combobox id="ts-add-project" noun="project" label={t('timesheets.addAProject', 'Add a project')} compact hideLabel
             value={chosenProject} onChange={(value) => { setChosenProject(value || null); setChosenAttribution({ workOrderId: null, disciplineId: null }); }}

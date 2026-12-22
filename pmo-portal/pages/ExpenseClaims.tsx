@@ -169,7 +169,7 @@ const ExpenseClaims: React.FC = () => {
       {!isPending && listFailed && (
         <ListState
           variant="error"
-          title={t('expenses.states.errorTitle', "Couldn't load expenses")}
+          title={t('expenses.states.errorTitle', 'Expenses could not be loaded.')}
           sub={t('expenses.states.errorSub', 'The request failed. Check your connection and try again.')}
           onRetry={() => void refetch()}
         />
@@ -184,11 +184,11 @@ const ExpenseClaims: React.FC = () => {
                 variant="empty"
                 actionVariant="outline"
                 title={hasActiveFilters
-                  ? t('expenseClaims:list.filteredEmptyTitle', 'No expenses match these filters')
+                  ? t('expenseClaims:list.filteredEmptyTitle', 'No expenses match these filters.')
                   : t('expenses.table.emptyTitle', 'No expenses here yet')}
                 sub={hasActiveFilters ? (
                   <Button variant="ghost" size="sm" className="text-primary-text underline underline-offset-2" onClick={clearFilters}>
-                    {t('expenseClaims:actions.clearFilters', 'Clear filters')}
+                    {t('expenseClaims:actions.clearFilters', 'Clear all filters')}
                   </Button>
                 ) : undefined}
                 action={canCreate ? {

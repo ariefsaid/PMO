@@ -200,7 +200,7 @@ describe('AC-RD-SUB-PL-A: Projects table says each fact once', () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: /^Options/i }));
     const panel = screen.getByTestId('project-filter-builder');
-    expect(within(panel).getByRole('alert')).toHaveTextContent("Couldn't load options");
+    expect(within(panel).getByRole('alert')).toHaveTextContent('Options could not be loaded.');
     expect(within(panel).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     clientsState.isError = false; clientsState.isSuccess = true;
   });

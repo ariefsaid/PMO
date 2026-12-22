@@ -190,7 +190,7 @@ export const ExpiryDocumentsCard: React.FC<{ kind: SubjectKind; subjectId: strin
         <Button variant="outline" size="sm" onClick={() => { safeTrack(() => { trackJobStarted('CF-EQ-5'); if (kind === 'person') trackJobStarted('CF-HR-2'); }); setEditing('new'); }}>{t('equipment:expiryEdit.add', 'Add document')}</Button>
       </CanWrite>}>
         {q.isPending && <ListState variant="loading" rows={2} />}
-        {!q.isPending && q.isError && <ListState variant="error" title={t('equipment:expiryEdit.error', "Couldn't load documents")}
+        {!q.isPending && q.isError && <ListState variant="error" title={t('equipment:expiryEdit.error', 'Documents could not be loaded.')}
           sub={t('equipment:expiry.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} />}
         {!q.isPending && !q.isError && (rows.length === 0
           ? <ListState variant="empty" quiet title={may('create', 'expiryDocument', ctx) ? t('equipment:expiryEdit.empty', 'No documents on this record') : t('equipment:expiryEdit.emptyAskAdmin', 'No documents on this record; ask an administrator to add one.')} />

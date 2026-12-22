@@ -289,7 +289,7 @@ describe('Approvals page states', () => {
     correctionState.isError = true;
     renderPage('timesheets');
 
-    const previewTitle = screen.getByText("Couldn't load the selected queue");
+    const previewTitle = screen.getByText('The selected queue could not be loaded.');
     const previewError = previewTitle.closest('[role="alert"]');
     expect(previewError).not.toBeNull();
     await userEvent.click(within(previewError as HTMLElement).getByRole('button', { name: 'Retry' }));

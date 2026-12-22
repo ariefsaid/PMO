@@ -190,7 +190,7 @@ const MaterialRequestsPage: React.FC = () => {
           onChange={(next) => setFilters({ status: next.status ?? '', workOrderId: next.workOrderId ?? '', neededFrom: next.neededFrom ?? '', neededTo: next.neededTo ?? '', page: '' })}
         />
         {workOrdersQuery.isError && <ListState quiet variant="error" title={t('list.workOrdersFilterError', "Couldn't load work-order filters")} onRetry={() => void workOrdersQuery.refetch()} />}
-        {projectsQuery.isError && <ListState quiet variant="error" title={t('list.projectNamesError', "Couldn't load project names")} onRetry={() => void projectsQuery.refetch()} />}
+        {projectsQuery.isError && <ListState quiet variant="error" title={t('list.projectNamesError', 'Project names could not be loaded.')} onRetry={() => void projectsQuery.refetch()} />}
       </> : undefined}
       groupConfig={{ label: t('ui:listPage.groupBy', 'Group by'), value: groupBy,
         onChange: (value) => setGroupBy(value as GroupBy), options: groupOptions }}
@@ -203,7 +203,7 @@ const MaterialRequestsPage: React.FC = () => {
       <IndividualDecisionNotice />
       {view === 'waiting' ? <>
         {waiting.isPending && <ListState variant="loading" shape="table" rows={3} />}
-        {!waiting.isPending && waiting.isError && <ListState variant="error" title={t('list.waitingError', "Couldn't load your approvals")}
+        {!waiting.isPending && waiting.isError && <ListState variant="error" title={t('list.waitingError', 'Your approvals could not be loaded.')}
           sub={t('list.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void waiting.refetch()} />}
         {loadingDetails && <p role="status" className="py-2 text-control text-muted-foreground">
           {t('inbox.loadingDetails', 'Loading request details…')}
@@ -236,7 +236,7 @@ const MaterialRequestsPage: React.FC = () => {
           }} />}
       </> : <>
         {list.isPending && <ListState variant="loading" shape="table" rows={4} />}
-        {!list.isPending && list.isError && <ListState variant="error" title={t('list.error', "Couldn't load material requests")}
+        {!list.isPending && list.isError && <ListState variant="error" title={t('list.error', 'Material requests could not be loaded.')}
           sub={t('list.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void list.refetch()} />}
         {list.data && (allRows.length === 0
           ? <>

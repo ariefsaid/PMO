@@ -156,7 +156,7 @@ describe('Engineer home (one question: is my week on track?)', () => {
     renderDashboard();
 
     expect(timesheetCard()).toHaveTextContent('15.5 h');
-    expect(within(tasksCard()).getByText("Couldn't load your tasks")).toBeInTheDocument();
+    expect(within(tasksCard()).getByText('Your tasks could not be loaded.')).toBeInTheDocument();
     expect(within(tasksCard()).queryByText('Finalize drawings')).not.toBeInTheDocument();
   });
 

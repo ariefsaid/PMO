@@ -250,7 +250,7 @@ describe('DocumentsTab display-triggered Microsoft verification', () => {
     await waitFor(() => expect(h.check).toHaveBeenCalledTimes(1));
     await userEvent.click(screen.getByRole('button', { name: 'View Alpha File' }));
     rejectCheck(new Error('check unavailable'));
-    await waitFor(() => expect(screen.getByText("Couldn't load documents")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Documents could not be loaded.')).toBeInTheDocument());
     const drawer = screen.getByRole('dialog');
     await waitFor(() => expect(within(drawer).getByRole('button', { name: 'Retry check' })).toBeInTheDocument());
     await userEvent.click(within(drawer).getByRole('button', { name: 'Retry check' }));

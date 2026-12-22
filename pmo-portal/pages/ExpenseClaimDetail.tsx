@@ -77,7 +77,7 @@ const ExpenseClaimDetail: React.FC = () => {
     return (
       <>
         <BackBar label={backLabel} phoneOnly onBack={goBack} />
-        <ListState variant="error" title={t('expenses.detail.errorTitle', "Couldn't load this record")}
+        <ListState variant="error" title={t('expenses.detail.errorTitle', 'This record could not be loaded.')}
           sub={t('expenses.detail.errorSub', 'Something went wrong fetching it. Try again.')} onRetry={() => void query.refetch()} />
       </>
     );

@@ -293,7 +293,7 @@ describe('live Reports money honesty (adapted from RevenueByProject)', () => {
     const { unmount: unmountB } = renderPage();
 
     // Pack data and report-only flow stay intact
-    expect(screen.queryByText("Couldn't load Reports")).not.toBeInTheDocument();
+    expect(screen.queryByText('Reports could not be loaded.')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('pack-cell-contract').length).toBeGreaterThan(0);
 
     // The invoice retry button reads the pack again

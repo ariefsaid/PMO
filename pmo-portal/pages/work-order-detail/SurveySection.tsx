@@ -79,7 +79,7 @@ const SurveyBody: React.FC<SurveySectionProps> = ({ workOrderId, projectId, stat
     )}
     {message && <p role="alert" className="mt-2 text-control text-destructive">{message}</p>}
     {query.isError ? (
-      <ListState variant="error" title={t('loadError', "Couldn't load the surveys")} onRetry={() => void query.refetch()} />
+      <ListState variant="error" title={t('loadError', 'The surveys could not be loaded.')} onRetry={() => void query.refetch()} />
     ) : records.length === 0 ? (
       <div data-testid="survey-empty" className="mt-2">
         <p className="text-control text-muted-foreground">{t('empty', 'No surveys recorded yet.')}</p>

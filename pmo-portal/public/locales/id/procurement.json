@@ -121,7 +121,7 @@
   "gates": {
     "heading": "Aturan pembelian",
     "intro": "Semua mati: pembelian dapat dimulai di langkah mana pun.",
-    "loadError": "Aturan pembelian tidak dapat dimuat",
+    "loadError": "Aturan pembelian tidak dapat dimuat.",
     "onlyAdmin": "Hanya Admin yang dapat mengubah ini.",
     "request_before_order": "Wajib permintaan sebelum pesanan",
     "approval_before_order": "Wajib persetujuan sebelum pesanan",
@@ -367,7 +367,7 @@
     "selectionDescription": "Penawaran yang dipilih menetapkan nilai pengadaan dan supplier. Jika melebihi jumlah yang disetujui, pengadaan akan kembali untuk persetujuan."
   },
   "approvalRow": {
-    "evidenceFailureTitle": "Bukti keputusan tidak dapat dimuat",
+    "evidenceFailureTitle": "Bukti keputusan tidak dapat dimuat.",
     "nextItem": "Berikutnya: {{title}}",
     "attachments": "Lampiran",
     "decisionFor": "Putusan untuk {{title}}",
@@ -380,7 +380,7 @@
     "approveTitle": "Setujui {{title}}?",
     "approvedDetail": "{{title}} telah disetujui",
     "open": "Buka pengadaan",
-    "loadError": "Rincian pengadaan gagal dimuat",
+    "loadError": "Rincian pengadaan tidak dapat dimuat.",
     "approved": "Pengadaan disetujui",
     "approveDescription": "Setujui {{title}} ({{amount}})? Pengadaan ini akan dilanjutkan ke tahap pemesanan.",
     "rejectionComment": "Komentar penolakan",
@@ -435,7 +435,7 @@
     "save": "Simpan pengadaan"
   },
   "preview": {
-    "loadErrorTitle": "Gagal memuat detail pengadaan"
+    "loadErrorTitle": "Detail pengadaan tidak dapat dimuat."
   },
   "procurementDetail": {
     "decisionBar": "Keputusan pengadaan",
@@ -803,7 +803,7 @@
   "threeWayMatch": {
     "title": "Pencocokan tiga arah · {{bill}}",
     "approve": "Setujui pengecualian",
-    "loadError": "Pencocokan tagihan ini tidak dapat dimuat",
+    "loadError": "Pencocokan tagihan ini tidak dapat dimuat.",
     "heldLine": "Pembayaran pada pembelian ini ditahan sampai tagihan ini cocok atau pengecualian disetujui.",
     "notApplicableLine": "Tagihan ini di luar pencocokan tiga arah.",
     "reasons": "Alasan ditahan",
@@ -869,7 +869,7 @@
       "saved": "Baris tersimpan.",
       "done": "Selesai",
       "save": "Simpan baris",
-      "loadError": "Baris pesanan tidak dapat dimuat",
+      "loadError": "Baris pesanan tidak dapat dimuat.",
       "noItems": "Pembelian ini tidak memiliki item pesanan untuk dicocokkan.",
       "billHelp": "Masukkan kuantitas dan tarif yang ditagih tagihan ini untuk setiap item pesanan. Kosongkan kuantitas untuk tidak menyertakan item.",
       "receiptHelp": "Masukkan kuantitas yang diterima penerimaan ini untuk setiap item pesanan. Kosongkan kuantitas untuk tidak menyertakan item.",
@@ -993,7 +993,7 @@
     "title": "Pesanan Pembelian",
     "print": "Cetak",
     "back": "Kembali",
-    "error": "Tidak dapat memuat pesanan pembelian ini",
+    "error": "Pesanan pembelian ini tidak dapat dimuat.",
     "notFound": "Pesanan pembelian tidak ditemukan",
     "notAvailable": "Pencetakan pesanan pembelian tidak diaktifkan untuk organisasi Anda.",
     "selectCollector": "Pengambil berwenang",
@@ -1025,7 +1025,7 @@
   "poSettings": {
     "heading": "Pencetakan pesanan pembelian",
     "subline": "Aktifkan pesanan pembelian yang dapat dicetak, lalu atur blok tanda tangan dan orang yang berwenang mengambil barang.",
-    "loadError": "Tidak dapat memuat pengaturan pesanan pembelian",
+    "loadError": "Pengaturan pesanan pembelian tidak dapat dimuat.",
     "enablePrintHelp": "Menampilkan aksi cetak pada pesanan pembelian dan memungkinkan salinan cetak menyebut siapa yang boleh mengambil barang.",
     "collectorsHeading": "Pengambil berwenang",
     "collectorsHelp": "Orang yang ditunjuk untuk mengambil barang yang dibeli dari pemasok. Jika daftar kosong, dokumen mencetak baris terbuka untuk diisi dengan tangan.",
@@ -1051,7 +1051,7 @@
     "conflict": "Toleransi yang tersimpan berubah. Atur ulang untuk melihat nilai terbaru sebelum mengedit lagi.",
     "resetDraft": "Atur ulang",
     "heading": "Pencocokan tiga arah",
-    "loadError": "Pengaturan pencocokan tiga arah tidak dapat dimuat",
+    "loadError": "Pengaturan pencocokan tiga arah tidak dapat dimuat.",
     "switch": "Periksa tagihan vendor terhadap pesanan dan penerimaan sebelum pembayaran",
     "switchHelp": "Tagihan yang dicatat sebelum Anda mengaktifkan ini tidak dicocokkan.",
     "quantityTolerance": "Toleransi kuantitas (%)",
@@ -1070,7 +1070,7 @@
     "heading": "Kanal pembayaran",
     "intro": "Catat bagaimana setiap permintaan pembelian akan dibayar. Ubah daftar saluran di sini.",
     "onlyAdmin": "Hanya Admin yang dapat mengubah ini.",
-    "loadError": "Kanal pembayaran tidak dapat dimuat",
+    "loadError": "Kanal pembayaran tidak dapat dimuat.",
     "saving": "Menyimpan…",
     "saved": "Tersimpan",
     "listLabel": "Kanal",
@@ -1108,7 +1108,7 @@
     "retireTitle": "Nonaktifkan kategori ini?",
     "retireBody": "Kategori tetap ada pada baris yang sudah memuatnya dan tidak dapat dipilih lagi.",
     "retireConfirm": "Nonaktifkan kategori",
-    "loadError": "Perencanaan baris tidak dapat dimuat",
+    "loadError": "Perencanaan baris tidak dapat dimuat.",
     "onlyAdmin": "Hanya Admin yang dapat mengubah ini.",
     "saved": "Tersimpan",
     "noCategories": "Belum ada kategori.",
@@ -1129,7 +1129,7 @@
     }
   },
   "lineWorkOrders": {
-    "loadError": "Perintah kerja proyek ini tidak bisa dimuat.",
+    "loadError": "Perintah kerja proyek ini tidak dapat dimuat.",
     "field": "Perintah kerja untuk {{line}}",
     "disciplineField": "Disiplin untuk {{line}}",
     "noDiscipline": "Tanpa disiplin",
@@ -1146,7 +1146,7 @@
   "orderRoles": {
     "heading": "Siapa yang dapat memesan pembelian",
     "subline": "Admin, Eksekutif, Manajer Proyek dan Keuangan selalu dapat memesan. Cantumkan peran bawaan yang pemegangnya juga dapat membuat dan mengirim purchase order, hanya untuk pembelian yang sudah disetujui.",
-    "loadError": "Tidak dapat memuat siapa yang dapat memesan pembelian",
+    "loadError": "Siapa yang dapat memesan pembelian tidak dapat dimuat.",
     "none": "Belum ada peran bawaan yang dicantumkan, jadi hanya tingkat akses di atas yang dapat memesan.",
     "remove": "Hapus",
     "removeNamed": "Hapus {{role}}",
@@ -1166,8 +1166,8 @@
     "settingHeading": "Tanggal dibutuhkan pada pesanan",
     "settingHelp": "Bila aktif, pesanan tidak dapat dikirim ke pemasok sebelum punya tanggal dibutuhkan. Pesanan yang dibuat sebelum ini diaktifkan tidak diblokir.",
     "settingLabel": "Wajibkan tanggal dibutuhkan sebelum pesanan dikirim",
-    "loadError": "Tidak dapat memuat pengaturan ini",
-    "valueLoadError": "Tidak dapat memuat tanggal kebutuhan pesanan ini"
+    "loadError": "Pengaturan ini tidak dapat dimuat.",
+    "valueLoadError": "Tanggal kebutuhan pesanan ini tidak dapat dimuat."
   },
   "linePlan": {
     "line": "Baris",
@@ -1183,7 +1183,7 @@
     "partialSave": "Tersimpan: {{saved}}. Penyimpanan belum terkonfirmasi: {{unconfirmed}}. Belum dicoba: {{unattempted}}. {{reason}}"
   },
   "linkedDocuments": {
-    "error": "Gagal memuat dokumen akuntansi terkait"
+    "error": "Dokumen akuntansi terkait tidak dapat dimuat."
   },
   "viTaxRequiredHint": "Tentukan perlakuan pajak dan jumlah pajak untuk mencatat invoice ini — isi 0 jika tidak ada pajak. Apakah jumlah sudah termasuk pajak tidak dapat ditentukan kemudian.",
   "quoteTotalInvalid": "Total penawaran harus lebih dari 0 dengan maksimal 2 angka desimal.",

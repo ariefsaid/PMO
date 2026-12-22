@@ -56,7 +56,7 @@ const EarnedBilledProfit: React.FC<{ projectId: string }> = ({ projectId }) => {
         <CardHead level={2} className="text-base">{title}</CardHead>
         <CardPad className="pt-0">
           {failed
-            ? <ListState variant="error" title={t('earnedBilled.loadError', 'Couldn\'t load earned and billed revenue')} retryLabel={t('profit.retry', 'Try again')} onRetry={() => { void pva.refetch(); void eb.refetch(); void revenue.refetch(); void disciplines.refetch(); }} />
+            ? <ListState variant="error" title={t('earnedBilled.loadError', 'Earned and billed revenue could not be loaded.')} retryLabel={t('profit.retry', 'Try again')} onRetry={() => { void pva.refetch(); void eb.refetch(); void revenue.refetch(); void disciplines.refetch(); }} />
             : <ListState variant="loading" rows={3} />}
         </CardPad>
       </Card>

@@ -71,7 +71,7 @@ export const WarehouseField: React.FC<WarehouseFieldProps> = ({ label, id, value
   const failed = picked?.project_id && (menuSeen ? menuSites.isError : closedSite.isError);
   const retryRead = () => { if (menuSeen) { if (!menuSites.isFetching) void menuSites.refetch(); } else if (!closedSite.isFetching) void closedSite.refetch(); };
   const retry = failed
-    ? <span role="status">{t('warehouseField.siteErrorHelp', "Couldn't load the site names.")}{' '}
+    ? <span role="status">{t('warehouseField.siteErrorHelp', 'The site names could not be loaded.')}{' '}
         <button type="button" onClick={retryRead} className="font-semibold text-primary-text">{t('warehouseField.retry', 'Retry')}</button></span>
     : undefined;
 

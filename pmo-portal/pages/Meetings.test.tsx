@@ -493,7 +493,7 @@ describe('Meetings — states', () => {
     Object.assign(listState, { isError: true, isFetchNextPageError: true, hasNextPage: true, total: 8 });
     renderPage('Admin', '/meetings?page=2');
     expect(screen.getByText('Kickoff with Acme')).toBeInTheDocument();
-    expect(screen.getByText("Couldn't load more meetings")).toBeInTheDocument();
+    expect(screen.getByText('More meetings could not be loaded.')).toBeInTheDocument();
     expect(listState.fetchNextPage).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(listState.fetchNextPage).toHaveBeenCalledOnce();
@@ -504,7 +504,7 @@ describe('Meetings — states', () => {
     listState.isError = true;
     listState.data = [] as never;
     renderPage();
-    expect(screen.getByText("Couldn't load meetings")).toBeInTheDocument();
+    expect(screen.getByText('Meetings could not be loaded.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Try again|Retry/i }));
     expect(listState.refetch).toHaveBeenCalled();
   });
@@ -702,7 +702,7 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
     renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
     expect(screen.getByText('Kickoff with Acme')).toBeVisible();
     expect(projectChip()).toHaveTextContent('Harbour Upgrade');
-    expect(screen.getByText("Couldn't load the project filter")).toBeVisible();
+    expect(screen.getByText('The project filter could not be loaded.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(projectsState.refetch).toHaveBeenCalledTimes(1);
     expect(listState.refetch).not.toHaveBeenCalled();

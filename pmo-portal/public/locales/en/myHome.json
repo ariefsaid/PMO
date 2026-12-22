@@ -2,7 +2,7 @@
   "title": "My work",
   "signOut": "Sign out",
   "settings": "Settings",
-  "error": "Couldn't load your work",
+  "error": "Your work could not be loaded.",
   "tasks": {
     "title": "My tasks",
     "empty": "No tasks assigned to you",
@@ -37,14 +37,14 @@
   },
   "roster": {
     "title": "My crew today",
-    "errorRoster": "Couldn't load the crew roster",
-    "errorDay": "Couldn't load today's attendance",
-    "errorBoth": "Couldn't load the crew roster or today's attendance",
+    "errorRoster": "The crew roster could not be loaded.",
+    "errorDay": "Today's attendance could not be loaded.",
+    "errorBoth": "The crew roster or today's attendance could not be loaded.",
     "empty": "No crew on this work order today"
   },
   "deliveries": {
     "title": "A delivery for you",
-    "error": "Couldn't load deliveries",
+    "error": "Deliveries could not be loaded.",
     "lines_one": "{{count}} item line to count",
     "lines_other": "{{count}} item lines to count",
     "open": "Count and confirm"

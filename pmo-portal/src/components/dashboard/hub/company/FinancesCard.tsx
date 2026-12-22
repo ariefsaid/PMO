@@ -126,7 +126,7 @@ export const LeftToBillSection: React.FC<{
         </p>
       )}
       {pending ? <ListState variant="loading" shape="bars" rows={limit} />
-        : error ? <ListState variant="error" title={t('home.leftToBillError', "Couldn't load what is left to bill")} onRetry={retry} quiet />
+        : error ? <ListState variant="error" title={t('home.leftToBillError', 'What is left to bill could not be loaded.')} onRetry={retry} quiet />
           : <RankedBars rows={topProjects.map((row) => ({ id: row.id, name: row.name, value: row.amount, label: money(row.amount, currency) }))} ariaLabel={leftTitle} />}
     </section>
   );
@@ -166,10 +166,10 @@ export const FinancesCard: React.FC<{
       <div className={cn('grid border-border min-[480px]:grid-cols-2', (chart || extra || leftToBill) && 'border-b', 'min-[480px]:divide-x max-[479px]:divide-y divide-border')}>
         <OwedFigure testId="owed-to-us" title={t('home.owedToUs', 'Owed to us')}
           split={receivables} pending={receivablesPending} error={receivablesError} retry={retry} currency={currency} countLine={receivableLine}
-          errorTitle={t('home.receivablesError', "Couldn't load invoices")} />
+          errorTitle={t('home.receivablesError', 'Invoices could not be loaded.')} />
         <OwedFigure testId="owed-to-suppliers" title={t('home.owedToSuppliers', 'Owed to suppliers')}
           split={payables} pending={payablesPending} error={payablesError} retry={retry} currency={currency} countLine={payableLine}
-          errorTitle={t('home.payablesError', "Couldn't load invoices")} />
+          errorTitle={t('home.payablesError', 'Invoices could not be loaded.')} />
       </div>
       {(chart || extra || leftToBill) && (
         <div className="flex flex-col gap-5 px-[var(--panel-inset)] pb-4 pt-4">

@@ -164,7 +164,7 @@ describe('InspectionsSection', () => {
   it('shows the error state with a retry', () => {
     h.list = { data: [], isPending: false, isError: true, refetch: vi.fn() };
     render(<InspectionsSection workOrderId="wo" />);
-    expect(screen.getByText("Couldn't load the inspections")).toBeTruthy();
+    expect(screen.getByText('The inspections could not be loaded.')).toBeTruthy();
   });
 });
 

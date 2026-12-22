@@ -82,7 +82,7 @@ const SafetySectionBody: React.FC<{ workOrderId: string; projectManagerId: strin
         </form>
       )}
       {days.isPending ? <ListState variant="loading" rows={3} />
-        : days.isError ? <ListState variant="error" title={t('section.error', "Couldn't load the safety records")} onRetry={() => void days.refetch()} />
+        : days.isError ? <ListState variant="error" title={t('section.error', 'The safety records could not be loaded.')} onRetry={() => void days.refetch()} />
         : days.data.length === 0 ? <p className="text-muted-foreground">{t('section.empty', 'No safety days in the last 30 days')}</p>
         : (
           <ul className="divide-y divide-border" data-testid="safety-days">

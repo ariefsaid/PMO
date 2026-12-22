@@ -90,7 +90,7 @@ const OrgFiscalYearStart: React.FC = () => {
         {query.isError && !query.data ? (
           <ListState
             variant="error"
-            title={t('admin.fiscalYear.loadError', "Couldn't load the fiscal year")}
+            title={t('admin.fiscalYear.loadError', 'The fiscal year could not be loaded.')}
             onRetry={() => void query.refetch()}
           />
         ) : !query.data ? (

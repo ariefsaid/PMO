@@ -58,7 +58,7 @@ export const ProjectSearchField: React.FC<ProjectSearchFieldProps> = ({ label, i
     : lookupState ? { value, label: lookupState === 'pending' ? t('projectSearch.loadingName', 'Loading project…') : lookupState === 'missing' ? t('projectSearch.missing', 'Project not available') : t('projectSearch.nameError', 'Project name not loaded') }
     : null;
   const retry = lookupState === 'error'
-    ? <span role="status">{t('projectSearch.nameErrorHelp', "Couldn't load this project's name.")}{' '}
+    ? <span role="status">{t('projectSearch.nameErrorHelp', "This project's name could not be loaded.")}{' '}
         <button type="button" disabled={lookup.isFetching} onClick={() => { if (!lookup.isFetching) void lookup.refetch(); }} className="font-semibold text-primary-text">{t('projectSearch.retry', 'Retry')}</button></span>
     : undefined;
   return (

@@ -194,7 +194,7 @@ describe('Receivables page', () => {
 
     expect(tile('Client balance')).toHaveTextContent(/IDR\s*100/);
     expect(within(tile('Received this month')).queryAllByText(/IDR\s*0\b/)).toHaveLength(0);
-    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load finance activity");
+    expect(screen.getByRole('alert')).toHaveTextContent('Finance activity could not be loaded.');
   });
 
   it('B6: invoice failures leave cash visible and do not show a stale owed figure', () => {
@@ -206,7 +206,7 @@ describe('Receivables page', () => {
 
     expect(within(tile('Client balance')).queryAllByText(/IDR\s*100\b/)).toHaveLength(0);
     expect(tile('Received this month')).toHaveTextContent(/IDR\s*100/);
-    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load finance activity");
+    expect(screen.getByRole('alert')).toHaveTextContent('Finance activity could not be loaded.');
   });
 
   it('R2-P1b #4 explains that an unknown invoice balance was not reported', () => {

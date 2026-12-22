@@ -302,7 +302,7 @@ const MaterialRequestNewPage: React.FC = () => {
             ]} />
         )}
         {projectId && warehouseRead.isPending && !warehouseRetry.visible && <ListState variant="loading" rows={1} />}
-        {projectId && warehouseRetry.visible && <ListState variant="error" title={t('form.warehousesError', "Couldn't load delivery locations")} onRetry={warehouseRetry.button.onClick} retrying={warehouseRetry.retrying} />}
+        {projectId && warehouseRetry.visible && <ListState variant="error" title={t('form.warehousesError', 'Delivery locations could not be loaded.')} onRetry={warehouseRetry.button.onClick} retrying={warehouseRetry.retrying} />}
         {projectId && warehousesReady && locations.length > 1 && (
           <WarehouseField label={t('form.destination', 'Deliver to')} required value={destination} onChange={setToWarehouseId} warehouses={locations}
             placeholder={t('form.chooseDestination', 'Choose a location')}
@@ -318,12 +318,12 @@ const MaterialRequestNewPage: React.FC = () => {
         <fieldset className="min-w-0 space-y-3">
           <legend className="mb-1 text-control font-semibold">{t('form.items', 'Items')}</legend>
           {itemIds.length > 0 && itemRead.isPending && !itemRetry.visible && <ListState variant="loading" rows={2} />}
-          {itemRetry.visible && <ListState variant="error" title={t('form.itemsError', "Couldn't load stock items")} onRetry={itemRetry.button.onClick} retrying={itemRetry.retrying} />}
+          {itemRetry.visible && <ListState variant="error" title={t('form.itemsError', 'Stock items could not be loaded.')} onRetry={itemRetry.button.onClick} retrying={itemRetry.retrying} />}
           {itemIds.length > 0 && unitRetry.visible && (
-            <ListState variant="error" title={t('form.unitsError', "Couldn't load units")} onRetry={unitRetry.button.onClick} retrying={unitRetry.retrying} />
+            <ListState variant="error" title={t('form.unitsError', 'Units could not be loaded.')} onRetry={unitRetry.button.onClick} retrying={unitRetry.retrying} />
           )}
           {workOrderId && itemIds.length > 0 && planRetry.visible && (
-            <ListState variant="error" title={t('form.plansError', "Couldn't load planned quantities")} onRetry={planRetry.button.onClick} retrying={planRetry.retrying} />
+            <ListState variant="error" title={t('form.plansError', 'Planned quantities could not be loaded.')} onRetry={planRetry.button.onClick} retrying={planRetry.retrying} />
           )}
           {showAllocation && (allocationRetry.visible ? (
             <div data-testid="mrq-section-plan-error">

@@ -111,7 +111,7 @@ export default function OrgDownPaymentItem() {
         {t('uxs11.downPaymentHeading', 'Down payments')}
       </h2>
       <div className="mt-3 max-w-md">
-        {query.isError && !saveConflict ? <ListState variant="error" title={t('uxs11.downPaymentLoadError', "Couldn't load the down payment item")} onRetry={() => void query.refetch()} />
+        {query.isError && !saveConflict ? <ListState variant="error" title={t('uxs11.downPaymentLoadError', 'The down payment item could not be loaded.')} onRetry={() => void query.refetch()} />
           : query.isPending ? <ListState variant="loading" rows={1} />
           : canManage ? <form onSubmit={(event) => { event.preventDefault(); if (shared || invalid || saving || !dirty) return; setError(undefined); mutation.mutate(draft || null); }} className="space-y-3">
             {remoteChanged ? (
@@ -126,7 +126,7 @@ export default function OrgDownPaymentItem() {
               </div>
             )}
             {saveConflict && query.isError && (
-              <ListState variant="error" title={t('uxs11.downPaymentLoadError', "Couldn't load the down payment item")} onRetry={() => void query.refetch()} />
+              <ListState variant="error" title={t('uxs11.downPaymentLoadError', 'The down payment item could not be loaded.')} onRetry={() => void query.refetch()} />
             )}
             <Combobox searchSurface="erp-item-picker" module="administration"
               label={t('uxs11.downPaymentItemLabel', 'Down payment item')}

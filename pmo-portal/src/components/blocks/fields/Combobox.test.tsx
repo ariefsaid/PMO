@@ -335,7 +335,7 @@ describe('Combobox: load states', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox'));
     const search = await screen.findByRole('combobox', { name: /^search /i });
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn't load/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn't load|could not be loaded/i);
     await user.type(search, 'cam');
     await user.tab();
     expect(screen.getByRole('button', { name: /Retry/i })).toHaveFocus();
@@ -356,7 +356,7 @@ describe('Combobox: load states', () => {
       .mockResolvedValueOnce(OPTIONS);
     render(<Combobox label="Client company" value={null} onChange={() => {}} loadOptions={loadOptions} />);
     await userEvent.click(screen.getByRole('combobox'));
-    expect(await screen.findByText(/Couldn't load/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Couldn't load|could not be loaded/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Retry/i }));
     await screen.findByRole('option', { name: /Cascade Port Authority/ });
     expect(loadOptions).toHaveBeenCalledTimes(2);

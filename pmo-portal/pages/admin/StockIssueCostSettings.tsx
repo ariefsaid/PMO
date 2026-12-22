@@ -46,7 +46,7 @@ export default function StockIssueCostSettings() {
   if (!canManage) return null;
   return <section aria-labelledby="stock-issue-cost-heading">
     <h2 id="stock-issue-cost-heading" className="text-group font-semibold tracking-[-0.01em]">{t('stockIssueCost.title', 'Stock issue costing')}</h2>
-    {q.isError ? <ListState variant="error" title={t('stockIssueCost.loadError', "Couldn't load stock costing")} onRetry={() => void q.refetch()} />
+    {q.isError ? <ListState variant="error" title={t('stockIssueCost.loadError', 'Stock costing could not be loaded.')} onRetry={() => void q.refetch()} />
       : q.isLoading ? <ListState variant="loading" rows={2} />
         : <div className="mt-4 flex max-w-md flex-col items-start gap-4">
           <Checkbox label={t('stockIssueCost.enabled', 'Count stock issues as cost')} checked={current.enabled} disabled={m.isPending || section?.saving}

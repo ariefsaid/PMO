@@ -31,7 +31,7 @@
   "historyEmpty": "No changes yet.",
   "historyLine": "{{state}} · {{who}} · {{when}}",
   "loadError": "Couldn't load {{sections}}",
-  "progressError": "Couldn't load validated quantities",
+  "progressError": "Validated quantities could not be loaded.",
   "materials": {
     "add": "Add",
     "allocFailed": "Planned material could not be loaded.",

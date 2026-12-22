@@ -128,7 +128,7 @@ it('keeps pending rows visible when a refresh fails', async () => {
   await user.click(await screen.findByRole('button', { name: 'Archive Other' }));
   h.list.mockRejectedValue(new Error('read failed'));
   await client.invalidateQueries();
-  expect(await screen.findAllByText("Couldn't load the list")).not.toHaveLength(0);
+  expect(await screen.findAllByText('The list could not be loaded.')).not.toHaveLength(0);
   expect(screen.getByText(/Other · Archived/)).toBeInTheDocument();
   expect(h.archive).not.toHaveBeenCalled();
 });

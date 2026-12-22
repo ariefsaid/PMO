@@ -49,8 +49,8 @@ describe('TasksGrid', () => {
 
   it('offers Clear filters when the filters keep nothing', async () => {
     const props = setup({ shown: 0 });
-    expect(screen.getByText('No tasks match these filters')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('No tasks match these filters.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
     expect(props.onClearFilters).toHaveBeenCalled();
   });
 

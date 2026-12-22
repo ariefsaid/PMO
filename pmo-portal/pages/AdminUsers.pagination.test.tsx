@@ -318,7 +318,7 @@ describe('directory server pagination', () => {
     h.state.isError = true;
     h.state.all = [];
     renderPage();
-    expect(screen.getByText(/Couldn't load users/i)).toBeInTheDocument();
+    expect(screen.getByText(/Users could not be loaded/i)).toBeInTheDocument();
     expect(screen.queryByText(/No users yet/i)).not.toBeInTheDocument();
     expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
   });
@@ -486,7 +486,7 @@ describe('manager picker choices are complete, minimal and lazily read', () => {
     // The saved manager is still named — the failure is not presented as "no manager".
     expect(within(dialog).getByText('Person 002')).toBeInTheDocument();
     expect(within(dialog).queryByText(/No manager/i)).not.toBeInTheDocument();
-    expect(within(dialog).getByText(/Couldn't load/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Couldn't load|could not be loaded/i)).toBeInTheDocument();
 
     const save = within(dialog).getByRole('button', { name: /Save manager/i });
     expect(save).toBeDisabled();

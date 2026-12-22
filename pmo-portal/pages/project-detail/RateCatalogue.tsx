@@ -49,7 +49,7 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
     try { await action(); await load(); } catch { setError(true); } finally { setSaving(false); }
   };
   if (state === 'loading') return <p role="status">{t('rateCatalogue.loading', 'Loading rates…')}</p>;
-  if (state === 'error') return <div role="alert"><p>{t('rateCatalogue.loadError', 'Could not load rates')}</p><Button variant="outline" onClick={() => void load()}>{t('rateCatalogue.retry', 'Retry')}</Button></div>;
+  if (state === 'error') return <div role="alert"><p>{t('rateCatalogue.loadError', 'Rates could not be loaded.')}</p><Button variant="outline" onClick={() => void load()}>{t('rateCatalogue.retry', 'Retry')}</Button></div>;
   const importDescriptor = makeRateCatalogueImportDescriptor(projectId, variants.map((v) => v.name), t);
   const title = t('rateCatalogue.title', 'Rate catalogue');
   const locationLabel = t('rateCatalogue.location', 'Location');

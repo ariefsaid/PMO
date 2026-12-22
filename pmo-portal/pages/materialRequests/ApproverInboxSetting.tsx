@@ -36,7 +36,7 @@ const Editor: React.FC = () => {
     try { await save.mutateAsync(on); toast(t('settings.approverInboxSaved', 'Approvals inbox setting saved'), undefined, 'success'); }
     catch (err) { setError(refusal(err)); }
   };
-  if (setting.isError) return <ListState variant="error" title={t('settings.approverInboxError', "Couldn't load this setting")} onRetry={() => void setting.refetch()} />;
+  if (setting.isError) return <ListState variant="error" title={t('settings.approverInboxError', 'This setting could not be loaded.')} onRetry={() => void setting.refetch()} />;
   return (
     <>
       {error && <FormErrorStrip>{error}</FormErrorStrip>}

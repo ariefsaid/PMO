@@ -204,7 +204,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
           ) : detail.isError || detailMissing ? (
             <ListState
               variant="error"
-              title={t('approvalRow.loadError', "Couldn't load procurement details")}
+              title={t('approvalRow.loadError', 'Procurement details could not be loaded.')}
               sub={t('approvalRow.loadErrorSub', 'Something went wrong fetching the budget impact and line items.')}
               onRetry={() => detail.refetch()}
             />

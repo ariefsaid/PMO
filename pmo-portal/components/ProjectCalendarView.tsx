@@ -252,7 +252,7 @@ const ProjectCalendarView: React.FC<ProjectCalendarViewProps> = ({
     ) : null;
 
   if (isPending) return <ListState variant="loading" rows={3} />;
-  if (isError) return <ListState variant="error" title={t('projectDetail.milestones.errorTitle', "Couldn't load phases")} onRetry={onRetry} />;
+  if (isError) return <ListState variant="error" title={t('projectDetail.milestones.errorTitle', 'Phases could not be loaded.')} onRetry={onRetry} />;
 
   if (isDesktop) {
     const weekStartsOn = getDateFnsLocale().options?.weekStartsOn === 1 ? 1 : 0;

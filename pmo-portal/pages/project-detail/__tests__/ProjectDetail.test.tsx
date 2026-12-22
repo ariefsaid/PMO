@@ -578,8 +578,8 @@ describe('ProjectDetail shell (decomposition)', () => {
     projectsState.isError = true;
     await renderAt('/projects/p1');
     expect(screen.queryByText(/Project not found/i)).toBeNull();
-    const alert = getPageAnnouncement('alert', /Couldn.t load this project/i);
-    expect(within(alert).getByText(/Couldn.t load this project/i)).toBeInTheDocument();
+    const alert = getPageAnnouncement('alert', /This project could not be loaded/i);
+    expect(within(alert).getByText(/This project could not be loaded/i)).toBeInTheDocument();
     // The escape route stays; and Retry re-runs the by-id read.
     expect(screen.getByRole('button', { name: /Back to Projects/i })).toBeInTheDocument();
     // #707: like the loading / not-found states, the error state's Back bar is phone-only.

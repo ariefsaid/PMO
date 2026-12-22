@@ -187,7 +187,7 @@ const DocumentsBlock: React.FC<Omit<Props, 'workOrderId' | 'projectId' | 'folder
       mobileToolbarTestId="wo-documents-mobile-toolbar"
     >
       {isPending && <ListState variant="loading" shape="table" rows={3} />}
-      {isError && <ListState variant="error" title={t('documents.error', "Couldn't load the documents")} onRetry={onRetry} />}
+      {isError && <ListState variant="error" title={t('documents.error', 'The documents could not be loaded.')} onRetry={onRetry} />}
       {!isPending && !isError && documents.length === 0 && (
         <ListState variant="empty" icon="doc" title={t('documents.empty', 'No visible documents are linked to this work order yet.')} />
       )}
@@ -200,9 +200,9 @@ const DocumentsBlock: React.FC<Omit<Props, 'workOrderId' | 'projectId' | 'folder
           groupBy={group === 'none' ? undefined : (d) => (group === 'category' ? d.category ?? '—' : d.status ?? '—')}
           tableId="wo-documents"
           state={filtered.length === 0 ? 'empty' : undefined}
-          emptyTitle={t('documents.noMatchTitle', 'No documents match these filters')}
+          emptyTitle={t('documents.noMatchTitle', 'No documents match these filters.')}
           emptySub={t('documents.noMatchSub', 'Try a different category or clear the search.')}
-          emptyAction={{ label: t('documents.clearFilters', 'Clear filters'), onClick: () => { setSearch(''); setFilters({}); } }}
+          emptyAction={{ label: t('documents.clearFilters', 'Clear all filters'), onClick: () => { setSearch(''); setFilters({}); } }}
         />
       )}
       {slot.hiddenInput}

@@ -269,7 +269,7 @@ describe('SalesInvoices — a paired PMO copy by direct link (ECA-5 M10)', () =>
   it('a failed by-id read is an error, never "not found"', async () => {
     hoisted.getInvoice.mockRejectedValue(new Error('network'));
     renderAt('/sales-invoices/inv-paired');
-    expect(await screen.findByText("Couldn't load sales invoices")).toBeInTheDocument();
+    expect(await screen.findByText('Sales invoices could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('Invoice not found')).not.toBeInTheDocument();
   });
   it('a record address reads its one invoice by id and leaves the whole list unread', async () => {
@@ -637,7 +637,7 @@ describe('SalesInvoices — deep link (#787)', () => {
     hoisted.getInvoice.mockRejectedValue(new Error('network'));
     salesInvoicesState.data = undefined as unknown as SalesInvoiceRow[]; // a record address does not read the list
     renderAt('/sales-invoices/inv-1');
-    expect(await screen.findByText("Couldn't load sales invoices")).toBeInTheDocument();
+    expect(await screen.findByText('Sales invoices could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('Invoice not found')).not.toBeInTheDocument();
     const reads = hoisted.getInvoice.mock.calls.length;
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));

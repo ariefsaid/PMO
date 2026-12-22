@@ -441,7 +441,7 @@ const ProcurementDetails: React.FC = () => {
         <BackBar label={t('procurementDetail.backToProcurement', 'Procurement')} phoneOnly onBack={goBack} />
         <ListState
           variant="error"
-          title={t('procurementDetail.error.title', "Couldn't load procurement")}
+          title={t('procurementDetail.error.title', 'Procurement could not be loaded.')}
           sub={t('procurementDetail.error.sub', 'Something went wrong fetching the procurement details.')}
           onRetry={() => detailQuery.refetch()}
         />
@@ -865,7 +865,7 @@ const ProcurementDetails: React.FC = () => {
     <div data-first-content="ready">
       <RecordHeader name={p.title} status={<ProcurementStatusPill status={p.status} />} />
       {linkedErpQuery.isError
-        ? <ListState variant="error" title={t('procurement:linkedDocuments.error', "Couldn't load linked accounting documents")} onRetry={() => void linkedErpQuery.refetch()} />
+        ? <ListState variant="error" title={t('procurement:linkedDocuments.error', 'Linked accounting documents could not be loaded.')} onRetry={() => void linkedErpQuery.refetch()} />
         : <ListState variant="loading" rows={4} />}
     </div>
   );
@@ -1132,7 +1132,7 @@ const ProcurementDetails: React.FC = () => {
                   placeholder={t('bupot.selectVendor', 'Select a supplier…')}
                   compact
                 />
-                {!vendorReferencesReady && <div role="status">{vendorQuery.isPending ? t('procurementCreate:references.loadingSuppliers', 'Loading suppliers…') : <>{t('procurementCreate:references.suppliersError', "Couldn't load suppliers.")} <Button type="button" variant="outline" onClick={() => void vendorQuery.refetch()}>{t('procurementCreate:references.retrySuppliers', 'Retry suppliers')}</Button></>}</div>}
+                {!vendorReferencesReady && <div role="status">{vendorQuery.isPending ? t('procurementCreate:references.loadingSuppliers', 'Loading suppliers…') : <>{t('procurementCreate:references.suppliersError', 'Suppliers could not be loaded.')} <Button type="button" variant="outline" onClick={() => void vendorQuery.refetch()}>{t('procurementCreate:references.retrySuppliers', 'Retry suppliers')}</Button></>}</div>}
                 <Button
                   variant="primary"
                   size="sm"

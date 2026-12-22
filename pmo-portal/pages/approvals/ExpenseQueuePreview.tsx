@@ -36,7 +36,7 @@ export const ExpenseQueuePreview: React.FC<{ row: ExpenseClaimAwaiting; onDecide
       <ul aria-label={t('procurement:approvalRow.details', 'Details')} className="divide-y divide-border">{lines.data.map((line) => <li key={line.id} className="flex items-baseline justify-between gap-3 py-2 text-control"><span className="min-w-0">{line.description}</span><span className="shrink-0 tabular-nums">{formatCurrency(Number(line.amount), claim.currency, { precision: 'minor' })}</span></li>)}</ul>
     </section>}
     {unavailable && !lines.isPending && !list.isPending && <>
-      <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', "Couldn't load decision evidence")}
+      <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', 'Decision evidence could not be loaded.')}
         onRetry={() => { void lines.refetch(); void list.refetch(); }} />
       <DecisionBar><span role="status" className="text-control text-muted-foreground">{t('approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span></DecisionBar>
     </>}

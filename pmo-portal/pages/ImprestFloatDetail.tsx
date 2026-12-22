@@ -93,7 +93,7 @@ const ImprestFloatDetail: React.FC = () => {
   if (floats.isPending) return <><BackBar label={backLabel} phoneOnly onBack={goBack} /><ListState variant="loading" shape="detail" rows={5} /></>;
   if (floats.isError) {
     return <><BackBar label={backLabel} phoneOnly onBack={goBack} />
-      <ListState variant="error" title={t('imprest:detail.errorTitle', "Couldn't load this site cash")} onRetry={() => void floats.refetch()} /></>;
+      <ListState variant="error" title={t('imprest:detail.errorTitle', 'This site cash could not be loaded.')} onRetry={() => void floats.refetch()} /></>;
   }
   const flt = floats.data;
   if (!flt) {
@@ -354,12 +354,12 @@ const ImprestFloatDetail: React.FC = () => {
       <RecordSection title={t('imprest:rep.title', 'Top-ups')} flush={!noReps && !reps.isError}>
         <div className={noReps || reps.isError || postings.isError || postings.data?.truncated ? 'px-[var(--panel-inset)] pb-[var(--panel-inset)]' : undefined}>
           {postings.isError
-            ? <ListState variant="error" title={t('imprest:posting.error', "Couldn't load the ERP posting status")} retryLabel={t('ui.listState.retry', 'Retry')} onRetry={() => void postings.refetch()} />
+            ? <ListState variant="error" title={t('imprest:posting.error', 'The ERP posting status could not be loaded.')} retryLabel={t('ui.listState.retry', 'Retry')} onRetry={() => void postings.refetch()} />
             : null}
           {postings.data?.truncated && <p role="status" className="mb-2 text-sm text-muted-foreground">
             {t('imprest:posting.truncated', 'Showing posting status for the first {{count}} movements only.', { count: LIST_LIMIT })}
           </p>}
-          {reps.isError ? <ListState variant="error" title={t('imprest:rep.error', "Couldn't load top-ups")} onRetry={() => void reps.refetch()} />
+          {reps.isError ? <ListState variant="error" title={t('imprest:rep.error', 'Top-ups could not be loaded.')} onRetry={() => void reps.refetch()} />
             : noReps
               ? <p className="text-sm text-muted-foreground">{t('imprest:history.noReplenishments', 'No top-ups yet')}</p>
               : <DataTable<ImprestReplenishmentRow> embedded rows={repRows} columns={repColumns} rowKey={(r) => r.id}
@@ -369,7 +369,7 @@ const ImprestFloatDetail: React.FC = () => {
       </RecordSection>
 
       <RecordSection title={t('imprest:counts.title', 'Cash counts')}>
-          {counts.isError ? <ListState variant="error" title={t('imprest:counts.error', "Couldn't load counts")} onRetry={() => void counts.refetch()} />
+          {counts.isError ? <ListState variant="error" title={t('imprest:counts.error', 'Counts could not be loaded.')} onRetry={() => void counts.refetch()} />
             : counts.isPending ? <ListState variant="loading" rows={2} loadingRole="status" loadingLabel={t('imprest:counts.loading', 'Loading cash counts…')} loadingAriaLabel={t('imprest:counts.loading', 'Loading cash counts…')} />
             : noCounts ? <p className="text-sm text-muted-foreground">{t('imprest:history.noCounts', 'No cash counts yet')}</p>
             : <ul className="divide-y divide-border text-sm">

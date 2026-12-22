@@ -43,7 +43,7 @@ describe('FinanceRevenueTrend', () => {
     renderTrendOn(null);
     await vi.waitFor(() => expect(repo.invoices).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByText("Couldn't load the monthly totals")).not.toBeInTheDocument();
+    expect(screen.queryByText('The monthly totals could not be loaded.')).not.toBeInTheDocument();
   });
 
   beforeEach(() => {
@@ -70,7 +70,7 @@ describe('FinanceRevenueTrend', () => {
     repo.invoices.mockRejectedValue(new Error('unavailable'));
     repo.payments.mockRejectedValue(new Error('unavailable'));
     renderTrend();
-    expect(await screen.findByText("Couldn't load the monthly totals")).toBeInTheDocument();
+    expect(await screen.findByText('The monthly totals could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText(/monthly series aren't available yet/i)).not.toBeInTheDocument();
     repo.invoices.mockResolvedValue(months.map((date, i) => ({ invoice_date: date, currency: 'USD', net: (i + 1) * 100, recovery: 0 })));
     repo.payments.mockResolvedValue(months.map((date, i) => ({ date, status: 'Paid', currency: 'USD', amount: (i + 1) * 100 })));

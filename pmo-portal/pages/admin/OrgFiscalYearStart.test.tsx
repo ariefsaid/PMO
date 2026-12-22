@@ -85,7 +85,7 @@ it('AC-FCAL-014 a failed read offers retry and no writer', async () => {
   h.get.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ source: 'pmo', startMonth: 1 });
   renderSetting();
   const user = userEvent.setup();
-  expect(await screen.findByText("Couldn't load the fiscal year")).toBeInTheDocument();
+  expect(await screen.findByText('The fiscal year could not be loaded.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Save fiscal year' })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: /retry|try again/i }));
   expect(await screen.findByRole('combobox', { name: 'Fiscal year starts in' })).toHaveValue('1');

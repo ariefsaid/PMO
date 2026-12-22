@@ -46,7 +46,7 @@ export const UsageThresholdsEditor: React.FC = () => {
     <SettingsSection id="usage-warnings" title={t('usage.title', 'Usage warnings')} description={t('usage.sub', "Warn when a work order's material use reaches these percentages of plan. Leave a field empty to switch that warning off. Warnings never block a request. The first warning also tells the work order's site engineer when installed material reaches it.")}
       notice={<>
         {error && <FormErrorStrip>{error}</FormErrorStrip>}
-        {isError && <ListState variant="error" quiet title={t('usage.thresholdLoadError', 'Could not load usage warning thresholds.')} onRetry={reload} />}
+        {isError && <ListState variant="error" quiet title={t('usage.thresholdLoadError', 'Usage warning thresholds could not be loaded.')} onRetry={reload} />}
         {isPending && <ListState variant="loading" rows={1} />}
       </>}>
       <SettingRow label={t('usage.first', 'First warning (% of plan)')}>

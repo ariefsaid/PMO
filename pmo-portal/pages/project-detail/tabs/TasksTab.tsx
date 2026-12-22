@@ -653,7 +653,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         {state === 'error' && (
           <ListState
             variant="error"
-            title={t('projectDetail.tasks.errorTitle', "Couldn't load tasks")}
+            title={t('projectDetail.tasks.errorTitle', 'Tasks could not be loaded.')}
             sub={t('projectDetail.tasks.errorSub', 'The request failed. Check your connection and try again.')}
             retrying={retrying}
             onRetry={() => refetch()}
@@ -771,9 +771,9 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         {state === undefined && all.length > 0 && filteredTasks.length === 0 && <ListState
           variant="empty"
           icon="search"
-          title={t('projectDetail.tasks.filteredEmptyTitle', 'No tasks match these filters')}
+          title={t('projectDetail.tasks.filteredEmptyTitle', 'No tasks match these filters.')}
           sub={t('projectDetail.tasks.filteredEmptySub', 'Try another status, assignee, or search term.')}
-          action={{ label: t('projectDetail.tasks.clearFilters', 'Clear filters'), onClick: clearFilters }}
+          action={{ label: t('projectDetail.tasks.clearFilters', 'Clear all filters'), onClick: clearFilters }}
         />}
 
         {state === undefined && groupsRequested && <TaskGroupsPanel projectId={projectId} tasks={all} milestones={milestoneList} requested={groupsRequested} />}

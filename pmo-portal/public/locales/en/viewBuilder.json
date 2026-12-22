@@ -15,8 +15,8 @@
       "anySharing": "Any sharing",
       "private": "Private"
     },
-    "noViewsMatch": "No views match these filters",
-    "clearFilters": "Clear filters"
+    "noViewsMatch": "No views match these filters.",
+    "clearFilters": "Clear all filters"
   },
   "editUnavailable": "You cannot edit this view.",
   "bar": {
@@ -24,7 +24,7 @@
     "addPanel": "Add at least one panel first",
     "refreshBeforeSaving": "Retry loading the view or continue with the last loaded version"
   },
-  "viewLoadError": "Could not load this view.",
+  "viewLoadError": "This view could not be loaded.",
   "viewLoadErrorDescription": "Check your connection and retry.",
   "cachedViewLoadError": "Could not refresh this view. The last loaded version may be out of date; using it could overwrite newer changes.",
   "retryView": "Retry",
@@ -73,7 +73,7 @@
     "searchRows": "Search results",
     "resultCount_one": "{{count}} result",
     "resultCount_other": "{{count}} results",
-    "loadErrorTitle": "Could not load this view.",
+    "loadErrorTitle": "This view could not be loaded.",
     "loadErrorSub": "A network or server error occurred. Please try again.",
     "notFoundTitle": "This view was not found.",
     "notFoundSub": "The view may have been removed, or you may not have access.",

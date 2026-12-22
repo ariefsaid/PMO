@@ -49,7 +49,7 @@ export default function OrgProjectClassificationOptions() {
     },
   } : null);
   if (!query.data) return query.isError
-    ? <ListState variant="error" title={t('projectClassification.loadError', "Couldn't load classification options")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
+    ? <ListState variant="error" title={t('projectClassification.loadError', 'Classification options could not be loaded.')} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
     : <ListState variant="loading" rows={2} />;
   const serviceLinesChanged = pageSave && parseClassificationOptions(values.serviceLines).join('\n') !== query.data.serviceLines.join('\n');
   const sectorsChanged = pageSave && parseClassificationOptions(values.sectors).join('\n') !== query.data.sectors.join('\n');

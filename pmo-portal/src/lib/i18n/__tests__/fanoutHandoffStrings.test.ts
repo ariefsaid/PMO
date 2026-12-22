@@ -35,10 +35,10 @@ const A5: Handoff[] = [
   ['stock', 'onHand.countOne', '1 balance', '1 sisa stok'],
   ['stock', 'onHand.countOfTotal', 'Showing {{shown}} of {{total}} balances', 'Menampilkan {{shown}} dari {{total}} sisa stok'],
   ['stock', 'detail.overAllowanceFailed', 'Could not check whether this issue is over its work-item allowance.', 'Tidak dapat memeriksa apakah pengeluaran ini melebihi batas item pekerjaannya.'],
-  ['stock', 'detail.costsFailed', "Couldn't load the line costs", 'Gagal memuat biaya per baris'],
-  ['stock', 'documents.loadMoreFailed', "Couldn't load more documents", 'Gagal memuat dokumen berikutnya'],
-  ['stock', 'ledger.loadMoreFailed', "Couldn't load more entries", 'Gagal memuat entri berikutnya'],
-  ['stock', 'reorder.panel.suggestionFailed', "Couldn't load the reorder suggestion", 'Gagal memuat saran pemesanan ulang'],
+  ['stock', 'detail.costsFailed', 'The line costs could not be loaded.', 'Biaya per baris tidak dapat dimuat.'],
+  ['stock', 'documents.loadMoreFailed', 'More documents could not be loaded.', 'Dokumen berikutnya tidak dapat dimuat.'],
+  ['stock', 'ledger.loadMoreFailed', 'More entries could not be loaded.', 'Entri berikutnya tidak dapat dimuat.'],
+  ['stock', 'reorder.panel.suggestionFailed', 'The reorder suggestion could not be loaded.', 'Saran pemesanan ulang tidak dapat dimuat.'],
 ];
 
 /** A6 — C1 error anatomy in Administration/integrations, the C13 exchange-rate row. */
@@ -53,7 +53,7 @@ const A6: Handoff[] = [
   ['common', 'admin.expenseMap.error.noCauseRemedy', 'The account was not saved. Your entry is kept; try again.', 'Akun tidak tersimpan. Isian Anda tetap ada; coba lagi.'],
   ['common', 'uxs32.peopleLoadError', "Couldn't read the people this screen checks", 'Tidak bisa membaca daftar orang yang diperiksa layar ini'],
   ['common', 'uxs32.peopleLoadErrorSub', 'Who can approve now could not be verified. The approver lists below are unaffected.', 'Siapa yang bisa menyetujui sekarang tidak dapat diverifikasi. Daftar penyetuju di bawah tidak terpengaruh.'],
-  ['common', 'admin.spendApprovers.form.projectLoadError', "Couldn't load the projects", 'Tidak bisa memuat daftar proyek'],
+  ['common', 'admin.spendApprovers.form.projectLoadError', 'The projects could not be loaded.', 'Daftar proyek tidak dapat dimuat.'],
   ['common', 'export.failed', 'Could not complete the export. Try again.', 'Ekspor tidak dapat diselesaikan. Coba lagi.'],
   ['administration', 'odoo.warehouse.savedReadError', "Couldn't read the saved default warehouse", 'Tidak bisa membaca gudang default yang tersimpan'],
   ['administration', 'odoo.warehouse.savedReadErrorSub', 'The default is still saved. Retry to see whether Odoo archived or deleted it.', 'Gudang default masih tersimpan. Coba lagi untuk melihat apakah Odoo mengarsipkan atau menghapusnya.'],
@@ -99,7 +99,7 @@ const A7: Handoff[] = [
   // names what a person sees (no figure) and what is paused, instead of four sentences about a read.
   ['imprest', 'detail.positionErrorSub', 'No figure is shown and actions are paused until the position loads.', 'Angka tidak ditampilkan dan tindakan dijeda sampai posisi dimuat.'],
   ['imprest', 'counts.loading', 'Loading cash counts…', 'Memuat hitungan kas…'],
-  ['procurementCreate', 'currencyError', "Couldn't load your organisation's currency.", 'Mata uang organisasi tidak dapat dimuat.'],
+  ['procurementCreate', 'currencyError', "Your organisation's currency could not be loaded.", 'Mata uang organisasi tidak dapat dimuat.'],
   ['procurementCreate', 'currencyLoading', 'Loading organisation currency…', 'Memuat mata uang organisasi…'],
   ['procurement', 'lineItems.unknownCurrencyAmount', 'Unknown', 'Tidak diketahui'],
 ];

@@ -96,7 +96,7 @@ describe('ExpensePostingsCard (AC-EXP-131)', () => {
   it('AC-EXP-131 a failed read shows the error state and retries', async () => {
     listMock.mockRejectedValue(new Error('boom'));
     renderCard();
-    expect(await screen.findByText("Couldn't load ledger postings")).toBeInTheDocument();
+    expect(await screen.findByText('Ledger postings could not be loaded.')).toBeInTheDocument();
     listMock.mockResolvedValue([]);
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await vi.waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));

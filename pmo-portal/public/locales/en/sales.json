@@ -41,7 +41,7 @@
   },
   "wonError": {
     "sub": "Something went wrong fetching won projects.",
-    "title": "Couldn't load won projects"
+    "title": "Won projects could not be loaded."
   },
   "tableEmpty": {
     "won": {

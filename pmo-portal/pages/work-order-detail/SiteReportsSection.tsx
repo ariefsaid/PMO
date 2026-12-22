@@ -127,7 +127,7 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
     >
       <IndividualDecisionNotice />
       {list.isPending && <ListState variant="loading" shape="table" rows={2} />}
-      {list.isError && <ListState variant="error" title={t('woSection.error', "Couldn't load the site reports")} onRetry={() => void list.refetch()} />}
+      {list.isError && <ListState variant="error" title={t('woSection.error', 'The site reports could not be loaded.')} onRetry={() => void list.refetch()} />}
       {!list.isPending && !list.isError && rows.length === 0 && (
         <ListState variant="empty" icon="doc" title={t('woSection.empty', 'No site reports on this work order yet.')} />
       )}
@@ -143,9 +143,9 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
           groupBy={group === 'none' ? undefined : (r) => r.status}
           tableId="wo-site-reports"
           state={filtered.length === 0 ? 'empty' : undefined}
-          emptyTitle={t('woSection.noMatchTitle', 'No site reports match these filters')}
+          emptyTitle={t('woSection.noMatchTitle', 'No site reports match these filters.')}
           emptySub={t('woSection.noMatchSub', 'Try a different status or clear the search.')}
-          emptyAction={{ label: t('woSection.clearFilters', 'Clear filters'), onClick: () => { setSearch(''); setFilters({}); } }}
+          emptyAction={{ label: t('woSection.clearFilters', 'Clear all filters'), onClick: () => { setSearch(''); setFilters({}); } }}
         />
       )}
     </ListPage>

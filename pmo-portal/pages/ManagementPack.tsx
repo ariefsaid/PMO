@@ -671,7 +671,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           <StatusNotice tone="error" role="alert" aria-live="assertive" className="flex-row items-center gap-3">
             <Icon name="alert" className="size-5 shrink-0 text-destructive" />
             <div className="flex-1">
-              <div className="text-control font-semibold text-destructive-text">{t('managementPack.errorTitle', "Couldn't load Reports")}</div>
+              <div className="text-control font-semibold text-destructive-text">{t('managementPack.errorTitle', 'Reports could not be loaded.')}</div>
               <div className="mt-px text-control text-muted-foreground">{t('managementPack.invalidRange', 'Choose a start month on or before the as-at month, at most 24 months apart.')}</div>
             </div>
           </StatusNotice>

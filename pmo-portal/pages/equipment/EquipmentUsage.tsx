@@ -469,7 +469,7 @@ const EquipmentUsagePage: React.FC = () => {
       ))}
       {usageQ.isPending && <ListState variant="loading" rows={4} />}
       {!usageQ.isPending && (usageQ.isError || !usageQ.data) && (
-        <ListState variant="error" title={t('equipment:usage.error', "Couldn't load equipment usage")}
+        <ListState variant="error" title={t('equipment:usage.error', 'Equipment usage could not be loaded.')}
           sub={t('equipment:usage.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void usageQ.refetch()}
           retryLabel={t('equipment:usage.retry', 'Retry')} />
       )}

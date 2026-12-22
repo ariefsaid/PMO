@@ -431,7 +431,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
       ) : q.isError ? (
         <ListState
           variant="error"
-          title={t('history.error', "Couldn't load history")}
+          title={t('history.error', 'History could not be loaded.')}
           onRetry={() => void q.refetch()}
           retryLabel={t('history.retry', 'Retry')}
         />

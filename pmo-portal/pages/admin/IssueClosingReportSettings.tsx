@@ -198,7 +198,7 @@ export const IssueClosingReportSettings: React.FC = () => {
       </div>
 
       <fieldset disabled={busy} className="min-w-0 space-y-4"><div className="max-w-sm">
-        {settingsQuery.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void settingsQuery.refetch()} /> : settingsQuery.isPending ? <ListState variant="loading" rows={1} /> : <>
+        {settingsQuery.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', 'This setting could not be loaded.')} onRetry={() => void settingsQuery.refetch()} /> : settingsQuery.isPending ? <ListState variant="loading" rows={1} /> : <>
           <SelectField
             id="admin-report-grouping-mode"
             label={t('issueClosingReport.groupingMode', 'Default grouping')}
@@ -227,7 +227,7 @@ export const IssueClosingReportSettings: React.FC = () => {
 
         {error && <FieldError id="dept-group-error">{error}</FieldError>}
 
-        {groupsQuery.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void groupsQuery.refetch()} /> : groupsQuery.isPending ? (
+        {groupsQuery.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', 'This setting could not be loaded.')} onRetry={() => void groupsQuery.refetch()} /> : groupsQuery.isPending ? (
           <ListState variant="loading" rows={3} />
         ) : rows.size === 0 ? (
           <p className="text-control text-muted-foreground italic">

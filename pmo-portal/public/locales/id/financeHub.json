@@ -64,9 +64,9 @@
     "noPayablesMatch": "Tidak ada utang yang cocok dengan pencarian ini.",
     "noOverduePayablesMatch": "Tidak ada invoice supplier berusia lebih dari 90 hari yang cocok dengan filter saat ini.",
     "noPayables": "Tidak ada invoice supplier yang menunggu pembayaran.",
-    "payablesLoadError": "Invoice supplier tidak dapat dimuat",
+    "payablesLoadError": "Invoice supplier tidak dapat dimuat.",
     "payablesTable": "Invoice supplier yang menunggu pembayaran",
-    "positionError": "Saldo menurut umur tidak dapat dimuat",
+    "positionError": "Saldo menurut umur tidak dapat dimuat.",
     "fix": {
       "ageingBarLabel": "Distribusi saldo {{currency}} berdasarkan umur",
       "area": {
@@ -362,7 +362,7 @@
     "title": "Saldo awal",
     "setupDisabled": "Saldo awal dimatikan untuk organisasi ini. Minta Admin mengaktifkan alur kerja penyiapan.",
     "loading": "Memuat saldo awal",
-    "error": "Saldo awal tidak dapat dimuat",
+    "error": "Saldo awal tidak dapat dimuat.",
     "retry": "Coba lagi",
     "empty": "Belum ada saldo awal yang dimuat",
     "help": {

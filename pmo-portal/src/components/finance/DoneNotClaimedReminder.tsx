@@ -32,7 +32,7 @@ export const DoneNotClaimedReminder: React.FC = () => {
   const clear = () => { setReminder(null); setDays(null); };
   // On the Administration page the change waits for the one Save bar; in the plan dialog it keeps its own button.
   const held = useSettingsSaveEntry(stored ? { dirty, invalid: bad, busy: save.isPending, reset: clear, save: async () => { await save.mutateAsync({ reminderOn: shownOn, afterDays: value }); clear(); } } : null);
-  if (q.isError) return <ListState variant="error" title={t('billingPlan.settings.reminderLoadError', "Couldn't load the reminder setting")} onRetry={() => void q.refetch()} />;
+  if (q.isError) return <ListState variant="error" title={t('billingPlan.settings.reminderLoadError', 'The reminder setting could not be loaded.')} onRetry={() => void q.refetch()} />;
   if (!stored) return <ListState variant="loading" rows={1} />;
   const err = save.isError ? classifyMutationError(save.error) : null;
   return (

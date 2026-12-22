@@ -141,7 +141,7 @@ const SiteReports: React.FC = () => {
         {list.isPending ? (
           <ListState variant="loading" rows={4} />
         ) : list.isError ? (
-          <ListState variant="error" title={t('list.error', "Couldn't load reports")} onRetry={() => void list.refetch()} />
+          <ListState variant="error" title={t('list.error', 'Reports could not be loaded.')} onRetry={() => void list.refetch()} />
         ) : list.data.rows.length === 0 ? (
           page > 0 ? (
             <ListState variant="empty" icon="reports" title={t('list.emptyPage', 'No reports on this page')}

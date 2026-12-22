@@ -296,8 +296,8 @@ describe('ListState', () => {
 
   it('quiet error: the one line names what failed and its Retry re-runs the read', async () => {
     const onRetry = vi.fn();
-    render(<ListState variant="error" title="Couldn't load projects" onRetry={onRetry} quiet />);
-    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load projects");
+    render(<ListState variant="error" title="Projects could not be loaded." onRetry={onRetry} quiet />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Projects could not be loaded.');
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
@@ -360,8 +360,8 @@ describe('ListState: empty_state_seen analytics (2026-07-13 wiring plan)', () =>
   });
 
   it('O18: an error that is the whole page can carry the level-one heading', () => {
-    render(<ListState variant="error" titleAsPageHeading title="Couldn't load this project" onRetry={() => undefined} />);
-    expect(screen.getByRole('heading', { level: 1, name: "Couldn't load this project" })).toBeInTheDocument();
+    render(<ListState variant="error" titleAsPageHeading title="This project could not be loaded." onRetry={() => undefined} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'This project could not be loaded.' })).toBeInTheDocument();
   });
 });
 

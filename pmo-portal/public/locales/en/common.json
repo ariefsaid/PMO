@@ -243,7 +243,7 @@
       "showingOf": "Showing {{count}} of {{total}}"
     },
     "listState": {
-      "readError": "Could not load this information",
+      "readError": "This information could not be loaded.",
       "loading": "Loading…",
       "retry": "Retry",
       "tryAgainSentence": "Try again.",
@@ -285,7 +285,7 @@
     "expenseMap": {
       "notReady": "Connect ERPNext before mapping expense accounts.",
       "error": {
-        "title": "Couldn't load the expense account map",
+        "title": "The expense account map could not be loaded.",
         "noCauseRemedy": "The account was not saved. Your entry is kept; try again.",
         "saveHeadline": "Couldn’t save the expense account",
         "accountRemedy": "Check the account name and type in ERPNext, then try again. Your entry is kept."
@@ -359,7 +359,7 @@
         "inclusive": "Inclusive: the amount already includes tax"
       },
       "loadError": {
-        "title": "Couldn't load the default tax treatment"
+        "title": "The default tax treatment could not be loaded."
       }
     },
     "retry": "Retry",
@@ -416,7 +416,7 @@
         "unknownOrg": "That organization doesn't exist."
       },
       "error": {
-        "title": "Couldn't load users"
+        "title": "Users could not be loaded."
       },
       "empty": {
         "title": "No users yet",
@@ -469,7 +469,7 @@
       "orgBalance": "Org balance",
       "unit": "credits",
       "error": {
-        "title": "Couldn't load balance"
+        "title": "Balance could not be loaded."
       },
       "toast": {
         "granted": "Credits granted",
@@ -515,7 +515,7 @@
         "confirm": "Remove"
       },
       "error": {
-        "title": "Couldn't load the account map"
+        "title": "The account map could not be loaded."
       },
       "toast": {
         "unmapped": "Category unmapped",
@@ -543,7 +543,7 @@
       "description": "Format of PMO-assigned project numbers. A custom pattern uses {CLIENT}, {YY} and {SEQ4} once each; the default is PRJ-{YY}-{SEQ4}.",
       "immutable": "Applies to future proposals only.",
       "loadError": {
-        "title": "Couldn't load the project number pattern"
+        "title": "The project number pattern could not be loaded."
       },
       "label": "Project number pattern",
       "example": "Example: PRE-{CLIENT}-{YY}-{SEQ4}",
@@ -570,7 +570,7 @@
       "empty": "Nobody listed.",
       "adminOnly": "Only an Admin can change this.",
       "loadError": {
-        "title": "Couldn't load spend approvers"
+        "title": "Spend approvers could not be loaded."
       },
       "toast": {
         "added": "Approver added",
@@ -592,7 +592,7 @@
         "projectPlaceholder": "Select a project…",
         "projectRequired": "Choose a project.",
         "save": "Add",
-        "projectLoadError": "Couldn't load the projects"
+        "projectLoadError": "The projects could not be loaded."
       }
     }
   },
@@ -600,7 +600,7 @@
     "salesInvoices": {
       "label": "Customer invoices awaiting you",
       "heading": "Customer invoices awaiting you ({{count}})",
-      "errorTitle": "Couldn't load invoices awaiting you",
+      "errorTitle": "Invoices awaiting you could not be loaded.",
       "errorSub": "Procurement and timesheets below are unaffected.",
       "raisedBy": "Raised by",
       "net": "Net (before tax)",
@@ -677,7 +677,7 @@
     },
     "previewError": {
       "sub": "Retry from the queue pane to refresh the latest approvals.",
-      "title": "Couldn't load the selected queue"
+      "title": "The selected queue could not be loaded."
     },
     "previewRegionLabel": "Approval preview",
     "pushAttention": {
@@ -847,11 +847,11 @@
     "states": {
       "emptyTitle": "No companies yet",
       "errorSub": "The request failed. Check your connection and try again.",
-      "errorTitle": "Couldn't load companies"
+      "errorTitle": "Companies could not be loaded."
     },
     "table": {
-      "clearFilters": "Clear filters",
-      "emptyTitle": "No companies match your filters"
+      "clearFilters": "Clear all filters",
+      "emptyTitle": "No companies match these filters."
     },
     "title": "Companies",
     "toast": {
@@ -877,7 +877,7 @@
       "periodQuarter": "Last quarter",
       "periodTrailing": "Trailing 12 mo",
       "period": "Time frame",
-      "errorTitle": "Couldn't load win rate",
+      "errorTitle": "Win rate could not be loaded.",
       "emptyTitle": "No closed projects in this window",
       "emptySub": "Try a wider time frame to see your win rate.",
       "declined": "{{n}} declined to bid, not counted in the win rate"
@@ -923,7 +923,7 @@
   "expenses": {
     "postings": {
       "errorSub": "The claim itself is unaffected. Try again.",
-      "errorTitle": "Couldn't load ledger postings",
+      "errorTitle": "Ledger postings could not be loaded.",
       "kind": {
         "advancePayment": "Advance payout",
         "advanceReturn": "Cash returned",
@@ -981,18 +981,18 @@
         "project": "Project"
       },
       "errorSub": "The list below is unaffected. Try again.",
-      "errorTitle": "Couldn't load outstanding advances",
+      "errorTitle": "Outstanding advances could not be loaded.",
       "title": "Advances outstanding",
       "truncated": "Showing the oldest {{count}} advances."
     },
     "approvals": {
       "errorSub": "Procurement and timesheets below are unaffected.",
-      "errorTitle": "Couldn't load expense claims awaiting you",
+      "errorTitle": "Expense claims awaiting you could not be loaded.",
       "heading": "Expense claims awaiting you ({{count}})",
       "label": "Expense claims awaiting you",
       "noReceipts": "No receipts attached.",
       "previewEvidence": "Preview claim evidence",
-      "receiptsError": "Couldn't load receipts.",
+      "receiptsError": "Receipts could not be loaded.",
       "receiptsLoading": "Loading receipts…"
     },
     "columns": {
@@ -1029,7 +1029,7 @@
       "cashPaid": "Cash paid",
       "editDetails": "Edit details",
       "errorSub": "Something went wrong fetching it. Try again.",
-      "errorTitle": "Couldn't load this record",
+      "errorTitle": "This record could not be loaded.",
       "linkedAdvance": "Settles a cash advance",
       "notFoundSub": "It doesn't exist, or it isn't yours and you don't approve spend.",
       "notFoundTitle": "Not found",
@@ -1097,7 +1097,7 @@
       "editAria": "Edit line {{description}}",
       "editTitle": "Edit line",
       "empty": "No lines yet. Add one per receipt.",
-      "error": "Couldn't load the lines.",
+      "error": "The lines could not be loaded.",
       "errors": {
         "amountPositive": "Enter an amount greater than zero.",
         "dateRequired": "Enter the date of the expense.",
@@ -1118,7 +1118,7 @@
       "attached": "Receipt attached",
       "empty": "No receipts attached.",
       "preview": "Preview receipt",
-      "error": "Couldn't load receipts.",
+      "error": "Receipts could not be loaded.",
       "loading": "Loading receipts…",
       "remove": "Remove {{name}}",
       "removeConfirm": "Remove",
@@ -1130,7 +1130,7 @@
     },
     "states": {
       "errorSub": "The request failed. Check your connection and try again.",
-      "errorTitle": "Couldn't load expenses"
+      "errorTitle": "Expenses could not be loaded."
     },
     "table": {
       "emptyTitle": "No expenses here yet",
@@ -1209,7 +1209,7 @@
     "states": {
       "emptyTitle": "No meetings yet",
       "errorSub": "The request failed. Check your connection and try again.",
-      "errorTitle": "Couldn't load meetings"
+      "errorTitle": "Meetings could not be loaded."
     },
     "table": {
       "rowLabel": "Open {{title}}"
@@ -1230,7 +1230,7 @@
     },
     "error": {
       "sub": "Something went wrong fetching your assigned tasks.",
-      "title": "Couldn't load your tasks"
+      "title": "Your tasks could not be loaded."
     },
     "logTime": "Log time",
     "noProjectGroup": "No project",
@@ -1241,7 +1241,7 @@
     "searchLabel": "Search your tasks",
     "searchPlaceholder": "Search your tasks",
     "clearSearch": "Clear search",
-    "noSearchResults": "No tasks match your search",
+    "noSearchResults": "No tasks match these filters.",
     "noTasksInView": "No tasks in this view",
     "start": "Start {{date}}",
     "archived": "Archived",
@@ -1280,7 +1280,7 @@
     },
     "error": {
       "sub": "Something went wrong fetching your procurement cases.",
-      "title": "Couldn't load procurements"
+      "title": "Procurements could not be loaded."
     }
   },
   "procurementDetail": {
@@ -1380,7 +1380,7 @@
     },
     "error": {
       "sub": "Something went wrong fetching the procurement details.",
-      "title": "Couldn't load procurement"
+      "title": "Procurement could not be loaded."
     },
     "groupRef": {
       "label": "Group ref",
@@ -1482,7 +1482,7 @@
         "edit": "Edit",
         "empty": "No bill of quantities yet",
         "emptySub": "Add the contract's priced lines to assess progress and bill by quantity.",
-        "error": "Couldn’t load the bill of quantities",
+        "error": "The bill of quantities could not be loaded.",
         "errorSub": "Retry, or reopen the project.",
         "overClaimed": "Over-claimed",
         "title": "Bill of quantities",
@@ -1555,7 +1555,7 @@
         },
         "empty": "No billing claims yet",
         "emptySub": "A claim bills a down payment or accepted quantities as one invoice.",
-        "error": "Couldn’t load the billing claims",
+        "error": "The billing claims could not be loaded.",
         "errorSub": "Retry, or reopen the project.",
         "errors": {
           "claimWithdrawn": "This claim was withdrawn. Its invoice can't be raised."
@@ -1591,7 +1591,7 @@
         "billed": "Billed to date",
         "contract": "Contract value",
         "dpHeld": "Down payment held",
-        "error": "Couldn't load billing",
+        "error": "Billing could not be loaded.",
         "exclTax": "excl. tax",
         "gap": "Work done, not yet billed",
         "notSubmitted": "Claims raised, not yet submitted",
@@ -1626,7 +1626,7 @@
       "dismiss": "Dismiss",
       "emptyTitle": "No documents yet",
       "errorSub": "The request failed. Check your connection and try again.",
-      "errorTitle": "Couldn't load documents",
+      "errorTitle": "Documents could not be loaded.",
       "field": {
         "category": "Category",
         "code": "Code",
@@ -1711,7 +1711,7 @@
       "draft": "Draft pipeline",
       "error": {
         "sub": "The committed total against this contract could not be read. Retry, or reopen the project.",
-        "title": "Couldn't load the drawdown"
+        "title": "The drawdown could not be loaded."
       },
       "groupLabel": "Contract drawdown",
       "headroom": "Remaining headroom",
@@ -1850,7 +1850,7 @@
       "editProgressForName": "Edit progress for {{name}}",
       "emptyReadOnly": "No delivery phases yet",
       "errorSub": "The request failed. Check your connection and try again.",
-      "errorTitle": "Couldn't load phases",
+      "errorTitle": "Phases could not be loaded.",
       "fallbackName": "Phase",
       "heading": "Delivery phases",
       "moreActionsFor": "More actions for",
@@ -1928,7 +1928,7 @@
       },
       "error": {
         "sub": "Something went wrong fetching this project's procurement cases.",
-        "title": "Couldn't load procurement"
+        "title": "Procurement could not be loaded."
       },
       "newRequest": "New procurement",
       "title": "Procurement"
@@ -1954,7 +1954,7 @@
       "emptySub": "Add target dates to your delivery phases to see the planned-vs-actual curve.",
       "emptyTitle": "No dated phases yet",
       "errorSub": "The request failed. Check your connection and try again.",
-      "errorTitle": "Couldn't load the progress curve",
+      "errorTitle": "The progress curve could not be loaded.",
       "heading": "Progress curve",
       "seriesActual": "Actual to date",
       "seriesPlanned": "Planned",
@@ -1995,7 +1995,7 @@
       "emptySub": "Break the project into tasks, assign them to the team, and track each through to Done.",
       "emptyTitle": "No tasks yet",
       "errorSub": "The request failed. Check your connection and try again.",
-      "errorTitle": "Couldn't load tasks",
+      "errorTitle": "Tasks could not be loaded.",
       "fallbackName": "Task",
       "form": {
         "addDependency": "Add a dependency",
@@ -2222,7 +2222,7 @@
       }
     },
     "loadError": {
-      "title": "Couldn't load this project",
+      "title": "This project could not be loaded.",
       "sub": "The request failed. Check your connection and try again.",
       "retry": "Retry"
     },
@@ -2333,7 +2333,7 @@
       "emptySub": "Projects you create or win will appear here.",
       "emptyTitle": "No projects yet",
       "errorSub": "Something went wrong fetching your projects.",
-      "errorTitle": "Couldn't load projects"
+      "errorTitle": "Projects could not be loaded."
     },
     "title": "Projects",
     "toast": {
@@ -2364,7 +2364,7 @@
     "import": "Import",
     "mobile": {
       "clearAll": "Clear all",
-      "error": "Couldn't load options",
+      "error": "Options could not be loaded.",
       "retry": "Retry",
       "unavailable": "Unavailable selection"
     },
@@ -2418,7 +2418,7 @@
     "current": "Current period",
     "currentColumn": "Current",
     "delayed": "Update delayed",
-    "error": "Couldn't load financial statements",
+    "error": "Financial statements could not be loaded.",
     "errorDescription": "The request failed. Check your connection and try again.",
     "expense": "Expense",
     "fiscalYear": "Fiscal year",
@@ -2468,7 +2468,7 @@
     },
     "error": {
       "sub": "Something went wrong fetching your pipeline.",
-      "title": "Couldn't load the sales pipeline"
+      "title": "The sales pipeline could not be loaded."
     },
     "funnel": {
       "weighted": "{{value}} weighted"
@@ -2482,7 +2482,7 @@
     "lastTouchUnavailable": "Last touch not available",
     "lostError": {
       "sub": "Something went wrong fetching lost projects.",
-      "title": "Couldn't load lost projects"
+      "title": "Lost projects could not be loaded."
     },
     "newProject": "New project",
     "openRow": "Open",
@@ -2614,7 +2614,7 @@
       "dialogLabel": "Command palette",
       "inputLabel": "Search projects, records, or run a command",
       "inputPlaceholder": "Search projects, PRs, customers, or run a command…",
-      "recordsError": "Couldn't load records.",
+      "recordsError": "Records could not be loaded.",
       "recordsGroup": "Records",
       "navigateGroup": "Navigate",
       "actionsGroup": "Actions",
@@ -3133,7 +3133,7 @@
     "composeViewWithAI": "Compose view with AI",
     "composeWithAI": "Compose with AI",
     "newView": "New View",
-    "couldNotLoadViews": "Could not load views.",
+    "couldNotLoadViews": "Views could not be loaded.",
     "aNetworkOrServerErrorOccurred": "A network or server error occurred.",
     "noViewsYet": "No views yet.",
     "createYourFirstView": "Create your first view",
@@ -3196,12 +3196,12 @@
     "activateVersion": "Activate version",
     "cloneVersion": "Clone version",
     "archiveVersion": "Archive version",
-    "salesInvoicesLoadFailed": "Couldn't load sales invoices",
+    "salesInvoicesLoadFailed": "Sales invoices could not be loaded.",
     "cancelInvoiceNamed": "Cancel {{invoice}}?",
     "cancelInvoiceQuestion": "Cancel invoice?",
     "submitInvoiceNamed": "Submit {{invoice}}?",
     "submitInvoiceQuestion": "Submit invoice?",
-    "incomingPaymentsLoadFailed": "Couldn't load incoming payments",
+    "incomingPaymentsLoadFailed": "Incoming payments could not be loaded.",
     "cancelPaymentNamed": "Cancel {{payment}}?",
     "cancelPaymentQuestion": "Cancel payment?",
     "cancelPaymentDescription": "This cancels the payment in ERPNext (docstatus 1→2). The payment will be marked Cancelled and the linked invoice's outstanding amount will be restored.",
@@ -3348,7 +3348,7 @@
     "alone": "Alone",
     "consortium": "Consortium",
     "unavailable": "Options could not be loaded. Reopen this form to retry.",
-    "loadError": "Couldn't load classification options",
+    "loadError": "Classification options could not be loaded.",
     "saved": "Classification options saved",
     "retained": "Existing project classifications stay recorded.",
     "setupHelp": "Service lines and sectors on project forms. Removing one keeps it on existing projects.",
@@ -3375,7 +3375,7 @@
     "asAt": "As at",
     "noAccessTitle": "You don't have access to Reports",
     "noAccessSub": "Finance reports are available to Finance, Executive and Admin roles.",
-    "errorTitle": "Couldn't load Reports",
+    "errorTitle": "Reports could not be loaded.",
     "invalidRange": "Choose a start month on or before the as-at month, at most 24 months apart.",
     "emptyTitle": "No projects to report",
     "projectsAsAt": "Projects as at {{month}}",
@@ -3604,7 +3604,7 @@
       "emptyTitle": "No links yet",
       "emptySub": "Link a SharePoint or OneDrive file or folder to this case.",
       "emptySubReadOnly": "Nothing has been linked to this case.",
-      "errorTitle": "SharePoint links could not be loaded",
+      "errorTitle": "SharePoint links could not be loaded.",
       "errorSub": "Check your connection and try again.",
       "legacyNote": "Plain link, not from Microsoft 365",
       "openLegacy": "Open linked document",
@@ -3626,7 +3626,7 @@
       "heading": "Evidence documents",
       "headingFor": "Evidence documents for {{version}}",
       "link": "Link from Microsoft 365",
-      "loadError": "Evidence documents could not be loaded",
+      "loadError": "Evidence documents could not be loaded.",
       "loadErrorSub": "The budget figures are not affected. Try again.",
       "readOnlyActive": "Evidence is read-only: this version is Active. Archive it, then use Clone to revise to start a new draft.",
       "readOnlyArchived": "Evidence is read-only: this version is Archived. Clone it, or edit the existing draft, to link evidence there.",

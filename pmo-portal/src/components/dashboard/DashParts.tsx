@@ -351,7 +351,7 @@ export const DashboardWaitsOnYou: React.FC<{
       waiting={readWaiting || taskWaiting}
       readKey={readKey}
       error={error || taskError || taskRetrying}
-      errorTitle={taskError && !error ? t('hub.engineer.tasksError', "Couldn't load your tasks") : undefined}
+      errorTitle={taskError && !error ? t('hub.engineer.tasksError', 'Your tasks could not be loaded.') : undefined}
       retrying={taskRetrying}
       onRetry={retry}
       title={title}

@@ -14,7 +14,7 @@
   "amount": {
     "approveTitle": "Setujui batas kas yang diusulkan?",
     "current": "Batas kas saat ini: {{amount}}",
-    "error": "Gagal memuat perubahan batas kas",
+    "error": "Perubahan batas kas tidak dapat dimuat.",
     "history": {
       "amount": "Jumlah",
       "date": "Tanggal",
@@ -33,7 +33,7 @@
     "title": "Batas kas"
   },
   "approvals": {
-    "error": "Gagal memuat kas lapangan yang menunggu Anda",
+    "error": "Kas lapangan yang menunggu Anda tidak dapat dimuat.",
     "errorSub": "Yang lain di bawah tidak terpengaruh.",
     "heading": "Kas lapangan menunggu Anda ({{count}})",
     "label": "Kas lapangan menunggu Anda",
@@ -71,7 +71,7 @@
     "requestTitle": "Minta tambahan dana?"
   },
   "counts": {
-    "error": "Gagal memuat hitung kas",
+    "error": "Hitung kas tidak dapat dimuat.",
     "none": "Belum ada hitung kas yang dicatat.",
     "title": "Hitung kas",
     "loading": "Memuat hitungan kas…",
@@ -88,7 +88,7 @@
   "detail": {
     "active": "Aktif",
     "back": "Kas lapangan",
-    "errorTitle": "Gagal memuat kas lapangan ini",
+    "errorTitle": "Kas lapangan ini tidak dapat dimuat.",
     "notFound": "Kas lapangan tidak ditemukan",
     "notFoundSub": "Tidak ada, atau Anda tidak memiliki akses.",
     "position": "Posisi",
@@ -143,10 +143,10 @@
     "description": "Uang tunai di lokasi, per proyek: yang ada di tangan, yang keluar sebagai uang muka, dan yang menunggu tambahan dana.",
     "empty": "Belum ada kas lapangan",
     "emptySub": "Keuangan atau Admin menetapkan kas lapangan untuk proyek dan menunjuk pemegang kasnya.",
-    "error": "Gagal memuat kas lapangan",
+    "error": "Kas lapangan tidak dapat dimuat.",
     "errorSub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi.",
-    "custodianFilterError": "Gagal memuat filter pemegang kas",
-    "projectFilterError": "Gagal memuat filter proyek",
+    "custodianFilterError": "Filter pemegang kas tidak dapat dimuat.",
+    "projectFilterError": "Filter proyek tidak dapat dimuat.",
     "positionUnavailable": "Tidak tersedia",
     "rowLabel": "Buka {{project}}",
     "search": "Cari kas lapangan",
@@ -167,12 +167,12 @@
       "keep": "Pertahankan rencana"
     },
     "drawn": "Terpakai",
-    "error": "Gagal memuat rencana",
+    "error": "Rencana tidak dapat dimuat.",
     "exception": "Di luar rencana",
     "exceptions": "Pengecualian",
     "hideLines": "Sembunyikan baris",
     "late": "Disetujui setelah bulan dimulai",
-    "linesError": "Gagal memuat baris rencana",
+    "linesError": "Baris rencana tidak dapat dimuat.",
     "month": "Bulan",
     "new": "Rencana baru",
     "nextMonth": "Bulan depan ({{month}})",
@@ -220,11 +220,11 @@
     "pending": "Sedang diposting ke ERP",
     "failed": "Posting ERP gagal",
     "uncertain": "Posting ERP belum terkonfirmasi",
-    "error": "Status posting ERP tidak dapat dimuat",
+    "error": "Status posting ERP tidak dapat dimuat.",
     "truncated": "Status posting hanya ditampilkan untuk {{count}} transaksi pertama."
   },
   "receipts": {
-    "error": "Gagal memuat catatan ini",
+    "error": "Catatan ini tidak dapat dimuat.",
     "inRequest": "Dibayar, dalam permintaan tambahan dana",
     "none": "Belum ada yang dibebankan ke kas lapangan ini.",
     "replenished": "Dibayar, sudah diganti",
@@ -245,7 +245,7 @@
   "rep": {
     "actions": "Tindakan",
     "amount": "Jumlah",
-    "error": "Gagal memuat tambahan dana",
+    "error": "Tambahan dana tidak dapat dimuat.",
     "funding": "Pendanaan",
     "kind": "Jenis",
     "none": "Belum ada tambahan dana",
@@ -290,7 +290,7 @@
     "noPrices": "Tambahkan barisnya sendiri di rencana.",
     "nothingToStart": "Untuk memulai rencana, permintaan memerlukan keperluan dan total yang terlihat di atas nol dalam {{currency}}.",
     "skipped": "{{count}} permintaan tanpa keperluan, tanpa harga yang terlihat, atau dalam mata uang lain tidak dihitung dalam rencana.",
-    "error": "Permintaan pembelian terbuka tidak bisa dimuat",
+    "error": "Permintaan pembelian terbuka tidak dapat dimuat.",
     "noPurpose": "Keperluan belum diisi",
     "noWorkOrder": "Tanpa perintah kerja",
     "truncated": "Hanya {{count}} baris pertama yang ditampilkan.",

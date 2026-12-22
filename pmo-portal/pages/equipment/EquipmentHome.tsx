@@ -59,7 +59,7 @@ const MachinesView: React.FC = () => {
     >
       {problem && <p role="alert" className="px-3 pt-3 text-destructive-text">{problem}</p>}
       {assets.isPending && <ListState variant="loading" shape="table" rows={4} />}
-      {assets.isError && <ListState variant="error" title={t('equipment:availability.assetsError', "Couldn't load equipment")} onRetry={() => void assets.refetch()} />}
+      {assets.isError && <ListState variant="error" title={t('equipment:availability.assetsError', 'Equipment could not be loaded.')} onRetry={() => void assets.refetch()} />}
       {!assets.isPending && !assets.isError && rows.length === 0 && (
         <ListState variant="empty" title={t('equipment:usage.noMachines', 'No machines registered')}
           sub={may('create', 'equipmentAsset', writeCtx) ? t('equipment:home.emptyCan', 'Add the first machine with New equipment.') : t('equipment:usage.noMachinesSub', 'An Admin or Project Manager adds the machines.')}
@@ -70,7 +70,7 @@ const MachinesView: React.FC = () => {
       {canMetrics && <section className="space-y-2 p-3" aria-label={t('equipment:home.availabilityHeading', 'Availability this month')}>
         <h2 className="font-semibold">{t('equipment:home.availabilityHeading', 'Availability this month')}</h2>
         {target != null && <p>{t('equipment:availability.targetShort', 'target {{target}}%', { target })}</p>}
-        {metrics.isError ? <p role="alert">{t('equipment:availability.metricsError', 'Could not load metrics for this period.')} <Button onClick={() => void metrics.refetch()}>{t('common:ui.retry', 'Retry')}</Button></p>
+        {metrics.isError ? <p role="alert">{t('equipment:availability.metricsError', 'Metrics for this period could not be loaded.')} <Button onClick={() => void metrics.refetch()}>{t('common:ui.retry', 'Retry')}</Button></p>
           : assets.isError || assets.isPending || (!metrics.data && rows.length > 0) ? <p>{t('equipment:home.availabilityUnknown', 'Availability: — Unknown')}</p>
           : !metrics.data || metrics.data.length === 0 ? <p>{t('equipment:availability.metricsEmpty', 'No figures for this period')}</p>
           : <ul>{metrics.data.map((m) => <li key={`${m.asset_id}-${m.bucket_start}`}>{rows.find((a) => a.id === m.asset_id)?.code}: {m.availability_pct == null ? t('equipment:home.availabilityUnknown', 'Availability: — Unknown') : `${m.availability_pct}%`}{target != null && m.availability_pct != null && Number(m.availability_pct) < Number(target) && ` · ${t('equipment:availability.belowTarget', 'Below target')}`}</li>)}</ul>}
