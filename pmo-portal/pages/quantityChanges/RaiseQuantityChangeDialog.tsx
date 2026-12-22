@@ -10,7 +10,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useOverContract, useQuantityChangeMutations, useWorkOrderAllocatedLines, useWorkOrderRequestBudget } from '@/src/hooks/useQuantityChanges';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
-import { readQuantity } from '@/src/lib/stockFormat';
+import { quantityText, readQuantity } from '@/src/lib/stockFormat';
 import { limitReached, overLinesOnWorkOrder, validateRequestedQuantity, type RequestedQuantityError } from '@/src/lib/quantityChangeRules';
 import { useRequestedQuantityErrorText } from './requestedQuantityError';
 
@@ -72,7 +72,7 @@ export const RaiseQuantityChangeDialog: React.FC<{
     setLines((prev) => ({ ...prev, [id]: { ...(prev[id] ?? { quantity: '', reason: '' }), ...patch } }));
   const errorText = (e: RequestedQuantityError | 'required' | null, r: (typeof eligible)[number]) => {
     if (!e || !showErrors) return undefined;
-    return errorWords(e, { contract: r.contract_quantity, figure: figureOf(r) });
+    return errorWords(e, { contract: quantityText(r.contract_quantity), figure: quantityText(figureOf(r)) });
   };
 
   const submit = async (ev: React.FormEvent) => {
@@ -136,7 +136,7 @@ export const RaiseQuantityChangeDialog: React.FC<{
             <p className="text-muted-foreground">
               {t('raise.lineHelp', {
                 defaultValue: '{{kind}} {{figure}} against a contract quantity of {{contract}} {{unit}}',
-                kind: t(`over.kind.${r.over_progress ? 'progress' : 'forecast'}`), figure: figureOf(r), contract: r.contract_quantity, unit: r.unit,
+                kind: t(`over.kind.${r.over_progress ? 'progress' : 'forecast'}`), figure: quantityText(figureOf(r)), contract: quantityText(r.contract_quantity), unit: r.unit,
               })}
             </p>
             <TextField label={t('raise.requested', { defaultValue: 'Requested total quantity ({{unit}})', unit: r.unit })} inputMode="decimal"

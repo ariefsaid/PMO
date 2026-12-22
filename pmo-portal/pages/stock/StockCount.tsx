@@ -28,7 +28,7 @@ import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useStockDocument, useStockDocumentCosts, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockOnHand, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
-import { isPositiveDecimal, isWholeQuantity, readQuantity, parseUnitCost, subtractDecimal, unitCostFieldText } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, quantityText, readQuantity, parseUnitCost, subtractDecimal, unitCostFieldText } from '@/src/lib/stockFormat';
 import type { StockDocumentDetail, StockDocumentInput, StockLineCost, StockLineInput } from '@/src/lib/db/stockDocuments';
 
 type WriteOffKind = 'adjustment' | 'count';
@@ -85,10 +85,10 @@ const CountLineCard = React.memo(function CountLineCard({
       </FormGrid>
       {system !== undefined && (
         <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-          <div className="flex gap-2"><dt className="text-muted-foreground">{t('count.systemNow')}</dt><dd className="tabular-nums" data-testid={`system-${index}`}>{system} {unitCode}</dd></div>
+          <div className="flex gap-2"><dt className="text-muted-foreground">{t('count.systemNow')}</dt><dd className="tabular-nums" data-testid={`system-${index}`}>{quantityText(system)} {unitCode}</dd></div>
           {kind === 'count' && variance !== undefined && (
             <div className="flex gap-2"><dt className="text-muted-foreground">{t('count.variance')}</dt>
-              <dd className="font-semibold tabular-nums" data-testid={`variance-${index}`}>{variance === '0' || variance.startsWith('-') ? variance : `+${variance}`} {unitCode}</dd></div>
+              <dd className="font-semibold tabular-nums" data-testid={`variance-${index}`}>{variance === '0' || variance.startsWith('-') ? quantityText(variance) : `+${quantityText(variance)}`} {unitCode}</dd></div>
           )}
         </dl>
       )}

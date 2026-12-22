@@ -51,6 +51,8 @@ export const typedQuantityText = (raw: string, locale = getNumberLocale()): stri
   const plain = parseQuantity(raw, locale);
   return plain ? formatQuantity(plain, locale) : raw.trim();
 };
+/** A stored quantity in a sentence or a table, in the viewer's convention: "92.000" reads "92", never ninety-two thousand. */
+export const quantityText = (stored: string | number): string => formatQuantity(String(stored), getNumberLocale());
 /** A stored cost or quantity ("70.0000", "70.000") placed in a field in the viewer's convention ("70,0000" in Indonesian, never "70.000" read back as seventy thousand). Every digit is kept, so the field reads back as the same number. */
 export function unitCostFieldText(stored: string): string {
   const text = stored.trim();

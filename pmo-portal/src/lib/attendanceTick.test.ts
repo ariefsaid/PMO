@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { addFollower, buildTickRows, initialTickState, isoWeekStart, type TickState } from './attendanceTick';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
@@ -83,6 +83,16 @@ describe('attendance tick (#2528)', () => {
       { worker_id: 'w1', status: 'present', hours: 6, overtime_hours: 1, reason: null },
     ]);
     expect(state.people.w1).toEqual({ status: 'present', hours: '6', overtime: '1', reason: '' });
+  });
+
+  it('hours already held open in the person\'s number format and save unchanged', () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    const state = initialTickState(members.slice(0, 1), [{ worker_id: 'w1', status: 'present', hours: 7.5, overtime_hours: 1.25, reason: null }]);
+    expect(state.people.w1).toMatchObject({ hours: '7,5', overtime: '1,25' });
+    const saved = buildTickRows(state);
+    expect(saved.errors).toEqual({});
+    expect(saved.rows[0]).toMatchObject({ hours: 7.5, overtime_hours: 1.25 });
   });
 
   it('finds the Monday of a date', () => {

@@ -37,7 +37,7 @@ import {
 } from '@/src/hooks/useStock';
 import { parseRefusal } from '@/src/lib/refusals';
 import { AppError } from '@/src/lib/appError';
-import { isPositiveDecimal, isWholeQuantity, readQuantity, parseUnitCost, typedQuantityText } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, quantityText, readQuantity, parseUnitCost, typedQuantityText } from '@/src/lib/stockFormat';
 import type { StockDocumentInput, StockDocumentKind, StockLineInput } from '@/src/lib/db/stockDocuments';
 import StockCount from './StockCount';
 import { DateField } from '@/src/components/blocks/fields';
@@ -437,7 +437,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                         value={l.quantity}
                         onChange={(v) => setLine(l.key, { quantity: v })}
                         hideHelper={!(kind === 'return' && src)}
-                        helper={kind === 'return' && src ? t('form.issuedHelper', { qty: src.quantity, unit: stockUnitCode(src.item?.unit.code ?? '', t) }) : unitCodeOfLine(l) ? t('form.qtyUnitHelp', 'Enter the quantity in {{unit}}.', { unit: stockUnitCode(unitCodeOfLine(l), t) }) : undefined}
+                        helper={kind === 'return' && src ? t('form.issuedHelper', { qty: quantityText(src.quantity), unit: stockUnitCode(src.item?.unit.code ?? '', t) }) : unitCodeOfLine(l) ? t('form.qtyUnitHelp', 'Enter the quantity in {{unit}}.', { unit: stockUnitCode(unitCodeOfLine(l), t) }) : undefined}
                         error={fieldErrors[`qty${l.key}`]}
                       />
                       {kind === 'receive' && clientTag(l) && (

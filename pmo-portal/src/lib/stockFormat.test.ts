@@ -81,7 +81,7 @@ describe('parseQuantity reads a typed quantity in the viewer number convention',
     expect(parseQuantity('1.000', 'id-ID')).toBe('1000');
   });
   it('is empty for blank text', () => expect(parseQuantity('  ', 'id-ID')).toBe(''));
-  it.each([['id-ID', '1.5'], ['id-ID', '1,000.5'], ['id-ID', '1,5,5'], ['en-US', '1,5'], ['en-US', '1.000,5'], ['id-ID', '1,2345'], ['id-ID', 'abc'], ['id-ID', '0x10']])(
+  it.each([['id-ID', '1.5'], ['id-ID', '1,000.5'], ['id-ID', '1,5,5'], ['en-US', '1,5'], ['en-US', '1.000,5'], ['id-ID', '1,2345'], ['id-ID', 'abc'], ['id-ID', '0x10'], ['id-ID', '1e5'], ['en-US', '1e5']])(
     '%s refuses "%s" instead of guessing', (locale, typed) => expect(parseQuantity(typed, locale)).toBeNull());
   it('marks unreadable text so every digit check refuses it', () => {
     expect(readQuantity('1.5', 'id-ID')).toBe('?1.5');

@@ -17,6 +17,7 @@ import { allocationHeadroom } from '@/src/lib/workOrderSections';
 import { useSectionRefusal } from './useSectionRefusal';
 import type { SectionRollupRow } from '@/src/lib/repositories/workOrderSections';
 import { normalizeTypedDecimal } from '@/src/lib/format';
+import { quantityText } from '@/src/lib/stockFormat';
 
 interface Props { workOrderId: string; section: SectionRollupRow; onClose: () => void }
 
@@ -122,7 +123,7 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
           {mine.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
               <span className="min-w-0 flex-[1_1_8rem]">{nameOf(a.itemId)}</span>
-              <span className="tabular-nums">{a.quantity} {unit(a.itemId)}</span>
+              <span className="tabular-nums">{quantityText(a.quantity)} {unit(a.itemId)}</span>
               <Button type="button" variant="ghost" size="sm" onClick={() => void write(a.itemId, null)}>{t('materials.remove', 'Remove')}</Button>
             </li>
           ))}
@@ -132,7 +133,7 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
         <MaterialItemCombobox label={t('materials.item', 'Item')} value={itemId || null} onChange={setItemId} scope={scope} mayAddMaterial={may('create', 'stockItem')} />
         <TextField label={t('materials.quantity', 'Planned quantity')} inputMode="decimal" value={qty} onChange={setQty}
           helper={planWaiting ? t('materials.planLoading', 'Loading the work-order plan…') : headroom ? t('materials.headroom', 'Work-order plan {{plan}}; planned on other {{sections}} {{other}}; room {{room}}', {
-            plan: plan?.toFixed(3), other: headroom.allocated, room: headroom.remaining, sections: terms.sections.toLowerCase() }) : undefined}
+            plan: plan === undefined ? '' : quantityText(plan.toFixed(3)), other: quantityText(headroom.allocated), room: quantityText(headroom.remaining), sections: terms.sections.toLowerCase() }) : undefined}
           error={tried && (qty.trim() === '' || invalid) ? t('materials.format', 'Enter a quantity above zero, with up to 3 decimals.') : undefined} />
       </div>
     </EntityFormModal>

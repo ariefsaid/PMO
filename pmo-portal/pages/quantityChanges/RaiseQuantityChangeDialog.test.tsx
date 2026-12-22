@@ -59,7 +59,7 @@ describe('RaiseQuantityChangeDialog', () => {
     await userEvent.type(await screen.findByLabelText(/Requested total quantity/), '1030');
     await userEvent.type(screen.getByLabelText('Reason'), 'Rock');
     await userEvent.click(screen.getByRole('button', { name: 'Create draft' }));
-    expect(await screen.findByText(/Cannot be below 1040/)).toBeInTheDocument();
+    expect(await screen.findByText(/Cannot be below 1,040/)).toBeInTheDocument();
     expect(h.raise.mutateAsync).not.toHaveBeenCalled();
   });
 
