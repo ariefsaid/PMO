@@ -266,13 +266,14 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     expect(date.textContent).not.toContain('Open record');
   });
 
-  it('puts "show more" and "view in the cost ledger" on one row', () => {
+  it('shows one "view lines in cost ledger" link under a machine\'s four lines and no second "show more" link', () => {
     render(<Harness />);
     fireEvent.click(within(screen.getByTestId('wo-category-equipment')).getByRole('button'));
     fireEvent.click(within(screen.getByTestId('wo-category-item-equipment-0')).getByRole('button'));
-    const more = screen.getByRole('button', { name: 'Show 2 more lines' });
+    expect(screen.getAllByTestId(/^wo-category-line-/)).toHaveLength(4);
+    expect(screen.queryByRole('button', { name: /more lines/ })).toBeNull();
     const ledger = screen.getByRole('button', { name: /View 6 lines in cost ledger/ });
-    expect(more.closest('tr')).toBe(ledger.closest('tr'));
+    expect(ledger.className).not.toContain('underline');
   });
 
   it('says "Unknown" under the dash when a category has no plan, so the difference keeps its meaning', () => {
@@ -283,22 +284,16 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     expect(cells[2].textContent).toContain('Unknown');
   });
 
-  it('reveals remaining machine lines, preserves the ledger, and resets on collapse', () => {
+  it('reaches the machine\'s remaining lines through the ledger link and keeps four lines after a collapse', () => {
     render(<Harness />);
     fireEvent.click(within(screen.getByTestId('wo-category-equipment')).getByRole('button'));
     const item = within(screen.getByTestId('wo-category-item-equipment-0')).getByRole('button');
     fireEvent.click(item);
-    const more = screen.getByRole('button', { name: 'Show 2 more lines' });
-    expect(screen.getByTestId('wo-category-more-equipment-0').compareDocumentPosition(screen.getByTestId('wo-category-ledger-equipment-0')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(more);
-    expect(screen.getByTestId('wo-category-line-eq-1')).toBeInTheDocument();
-    expect(item).toHaveFocus();
-    expect(screen.queryByTestId('wo-category-more-equipment-0')).toBeNull();
     expect(screen.getByTestId('wo-category-ledger-equipment-0')).toBeInTheDocument();
+    expect(screen.queryByTestId('wo-category-more-equipment-0')).toBeNull();
     fireEvent.click(item);
     fireEvent.click(item);
-    expect(screen.queryByTestId('wo-category-line-eq-1')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Show 2 more lines' })).toBeInTheDocument();
+    expect(screen.getAllByTestId(/^wo-category-line-/)).toHaveLength(4);
   });
 
   it('reveals non-machine lines in batches and resets for a different work order', () => {
@@ -378,8 +373,8 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     fireEvent.click(within(welderCard).getByRole('button'));
     const lineCard = await screen.findByTestId('wo-category-line-eq-6');
     expect(within(lineCard).getByRole('link', { name: 'Buka catatan' })).toHaveAttribute('href', '/equipment/assets/asset-welder');
-    expect(screen.getByRole('button', { name: 'Tampilkan 2 baris lagi' })).toHaveClass('min-h-11', 'max-sm:pl-0');
-    expect(within(await screen.findByTestId('wo-category-ledger-equipment-0')).getByRole('button', { name: 'Lihat 6 baris di buku biaya' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tampilkan 2 baris lagi' })).toBeNull();
+    expect(within(await screen.findByTestId('wo-category-ledger-equipment-0')).getByRole('button', { name: 'Lihat 6 baris di buku biaya' })).toHaveClass('min-h-11', 'max-sm:pl-0');
   });
 
   it('keeps people who share a name separate while combining one person’s timesheet entries', () => {

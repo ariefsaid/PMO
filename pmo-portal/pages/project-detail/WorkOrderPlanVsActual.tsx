@@ -263,7 +263,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
     ({ text: marginText(m, currency), testId, tone: m.amount === null ? 'words' : m.amount.startsWith('-') && !/^-0(\.0+)?$/.test(m.amount) ? 'over' : undefined });
   const planShort = t('col.planShort', 'Plan');
   const actualShort = t('col.actualShort', 'Actual');
-  const diffShort = t('col.difference', 'Left or over');
+  const diffShort = t('col.difference', 'Difference');
   const legColumns = (leg: string) => [
     { key: `${leg}-plan`, label: planShort }, { key: `${leg}-actual`, label: actualShort }, { key: `${leg}-diff`, label: diffShort },
   ];

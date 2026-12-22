@@ -64,7 +64,8 @@ describe('PlanVsActualSection', () => {
     void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, interpolation: { escapeValue: false },
       resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     render(<I18nextProvider i18n={i18n}><PlanVsActualSection workOrderId="A" query={ok(data([wo('A', 'WO-1')], [line({ workOrderId: 'A', amount: '1500000.00' })]))} disciplines={discs} /></I18nextProvider>);
-    expect(screen.getAllByText('Biaya langsung').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Total biaya langsung').length).toBeGreaterThan(0);
+    expect(screen.getByRole('columnheader', { name: 'Selisih' })).toBeInTheDocument();
     expect(screen.getAllByText('Biaya bersama').length).toBeGreaterThan(0);
     expect(screen.getByTestId('wo-page-pva-direct').textContent).toMatch(/1\.500\.000/);
   });
@@ -153,10 +154,10 @@ describe('category breakdown', () => {
     const d = data([wo('A', '1')], [line({ workOrderId: 'A', source: 'equipment_usage', amount: '10.00' }), line({ workOrderId: 'A', source: 'vendor_bill', amount: '20.00' })]);
     render(<PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} />);
     const rows = within(screen.getByTestId('wo-page-pva-categories')).getAllByRole('row');
-    // The shared cost row now sits under the subtotal, inside the breakdown table.
-    expect(rows).toHaveLength(6);
-    expect(rows[5].textContent).toContain('Shared cost');
-    expect(rows[1].textContent).toContain('Direct cost');
+    // No category has a plan, so there is no comparable subtotal row. The shared cost row closes the table.
+    expect(rows).toHaveLength(5);
+    expect(rows[4].textContent).toContain('Shared cost');
+    expect(rows[1].textContent).toContain('Total direct cost');
     expect(rows[2].textContent).toContain('No plan');
     expect(rows[2].textContent).toContain('Unknown');
   });
@@ -187,8 +188,9 @@ describe('category actual basis', () => {
   it('shows the empty state and a working costs destination when no direct category exists', () => {
     render(<MemoryRouter><CategoryBreakdown hasRecords={false} currency="IDR" directPlan={null} directActual="0.00" rows={[]} /></MemoryRouter>);
     expect(screen.getByText('No costs are recorded for this work order yet.')).toBeTruthy();
-    // The total row stays, so a real zero is never hidden behind the empty line.
-    expect(screen.getByTestId('wo-page-pva-direct')).toBeTruthy();
+    // Empty with no plan is one message and its link: no table of empty rows.
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByTestId('wo-page-pva-direct')).toBeNull();
     expect(screen.getByRole('link', { name: 'Open costs' })).toHaveAttribute('href', '/expenses');
   });
   it('keeps a real zero when a counted category exists', () => {
@@ -208,7 +210,7 @@ it('keeps labelled plan, actual and difference in the phone card when plans are 
   const row = screen.getByTestId('wo-category-equipment');
   expect(within(row).getByText('Plan')).toBeVisible();
   expect(within(row).getByText('Actual')).toBeVisible();
-  expect(within(row).getByText('Left or over')).toBeVisible();
+  expect(within(row).getByText('Difference')).toBeVisible();
 });
 
 
@@ -282,11 +284,10 @@ describe.each([
     expect(direct.textContent).toContain(formatTableMoney('120.00', 'USD'));
     expect(direct.textContent).toContain(formatTableMoney('20.00', 'USD'));
   });
-  it('distinguishes no comparable pairs from a real zero', () => {
+  it('draws no subtotal row when no category has a comparable pair', () => {
     renderCategories([{ id: 'labour', plan: null, actual: '0.00' }, { id: 'equipment', plan: '0.00', actual: null }]);
-    const row = screen.getByTestId('wo-category-subtotal');
-    expect(row.textContent).toContain(none);
-    expect(row.textContent).not.toContain(formatTableMoney('0.00', 'USD'));
+    expect(screen.queryByTestId('wo-category-subtotal')).toBeNull();
+    expect(screen.queryByText(none)).toBeNull();
   });
   it('shows a known zero pair as a real subtotal', () => {
     renderCategories([{ id: 'labour', plan: '0.00', actual: '0.00' }]);

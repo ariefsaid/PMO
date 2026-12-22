@@ -23,7 +23,7 @@
     "planShort": "Plan",
     "actualShort": "Actual",
     "cost": "Cost",
-    "difference": "Left or over"
+    "difference": "Difference"
   },
   "costUnknown": "Cost unknown",
   "crewHours": "Crew hours",
@@ -286,6 +286,7 @@
   "categories": {
     "section": "Cost by category",
     "atPlan": "At plan",
+    "directTotal": "Total direct cost",
     "comparableSubtotal": "Comparable categories subtotal",
     "noComparable": "No comparable categories",
     "title": "Cost by category",
@@ -322,7 +323,7 @@
     "revenue": "Billed revenue",
     "margin": "Direct margin",
     "result": "After shared cost",
-    "planBasis": "Direct cost for this work order",
+    "planBasis": "Direct cost, whole work order",
     "actualBasis": "Recorded direct cost",
     "overBasis": "Over the direct cost plan",
     "leftBasis": "Remaining direct cost plan",
