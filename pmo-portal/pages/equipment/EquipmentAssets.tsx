@@ -1,6 +1,7 @@
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { listCountText } from '@/src/lib/ui/listCount';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -96,7 +97,7 @@ const EquipmentAssetsPage: React.FC = () => {
       title={t('equipment:assets.title', 'Assets')}
       count={matchingTotal}
       toolbarCount={filtering && !hasNextPage && matchingTotal !== undefined && (exactTotal === undefined || exactTotal === loaded.length)
-        ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: rows.length, total: exactTotal ?? loaded.length })
+        ? listCountText(t, { shown: rows.length, total: exactTotal ?? loaded.length, noun: t('equipment:assets.countNoun', { count: exactTotal ?? loaded.length, defaultValue_one: 'asset', defaultValue_other: 'assets' }) })
         : undefined}
       countLine={matchingTotal !== undefined ? t('equipment:assets.countLine', { count: matchingTotal, defaultValue_one: '{{count}} asset', defaultValue_other: '{{count}} assets' })
         : !isPending && !isError && hasNextPage && !partialMiss ? t('equipment:assets.loadedCount', { count: loaded.length, defaultValue: '{{count}} assets loaded, more available' }) : undefined}

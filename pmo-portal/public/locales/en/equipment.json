@@ -29,6 +29,8 @@
     "usageOnly": "Usage recorded; no costing set"
   },
   "assets": {
+    "countNoun_one": "asset",
+    "countNoun_other": "assets",
     "overview": "Overview",
     "countLine_one": "{{count}} asset",
     "countLine_other": "{{count}} assets",
@@ -348,6 +350,8 @@
     "unitsOption": "Logged hours or days"
   },
   "expiry": {
+    "countNoun_one": "document",
+    "countNoun_other": "documents",
     "title": "Expiring documents",
     "subject": "Person / equipment",
     "filterSubject": "Subject",

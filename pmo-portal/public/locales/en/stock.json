@@ -1,4 +1,6 @@
 {
+  "countNoun_one": "item",
+  "countNoun_other": "items",
   "nav": "Stock",
   "setup": {
     "unitsCount_one": "{{count}} unit",

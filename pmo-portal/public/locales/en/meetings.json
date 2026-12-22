@@ -1,4 +1,6 @@
 {
+  "countNoun_one": "meeting",
+  "countNoun_other": "meetings",
   "editor": {
     "unavailable": "The minutes editor could not load.",
     "retry": "Retry editor"

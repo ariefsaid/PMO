@@ -1,4 +1,6 @@
 {
+  "countNoun_one": "barang",
+  "countNoun_other": "barang",
   "nav": "Stok",
   "setup": {
     "unitsCount_one": "{{count}} satuan",
