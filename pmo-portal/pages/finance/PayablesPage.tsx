@@ -140,7 +140,7 @@ const PayablesPage: React.FC = () => {
       key: 'supplier',
       header: t('financeHub:hub.supplier', 'Supplier'),
       kind: 'text',
-      size: 280, minSize: 220, maxSize: 320,
+      size: 220, minSize: 190, maxSize: 230,
       rowHeader: true,
       cell: (row) => <QueueClientCell name={row.procurement.vendor?.name ?? t('financeHub:hub.unknownSupplier', 'Supplier not recorded')} project={row.procurement.project ? projectDisplayName(row.procurement.project) : null} manager={projectManagers.get(row.procurement.project_id ?? '') ?? ''} />,
       exportValue: (row) => row.procurement.vendor?.name ?? '',
@@ -149,7 +149,7 @@ const PayablesPage: React.FC = () => {
       key: 'procurement',
       header: t('financeHub:hub.fix.payables.procurement', 'Procurement'),
       kind: 'text',
-      size: 160, maxSize: 190,
+      size: 124, minSize: 110, maxSize: 150,
       cell: (row) => <div className="min-w-0 max-w-[11rem]"><div className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium" title={row.procurement.title}>{row.procurement.title}</div><div className={row.procurement.code ? 'record-id' : 'text-control text-muted-foreground'}>{procurementReference(row)}</div></div>,
       exportValue: (row) => `${row.procurement.title} · ${procurementReference(row)}`,
     },
@@ -170,7 +170,7 @@ const PayablesPage: React.FC = () => {
       header: t('procurement:paymentChannel.columnHeader', 'Payment channel'),
       keepWhenBlank: true,
       kind: 'text' as const,
-      size: 72, minSize: 72,
+      size: 132, minSize: 132, maxSize: 140,
       cell: (row: PayableRow) => <span className="min-w-0 truncate text-muted-foreground">{channelNames.data?.[row.procurement.id] ?? '—'}</span>,
       exportValue: (row: PayableRow) => channelNames.data?.[row.procurement.id] ?? '',
     }] : []),
@@ -216,7 +216,7 @@ const PayablesPage: React.FC = () => {
       exportValue: (row) => (row.amount === null ? '' : row.amount / 100),
     },
     {
-      key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 196, minSize: 184,
+      key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 190, minSize: 190,
       cell: (row) => <NextStepButton tone={statusOf(row) === 'scheduled' ? 'accent' : 'warning'} aria-label={t('financeHub:hub.fix.payables.reviewSupplier', 'Review: {{supplier}}', { supplier: row.procurement.vendor?.name ?? row.procurement.title })} onClick={(event) => { event.stopPropagation(); navigate(`/procurement/${row.procurement.id}`, { state: { recordContext: { origin: 'finance-payables' } } }); }}>{t('financeHub:hub.fix.payables.review', 'Review')}</NextStepButton>,
     },
   ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, statusOf, navigate]);
@@ -393,7 +393,7 @@ const PayablesPage: React.FC = () => {
           {columns.filter((column) => column.key !== 'supplier' && column.kind !== 'actions' && !columnVisibility.hiddenColumns.has(column.key)).map((column) => {
             const value = column.cell(row);
             return value == null || value === false || value === '' ? null : (
-              <div key={column.key} className="min-w-0"><dt className="text-label text-muted-foreground">{column.header}</dt><dd className="min-w-0 [&>div]:items-start [&>div]:text-left">{value}</dd></div>
+              <div key={column.key} className={column.key === 'status' ? 'col-span-2 min-w-0' : 'min-w-0'}><dt className="text-label text-muted-foreground">{column.header}</dt><dd className={column.key === 'status' ? 'min-w-0 [&>*]:max-w-none [&_.truncate]:overflow-visible [&_.truncate]:text-clip' : 'min-w-0 [&>div]:items-start [&>div]:text-left'}>{value}</dd></div>
             );
           })}
         </dl>}

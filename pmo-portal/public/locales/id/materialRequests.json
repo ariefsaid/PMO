@@ -216,6 +216,8 @@
     "open": "Buka permintaan"
   },
   "list": {
+    "searchPlaceholder": "Cari permintaan material…",
+    "search": "Cari permintaan material",
     "all": "Semua permintaan",
     "anyStatus": "Semua status",
     "columns": {

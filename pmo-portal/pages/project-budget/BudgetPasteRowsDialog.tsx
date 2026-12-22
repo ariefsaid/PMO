@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { FormPanel } from '@/src/components/blocks/form';
 import { Table } from '@/src/components/shadcn/table';
 import { StickyTableHeader, TableFrame } from '@/src/components/templates/table';
@@ -101,7 +102,9 @@ const BudgetPasteRowsDialog: React.FC<BudgetPasteRowsDialogProps> = ({
   const ambiguousRowNumbers = new Set(ambiguousRows.map((row) => row.rowNumber));
   const [confirmedKey, setConfirmedKey] = useState('');
   const ambiguityConfirmed = ambiguousRows.length === 0 || confirmedKey === ambiguousKey;
-  const canSave = hasInput && validRows.length > 0 && ambiguityConfirmed && !hasResults && !paste.isSaving;
+  // Empty input, an unconfirmed ambiguity and a finished save keep Save off. Rows that are all wrong are a format fault: Save stays on and a press says so at the field.
+  const [noneValidPressed, setNoneValidPressed] = useState(false);
+  const canSave = hasInput && preview.errors.length === 0 && ambiguityConfirmed && !hasResults && !paste.isSaving;
   const unresolved = results.some((r) => r.status !== 'created');
   const dirty = (hasInput && !hasResults) || unresolved;
   useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
@@ -147,6 +150,7 @@ const BudgetPasteRowsDialog: React.FC<BudgetPasteRowsDialogProps> = ({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSave) return;
+    if (validRows.length === 0) { setNoneValidPressed(true); focusFirstInvalid(); return; } // nothing is saved
     void paste.save(validRows.map((row) => ({
       rowNumber: row.rowNumber,
       category: row.category as PasteBudgetCategory,
@@ -207,7 +211,8 @@ const BudgetPasteRowsDialog: React.FC<BudgetPasteRowsDialogProps> = ({
           label={t('budgetPaste.textLabel', 'Rows pasted from a spreadsheet')}
           helper={t('budgetPaste.textHelper', 'Copy cells from any spreadsheet and paste them here. Up to 500 rows. Numbers use a dot for decimals; commas may group thousands.')}
           value={text}
-          onChange={(value) => { setText(value); setAliases({}); }}
+          onChange={(value) => { setText(value); setAliases({}); setNoneValidPressed(false); }}
+          error={noneValidPressed && validRows.length === 0 ? t('budgetPaste.noValidRows', 'No row can be saved yet. Fix the rows marked invalid below, or paste again.') : undefined}
           rows={5}
           fullWidth
         />

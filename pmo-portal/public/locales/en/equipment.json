@@ -180,6 +180,7 @@
     "currency": "Currency",
     "rentedFrom": "Rental start",
     "endPeriod": "End rental period",
+    "endBeforeStart": "The last rental day cannot be before the rental start.",
     "lastRentalDay": "Last rental day",
     "confirmEnd": "Confirm end date",
     "periodEnded": "Rental period ended",

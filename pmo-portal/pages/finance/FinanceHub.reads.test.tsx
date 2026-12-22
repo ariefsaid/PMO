@@ -83,9 +83,9 @@ describe('Finance page reads', () => {
     const link = screen.queryByRole('link', { name: 'Set up in Administration' });
     if (as === 'Admin') {
       expect(link).toHaveAttribute('href', '/administration/setup-workflows');
-      // A gear icon in the header, named for assistive technology only.
+      // A gear icon with the visible words beside it, in the header.
       expect(link?.querySelector('svg')).not.toBeNull();
-      expect(link).toHaveTextContent('');
+      expect(link).toHaveTextContent('Set up in Administration');
     } else expect(link).toBeNull();
   });
 

@@ -1,4 +1,11 @@
 {
+  "saveToast": {
+    "none": "Tidak ada yang perlu disimpan",
+    "noneDetail": "Tidak ada perubahan sejak penyimpanan terakhir",
+    "saved": "Lembar waktu tersimpan",
+    "count_one": "{{count}} perubahan tersimpan",
+    "count_other": "{{count}} perubahan tersimpan"
+  },
   "dailyTotal": "Total harian (jam)",
   "totalColumn": "Total (jam)",
   "projectColumn": "SPK dan proyek",

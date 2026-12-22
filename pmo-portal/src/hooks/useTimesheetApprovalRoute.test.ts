@@ -94,7 +94,7 @@ describe('FR-WAIT-006 timesheetWaitingForText — route facts, not a flat label'
         { id: 'm', name: 'Ani', role: 'line_manager' },
         { id: 'a', name: 'Budi', role: 'Admin' },
       ],
-    }, t.t, labels)).toBe('Waiting for Ani, line manager or Admin');
+    }, t.t, labels)).toBe('Waiting for Ani (line manager) or Admin');
   });
 
   it('names the actual Admin and Executive people with their current roles when no manager is assigned', () => {
@@ -104,7 +104,7 @@ describe('FR-WAIT-006 timesheetWaitingForText — route facts, not a flat label'
         { id: 'a', name: 'Budi', role: 'Admin' },
         { id: 'e', name: 'Cici', role: 'Executive' },
       ],
-    }, t.t, labels)).toBe('Waiting for Budi, Admin or Cici, Executive');
+    }, t.t, labels)).toBe('Waiting for Budi (Admin) or Cici (Executive)');
   });
 
   it('falls back to the role word when the server supplies a blank full_name (never a fabricated name)', () => {
@@ -142,7 +142,7 @@ describe('FR-WAIT-006 timesheetWaitingForText — route facts, not a flat label'
         { id: 'm', name: 'Ani', role: 'line_manager' },
         { id: 'a', name: 'Budi', role: 'Admin' },
       ],
-    }, t.t, idLabels)).toBe('Menunggu Ani, manajer langsung atau Admin');
+    }, t.t, idLabels)).toBe('Menunggu Ani (manajer langsung) atau Admin');
     await t.changeLanguage('en');
   });
 });

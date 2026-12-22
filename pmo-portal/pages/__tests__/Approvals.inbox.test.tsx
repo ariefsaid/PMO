@@ -486,6 +486,93 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     expect(screen.getByTestId('approval-location')).toHaveTextContent('/expenses/ex1');
   });
 
+  describe('E06-REQ-13: an approver\'s own submitted claim', () => {
+    const ownClaim = { claim: { id: 'own1', created_at: '2026-06-03', status: 'Submitted', claimant_id: 'me', claim_number: 'EXP-9', title: 'My taxi', amount: 90, currency: 'USD', claimant: { full_name: 'Me' } }, route: { route: 'flat', approvers: [] } };
+    const otherClaim = { claim: { id: 'ex2', created_at: '2026-06-04', status: 'Submitted', claimant_id: 'other', claim_number: 'EXP-2', title: 'Colleague hotel', amount: 300, currency: 'USD', claimant: { full_name: 'Colleague' } }, route: { route: 'flat', approvers: [] } };
+
+    it('lists the claim, opens it locked with the reason, and leaves nothing else waiting', async () => {
+      procState.data = [];
+      tsState.data = [];
+      expenseState.data = [ownClaim];
+      const user = userEvent.setup();
+      renderAs('Project Manager');
+      expect(screen.getByTestId('approvals-caught-up')).toBeInTheDocument();
+      const queue = screen.getByRole('region', { name: /Approvals queue/i });
+      const row = within(queue).getByRole('button', { name: /My taxi/i });
+      expect(within(queue).getByText('You submitted this claim')).toBeInTheDocument();
+      expect(within(queue).getByRole('checkbox', { name: /My taxi/i })).toBeDisabled();
+      await user.click(row);
+      // The decision bar sits in its own frame below the preview, so these read the whole page.
+      expect(screen.getByText('You submitted this claim. Another user must approve it.')).toBeInTheDocument();
+      expect(screen.getByText('Approving your own request is not allowed.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Reject$/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
+    });
+
+    it('select-all and bulk approval never take it: no box is ticked for it and no decision call names it', async () => {
+      expenseState.data = [ownClaim];
+      const user = userEvent.setup();
+      renderAs('Project Manager', '/approvals?scope=all');
+      const own = screen.getByRole('checkbox', { name: /My taxi/i });
+      await user.click(screen.getByRole('checkbox', { name: 'Select all eligible items' }));
+      expect(own).toBeDisabled();
+      expect(own).not.toBeChecked();
+      await user.click(screen.getByRole('button', { name: 'Approve 2 items' }));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Approve 1$/i }));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Approve 1$/i }));
+      expect(JSON.stringify([...bulkPurchase.mock.calls, ...bulkSheet.mock.calls])).not.toContain('own1');
+    });
+
+    it('has no keyboard decision: pressing Enter or A on the opened claim decides nothing', async () => {
+      procState.data = [];
+      tsState.data = [];
+      expenseState.data = [ownClaim];
+      const user = userEvent.setup();
+      renderAs('Project Manager');
+      await user.click(screen.getByRole('button', { name: /My taxi/i }));
+      await user.keyboard('{Enter}a');
+      expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /^Reject$/i })).toBeDisabled();
+    });
+
+    it('the page does not open it by itself when it is the only item', async () => {
+      procState.data = [];
+      tsState.data = [];
+      expenseState.data = [ownClaim];
+      renderAs('Project Manager');
+      expect(screen.queryByTestId('approvals-preview-region')?.getAttribute('data-return-row') ?? null).not.toBe('expense:own1');
+    });
+
+    it('on the phone the opened claim shows both buttons off with the reason', async () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() })) as typeof window.matchMedia;
+      try {
+        procState.data = [];
+        tsState.data = [];
+        expenseState.data = [ownClaim];
+        const user = userEvent.setup();
+        renderAs('Project Manager');
+        expect(screen.queryByText('Approving your own request is not allowed.')).not.toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: /My taxi/i }));
+        expect(screen.getByText('Approving your own request is not allowed.')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Reject$/i })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
+      } finally { window.matchMedia = original; }
+    });
+
+    it('lists it after the items that wait for the person and never counts it', () => {
+      procState.data = [];
+      expenseState.data = [ownClaim, otherClaim];
+      renderAs('Project Manager');
+      const queue = screen.getByRole('region', { name: /Approvals queue/i });
+      const names = within(queue).getAllByRole('button').map((b) => b.textContent ?? '');
+      const own = names.findIndex((n) => /My taxi/.test(n));
+      expect(own).toBeGreaterThan(names.findIndex((n) => /Colleague hotel/.test(n)));
+      expect(own).toBeGreaterThan(names.findIndex((n) => /Anita Rao/.test(n)));
+      expect(screen.getByText('2 approvals waiting')).toBeInTheDocument();
+    });
+  });
+
   it('L3-APPROVALS: ?scope=timesheets deep-links straight to the timesheets queue with neutral policy guidance', () => {
     renderAs('Project Manager', '/approvals?scope=timesheets');
     const preview = screen.getByRole('region', { name: /Approval preview/i });

@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { useSettingsListDrafts } from './useSettingsListDrafts';
 import { Table } from '@/src/components/shadcn/table';
 import React, { useState } from 'react';
@@ -89,6 +90,7 @@ export default function CostDisciplines() {
   return <section aria-label={title} className="grid gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6">
     <div>
       <h3 className="text-base font-semibold">{title}</h3>
+      <p className="mt-1 text-sm text-muted-foreground">{t('workOrderCost:disciplines.subline', 'Trades and work types on cost lines')}</p>
     </div>
     <div className="min-w-0 space-y-3">
       {canCreate && rows.length > 0 && <Button disabled={drafts.saving || query.isError || !query.data || query.isFetching} variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrderCost:disciplines.add', 'Add discipline')}</Button>}
@@ -173,16 +175,18 @@ const DisciplineForm: React.FC<{
   const codeError = input.code.length > DISCIPLINE_CODE_MAX ? t('workOrderCost:disciplines.tooLong', 'Use {{max}} characters or fewer.', { max: DISCIPLINE_CODE_MAX }) : undefined;
   const nameError = input.name.length > DISCIPLINE_NAME_MAX ? t('workOrderCost:disciplines.tooLong', 'Use {{max}} characters or fewer.', { max: DISCIPLINE_NAME_MAX }) : undefined;
   const unchanged = target.mode === 'edit' && input.code === target.row.code && input.name === target.row.name;
-  const invalid = !input.code || !input.name || Boolean(codeError || nameError) || unchanged;
+  const missing = !input.code || !input.name || unchanged;
+  const wrongFormat = Boolean(codeError || nameError); // shown at its field; the primary stays enabled and the press moves focus there
   const submitLabel = target.mode === 'create' ? t('workOrderCost:disciplines.add', 'Add discipline') : t('workOrderCost:disciplines.save', 'Save discipline');
   return <EntityFormModal open
     title={target.mode === 'create' ? t('workOrderCost:disciplines.addTitle', 'Add a discipline') : t('workOrderCost:disciplines.editTitle', 'Edit discipline')}
-    submitLabel={submitLabel} submitDisabled={invalid || pending} loading={pending}
+    submitLabel={submitLabel} submitDisabled={missing || pending} loading={pending}
     dirty={input.code !== initial.code || input.name !== initial.name} submitError={submitError}
     onClose={onClose}
     onSubmit={(e) => {
       e.preventDefault();
-      if (invalid) return;
+      if (missing) return;
+      if (wrongFormat) { focusFirstInvalid(); return; }
       setSubmitError(null);
       onSave(input).catch((error: unknown) => setSubmitError(classifyMutationError(error, refusals)));
     }}>

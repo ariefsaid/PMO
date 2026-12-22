@@ -18,6 +18,12 @@ describe('approval work-list items (what · who · amount · how long)', () => {
     const entry = { key: 'expense:e1', kind: 'expense', createdAt: '2026-11-12T08:00:00Z', row: { claim: { id: 'e1', title: 'Taxi', claimant: { full_name: 'Ari' }, amount: 25, currency: 'USD', float: null }, route: null } } as unknown as ApprovalPopulationEntry;
     expect(approvalItem(entry, t, now)).toMatchObject({ what: 'Taxi', who: 'Ari', days: 0, href: '/expenses/e1' });
   });
+  it('a database-listed entry writes a date inside its title as a day, not as 2026-12-20', () => {
+    const entry = { key: 'daily_report:r1', kind: 'daily_report', createdAt: '2026-11-12T08:00:00Z', row: { kind: 'daily_report', recordId: 'r1', projectId: null, title: 'WO-1 · Ground screw piling · 2026-12-20', createdAt: '2026-11-12T08:00:00Z' } } as unknown as ApprovalPopulationEntry;
+    const what = approvalItem(entry, t, now).what;
+    expect(what).not.toContain('2026-12-20');
+    expect(what).toMatch(/20 Dec( 2026)?$/);
+  });
   it('a timesheet says whose and which week, has no amount (never a 0) and opens the timesheet approvals', () => {
     const entry = { key: 'timesheets:t1', kind: 'timesheets', createdAt: '2026-11-09', row: { id: 't1', week_start_date: '2026-11-02', owner: { full_name: 'Ivan', manager_id: null } } } as unknown as ApprovalPopulationEntry;
     const item = approvalItem(entry, t, now);

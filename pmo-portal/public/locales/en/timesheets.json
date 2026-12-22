@@ -1,4 +1,11 @@
 {
+  "saveToast": {
+    "none": "Nothing to save",
+    "noneDetail": "No changes since the last save",
+    "saved": "Timesheet saved",
+    "count_one": "{{count}} change saved",
+    "count_other": "{{count}} changes saved"
+  },
   "dailyTotal": "Daily total (hours)",
   "totalColumn": "Total (hours)",
   "projectColumn": "Work order and project",

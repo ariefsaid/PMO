@@ -215,7 +215,9 @@ describe('SalesPipeline header + funnel (AC-SP-202)', () => {
     const f = within(funnel);
     expect(f.getByText('Leads')).toBeInTheDocument();
     expect(f.getByText('Negotiation')).toBeInTheDocument();
-    expect(f.queryByText(/Won/)).toBeNull();
+    // The outcome links ("Won 1 all time") sit on the summary's title line, so check there is no Won or Lost stage.
+    expect(f.queryByText(/^Won$/)).toBeNull();
+    expect(f.queryByText(/^Lost$/)).toBeNull();
   });
 
   it('AC-1117: the weighted total test id is preserved and sums only the open stages', () => {
@@ -978,9 +980,8 @@ describe('SalesPipeline stage band: one scale, counts out of the money row', () 
     const caption = screen.getByTestId('pipeline-open-count');
     expect(caption).toHaveTextContent('3 projects');
     expect(screen.getByTestId('pipeline-open-value')).toContainElement(caption);
-    // The figure sits in its own tile, with the count in the tile footer, outside the figure.
-    expect(caption.closest('[data-kpi-footer]')).not.toBeNull();
-    expect(figure.closest('[data-kpi-figure]')).not.toBeNull();
+    // The figure sits in its own cell of the shared figure strip, with the count as its caption, outside the figure.
+    expect(figure.contains(caption)).toBe(false);
   });
 });
 

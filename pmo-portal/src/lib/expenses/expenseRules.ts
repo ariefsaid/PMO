@@ -84,4 +84,10 @@ export function claimsAwaitingViewer<T extends AwaitingRow>(rows: T[], userId: s
   return rows.filter((r) => isAwaitingViewer(r, userId, realRole));
 }
 
+/** The person's own Submitted claim, shown locked in the approvals queue. It never waits for them, so it is not `isAwaitingViewer`. */
+export function ownClaimsForViewer<T extends AwaitingRow>(rows: T[], userId: string | null | undefined, realRole: Role | null | undefined): T[] {
+  if (!userId || !realRole || !APPROVAL_RANK.includes(realRole)) return [];
+  return rows.filter((r) => r.claim.status === 'Submitted' && r.claim.claimant_id === userId);
+}
+
 export const AGING_BUCKETS: readonly AgingBucket[] = ['0-30', '31-60', '61-90', '90+'];

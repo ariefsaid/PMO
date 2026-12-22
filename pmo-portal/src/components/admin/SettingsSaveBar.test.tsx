@@ -54,5 +54,7 @@ describe('Administration save bar states', () => {
     expect(alert).toHaveTextContent('Some changes were not saved. Try again.');
     expect(alert.querySelector('svg')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+    // The failure line replaces the count line, as drawn.
+    expect(screen.queryByText(/unsaved change/)).toBeNull();
   });
 });

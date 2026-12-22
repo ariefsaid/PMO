@@ -93,7 +93,7 @@ const TaskDetail: React.FC = () => {
 
   const backLabel = returnPath?.startsWith('/my-tasks')
     ? tCommon('nav.myTasks', 'My tasks')
-    : tTasks('detail.backToTasks', 'Back to tasks');
+    : tTasks('detail.backToTasks', 'tasks');
 
   const goBack = () => {
     if (returnPath) {

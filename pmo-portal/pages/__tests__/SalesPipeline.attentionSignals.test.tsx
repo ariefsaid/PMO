@@ -234,9 +234,9 @@ describe('AC-IXD-PIPE-W5-C5 — Pipeline table attention signals (N14)', () => {
 
     renderPage();
 
-    const attentionCard = screen.getByRole('region', { name: 'Needs attention' });
-    expect(attentionCard).toHaveTextContent('Nothing is stale');
-    expect(attentionCard).not.toHaveTextContent('Untouched for 45 days');
+    // The attention card is drawn only when at least one deal waits (ticket E09-REQ-23); the figure stays.
+    expect(screen.queryByRole('region', { name: 'Needs attention' })).toBeNull();
+    expect(screen.queryByText('Untouched for 45 days')).toBeNull();
   });
 
   it('AC-IXD-PIPE-W5-C5-6: "Needs attention" filter excludes deals with last_update < 30 days ago', async () => {

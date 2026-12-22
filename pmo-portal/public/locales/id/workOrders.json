@@ -22,7 +22,7 @@
     "zeroValue": "Belum ada nilai pesanan",
     "progressFailed": "Progres tidak dapat dimuat.",
     "loading": "Memuat…",
-    "zeroProgress": "Belum ada progres tercatat",
+    "zeroProgress": "Belum ada kemajuan diterima",
     "hiddenValue": "Nilai pesanan disembunyikan untuk peran Anda. Minta akses kepada administrator.",
     "hiddenFix": "Minta akses kepada administrator",
     "progress": "Kemajuan",
@@ -647,6 +647,7 @@
   "decision": {
     "cancelActorLoading": "Memuat nama…",
     "cancelActorUnavailable": "Nama tidak tersedia",
+    "issue": "Terbitkan $t(common:terms.clientWorkOrder)",
     "cancel": "Batalkan $t(common:terms.clientWorkOrder)",
     "cancelReason": "Alasan pembatalan",
     "cancelHelper": "Pembatalan bersifat final. Alasannya tetap tercatat pada $t(common:terms.clientWorkOrder) ini.",

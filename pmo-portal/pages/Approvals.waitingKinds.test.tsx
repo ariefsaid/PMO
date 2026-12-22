@@ -281,7 +281,7 @@ describe('the inbox lists the decisions the database says are waiting', () => {
       };
       renderPage('leave');
       expect(screen.getByText('The selected queue could not be loaded.')).toBeInTheDocument();
-      expect(screen.getByText("Try again to refresh this queue.")).toBeInTheDocument();
+      expect(screen.getByText(/Try again to refresh this queue\./)).toBeInTheDocument();
       const retryBtn = within(screen.getByTestId('approvals-waiting-error')).getByRole('button', { name: /retry/i });
       await userEvent.click(retryBtn);
       expect(refetchLeave).toHaveBeenCalled();
@@ -301,7 +301,7 @@ describe('the inbox lists the decisions the database says are waiting', () => {
       };
       renderPage('leave');
       expect(screen.getByText(/Couldn't load leave requests/i)).toBeInTheDocument();
-      expect(screen.getByText("Try again to refresh this queue.")).toBeInTheDocument();
+      expect(screen.getByText(/Try again to refresh this queue\./)).toBeInTheDocument();
       expect(screen.getByText("Cached medical leave")).toBeInTheDocument();
       const retryBtn = within(screen.getByTestId('approvals-waiting-error')).getByRole('button', { name: /retry/i });
       await userEvent.click(retryBtn);
@@ -368,7 +368,7 @@ describe('the inbox lists the decisions the database says are waiting', () => {
       };
       renderPage('imprest');
       expect(screen.getByText('The selected queue could not be loaded.')).toBeInTheDocument();
-      expect(screen.getByText("Try again to refresh this queue.")).toBeInTheDocument();
+      expect(screen.getByText(/Try again to refresh this queue\./)).toBeInTheDocument();
       const retryBtn = within(screen.getByTestId('approvals-waiting-error')).getByRole('button', { name: /retry/i });
       await userEvent.click(retryBtn);
       expect(refetchImprest).toHaveBeenCalled();

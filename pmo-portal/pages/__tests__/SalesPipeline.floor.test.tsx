@@ -156,7 +156,8 @@ describe('Sales pipeline floor — Needs attention', () => {
   it('floor: the Won count in the attention footer opens the Won scope', async () => {
     wonState.data = [{ id: 'won1', name: 'Won Deal Alpha', short_name: null, client_name: 'Acme', status: 'Close Out', contract_value: 400000, currency: 'USD', win_probability: 1 }];
     renderPage('/sales?view=table');
-    const attention = screen.getByRole('region', { name: 'Needs attention' });
+    // The Won link now sits on the pipeline summary's title line.
+    const attention = screen.getByRole('region', { name: 'Pipeline summary' });
 
     await userEvent.click(within(attention).getByRole('button', { name: /^Won 1 all time$/ }));
 

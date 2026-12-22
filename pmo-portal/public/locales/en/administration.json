@@ -1294,6 +1294,7 @@
     "archiveRate": "Archive rate",
     "save": "Save",
     "renameTitle": "Rename class",
+    "classCodeInvalid": "Use lower case letters, digits and _, up to 40 characters.",
     "classCode": "Code (lower case letters, digits, _)",
     "className": "Name",
     "saveRate": "Save rate",
@@ -1340,6 +1341,7 @@
       "amount": "Enter an amount above 0 with at most 2 decimals.",
       "multiplier": "Use a number from 1 to 5.",
       "dayHours": "Use 1 to 24 hours.",
+      "dates": "The end date cannot be before the start date.",
       "monthHours": "Use 1 to 744 hours."
     },
     "unnamedPerson": "Unnamed person",

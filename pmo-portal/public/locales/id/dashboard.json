@@ -7,7 +7,7 @@
     "allInvoicesPaid": "Semua invoice supplier telah dibayar atau tidak ada yang menunggu tindakan.",
     "apError": "Utang supplier tidak dapat dimuat.",
     "apTitle": "Utang kepada supplier (AP)",
-    "arError": "Piutang pelanggan tidak dapat dimuat.",
+    "arError": "Piutang klien tidak dapat dimuat.",
     "awaiting": "Catatan pengadaan menunggu keputusan Anda",
     "budgetReviewLoadError": "Tinjauan anggaran tidak dapat dimuat.",
     "contractValue": "Nilai kontrak berjalan",

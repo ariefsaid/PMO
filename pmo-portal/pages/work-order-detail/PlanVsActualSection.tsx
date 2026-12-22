@@ -9,7 +9,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import WorkOrderPlanModal from '../project-detail/WorkOrderPlanModal';
 import { formatDayYear, formatQuantityUnit, formatTableMoney } from '@/src/lib/format';
 import { BreakdownTable, type BreakdownTableRow } from '@/src/components/blocks/BreakdownTable';
-import { planVariance, sortCategoryRows, categoryStatus, type DirectCategory } from '@/src/lib/workOrderPlanVsActual';
+import { planVariance, sortCategoryRows, categoryStatus, UNCLASSIFIED_CATEGORY_ID, wholeOrderPlanFigures, categoryBreakdownFromRollup, isPlanPortion, type CategoryBreakdownRow, type CategoryRollupInput } from '@/src/lib/workOrderPlanVsActual';
 import type { ProjectPlanVsActual } from '@/src/lib/repositories/workOrderFinance';
 import type { CostDiscipline } from '@/src/lib/db/workOrderCosts';
 import { OtherCurrencyNote } from './AreaHelp';
@@ -17,7 +17,7 @@ import { LabourByClass } from './LabourByClass';
 import { IdleCostBlock } from './IdleCostBlock';
 import { CostLeftOutBlock } from './CostLeftOutBlock';
 import { CostFigures } from './CostFigures';
-import { buildCategoryItems, filterCostGroupsByMachine, INITIAL_DATED_LINES, type SourceGroup } from '@/src/lib/workOrderCostView';
+import { buildCategoryItems, countNounKey, filterCostGroupsByMachine, INITIAL_DATED_LINES, type SourceGroup } from '@/src/lib/workOrderCostView';
 import type { CostAmountLine } from '@/src/lib/workOrderPlanVsActual';
 import { moneyText, moneyUnits } from '@/src/lib/projectFinances';
 
@@ -37,15 +37,22 @@ interface Props {
   onOpenLedger?: () => void;
   ledgerGroups?: SourceGroup[] | null;
   idleScope?: { key: readonly unknown[]; read: (projectId: string) => Promise<import('@/src/lib/db/idleCost').IdleCostRow[]>; invalidate: (projectId: string) => Promise<unknown> };
+  /**
+   * MP3.12: the database's per-category rollup of this work order (migration 3043). When it names a category, the
+   * breakdown shows the organisation's categories, Uncategorised and Unallocated; otherwise the source grouping stays.
+   */
+  categoryRollup?: CategoryRollupInput | null;
+  /** The state of that rollup read. Until it answers, its state stands in for the category table; the other figures stay. */
+  categoryRead?: { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown };
 }
 
 const DATED_LINES_BATCH = 20;
 
-type CategoryBreakdownProps = { workOrderId?: string; currency: string; directPlan: string | null; directActual: string | null; hasRecords: boolean; sharedPlan?: string | null; sharedActual?: string | null; commitmentCount?: number; rows: Array<{ id: DirectCategory; plan: string | null; actual: string | null }>; lines?: CostAmountLine[]; links?: Record<string, string>; labels?: Record<string, { person: string; weekStart: string }>; onOpenMachineLedger?: (machine: string) => void; onOpenLedger?: () => void; ledgerGroups?: SourceGroup[] | null };
+type CategoryBreakdownProps = { workOrderId?: string; currency: string; directPlan: string | null; directActual: string | null; hasRecords: boolean; sharedPlan?: string | null; sharedActual?: string | null; commitmentCount?: number; rows: CategoryBreakdownRow[]; lines?: CostAmountLine[]; links?: Record<string, string>; labels?: Record<string, { person: string; weekStart: string }>; onOpenMachineLedger?: (machine: string) => void; onOpenLedger?: () => void; ledgerGroups?: SourceGroup[] | null; lineCategoryIds?: Readonly<Record<string, string | null>> };
 
 export const CategoryBreakdown: React.FC<CategoryBreakdownProps> = (props) => <CategoryBreakdownContent key={props.workOrderId} {...props} />;
 
-const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, directPlan, directActual, rows, hasRecords, sharedPlan, sharedActual, commitmentCount = 0, lines = [], links = {}, labels = {}, onOpenMachineLedger, onOpenLedger, ledgerGroups }) => {
+const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, directPlan, directActual, rows, hasRecords, sharedPlan, sharedActual, commitmentCount = 0, lines = [], links = {}, labels = {}, onOpenMachineLedger, onOpenLedger, ledgerGroups, lineCategoryIds }) => {
   const { t } = useTranslation(['workOrderPva', 'workOrders']);
   const [openCategories, setOpenCategories] = useState<string[]>([]);
   const [openItems, setOpenItems] = useState<string[]>([]);
@@ -53,7 +60,15 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
   const itemButtons = useRef<Record<string, HTMLButtonElement | null>>({});
   const toggle = (value: string, setter: React.Dispatch<React.SetStateAction<string[]>>) => setter((old) => old.includes(value) ? old.filter((v) => v !== value) : [...old, value]);
   const money = (value: string | null) => value === null ? t('unknown', 'Unknown') : formatTableMoney(value, currency) ?? t('unknown', 'Unknown');
-  const ordered = sortCategoryRows(rows);
+  const labelOf = (row: CategoryBreakdownRow) =>
+    row.kind === 'unclassified' || row.id === UNCLASSIFIED_CATEGORY_ID
+      ? t('categories.unclassified', 'Uncategorised')
+      : row.kind === 'unallocated'
+        ? t('categories.unallocated', 'Unallocated')
+        : row.archived ? `${row.name ?? row.id} (${t('categories.archived', 'archived')})` : row.name ?? t(`categories.${row.id}`, row.id);
+  // MP3.12 ruling 9: the Unallocated plan is not a category; it closes the list, after the sorted categories.
+  const unallocated = rows.filter((row) => row.kind === 'unallocated');
+  const ordered = sortCategoryRows(rows.filter((row) => row.kind !== 'unallocated'));
   const comparable = rows.reduce<{ plan: bigint; actual: bigint; count: number }>((sum, row) => {
     const plan = moneyUnits(row.plan);
     const actual = moneyUnits(row.actual);
@@ -72,11 +87,13 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
   };
   const commitmentLedgerCount = (ledgerGroups ?? []).filter((group) => ['purchase_request', 'purchase_order', 'goods_receipt'].includes(group.source)).reduce((sum, group) => sum + group.lines.length, 0);
   // "3 machines · 184 days": how many items a category holds and, when they share one unit, their total quantity.
-  const categoryMeta = (id: string, items: ReturnType<typeof buildCategoryItems>): React.ReactNode => {
+  const categoryMeta = (items: ReturnType<typeof buildCategoryItems>): React.ReactNode => {
     if (items.length === 0) return undefined;
     const units = new Set(items.map((item) => item.quantityUnit ?? ''));
     const sum = items.every((item) => item.quantity !== null) && units.size === 1 ? items.reduce((total, item) => total + Number(item.quantity), 0) : null;
-    const count = t(`categories.count.${id}`, { count: items.length, defaultValue_one: '{{count}} item', defaultValue_other: '{{count}} items' });
+    // The noun follows the kind of the cost lines: machines, invoices, items, people, claims. Mixed kinds count plain items.
+    const countKey = countNounKey(items);
+    const count = t(`categories.count.${countKey}`, { count: items.length, defaultValue_one: '{{count}} item', defaultValue_other: '{{count}} items' });
     return sum === null ? count : `${count} · ${formatQuantityUnit(Math.round(sum * 100) / 100, items[0].quantityUnit)}`;
   };
   // A plan nobody has entered reads as a dash with "not known yet", the same as an unread category plan.
@@ -88,10 +105,10 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
       const variance = planVariance(row.plan, row.actual);
       const danger = index === 0 && status === 'over';
       const atPlan = status === 'over' && variance.state === 'within';
-      const items = buildCategoryItems(row.id, lines, currency, labels, ledgerGroups ?? [], links);
-      const category: BreakdownTableRow = { key: row.id, testId: `wo-category-${row.id}`, label: t(`categories.${row.id}`, row.id), meta: categoryMeta(row.id, items), expandable: items.length > 0, expanded: openCategories.includes(row.id), onToggle: () => toggle(row.id, setOpenCategories), danger, cells: {
+      const items = buildCategoryItems(row, lines, currency, labels, ledgerGroups ?? [], links, lineCategoryIds);
+      const category: BreakdownTableRow = { key: row.id, testId: `wo-category-${row.id}`, label: labelOf(row), meta: categoryMeta(items), expandable: items.length > 0, expanded: openCategories.includes(row.id), onToggle: () => toggle(row.id, setOpenCategories), danger, cells: {
         plan: row.plan === null ? <span className="grid justify-items-end leading-tight"><span className="text-muted-foreground">—</span><span className="text-label text-muted-foreground">{t('categories.unknownPlan', 'Not known yet')}</span></span> : money(row.plan),
-        actual: money(row.actual),
+        actual: row.actual === null ? unknownPlan : money(row.actual),
         difference: variance.by === null ? <span className="text-muted-foreground">—</span> : atPlan ? t('categories.atPlan', 'At plan') : status === 'over' ? t('overPlan', 'Over plan by {{amount}}', { amount: money(variance.by) }) : t('underPlan', '{{amount}} left', { amount: money(variance.by) }),
         status: statusOf(row.plan, row.actual),
       } };
@@ -99,14 +116,15 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
       const itemRows: BreakdownTableRow[] = items.flatMap((item, itemIndex): BreakdownTableRow[] => {
         const itemKey = `${row.id}:${item.key}`;
         const expanded = openItems.includes(itemKey);
-        const quantity = item.quantity === null ? '—' : formatQuantityUnit(item.quantity, item.quantityUnit);
+        // A dash only where some lines carry a quantity and the total cannot be said; an item with no quantity at all shows no note.
+        const quantity = item.quantity !== null ? formatQuantityUnit(item.quantity, item.quantityUnit) : item.lines.some((line) => line.quantity !== null) ? '—' : null;
         // A machine reads by its name, with its code after the count: "Welding machine 4" over "UXG-WM4 · 72 h".
         const nameParts = item.machineFilterValue && item.label ? item.label.split(' · ') : [];
         // The code is the part without spaces, whichever side of the dot it is on.
         const codeFirst = nameParts.length === 2 && !/\s/.test(nameParts[0].trim());
         const codeSecond = nameParts.length === 2 && !codeFirst && !/\s/.test(nameParts[1].trim());
         const [machineCode, machineName] = codeFirst ? [nameParts[0], nameParts[1]] : codeSecond ? [nameParts[1], nameParts[0]] : [null, null];
-        const itemRow: BreakdownTableRow = { key: itemKey, testId: `wo-category-item-${row.id}-${itemIndex}`, depth: 1, label: machineName ?? item.label ?? t('categories.unnamed', 'Unnamed item'), meta: machineCode ? `${machineCode} · ${quantity}` : quantity, expandable: true, expanded,
+        const itemRow: BreakdownTableRow = { key: itemKey, testId: `wo-category-item-${row.id}-${itemIndex}`, depth: 1, label: machineName ?? item.label ?? t('categories.unnamed', 'Unnamed item'), meta: machineCode ? [machineCode, quantity].filter(Boolean).join(' · ') : quantity ?? undefined, expandable: true, expanded,
           toggleRef: (element) => { itemButtons.current[itemKey] = element; },
           onToggle: () => { if (expanded) setExtraLinesByItem((old) => ({ ...old, [itemKey]: 0 })); toggle(itemKey, setOpenItems); },
           cells: { actual: item.actual === null ? '—' : money(item.actual) } };
@@ -130,6 +148,8 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
       });
       return [category, ...itemRows];
     }),
+    // MP3.12 ruling 9: Unallocated closes the category list, before the subtotal.
+    ...unallocated.map((row): BreakdownTableRow => ({ key: row.id, testId: `wo-category-${row.id}`, label: labelOf(row), cells: { plan: money(row.plan), actual: '—', difference: '—', status: '—' } })),
     ...(rows.length === 0 || comparable.count === 0 ? [] : [{ key: 'subtotal', testId: 'wo-category-subtotal', label: t('categories.comparableSubtotal', 'Comparable categories subtotal'), total: true, cells: comparable.count
       ? { plan: money(moneyText(comparable.plan)), actual: money(moneyText(comparable.actual)), difference: difference(moneyText(comparable.plan), moneyText(comparable.actual)), status: '—' }
       : {} } satisfies BreakdownTableRow]),
@@ -154,7 +174,7 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
  * this work order, so it equals the project tab's row (AC-WPVA-016). Overspend reads in words (FR-WPVA-041); a role
  * that cannot read the money sees "restricted", never a zero (FR-WPVA-013).
  */
-export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disciplines, projectId, canPlan = false, links, labels, onOpenMachineLedger, onOpenLedger, ledgerGroups, idleScope }) => {
+export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disciplines, projectId, canPlan = false, links, labels, onOpenMachineLedger, onOpenLedger, ledgerGroups, idleScope, categoryRollup, categoryRead }) => {
   const { t } = useTranslation(['workOrderPva', 'workOrders']);
   useAreaHelp('cost-basis', t('categories.section', 'Cost by category'), t('actualBasis', 'Actual follows project financial actuals; the costs below include other records.'));
   const [planning, setPlanning] = useState(false);
@@ -183,13 +203,15 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
     : undefined;
   const planModal = planning && projectId && w && (
     <WorkOrderPlanModal projectId={projectId} workOrder={w}
-      plans={query.data.plans.filter((p) => p.workOrderId === w.id && p.disciplineId === null && (p.sectionId ?? null) === null)}
+      plans={wholeOrderPlanFigures(query.data.plans, w.id)}
+      portions={query.data.plans.filter((p) => p.workOrderId === w.id && isPlanPortion(p))}
       onClose={() => setPlanning(false)} />
   );
   if (!f || !w) {
     return <RecordSection title={title} actions={planAction} data-testid="wo-page-pva"><p className="text-control text-muted-foreground">{t('pageEmpty', 'No plan or actuals for this work order yet.')}</p>{planModal}</RecordSection>;
   }
   const cur = w.currency;
+  const byCategory = categoryRollup && categoryRollup.categories.length > 0 ? categoryBreakdownFromRollup(categoryRollup, f.lines) : null;
   const money = (value: string | null, currency = cur) =>
     value === null ? t('unknown', 'Unknown') : formatTableMoney(value, currency) ?? t('unknown', 'Unknown');
   const nameOf = (id: string | null) => (id === null ? t('noDiscipline', 'No discipline') : disciplines.find((d) => d.id === id)?.name ?? t('unknownDiscipline', 'Archived discipline'));
@@ -205,16 +227,23 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   const legRow = (key: string, name: string, kind: string, plan: string | null, actual: string | null): BreakdownTableRow =>
     ({ key, label: name, meta: kind, testId: key.startsWith('d:') ? `wo-page-pva-discipline-${key.slice(2)}` : undefined,
       cells: { plan: plan === null ? <span className="grid justify-items-end leading-tight"><span className="text-muted-foreground">—</span><span className="text-label text-muted-foreground">{t('categories.unknownPlan', 'Not known yet')}</span></span> : money(plan), actual: money(actual), difference: diffText(plan, actual) } });
-  // The plan per category is not read yet: the Delivery change supplies it here (see categoryBreakdownFromRollup).
-  const categoryRows = Object.entries(f.directByCategory).map(([id, actual]) => ({ id: id as DirectCategory, plan: null as string | null, actual: actual ?? null }));
+  // Plan and actual per category come from the database's rollup; without one the source grouping stays, its plan unknown.
+  const breakdown = byCategory ?? f.categoryBreakdown;
+  const categoryRows: CategoryBreakdownRow[] = breakdown?.rows ?? Object.entries(f.directByCategory).map(([id, actual]) => ({ id, plan: null, actual: actual ?? null, kind: 'source' as const }));
+  // A refused read is not a fault: it reads as hidden, the same line as a restricted cost read.
+  const categoryRefused = categoryRead?.isError && (categoryRead.error as { code?: string } | null)?.code === '42501';
+  const categoryState = categoryRefused
+    ? <p role="status" data-testid="wo-page-pva-categories-hidden" className="text-control text-muted-foreground">{t('workOrders:costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')}</p>
+    : categoryRead?.isError ? <ListState variant="error" section={title} holdClass="min-h-48" onRetry={() => void categoryRead.refetch()} />
+      : categoryRead?.isPending ? <ListState variant="loading" shape="table" rows={3} section={title.toLowerCase()} holdClass="min-h-48" /> : null;
   return (
     <div data-testid="wo-page-pva" className="space-y-4">
       <CostFigures work={w} figures={f} overCategories={categoryRows.filter((r) => planVariance(r.plan, r.actual).state === 'over').length} retry={() => void query.refetch()} onOpenLedger={onOpenLedger} onOpenPlan={planAction ? () => setPlanning(true) : undefined} />
       {(f.directMargin.reason === 'different-currencies' || f.result.reason === 'different-currencies') && <OtherCurrencyNote />}
     <RecordSection title={title} actions={<><ViewToggle semantics="toggle" variant="framed" ariaLabel={t('views.label', 'Cost breakdown view')} value={costView} onChange={setCostView} options={[{ value: 'category', label: t('views.category', 'By category') }, { value: 'discipline', label: t('views.discipline', 'By discipline') }]} />{planAction}</>}>
-      <div hidden={costView !== 'category'} className="-mx-[var(--space-content-inset)]"><CategoryBreakdown workOrderId={workOrderId} currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0} sharedPlan={f.plan.indirect_budget} sharedActual={f.allocated ?? null} commitmentCount={f.lines.filter((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)).length}
+      {categoryState ? <div hidden={costView !== 'category'}>{categoryState}</div> : <div hidden={costView !== 'category'} className="-mx-[var(--space-content-inset)]"><CategoryBreakdown workOrderId={workOrderId} currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0} sharedPlan={f.plan.indirect_budget} sharedActual={f.allocated ?? null} commitmentCount={f.lines.filter((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)).length}
         lines={f.lines} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} onOpenLedger={onOpenLedger} ledgerGroups={ledgerGroups}
-        rows={categoryRows} /></div>
+        rows={categoryRows} lineCategoryIds={breakdown?.lineCategoryIds} /></div>}
       <section hidden={costView !== 'discipline'} data-testid="wo-page-pva-disciplines">
         <h3 className="sr-only">{t('byDiscipline', 'By discipline')}</h3>
         {f.disciplines.length > 0 ? <div className="-mx-[var(--space-content-inset)]"><BreakdownTable caption={t('byDiscipline', 'By discipline')} firstColumn={t('col.discipline', 'Discipline')} tableId="wo-discipline-breakdown"

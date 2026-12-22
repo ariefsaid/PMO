@@ -14,6 +14,12 @@ import { makeTestQueryClient } from '@/test/testQueryClient';
 
 const q = (data: unknown, over: Record<string, unknown> = {}) => ({ data, isPending: false, isError: false, refetch: vi.fn(), ...over });
 const issueWaiting = vi.hoisted(() => ({ data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn(), calls: [] as unknown[][] }));
+// The category read answers with no organisation category, so the page keeps the source grouping. Null puts it back.
+const categoryRead = vi.hoisted(() => ({ over: null as Record<string, unknown> | null }));
+vi.mock('@/src/hooks/useWorkOrderCostCategoryMaps', async (original) => ({
+  ...(await original<typeof import('@/src/hooks/useWorkOrderCostCategoryMaps')>()),
+  useWorkOrderCategoryRollup: () => ({ data: { categories: [], uncategorised: null, unallocated: null, lines: [] }, isPending: false, isError: false, error: null, refetch: vi.fn(), ...categoryRead.over }),
+}));
 const siteDaySettings = vi.hoisted(() => ({ on: true, pending: false, modules: [] as boolean[], dsr: [] as boolean[] }));
 vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
   const actual = (await orig()) as Record<string, unknown>;
@@ -333,6 +339,14 @@ describe('WorkOrderDetail', () => {
     expect(within(header).getByText('Not yet known')).toBeVisible();
   });
 
+  it('shows 0% with its caption when contract lines are allocated and none is accepted yet', async () => {
+    h.basts = q([]);
+    await renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByTestId('wo-complete')).toHaveTextContent('0%');
+    expect(within(header).getByText('No progress accepted yet')).toBeVisible();
+  });
+
   it('does not show stale progress when a source fails', async () => {
     h.basts = q([], { isError: true });
     await renderPage();
@@ -450,7 +464,7 @@ describe('WorkOrderDetail', () => {
     const acceptances = q(undefined, { isError: true });
     h.alloc = allocations; h.boq = boq; h.basts = acceptances;
     await renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: 'Retry' }));
     expect(allocations.refetch).toHaveBeenCalledTimes(1);
     expect(boq.refetch).not.toHaveBeenCalled();
     expect(acceptances.refetch).toHaveBeenCalledTimes(1);
@@ -790,6 +804,20 @@ describe('WorkOrderDetail', () => {
     expect(screen.getByTestId('cost-line-drf1')).toHaveTextContent('Not posted or approved yet');
     expect(screen.queryByText('Not yet costed')).toBeNull();
   });
+  it('passes a failed category read to the cost panel, with a retry of that read only', async () => {
+    const { rollupProject } = await import('@/src/lib/workOrderPlanVsActual');
+    const workOrders = [{ id: 'w1', woNumber: 'WO-0007', title: 'Pump install', status: 'Issued', currency: 'IDR', revenue: '1000.00', revenueComplete: true }];
+    h.pva = q({ workOrders, plans: [], split: null, rollup: rollupProject({ workOrders, lines: [], plans: [], split: null, restricted: false } as never) });
+    const refetch = vi.fn();
+    categoryRead.over = { data: undefined, isError: true, error: new Error('network'), refetch };
+    try {
+      await renderPage('cost');
+      const panel = within(screen.getByTestId('wo-page-pva'));
+      expect(panel.getByText('Cost by category could not be loaded.')).toBeInTheDocument();
+      await userEvent.click(panel.getByRole('button', { name: /retry/i }));
+      expect(refetch).toHaveBeenCalledTimes(1);
+    } finally { categoryRead.over = null; }
+  });
   it('AC-WPVA-016 shows the plan-vs-actual panel for this work order, and hides it from a role that may not view plans', async () => {
     const { rollupProject } = await import('@/src/lib/workOrderPlanVsActual');
     const workOrders = [{ id: 'w1', woNumber: 'WO-0007', title: 'Pump install', status: 'Issued', currency: 'IDR', revenue: '1000.00', revenueComplete: true }];
@@ -979,7 +1007,7 @@ describe('WorkOrderDetail', () => {
     h.basts = q(undefined, { isError: true, refetch });
     await renderPage();
     expect(screen.queryByTestId('scope-pct-b1')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
+    await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
     await openArea(/Documents and safety/);
     expect(screen.queryByText('No visible documents are linked to this work order yet.')).toBeNull();

@@ -1,7 +1,7 @@
 import React from 'react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { createInstance } from 'i18next';
 import idPva from '../../public/locales/id/workOrderPva.json';
@@ -110,5 +110,12 @@ describe('breakdown section states', () => {
     render(<I18nextProvider i18n={i18n('en')}><MemoryRouter><PlanVsActualSection workOrderId="w" onOpenLedger={onOpenLedger} ledgerGroups={[group]} query={{ data, isPending: false, isError: false, refetch: vi.fn() }} disciplines={[]} /></MemoryRouter></I18nextProvider>);
     screen.getByTestId('wo-cost-ledger-open').click();
     expect(onOpenLedger).toHaveBeenCalled();
+  });
+  it('says "Not known yet" under a dash when a category has no readable actual, and keeps no dash note on an item without a quantity', () => {
+    const claim = { source: 'expense_claim', recordId: 'c1', projectId: 'p', workOrderId: 'w', disciplineId: null, occurredOn: '2026-11-18', reference: 'EXP-1', currency: 'IDR', amount: '100.00', reason: 'counted', quantity: null, quantityUnit: null, personId: null } as never;
+    view('en', { rows: [{ id: 'claims', plan: '500', actual: null }, { id: 'invoice', plan: null, actual: '100' }], lines: [claim], directPlan: '500', sharedPlan: undefined, sharedActual: undefined, commitmentCount: 0 });
+    expect(screen.getByTestId('wo-category-claims')).toHaveTextContent('Not known yet');
+    fireEvent.click(within(screen.getByTestId('wo-category-claims')).getByRole('button'));
+    expect(screen.getByTestId('wo-category-item-claims-0').textContent).not.toContain('·');
   });
 });

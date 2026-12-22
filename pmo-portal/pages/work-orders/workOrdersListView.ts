@@ -270,6 +270,21 @@ export function workOrderSummaryConfig(
 }
 
 /**
+ * The strip while the rows load: the same labels with grey blocks, so the toolbar and the table do not
+ * jump down when the figures arrive (picture state 4).
+ */
+export function workOrderLoadingSummary(t: TFunction, options: { canBilling: boolean; costShown: boolean; lateShown: boolean }): ListSummaryConfig {
+  const exceptions = [
+    ...(options.lateShown ? [{ key: 'late', label: t('workOrders:all.tile.late', 'Late') }] : []),
+    ...(options.costShown ? [{ key: 'over', label: t('workOrders:all.tile.over', 'Over budget') }] : []),
+  ].map((figure) => ({ ...figure, value: '', testId: `work-orders-tile-${figure.key}` }));
+  const figures = options.canBilling
+    ? [t('workOrders:all.tile.orderValue', 'Order value'), t('workOrders:all.tile.billed', 'Billed'), t('workOrders:all.tile.toBill', 'Left to bill')].map((label) => ({ label, value: '' }))
+    : [];
+  return { pending: true, exceptions, figures, oneLineCaptions: true };
+}
+
+/**
  * Import needs ONE project: a work order draws down that project's contract ceiling, so the wizard
  * reads that project's currency, areas and contract lines. The project's SPK tab passes its id; the
  * module list passes nothing and the Project chip supplies it. With neither, the Import item is

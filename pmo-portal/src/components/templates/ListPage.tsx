@@ -28,6 +28,8 @@ const Drawer = React.lazy(() => import('./Drawer').then((module) => ({ default: 
 export type { ListSummaryConfig, ListSummaryFigure };
 
 const EmbeddedExportTarget = React.createContext<HTMLElement | null>(null);
+// A list inside another list's card draws no card of its own: its square, white corners would show over the outer card's rounded ones.
+const InsideListCard = React.createContext(false);
 
 export interface ListLayoutConfig<L extends string = string> {
   options: ViewOption<L>[];
@@ -36,6 +38,8 @@ export interface ListLayoutConfig<L extends string = string> {
   ariaLabel: string;
   variant?: 'segmented' | 'line';
   semantics?: 'tabs' | 'toggle';
+  /** Draw every option as its icon only (names stay for screen readers). */
+  iconOnly?: boolean;
 }
 
 export interface ListSearchConfig {
@@ -125,6 +129,7 @@ export interface ListPageProps {
   dashboardFiguresAfterOnPhone?: boolean;
   /** Optional phone-only controls and placement for a list-specific layout. */
   phoneListControls?: React.ReactNode;
+  /** On a phone the figure strip follows the list (E09-REQ-20). Default: yes, except in an embedded list on a record's tab. */
   phoneSummaryAfterList?: boolean;
   /** On a phone the primary action stays at the right of the title (the default); pass false to let it drop under a long title. */
   headerActionBesideOnPhone?: boolean;
@@ -249,8 +254,6 @@ export interface ListPageProps {
   mobileToolbar?: React.ReactNode;
   /** A primary phone filter that must stay visible outside the Options menu. */
   mobilePrimaryFilter?: React.ReactNode;
-  /** Phone order drawn in the names picture: search beside the view select, then the primary filters, then sort and Options. */
-  phoneControlsAfterFilters?: boolean;
   /** Viewport width at which the canonical desktop toolbar replaces `mobileToolbar` (default 768px). */
   mobileToolbarBreakpoint?: number;
   /** Page-specific desktop toolbar layout refinements. */
@@ -318,7 +321,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   summaryPortal = false,
   summaryFlush = false,
   phoneListControls,
-  phoneSummaryAfterList = false,
+  phoneSummaryAfterList: phoneSummaryAfterListProp,
   headerActionBesideOnPhone = true,
   layoutsInHeader = false,
   searchConfig,
@@ -350,7 +353,6 @@ export const ListPage: React.FC<ListPageProps> = ({
   view,
   mobileToolbar,
   mobilePrimaryFilter,
-  phoneControlsAfterFilters = false,
   mobileToolbarBreakpoint = 768,
   desktopToolbarClassName,
   mobileToolbarClassName,
@@ -371,6 +373,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   const [tableFooters, setTableFooters] = useState(0);
   const [filterCounts, setFilterCounts] = useState<Record<string, number>>({});
   const parentExportTarget = React.useContext(EmbeddedExportTarget);
+  const insideListCard = React.useContext(InsideListCard);
   const [exportTarget, setExportTarget] = useState<HTMLElement | null>(null);
   const [summaryTarget, setSummaryTarget] = useState<HTMLDivElement | null>(null);
   const reportFilterCount = React.useCallback((id: string, count: number | null) => {
@@ -439,7 +442,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       variant={layouts.variant ?? 'segmented'}
       semantics={layouts.semantics}
       // Three or more icon layouts draw as icons: their names stay for screen readers, and the toolbar keeps one row.
-      labelClassName={layouts.options.length >= 3 && layouts.options.every((option) => option.icon) ? 'sr-only' : undefined}
+      labelClassName={layouts.iconOnly || (layouts.options.length >= 3 && layouts.options.every((option) => option.icon)) ? 'sr-only' : undefined}
     />
   ) : null;
 
@@ -647,7 +650,6 @@ export const ListPage: React.FC<ListPageProps> = ({
         </ListFilterCountContext.Provider>
       ) : null;
       const phoneRow = !(phone && phoneListControls) && Boolean(viewsConfig || optionsMenu);
-      const afterFilters = phoneControlsAfterFilters && phoneRow && Boolean(mobilePrimaryFilter);
       const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || optionsMenu || viewsConfig || toolbarCount != null);
       return (
         <div data-testid="list-page-toolbar" className={mobileToolbarClassName}>
@@ -655,13 +657,12 @@ export const ListPage: React.FC<ListPageProps> = ({
             {hasControlRow && (
               <Toolbar flat className="flex-wrap items-center">
                 {searchConfig && (
-                  <div data-testid="list-page-mobile-search-row" className={cn('flex min-w-0 basis-full items-center gap-2', !afterFilters && 'flex-wrap')}>
-                    <div className={cn(afterFilters && 'min-w-0 flex-1')}>{renderSearchField('w-full min-w-0')}</div>
-                    {afterFilters && viewsConfig && <div data-testid="list-page-mobile-views" className="max-w-[48%] shrink-0">{renderViewPills(true)}</div>}
+                  <div data-testid="list-page-mobile-search-row" className="flex min-w-0 basis-full flex-wrap items-center gap-2">
+                    <div className="min-w-0 flex-1">{renderSearchField('w-full min-w-0')}</div>
                   </div>
                 )}
                 {phone && phoneListControls && <div data-testid="work-orders-phone-controls" className="flex w-full min-w-0 items-center gap-2">{phoneListControls}{optionsMenu}</div>}
-                {afterFilters ? null : phoneRow ? (
+                {phoneRow ? (
                   // The picture's phone row: the view, the sort and Options side by side, the count under them.
                   <div data-testid="list-page-phone-controls" className="flex w-full min-w-0 items-center gap-2">
                     {viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 flex-1">{renderViewPills(true)}</div>}
@@ -675,14 +676,7 @@ export const ListPage: React.FC<ListPageProps> = ({
                 {!phoneRow && !(phone && phoneListControls) && optionsMenu}
               </Toolbar>
             )}
-            {afterFilters ? (
-              // The filter buttons, the sort and Options share one wrapping row.
-              <div data-testid="list-page-phone-controls" className="flex w-full min-w-0 flex-wrap items-center gap-2 px-3 pt-2 pb-3">
-                {mobilePrimaryFilter}
-                <div ref={setPhoneSortTarget} data-testid="list-page-phone-sort" className="w-[4.75rem] min-w-0 flex-none empty:hidden" />
-                {optionsMenu}
-              </div>
-            ) : mobilePrimaryFilter && <div className="px-3 pt-2 pb-3">{mobilePrimaryFilter}</div>}
+            {mobilePrimaryFilter && <div className="px-3 pt-2 pb-3">{mobilePrimaryFilter}</div>}
           </div>
         </div>
       );
@@ -844,6 +838,8 @@ export const ListPage: React.FC<ListPageProps> = ({
     />
   );
 
+  // E09-REQ-20: on a phone the figure strip follows the list, except in an embedded list on a record's tab.
+  const phoneSummaryAfterList = phoneSummaryAfterListProp ?? !embedded;
   const bodyRef = React.useRef<HTMLDivElement>(null);
   const bodyHeight = React.useRef(0);
   // The slot is `display: contents`, so its height is the sum of its children's.
@@ -854,7 +850,9 @@ export const ListPage: React.FC<ListPageProps> = ({
   });
   const content = (
     <>
-      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:56px]', !hasListChrome && BARE)}>
+      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:56px]', (!hasListChrome || insideListCard) && BARE, insideListCard && 'rounded-none',
+        // On a phone the nested list's table frame is square with only its dividing line: more content follows inside the same outer card.
+        insideListCard && phone && '[&_.rounded-b-lg.border-border]:rounded-none [&_.rounded-b-lg.border-border]:border-x-0 [&_.rounded-b-lg.border-border]:border-b-0')}>
       <div className="min-w-0 rounded-xl">
       {!dashboard && header}
       {!dashboard && sectionNavigation && <div className={hasListChrome ? 'px-3' : undefined}>{sectionNavigation}</div>}
@@ -862,7 +860,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
         {summaryNotice && <div className="min-w-0 border-b px-3 py-2 empty:hidden">{summaryNotice}</div>}
         {!dashboard && summaryInCard && !(phone && phoneSummaryAfterList) && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
-        {summaryPortal && <div ref={setSummaryTarget} className="empty:hidden border-b" />}
+        {summaryPortal && !(phone && phoneSummaryAfterList) && <div ref={setSummaryTarget} className="empty:hidden border-b" />}
         {banner && <div className="min-w-0 px-3 py-2 empty:hidden">{banner}</div>}
 
         {isAssembled ? renderAssembledToolbar() : renderLegacyToolbar()}
@@ -871,7 +869,9 @@ export const ListPage: React.FC<ListPageProps> = ({
 
         <ListFooterContext.Provider value={{ frameHasPager: hasPager || resultsPending, registerTableFooter }}>
           <EmbeddedExportTarget.Provider value={exportTarget}>
+          <InsideListCard.Provider value={hasListChrome || insideListCard}>
             <ListPhoneSortContext.Provider value={phoneSortTarget}><ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{bodyClassName ? <div className={bodyClassName}>{children}</div> : <div ref={bodyRef} data-testid="list-page-slot" style={keepBodyHeight && bodyHeight.current ? { minHeight: bodyHeight.current } : undefined} className={cn(keepBodyHeight ? 'block' : 'contents', '[&>p]:px-3')}>{children}</div>}</ListSummaryTargetContext.Provider></ListPhoneSortContext.Provider>
+          </InsideListCard.Provider>
           </EmbeddedExportTarget.Provider>
         </ListFooterContext.Provider>
 
@@ -896,6 +896,7 @@ export const ListPage: React.FC<ListPageProps> = ({
         )}
       </div>
       </Card>
+      {!dashboard && phone && phoneSummaryAfterList && summaryPortal && <div ref={setSummaryTarget} className="mt-3 overflow-hidden rounded-card border border-border bg-card empty:hidden" />}
       {!dashboard && phone && phoneSummaryAfterList && summaryInCard && <div className="mt-3 overflow-hidden rounded-card border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} phoneRows /></div>}
     </>
   );

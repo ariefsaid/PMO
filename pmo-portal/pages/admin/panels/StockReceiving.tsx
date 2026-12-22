@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useSettingsSaveEntry, useSettingsSaveBusy } from '@/src/components/admin/settingsSaveContext';
+import { SwitchState } from '@/src/components/admin/SwitchState';
 import { Switch } from '@/src/components/blocks/Switch';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
@@ -32,7 +33,7 @@ export default function StockReceiving() {
   return <SettingsSection title={t('administration:adminShell.settingsCard', 'Settings')} notice={!canEdit ? <SettingsReadOnlyNotice>{t('administration:stockReceiving.readOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice> : undefined}>
     {flag.isPending ? <ListState variant="loading" rows={1} /> : flag.isError ? <ListState variant="error" title={t('receiving.loadError')} onRetry={() => void flag.refetch()} /> :
       <SettingFieldRow label={t('receiving.enable')} error={error} mark={<SettingsChangedMark changed={draft !== null && draft !== flag.data} />}>
-        <Switch checked={draft ?? flag.data === true} disabled={!canEdit || pageSaving} label={t('receiving.enable')} onChange={(value) => { setDraft(value); setError(''); }} />
+        <span className="flex items-center gap-3"><Switch checked={draft ?? flag.data === true} disabled={!canEdit || pageSaving} label={t('receiving.enable')} onChange={(value) => { setDraft(value); setError(''); }} /><SwitchState checked={draft ?? flag.data === true} /></span>
       </SettingFieldRow>}
   </SettingsSection>;
 }

@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { Table } from '@/src/components/shadcn/table';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useMemo, useState } from 'react';
@@ -226,9 +227,10 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
         setRateForm(null);
       }} />}
     <EntityFormModal open={Boolean(endFor)} title={t('labourCost.endTitle', 'End this rate')} submitLabel={t('labourCost.end', 'End')}
-      submitDisabled={!endDate || m.endRate.isPending} loading={m.endRate.isPending} dirty={false} submitError={null}
+      submitDisabled={!endDate || m.endRate.isPending} appValidates loading={m.endRate.isPending} dirty={false} submitError={null}
       onClose={() => setEndFor(null)}
       onSubmit={(e) => { e.preventDefault(); if (!endFor || !endDate || !canManage || saving) return;
+        if (endDate < endFor.effectiveFrom) { focusFirstInvalid(); return; } // the date field says so; nothing is sent
         if (shared) {
           stage('rate:' + endFor.id, {
             interval: { kind: 'rate', subject: rateSubject(endFor), from: endFor.effectiveFrom, to: endFor.effectiveTo && endDate > endFor.effectiveTo ? endDate : endFor.effectiveTo },
@@ -266,12 +268,15 @@ const ClassFormModal: React.FC<{ shared: boolean; target: ClassForm; refusals: R
   const [code, setCode] = useState('');
   const [err, setErr] = useState<SubmitError | null>(null);
   const codeOk = target.mode === 'rename' || /^[a-z0-9_]{1,40}$/.test(code.trim());
-  const invalid = !name.trim() || name.trim().length > 60 || !codeOk;
+  // A wrong code format shows at the field; only a missing value disables the primary.
+  const missing = !name.trim() || (target.mode === 'add' && !code.trim());
+  const codeError = target.mode === 'add' && code.trim() !== '' && !codeOk ? t('labourCost.classCodeInvalid', 'Use lower case letters, digits and _, up to 40 characters.') : undefined;
+  const invalid = missing || name.trim().length > 60 || !codeOk;
   return <EntityFormModal open title={target.mode === 'add' ? t('labourCost.addClass', 'Add class') : t('labourCost.renameTitle', 'Rename class')}
-    submitLabel={shared ? t('applyLabourChange', 'Apply change') : t('labourCost.save', 'Save')} submitDisabled={invalid} dirty={name !== ''} submitError={err} onClose={onClose}
-    onSubmit={(e) => { e.preventDefault(); if (invalid) return; setErr(null); onSave(code.trim(), name.trim()).catch((x: unknown) => setErr(classifyMutationError(x, refusals))); }}>
+    submitLabel={shared ? t('applyLabourChange', 'Apply change') : t('labourCost.save', 'Save')} submitDisabled={missing} dirty={name !== ''} submitError={err} onClose={onClose}
+    onSubmit={(e) => { e.preventDefault(); if (missing) return; if (invalid) { focusFirstInvalid(); return; } setErr(null); onSave(code.trim(), name.trim()).catch((x: unknown) => setErr(classifyMutationError(x, refusals))); }}>
     <FormGrid>
-      {target.mode === 'add' && <TextField id="labour-class-code" label={t('labourCost.classCode', 'Code (lower case letters, digits, _)')} value={code} onChange={setCode} required autoComplete="off" />}
+      {target.mode === 'add' && <TextField id="labour-class-code" label={t('labourCost.classCode', 'Code (lower case letters, digits, _)')} value={code} onChange={setCode} required error={codeError} autoComplete="off" />}
       <TextField id="labour-class-name" label={t('labourCost.className', 'Name')} value={name} onChange={setName} required maxLength={60} autoComplete="off" />
     </FormGrid>
   </EntityFormModal>;
@@ -298,9 +303,12 @@ const RateFormModal: React.FC<{ shared: boolean; classes: LabourClass[]; refusal
   const input: LabourRateInput = { subjectKind, personId, roleKey, classId, basis, amount, overtimeMultiplier: overtime, dayHours, monthHours, effectiveFrom: from, effectiveTo: to || null };
   const problem = validateRateInput(input);
   const bad = (p: string) => (problem === p ? t(`labourCost.problem.${p}`, 'Check this field.') : undefined);
+  // Empty required values keep the primary off. A wrong format or an impossible date keeps it on: the press shows the message and moves focus.
+  const subjectMissing = subjectKind === 'person' ? !personId : subjectKind === 'role' ? !roleKey : false;
+  const missing = !classId || subjectMissing || amount.trim() === '' || !from;
   return <EntityFormModal open title={t('labourCost.addRate', 'Add rate')} submitLabel={shared ? t('applyLabourChange', 'Apply change') : t('labourCost.saveRate', 'Save rate')}
-    submitDisabled={problem !== null} dirty={amount !== '' || from !== ''} submitError={err} onClose={onClose}
-    onSubmit={(e) => { e.preventDefault(); if (problem) return; setErr(null); onSave(input).catch((x: unknown) => setErr(classifyMutationError(x, refusals))); }}>
+    submitDisabled={missing} appValidates dirty={amount !== '' || from !== ''} submitError={err} onClose={onClose}
+    onSubmit={(e) => { e.preventDefault(); if (missing) return; if (problem) { focusFirstInvalid(); return; } setErr(null); onSave(input).catch((x: unknown) => setErr(classifyMutationError(x, refusals))); }}>
     <FormGrid>
       <SelectField label={t('labourCost.appliesTo', 'Applies to')} value={subjectKind} onChange={(v) => setSubjectKind(v as RateSubject)} fullWidth
         options={[{ value: 'role', label: t('labourCost.subjectRole', 'A role') }, { value: 'person', label: t('labourCost.subjectPerson', 'One person') },
@@ -319,7 +327,7 @@ const RateFormModal: React.FC<{ shared: boolean; classes: LabourClass[]; refusal
       <TextField id="labour-rate-day" label={t('labourCost.dayHours', 'Hours in a working day')} value={dayHours} onChange={setDayHours} inputMode="decimal" error={bad('dayHours')} autoComplete="off" />
       {basis === 'monthly' && <TextField id="labour-rate-month" label={t('labourCost.monthHours', 'Hours in a month')} value={monthHours} onChange={setMonthHours} inputMode="decimal" error={bad('monthHours')} autoComplete="off" />}
       <DateField label={t('labourCost.from', 'From')} required value={from} onChange={setFrom} fullWidth />
-      <DateField label={t('labourCost.to', 'To (optional)')} value={to} min={from || undefined} onChange={setTo} fullWidth />
+      <DateField label={t('labourCost.to', 'To (optional)')} value={to} min={from || undefined} onChange={setTo} error={bad('dates')} fullWidth />
     </FormGrid>
   </EntityFormModal>;
 };

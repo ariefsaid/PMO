@@ -168,7 +168,8 @@ describe('plan figures', () => {
     h.queue.push({ data: [{ id: 'p', work_order_id: 'A', discipline_id: null, kind: 'direct_budget', value: '99999999999999.99', note: null }], error: null });
     const plans = await dal.listProjectPlanLines('p1');
     expect(plans[0].value).toBe('99999999999999.99');
-    expect(h.calls.select).toContain('id, work_order_id, section_id, discipline_id, kind, value::text, note');
+    // 3040: the read also carries the figure's cost category (a portion of the whole-order direct budget).
+    expect(h.calls.select).toContain('id, work_order_id, section_id, discipline_id, category_id, kind, value::text, note');
   });
 });
 

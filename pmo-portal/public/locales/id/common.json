@@ -261,7 +261,7 @@
     "moreActions": "Tindakan lainnya",
     "projectReferences": "Referensi proyek lainnya",
     "projectReferencesFor": "Referensi proyek lainnya untuk {{name}}",
-    "contractReference": "Referensi kontrak pelanggan"
+    "contractReference": "Referensi kontrak klien"
   },
   "uxs02": {
     "activeBudget": "Anggaran Aktif",
@@ -598,8 +598,8 @@
   },
   "approvals": {
     "salesInvoices": {
-      "label": "Invoice pelanggan yang menunggu Anda",
-      "heading": "Invoice pelanggan yang menunggu Anda ({{count}})",
+      "label": "Invoice klien yang menunggu Anda",
+      "heading": "Invoice klien yang menunggu Anda ({{count}})",
       "errorTitle": "Invoice yang menunggu Anda tidak dapat dimuat.",
       "errorSub": "Pengadaan dan $t(common:terms.timesheet) di bawah tidak terpengaruh.",
       "raisedBy": "Dibuat oleh",
@@ -713,7 +713,7 @@
       "procurement": "Pengadaan",
       "timesheets": "$t(common:terms.timesheet)",
       "expense": "Klaim biaya",
-      "invoice": "Invoice pelanggan"
+      "invoice": "Invoice klien"
     },
     "timesheets": {},
     "scopeToggleLabel": "Cakupan persetujuan",
@@ -743,7 +743,7 @@
       "project": "proyek",
       "supplier": "supplier",
       "vendor": "supplier",
-      "customer": "pelanggan",
+      "customer": "klien",
       "person": "orang",
       "task": "tugas",
       "invoice": "invoice",
@@ -898,10 +898,10 @@
     "uxs36CustomerFilterLoading": "Memuat klien…",
     "uxs36CustomerFilterUnavailable": "Klien yang dipilih tidak tersedia",
     "uxs36CustomerFilterClear": "Hapus filter klien",
-    "uxs36CollectionsHeading": "Piutang pelanggan",
-    "uxs36CollectionsUnavailableTitle": "Posisi umur piutang pelanggan tidak tersedia",
+    "uxs36CollectionsHeading": "Piutang klien",
+    "uxs36CollectionsUnavailableTitle": "Posisi umur piutang klien tidak tersedia",
     "uxs36CollectionsAmbiguous": "Klien ERP ini terhubung ke beberapa perusahaan. Jumlah umur piutangnya tidak diberikan ke perusahaan ini.",
-    "uxs36CollectionsReadError": "Data piutang pelanggan tidak dapat dimuat.",
+    "uxs36CollectionsReadError": "Data piutang klien tidak dapat dimuat.",
     "uxs36OpenInvoices": "Buka invoice",
     "uxs36OverdueInvoicesFirst": "Invoice terlambat lebih dulu",
     "actualsSnapshotEmpty": "Belum ada snapshot aktual",
@@ -2169,7 +2169,7 @@
         "notSubmitted": "Belum dikirim",
         "lineNet": "Nilai neto {{amount}}"
       },
-      "clientPo": "PO pelanggan",
+      "clientPo": "PO klien",
       "issueGate": {
         "body": "Anda yang menetapkan nilainya. Minta peninjau lain yang berwenang untuk meninjau dan menerbitkannya.",
         "peerBody": "Nilai harus ditetapkan oleh atasan Anda atau peninjau aktif dengan jabatan lebih tinggi sebelum pesanan ini dapat diterbitkan.",
@@ -2602,7 +2602,7 @@
     },
     "palette": {
       "uxs40": {
-        "customerOrderReference": "Referensi pesanan pelanggan: {{reference}}",
+        "customerOrderReference": "Referensi pesanan klien: {{reference}}",
         "incomingPayment": "Pembayaran masuk",
         "moreReferenceMatches": "Referensi lainnya ditemukan; persempit pencarian",
         "recordContext": "{{type}} · {{context}}",
@@ -3528,7 +3528,7 @@
     "methodIntro": "Pilih yang akan ditagih. Proyek dan kliennya akan tetap terpilih.",
     "contractInvoice": "Invoice kontrak",
     "contractInvoiceHelp": "Buat draf invoice untuk klien proyek ini.",
-    "customerWorkOrder": "$t(common:terms.clientWorkOrder) pelanggan",
+    "customerWorkOrder": "$t(common:terms.clientWorkOrder) klien",
     "customerWorkOrderHelp": "Pilih $t(common:terms.clientWorkOrder), lalu tagih sisa nilainya.",
     "quantityProgressClaim": "Klaim kuantitas atau progres",
     "quantityProgressClaimHelp": "Mulai klaim dari pekerjaan terukur atau uang muka.",

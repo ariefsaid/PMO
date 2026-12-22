@@ -260,6 +260,64 @@ describe('Administration labour cost drafts', () => {
     expect(h.repo.addClass).not.toHaveBeenCalled();
   });
 
+  it('a class code in the wrong format keeps the primary enabled, shows its message at the field and sends nothing', async () => {
+    h.enabled = true;
+    const user = userEvent.setup();
+    render(section());
+    await user.click(screen.getByRole('button', { name: 'Add class' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const code = dialog.getByLabelText(/^Code/);
+    await user.type(code, 'Crew Lead!');
+    await user.type(dialog.getByLabelText(/^Name/), 'Crew');
+    const apply = dialog.getByRole('button', { name: 'Apply change' });
+    expect(apply).toBeEnabled();
+    await user.click(apply);
+    expect(code).toHaveAccessibleDescription(/Use lower case letters, digits and _/);
+    await waitFor(() => expect(code).toHaveFocus());
+    expect(h.repo.applyIfCurrent).not.toHaveBeenCalled();
+    expect(h.repo.addClass).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an amount with three decimals', /^Amount/, '12.345', /Check this field/],
+    ['an overtime multiplier of 9', /^Overtime multiplier/, '9', /Check this field/],
+  ])('a rate with %s keeps Save rate enabled, shows the message at the field, moves focus there and sends nothing', async (_name, label, typed, message) => {
+    h.enabled = true;
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'Add rate' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.selectOptions(dialog.getByLabelText(/^Applies to/), 'class');
+    const amount = dialog.getByLabelText(/^Amount/);
+    await user.type(amount, label.source.includes('Amount') ? typed : '60000');
+    if (!label.source.includes('Amount')) { const f = dialog.getByLabelText(label); await user.clear(f); await user.type(f, typed); }
+    await user.type(dialog.getByLabelText(/^From/), '2026-12-01');
+    const save = dialog.getByRole('button', { name: 'Save rate' });
+    expect(save).toBeEnabled();
+    expect(save.closest('form')).toHaveAttribute('novalidate');
+    await user.click(save);
+    const field = dialog.getByLabelText(label);
+    expect(field).toHaveAccessibleDescription(message);
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(h.repo.saveRate).not.toHaveBeenCalled();
+    expect(h.repo.applyIfCurrent).not.toHaveBeenCalled();
+  });
+
+  it('a rate ending before it starts keeps Save rate enabled, says so at the end date and sends nothing', async () => {
+    h.enabled = true;
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'Add rate' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.selectOptions(dialog.getByLabelText(/^Applies to/), 'class');
+    await user.type(dialog.getByLabelText(/^Amount/), '60000');
+    await user.type(dialog.getByLabelText(/^From/), '2026-12-10');
+    await user.type(dialog.getByLabelText(/^To/), '2026-12-01');
+    const save = dialog.getByRole('button', { name: 'Save rate' });
+    expect(save).toBeEnabled();
+    await user.click(save);
+    expect(dialog.getByLabelText(/^To/)).toHaveAccessibleDescription(/Check this field/);
+    expect(h.repo.saveRate).not.toHaveBeenCalled();
+  });
+
   it('keeps a conflicting rename visible and requires undo after a concurrent save', async () => {
     h.enabled = true;
     h.repo.applyIfCurrent.mockRejectedValueOnce(Object.assign(new Error('labour class changed'), { code: '40001' }));
@@ -372,6 +430,28 @@ describe('Administration labour cost drafts', () => {
       await user.click(screen.getByRole('button', { name: 'Save changes' }));
       await waitFor(() => expect(h.repo.applyInterval).toHaveBeenCalledTimes(4));
     } finally { h.assignments = original; }
+  });
+
+  it.each([
+    ['a class assignment', 'End Budi', /Last day in this class/, '2026-09-01'],
+    ['a rate', 'End', /Last day of this rate/, '2026-10-01'],
+  ])('ending %s before it started: the browser does not stop the press, the message is at the date, focus is there and nothing is sent', async (_what, endName, label, typed) => {
+    h.enabled = true;
+    const user = userEvent.setup();
+    render(section());
+    const openers = screen.getAllByRole('button', { name: endName });
+    await user.click(openers[0]);
+    const dialog = within(screen.getByRole('dialog'));
+    const last = dialog.getByLabelText(label);
+    await user.type(last, typed);
+    const end = dialog.getByRole('button', { name: 'End' });
+    expect(end.closest('form')).toHaveAttribute('novalidate');
+    await user.click(end);
+    expect(last).toHaveAccessibleDescription(/Choose a date on or after/);
+    await waitFor(() => expect(last).toHaveFocus());
+    expect(h.repo.endAssignment).not.toHaveBeenCalled();
+    expect(h.repo.endRate).not.toHaveBeenCalled();
+    expect(h.repo.applyInterval).not.toHaveBeenCalled();
   });
 
   it('stages crew assignment changes before saving the last day', async () => {

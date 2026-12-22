@@ -134,7 +134,7 @@ test('AC-NAR-045 a no-ERP org bills a progress claim: claim, evidence, PMO invoi
   await expect(queueRow).toBeVisible({ timeout: 15_000 });
   await queueRow.click();
   const preview = page.getByTestId('approvals-preview-region');
-  const queue = preview.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice pelanggan yang menunggu Anda|Faktur pelanggan yang menunggu Anda') });
+  const queue = preview.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice klien yang menunggu Anda|Faktur klien yang menunggu Anda') });
   const item = queue.getByRole('listitem').filter({ hasText: `${tag} Client` });
   await expect(item).toBeVisible({ timeout: 15_000 });
   await expect(item.getByRole('list', { name: localized('Line items', 'Item faktur|Item invoice') })).toContainText('Route survey');
@@ -151,7 +151,7 @@ test('AC-NAR-045 a no-ERP org bills a progress claim: claim, evidence, PMO invoi
   await page.goto('/finance/receivables?view=payments');
   await page.getByRole('button', { name: localized('Receive payment', 'Catat pembayaran') }).click();
   const form = page.getByRole('dialog');
-  await pickComboboxOption(form, page, /^(?:Customer|Pelanggan)/, new RegExp(`${tag} Client`));
+  await pickComboboxOption(form, page, /^(?:Customer|Klien)/, new RegExp(`${tag} Client`));
   await pickComboboxOption(form, page, /^(?:Sales Invoice|Faktur Penjualan|Invoice Penjualan)/, /INV-\d{10}/);
   await form.getByLabel(localized('Amount settled', 'Jumlah yang dilunasi')).fill('222000');
   await form.getByLabel(localized('Cash received', 'Kas diterima')).fill('222000');

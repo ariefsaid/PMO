@@ -167,9 +167,11 @@ describe('AC-SFA-001: sales pipeline stages use one open-value scale', () => {
 
     renderPage();
 
-    const needsAttention = screen.getByLabelText('Needs attention');
-    expect(within(needsAttention).getByRole('button', { name: 'Won 1 all time' })).toBeInTheDocument();
-    expect(within(needsAttention).getByRole('button', { name: 'Lost 1 all time' })).toBeInTheDocument();
+    // The Won and Lost links moved from the attention card to the summary's title line, so they stay
+    // reachable when no deal waits.
+    const summary = screen.getByRole('region', { name: 'Pipeline summary' });
+    expect(within(summary).getByRole('button', { name: 'Won 1 all time' })).toBeInTheDocument();
+    expect(within(summary).getByRole('button', { name: 'Lost 1 all time' })).toBeInTheDocument();
   });
 });
 

@@ -31,7 +31,8 @@ it('shows the pipeline figures and filters the sales table from Needs attention'
   page('/sales?view=table');
 
   expect(screen.getByRole('region', { name: 'Pipeline summary' })).toBeInTheDocument();
-  const attention = within(screen.getByRole('region', { name: 'Needs attention' }));
+  // The Won and Lost links sit on the pipeline summary's title line, not in the attention card.
+  const attention = within(screen.getByRole('region', { name: 'Pipeline summary' }));
   const deal = state.data.projects[0].name;
 
   expect(screen.getByText('Weighted forecast')).toBeInTheDocument();

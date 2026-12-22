@@ -27,6 +27,7 @@
     "duplicateSerial": "Nomor seri itu sudah dipakai alat lain yang aktif.",
     "exceedsUsable": "Hanya {{usable}} yang bisa dipakai. Laporkan sebanyak itu atau kurang."
   },
+  "heldInvalid": "Masukkan bilangan bulat, 1 atau lebih.",
   "held": "Dipegang",
   "kind": "Apa yang terjadi",
   "kindColumn": "Jenis",

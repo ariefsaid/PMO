@@ -8,7 +8,7 @@
   "budgetCategoryCount_other": "{{count}} kategori anggaran",
   "invoice": {
     "holder": {
-      "none": "Tidak ada pemegang.",
+      "none": "Tidak dipegang siapa pun.",
       "nextPayment": "tunggu pembayaran."
     },
     "waiting": {
@@ -243,6 +243,7 @@
     "businessDayUnavailable": "Hari kerja tidak tersedia; hasil jatuh tempo tidak dapat dihitung.",
     "retryBusinessDay": "Coba lagi hari kerja",
     "overdueUnavailable": "Hasil jatuh tempo tidak tersedia",
+    "parentName": "Piutang",
     "evidenceLoadError": "Baris invoice tidak dapat dimuat.",
     "amount": "Jumlah",
     "outstandingUnknown": "Saldo terutang belum diketahui: sistem akuntansi belum melaporkannya untuk invoice ini.",
@@ -910,7 +911,7 @@
       "cost-account-missing": "Satu baris yang sudah diposting tidak memiliki akun biaya untuk proyek.",
       "money-unreadable": "PMO tidak dapat membaca jumlah dari Odoo.",
       "lines-unreadable": "PMO tidak dapat membaca baris invoice dari Odoo.",
-      "advance-account-mismatch": "Uang muka pelanggan diposting ke akun yang berbeda dari yang dipilih di pengaturan."
+      "advance-account-mismatch": "Uang muka klien diposting ke akun yang berbeda dari yang dipilih di pengaturan."
     },
     "sentTotal": "PMO mengirim {{amount}}."
   },
@@ -1106,6 +1107,7 @@
     "save_other": "Simpan {{count}} baris valid",
     "done": "Selesai",
     "disabledReason": "Tempel baris dengan kolom kategori dan jumlah terpetakan, dengan minimal satu baris valid.",
+    "noValidRows": "Belum ada baris yang bisa disimpan. Perbaiki baris yang ditandai tidak valid di bawah, atau tempel ulang.",
     "discardTitle": "Tutup tanpa menyelesaikan?",
     "discardBody": "Baris tempelan yang belum disimpan dan baris yang belum terkonfirmasi akan dibuang. Periksa baris anggaran setelahnya.",
     "discardConfirm": "Tutup",

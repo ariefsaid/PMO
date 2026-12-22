@@ -26,7 +26,9 @@
     "waitingDays": "{{count}} hari",
     "waitingDays_one": "{{count}} hari",
     "unknownRequester": "Pemohon tidak diketahui",
-    "invoiceFallback": "Invoice pelanggan"
+    "invoiceFallback": "Invoice klien",
+    "ownClaim": "Anda yang mengajukan",
+    "you": "Anda"
   },
   "pagination": {
     "showing": "Menampilkan {{from}}–{{to}} dari {{total}}",

@@ -17,10 +17,12 @@ import { DataTable, type Column, type RowMenuItem } from '@/src/components/templ
  * counts blind and never sees those columns. Lines whose counted item needs a quality check get their
  * passed / rejected fields in a block under the table.
  */
-export function OrderReceivingLines({ lines, quantities, onChange, checks, onCheck, problems = {}, disabled = false, purchaser = false, mapping, rowMenu }: {
+export function OrderReceivingLines({ lines, quantities, onChange, checks, onCheck, problems = {}, errors = {}, disabled = false, purchaser = false, mapping, rowMenu }: {
   lines: ReceivingLine[]; quantities: Record<string, string>; onChange: (id: string, value: string) => void;
   /** D4: the quality check of each counted line whose item is flagged for one. */
   checks: Record<string, QualityValue>; onCheck: (id: string, value: QualityValue) => void; problems?: Record<string, QualityProblem | null>; disabled?: boolean;
+  /** A wrong format shows beside its field after the press; it never disables the record button. */
+  errors?: Record<string, string>;
   /** Purchasing reads the order's position per line. */
   purchaser?: boolean;
   /** Purchasing's stock-item cell (the mapping control, or the mapped item's name). */
@@ -53,7 +55,7 @@ export function OrderReceivingLines({ lines, quantities, onChange, checks, onChe
       cell: (line) => line.stock_item_id
         ? <span className="inline-flex flex-nowrap items-center justify-end gap-2 align-middle">
           <TextField id={`count-${line.id}`} hideLabel label={`${t('receiving.counted')} · ${line.stock_name ?? line.name} (${line.unit ?? ''})`}
-            value={quantities[line.id] ?? ''} onChange={(value) => onChange(line.id, value)} inputMode="decimal" disabled={disabled}
+            value={quantities[line.id] ?? ''} onChange={(value) => onChange(line.id, value)} inputMode="decimal" disabled={disabled} error={errors[line.id]}
             wrapperClassName="w-24" className="text-right tabular-nums" />
           <span className="w-8 shrink-0 text-left text-control text-muted-foreground">{line.unit}</span>
         </span>
