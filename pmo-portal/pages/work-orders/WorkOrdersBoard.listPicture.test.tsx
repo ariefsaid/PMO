@@ -11,12 +11,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 
-const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], canBilling: true, costState: 'shown' as 'shown' | 'hidden', listError: false, create: true }));
+const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], canBilling: true, costState: 'shown' as 'shown' | 'hidden', listError: false, error: undefined as unknown, create: true }));
 
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({
   useWorkOrderDashboard: () => ({
-    rows: h.rows, disciplines: [], isPending: false, isError: h.listError, refetch: vi.fn(),
+    rows: h.rows, disciplines: [], isPending: false, isError: h.listError, error: h.error, refetch: vi.fn(),
     figuresPending: false, exceptionPending: false, costPending: false, exceptionError: false,
     billingError: false, figuresError: false, retryFigures: vi.fn(), canBilling: h.canBilling, costState: h.costState,
   }),
@@ -35,6 +35,7 @@ vi.mock('./WorkOrderProjectPanels', () => ({ WorkOrderProjectPanels: () => null 
 vi.mock('./NewWorkOrderModal', () => ({ NewWorkOrderModal: () => null }));
 vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => null }));
 
+import { READ_TIMEOUT_MS } from '@/src/lib/supabase/readTimeoutFetch';
 import { WorkOrdersBoard } from './WorkOrdersBoard';
 
 const row = (id: string, title: string, status: DashboardRow['status'], late = 0): DashboardRow => ({
@@ -46,7 +47,7 @@ const renderBoard = (url = '/work-orders') => render(<MemoryRouter initialEntrie
 
 beforeEach(() => {
   window.localStorage.clear();
-  h.canBilling = true; h.costState = 'shown'; h.listError = false; h.create = true;
+  h.canBilling = true; h.costState = 'shown'; h.listError = false; h.error = undefined; h.create = true;
   h.rows = [row('wo-1', 'Bridge work', 'Draft', 2), row('wo-2', 'Pump work', 'Issued', 0), row('wo-3', 'Road work', 'Issued', 0)];
 });
 afterEach(() => { window.localStorage.clear(); });
@@ -75,6 +76,18 @@ describe('plain states', () => {
     renderBoard();
     expect(screen.getByText("Work orders couldn't load.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+  });
+  it('adds the read time limit to the failed section only when the read timed out', () => {
+    h.listError = true;
+    h.error = new DOMException('The request timed out', 'TimeoutError');
+    renderBoard();
+    expect(screen.getByText(`No answer in ${READ_TIMEOUT_MS / 1000} seconds.`)).toBeInTheDocument();
+  });
+  it('adds no time line when the read failed for another reason', () => {
+    h.listError = true;
+    h.error = new Error('permission denied');
+    renderBoard();
+    expect(screen.queryByText(/No answer in/)).toBeNull();
   });
   it('has Indonesian lines for the same states', () => {
     const id = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/id/workOrders.json'), 'utf8'));

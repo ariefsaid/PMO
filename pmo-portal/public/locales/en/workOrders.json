@@ -513,6 +513,7 @@
     "summary": "Summary",
     "empty": "No work orders yet.",
     "error": "Work orders couldn't load.",
+    "errorTimeout": "No answer in {{seconds}} seconds.",
     "hiddenFigures_one": "{{count}} figure is hidden for your role: {{names}}. Ask an admin for access.",
     "hiddenFigures_other": "{{count}} figures are hidden for your role: {{names}}. Ask an admin for access.",
     "rowPosition": "Row {{position}} of {{total}}",

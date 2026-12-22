@@ -44,6 +44,7 @@ import {
   workOrderImportProject, workOrderProjects, workOrderSortValue, workOrderSummaryConfig, workOrderViewOptions, isOverBudget,
   type WorkOrderGroupMode,
 } from './workOrdersListView';
+import { isReadTimeout, READ_TIMEOUT_MS } from '@/src/lib/supabase/readTimeoutFetch';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 
 import {
@@ -663,6 +664,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         cardBelow={640}
         state={state}
         onRetry={() => { if (filterError) all.retryFigures(); else all.refetch(); }}
+        errorSub={isReadTimeout(all.error) ? t('all.errorTimeout', { seconds: READ_TIMEOUT_MS / 1000, defaultValue: 'No answer in {{seconds}} seconds.' }) : undefined}
         errorTitle={t('all.error', "Work orders couldn't load.")}
         emptyAction={rows.length === 0 && canCreate ? { label: t('new.action', 'New work order'), onClick: () => setCreating(true) } : undefined}
         emptyTitle={rows.length > 0 ? t('all.noMatch', 'No work order matches these filters.') : t('all.empty', 'No work orders yet.')}

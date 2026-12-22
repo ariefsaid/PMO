@@ -104,6 +104,7 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     disciplines: projectTable.data?.disciplines ?? [],
     isPending: projectTable.isPending,
     isError: projectTable.isError,
+    error: projectTable.error,
     refetch: projectTable.refetch,
     figuresPending: projectTable.isPending,
     exceptionPending: projectTable.isPending,
@@ -122,6 +123,7 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     rows,
     isPending: orders.isPending,
     isError: orders.isError,
+    error: orders.error,
     refetch: () => { void orders.refetch(); },
     /** Figures still arriving: their cells read as loading rather than blank. */
     figuresPending: lines.isPending || items.isPending || acceptances.isPending || (canBilling && billing.isPending) || (costsEligible && costRead.isPending),
