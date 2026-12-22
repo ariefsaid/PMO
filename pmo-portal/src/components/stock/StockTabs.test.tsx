@@ -62,7 +62,7 @@ describe('the stock section strip', () => {
     expect(scrollBy.mock.calls[0][0].left).toBeLessThan(0);
   });
 
-  it('covers a partial tab with the scroll cue instead of cutting its label', () => {
+  it('keeps the scroll cue at its own width over a partial tab, as the record picture draws the cut tab', () => {
     realRole = 'Admin';
     renderStrip('/stock');
     const nav = screen.getByRole('navigation', { name: 'Stock sections' });
@@ -75,7 +75,7 @@ describe('the stock section strip', () => {
       link.getBoundingClientRect = () => ({ left, right: left + (index === 2 ? 70 : 100), width: 100 } as DOMRect);
     });
     fireEvent.scroll(nav);
-    expect(screen.getByRole('button', { name: 'Scroll tabs right' })).toHaveStyle({ width: '100px' });
+    expect(screen.getByRole('button', { name: 'Scroll tabs right' })).toHaveStyle({ width: '44px' });
   });
 
   it('scrolls only the current section tab into view on mount and route change', async () => {

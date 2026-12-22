@@ -43,10 +43,10 @@ describe('shared tab kinds', () => {
     const left = screen.getByRole('button', { name: 'Scroll tabs left' });
     expect(left.style.width).toBe('44px');
     expect(screen.getByRole('button', { name: 'Scroll tabs right' }).style.width).toBe('44px');
-    // A genuinely cropped label still gets masked.
+    // A cropped label stays cut at the edge: the cue keeps its own width and does not widen into a solid block.
     first.mockReturnValue(new DOMRect(60, 0, 91, 44));
     fireEvent.scroll(nav);
-    expect(left.style.width).toBe('114px');
+    expect(left.style.width).toBe('44px');
   });
 
   it('renders view switches as underlined tabs and changes the view', async () => {
