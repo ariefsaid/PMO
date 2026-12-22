@@ -132,7 +132,8 @@ const StockWorkOrderTransfer: React.FC = () => {
 
   return frame(
     <>
-      <form className="max-w-3xl space-y-4 pb-24 md:pb-0" onSubmit={(e) => { e.preventDefault(); if (!barReason && validate()) setConfirm(true); }} noValidate>
+      <form className="max-w-3xl" onSubmit={(e) => { e.preventDefault(); if (!barReason && validate()) setConfirm(true); }} noValidate>
+      <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
         <FormErrorStrip>{error || undefined}</FormErrorStrip>
         {settings.isError && <Button type="button" variant="outline" onClick={() => void settings.refetch()}>{t('actions.retry')}</Button>}
         <FormGrid>
@@ -173,7 +174,9 @@ const StockWorkOrderTransfer: React.FC = () => {
             {errors.paper && <p role="alert" className="text-control text-destructive">{errors.paper}</p>}
           </div>
         )}
-        <FormBar submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={cancelMove} loading={busy} disabled={Boolean(barReason)} reason={barReason} />
+      </div>
+        <FormBar placement="card" submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={cancelMove} loading={busy} disabled={Boolean(barReason)} reason={barReason} />
+      </div>
       </form>
       <ConfirmDialog
         open={confirm}

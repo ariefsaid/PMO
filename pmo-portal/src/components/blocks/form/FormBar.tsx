@@ -46,7 +46,7 @@ export const FormBar: React.FC<FormBarProps> = ({ reason, className, placement =
             <span>{reason}</span>
           </div>
         )}
-        <FormActions {...actions} cancelVariant="ghost" submitDescribedBy={reason ? reasonId : undefined} className="max-sm:w-full" cancelClassName="max-sm:flex-1" submitClassName="max-sm:flex-[2]" />
+        <FormActions {...actions} extraActions={actions.extraActions ? <div className="max-sm:flex max-sm:flex-1 max-sm:[&>button]:w-full">{actions.extraActions}</div> : undefined} cancelVariant="ghost" submitDescribedBy={reason ? reasonId : undefined} className={cn('max-sm:w-full', actions.extraActions && 'max-sm:flex-wrap')} cancelClassName="max-sm:flex-1" submitClassName={actions.extraActions ? 'max-sm:order-last max-sm:basis-full' : 'max-sm:flex-[2]'} />
       </div>
     </MobileActionBar>
   );

@@ -138,7 +138,8 @@ describe('Expense claim one-page capture (AC-EXP1-001..005)', () => {
   expect(bar).toHaveAttribute('data-mobile-action-bar');
   expect(bar).toContainElement(drafts[0]);
   expect(bar).toContainElement(submits[0]);
-  expect(bar.className).toContain('fixed');
+  // The foot of the claim card: sticky to the screen foot above the phone navigation.
+  expect(bar.className).toContain('sticky');
   expect(bar.className).toContain('bottom-[var(--phone-nav-height)]');
   const cancel = screen.getByRole('button', { name: 'Cancel' });
   expect(bar).toContainElement(cancel);
@@ -575,7 +576,7 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     renderPage(); fillOneLine();
     fireEvent.click(screen.getByRole('button', { name: 'Submit claim' }));
     await waitFor(() => expect(h.capture).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText(/Update failed: network down/)).toHaveAttribute('role', 'alert');
+    expect((await screen.findByText(/Update failed: network down/)).closest('[role="alert"]')).not.toBeNull();
     expect(h.transition).not.toHaveBeenCalled();
     expect(h.navigate).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/^Description/)).toHaveValue('Generator diesel');

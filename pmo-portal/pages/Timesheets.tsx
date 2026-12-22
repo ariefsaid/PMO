@@ -449,7 +449,7 @@ const TimesheetsPage: React.FC = () => {
                   {copyLabel}
                 </Button>
                 {copyDisabledReason && (
-                  <span data-testid="timesheets-copy-reason" className="text-control text-muted-foreground max-md:col-span-2">
+                  <span data-testid="timesheets-copy-reason" className="text-control text-muted-foreground max-md:col-span-2 max-md:px-1">
                     {copyDisabledReason}
                   </span>
                 )}

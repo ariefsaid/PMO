@@ -402,7 +402,7 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
     });
     return [
       column('project', projectTitle, 260, projectTitle, (r) => renderers.current.projectCell(r), undefined, true),
-      column('discipline', disciplineTitle, 130, disciplineTitle, (r) => renderers.current.discipline(r)),
+      column('discipline', disciplineTitle, 170, disciplineTitle, (r) => renderers.current.discipline(r)),
       ...stableDays.map((d, i) => column(`day-${i}`, `${d.label} ${d.dateNum}`, 72, (
         <span className="flex flex-col items-center justify-center whitespace-nowrap px-1" style={{ minHeight: 38 }}>
           {d.label}
