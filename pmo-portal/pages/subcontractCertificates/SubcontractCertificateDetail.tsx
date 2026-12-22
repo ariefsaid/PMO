@@ -25,7 +25,7 @@ import { useProject } from '@/src/hooks/useProjects';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
 import { useCertificateMutations, useCertificateView, useOpenBackcharges } from '@/src/hooks/useSubcontractCertificates';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
-import { formatCurrencyCents, formatDay, formatMonthYearShort } from '@/src/lib/format';
+import { formatCurrencyCents, formatDay, formatMonthYearShort, parseMoneyInputAtScale } from '@/src/lib/format';
 import { waitingRoleLabel } from '@/src/lib/approvals/waitingFor';
 import type { CertificateView, ExcludedSource, MeasuredDay } from '@/src/lib/db/subcontractCertificates';
 import { BACKCHARGE_REASON_DEFAULT, REASON_CODES, STATUS_DEFAULT, STATUS_VARIANT } from './certificateUi';
@@ -335,8 +335,8 @@ const BackchargeModal: React.FC<{ certificateId: string; vendorId: string; proje
   const [code, setCode] = useState<string>('rework');
   const [text, setText] = useState('');
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
-  const value = Number(amount);
-  const valid = amount !== '' && Number.isFinite(value) && value > 0;
+  const value = parseMoneyInputAtScale(amount, 2) ?? 0; // numeric(14,2), read in the viewer's number convention
+  const valid = value > 0;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);

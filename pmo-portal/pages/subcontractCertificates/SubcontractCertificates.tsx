@@ -27,7 +27,7 @@ import { useCertificateMutations, useCertificates, useRateLines } from '@/src/ho
 import { useSubcontractPoById, useSubcontractPoSearch } from '@/src/hooks/useSubcontractPoSearch';
 import { repositories } from '@/src/lib/repositories';
 import { useQuery } from '@tanstack/react-query';
-import { formatCurrencyCents, formatMonthYearShort } from '@/src/lib/format';
+import { formatCurrencyCents, formatMonthYearShort, parseMoneyInputAtScale } from '@/src/lib/format';
 import { useCertificateErrorText } from './useCertificateErrorText';
 import { CERTIFICATE_PAGE_SIZE, type CertificateRow, type CertificateStatus, type RateLineRow, type SubcontractPoOption } from '@/src/lib/db/subcontractCertificates';
 import { STATUSES, monthStart } from './certificateUi';
@@ -167,14 +167,14 @@ const RateModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   });
   const item = (position.data ?? []).find((r) => r.boq_item_id === boqItemId);
   const itemOptions = (position.data ?? []).map((r) => ({ value: r.boq_item_id, label: `${r.item_code} · ${r.description}` }));
-  const amount = Number(rate);
-  const valid = Boolean(po?.vendor_id && item && monthStart(month) && rate !== '' && Number.isFinite(amount) && amount >= 0);
+  const amount = parseMoneyInputAtScale(rate, 2); // numeric(14,2), read in the viewer's number convention
+  const valid = Boolean(po?.vendor_id && item && monthStart(month) && amount !== null && amount >= 0);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
     const start = monthStart(month);
     if (!po?.vendor_id || !item || !start) return;
-    setRate.mutate({ vendorId: po.vendor_id, boqItemId: item.boq_item_id, unit: item.unit, rate: amount, currency: po.currency, effectiveFrom: start }, {
+    setRate.mutate({ vendorId: po.vendor_id, boqItemId: item.boq_item_id, unit: item.unit, rate: amount as number, currency: po.currency, effectiveFrom: start }, {
       onSuccess: () => { toast(t('subcontractCertificates:rateSaved', 'Rate saved'), undefined, 'success'); onClose(); },
       onError: (err) => setSubmitError({ headline: t('subcontractCertificates:notSaved', 'Not saved'), detail: errorText(err) }),
     });

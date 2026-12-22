@@ -122,6 +122,41 @@ describe('subcontract certificate screen', () => {
     expect(h.m.setBackcharge!.mutateAsync).toHaveBeenCalledWith({ certificateId: 'c-1', backchargeId: 'bc-140', include: true });
   });
 
+  it.each([
+    ['id', 'id-ID', '85.000', 85000], ['id', 'id-ID', '85.000,50', 85000.5],
+    ['en', 'en-US', '85,000.50', 85000.5], ['en', 'en-US', '85,000', 85000],
+  ])('records a backcharge typed in %s (%s) as "%s" for %d', async (lng, numberLocale, typed, amount) => {
+    h.view = make('draft');
+    h.backchargeRead.mockReturnValue({ data: [] });
+    h.m.recordBackcharge!.mutateAsync.mockReset().mockResolvedValue('bc-new');
+    h.m.setBackcharge!.mutateAsync.mockReset().mockResolvedValue(undefined);
+    setActiveLocale({ locale: lng, numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      renderPage(lng as 'en' | 'id');
+      await userEvent.click(await screen.findByRole('button', { name: lng === 'id' ? 'Catat potongan' : 'Record a backcharge' }));
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.type(within(dialog).getByLabelText(/^(Amount|Jumlah)/), typed);
+      await userEvent.click(within(dialog).getByRole('button', { name: lng === 'id' ? 'Catat dan masukkan' : 'Record and include' }));
+      expect(h.m.recordBackcharge!.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ amount }));
+    } finally { resetActiveLocale(); }
+  });
+
+  it.each([['id', 'id-ID', '85,000.50'], ['id', 'id-ID', '85.5'], ['en', 'en-US', '85.000,50']])(
+    'does not allow a backcharge typed in %s (%s) as "%s"', async (lng, numberLocale, typed) => {
+      h.view = make('draft');
+      h.backchargeRead.mockReturnValue({ data: [] });
+      h.m.recordBackcharge!.mutateAsync.mockReset();
+      setActiveLocale({ locale: lng, numberLocale, timezone: 'Asia/Jakarta' });
+      try {
+        renderPage(lng as 'en' | 'id');
+        await userEvent.click(await screen.findByRole('button', { name: lng === 'id' ? 'Catat potongan' : 'Record a backcharge' }));
+        const dialog = await screen.findByRole('dialog');
+        await userEvent.type(within(dialog).getByLabelText(/^(Amount|Jumlah)/), typed);
+        expect(within(dialog).getByRole('button', { name: lng === 'id' ? 'Catat dan masukkan' : 'Record and include' })).toBeDisabled();
+        expect(h.m.recordBackcharge!.mutateAsync).not.toHaveBeenCalled();
+      } finally { resetActiveLocale(); }
+    });
+
   it('keeps two backcharges with the same description apart by id', async () => {
     h.view = make('draft');
     h.backchargeRead.mockReturnValue({ data: [bc('bc-a', 5), bc('bc-b', 5)] });

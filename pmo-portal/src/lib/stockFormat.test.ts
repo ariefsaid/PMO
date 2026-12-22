@@ -54,17 +54,17 @@ describe('stockFormat', () => {
 
 describe('parseUnitCost reads the typed cost in the viewer number convention', () => {
   it.each([
-    ['85.000', '85000'], ['85,5', '85.5'], ['1.250.000,75', '1250000.75'], ['85000', '85000'], ['0,0001', '0.0001'],
+    ['85.000', '85000'], ['85.000,50', '85000.5'], ['85,5', '85.5'], ['1.250.000,75', '1250000.75'], ['85000', '85000'], ['0,0001', '0.0001'],
   ])('Indonesian: "%s" is %s', (typed, posted) => expect(parseUnitCost(typed, 'id-ID')).toBe(posted));
 
   it.each([
-    ['85,000', '85000'], ['85.5', '85.5'], ['1,250,000.75', '1250000.75'], ['85000', '85000'],
+    ['85,000', '85000'], ['85,000.50', '85000.5'], ['85.5', '85.5'], ['1,250,000.75', '1250000.75'], ['85000', '85000'],
   ])('English: "%s" is %s', (typed, posted) => expect(parseUnitCost(typed, 'en-US')).toBe(posted));
 
   it('is empty for blank text', () => expect(parseUnitCost('  ', 'id-ID')).toBe(''));
 
   it.each([
-    ['id-ID', '85.5'], ['id-ID', '1.25'], ['id-ID', '85,000.5'], ['id-ID', '85,5,5'],
+    ['id-ID', '85.5'], ['id-ID', '85,000.50'], ['id-ID', '1.25'], ['id-ID', '85,000.5'], ['id-ID', '85,5,5'],
     ['en-US', '85,5'], ['en-US', '85.000,5'], ['en-US', '1,25'],
     ['id-ID', '-5'], ['id-ID', '85,12345'], ['id-ID', 'abc'], ['id-ID', '0x10'],
   ])('%s refuses "%s" instead of guessing', (locale, typed) => expect(parseUnitCost(typed, locale)).toBeNull());
