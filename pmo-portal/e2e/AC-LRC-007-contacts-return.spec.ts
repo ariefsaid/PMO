@@ -1,6 +1,7 @@
 // @e2e-isolation: read-only — only navigates/asserts filter+search+scroll+return state; no DB write.
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { login, pickComboboxOption } from './helpers';
+import { returnTo } from './support/returnTo';
 
 /**
  * AC-LRC-007 (list-working-set-return, #683): a narrowed Contacts list, opened record, and a
@@ -69,10 +70,7 @@ test(
     await expect(page.getByTestId('record-header')).toContainText('James Harlow');
 
     // ── Desktop parent breadcrumb return ──────────────────────────────────────────────────────
-    await page
-      .getByRole('navigation', { name: /breadcrumb/i })
-      .getByRole('link', { name: /^contacts$/i })
-      .click();
+    await returnTo(page, 'Contacts');
     await expect(page).toHaveURL(/[?&]company=[0-9a-f-]+/i, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=h(&|$)/);
     await waitReady(page);
@@ -95,7 +93,7 @@ test(
     expect(mobileScrolledTop).toBeGreaterThan(0);
     await page.getByRole('link', OPEN_JAMES).click();
     await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]+$/i, { timeout: 15_000 });
-    await page.getByRole('navigation', { name: /breadcrumb/i }).getByRole('link', { name: /^contacts$/i }).click();
+    await returnTo(page, 'Contacts');
     await expect(page).toHaveURL(/[?&]company=[0-9a-f-]+/i, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=h(&|$)/);
     await waitReady(page);
