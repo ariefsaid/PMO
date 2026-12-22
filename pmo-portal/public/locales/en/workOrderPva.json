@@ -314,7 +314,22 @@
     "moreLines_other": "Show {{count}} more lines",
     "moreLinesBatch": "Show {{shown}} more ({{remaining}} left)",
     "notCounted": "Not counted yet",
-    "allocated": "allocated"
+    "allocated": "allocated",
+    "unknownPlan": "Not known yet",
+    "count": {
+      "equipment_one": "{{count}} machine",
+      "equipment_other": "{{count}} machines",
+      "labour_one": "{{count}} person",
+      "labour_other": "{{count}} people",
+      "material_one": "{{count}} item",
+      "material_other": "{{count}} items",
+      "invoice_one": "{{count}} invoice",
+      "invoice_other": "{{count}} invoices",
+      "claims_one": "{{count}} claim",
+      "claims_other": "{{count}} claims",
+      "other_one": "{{count}} item",
+      "other_other": "{{count}} items"
+    }
   },
   "figures": {
     "plan": "Cost plan",

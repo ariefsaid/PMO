@@ -160,7 +160,7 @@ describe('category breakdown', () => {
     expect(rows[4].textContent).toContain('Shared cost');
     expect(rows[1].textContent).toContain('Total direct cost');
     expect(rows[2].textContent).toContain('No plan');
-    expect(rows[2].textContent).toContain('Unknown');
+    expect(rows[2].textContent).toContain('Not known yet');
   });
 });
 
@@ -178,7 +178,7 @@ describe('CategoryBreakdown renderer', () => {
     expect(rows[2].textContent).toContain('At plan');
     expect(rows[2].querySelector('.text-destructive')).toBeTruthy();
     expect(rows.slice(3, 6).every((r) => !r.querySelector('.text-destructive'))).toBe(true);
-    expect(rows[3].textContent).toContain('Unknown');
+    expect(rows[3].textContent).toContain('Not known yet');
     expect(rows[3].textContent).toContain('No plan');
     expect(rows[4].textContent).toContain('Near limit');
     expect(rows[5].textContent).toContain('Within plan');
@@ -256,7 +256,7 @@ describe.each([
 
 describe.each([
   { lang: 'en', locale: 'en-US', subtotal: 'Comparable categories subtotal', none: 'No comparable categories', left: 'left', over: 'Over plan by' },
-  { lang: 'id', locale: 'id-ID', subtotal: 'Subtotal kategori yang dapat dibandingkan', none: 'Tidak ada kategori yang dapat dibandingkan', left: 'Sisa', over: 'Melebihi rencana' },
+  { lang: 'id', locale: 'id-ID', subtotal: 'Subtotal kategori yang dapat dibandingkan', none: 'Tidak ada kategori yang dapat dibandingkan', left: 'Sisa', over: 'Lebih' },
 ])('comparable categories in $lang', ({ lang, locale, subtotal, none, left, over }) => {
   function renderCategories(rows: React.ComponentProps<typeof CategoryBreakdown>['rows']) {
     setActiveLocale({ locale: lang, numberLocale: locale, timezone: 'UTC' });

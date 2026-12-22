@@ -46,7 +46,7 @@
   "notComparable": "Tidak dapat dibandingkan (mata uang lain)",
   "orderValue": "Nilai pesanan (batas)",
   "otherCurrency": "Biaya dalam {{currency}}, dicatat terpisah",
-  "overPlan": "Melebihi rencana {{amount}}",
+  "overPlan": "Lebih {{amount}}",
   "overPlanHours": "Melebihi rencana {{hours}} jam",
   "pageEmpty": "Belum ada rencana atau realisasi untuk $t(common:terms.clientWorkOrder) ini.",
   "pendingCrewHours": "{{hours}} jam pada timesheet yang belum disetujui tidak dihitung.",
@@ -300,8 +300,8 @@
     "claims": "Klaim biaya",
     "other": "Biaya lainnya",
     "over": "Melebihi rencana",
-    "near": "Mendekati batas",
-    "within": "Sesuai rencana",
+    "near": "Hampir habis",
+    "within": "Dalam rencana",
     "empty": "Belum ada biaya tercatat untuk $t(common:terms.clientWorkOrder) ini.",
     "openCosts": "Buka biaya",
     "emptyWithRecords": "Tidak ada biaya langsung dalam {{currency}} yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain.",
@@ -314,7 +314,22 @@
     "moreLines_other": "Tampilkan {{count}} baris lagi",
     "moreLinesBatch": "Tampilkan {{shown}} lagi ({{remaining}} tersisa)",
     "notCounted": "Belum dihitung",
-    "allocated": "dialokasikan"
+    "allocated": "dialokasikan",
+    "unknownPlan": "Belum diketahui",
+    "count": {
+      "equipment_one": "{{count}} alat",
+      "equipment_other": "{{count}} alat",
+      "labour_one": "{{count}} orang",
+      "labour_other": "{{count}} orang",
+      "material_one": "{{count}} barang",
+      "material_other": "{{count}} barang",
+      "invoice_one": "{{count}} invoice",
+      "invoice_other": "{{count}} invoice",
+      "claims_one": "{{count}} klaim",
+      "claims_other": "{{count}} klaim",
+      "other_one": "{{count}} item",
+      "other_other": "{{count}} item"
+    }
   },
   "figures": {
     "plan": "Rencana biaya",

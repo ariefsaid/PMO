@@ -259,8 +259,8 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     const date = within(line).getByText(/26 Nov 2026/);
     expect(date.className).toContain('text-muted-foreground');
     expect(date.className).toContain('font-normal');
-    expect(date.closest('span.block')?.className ?? '').toContain('pl-14');
-    expect(within(item).getAllByRole('button')[0].className).toContain('pl-4');
+    expect(date.closest('th')?.className ?? '').toContain('ps-18');
+    expect(item.querySelector('th')?.className ?? '').toContain('ps-10');
     const cells = within(line).getAllByRole('cell');
     expect(within(cells[3]).getByRole('link', { name: 'Open record' })).toBeInTheDocument();
     expect(date.textContent).not.toContain('Open record');
@@ -276,12 +276,12 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     expect(ledger.className).not.toContain('underline');
   });
 
-  it('says "Unknown" under the dash when a category has no plan, so the difference keeps its meaning', () => {
+  it('says "Not known yet" under the dash when a category has no plan, so the difference keeps its meaning', () => {
     render(<Harness />);
     const category = screen.getByTestId('wo-category-equipment');
     const cells = within(category).getAllByRole('cell');
-    expect(cells[2].textContent).toContain('—');
-    expect(cells[2].textContent).toContain('Unknown');
+    expect(cells[0].textContent).toContain('—');
+    expect(cells[0].textContent).toContain('Not known yet');
   });
 
   it('reaches the machine\'s remaining lines through the ledger link and keeps four lines after a collapse', () => {
@@ -368,11 +368,13 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     const welderCard = screen.getByTestId('wo-category-item-equipment-0');
     expect(within(welderCard).queryByText('Rencana')).toBeNull();
     expect(within(welderCard).queryByText('Selisih')).toBeNull();
-    expect(within(welderCard).getByText('Aktual')).toBeVisible();
+    // A phone item is one line: its name and its amount at the right, with no figure labels.
+    expect(welderCard.textContent).toMatch(/Rp\s?600/);
 
     fireEvent.click(within(welderCard).getByRole('button'));
     const lineCard = await screen.findByTestId('wo-category-line-eq-6');
-    expect(within(lineCard).getByRole('link', { name: 'Buka catatan' })).toHaveAttribute('href', '/equipment/assets/asset-welder');
+    // On a phone the whole dated line opens its record.
+    expect(lineCard).toHaveAttribute('href', '/equipment/assets/asset-welder');
     expect(screen.queryByRole('button', { name: 'Tampilkan 2 baris lagi' })).toBeNull();
     expect(within(await screen.findByTestId('wo-category-ledger-equipment-0')).getByRole('button', { name: 'Lihat 6 baris di buku biaya' })).toHaveClass('min-h-11', 'max-sm:pl-0');
   });

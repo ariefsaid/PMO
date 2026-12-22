@@ -72,6 +72,14 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
     return atPlan ? t('categories.atPlan', 'At plan') : status === 'over' ? t('categories.over', 'Over plan') : status === 'near' ? t('categories.near', 'Near limit') : status === 'within' ? t('categories.within', 'Within plan') : status === 'no-plan' ? t('categories.noPlan', 'No plan') : t('unknown', 'Unknown');
   };
   const commitmentLedgerCount = (ledgerGroups ?? []).filter((group) => ['purchase_request', 'purchase_order', 'goods_receipt'].includes(group.source)).reduce((sum, group) => sum + group.lines.length, 0);
+  // "3 machines · 184 days": how many items a category holds and, when they share one unit, their total quantity.
+  const categoryMeta = (id: string, items: ReturnType<typeof buildCategoryItems>): React.ReactNode => {
+    if (items.length === 0) return undefined;
+    const units = new Set(items.map((item) => item.quantityUnit ?? ''));
+    const sum = items.every((item) => item.quantity !== null) && units.size === 1 ? items.reduce((total, item) => total + Number(item.quantity), 0) : null;
+    const count = t(`categories.count.${id}`, { count: items.length, defaultValue_one: '{{count}} item', defaultValue_other: '{{count}} items' });
+    return sum === null ? count : `${count} · ${formatQuantityUnit(Math.round(sum * 100) / 100, items[0].quantityUnit)}`;
+  };
   const tableRows: BreakdownTableRow[] = [
     { key: 'total', testId: 'wo-category-direct-total', label: t('categories.directTotal', 'Total direct cost'), total: true, cells: { plan: <span data-testid="wo-page-pva-plan-direct">{directPlan === null ? t('noPlan', 'No plan') : money(directPlan)}</span>, actual: <span data-testid="wo-page-pva-direct">{money(directActual)}</span>, difference: difference(directPlan, directActual), status: statusOf(directPlan, directActual) } },
     ...ordered.flatMap((row, index): BreakdownTableRow[] => {
@@ -80,10 +88,10 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
       const danger = index === 0 && status === 'over';
       const atPlan = status === 'over' && variance.state === 'within';
       const items = buildCategoryItems(row.id, lines, currency, labels, ledgerGroups ?? [], links);
-      const category: BreakdownTableRow = { key: row.id, testId: `wo-category-${row.id}`, label: t(`categories.${row.id}`, row.id), expandable: items.length > 0, expanded: openCategories.includes(row.id), onToggle: () => toggle(row.id, setOpenCategories), danger, cells: {
-        plan: row.plan === null ? <>—<span className="block text-muted-foreground">{t('unknown', 'Unknown')}</span></> : money(row.plan),
+      const category: BreakdownTableRow = { key: row.id, testId: `wo-category-${row.id}`, label: t(`categories.${row.id}`, row.id), meta: categoryMeta(row.id, items), expandable: items.length > 0, expanded: openCategories.includes(row.id), onToggle: () => toggle(row.id, setOpenCategories), danger, cells: {
+        plan: row.plan === null ? <span className="grid justify-items-end leading-tight"><span className="text-muted-foreground">—</span><span className="text-label text-muted-foreground">{t('categories.unknownPlan', 'Not known yet')}</span></span> : money(row.plan),
         actual: money(row.actual),
-        difference: variance.by === null ? <>—<span className="block text-muted-foreground">{t('unknown', 'Unknown')}</span></> : atPlan ? t('categories.atPlan', 'At plan') : status === 'over' ? t('overPlan', 'Over plan by {{amount}}', { amount: money(variance.by) }) : t('underPlan', '{{amount}} left', { amount: money(variance.by) }),
+        difference: variance.by === null ? <span className="text-muted-foreground">—</span> : atPlan ? t('categories.atPlan', 'At plan') : status === 'over' ? t('overPlan', 'Over plan by {{amount}}', { amount: money(variance.by) }) : t('underPlan', '{{amount}} left', { amount: money(variance.by) }),
         status: statusOf(row.plan, row.actual),
       } };
       if (!openCategories.includes(row.id)) return [category];
@@ -103,7 +111,7 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
           const href = line.recordId ? links[`${line.source}:${line.recordId}`] : undefined;
           const reason = line.reason === 'transfer' ? t('reason.transfer', 'Moved to site, still on hand') : line.reason === 'outside-basis' ? t('reason.outsideBasis', 'Not part of project actuals') : line.reason === 'not-posted' ? t('reason.notPosted', 'Not posted or approved yet') : line.reason === 'counted' ? null : t(`reason.${line.reason.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())}`, line.reason);
           const amount = (line.reason === 'counted' || line.reason === 'unresolved-direct') && line.amount !== null && line.currency === currency ? money(line.amount) : <>{'—'}<span className="block text-muted-foreground">{t('workOrders:costs.amountNotShown', 'Line amount not shown')}</span></>;
-          return { key: `${itemKey}:line:${line.recordId ?? i}`, testId: `wo-category-line-${line.recordId ?? i}`, depth: 2, label: <span className="font-normal text-muted-foreground">{line.occurredOn ? formatDayYear(line.occurredOn) : '—'}{line.quantity !== null && <> · {formatQuantityUnit(line.quantity, line.quantityUnit)}</>}{reason && <span className="block">{reason}</span>}</span>, cells: { actual: amount, status: href ? <Link className="text-primary-text" to={href}>{t('categories.openRecord', 'Open record')}</Link> : undefined } };
+          return { key: `${itemKey}:line:${line.recordId ?? i}`, testId: `wo-category-line-${line.recordId ?? i}`, depth: 2, label: <span className="font-normal text-muted-foreground">{line.occurredOn ? formatDayYear(line.occurredOn) : '—'}</span>, meta: line.quantity !== null || reason ? <>{line.quantity !== null && formatQuantityUnit(line.quantity, line.quantityUnit)}{reason && <span className="block">{reason}</span>}</> : undefined, href, cells: { actual: amount, status: href ? <Link className="text-primary-text" to={href}>{t('categories.openRecord', 'Open record')}</Link> : undefined } };
         });
         const moreButton = remaining > 0 ? <span data-testid={`wo-category-more-${row.id}-${itemIndex}`}><Button variant="ghost" className="h-auto min-h-11 max-sm:pl-0 justify-start px-0 text-left text-primary-text" onClick={() => { if (remaining <= DATED_LINES_BATCH) itemButtons.current[itemKey]?.focus(); setExtraLinesByItem((old) => ({ ...old, [itemKey]: (old[itemKey] ?? 0) + nextShown })); }}>{remaining > DATED_LINES_BATCH ? t('categories.moreLinesBatch', 'Show {{shown}} more ({{remaining}} left)', { shown: nextShown, remaining }) : t('categories.moreLines', 'Show {{count}} more lines', { count: remaining })}</Button></span> : null;
         const ledgerCount = item.machineFilterValue && ledgerGroups ? filterCostGroupsByMachine(ledgerGroups, item.machineFilterValue, links).reduce((sum, group) => sum + group.lines.length, 0) : 0;
@@ -121,7 +129,7 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
     ...(commitmentCount > 0 ? [{ key: 'commitments', testId: 'wo-cost-commitments', label: t('figures.commitments', 'Purchase commitments'), meta: <>{t('figures.commitmentsReason', 'Not counted until the supplier bill is recorded')}{commitmentLedgerCount > 0 && onOpenLedger && <Button variant="ghost" className="ml-2 h-auto min-h-11 justify-start px-0 text-left text-primary-text" onClick={onOpenLedger}>{t('categories.viewLedger', 'View {{count}} lines in cost ledger', { count: commitmentLedgerCount })}</Button>}</>, cells: { plan: '—', actual: '—', difference: '—', status: t('categories.notCounted', 'Not counted yet') } } satisfies BreakdownTableRow] : []),
     ...(sharedActual !== undefined ? [{ key: 'shared', testId: 'wo-category-shared', label: t('col.shared', 'Shared cost'), meta: t('categories.allocated', 'allocated'), cells: { plan: <span data-testid="wo-page-pva-plan-indirect">{sharedPlan == null ? t('noPlan', 'No plan') : money(sharedPlan)}</span>, actual: <span data-testid="wo-page-pva-allocated">{money(sharedActual)}</span>, difference: difference(sharedPlan ?? null, sharedActual), status: statusOf(sharedPlan ?? null, sharedActual) } } satisfies BreakdownTableRow] : []),
   ];
-  const emptyNote = rows.length === 0 && <p data-testid="wo-page-pva-categories-empty" className="text-control text-muted-foreground">
+  const emptyNote = rows.length === 0 && <p data-testid="wo-page-pva-categories-empty" className="px-[var(--space-content-inset)] text-control text-muted-foreground">
     {hasRecords ? t('categories.emptyWithRecords', 'No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency.', { currency }) : t('categories.empty', 'No costs are recorded for this work order yet.', { currency })} <Link className="text-primary-text" to="/expenses">{t('categories.openCosts', 'Open costs')} <span aria-hidden>›</span></Link>
   </p>;
   // Nothing recorded: one message and its link, no table of empty rows.
@@ -195,7 +203,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
       <CostFigures work={w} figures={f} retry={() => void query.refetch()} onOpenLedger={onOpenLedger} onOpenPlan={planAction ? () => setPlanning(true) : undefined} />
       {(f.directMargin.reason === 'different-currencies' || f.result.reason === 'different-currencies') && <OtherCurrencyNote />}
     <RecordSection title={title} actions={<><ViewToggle semantics="toggle" variant="segmented" ariaLabel={t('views.label', 'Cost breakdown view')} value={costView} onChange={setCostView} options={[{ value: 'category', label: t('views.category', 'By category') }, { value: 'discipline', label: t('views.discipline', 'By discipline') }]} />{planAction}</>}>
-      <div hidden={costView !== 'category'}><CategoryBreakdown workOrderId={workOrderId} currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0} sharedPlan={f.plan.indirect_budget} sharedActual={f.allocated ?? null} commitmentCount={f.lines.filter((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)).length}
+      <div hidden={costView !== 'category'} className="-mx-[var(--space-content-inset)]"><CategoryBreakdown workOrderId={workOrderId} currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0} sharedPlan={f.plan.indirect_budget} sharedActual={f.allocated ?? null} commitmentCount={f.lines.filter((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)).length}
         lines={f.lines} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} onOpenLedger={onOpenLedger} ledgerGroups={ledgerGroups}
         rows={Object.entries(f.directByCategory).map(([id, actual]) => ({ id: id as DirectCategory, plan: null, actual: actual ?? null }))} /></div>
       <section hidden={costView !== 'discipline'} data-testid="wo-page-pva-disciplines">
