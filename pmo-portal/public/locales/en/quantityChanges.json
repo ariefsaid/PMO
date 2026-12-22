@@ -1,4 +1,12 @@
 {
+  "holder": {
+    "nextSubmit": "submit it for approval.",
+    "nextResubmit": "edit it and submit it again.",
+    "authorUnavailable": "The author is not available to show.",
+    "nextDecide": "approve it or return it.",
+    "client": "the client",
+    "nextRespond": "accept or decline it."
+  },
   "actions": {
     "accepted": "Client accepted",
     "approve": "Approve",
