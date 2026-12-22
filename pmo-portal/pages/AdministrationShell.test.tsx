@@ -789,6 +789,17 @@ describe('Administration section behavior for each viewer role (#2986)', () => {
   );
 });
 
+it.each([
+  ['/administration/accounting', 'Tax and fiscal year'],
+  ['/administration/accounting#accounting-approvals', 'Spend approvals'],
+  ['/administration/accounting#accounting-orders', 'Purchasing rules'],
+  ['/administration/accounting#accounting-posting', 'Costs and account mapping'],
+])('titles the browser tab with the open accounting page for %s', async (path, name) => {
+  renderShell(path);
+  await screen.findByTestId('administration-panel-accounting');
+  await waitFor(() => expect(document.title).toBe(`${name} · PMO Portal`));
+});
+
 it('names the Work orders page after an Admin follows its section link', async () => {
   const user = userEvent.setup();
   renderShell('/administration/users');
