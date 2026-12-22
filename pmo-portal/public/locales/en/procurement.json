@@ -1001,7 +1001,7 @@
     "allCollectors": "All named collectors",
     "date": "Order date",
     "procurementRef": "Procurement reference",
-    "vendor": "Supplier / Vendor",
+    "vendor": "Supplier",
     "project": "Project",
     "workOrder": "Work order",
     "reference": "Reference number",

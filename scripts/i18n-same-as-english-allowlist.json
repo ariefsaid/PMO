@@ -6,7 +6,6 @@
     }
   ],
   "values": [
-    { "value": "Supplier / Vendor", "reason": "owner ruling: Indonesian keeps the word Supplier (not pemasok)" },
     { "value": "Status", "reason": "an Indonesian word with the same spelling (KBBI: status)" },
     { "value": "Email", "reason": "a term Indonesian uses as written (brief 11-13 allowlist)" },
     { "value": "Total", "reason": "an Indonesian word with the same spelling (KBBI: total)" },

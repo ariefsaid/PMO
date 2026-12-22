@@ -1001,7 +1001,7 @@
     "allCollectors": "Semua pengambil yang ditunjuk",
     "date": "Tanggal pesanan",
     "procurementRef": "Referensi pengadaan",
-    "vendor": "Supplier / Vendor",
+    "vendor": "Supplier",
     "project": "Proyek",
     "workOrder": "$t(common:terms.clientWorkOrder)",
     "reference": "Nomor referensi",
