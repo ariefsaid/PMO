@@ -1207,6 +1207,13 @@
     "tasks": {
       "selectTask": "Pilih tugas {{name}}",
       "unnamedPerson": "Orang tanpa nama",
+      "holder": {
+        "nextStart": "memulai tugas.",
+        "nextFinish": "menyelesaikan tugas.",
+        "nextBlocked": "menyingkirkan hambatan.",
+        "nextAssign": "menugaskan tugas.",
+        "nobody": "Belum ada yang ditugaskan."
+      },
       "form": {
         "inactive": "Nonaktif",
         "noAssignees": "Belum ada orang yang dapat ditugaskan. Tambahkan atau aktifkan pengguna di Administrasi.",
