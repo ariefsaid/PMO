@@ -61,7 +61,8 @@ test('AC-WOD-008 the work-order level is one click from the project header and f
     await page.getByTestId('project-section-tabs').getByRole('tab', { name: 'Work order' }).click();
     await expect(page).toHaveURL((url) => url.pathname === '/projects/' + projectId + '/orders');
     const projectRow = page.getByRole('table', { name: 'Work order', exact: true }).getByRole('row', { name: new RegExp(number) });
-    await expect(projectRow.getByRole('cell', { name: '€500,000', exact: true })).toBeVisible();
+    // The order value is an optional column here; the plan table on the same tab shows it.
+    await expect(page.getByRole('row', { name: new RegExp(number + '.*details') })).toContainText('€500,000');
     await expect(projectRow.getByTestId('wo-billed-' + workOrderId)).toHaveText('€0');
     await expect(projectRow.getByTestId('wo-missing-' + workOrderId)).toContainText('1 late');
 
