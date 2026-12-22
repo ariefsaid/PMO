@@ -683,9 +683,7 @@
     "pushAttention": {
       "retryFailure": "That timesheet could not be pushed",
       "retrySuccess": "Timesheet pushed to ERPNext",
-      "title": "ERP pushes needing attention",
-      "failedCount": "{{count}} failed",
-      "heldCount": "{{count}} held"
+      "title": "ERP pushes needing attention"
     },
     "queue": {
       "loadError": "Couldn't load {{queue}}",
