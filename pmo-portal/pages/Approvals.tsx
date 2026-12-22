@@ -31,6 +31,7 @@ import { EmployeeLinkConfirmSection } from './approvals/EmployeeLinkConfirmSecti
 import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection';
 import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { DecisionKindRule, DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
+import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { DecisionRecordBar } from './approvals/DecisionRecordBar';
 import { isBulkKind } from './approvals/isBulkKind';
 import { DecisionOutcomeBanner } from '@/src/components/blocks/DecisionOutcomeBanner';
@@ -540,6 +541,10 @@ const ApprovalsPageBody: React.FC = () => {
     : caughtUpLabels.length === 1
       ? caughtUpLabels[0]
       : `${caughtUpLabels.slice(0, -1).join(', ')} ${t('approvals.caughtUp.and', 'and')} ${caughtUpLabels[caughtUpLabels.length - 1]}`;
+
+  // The sentence about ERPNext is for an organisation that has an accounting connection. While that is unknown it stays.
+  const erpOwnership = useExternalDomainOwnership();
+  const hasErpConnection = !erpOwnership.data || erpOwnership.data.length > 0;
 
   const excludeKinds = useMemo<WaitingKind[]>(() => {
     const excluded: WaitingKind[] = [];
@@ -1118,9 +1123,9 @@ const ApprovalsPageBody: React.FC = () => {
                 <div className="text-base font-semibold">
                   {t('approvals.caughtUp.title', 'Nothing is waiting on you.')}
                 </div>
-                <p className="max-w-[60ch] text-control text-muted-foreground">
+                {hasErpConnection && <p className="max-w-[60ch] text-control text-muted-foreground">
                   {t('approvals.caughtUp.sub', 'No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.', { kinds: caughtUpKinds })}
-                </p>
+                </p>}
                 {canApproveTimesheets && (correctionSheets?.length ?? 0) > 0 && (
                   <Link to={{ hash: '#approvals-history' }} replace className={buttonClasses('ghost', 'sm')}>
                     {t('approvalInbox:openHistory', 'Open approved history')} ›

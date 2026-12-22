@@ -10,6 +10,7 @@ import type { Role } from '@/src/auth/AuthContext';
 import ApprovalsPage from '../Approvals';
 
 const state = vi.hoisted(() => ({
+  ownership: { data: undefined as Array<{ domain: string }> | undefined },
   role: 'Project Manager' as Role,
   userId: 'me',
   proc: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
@@ -36,6 +37,7 @@ const state = vi.hoisted(() => ({
 vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: state.userId, org_id: 'org-1' }, role: state.role }),
 }));
+vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwnership: () => state.ownership }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => 'native' }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => state.proc }));
@@ -178,6 +180,7 @@ const makeProc = (id: string, title: string, createdAt: string, totalValue: numb
 });
 
 beforeEach(() => {
+  state.ownership = { data: undefined };
   state.role = 'Project Manager';
   state.userId = 'me';
   state.proc = { data: [], isPending: false, isError: false, refetch: vi.fn() };
@@ -1041,6 +1044,17 @@ describe('empty queue', () => {
     const link = screen.getByRole('link', { name: /open approved history/i });
     expect(link).toHaveAttribute('href', expect.stringMatching(/#approvals-history$/));
     expect(document.getElementById('approvals-history')).not.toBeNull();
+  });
+
+  it('drops the ERPNext sentence for an organisation with no accounting connection, and keeps it where one exists', () => {
+    state.ownership = { data: [] };
+    const view = renderApprovals('/approvals', 1440);
+    expect(screen.getByTestId('approvals-caught-up')).toHaveTextContent('Nothing is waiting on you.');
+    expect(screen.getByTestId('approvals-caught-up')).not.toHaveTextContent('ERPNext');
+    view.unmount();
+    state.ownership = { data: [{ domain: 'procurement' }] };
+    renderApprovals('/approvals', 1440);
+    expect(screen.getByTestId('approvals-caught-up')).toHaveTextContent('ERPNext documents are approved in ERPNext');
   });
 
   it('shows no history link when there is no history to open', () => {
