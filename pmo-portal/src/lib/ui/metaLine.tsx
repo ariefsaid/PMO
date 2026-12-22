@@ -5,10 +5,11 @@ export function metaLine(parts: Array<React.ReactNode | null | undefined | false
   const shown = parts.filter((part): part is React.ReactNode => part !== null && part !== undefined && part !== false && part !== '');
   if (shown.length === 0) return undefined;
   return (
-    <span data-testid={testId} className="flex flex-wrap items-center gap-y-1">
+    <span data-testid={testId}>
       {shown.map((part, index) => (
         <React.Fragment key={index}>
-          {index > 0 && <span aria-hidden="true" className="px-1.5">·</span>}
+          {/* The dot stays with the part before it, so a wrapped line never starts with a dot. */}
+          {index > 0 && <span aria-hidden="true">{'\u00a0· '}</span>}
           {part}
         </React.Fragment>
       ))}
