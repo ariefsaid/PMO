@@ -9,7 +9,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { Button as LibButton } from '@/src/components/shadcn/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/src/components/shadcn/dropdown-menu';
-import { parseHours } from '@/src/lib/attendanceTick';
+import { hoursFieldText, parseHours } from '@/src/lib/attendanceTick';
 import { formatDay, formatNumberMax2 } from '@/src/lib/format';
 import { useRefusalLine } from '@/src/lib/refusals';
 import { standingTotal, type ReportDayWorker } from '@/src/lib/db/attendanceSecondRecords';
@@ -196,8 +196,8 @@ export const SiteReportPeopleHours: React.FC<{ reportId: string; workOrderId: st
                 options={[{ value: 'present', label: t('people.present', 'Present') }, { value: 'absent', label: t('people.absent', 'Absent') }]} />
               {status === 'present' ? (
                 <div className="grid grid-cols-2 gap-3">
-                  <NumberField label={t('people.field.hours', 'Hours')} required fullWidth value={hours} onChange={setHours} error={badField.hours ? t('people.hoursRange', 'Enter hours from 0 to 24.') : undefined} />
-                  <NumberField label={t('people.field.overtime', 'Overtime hours')} fullWidth value={overtime} onChange={setOvertime} error={badField.overtime ? t('people.hoursRange', 'Enter hours from 0 to 24.') : undefined} />
+                  <NumberField label={t('people.field.hours', 'Hours')} required fullWidth value={hours} onChange={setHours} onBlur={() => setHours(hoursFieldText(hours))} error={badField.hours ? t('people.hoursRange', 'Enter hours from 0 to 24.') : undefined} />
+                  <NumberField label={t('people.field.overtime', 'Overtime hours')} fullWidth value={overtime} onChange={setOvertime} onBlur={() => setOvertime(hoursFieldText(overtime))} error={badField.overtime ? t('people.hoursRange', 'Enter hours from 0 to 24.') : undefined} />
                 </div>
               ) : null}
               <TextArea label={t('people.field.note', 'Note (optional)')} fullWidth rows={2} maxLength={500} value={note} onChange={setNote} />

@@ -1,5 +1,5 @@
 import type { AttendanceRowInput, AttendanceStatus } from '@/src/lib/db/attendance';
-import { normalizeTypedDecimal } from '@/src/lib/format';
+import { parseHourCell } from '@/src/lib/timesheet-edit';
 import { unitCostFieldText } from '@/src/lib/stockFormat';
 
 /**
@@ -75,13 +75,16 @@ export function addFollower(state: TickState, workerId: string): TickState {
 }
 
 export function parseHours(text: string): number | null | 'bad' {
-  const t = text.trim();
-  if (t === '') return null;
-  // Read in the viewer's number convention; text in the other one is refused.
-  const plain = normalizeTypedDecimal(t, 2);
-  const n = plain === null ? Number.NaN : Number(plain);
-  if (!Number.isFinite(n) || n < 0 || n > 24) return 'bad';
-  return Math.round(n * 100) / 100;
+  if (text.trim() === '') return null;
+  // One hours rule for every hours field (and the timesheet cells): 0 to 24, so "," or "." is only ever a decimal mark.
+  const { value, valid } = parseHourCell(text);
+  return valid ? value : 'bad';
+}
+
+/** A typed hours value shown again in the viewer's own decimal mark ("7.5" becomes "7,5" in Indonesian). Unreadable text stays as typed. */
+export function hoursFieldText(text: string): string {
+  const read = parseHours(text);
+  return read === null || read === 'bad' ? text : unitCostFieldText(String(read));
 }
 
 /** The rows to send, or per-person errors. Any error means nothing is sent. */

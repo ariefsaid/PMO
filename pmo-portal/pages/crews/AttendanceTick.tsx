@@ -24,7 +24,7 @@ import {
   useAttendanceDay, useAttendanceMutations, useAwaitingAttendance, useCrewPlacementsOn, useCrewWorkersByIds, useManagedPeople, useWorkOrderRoster,
 } from '@/src/hooks/useCrews';
 import type { AttendanceDayRow, RosterCrew, RosterMember } from '@/src/lib/repositories/crews';
-import { addFollower, buildTickRows, initialTickState, isoWeekStart, type TickError, type TickState, type TickStatus } from '@/src/lib/attendanceTick';
+import { hoursFieldText, addFollower, buildTickRows, initialTickState, isoWeekStart, type TickError, type TickState, type TickStatus } from '@/src/lib/attendanceTick';
 import { formatDay, formatNumberMax2 } from '@/src/lib/format';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { CrewChoice } from '@/src/components/crews/CrewChoice';
@@ -232,6 +232,7 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
           <TextField label={t('crews:hoursFor', 'Hours for {{name}}', { name: m.display_name })} hideLabel inputMode="decimal"
             className="max-sm:min-h-11 max-sm:h-11"
             value={p.hours} placeholder={state.defaultHours} onChange={(v) => setPerson(m.worker_id, { hours: v })}
+            onBlur={() => { if (hoursFieldText(p.hours) !== p.hours) setPerson(m.worker_id, { hours: hoursFieldText(p.hours) }); }}
             disabled={locked || p.status !== 'present'} />
         );
       } },
@@ -247,6 +248,7 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
           <TextField label={t('crews:overtimeFor', 'Overtime for {{name}}', { name: m.display_name })} hideLabel inputMode="decimal"
             className="max-sm:min-h-11 max-sm:h-11"
             value={p.overtime} placeholder={t('crews:overtime', 'Overtime')} onChange={(v) => setPerson(m.worker_id, { overtime: v })}
+            onBlur={() => { if (hoursFieldText(p.overtime) !== p.overtime) setPerson(m.worker_id, { overtime: hoursFieldText(p.overtime) }); }}
             disabled={locked} />
         );
       },
@@ -286,7 +288,8 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
           rowKey={(m) => m.worker_id} tableId="attendance-tick-table" />
         <div className="mt-4 grid gap-4 border-t border-border pt-4 sm:grid-cols-[160px_minmax(0,1fr)]">
           <TextField label={t('crews:crewHours', 'Hours for the crew')} value={state.defaultHours} inputMode="decimal"
-            onChange={(v) => { setDirty(true); setState((s) => ({ ...s, defaultHours: v })); }} disabled={!canRecord || busy} />
+            onChange={(v) => { setDirty(true); setState((s) => ({ ...s, defaultHours: v })); }}
+            onBlur={() => setState((s) => (hoursFieldText(s.defaultHours) === s.defaultHours ? s : { ...s, defaultHours: hoursFieldText(s.defaultHours) }))} disabled={!canRecord || busy} />
           <div className="flex flex-col gap-1.5">
             <label htmlFor="attendance-photo" className="text-control font-semibold text-foreground">{t('crews:photo', 'Group photo')}</label>
             <FileInput id="attendance-photo" accept="image/png,image/jpeg,image/webp" disabled={!canRecord || busy}

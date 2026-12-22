@@ -120,10 +120,9 @@ describe('SiteReportPeopleHours', () => {
     expect(h.enter).toHaveBeenCalledWith({ workOrderId: 'wo1', workDate: '2026-11-03', rows: [{ worker_id: 'w1', status: 'present', hours: 5, overtime_hours: null, note: null }] }, expect.anything());
   });
   describe('hours are read in the viewer convention', () => {
-    const cases: [string, string, number | null][] = [
-      ['id', '1,5', 1.5], ['id', '1.5', null], ['id', '1.250', null], ['id', '8', 8], ['id', '', null], ['id', 'abc', null],
-      ['en', '1,5', null], ['en', '1.5', 1.5], ['en', '1.250', 1.25], ['en', '8', 8], ['en', '', null], ['en', 'abc', null],
-    ];
+    const base: [string, number | null][] = [['7.5', 7.5], ['7,5', 7.5], ['1.250', 1.25], ['25', null], ['abc', null], ['', null]];
+    const cases: [string, string, number | null][] = (['id', 'en'] as const).flatMap((loc) => base.map(([typed, sent]) => [loc, typed, sent] as [string, string, number | null]));
+    const shownIn = (loc: string, typed: string) => (loc === 'id' ? typed.replace('.', ',') : typed.replace(',', '.'));
     const open = async (user: ReturnType<typeof userEvent.setup>) => {
       view({ mayEnter: true, workers: [worker()] });
       await user.click(screen.getByRole('button', { name: 'Actions for Budi' }));
@@ -137,6 +136,8 @@ describe('SiteReportPeopleHours', () => {
         const [hoursBox] = await open(user);
         if (typed) await user.type(hoursBox, typed);
         expect(hoursBox).toHaveValue(typed);
+        await user.tab();
+        expect(hoursBox).toHaveValue(sent === null ? typed : shownIn(loc, String(sent)));
         await user.click(screen.getByRole('button', { name: 'Save second record' }));
         if (sent === null) {
           expect(h.enter).not.toHaveBeenCalled();
@@ -153,6 +154,8 @@ describe('SiteReportPeopleHours', () => {
         const [hoursBox, overtimeBox] = await open(user);
         await user.type(hoursBox, '8');
         if (typed) await user.type(overtimeBox, typed);
+        await user.tab();
+        if (sent !== null) expect(overtimeBox).toHaveValue(shownIn(loc, String(sent)));
         await user.click(screen.getByRole('button', { name: 'Save second record' }));
         if (sent === null && typed !== '') { expect(h.enter).not.toHaveBeenCalled(); return; }
         expect(h.enter).toHaveBeenCalledWith(expect.objectContaining({ rows: [{ worker_id: 'w1', status: 'present', hours: 8, overtime_hours: typed === '' ? null : sent, note: null }] }), expect.anything());
