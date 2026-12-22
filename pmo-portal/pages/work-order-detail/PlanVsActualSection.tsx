@@ -211,7 +211,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
     <div data-testid="wo-page-pva" className="space-y-4">
       <CostFigures work={w} figures={f} overCategories={categoryRows.filter((r) => planVariance(r.plan, r.actual).state === 'over').length} retry={() => void query.refetch()} onOpenLedger={onOpenLedger} onOpenPlan={planAction ? () => setPlanning(true) : undefined} />
       {(f.directMargin.reason === 'different-currencies' || f.result.reason === 'different-currencies') && <OtherCurrencyNote />}
-    <RecordSection title={title} actions={<><ViewToggle semantics="toggle" variant="segmented" ariaLabel={t('views.label', 'Cost breakdown view')} className="border border-border bg-card max-sm:h-auto" value={costView} onChange={setCostView} options={[{ value: 'category', label: t('views.category', 'By category') }, { value: 'discipline', label: t('views.discipline', 'By discipline') }]} />{planAction}</>}>
+    <RecordSection title={title} actions={<><ViewToggle semantics="toggle" variant="framed" ariaLabel={t('views.label', 'Cost breakdown view')} value={costView} onChange={setCostView} options={[{ value: 'category', label: t('views.category', 'By category') }, { value: 'discipline', label: t('views.discipline', 'By discipline') }]} />{planAction}</>}>
       <div hidden={costView !== 'category'} className="-mx-[var(--space-content-inset)]"><CategoryBreakdown workOrderId={workOrderId} currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0} sharedPlan={f.plan.indirect_budget} sharedActual={f.allocated ?? null} commitmentCount={f.lines.filter((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)).length}
         lines={f.lines} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} onOpenLedger={onOpenLedger} ledgerGroups={ledgerGroups}
         rows={categoryRows} /></div>
@@ -224,7 +224,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
             legRow(`s:${d.disciplineId ?? 'none'}`, nameOf(d.disciplineId), t('sharedShort', 'shared'), d.planIndirect, d.allocated),
           ])} /></div> : <p className="text-control text-muted-foreground">{t('views.noDisciplines', 'No discipline costs or plans are recorded.')}</p>}
       </section>
-      {onOpenLedger && ledgerLineCount > 0 && <p className="-mt-2"><Button variant="ghost" data-testid="wo-cost-ledger-open" className="h-auto min-h-11 justify-start px-0 text-left text-primary-text" onClick={onOpenLedger}>{t('categories.viewLedger', 'View {{count}} lines in cost ledger', { count: ledgerLineCount })}</Button></p>}
+      {onOpenLedger && ledgerLineCount > 0 && <p className="-mt-2"><Button variant="ghost" data-testid="wo-cost-ledger-open" className="h-auto min-h-11 justify-start px-0 text-left text-primary-text" onClick={onOpenLedger}>{t('categories.viewAllLedger', { count: ledgerLineCount, defaultValue_one: 'View all {{count}} line in cost ledger', defaultValue_other: 'View all {{count}} lines in cost ledger' })}</Button></p>}
       <CostLeftOutBlock workOrderId={workOrderId} />
       {f.otherCurrency.map((o) => <p key={o.currency} className="mt-3 text-control">{t('otherCurrency', 'Cost in {{currency}}, listed apart', { currency: o.currency })}: <span data-testid={`wo-page-pva-other-${o.currency}`}>{money(o.amount, o.currency)}</span></p>)}
       {f.labour && f.labour.length > 0 && <LabourByClass labour={f.labour} currency={cur} testId="wo-page-pva-labour" />}

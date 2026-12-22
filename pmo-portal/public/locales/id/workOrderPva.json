@@ -329,7 +329,9 @@
       "claims_other": "{{count}} klaim",
       "other_one": "{{count}} item",
       "other_other": "{{count}} item"
-    }
+    },
+    "viewAllLedger_one": "Lihat semua {{count}} baris di buku biaya",
+    "viewAllLedger_other": "Lihat semua {{count}} baris di buku biaya"
   },
   "figures": {
     "plan": "Rencana biaya",

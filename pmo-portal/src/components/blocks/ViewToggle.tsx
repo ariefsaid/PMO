@@ -39,7 +39,8 @@ export interface ViewToggleProps<V extends string = string> {
   /** Wrap choices when every option should remain visible on narrow screens. */
   wrap?: boolean;
   /** Choose the segmented switch or the underline used for section tabs. */
-  variant?: 'segmented' | 'line';
+  /** `framed` is the segmented switch in a bordered white frame that grows with its buttons on a phone (the cost breakdown's switch). */
+  variant?: 'segmented' | 'framed' | 'line';
 }
 
 /**
@@ -62,14 +63,14 @@ export function ViewToggle<V extends string = string>({
   return (
     <Tabs<V>
       kind="view"
-      variant={variant === 'segmented' ? 'pill' : 'line'}
+      variant={variant === 'segmented' || variant === 'framed' ? 'pill' : 'line'}
       semantics={semantics}
       items={options}
       value={value}
       onChange={onChange}
       ariaLabel={ariaLabel}
       idBase={`view-${idBase}`}
-      className={cn(wrap && 'h-auto flex-wrap [&>button]:min-h-11', className)}
+      className={cn(wrap && 'h-auto flex-wrap [&>button]:min-h-11', variant === 'framed' && 'border border-border bg-card max-sm:h-auto', className)}
       wrapperClassName="mb-0"
       labelClassName={labelClassName}
       showZeroCounts={showZeroCounts}
