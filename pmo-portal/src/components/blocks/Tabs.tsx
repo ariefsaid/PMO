@@ -379,8 +379,10 @@ export function SectionNavigation({ items, ariaLabel, children }: {
         const crosses = (edge: number) => bounds.find((rect) => rect.left < edge - 1 && rect.right > edge + 1);
         const leftPartial = crosses(track.left + 44);
         const rightPartial = crosses(track.right - 44);
-        const left = Math.max(44, Math.ceil((leftPartial?.right ?? track.left + 44) - track.left));
-        const right = Math.max(44, Math.ceil(track.right - (rightPartial?.left ?? track.right - 44)));
+        // The section strip sits on the page canvas: its cues keep their own width and fade, with no solid block over a cut tab.
+        void leftPartial; void rightPartial;
+        const left = 44;
+        const right = 44;
         setCueWidths((current) => current.left === left && current.right === right ? current : { left, right });
       }
     };
@@ -400,7 +402,7 @@ export function SectionNavigation({ items, ariaLabel, children }: {
   }, [hasOverflow]);
   return (
     <div className="relative mb-4 min-w-0">
-      {before && <TabScrollCue direction="left" surface="canvas" className="bg-surface-canvas bg-none" width={cueWidths.left} onClick={() => ref.current?.scrollBy({ left: -Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
+      {before && <TabScrollCue direction="left" surface="canvas" width={cueWidths.left} onClick={() => ref.current?.scrollBy({ left: -Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
       <nav ref={ref} aria-label={ariaLabel} data-tab-kind="section"
         style={{ scrollPaddingInline: '44px' }}
         className={cn(sectionTrackClass, more && 'scroll-fade-x', hasOverflow && "after:w-[calc(100%-44px)] after:shrink-0 after:content-[''] sm:after:hidden")}>
@@ -413,7 +415,7 @@ export function SectionNavigation({ items, ariaLabel, children }: {
         })}
         {children}
       </nav>
-      {more && <TabScrollCue surface="canvas" className="bg-surface-canvas bg-none" width={cueWidths.right} onClick={() => ref.current?.scrollBy({ left: Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
+      {more && <TabScrollCue surface="canvas" width={cueWidths.right} onClick={() => ref.current?.scrollBy({ left: Math.max(200, ref.current.clientWidth * 0.7), behavior: scrollBehavior() })} />}
     </div>
   );
 }

@@ -204,6 +204,8 @@ describe('director dashboard order (E11-REQ-01, overview layout)', () => {
   it('shows the figures, project health beside Menunggu Anda, then the cards, then the list links', async () => {
     h.managementViews = true;
     h.needs = { items: [followUp], approvals: [approval(1)], availableApprovals: [approval(1)] };
+    // The table is a lazy chunk: load it first so the default wait only covers the render.
+    await import('./ProjectHealthTable');
     renderDashboard('Executive');
     // The health table and the portfolio load as their own chunks: let them settle before comparing order.
     const health = await screen.findByTestId('project-health', {}, { timeout: 15_000 });
