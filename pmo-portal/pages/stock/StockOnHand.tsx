@@ -362,7 +362,7 @@ const StockOnHand: React.FC = () => {
           // laid out as a tight two-column list so the card stays short without losing a line.
           mobileCardTitle={(r) => (
             <div className="min-w-0">
-              <Link to={`/stock/ledger?item=${r.itemId}`} className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap py-0.5 font-semibold text-foreground hover:underline">{r.itemName}</Link>
+              <Link to={`/stock/ledger?item=${r.itemId}`} className="flex min-h-11 min-w-0 items-end overflow-hidden text-ellipsis whitespace-nowrap font-semibold text-foreground hover:underline">{r.itemName}</Link>
               <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap record-id text-label text-muted-foreground">{r.itemCode}</span>
               <StockItemTag name={r.tagName} />
             </div>
@@ -395,7 +395,7 @@ const StockOnHand: React.FC = () => {
                   <dd className="tabular-nums">{formatStockValue(r.valueOnHand, currency, loc) || <span className="text-muted-foreground">—</span>}</dd></div>
                 </>
               )}
-              {rsvOn && mayReserveAt(r) && <dd className="col-span-2 pt-1"><ReserveAction onReserve={() => setReserving(r)} /></dd></div>}
+              {rsvOn && mayReserveAt(r) && <dd className="col-span-2 pt-1"><ReserveAction onReserve={() => setReserving(r)} /></dd>}
             </dl>
           )}
         />{overflowing && <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-r from-transparent to-card" />}</div>

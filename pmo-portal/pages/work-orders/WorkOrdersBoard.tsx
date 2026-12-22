@@ -218,7 +218,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
 
   const pendingMark = all.figuresPending ? '…' : '—';
   // A failed read is never drawn as the dash that means unknown.
-  const failedMark = <span className="text-destructive" title={ts('ui.recordHeader.failed', 'Could not be loaded')}><Icon name="alert" aria-label={ts('ui.recordHeader.failed', 'Could not be loaded')} /></span>;
+  const failedMark = useMemo(() => <span className="text-destructive" title={ts('ui.recordHeader.failed', 'Could not be loaded')}><Icon name="alert" aria-label={ts('ui.recordHeader.failed', 'Could not be loaded')} /></span>, [ts]);
   const billingMilestonePill = useCallback((row: DashboardRow) => {
     const billing = projectId && canBilling ? projectBillingByOrder.get(row.id) : undefined;
     if (!billing) return null;
