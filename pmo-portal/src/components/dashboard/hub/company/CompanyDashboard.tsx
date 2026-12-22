@@ -590,9 +590,9 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     // The finding chips: the director's sit in the grid so a phone can show what waits first, then the chips; Finance keeps them in the header.
     const findingStrip = (
               <div className="flex min-h-7 flex-wrap items-center justify-start gap-x-6 gap-y-2">
-                {figures.dashboardPending || needs.approvalsPending ? <div aria-hidden className="flex gap-2"><div className="skel h-7 w-52 rounded-full" /><div className="skel h-7 w-64 rounded-full max-[639px]:hidden" /></div> : null}
                 <FindingLine offTrack={figures.dashboardPending || figures.dashboardError ? undefined : { count: offTrackCount, atLeast: offTrackSaturated, total: activeProjectCount, unchecked }} overdue={overdue /* undefined until its own invoices read and the org day resolve */} approvals={needs.approvals?.length}
                   failed={!figures.dashboardPending && !needs.approvalsPending && (figures.dashboardError || needs.isError)} onRetry={refresh} />
+                {figures.dashboardPending || needs.approvalsPending ? <div aria-hidden className="flex gap-2"><div className="skel h-7 w-52 rounded-full" /><div className="skel h-7 w-64 rounded-full max-[639px]:hidden" /></div> : null}
               </div>
             
     );
@@ -620,7 +620,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             rowClasses={{ main: 'max-[1099px]:contents', chips: 'max-sm:order-[-2]' }}
           >
             {/* Director: the four figure tiles first, then Project health (two thirds) beside Waits on you (one third). */}
-            {!finance && <div key="chips" data-testid="finding-chips">{findingStrip}</div>}
+            {!finance && <div key="chips" data-testid="finding-chips" className="min-[640px]:-mb-1 min-[640px]:-mt-2.5">{findingStrip}</div>}
             {!finance && <div ref={bandRef}>{positionLabel}{tilesRow(bandTiles)}</div>}
             {!finance && (
               <div key="main" data-testid="health-waits-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] max-[1099px]:contents min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
