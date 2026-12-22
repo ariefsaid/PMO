@@ -485,7 +485,7 @@ export const CrewTools: React.FC = () => {
   if (crewRows.length === 0) return <ListState variant="empty" title={t('crewTools:noCrews', 'No crews yet. Add a crew first.')} />;
 
   return (
-    <>
+    <div className="px-4 py-4">
       <div className="mb-4 max-w-sm">
         <CrewChoice label={t('crewTools:crew', 'Crew')} value={crewId ?? ''} onChange={setCrewId} crews={crewRows} />
       </div>
@@ -540,6 +540,6 @@ export const CrewTools: React.FC = () => {
       <ConfirmDialog open={archiving !== null} title={t('crewTools:archiveTitle', 'Archive this tool?')}
         description={t('crewTools:archiveBody', '{{name}} leaves the crew\'s list. Its history stays.', { name: archiving?.name ?? '' })}
         confirmLabel={t('crewTools:archive', 'Archive')} onCancel={() => setArchiving(null)} onConfirm={archive} />
-    </>
+    </div>
   );
 };
