@@ -7,6 +7,7 @@
 import { test, expect } from '@playwright/test';
 import { signIn } from '../helpers';
 import { overrideProfile, localePatch } from '../support/profile-override';
+import { showFollowUp } from '../support/waitsOnYou';
 
 async function pinViewerLocale(page: import('@playwright/test').Page) {
   await overrideProfile(page, localePatch('en'));
@@ -93,10 +94,10 @@ test('AC-1461: overdue and supplier-payable rows drill to lists whose count equa
     return String(await page.locator('tbody tr').count());
   };
   const rowCount = async (name: RegExp) => {
-    // The "Waits on you" card shows its groups as two columns: the client and supplier invoice rows are follow-up work.
+    // The "Waits on you" card shows its groups as two tabs: the client and supplier invoice rows are follow-up work.
     const waits = page.getByTestId('waits-on-you');
     const row = waits.getByRole('link', { name });
-    await expect(row).toBeVisible();
+    await showFollowUp(page, row);
     return { row, count: (await row.textContent())?.match(/^\s*(\d+)/)?.[1] ?? '' };
   };
 
