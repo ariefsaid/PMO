@@ -62,7 +62,7 @@ export interface RecordHeaderProps {
   status: React.ReactNode;
   /** Keep short status badges legible beside the title on a phone. */
   statusNoShrinkOnMobile?: boolean;
-  /** Keep a long record name full width on mobile, with status below its identity line. */
+  /** Phone: the name takes the full row and the status pill sits on its own line under it, never beside the actions. On by default; the pill never truncates. */
   statusBelowMetaOnMobile?: boolean;
   /** Phone: the name takes at most two lines; a tap on a cut name shows it whole. */
   clampNameOnMobile?: boolean;
@@ -142,7 +142,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   headingLevel = 1,
   status,
   statusNoShrinkOnMobile = false,
-  statusBelowMetaOnMobile = false,
+  statusBelowMetaOnMobile = true,
   clampNameOnMobile = false,
   meta,
   metaId,
@@ -241,7 +241,8 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             )}>{clampNameOnMobile && !desktop ? <button type="button" title={typeof name === 'string' ? name : undefined} aria-expanded={nameOpen} onClick={() => setNameOpen((open) => !open)} className={cn('max-w-full text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', !nameOpen && 'line-clamp-2')}>{name}</button> : name}</Heading>
             {recordNumber != null && <span className="record-id shrink-0 text-sm text-muted-foreground">{recordNumber}</span>}
             {status != null && status !== false && <span className={cn(
-              'min-w-0 self-baseline [overflow-wrap:anywhere]',
+              // The pill is never cut: its words wrap before they would ellipsize.
+              'min-w-0 max-w-full self-baseline [overflow-wrap:anywhere] [&>*]:h-auto [&>*]:min-h-5 [&>*]:whitespace-normal [&>*>span]:overflow-visible [&>*>span]:break-words',
               statusNoShrinkOnMobile && 'max-sm:shrink-0',
               statusBelowMetaOnMobile && 'col-span-2 row-start-3 justify-self-start sm:col-span-1 sm:row-start-auto',
             )}>{status}</span>}
