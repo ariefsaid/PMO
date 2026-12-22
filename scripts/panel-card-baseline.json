@@ -39,7 +39,7 @@
     "<section data-testid=\"wo-equipment\" aria-labelledby={headingId} className=\"panel-card overflow-hidden\">": 1
   },
   "pmo-portal/src/components/companies/CompanyCollections.tsx": {
-    "<section id=\"collections\" aria-labelledby=\"company-collections-heading\" className=\"panel-card mb-4 min-w-0 space-y-3 p-[var(--panel-inset)]\">": 1
+    "<section id=\"collections\" aria-labelledby=\"company-collections-heading\" className=\"panel-card min-w-0 space-y-3 p-[var(--panel-inset)]\">": 1
   },
   "pmo-portal/src/components/integrations/InvoicePairReview.tsx": {
     "<section id='invoice-pairs' className='panel-card mb-[var(--space-panel-gap)] min-w-0 space-y-4 p-[var(--panel-inset)] text-sm' aria-labelledby='invoice-pairs-title'>": 1
