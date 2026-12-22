@@ -31,6 +31,7 @@
   "assets": {
     "countNoun_one": "asset",
     "countNoun_other": "assets",
+    "recordName": "assets",
     "overview": "Overview",
     "countLine_one": "{{count}} asset",
     "countLine_other": "{{count}} assets",
@@ -60,8 +61,6 @@
     "deleted": "Asset deleted",
     "noLoadedMatch": "No loaded assets match",
     "noLoadedMatchSub": "More assets can be searched. Load more to keep looking.",
-    "noMatch": "No assets match",
-    "noMatchSub": "Change or clear the search and filters.",
     "empty": "No assets yet",
     "emptySub": "Add the machines crews log their hours against.",
     "error": "Couldn't load equipment assets",

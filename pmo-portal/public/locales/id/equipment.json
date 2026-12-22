@@ -31,6 +31,7 @@
   "assets": {
     "countNoun_one": "aset",
     "countNoun_other": "aset",
+    "recordName": "aset",
     "overview": "Ringkasan",
     "countLine_one": "{{count}} aset",
     "countLine_other": "{{count}} aset",
@@ -60,8 +61,6 @@
     "deleted": "Aset dihapus",
     "noLoadedMatch": "Tidak ada aset yang cocok di data termuat",
     "noLoadedMatchSub": "Masih ada aset lain yang bisa dicari. Muat lebih banyak untuk terus mencari.",
-    "noMatch": "Tidak ada aset yang cocok",
-    "noMatchSub": "Ubah atau hapus pencarian dan filter.",
     "empty": "Belum ada aset",
     "emptySub": "Tambahkan mesin yang dipakai kru untuk mencatat jam kerja.",
     "error": "Aset peralatan tidak dapat dimuat",
