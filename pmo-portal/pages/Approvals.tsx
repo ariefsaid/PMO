@@ -46,6 +46,7 @@ import { ApprovalKindChips, type KindChipOption } from './approvals/ApprovalKind
 import {
   DECISION_QUEUE_PAGE_SIZE,
   buildDecisionQueueItems,
+  buildOwnClaimQueueItems,
   formatWeekLabel,
   isDecisionQueueKind,
   paginateDecisionQueueItems,
@@ -68,7 +69,7 @@ import { ProcurementApprovalPreview } from './approvals/ProcurementApprovalRow';
 import { usePageSize } from '@/src/hooks/usePageSize';
 import { pendingProcurementApprovals, type ApprovalPopulationEntry, type ApprovalScope } from '@/src/lib/selectors/approvals';
 import { useExpenseClaimsAwaitingDecision } from '@/src/hooks/useExpenseClaims';
-import { claimsAwaitingViewer } from '@/src/lib/expenses/expenseRules';
+import { claimsAwaitingViewer, ownClaimsForViewer } from '@/src/lib/expenses/expenseRules';
 import { ApprovalSearchProvider } from './approvals/ApprovalSearchProvider';
 import { matchesApprovalSearch } from './approvals/approvalSearch';
 
@@ -275,6 +276,11 @@ const ApprovalsPageBody: React.FC = () => {
     () => canApproveExpenses
       ? claimsAwaitingViewer(expenseQuery.data ?? [], selfId, realRole)
       : [],
+    [canApproveExpenses, expenseQuery.data, selfId, realRole],
+  );
+
+  const ownExpenseRows = useMemo(
+    () => canApproveExpenses ? ownClaimsForViewer(expenseQuery.data ?? [], selfId, realRole) : [],
     [canApproveExpenses, expenseQuery.data, selfId, realRole],
   );
 
@@ -549,18 +555,21 @@ const ApprovalsPageBody: React.FC = () => {
   }, [tsError, procError]);
 
   const filteredQueueItems = useMemo<DecisionQueueItem[]>(
-    () => buildDecisionQueueItems({
-      entries: decisionEntries,
-      scope: activeScope ?? 'all',
-      allowedKinds: availableKinds,
-      search,
-      scopeLabels,
-      t: translate,
-      excludeKinds,
-      materialHeadersById,
-      invoiceProjectNames,
-    }),
-    [decisionEntries, activeScope, availableKinds, search, scopeLabels, translate, excludeKinds, materialHeadersById, invoiceProjectNames],
+    () => [
+      ...buildDecisionQueueItems({
+        entries: decisionEntries,
+        scope: activeScope ?? 'all',
+        allowedKinds: availableKinds,
+        search,
+        scopeLabels,
+        t: translate,
+        excludeKinds,
+        materialHeadersById,
+        invoiceProjectNames,
+      }),
+      ...buildOwnClaimQueueItems(ownExpenseRows, { scope: activeScope ?? 'all', search, scopeLabels, t: translate }),
+    ],
+    [decisionEntries, activeScope, availableKinds, search, scopeLabels, translate, excludeKinds, materialHeadersById, invoiceProjectNames, ownExpenseRows],
   );
 
   const materialSearchWaiting = Boolean(search.trim()) && materialHeadersPending && (!activeScope || activeScope === 'all' || activeScope === 'material');
@@ -721,14 +730,16 @@ const ApprovalsPageBody: React.FC = () => {
       setSelectedKey(null);
       return;
     }
+    // The page never opens the person's own claim by itself.
+    const autoItem = visibleQueueItems.find((item) => !item.own);
     if (!selectedKey || !visibleQueueItems.some((item) => item.key === selectedKey)) {
       // FN4: below `lg` the preview sits after the whole list, so a pre-picked item's buttons would read as the one
       // the person was looking at. There, nothing is previewed until they pick it.
-      autoKeyRef.current = isLargeScreen ? visibleQueueItems[0].key : null;
+      autoKeyRef.current = isLargeScreen ? autoItem?.key ?? null : null;
       setSelectedKey(autoKeyRef.current);
     } else if (autoKeyRef.current === selectedKey) {
-      autoKeyRef.current = activeScopePending ? visibleQueueItems[0].key : null;
-      if (visibleQueueItems[0].key !== selectedKey) setSelectedKey(visibleQueueItems[0].key);
+      autoKeyRef.current = activeScopePending ? autoItem?.key ?? null : null;
+      if (autoItem && autoItem.key !== selectedKey) setSelectedKey(autoItem.key);
     }
   }, [visibleQueueItems, filteredQueueItems, selectedKey, isLargeScreen, activeScopePending, location.key, orgId, selfId, realRole, effectiveRole]);
 
@@ -991,7 +1002,7 @@ const ApprovalsPageBody: React.FC = () => {
   };
 
   const advanceAfterDecision = (item: DecisionQueueItem) => {
-    const next = nextDecisionItem(filteredQueueItems.map((entry) => entry.key), item.key, pageSize);
+    const next = nextDecisionItem(filteredQueueItems.filter((entry) => !entry.own).map((entry) => entry.key), item.key, pageSize);
     if (!next) { setSelectedKey(null); return; }
     pendingRestoreKeyRef.current = next.key;
     setSelectedKey(next.key);
@@ -1113,7 +1124,7 @@ const ApprovalsPageBody: React.FC = () => {
           )}
 
           <div className="min-w-0 px-3 pt-3">
-            {allCaughtUp ? (
+            {allCaughtUp && ownExpenseRows.length === 0 ? (
               <QueueSummary tone="empty" data-testid="approvals-caught-up">
                 <div className="text-base font-semibold">
                   {t('approvals.caughtUp.title', 'Nothing is waiting on you.')}
@@ -1128,6 +1139,12 @@ const ApprovalsPageBody: React.FC = () => {
                 )}
               </QueueSummary>
             ) : (
+              <>
+              {allCaughtUp && (
+                <QueueSummary tone="empty" data-testid="approvals-caught-up">
+                  <div className="text-base font-semibold">{t('approvals.caughtUp.title', 'Nothing is waiting on you.')}</div>
+                </QueueSummary>
+              )}
               <DecisionBarProvider target={decisionBarTarget} blocked={sourceEvidenceFailed || sourceEvidencePending}>
               <DecisionOutcomeCtx.Provider value={publishOutcome}>
               <DecisionOutcomeBanner outcome={outcome} onDismiss={() => setOutcome(null)} />
@@ -1257,6 +1274,7 @@ const ApprovalsPageBody: React.FC = () => {
               </div>
               </DecisionOutcomeCtx.Provider>
               </DecisionBarProvider>
+              </>
             )}
 
             {/* E06-REQ-20: the four non-decision sections stay below the queue with all gates and actions intact. */}

@@ -72,6 +72,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
           <span data-testid="queue-row-requester">{metaParts.length > 0 ? metaParts.join(' · ') : '—'}</span>
           {item.code && <>{' · '}<span data-testid="queue-row-code" className="record-id text-xs">{item.code}</span></>}
           {' · '}<span data-testid="queue-row-kind">{item.kindLabel}</span>
+          {item.own && <>{' · '}<span data-testid="queue-row-own">{t('approvalInbox:row.ownClaim', 'You submitted this claim')}</span></>}
         </span>
         <span data-testid="queue-row-age" className="shrink-0 tabular-nums">
           {ageText}

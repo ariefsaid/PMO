@@ -26,7 +26,8 @@
     "waitingDays": "{{count}} days",
     "waitingDays_one": "{{count}} day",
     "unknownRequester": "Unknown requester",
-    "invoiceFallback": "Customer invoice"
+    "invoiceFallback": "Customer invoice",
+    "ownClaim": "You submitted this claim"
   },
   "pagination": {
     "showing": "Showing {{from}} to {{to}} of {{total}}",

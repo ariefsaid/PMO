@@ -51,6 +51,8 @@ export interface DecisionQueueItem {
   href: string | null;
   searchValues: Array<string | number | null | undefined>;
   payload: DecisionQueuePayload;
+  /** The person's own claim, listed locked after the items that wait for them. It is never counted, selected or opened by itself. */
+  own?: boolean;
 }
 
 export interface PaginatedDecisionQueue {
@@ -487,6 +489,20 @@ export function buildDecisionQueueItems(options: BuildDecisionQueueOptions): Dec
     items.push(mapped);
   }
 
+  return items.sort(compareDecisionQueueItems);
+}
+
+/** The viewer's own submitted claims as locked rows, in the queue's order, for the all view or the expense view. */
+export function buildOwnClaimQueueItems(
+  rows: readonly ExpenseClaimAwaiting[],
+  options: Pick<BuildDecisionQueueOptions, 'scope' | 'search' | 'scopeLabels' | 't' | 'now'>,
+): DecisionQueueItem[] {
+  if (options.scope !== 'all' && options.scope !== 'expense') return [];
+  const items: DecisionQueueItem[] = [];
+  for (const row of rows) {
+    const mapped = mapEntryToDecisionQueueItem({ key: `expense:${row.claim.id}`, kind: 'expense', createdAt: row.claim.created_at, row }, options);
+    if (mapped && matchesDecisionQueueItem(mapped, options.search)) items.push({ ...mapped, own: true });
+  }
   return items.sort(compareDecisionQueueItems);
 }
 
