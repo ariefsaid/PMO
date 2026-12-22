@@ -59,7 +59,7 @@ describe('TimesheetGrid — note demotion (AC-W6-IXD-NOTE)', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('AC-W6-IXD-NOTE: existing notes wrap into two lines and keep their full text in the title', () => {
+  it('AC-W6-IXD-NOTE: existing notes sit on one line, as the approved row draws them, and keep their full text in the title', () => {
     const note = 'Reviewed the Cascade Foods scope with the delivery lead and captured the revised handoff plan.';
     render(
       <TimesheetGrid
@@ -73,7 +73,7 @@ describe('TimesheetGrid — note demotion (AC-W6-IXD-NOTE)', () => {
 
     const field = screen.getByRole('textbox', { name: 'Eastfield Logistics Park note' });
     expect(field.tagName).toBe('TEXTAREA');
-    expect(field).toHaveAttribute('rows', '2');
+    expect(field).toHaveAttribute('rows', '1');
     expect(field).toHaveAttribute('title', note);
     expect(field).toHaveValue(note);
   });
