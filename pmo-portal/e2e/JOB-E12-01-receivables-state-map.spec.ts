@@ -22,7 +22,7 @@ test('E12-REQ-01 Finance finds one paid invoice in tab, list row, drawer, record
   // 1. Desktop receivables list: tab, filter URL, row pill, and drawer header all read "Lunas".
   await page.goto('/finance/receivables');
   const paidTab = page.getByRole('tab', { name: 'Lunas', exact: true });
-  await expect(paidTab).toBeVisible();
+  await expect(paidTab).toBeVisible({ timeout: 30_000 }); // first load of the page: every chunk, then the invoices
   await expect(page.getByRole('tab', { name: 'Dibayar', exact: true })).toHaveCount(0);
 
   await paidTab.click();

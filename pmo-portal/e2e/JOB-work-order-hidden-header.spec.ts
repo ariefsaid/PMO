@@ -25,8 +25,10 @@ test('an engineer reads the work order header without a hidden price', async ({ 
     await page.goto(`/work-orders/${order.id}`);
     const header = page.getByTestId('record-header');
     await expect(header.getByRole('heading', { name: `${run} works` })).toBeVisible();
-    for (const label of ['Project', 'Client', 'Order value', 'Progress']) await expect(header.getByText(label, { exact: true })).toBeVisible();
-    await expect(header.getByText(/order value is hidden for your role/i)).toBeVisible();
+    for (const label of ['Project', 'Client', 'Progress']) await expect(header.getByText(label, { exact: true })).toBeVisible();
+    // Approved header: a hidden figure has no box of its own. One line names it and says who gives access.
+    await expect(header.getByText('Order value', { exact: true })).toHaveCount(0);
+    await expect(header.getByRole('status')).toContainText('1 figure hidden for your role: Order value · Ask an administrator for access');
     await expect(header.getByTestId('wo-order-value')).toHaveCount(0);
     await expect(header).not.toContainText('150,000');
     await expect(header.getByTestId('record-header-details-toggle')).toHaveCount(0);
