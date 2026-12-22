@@ -47,19 +47,23 @@ test('AC-312 an Admin maps a kind of cost to a category and reads the work order
   await db.from('work_order_cost_category_maps').delete().eq('org_id', ORG_ID).eq('budget_category', COST_TYPE);
   categoryId = must('category', await db.from('work_order_cost_categories')
     .insert({ org_id: ORG_ID, code: `P${run}`, name: categoryName }).select('id').single()).id;
-  projectId = must('project', await db.from('projects').insert({
+  const project = must('project', await db.from('projects').insert({
     org_id: ORG_ID, name: `AC-312 site ${run}`, status: 'Ongoing Project', currency: 'IDR', project_manager_id: PM_ID,
-  }).select('id').single()).id;
+  }).select('id, currency').single());
+  projectId = project.id;
+  // A work order draws down its project's budget, so it takes the project's currency (read back, never assumed).
+  const currency = project.currency;
   workOrderId = must('work order', await db.from('work_orders').insert({
     org_id: ORG_ID, project_id: projectId, title: `AC-312 WO ${run}`, status: 'Issued', order_value: 5000, tax_treatment: 'exclusive', tax_amount: 0,
+    currency,
   }).select('id').single()).id;
   sql(`set session_replication_role = replica;
     insert into public.work_order_plan_lines (org_id, project_id, work_order_id, kind, value, category_id) values
       ('${ORG_ID}', '${projectId}', '${workOrderId}', 'direct_budget', 1000, null),
       ('${ORG_ID}', '${projectId}', '${workOrderId}', 'direct_budget', 400, '${categoryId}');
     insert into public.expense_claims (org_id, kind, claimant_id, project_id, work_order_id, budget_category, title, amount, status, claim_number, approved_at, currency) values
-      ('${ORG_ID}', 'claim', '${ENGINEER_ID}', '${projectId}', '${workOrderId}', '${COST_TYPE}', 'AC-312 permit ${run}', 250, 'Approved', 'AC312-A-${run}', now(), 'IDR'),
-      ('${ORG_ID}', 'claim', '${ENGINEER_ID}', '${projectId}', '${workOrderId}', null, 'AC-312 other ${run}', 70, 'Approved', 'AC312-B-${run}', now(), 'IDR');`);
+      ('${ORG_ID}', 'claim', '${ENGINEER_ID}', '${projectId}', '${workOrderId}', '${COST_TYPE}', 'AC-312 permit ${run}', 250, 'Approved', 'AC312-A-${run}', now(), '${currency}'),
+      ('${ORG_ID}', 'claim', '${ENGINEER_ID}', '${projectId}', '${workOrderId}', null, 'AC-312 other ${run}', 70, 'Approved', 'AC312-B-${run}', now(), '${currency}');`);
 
   await signIn(page, 'admin@acme.test');
   await page.goto('/administration/projects#projects-numbering');
