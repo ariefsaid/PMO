@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { DateField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Card } from '@/src/components/shadcn/card';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -136,7 +137,7 @@ const SafetyTodayBody: React.FC<{ workOrderId: string; projectManagerId: string 
     catch (err) { const { headline, detail } = classifyMutationError(err); toast(headline, detail, 'warning'); }
   };
   return (
-    <div className="mt-3 flex items-center justify-between gap-3 rounded-control border border-border px-3 py-2 sm:justify-start" data-testid="safety-today">
+    <Card size="sm" className="mt-3 flex-row items-center justify-between gap-3 px-3 [--card-spacing:--spacing(2)] sm:justify-start" data-testid="safety-today">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <span className="text-control font-medium">{t('today.title', "Today's safety record")}</span>
         <span className="text-control text-muted-foreground">
@@ -146,6 +147,6 @@ const SafetyTodayBody: React.FC<{ workOrderId: string; projectManagerId: string 
       <Button variant="outline" size="sm" className="shrink-0" onClick={() => void go()} data-testid="safety-today-open">
         {row?.day_id ? t('day.open', 'Open') : t('day.recordShort', 'Record')}
       </Button>
-    </div>
+    </Card>
   );
 };

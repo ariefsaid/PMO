@@ -77,5 +77,21 @@
     "overview": "Ikhtisar",
     "openFullPage": "Buka halaman penuh",
     "updated": "Diperbarui {{when}}"
+  },
+  "recordHeader": {
+    "history": "Riwayat",
+    "holderLoading": "Memuat pemegang",
+    "holderFailed": "Pemegang rekaman ini tidak dapat dimuat.",
+    "retry": "Coba lagi",
+    "heldBy": "Dipegang oleh",
+    "next": "Berikutnya:",
+    "onlyCanAct": "Hanya {{who}} yang dapat melakukannya.",
+    "heldByNone": "Tidak dipegang siapa pun. Tidak ada langkah berikutnya.",
+    "loading": "Memuat…",
+    "failed": "Tidak dapat dimuat",
+    "unknown": "Belum diketahui",
+    "hiddenFigures_other": "{{count}} angka disembunyikan untuk peran Anda: {{figures}}",
+    "hiddenFigures_one": "{{count}} angka disembunyikan untuk peran Anda: {{figures}}",
+    "heldByNoneShort": "Tidak dipegang siapa pun."
   }
 }

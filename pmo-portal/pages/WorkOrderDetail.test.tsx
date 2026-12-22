@@ -235,13 +235,13 @@ describe('WorkOrderDetail', () => {
   it('shows the responsible engineer and the issued next step in the header', async () => {
     h.wo = q({ ...WO, responsible_person_id: 'engineer-1', responsible_person: { full_name: 'Dewi Engineer' }, project: { ...WO.project, pm: { full_name: 'Maya Manager' } } });
     await renderPage();
-    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Held by Dewi Engineer. Next: complete close-out checks.');
+    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Held by Dewi Engineer (site engineer). Next: complete close-out checks.');
   });
 
   it('falls back to the project manager only when no engineer is assigned', async () => {
     h.wo = q({ ...WO, responsible_person_id: null, responsible_person: null, project: { ...WO.project, pm: { full_name: 'Maya Manager' } } });
     await renderPage();
-    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Held by Maya Manager. Next: complete close-out checks.');
+    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Held by Maya Manager (project manager). Next: complete close-out checks.');
   });
 
   it('does not substitute the manager when the assigned engineer cannot be read', async () => {
@@ -274,6 +274,8 @@ describe('WorkOrderDetail', () => {
   });
 
   it('opens and closes the work order history in one drawer', async () => {
+    // The drawer loads the history view on demand. Load that module first so the test measures the drawer, not a cold module transform.
+    await import('@/src/components/history/RecordHistory');
     await renderPage();
     expect(historyCalls).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'History' }));
@@ -303,7 +305,8 @@ describe('WorkOrderDetail', () => {
     await renderPage();
     const header = screen.getByTestId('record-header');
     expect(within(header).queryByTestId('wo-order-value')).toBeNull();
-    expect(within(header).getByText(/order value is hidden/i)).toBeVisible();
+    expect(within(header).queryByText('Order value', { selector: 'div.text-xs' })).toBeNull();
+    expect(within(header).getByTestId('record-header-hidden-line')).toHaveTextContent('1 figure hidden for your role: Order value · Ask an administrator for access');
   });
 
   it('distinguishes loading, unknown and zero figures', async () => {
@@ -327,7 +330,7 @@ describe('WorkOrderDetail', () => {
     await renderPage();
     const header = screen.getByTestId('record-header');
     expect(within(header).queryByTestId('wo-complete')).toBeNull();
-    expect(within(header).getByText(/could not load progress/i)).toBeVisible();
+    expect(within(header).getByText('Could not load')).toBeVisible();
   });
 
   it('#3088 waits to read site-location settings until the section approaches the viewport', async () => {
@@ -668,8 +671,9 @@ describe('WorkOrderDetail', () => {
     expect(screen.getByTestId('wo-area-scope')).not.toContainElement(strip);
     // The section navigation follows the record header, with safety evidence below it.
     expect(tabs.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // The band closes with the standard section gap, so it never sits flush on the tab bar.
-    expect(screen.getByTestId('wo-record-band').className).toContain('mb-[var(--space-section)]');
+    // The band closes with the panel gap, and the open area adds no top padding of its own, so no empty band shows between them.
+    expect(screen.getByTestId('wo-record-band').className).toContain('mb-[var(--space-panel-gap)]');
+    expect(screen.getByTestId('wo-area-scope').className).not.toMatch(/\bpt-/);
   });
   it('#3282 places ResponsiblePersonSection in the Scope tab', async () => {
     await renderPage();
@@ -806,6 +810,15 @@ describe('WorkOrderDetail', () => {
     expect(header.firstElementChild).toHaveTextContent('Client withdrew the order');
     expect(header.firstElementChild).toHaveTextContent('Cancelled');
     expect(screen.getByText('Pump install')).toBeTruthy();
+  });
+  it('a cancelled order names a replacement as the next step only to a role that may create one', async () => {
+    h.wo = q({ ...WO, status: 'Cancelled', cancel_reason: 'Client withdrew the order' });
+    const view = await renderPage();
+    expect(screen.getByTestId('wo-issue-waiting')).toHaveTextContent('Held by no one. Next: create a replacement work order if the work continues.');
+    view.unmount();
+    h.canBilling = false;
+    await renderPage();
+    expect(screen.getByTestId('wo-issue-waiting')).toHaveTextContent('Held by no one. No next step.');
   });
   it('AC-WORP-001 a Draft shows "not yet numbered"', async () => {
     h.wo = q({ ...WO, wo_number: null, status: 'Draft' });
@@ -1036,11 +1049,23 @@ describe('WorkOrderDetail', () => {
       expect(within(header).getByTestId('wo-issue-waiting')).toHaveTextContent('Held by Ani Finance or Budi PM, Finance or Project Manager. Next: issue work order.');
     });
 
-    it('says nothing rather than inventing a name when the database names nobody', async () => {
+    it('shows the next step without a person when the database names nobody', async () => {
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
       issueWaiting.data = { approvers: [], routeKind: 'work_order_issue' };
       await renderPage();
-      expect(screen.queryByTestId('wo-issue-waiting')).toBeNull();
+      const line = screen.getByTestId('wo-issue-waiting');
+      expect(line).toHaveTextContent('Next: issue work order.');
+      expect(line).not.toHaveTextContent('Held by');
+      expect(line).not.toHaveTextContent('Only');
+    });
+
+    it('shows the next step without a person when the route answer is empty', async () => {
+      h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
+      issueWaiting.data = undefined;
+      await renderPage();
+      const line = screen.getByTestId('wo-issue-waiting');
+      expect(line).toHaveTextContent('Next: issue work order.');
+      expect(line).not.toHaveTextContent('Held by');
     });
 
     it('offers a retry when the route could not be read, and adds nothing while it is pending', async () => {
@@ -1051,7 +1076,7 @@ describe('WorkOrderDetail', () => {
       view.unmount();
       issueWaiting.isPending = false; issueWaiting.isError = true;
       await renderPage();
-      expect(within(screen.getByTestId('record-header')).getByText('Could not load who holds this work order.')).toBeVisible();
+      expect(within(screen.getByTestId('record-header')).getByText('Could not load who holds this record.')).toBeVisible();
       await userEvent.setup().click(within(screen.getByTestId('record-header')).getByRole('button', { name: 'Retry' }));
       expect(issueWaiting.refetch).toHaveBeenCalled();
     });

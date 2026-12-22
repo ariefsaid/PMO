@@ -1,7 +1,31 @@
 {
-  "history": {"title": "Riwayat"},
-  "holder": {"issued": "Dipegang oleh {{holder}}. Berikutnya: selesaikan pemeriksaan penutupan.", "engineerUnavailable": "Insinyur lapangan yang ditunjuk tidak dapat ditampilkan. Berikutnya: selesaikan pemeriksaan penutupan.", "managerUnavailable": "Manajer proyek tidak dapat ditampilkan. Berikutnya: selesaikan pemeriksaan penutupan.", "none": "Belum ada insinyur lapangan atau manajer proyek yang ditunjuk. Berikutnya: selesaikan pemeriksaan penutupan.", "loading": "Memuat pemegang", "failed": "Pemegang perintah kerja tidak dapat dimuat.", "assigned": "Dipegang oleh {{holder}}. Berikutnya: terbitkan perintah kerja."},
-  "headerFacts": {"progressBasis": "Berdasarkan nilai kontrak", "unknown": "Belum diketahui", "zeroValue": "Belum ada nilai pesanan", "progressFailed": "Progres tidak dapat dimuat", "loading": "Memuat…", "zeroProgress": "Belum ada progres tercatat", "hiddenValue": "Nilai pesanan disembunyikan untuk peran Anda. Minta akses kepada administrator."},
+  "history": {
+    "title": "Riwayat"
+  },
+  "holder": {
+    "issued": "Dipegang oleh {{holder}}.",
+    "engineerUnavailable": "Insinyur lapangan yang ditunjuk tidak dapat ditampilkan.",
+    "managerUnavailable": "Manajer proyek tidak dapat ditampilkan.",
+    "none": "Belum ada insinyur lapangan atau manajer proyek yang ditunjuk.",
+    "loading": "Memuat pemegang",
+    "failed": "Pemegang perintah kerja tidak dapat dimuat.",
+    "assigned": "Dipegang oleh {{holder}}. Berikutnya: terbitkan perintah kerja.",
+    "nextCloseout": "selesaikan pemeriksaan penutupan.",
+    "nextIssue": "terbitkan perintah kerja.",
+    "nextReplace": "buat perintah kerja pengganti bila pekerjaan berlanjut.",
+    "roleEngineer": "insinyur lapangan",
+    "roleManager": "manajer proyek"
+  },
+  "headerFacts": {
+    "progressBasis": "Berdasarkan nilai kontrak",
+    "unknown": "Belum diketahui",
+    "zeroValue": "Belum ada nilai pesanan",
+    "progressFailed": "Progres tidak dapat dimuat",
+    "loading": "Memuat…",
+    "zeroProgress": "Belum ada progres tercatat",
+    "hiddenValue": "Nilai pesanan disembunyikan untuk peran Anda. Minta akses kepada administrator.",
+    "hiddenFix": "Minta akses kepada administrator"
+  },
   "recordFrame": {
     "reports": "Laporan harian untuk perintah kerja ini.",
     "responsible": "Penanggung jawab perintah kerja ini.",
@@ -652,5 +676,6 @@
       "board": "Pekerjaan",
       "viewLabel": "Tampilan pekerjaan"
     }
-  }
+  },
+  "backToProject": "Proyek"
 }

@@ -5,6 +5,8 @@ import { RecordMenu, type RecordMenuItem } from './RecordMenu';
 import { cn } from '@/src/lib/ui/cn';
 import { Card } from '@/src/components/shadcn/card';
 import { Separator } from '@/src/components/shadcn/separator';
+import { Button } from '@/src/components/shadcn/button';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { Popover } from '@base-ui/react/popover';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
@@ -33,6 +35,15 @@ export interface PageStat {
   title?: string;
   /** When `compactStatsOnMobile` is set, facts marked secondary sit behind a tap on phone (<640px) so the active content starts above the fold. */
   secondaryOnMobile?: boolean;
+  /** A basis caption under the value, 6 words or fewer ("By contract value"). */
+  caption?: React.ReactNode;
+  /**
+   * The approved figure states. `loading` keeps the slot as a skeleton, `failed` takes the value slot and keeps the
+   * other facts, `unknown` draws "—" with its caption, `hidden` is not drawn and is named once in the hidden-figure line.
+   */
+  state?: 'loading' | 'failed' | 'unknown' | 'hidden';
+  /** Retry for a failed fact. */
+  onRetry?: () => void;
 }
 
 export interface RecordHeaderProps {
@@ -51,7 +62,7 @@ export interface RecordHeaderProps {
   status: React.ReactNode;
   /** Keep short status badges legible beside the title on a phone. */
   statusNoShrinkOnMobile?: boolean;
-  /** Keep a long record name full width on mobile, with status below its identity line. */
+  /** Phone: the name takes the full row and the status pill sits on its own line under it, never beside the actions. On by default; the pill never truncates. */
   statusBelowMetaOnMobile?: boolean;
   /** Phone: the name takes at most two lines; a tap on a cut name shows it whole. */
   clampNameOnMobile?: boolean;
@@ -66,6 +77,8 @@ export interface RecordHeaderProps {
   holder?: React.ReactNode;
   /** The key-facts row under the title (label + value pairs). */
   stats?: PageStat[];
+  /** The fix named in the hidden-figure line, such as "Ask an administrator for access". */
+  hiddenFix?: React.ReactNode;
   /** Show all facts without a details toggle. */
   showAllStats?: boolean;
   /** A decision banner at the top of the card. */
@@ -129,12 +142,13 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   headingLevel = 1,
   status,
   statusNoShrinkOnMobile = false,
-  statusBelowMetaOnMobile = false,
+  statusBelowMetaOnMobile = true,
   clampNameOnMobile = false,
   meta,
   metaId,
   metaFullWidth = false,
-  stats,
+  stats: allStats,
+  hiddenFix,
   holder,
   holderEnd,
   showAllStats = false,
@@ -157,6 +171,8 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
 }) => {
   const { t } = useTranslation();
   const label = menuLabel ?? t('uxs14.moreActions', 'More actions');
+  const stats = allStats?.filter((s) => s.state !== 'hidden');
+  const hiddenLabels = (allStats ?? []).filter((s) => s.state === 'hidden').map((s) => s.label);
   const hasMenu = Boolean(menuItems && menuItems.length > 0);
   const isDrawer = variant === 'drawer';
   // The record template puts the actions top right at every width, as its model does. A drawer keeps them on their own row.
@@ -225,7 +241,8 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             )}>{clampNameOnMobile && !desktop ? <button type="button" title={typeof name === 'string' ? name : undefined} aria-expanded={nameOpen} onClick={() => setNameOpen((open) => !open)} className={cn('max-w-full text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', !nameOpen && 'line-clamp-2')}>{name}</button> : name}</Heading>
             {recordNumber != null && <span className="record-id shrink-0 text-sm text-muted-foreground">{recordNumber}</span>}
             {status != null && status !== false && <span className={cn(
-              'min-w-0 self-baseline [overflow-wrap:anywhere]',
+              // The pill is never cut: its words wrap before they would ellipsize.
+              'min-w-0 max-w-full self-baseline [overflow-wrap:anywhere] [&>*]:h-auto [&>*]:min-h-5 [&>*]:whitespace-normal [&>*>span]:overflow-visible [&>*>span]:break-words',
               statusNoShrinkOnMobile && 'max-sm:shrink-0',
               statusBelowMetaOnMobile && 'col-span-2 row-start-3 justify-self-start sm:col-span-1 sm:row-start-auto',
             )}>{status}</span>}
@@ -238,10 +255,11 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
         {zone && <div className={cn('flex shrink-0 items-center gap-2', actionsOnTitleRow ? 'ml-auto max-w-full' : cn('w-full', !isDrawer && 'ml-auto sm:w-auto'), !isDrawer && 'max-sm:absolute max-sm:right-4 max-sm:top-3')}>{zone}</div>}
       </div>
       {meta && metaFullWidth && <div id={metaId} className="mt-0.5 text-sm font-normal text-muted-foreground">{meta}</div>}
-      {(holder || holderEnd) && <div className="mt-3 flex items-start justify-between gap-3 text-sm text-muted-foreground"><div className="min-w-0">{holder}</div>{holderEnd && <div className="shrink-0">{holderEnd}</div>}</div>}
+      {(holder || holderEnd) && <Separator className="mt-3" />}
+      {(holder || holderEnd) && <div className="mt-3 flex items-start justify-between gap-3 text-sm text-muted-foreground"><div className="min-w-0 flex-1">{holder}</div>{holderEnd && <div className="shrink-0">{holderEnd}</div>}</div>}
       {stats && stats.length > 0 && (
         <>
-          <Separator className="mt-3" />
+          {!(holder || holderEnd) && <Separator className="mt-3" />}
           <div
             className="mt-3 grid gap-x-4 gap-y-2"
             // Deliberate exception to "columns end level" (owner ruling): a long name wraps whole, so its fact ends lower.
@@ -254,8 +272,14 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
               // share one baseline even when one wraps), every value starts at the top of the second.
               <div key={i} hidden={hasExtraStats && i >= 3 && !extraStatsOpen} className={cn('row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0.5', hasExtraStats && i >= 3 && !extraStatsOpen && 'hidden', hasSecondaryStats && s.secondaryOnMobile && !mobileStatsOpen && 'max-sm:hidden')}>
                 <div className="self-end text-xs font-medium text-muted-foreground">{s.label}</div>
-                {/* A name reads whole and wraps. */}
-                {s.figure ? (
+                <div className="flex min-w-0 max-w-full flex-col gap-0.5 self-start">
+                {s.state === 'loading' ? (
+                  <span role="status" className="self-start"><span className="sr-only">{t('ui:recordHeader.loading', 'Loading…')}</span><Skeleton aria-hidden="true" className="h-5 w-16" /></span>
+                ) : s.state === 'failed' ? (
+                  <div className="self-start text-sm font-normal text-muted-foreground"><span role="status">{t('ui:recordHeader.failed', 'Could not load')}</span>{s.onRetry && <> <Button type="button" variant="link" onClick={s.onRetry} className="h-auto p-0 text-primary-text max-sm:min-h-11">{t('ui:recordHeader.retry', 'Retry')}</Button></>}</div>
+                ) : s.state === 'unknown' ? (
+                  <div className="self-start text-sm font-semibold">—</div>
+                ) : s.figure ? (
                   <Figure
                     tier="header"
                     className="min-w-0 max-w-full self-start [overflow-wrap:anywhere]"
@@ -266,11 +290,17 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
                 ) : (
                   <div className="min-w-0 max-w-full self-start text-sm font-semibold tabular [overflow-wrap:anywhere]" title={s.title ?? (typeof s.value === 'string' ? s.value : undefined)}>{s.value}</div>
                 )}
+                {(s.state === 'unknown' || (s.caption && s.state !== 'loading' && s.state !== 'failed')) && <div className="text-xs font-normal text-muted-foreground">{s.caption ?? t('ui:recordHeader.unknown', 'Not yet known')}</div>}
+                </div>
               </div>
             ))}
           </div>
         </>
       )}
+      {hiddenLabels.length > 0 && <p role="status" data-testid="record-header-hidden-line" className="mt-3 text-sm text-muted-foreground">
+        {t('ui:recordHeader.hiddenFigures', { count: hiddenLabels.length, figures: hiddenLabels.join(', '), defaultValue_one: '{{count}} figure hidden for your role: {{figures}}', defaultValue_other: '{{count}} figures hidden for your role: {{figures}}' })}
+        {hiddenFix ? <>{' · '}{hiddenFix}</> : null}
+      </p>}
       {hasSecondaryStats && !hasExtraStats && (
         <div className="mt-2 sm:hidden">
           <button
