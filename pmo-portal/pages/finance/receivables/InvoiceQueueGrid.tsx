@@ -107,6 +107,7 @@ export function InvoiceQueueGrid<Row>({
   const { t } = useTranslation();
   // Below 1360 px the step button gives up its arrow so the whole label fits its column.
   const roomForArrow = useIsDesktop(1360);
+  const stepWidth = roomForArrow ? 156 : 132;
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const scrollerRef = useRef<HTMLDivElement>(null);
   const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.align === 'num' || col.kind === 'date' || col.kind === 'status' || col.kind === 'money' || col.kind === 'number' || col.kind === 'percent' })), [columns]);
@@ -123,11 +124,11 @@ export function InvoiceQueueGrid<Row>({
   const columnSizes = useMemo(() => {
     const base = columns.map((col) => Math.max(col.size ?? 150, contentWidths[col.key] ?? 0, Math.min(headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)), 120)));
     const floors = columns.map((col, index) => measuredColumns[index].unwrapped ? base[index] : Math.min(base[index], Math.max(110, headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)))));
-    const total = base.reduce((sum, size) => sum + size, 0) + 40 + 156 + 40;
+    const total = base.reduce((sum, size) => sum + size, 0) + 40 + stepWidth + 40;
     const room = base.reduce((sum, size, index) => sum + size - floors[index], 0);
     const factor = available && total > available && room > 0 ? Math.min(1, (total - available) / room) : 0;
     return base.map((size, index) => Math.floor(size - (size - floors[index]) * factor));
-  }, [columns, measuredColumns, contentWidths, available]);
+  }, [columns, measuredColumns, contentWidths, available, stepWidth]);
   const grouped = groups.some((group) => group.label !== '');
   const allIds = useMemo(() => selectionRows ? selectionRows.map(rowId) : groups.flatMap((group) => group.rows.map(rowId)), [groups, selectionRows, rowId]);
 
@@ -245,7 +246,7 @@ export function InvoiceQueueGrid<Row>({
       accessorFn: (datum) => datum,
       enableSorting: false,
       enableResizing: false,
-      size: 156, minSize: 156,
+      size: stepWidth, minSize: stepWidth,
       meta: { headerTitle: nextStepHeader, headerMenu: false },
       header: () => <span className="font-normal text-secondary-foreground/80">{nextStepHeader}</span>,
       cell: ({ row }) => {
@@ -273,7 +274,7 @@ export function InvoiceQueueGrid<Row>({
       },
     });
     return defs;
-  }, [columns, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, rowId, groupToneById, nextStep, nextStepHeader, rowMenu, t, columnSizes, roomForArrow]);
+  }, [columns, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, rowId, groupToneById, nextStep, nextStepHeader, rowMenu, t, columnSizes, roomForArrow, stepWidth]);
 
   const table = useTable<DataGridFeatures, Datum<Row>>({
     features: dataGridFeatures,
