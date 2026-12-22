@@ -217,6 +217,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   }, [projectId, all.exceptionPending, all.exceptionError, all.costPending, all.costError, filtered, costState, exceptionGroup, compareWorst]);
 
   const pendingMark = all.figuresPending ? '…' : '—';
+  // A failed read is never drawn as the dash that means unknown.
+  const failedMark = <span className="text-destructive" title={ts('ui.recordHeader.failed', 'Could not be loaded')}><Icon name="alert" aria-label={ts('ui.recordHeader.failed', 'Could not be loaded')} /></span>;
   const billingMilestonePill = useCallback((row: DashboardRow) => {
     const billing = projectId && canBilling ? projectBillingByOrder.get(row.id) : undefined;
     if (!billing) return null;
@@ -281,14 +283,14 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       sortValue: (r: DashboardRow) => projectOrderMetadata.get(r.id)?.order_date ?? null,
       exportValue: (r: DashboardRow) => projectOrderMetadata.get(r.id)?.order_date ?? '', exportType: 'date' as const }] : []),
     { key: 'progress', header: t('all.col.progress', 'Progress'), kind: 'percent', size: 96, keepWhenBlank: true,
-      cell: (r) => r.progress === null ? pendingMark : (
+      cell: (r) => r.progress === null ? (all.progressError ? failedMark : pendingMark) : (
         <span className="flex items-center justify-end gap-2" data-testid={`wo-progress-${r.id}`}>
           <ProgressBar value={r.progress} tone="info" compact widthless className="w-14" aria-label={t('all.col.progress', 'Progress')} />
           <span className="w-10 text-right tabular-nums">{Math.round(r.progress)}%</span>
         </span>
       ),
       exportValue: (r) => (r.progress === null ? '' : Math.round(r.progress)), exportType: 'number' },
-    ...(costState === 'shown' ? [{ key: 'cost', header: t('all.col.cost', 'Direct cost'), kind: 'money' as const, size: 176, keepWhenBlank: true,
+    ...(costState === 'shown' ? [{ key: 'cost', header: t('all.col.cost', 'Direct cost'), kind: 'money' as const, size: 148, keepWhenBlank: true,
       cell: (r: DashboardRow) => !r.cost || r.cost.direct === null ? pendingMark : !projectId && r.status === 'Draft' ? '—' : <span data-testid={`wo-cost-${r.id}`}>{formatTableMoney(r.cost.direct, r.cost.currency)}</span>,
       exportValue: (r: DashboardRow) => r.cost?.direct ?? '', exportType: 'number' as const },
     { key: 'costBasis', header: projectId ? t('all.col.costBasis', 'Budget / overrun') : t('all.col.budgetVariance', 'Budget variance'), kind: 'money' as const, size: projectId ? 208 : 160,
@@ -312,12 +314,12 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         return variance.state === 'over' ? variance.by : r.cost.plan ?? '';
       }, exportType: 'number' as const }] : []),
     ...(!projectId && costState === 'shown' ? [{ key: 'budget', header: t('all.col.budget', 'Budget'), kind: 'money' as const, size: 150, defaultHidden: true, cell: (r: DashboardRow) => r.cost?.plan != null ? formatTableMoney(r.cost.plan, r.cost.currency) : pendingMark, exportValue: (r: DashboardRow) => r.cost?.plan ?? '' }] : []),
-    ...(canBilling ? [{ key: 'value', header: t('all.tile.orderValue', 'Order value'), kind: 'money' as const, size: 176, defaultHidden: !projectId, cell: (r: DashboardRow) => r.billing?.complete ? formatTableMoney(r.billing.orderNet, r.billing.currency) : pendingMark, exportValue: (r: DashboardRow) => r.billing?.complete ? r.billing.orderNet : '' }] : []),
-    ...(canBilling ? [{ key: 'billed', header: t('all.col.billed', 'Billed'), kind: 'money' as const, size: 176, minSize: projectId ? undefined : 96, keepWhenBlank: true,
+    ...(canBilling ? [{ key: 'value', header: t('all.tile.orderValue', 'Order value'), kind: 'money' as const, size: 148, defaultHidden: !projectId, cell: (r: DashboardRow) => r.billing?.complete ? formatTableMoney(r.billing.orderNet, r.billing.currency) : pendingMark, exportValue: (r: DashboardRow) => r.billing?.complete ? r.billing.orderNet : '' }] : []),
+    ...(canBilling ? [{ key: 'billed', header: t('all.col.billed', 'Billed'), kind: 'money' as const, size: 148, minSize: projectId ? undefined : 96, keepWhenBlank: true,
       cell: (r: DashboardRow) => (!r.billing ? pendingMark : !r.billing.complete ? t('all.cannotTotal', "Can't total") : !projectId && r.status === 'Draft' ? '—'
         : <span data-testid={`wo-billed-${r.id}`} className="tabular-nums whitespace-nowrap">{formatTableMoney(r.billing.invoiced, r.billing.currency)}</span>),
       exportValue: (r: DashboardRow) => (r.billing?.complete ? r.billing.invoiced : ''), exportType: 'number' as const }] : []),
-    ...(projectId && canBilling ? [{ key: 'closing', header: t('projectBoard.closingValue', 'Closing value'), kind: 'money' as const, size: 176, keepWhenBlank: true,
+    ...(projectId && canBilling ? [{ key: 'closing', header: t('projectBoard.closingValue', 'Closing value'), kind: 'money' as const, size: 148, keepWhenBlank: true,
       cell: (r: DashboardRow) => {
         const value = projectOrderMetadata.get(r.id)?.closing_value;
         return r.status === 'Closed' && value !== null && value !== undefined
@@ -347,7 +349,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ) }] : []),
     { key: 'end', header: t('all.col.end', 'End'), kind: 'date', align: 'num', size: 108, defaultHidden: !projectId, cell: (r) => (r.end_date ? <span className="whitespace-nowrap">{formatDay(r.end_date)}</span> : '—'),
       exportValue: (r) => r.end_date ?? '', exportType: 'date' },
-  ], [t, ts, lateLine, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, all.exceptionPending, all.exceptionError, worstIds]);
+  ], [t, ts, lateLine, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, all.exceptionPending, all.exceptionError, all.progressError, failedMark, worstIds]);
   // #3278: every column header sorts and every column can be hidden; both read the column's own key,
   // so a new column is sortable and choosable the moment it is declared.
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
@@ -445,15 +447,16 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     canBilling,
     costShown: costState === 'shown',
     exceptionTone: !projectId,
+    lateHidden: !projectId && !canBilling,
     exceptionPending: all.exceptionPending,
     costPending: all.costPending,
-    exceptionError: all.exceptionError,
-    costError: all.costError,
+    exceptionError: all.exceptionError || all.isError,
+    costError: all.costError || all.isError,
     billingError: all.billingError,
     onRetryFigures: () => { void retryFigures(); },
     activeView: values.status,
     onView: (view) => setFilters({ status: view, page: '' }),
-  }), [scoped, canBilling, costState, projectId, values.status, setFilters, t, all.exceptionPending, all.costPending, all.exceptionError, all.costError, all.billingError, retryFigures]);
+  }), [scoped, canBilling, costState, projectId, values.status, setFilters, t, all.exceptionPending, all.costPending, all.exceptionError, all.costError, all.billingError, all.isError, retryFigures]);
 
   // #3278: sort and column visibility are the block's, per person per list.
   const requestedGroupMode = values.groupBy as WorkOrderGroupMode;
@@ -541,6 +544,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const hiddenFigureNames = isModuleList && totalKnown && rows.length > 0 ? [
     ...(canBilling ? [] : [t('all.tile.orderValue', 'Order value'), t('all.tile.billed', 'Billed'), t('all.tile.toBill', 'Left to bill')]),
     ...(costState === 'shown' ? [] : [t('all.tile.over', 'Over budget')]),
+    ...(projectId || canBilling ? [] : [t('all.tile.late', 'Late')]),
   ].map((name) => name.toLocaleLowerCase()) : [];
   const hiddenFiguresLine = hiddenFigureNames.length > 0 ? <WorkOrdersHiddenFigures names={hiddenFigureNames} /> : null;
   const state = all.isPending || filterPending ? 'loading' : all.isError || filterError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
@@ -554,9 +558,10 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       countLine={totalKnown ? t('listCount', { count: rows.length, defaultValue_one: '{{count}} work order', defaultValue_other: '{{count}} work orders' }) : undefined}
       primaryAction={newButton}
       toolbarCount={toolbarCountNode}
-      banner={choiceFeedback || hiddenFiguresLine ? <>{choiceFeedback}{hiddenFiguresLine}</> : undefined}
+      banner={choiceFeedback || undefined}
+      summaryNotice={hiddenFiguresLine ?? undefined}
       headerSecondaryActions={workInHand}
-      summary={rows.length > 0 ? summary : undefined}
+      summary={rows.length > 0 || all.isError ? summary : undefined}
       phoneSummaryAfterList={!projectId}
       headerActionBesideOnPhone={!projectId}
       phoneListControls={!projectId ? <>
@@ -685,7 +690,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         cardBelow={640}
         state={state}
         onRetry={() => { if (filterError) all.retryFigures(); else all.refetch(); }}
-        errorSub={isReadTimeout(all.error) ? t('all.errorTimeout', { seconds: READ_TIMEOUT_MS / 1000, defaultValue: 'No answer in {{seconds}} seconds.' }) : undefined}
+        errorSub={isReadTimeout(all.error) ? t('all.errorTimeout', { seconds: READ_TIMEOUT_MS / 1000, defaultValue: 'No answer in {{seconds}} seconds.' }) : t('all.errorReason', 'The list did not arrive. Try again.')}
         errorTitle={t('all.error', "Work orders couldn't load.")}
         emptyAction={rows.length === 0 && canCreate ? { label: t('new.action', 'New work order'), onClick: () => setCreating(true) } : undefined}
         emptyTitle={rows.length > 0 ? t('all.noMatch', 'No work order matches these filters.') : t('all.empty', 'No work orders yet.')}
@@ -729,7 +734,14 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
               .map((column) => (
                 <div key={column.key} className={cn('min-w-0', column.key === 'project' && 'col-span-2')}>
                   <dt className="text-label text-muted-foreground">{column.header}</dt>
-                  <dd className="mt-0.5 tabular-nums">{column.key === 'project' ? (selectedOrder.project_name ?? '—') : column.cell(selectedOrder)}</dd>
+                  <dd className="mt-0.5 tabular-nums [&>span]:justify-start [&>span]:text-left">{column.key === 'project' ? (selectedOrder.project_name ?? '—')
+                    : column.key === 'missing' && !all.exceptionPending && !all.exceptionError && (selectedOrder.late > 0 || selectedOrder.openSteps > 0)
+                      ? <span className="flex flex-wrap items-baseline gap-x-1.5" data-testid={`wo-missing-${selectedOrder.id}`}>
+                        {selectedOrder.late > 0 && lateLine(selectedOrder)}
+                        {selectedOrder.late > 0 && selectedOrder.openSteps > 0 && <span aria-hidden className="text-muted-foreground">·</span>}
+                        {selectedOrder.openSteps > 0 && <span className="text-muted-foreground">{t('all.openSteps', '{{count}} open', { count: selectedOrder.openSteps })}</span>}
+                      </span>
+                      : column.cell(selectedOrder)}</dd>
                 </div>
               ))}
           </dl>

@@ -542,6 +542,7 @@
     "empty": "No work orders yet.",
     "error": "Work orders couldn't load.",
     "errorTimeout": "No answer in {{seconds}} seconds.",
+    "errorReason": "The list did not arrive. Try again.",
     "hiddenReason": "Your role does not see them. Ask an admin for access.",
     "rowPosition": "Row {{position}} of {{total}}",
     "previousRow": "Previous row",

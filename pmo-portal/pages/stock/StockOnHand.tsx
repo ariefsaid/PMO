@@ -362,40 +362,40 @@ const StockOnHand: React.FC = () => {
           // laid out as a tight two-column list so the card stays short without losing a line.
           mobileCardTitle={(r) => (
             <div className="min-w-0">
-              <Link to={`/stock/ledger?item=${r.itemId}`} className="block min-h-11 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-semibold text-foreground hover:underline">{r.itemName}</Link>
-              <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap record-id text-sm text-muted-foreground">{r.itemCode}</span>
+              <Link to={`/stock/ledger?item=${r.itemId}`} className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap py-0.5 font-semibold text-foreground hover:underline">{r.itemName}</Link>
+              <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap record-id text-label text-muted-foreground">{r.itemCode}</span>
               <StockItemTag name={r.tagName} />
             </div>
           )}
           mobileCardDetails={(r) => (
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 text-control">
-              <dt className="text-muted-foreground">{t('onHand.columns.warehouse')}</dt>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-control">
+              <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('onHand.columns.warehouse')}</dt>
               <dd className="min-w-0">
                 {r.warehouseName}{sharedNames.has(r.warehouseName) && <span className="record-id"> · {r.warehouseCode}</span>}{r.warehouseKind === 'vendor' && <span className="text-muted-foreground"> · {r.vendorName ? t('onHand.atVendorNamed', { name: r.vendorName }) : t('onHand.atVendor')}</span>}
-              </dd>
-              <dt className="text-muted-foreground">{t('onHand.columns.quantity')}</dt>
+              </dd></div>
+              <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('onHand.columns.quantity')}</dt>
               <dd className="tabular-nums font-semibold">
                 {formatQuantity(r.qtyOnHand, loc)} <span className="font-normal text-muted-foreground">{stockUnitCode(r.unitCode, t)}</span>
-              </dd>
+              </dd></div>
               {rsvOn && (
                 <>
-                  <dt className="text-muted-foreground">{t('reservations.free')}</dt>
-                  <dd className="min-w-0"><FreeFigure figures={figureOf.get(`${r.itemId}:${r.warehouseId}`)} unitCode={r.unitCode} /></dd>
-                  <dt className="text-muted-foreground">{t('reservations.reserved')}</dt>
-                  <dd className="min-w-0 [&>div]:items-start [&>div]:text-left"><ReservedFigure figures={figureOf.get(`${r.itemId}:${r.warehouseId}`)} unitCode={r.unitCode} /></dd>
+                  <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('reservations.free')}</dt>
+                  <dd className="min-w-0"><FreeFigure figures={figureOf.get(`${r.itemId}:${r.warehouseId}`)} unitCode={r.unitCode} /></dd></div>
+                  <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('reservations.reserved')}</dt>
+                  <dd className="min-w-0 [&>div]:items-start [&>div]:text-left"><ReservedFigure figures={figureOf.get(`${r.itemId}:${r.warehouseId}`)} unitCode={r.unitCode} /></dd></div>
                 </>
               )}
               {showCost && (
                 <>
                   {/* Average cost is blank for a zero balance (the read computes it only above zero): the
                       shared empty marker says "not known", never a fabricated 0. */}
-                  <dt className="text-muted-foreground">{t('onHand.columns.avgCost')}</dt>
-                  <dd className="tabular-nums">{formatStockValue(r.avgCost, currency, loc) || <span className="text-muted-foreground">—</span>}</dd>
-                  <dt className="text-muted-foreground">{t('onHand.columns.value')}</dt>
-                  <dd className="tabular-nums">{formatStockValue(r.valueOnHand, currency, loc) || <span className="text-muted-foreground">—</span>}</dd>
+                  <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('onHand.columns.avgCost')}</dt>
+                  <dd className="tabular-nums">{formatStockValue(r.avgCost, currency, loc) || <span className="text-muted-foreground">—</span>}</dd></div>
+                  <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('onHand.columns.value')}</dt>
+                  <dd className="tabular-nums">{formatStockValue(r.valueOnHand, currency, loc) || <span className="text-muted-foreground">—</span>}</dd></div>
                 </>
               )}
-              {rsvOn && mayReserveAt(r) && <dd className="col-span-2 pt-1"><ReserveAction onReserve={() => setReserving(r)} /></dd>}
+              {rsvOn && mayReserveAt(r) && <dd className="col-span-2 pt-1"><ReserveAction onReserve={() => setReserving(r)} /></dd></div>}
             </dl>
           )}
         />{overflowing && <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-r from-transparent to-card" />}</div>

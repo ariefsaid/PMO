@@ -211,32 +211,32 @@ const StockAtRisk: React.FC = () => {
           groupHeaderSpan
           mobileCardTitle={(r) => (
             <div className="min-w-0">
-              <span className="block min-h-11 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap record-id font-semibold text-foreground">{r.warehouseCode}</span>
-              <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-sm text-muted-foreground">{r.warehouseName}</span>
+              <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap py-0.5 font-semibold text-foreground">{r.warehouseName}</span>
+              <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap record-id text-label text-muted-foreground">{r.warehouseCode}</span>
             </div>
           )}
           mobileCardDetails={(r) => (
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 text-control">
-              <dt className="text-muted-foreground">{t('atRisk.columns.kind')}</dt>
-              <dd>{t(`setup.kinds.${r.warehouseKind}`)}</dd>
-              <dt className="text-muted-foreground">{t('atRisk.columns.project')}</dt>
-              <dd className="min-w-0">{r.projectName ?? <span className="text-muted-foreground">—</span>}</dd>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-control">
+              <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('atRisk.columns.kind')}</dt>
+              <dd>{t(`setup.kinds.${r.warehouseKind}`)}</dd></div>
+              <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('atRisk.columns.project')}</dt>
+              <dd className="min-w-0">{r.projectName ?? <span className="text-muted-foreground">—</span>}</dd></div>
               {showGuardCover && r.uncovered !== undefined && (
                 <>
-                  <dt className="text-muted-foreground">{t('atRisk.columns.guardCover')}</dt>
+                  <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('atRisk.columns.guardCover')}</dt>
                   <dd className={r.uncovered ? 'font-semibold text-foreground' : 'text-muted-foreground'}>
                     {r.uncovered ? t('atRisk.noGuardCover') : t('atRisk.guardCovered')}
-                  </dd>
+                  </dd></div>
                 </>
               )}
               {showCost && (
                 <>
-                  <dt className="text-muted-foreground">{t('atRisk.columns.stockValue')}</dt>
-                  <dd className="tabular-nums">{formatStockValue(r.stockValue, currency, loc)}</dd>
-                  <dt className="text-muted-foreground">{t('atRisk.columns.cover')}</dt>
-                  <dd className="tabular-nums">{r.coverValue == null ? <span className="text-muted-foreground">{t('atRisk.notRecorded')}</span> : formatStockValue(r.coverValue, currency, loc)}</dd>
-                  <dt className="text-muted-foreground">{t('atRisk.columns.atRisk')}</dt>
-                  <dd className={isNonZero(r.atRisk) ? 'tabular-nums font-semibold' : 'tabular-nums text-muted-foreground'}>{r.coverValue == null ? '—' : formatStockValue(r.atRisk, currency, loc) || '—'}</dd>
+                  <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('atRisk.columns.stockValue')}</dt>
+                  <dd className="tabular-nums">{formatStockValue(r.stockValue, currency, loc)}</dd></div>
+                  <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('atRisk.columns.cover')}</dt>
+                  <dd className="tabular-nums">{r.coverValue == null ? <span className="text-muted-foreground">{t('atRisk.notRecorded')}</span> : formatStockValue(r.coverValue, currency, loc)}</dd></div>
+                  <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('atRisk.columns.atRisk')}</dt>
+                  <dd className={isNonZero(r.atRisk) ? 'tabular-nums font-semibold' : 'tabular-nums text-muted-foreground'}>{r.coverValue == null ? '—' : formatStockValue(r.atRisk, currency, loc) || '—'}</dd></div>
                 </>
               )}
             </dl>

@@ -308,7 +308,7 @@ describe('AC-IXD-DASH-W5-C2C — Projects list: at-risk rows sort to top in All 
 
   it('C2C-LIST-2: at-risk rows name the risk in their Status pill', () => {
     renderProjectsPage('/projects');
-    const atRiskPills = screen.getAllByText(/· at risk$/i);
+    const atRiskPills = screen.getAllByText(/^at risk$/i);
     // Burning Beta (95%) + Delta Deep (92.5%) → 2 pills
     expect(atRiskPills.length).toBeGreaterThanOrEqual(2);
   });

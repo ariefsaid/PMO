@@ -76,7 +76,12 @@ describe('plain states', () => {
     h.listError = true;
     renderBoard();
     expect(screen.getByText("Work orders couldn't load.")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /retry/i }).length).toBeGreaterThan(0);
+  });
+  it('shows the strip figures as failed, not absent, when the list read fails', () => {
+    h.listError = true;
+    renderBoard();
+    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
   });
   it('adds the read time limit to the failed section only when the read timed out', () => {
     h.listError = true;
@@ -103,7 +108,7 @@ describe('hidden for the role', () => {
   it('names the hidden strip figures, the reason and the fix in one line', () => {
     h.canBilling = false;
     renderBoard();
-    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('3 figures hidden: order value, billed, left to bill. Your role does not see them. Ask an admin for access.');
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('4 figures hidden: order value, billed, left to bill, late. Your role does not see them. Ask an admin for access.');
   });
   it('names the over budget figure when cost is hidden', () => {
     h.costState = 'hidden';

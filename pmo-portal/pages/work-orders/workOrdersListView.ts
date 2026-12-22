@@ -210,6 +210,8 @@ export function workOrderSummaryConfig(
     canBilling: boolean;
     costShown: boolean;
     exceptionTone?: boolean;
+    /** The reader cannot see every step, so a late count would be a wrong number: the figure is left out. */
+    lateHidden?: boolean;
     exceptionPending?: boolean;
     costPending?: boolean;
     exceptionError?: boolean;
@@ -240,7 +242,7 @@ export function workOrderSummaryConfig(
     : [];
 
   const exceptions = [
-    { key: 'late', label: t('workOrders:all.tile.late', 'Late'), value: rows.filter((row) => row.late > 0).length, view: LATE_VIEW },
+    ...(options.lateHidden ? [] : [{ key: 'late', label: t('workOrders:all.tile.late', 'Late'), value: rows.filter((row) => row.late > 0).length, view: LATE_VIEW }]),
     ...(options.costShown
       ? [{ key: 'over', label: t('workOrders:all.tile.over', 'Over budget'), value: rows.filter(isOverBudget).length, view: OVER_VIEW }]
       : []),

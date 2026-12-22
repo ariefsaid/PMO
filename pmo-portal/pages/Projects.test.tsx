@@ -1097,7 +1097,7 @@ describe('Projects table — Actual uses the canonical collection money read (AC
     expect(utilization).toBeInTheDocument();
     const row = utilization.closest('tr')!;
     // One status mark per row: the lifecycle pill names the risk.
-    expect(within(row).getAllByText(/· at risk$/i)).toHaveLength(1);
+    expect(within(row).getAllByText(/^at risk$/i)).toHaveLength(1);
     expect(utilization.querySelector('[data-testid="progress-fill"]')).toHaveClass('bg-destructive');
   });
 
@@ -1355,7 +1355,7 @@ describe('Projects — which project is off track, and how far (#design-1115)', 
     renderPage();
     const rows = document.querySelectorAll('tbody tr');
     expect(rows[0]).toHaveTextContent('Northwind ERP Rollout');
-    expect(within(rows[0] as HTMLElement).getByText(/· at risk$/i)).toBeInTheDocument();
+    expect(within(rows[0] as HTMLElement).getByText(/^at risk$/i)).toBeInTheDocument();
   });
 
   it('the finding line counts the off-track projects and its clause filters the list to them', async () => {

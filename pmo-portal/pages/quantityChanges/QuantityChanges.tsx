@@ -243,7 +243,7 @@ const QuantityChanges: React.FC = () => {
       </RecordSection>
 
       {mayLimit && (
-        <details data-testid="qcr-approver-disclosure" className="group rounded-card border border-border bg-card">
+        <details data-testid="qcr-approver-disclosure" className="group border-t">
           <summary className="cursor-pointer px-3 py-2.5 text-control font-medium">{t('approvers.disclosure', 'Reviewer settings')}</summary>
           <ApproverRolesSection />
         </details>

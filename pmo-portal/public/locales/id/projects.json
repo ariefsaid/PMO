@@ -159,6 +159,8 @@
     "lateFilter": "Terlambat",
     "statusOverBudget": "{{status}} · melebihi anggaran",
     "statusAtRisk": "{{status}} · berisiko",
+    "lineOverBudget": "Melebihi anggaran",
+    "lineAtRisk": "Berisiko",
     "pastEnd_one": "{{count}} hari lewat tenggat",
     "pastEnd_other": "{{count}} hari lewat tenggat",
     "ofProjects_one": "dari {{count}} proyek",
