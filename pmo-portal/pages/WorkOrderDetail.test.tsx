@@ -191,10 +191,11 @@ const renderEntry = async (entry: string) => {
   return view;
 };
 /** Opens the page, or one of its areas by its path segment (`/work-orders/w1/cost`). */
+const openLedgerFromFigures = async () => { await userEvent.click(await screen.findByRole('button', { name: 'Review cost records' }, { timeout: 10_000 })); };
 /** The cost ledger is not drawn under the breakdown: these tests open it at its records destination. */
 const renderLedger = async () => {
   const view = await renderEntry('/work-orders/w1/cost?costRecords=1');
-  await waitFor(() => { const ledger = document.getElementById('work-order-cost-ledger'); expect(ledger).not.toBeNull(); expect(ledger!.querySelector('[aria-busy="true"]')).toBeNull(); }, { timeout: 10_000 });
+  await waitFor(() => { const ledger = document.getElementById('work-order-cost-ledger'); expect(ledger?.textContent).toBeTruthy(); expect(ledger!.querySelector('[aria-busy="true"]')).toBeNull(); }, { timeout: 10_000 });
   return view;
 };
 const renderPage = (area?: string) => renderEntry(`/work-orders/w1${area ? `/${area}` : ''}`);
@@ -1004,7 +1005,6 @@ describe('WorkOrderDetail', () => {
     await openArea(/Cost and plan/);
     // The empty cost tab is one message from the breakdown, not a second empty ledger under it.
     expect(screen.queryByText(/No costs are visible to you/)).toBeNull();
-    expect(screen.getByText(/No costs are recorded for this work order yet/)).toBeTruthy();
     await openArea(/^Billing/);
     expect(screen.getByText('No acceptances yet.')).toBeTruthy();
     await openArea(/Documents and safety/);
@@ -1118,6 +1118,13 @@ it('hides the cost region while keeping its records at a linked destination', as
   expect(screen.getByTestId('cost-restricted-equipment_usage')).toBeVisible();
 });
 
+it('does not draw the cost ledger under the breakdown until a link opens it', async () => {
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'eq1', null)] });
+  await renderPage('cost');
+  expect(screen.queryByTestId('cost-group-equipment_usage')).toBeNull();
+  expect(document.getElementById('work-order-cost-ledger')).toBeNull();
+});
+
 it('clears the machine filter when navigating to another work order', async () => {
   const { rollupProject } = await import('@/src/lib/workOrderPlanVsActual');
   const workOrders = [{ id: 'w1', woNumber: 'WO-1', title: 'One', status: 'Issued', currency: 'IDR', revenue: '100.00', revenueComplete: true }];
@@ -1156,7 +1163,6 @@ it('shares the direct project cost request across prefetch and the opened cost t
     await userEvent.hover(screen.getByRole('tab', { name: /^Cost and plan/ }));
     await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
     await openArea(/^Cost and plan/);
-    await waitFor(() => expect(screen.getByTestId('cost-group-equipment_usage')).toHaveTextContent('12,345'));
     expect(rpc).toHaveBeenCalledTimes(1);
     await openArea(/^Site and scope/);
     await openArea(/^Cost and plan/);
@@ -1274,6 +1280,7 @@ it('opens the route with plan, idle and performance from one bundle and refreshe
     await act(async () => { await client.invalidateQueries({ queryKey: ['idle-cost', 'o1'] }); });
     await waitFor(() => expect(client.getQueryCache().findAll({ queryKey: ['idle-cost', 'o1'] }).some((query) => query.state.status === 'error')).toBe(true));
     expect(screen.getByTestId('wo-page-performance-ac')).toHaveTextContent('54,321');
+    await openLedgerFromFigures();
     expect(screen.getByTestId('cost-group-equipment_usage')).toHaveTextContent('54,321');
     failIdle = false;
     await userEvent.click(screen.getByRole('button', { name: /^retry$/i }));

@@ -46,4 +46,16 @@ describe('WorkOrderCostVariations', () => {
     screen.getByRole('button', { name: /retry/i }).click();
     expect(refetch).toHaveBeenCalled();
   });
+
+  it('draws a collapsed card on the cost tab and opens it to the variations', async () => {
+    h.query = { data: [{ id: 'var-1', number: 'VAR-8', po_id: 'po1', amount: 2000000, status: 'Revised' }], isPending: false, isError: false, refetch: vi.fn() };
+    const i18n = createInstance();
+    void i18n.init({ lng: 'en', fallbackLng: 'en', ns: ['procurement'], defaultNS: 'procurement', interpolation: { escapeValue: false }, resources: { en: { procurement: enProcurement } } });
+    render(<I18nextProvider i18n={i18n}><WorkOrderCostVariations card workOrderId="wo1" currency="IDR" /></I18nextProvider>);
+    const toggle = screen.getByRole('button', { name: 'Cost variations' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('VAR-8')).toBeNull();
+    toggle.click();
+    expect(await screen.findByText('VAR-8')).toBeInTheDocument();
+  });
 });
