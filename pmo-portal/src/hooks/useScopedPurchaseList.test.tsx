@@ -65,19 +65,30 @@ it('rejects a later page with changed rights or duplicate rows', async () => {
   expect(result.current.loaded).toBeUndefined();
 });
 
-it('discards the visible prefix after an equal-count replacement and starts retry at page one', async () => {
+it('starts again at page one, without an error, when a purchase changes between two pages', async () => {
   const newer = { ...first, setRevision: 'replacement' };
   const tail = { ...newer, rows: rows(50, 52) };
   h.scopedPage.mockResolvedValueOnce(first).mockResolvedValueOnce(tail)
     .mockResolvedValueOnce({ ...newer, rows: [{ ...first.rows[0], id: 'replacement' }, ...first.rows.slice(1)] })
     .mockResolvedValueOnce(tail);
+  const errors: boolean[] = [];
+  const { result } = renderHook(() => { const list = useScopedPurchaseList(true); errors.push(list.isError); return list; }, { wrapper });
+  await waitFor(() => expect(result.current.data?.[0].id).toBe('replacement'));
+  expect(errors).not.toContain(true);
+  expect(h.scopedPage).toHaveBeenNthCalledWith(3, undefined, expect.any(AbortSignal));
+  expect(h.scopedPage).toHaveBeenCalledTimes(4);
+});
+
+it('says so after two fresh starts when the list keeps changing, and Retry starts at page one', async () => {
+  let revision = 0;
+  h.scopedPage.mockImplementation((after?: unknown) => Promise.resolve({ ...first, setRevision: `r${++revision}`, rows: after ? rows(50, 52) : first.rows }));
   const { result } = renderHook(() => useScopedPurchaseList(true), { wrapper });
   await waitFor(() => expect(result.current.isError).toBe(true));
-  expect(result.current.data).toBeUndefined();
   expect(result.current.loaded).toBeUndefined();
+  expect(h.scopedPage).toHaveBeenCalledTimes(6);
+  h.scopedPage.mockImplementation((after?: unknown) => Promise.resolve({ ...first, rows: after ? rows(50, 52) : first.rows }));
   await result.current.refetch();
-  await waitFor(() => expect(result.current.data?.[0].id).toBe('replacement'));
-  expect(h.scopedPage).toHaveBeenNthCalledWith(3, undefined, expect.any(AbortSignal));
+  await waitFor(() => expect(result.current.data).toHaveLength(52));
 });
 
 it('requests the whole tail once after first paint for a large board', async () => {
