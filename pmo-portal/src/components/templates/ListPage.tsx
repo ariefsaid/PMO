@@ -638,7 +638,7 @@ export const ListPage: React.FC<ListPageProps> = ({
               <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
                 {headerSecondaryActions}
                 {localExport?.content}
-                {embeddedExportToOptions && <span ref={setExportTarget} />}
+                {embeddedExportToOptions && <span ref={setExportTarget} data-export-inline />}
                 {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} />}
               </div>
             )}
@@ -902,7 +902,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   return (
     <div className={cnMerge('min-w-0', className)}>
-      {hideHeader && parentExportTarget && exportImport && createPortal(exportImportMenu, parentExportTarget)}
+      {hideHeader && parentExportTarget && exportImport && createPortal(parentExportTarget.hasAttribute('data-export-inline') ? exportImport.content : exportImportMenu, parentExportTarget)}
       {dashboard ? (
         <DashboardPage
           header={<>{header}{sectionNavigation}</>}
