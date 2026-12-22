@@ -515,6 +515,7 @@
     "group": "Group",
     "orderDate": "Order date",
     "actions": {
+      "viewDetails": "View details",
       "viewPo": "View customer PO",
       "edit": "Edit work order",
       "setValue": "Set value",
