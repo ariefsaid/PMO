@@ -94,7 +94,7 @@
     "atLeast": "minimal",
     "atMost": "maksimal",
     "status": "Status",
-    "customer": "Pelanggan",
+    "customer": "Klien",
     "endCustomer": "Pelanggan akhir",
     "manager": "Manajer proyek",
     "startDate": "Tanggal mulai",

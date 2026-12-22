@@ -25,7 +25,7 @@
     "checkpointLate": "Titik pemeriksaan terlambat",
     "clientReserved": "Klien memesan material",
     "contractQuantityExceeded": "Kuantitas kontrak terlampaui",
-    "customerInvoiceApproval": "Invoice pelanggan menunggu persetujuan Anda",
+    "customerInvoiceApproval": "Invoice klien menunggu persetujuan Anda",
     "inspectionOverdue": "Inspeksi terlambat",
     "leaveRequestPending": "Permintaan cuti menunggu keputusan Anda",
     "materialUsageThreshold": "Batas pemakaian material tercapai",

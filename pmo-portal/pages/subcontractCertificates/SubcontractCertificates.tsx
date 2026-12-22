@@ -438,7 +438,7 @@ const SubcontractCertificatesPage: React.FC = () => {
       headerActionBesideOnPhone={false}
     >
       {/* The title, count and tabs sit in the same white card as the list (the inner list draws no card of its own). */}
-      <div id={tabPanelId('spc', view)} role="tabpanel" aria-labelledby={tabId('spc', view)} className="[&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:border-0 [&_[data-slot=card]]:shadow-none [&_[data-slot=card]]:ring-0">
+      <div id={tabPanelId('spc', view)} role="tabpanel" aria-labelledby={tabId('spc', view)} className="[&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:border-0 [&_[data-slot=card]]:shadow-none [&_[data-slot=card]]:ring-0 [&_[data-slot=card]]:bg-transparent">
         {view === 'certificates'
           ? <CertificateList canPrepare={canPrepare} onNew={() => setDialog('certificate')} slice={certificatesSlice} />
           : <RateCard canManage={canManageRates} onNew={() => setDialog('rate')} />}
