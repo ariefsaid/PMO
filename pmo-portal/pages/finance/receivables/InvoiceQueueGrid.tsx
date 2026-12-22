@@ -115,7 +115,7 @@ export function InvoiceQueueGrid<Row>({
   const columnSizes = useMemo(() => {
     const base = columns.map((col, index) => Math.max(col.size ?? 150, contentWidths[col.key] ?? 0, Math.min(headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)), 120)));
     const floors = columns.map((col, index) => measuredColumns[index].unwrapped ? base[index] : Math.min(base[index], Math.max(110, headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)))));
-    const total = base.reduce((sum, size) => sum + size, 0) + 36 + 204 + 36;
+    const total = base.reduce((sum, size) => sum + size, 0) + 40 + 165 + 40;
     const room = base.reduce((sum, size, index) => sum + size - floors[index], 0);
     const factor = available && total > available && room > 0 ? Math.min(1, (total - available) / room) : 0;
     return base.map((size, index) => Math.floor(size - (size - floors[index]) * factor));
@@ -154,7 +154,7 @@ export function InvoiceQueueGrid<Row>({
       accessorFn: (datum) => datum,
       enableSorting: false,
       enableResizing: false,
-      size: 36, minSize: 36, maxSize: 36,
+      size: 40, minSize: 40, maxSize: 40,
       meta: { headerTitle: t('table.selectAllRows', 'Select all rows') },
       header: () => (
         <Checkbox
@@ -237,7 +237,7 @@ export function InvoiceQueueGrid<Row>({
       accessorFn: (datum) => datum,
       enableSorting: false,
       enableResizing: false,
-      size: 204, minSize: 204,
+      size: 165, minSize: 165,
       meta: { headerTitle: nextStepHeader, headerMenu: false },
       header: () => <span className="font-normal text-secondary-foreground/80">{nextStepHeader}</span>,
       cell: ({ row }) => {
@@ -255,7 +255,7 @@ export function InvoiceQueueGrid<Row>({
       accessorFn: (datum) => datum,
       enableSorting: false,
       enableResizing: false,
-      size: 36, minSize: 36, maxSize: 36,
+      size: 40, minSize: 40, maxSize: 40,
       meta: { headerTitle: t('projects:table.rowActions', 'Row actions') },
       header: () => <span className="sr-only">{t('projects:table.rowActions', 'Row actions')}</span>,
       cell: ({ row }) => {

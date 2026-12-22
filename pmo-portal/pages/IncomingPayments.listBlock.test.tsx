@@ -126,6 +126,7 @@ describe('a Finance Officer runs the payments-received list', () => {
     for (const line of [code, invoice]) {
       expect(line.className).toContain('text-xs');
       expect(line.className).toContain('text-muted-foreground');
+      expect(line.className).toContain('font-normal');
       expect(line.className).not.toMatch(/font-(semi)?bold/);
     }
     expect(code).toHaveTextContent('RCV-2610070001');

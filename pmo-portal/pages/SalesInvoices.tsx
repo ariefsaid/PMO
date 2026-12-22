@@ -642,10 +642,13 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       label: column.key === 'amount' ? t('financeCopy.amount', 'Amount') : undefined,
       headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="whitespace-nowrap text-xs normal-case tracking-normal" /> : undefined,
       align: column.align,
-      kind: column.key === 'si_number' ? 'number' : column.kind,
-      size: ({ client: 260, si_number: 140, status: 150, due_date: 100, delivery: 100, amount: 125, erp_outstanding_amount: 100 } as Record<string, number>)[column.key],
+      // The due date is short: it keeps its set width, and its heading may wrap.
+      kind: column.key === 'si_number' ? 'number' : column.key === 'due_date' ? 'text' : column.kind,
+      size: ({ client: 170, si_number: 135, status: 150, due_date: 100, delivery: 110, amount: 120, erp_outstanding_amount: 105 } as Record<string, number>)[column.key],
       strong: column.key === 'erp_outstanding_amount',
-      cell: column.key === 'si_number'
+      cell: column.key === 'due_date'
+        ? (invoice: SalesInvoiceRow) => <span className="block whitespace-nowrap">{column.cell(invoice)}</span>
+        : column.key === 'si_number'
         ? (invoice: SalesInvoiceRow) => <span className="block whitespace-nowrap [&_*]:whitespace-nowrap [&_*]:break-normal">{column.cell(invoice)}</span>
         : column.key === 'client'
         ? (invoice: SalesInvoiceRow) => <QueueClientCell name={invoice.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')} project={projectLabelOf(invoice) ?? null} manager={projectManagerNameOf(invoice)} />

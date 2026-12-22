@@ -18,9 +18,10 @@ describe('phone header: Export & import sits with the page actions', () => {
     phone();
     render(
       <ListPage title="Receivables" embeddedExportToHeader primaryAction={<button type="button">New invoice</button>}>
-        <ListPage title="Invoices" hideHeader exportImport={{ content: <button type="button">Export &amp; import</button> }}>rows</ListPage>
+        <ListPage title="Invoices" hideHeader exportImport={{ content: <button type="button">Export file</button> }}>rows</ListPage>
       </ListPage>,
     );
+    // The same "Export & import" menu button as on a wide screen, in the header row.
     const exportButton = screen.getByRole('button', { name: 'Export & import' });
     // It sits in the same row as the page's primary action.
     const row = screen.getByRole('button', { name: 'New invoice' }).parentElement!;
