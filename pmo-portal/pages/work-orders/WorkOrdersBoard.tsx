@@ -386,6 +386,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       navigate(`/projects/${encodeURIComponent(projectId)}/contract?${query.toString()}`);
     };
     return [
+      // The phone card carries four figures; every other figure of the row opens here (E09-REQ-18).
+      { label: t('projectBoard.actions.viewDetails', 'View details'), onClick: () => setSelectedOrderId(row.id) },
       ...(order?.client_po_number ? [{ label: t('projectBoard.actions.viewPo', 'View customer PO'), onClick: () => contractAction('po') }] : []),
       ...(may('edit', 'workOrder', { record }) ? [{ label: t('projectBoard.actions.edit', 'Edit work order'), onClick: () => contractAction('edit') }] : []),
       ...(may('setValue', 'workOrder', { record }) ? [{ label: t('projectBoard.actions.setValue', 'Set value'), onClick: () => contractAction('value') }] : []),
@@ -701,7 +703,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         cardValuesEnd
         filteredEmpty={rows.length > 0 ? { message: t('all.noMatch', 'No work order matches these filters.'), clearFiltersLabel: t('all.clearAllFilters', 'Clear all filters'), onClearFilters: clear } : undefined}
       />
-      {!projectId && selectedOrder && (
+      {selectedOrder && (
         <Drawer open title={selectedOrder.title} subtitle={selectedOrder.wo_number} onClose={() => setSelectedOrderId(null)}
           width="lg"
           headerContent={<div className="flex min-w-0 flex-1 items-start justify-between gap-3">
@@ -733,8 +735,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
             </div>
           ) : undefined}>
           <dl data-testid="work-orders-drawer-facts" className="grid grid-cols-2 gap-x-6 gap-y-4 text-control">
-            {['project', 'status', 'progress', 'cost', 'costBasis', 'billed', 'missing', 'end', 'budget', 'value']
-              .flatMap((key) => columns.filter((column) => column.key === key))
+            {(projectId ? columns.filter((column) => column.key !== 'number') : ['project', 'status', 'progress', 'cost', 'costBasis', 'billed', 'missing', 'end', 'budget', 'value']
+              .flatMap((key) => columns.filter((column) => column.key === key)))
               .map((column) => (
                 <div key={column.key} className={cn('min-w-0', column.key === 'project' && 'col-span-2')}>
                   <dt className="text-label text-muted-foreground">{column.header}</dt>
