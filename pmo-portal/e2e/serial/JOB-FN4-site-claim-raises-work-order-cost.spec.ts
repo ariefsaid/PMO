@@ -12,7 +12,7 @@ import { roleJobUser } from '../support/roleJobUser';
 import { disconnectSeedOrgErp, type NoErpHandle } from './noErpOrg';
 import { openWorkOrderArea } from '../support/workOrderArea';
 import { chooseOption } from '../helpers';
-import { openCostLedger } from './costLedger';
+import { openCostLedger } from '../costLedger';
 
 test.setTimeout(180_000);
 
