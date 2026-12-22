@@ -176,8 +176,9 @@ export const DealResults: React.FC<{
   hiddenColumns?: ReadonlySet<string>;
   sort?: SortState;
   onSort?: (key: string) => void;
+  onSortChange?: (next: SortState | undefined) => void;
   groupBy?: (row: PipelineProject) => string;
-}> = ({ m, view, onOpen, filtered, kanbanFiltered, hiddenColumns, sort, onSort, groupBy }) => (
+}> = ({ m, view, onOpen, filtered, kanbanFiltered, hiddenColumns, sort, onSort, onSortChange, groupBy }) => (
   <PipelineResults
     state={m.state}
     view={view ?? m.view}
@@ -190,6 +191,7 @@ export const DealResults: React.FC<{
     hiddenColumns={hiddenColumns}
     sort={sort}
     onSort={onSort}
+    onSortChange={onSortChange}
     groupBy={groupBy}
     onOpen={onOpen ?? m.onOpen}
     stageIndex={m.stageIndex}
