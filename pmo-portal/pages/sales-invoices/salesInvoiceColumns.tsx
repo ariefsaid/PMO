@@ -145,7 +145,7 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
           <StatusPill variant={status.stateVariant ?? 'neutral'}>{status.stateLabel}</StatusPill>
           <StatusPill variant="overdue">{status.lateLabel}</StatusPill>
         </span>
-        : <StatusPill wrap={embedded && (receiptAwaitingOdoo || status.state === 'Draft')} className={embedded ? 'max-w-full' : undefined} variant={embedded || receiptAwaitingOdoo ? status.variant : statusVariantOf('salesInvoice', mappedState)}>{embedded || receiptAwaitingOdoo ? status.label : legacyLabel}</StatusPill>;
+        : <StatusPill wrap={embedded} className={embedded ? 'max-w-full' : undefined} variant={embedded || receiptAwaitingOdoo ? status.variant : statusVariantOf('salesInvoice', mappedState)}>{embedded || receiptAwaitingOdoo ? status.label : legacyLabel}</StatusPill>;
       // The invoice keeps its own status; Odoo's word is added only while something is unsettled (a settled invoice is the normal case).
       if (!status.odooOutcome || status.odooOutcome.cls === 'confirmed') return pill;
       return <span className="flex min-w-0 flex-col items-start gap-1">{pill}<OdooOutcome outcome={status.odooOutcome} unreachable={status.odooOffline} compact /></span>;
