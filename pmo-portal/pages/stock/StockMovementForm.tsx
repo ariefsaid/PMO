@@ -4,6 +4,7 @@ import { safeTrack, trackJobDone, trackJobStarted, type JobId } from '@/src/lib/
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { formatNumberExact } from '@/src/lib/format';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
@@ -257,7 +258,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   function askToPost() {
     const { input, errors } = validate();
     setFieldErrors(errors);
-    if (input) setConfirming(true);
+    if (input) setConfirming(true); else focusFirstInvalid();
   }
   const placeName = (id: string) => { const w = (warehouses.data ?? []).find((x) => x.id === id); return w ? `${w.code} - ${w.name}` : ''; };
   const summary = lines.map((l) => {
@@ -270,7 +271,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
     if (submitting.current) return;
     const { input, errors } = validate();
     setFieldErrors(errors);
-    if (!input) return;
+    if (!input) { focusFirstInvalid(); return; }
     submitting.current = true;
     setSubmitError(null);
     try {

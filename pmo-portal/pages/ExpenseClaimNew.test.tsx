@@ -565,6 +565,7 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     const message = await screen.findByText('Enter an amount greater than zero.');
     expect(screen.getByLabelText(/^Amount/)).toHaveAccessibleDescription(/Enter an amount greater than zero/);
     expect(message).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText(/^Amount/)).toHaveFocus());
     expect(h.capture).not.toHaveBeenCalled();
     expect(h.transition).not.toHaveBeenCalled();
   });

@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -163,6 +164,7 @@ export default function OrderReceiving() {
       if (raw.trim() !== '' && !isPositiveDecimal(normalizeDecimal(raw))) badFormat[line.id] = t('form.errors.quantity');
     }
     setQtyErrors(badFormat);
+    if (Object.keys(badFormat).length > 0) focusFirstInvalid();
     setProblems(found);
     if (Object.keys(badFormat).length === 0 && Object.values(found).every((p) => p === null)) setConfirm(true);
   };

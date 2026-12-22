@@ -94,6 +94,7 @@ describe('receive against order workflow', () => {
     await user.click(primary);
     expect(await screen.findByText(/Enter a quantity above zero/)).toBeInTheDocument();
     expect(counted).toHaveAccessibleDescription(/Enter a quantity above zero/);
+    await waitFor(() => expect(counted).toHaveFocus());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(h.receive).not.toHaveBeenCalled();
     await user.clear(counted);

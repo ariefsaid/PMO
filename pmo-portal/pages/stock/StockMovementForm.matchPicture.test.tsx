@@ -236,6 +236,7 @@ describe('form bar: the receive form as the approved picture draws it', () => {
         await userEvent.click(primary);
         expect(await screen.findByText(lng === 'id' ? stockId.form.errors.unitCost : stockEn.form.errors.unitCost)).toBeInTheDocument();
         expect(cost).toHaveAccessibleDescription(lng === 'id' ? stockId.form.errors.unitCost : stockEn.form.errors.unitCost);
+        await vi.waitFor(() => expect(cost).toHaveFocus());
         expect(documents.create).not.toHaveBeenCalled();
       } finally {
         await i18next.changeLanguage('en');

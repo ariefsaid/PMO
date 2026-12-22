@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { preventImplicitApproval } from '@/src/components/blocks/form/preventImplicitApproval';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
@@ -155,7 +156,7 @@ const ExpenseClaimNew: React.FC = () => {
     setSubmitted(true);
     if (!title.trim() || invalidLine) {
       setError(t('expenseClaims:new.validation', 'Enter a title and complete any expense line you start.'));
-      window.scrollTo({ top: 0 });
+      focusFirstInvalid();
       return;
     }
     saveInFlight.current = true;
