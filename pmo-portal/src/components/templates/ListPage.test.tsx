@@ -307,6 +307,14 @@ describe('ListPage template', () => {
       expect(screen.getByText('Board')).toHaveClass('sr-only');
     });
 
+    it('lets a page set the width of the group select', () => {
+      renderPage({
+        groupConfig: { label: 'Group by', value: 'none', onChange: () => {}, className: 'w-[190px]', options: [{ value: 'none', label: 'None' }, { value: 'next', label: 'Group by: Next step' }] },
+        toolbarCount: '24 purchases',
+      });
+      expect(screen.getByLabelText('Group by').parentElement).toHaveClass('w-[190px]');
+    });
+
     it('shows the short count in the toolbar and the longer count in the footer', () => {
       renderPage({
         groupConfig: { label: 'Group by', value: 'next', onChange: () => {}, options: [{ value: 'none', label: 'None' }, { value: 'next', label: 'Group by: Next step' }] },

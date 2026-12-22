@@ -1,4 +1,3 @@
-import { Avatar } from '@/src/components/blocks/Avatar';
 import React from 'react';
 import type { TFunction } from 'i18next';
 import { TaxBasisLabel } from '@/src/components/blocks/figures';
@@ -66,8 +65,8 @@ export function buildPipelineColumns({
       key: 'customer',
       header: t('sales.column.customer', 'Customer'),
       kind: 'text',
-      size: 140,
-      minSize: 140,
+      size: 134,
+      minSize: 134,
       cell: (r) => (
         <span className="block min-w-0">
           <span className="block truncate" title={r.client_name ?? undefined}>
@@ -86,10 +85,10 @@ export function buildPipelineColumns({
       key: 'stage',
       header: t('sales.column.stage', 'Stage'),
       kind: 'status',
-      size: 140,
-      minSize: 140,
+      size: 163,
+      minSize: 163,
       cell: (r) => (
-        <span className="inline-flex flex-wrap items-center gap-1.5 [&_*]:whitespace-normal">
+        <span className="flex min-w-0 max-w-[131px] flex-wrap items-center gap-1.5 [&>*]:max-w-full">
           <StatusPill record="project" state={r.status} />
           {isStaleBid(r) && (
             <Badge role="status" data-testid={`stale-bid-${r.id}`}>
@@ -167,8 +166,8 @@ export function buildPipelineColumns({
       key: 'owner',
       header: t('sales.column.owner', 'Owner'),
       kind: 'meta',
-      size: 60,
-      minSize: 60,
+      size: 104,
+      minSize: 104,
       cell: (r) => {
         if (!r.pm_name) {
           return (
@@ -178,19 +177,16 @@ export function buildPipelineColumns({
           );
         }
         return (
-          <span className="flex items-center gap-1.5" title={r.pm_name}>
-            <Avatar name={r.pm_name} size="xs" decorative />
-            <span className="sr-only">{r.pm_name}</span>
-          </span>
+          <span className="line-clamp-2 break-words leading-tight" title={r.pm_name}>{r.pm_name}</span>
         );
       },
       exportValue: (r) => r.pm_name ?? '',
     },
     {
       key: 'last_touch',
-      header: t('sales.column.lastTouch', 'Last touch'),
-      size: 96,
-      minSize: 96,
+      header: <span className="inline-block whitespace-normal leading-tight">{t('sales.column.lastTouch', 'Last touch')}</span>,
+      size: 90,
+      minSize: 90,
       align: 'num',
       cell: (r) => {
         const days = daysSinceLatestTouch(r);
@@ -236,7 +232,8 @@ export function buildPipelineColumns({
 
   const exportColumns: Column<PipelineProject>[] = [];
   for (const col of tableColumns) {
-    exportColumns.push(col);
+    // The download header stays plain text: the table heading is a wrapping element.
+    exportColumns.push(col.key === 'last_touch' ? { ...col, header: t('sales.column.lastTouch', 'Last touch') } : col);
     if (col.key === 'customer') {
       exportColumns.push({
         key: 'end-customer',

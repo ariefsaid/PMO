@@ -108,7 +108,8 @@ const SalesPipeline: React.FC = () => {
       title={t('shell.nav.sales', 'Sales Pipeline')}
       // Reserve the translated count width so Options does not wrap when Won and Lost arrive.
       toolbarCount={ready ? (
-        <span aria-live="polite" aria-busy={m.resultsPending} className="inline-block min-w-[10ch] text-end">
+        // The table view says the count in its tab and footer, so only screen readers get it there.
+        <span aria-live="polite" aria-busy={m.resultsPending} className={m.view === 'table' ? 'sr-only' : 'inline-block min-w-[10ch] text-end'}>
           {m.resultsComplete ? (
             m.filtered.length === 1
               ? t('sales:results.one', { count: 1, defaultValue: '{{count}} project' })
@@ -177,6 +178,7 @@ const SalesPipeline: React.FC = () => {
         </div>
       ) : undefined}
       groupConfig={m.state !== 'loading' && m.view === 'table' ? {
+        className: 'w-[190px]',
         label: t('sales:group.label', 'Group by'),
         value: groupMode,
         onChange: (next) => setGroupMode(next as typeof groupMode),
