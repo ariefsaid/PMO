@@ -89,16 +89,17 @@ for (const email of ['exec@acme.test', 'admin@acme.test']) {
       await expect(queue.getByTestId('waits-breakdown')).toHaveCount(0);
       await expect(queue.getByTestId('waits-howcounted')).toHaveCount(0);
       // The quiet labels sit above the figures (Position) and above the list links (Lists), in that reading order.
-      const position = await box(page, 'group-label-position');
-      const lists = await box(page, 'group-label-lists');
-      const kpi = (await figures(page).boundingBox())!;
-      const billing = await box(page, 'billing');
-      const workOrders = await box(page, 'work-orders-tile');
+      const blocks = await layout(page, [FIGURES, byId('project-health'), byId('group-label-position'), byId('group-label-lists'), byId('billing'), byId('work-orders-tile')]);
+      const position = blocks[byId('group-label-position')];
+      const lists = blocks[byId('group-label-lists')];
+      const kpi = blocks[FIGURES];
+      const billing = blocks[byId('billing')];
+      const workOrders = blocks[byId('work-orders-tile')];
       expect(position.y).toBeLessThan(kpi.y);
       expect(lists.y).toBeGreaterThan(billing.y);
       expect(lists.y).toBeLessThan(workOrders.y);
       // Every Status pill in Project health ends inside the card, so none is cut at the cell edge.
-      const health = await box(page, 'project-health');
+      const health = blocks[byId('project-health')];
       const pills = page.getByTestId('project-health').locator('td [title]');
       for (const pill of await pills.all()) {
         const rect = (await pill.boundingBox())!;
