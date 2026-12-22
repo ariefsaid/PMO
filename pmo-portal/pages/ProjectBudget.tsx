@@ -522,8 +522,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         {authoringRecoveryNotice}
         <ListState
           variant="error"
-          title={t('financeCopy.budgetLoadFailed', "Couldn't load budget")}
-          sub={t('financeCopy.somethingWentWrongFetchingTheBudgetData', 'Something went wrong fetching the budget data.')}
+          section={t('projectDetail.budget.title', 'Project budget')}
           onRetry={() => {
             if (authoringRecovery) void retryAuthoringRefresh();
             else {

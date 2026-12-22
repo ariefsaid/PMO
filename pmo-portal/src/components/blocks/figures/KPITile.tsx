@@ -7,6 +7,7 @@ import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
 import { Figure } from './Figure';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { READ_TIMEOUT_MS } from '@/src/lib/supabase/readTimeoutFetch';
 import { fillCopy, loadingCopy } from '@/src/lib/i18n/loading';
 import { useSlowAfter } from '@/src/lib/ui/useSlowAfter';
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
@@ -364,7 +365,7 @@ export function KPITileError({ icon, tone = 'blue', label, sublabel, caption, on
   const { t, ready, i18n } = useTranslation(undefined, { useSuspense: false });
   const copy = loadingCopy(ready ? i18n.language : undefined);
   const row = React.useContext(KPIRowContext);
-  const failure = cause === 'timeout' && timeoutSeconds !== undefined ? fillCopy(copy.valueTimeout, { seconds: timeoutSeconds }) : copy.valueFailed;
+  const failure = cause === 'timeout' ? fillCopy(copy.valueTimeout, { seconds: timeoutSeconds ?? READ_TIMEOUT_MS / 1000 }) : copy.valueFailed;
   const retryLabel = ready ? t('ui.listState.retry', 'Retry') : 'Retry';
   return (
     <div

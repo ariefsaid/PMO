@@ -678,8 +678,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
         ) : (
           <ListState
             variant="error"
-            title={t('managementPack.errorTitle', "Couldn't load Reports")}
-            sub={t('managementPack.errorSub', 'The request failed. Check your connection and try again.')}
+            section={t('finance:area.reports', 'Reports')}
             onRetry={() => { void refetch(); }}
             retryLabel={t('managementPack.retry', 'Retry')}
           />
