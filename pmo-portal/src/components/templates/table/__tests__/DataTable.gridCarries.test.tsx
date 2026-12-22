@@ -215,7 +215,7 @@ describe('groups, places in the page, states and the remaining features', () => 
   });
 
   it('keeps a group’s own content in its first cell when the heading does not span', () => {
-    draw({ groupBy: (row) => row.phase, groupHeader: (_label, members) => <span>{`${members.length} in all`}</span> });
+    draw({ groupBy: (row) => row.phase, groupHeaderSpan: false, groupHeader: (_label, members) => <span>{`${members.length} in all`}</span> });
     grid();
     const heading = screen.getByRole('rowheader', { name: /Build/ });
     expect(within(heading).getByText('2 in all')).toBeInTheDocument();

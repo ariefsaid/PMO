@@ -288,11 +288,11 @@ export function DataTableGrid<Row>({
     element.scrollLeft = Math.max(0, Math.min(max, element.scrollLeft + direction * step));
     updateScrollEdges(element);
   };
-  const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.kind === 'date' || isNumericColumn(col) })), [columns]);
+  const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.kind === 'date' || col.kind === 'status' || isNumericColumn(col) })), [columns]);
   const { least: contentWidths, natural: naturalWidths, word: wordWidths } = useUnwrappedColumnWidths(scrollerRef, measuredColumns, rows, t, hasSelection ? 1 : 0);
   const fittedSizing = useMemo(() => {
     const tracks = columns.map((col) => {
-      const unwrapped = col.kind === 'date' || isNumericColumn(col);
+      const unwrapped = col.kind === 'date' || col.kind === 'status' || isNumericColumn(col);
       const preferred = columnDefaultSize(col) ?? (unwrapped ? 96 : 190);
       const measured = contentWidths[col.key];
       const header = measured ?? headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? '');
