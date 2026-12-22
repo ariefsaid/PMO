@@ -990,6 +990,11 @@
     "addressedTo": "Ditujukan kepada {{name}}",
     "receivedBy": "Diterima oleh {{name}} pada {{at}}",
     "recalled": "Ditarik kembali: {{reason}}",
+    "holder": {
+      "or": " atau ",
+      "nextReceive": "menerima dan menghitung kiriman.",
+      "nextShortfall": "menyelesaikan kekurangan."
+    },
     "receiveTitle": "Hitung barang yang tiba",
     "sentQty": "Dikirim {{qty}}",
     "counted": "Dihitung",
