@@ -73,6 +73,7 @@
     "src/components/dashboard/usePrefersReducedMotion.ts",
     "src/components/documents/Harness.tsx",
     "src/components/documents/index.ts",
+    "src/components/history/HistorySection.tsx",
     "src/components/integrations/odoo/OdooItemPicker.tsx",
     "src/components/meetings/MeetingProjectSelect.tsx",
     "src/components/projects/StackedBar.tsx",
