@@ -132,6 +132,10 @@ describe('project WorkOrdersBoard', () => {
     const noAreaGroup = screen.getByRole('button', { name: /No area/ });
     expect(northGroup.closest('tr')?.nextElementSibling).toHaveTextContent('Bridge work');
     expect(noAreaGroup.closest('tr')?.nextElementSibling).toHaveTextContent('Pump work');
+    // The open-task link column is in the column chooser, not on by default, so the last column is never cut.
+    await userEvent.click(screen.getByRole('button', { name: /columns/i }));
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Open tasks' }));
+    await userEvent.keyboard('{Escape}');
     const taskLinks = screen.getAllByRole('link', { name: 'Open tasks · 1' });
     expect(taskLinks.map((link) => link.getAttribute('href'))).toEqual([
       '/projects/p1/tasks?wo=wo-1',
