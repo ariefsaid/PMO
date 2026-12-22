@@ -28,6 +28,7 @@ import {
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { formatCurrency, formatDay } from '@/src/lib/format';
+import { quantityText, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
 import { lineValueCents, validateRequestedQuantity, versionValueChanges } from '@/src/lib/quantityChangeRules';
 import { formatExactCents, sumDecimal } from '@/src/lib/exactDecimal';
@@ -146,18 +147,18 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
       const ok = await run(() => m.updateDraft.mutateAsync({ id: request.id, lines: null }), t('toast.saved', 'Saved'));
       if (!ok) return;
     }
-    setEdits(Object.fromEntries(lines.map((l) => [l.id, { quantity: String(l.requested_quantity), reason: l.reason }])));
+    setEdits(Object.fromEntries(lines.map((l) => [l.id, { quantity: unitCostFieldText(String(l.requested_quantity)), reason: l.reason }])));
     setEditing(true);
   };
   const editErrors = lines.map((l) => {
     const d = edits[l.id];
-    return d ? validateRequestedQuantity(d.quantity, l.base_quantity, l.trigger_figure) : null;
+    return d ? validateRequestedQuantity(readQuantity(d.quantity), l.base_quantity, l.trigger_figure) : null;
   });
   const saveEdit = async () => {
     if (editErrors.some(Boolean) || lines.some((l) => !(edits[l.id]?.reason ?? '').trim())) return;
     const ok = await run(() => m.updateDraft.mutateAsync({
       id: request.id,
-      lines: lines.map((l) => ({ boqItemId: l.boq_item_id, requestedQuantity: edits[l.id].quantity.trim(), reason: edits[l.id].reason.trim() })),
+      lines: lines.map((l) => ({ boqItemId: l.boq_item_id, requestedQuantity: readQuantity(edits[l.id].quantity), reason: edits[l.id].reason.trim() })),
     }), t('toast.saved', 'Saved'));
     if (ok) setEditing(false);
   };
@@ -258,21 +259,21 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
                 <li key={l.id} className="space-y-2" data-testid="qcr-line">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="font-medium text-foreground">{l.item_code} · {l.description}</span>
-                    <span className="tabular-nums text-foreground" data-testid="qcr-line-change">{money(valueChange(l, editing && draft ? draft.quantity || l.requested_quantity : l.requested_quantity) ?? '0.00')}</span>
+                    <span className="tabular-nums text-foreground" data-testid="qcr-line-change">{money(valueChange(l, editing && draft ? draft.quantity ? readQuantity(draft.quantity) : l.requested_quantity : l.requested_quantity) ?? '0.00')}</span>
                   </div>
                   <p className="text-muted-foreground">
-                    {t('lines.trigger', 'Trigger')}: {t(`over.kind.${l.trigger_kind}`)} {l.trigger_figure} · {t('lines.contract', 'Contract quantity')} {l.base_quantity} {l.unit}
+                    {t('lines.trigger', 'Trigger')}: {t(`over.kind.${l.trigger_kind}`)} {quantityText(l.trigger_figure)} · {t('lines.contract', 'Contract quantity')} {quantityText(l.base_quantity)} {l.unit}
                   </p>
                   {editing && draft ? (
                     <div className="grid gap-2 sm:grid-cols-2">
                       <TextField label={t('raise.requested', { defaultValue: 'Requested total quantity ({{unit}})', unit: l.unit })} inputMode="decimal" value={draft.quantity}
-                        error={editErrors[i] ? errorWords(editErrors[i]!, { contract: l.base_quantity, figure: l.trigger_figure }) : undefined}
+                        error={editErrors[i] ? errorWords(editErrors[i]!, { contract: quantityText(l.base_quantity), figure: quantityText(l.trigger_figure) }) : undefined}
                         onChange={(v) => setEdits((p) => ({ ...p, [l.id]: { ...p[l.id], quantity: v } }))} />
                       <TextArea label={t('lines.reason', 'Reason')} value={draft.reason} maxLength={500} onChange={(v) => setEdits((p) => ({ ...p, [l.id]: { ...p[l.id], reason: v } }))} />
                     </div>
                   ) : (
                     <>
-                      <p className="tabular-nums text-foreground">{t('lines.requested', 'Requested')} {l.requested_quantity} {l.unit}</p>
+                      <p className="tabular-nums text-foreground">{t('lines.requested', 'Requested')} {quantityText(l.requested_quantity)} {l.unit}</p>
                       <p className="text-foreground">{l.reason}</p>
                     </>
                   )}
@@ -363,7 +364,7 @@ const VersionHistory: React.FC<{ line: QcrLine; currency: string }> = ({ line, c
           {rows.map((v) => (
             <li key={v.version_no} className="flex flex-wrap gap-x-3 text-foreground">
               <span>{t('lines.version', { defaultValue: 'Version {{n}}', n: v.version_no })}</span>
-              <span className="tabular-nums">{v.quantity} {line.unit}</span>
+              <span className="tabular-nums">{quantityText(v.quantity)} {line.unit}</span>
               <span className="text-muted-foreground">{t(`lines.source.${v.source}`)}</span>
               <span className="tabular-nums">{money(v.value)}</span>
               {v.change !== null && <span className="tabular-nums" data-testid="qcr-version-change">{money(v.change)}</span>}

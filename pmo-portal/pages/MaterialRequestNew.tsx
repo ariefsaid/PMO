@@ -4,7 +4,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/src/auth/useAuth';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
-import { formatDay, formatInstantTime } from '@/src/lib/format';
+import { formatDay, formatInstantTime, normalizeTypedDecimal } from '@/src/lib/format';
 import { clearMaterialRequestDraft, loadMaterialRequestDraft, saveMaterialRequestDraft, watchSignOutForMaterialRequestDrafts } from './materialRequests/materialRequestDraftStore';
 import { safeTrack, trackFormOutcome, trackFormRetried, trackFormValidationFailed, trackJobStarted } from '@/src/lib/analytics';
 import { PlanFigures } from './materialRequests/PlanFigures';
@@ -32,14 +32,14 @@ import { useMaterialRequestMinLead, useLinePlans, useMaterialRequest, useMateria
 import { useLiveSections, useSectionLinePlans } from '@/src/hooks/useWorkOrderSectionMaterials';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { draftLineErrors, hasNoPlan, linePlanStatus } from '@/src/lib/repositories/materialRequests';
-import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, parseQuantity, readQuantity, unitCostFieldText } from '@/src/lib/stockFormat';
 import { useRefusalText } from './materialRequests/useMaterialRequestText';
 import { UsageWarning } from './materialRequests/UsageWarning';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 
 interface FormLine { key: string; itemId: string; quantity: string; reason: string }
-/** A typed quantity (dot or decimal comma, 3 decimals at most) as the number to send; 0 when it is not a positive quantity. */
-const quantityOf = (raw: string): number => { const v = normalizeDecimal(raw); return isPositiveDecimal(v) ? Number(v) : 0; };
+/** A typed quantity read in the viewer's number convention (3 decimals at most) as the number to send; 0 when it is not a positive quantity. */
+const quantityOf = (raw: string): number => { const v = readQuantity(raw); return isPositiveDecimal(v) ? Number(v) : 0; };
 const newLine = (): FormLine => ({ key: crypto.randomUUID(), itemId: '', quantity: '', reason: '' });
 
 /**
@@ -94,7 +94,7 @@ const MaterialRequestNewPage: React.FC = () => {
   if (requestId && req && !seeded) {
     setSeeded(true);
     setProjectId(req.projectId); setWorkOrderId(req.workOrderId); setSectionId(req.sectionId ?? ''); setNeededBy(req.neededBy); setNote(req.note ?? ''); setToWarehouseId(req.toWarehouseId ?? '');
-    setLines(req.lines.map((l) => ({ key: l.id, itemId: l.itemId, quantity: String(l.quantity), reason: l.overPlanReason ?? '' })));
+    setLines(req.lines.map((l) => ({ key: l.id, itemId: l.itemId, quantity: unitCostFieldText(String(l.quantity)), reason: l.overPlanReason ?? '' })));
   }
 
   const dirty = !saved && (requestId
@@ -106,7 +106,7 @@ const MaterialRequestNewPage: React.FC = () => {
       || toWarehouseId !== (req.toWarehouseId ?? '')
       || note !== (req.note ?? '')
       || lines.length !== req.lines.length
-      || lines.some((l, i) => l.itemId !== req.lines[i]?.itemId || l.quantity !== String(req.lines[i]?.quantity ?? '') || l.reason !== (req.lines[i]?.overPlanReason ?? ''))
+      || lines.some((l, i) => l.itemId !== req.lines[i]?.itemId || parseQuantity(l.quantity) !== String(req.lines[i]?.quantity ?? '') || l.reason !== (req.lines[i]?.overPlanReason ?? ''))
     ))
     : Boolean(projectId || workOrderId || sectionId || pickedNeededBy || toWarehouseId || note || lines.some((l) => l.itemId || l.quantity || l.reason)));
   const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: (leave) => setBlockedLeave(() => leave) });
@@ -194,9 +194,10 @@ const MaterialRequestNewPage: React.FC = () => {
   }));
   // Checks the server also makes (MRQ_INVALID), caught here so the person sees which line and why.
   const extraErrors = lines.map((l, i): 'duplicateItem' | 'quantityDecimals' | 'wholeOnly' | undefined => {
-    const v = normalizeDecimal(l.quantity);
+    const v = readQuantity(l.quantity);
     if (l.itemId && lines.findIndex((x) => x.itemId === l.itemId) !== i) return 'duplicateItem';
-    if (/^\d+\.\d{4,}$/.test(v)) return 'quantityDecimals';
+    const wide = normalizeTypedDecimal(l.quantity.trim(), 12);
+    if (wide !== null && /^\d+\.\d{4,}$/.test(wide)) return 'quantityDecimals';
     const unitId = items?.find((x) => x.id === l.itemId)?.unit_id;
     if (isPositiveDecimal(v) && unitId && wholeByUnit.get(unitId) && !isWholeQuantity(v)) return 'wholeOnly';
     return undefined;

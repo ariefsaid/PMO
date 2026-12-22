@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -94,13 +95,13 @@ describe('StockTransferSend (AC-TST-023)', () => {
   });
 
   /** Fill a valid transfer using the options' real values: central (w1) to the site (w2), receiver p2, one line of 4 pipe. */
-  const fillValidTransfer = async () => {
+  const fillValidTransfer = async (qty = '4') => {
     await pickOption(screen.getByRole('combobox', { name: /From warehouse/ }), /Central/);
     await pickOption(screen.getByRole('combobox', { name: /To warehouse/ }), /Site one/);
     await pickOption(screen.getByRole('combobox', { name: /Receiver/ }), /Site Foreman/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.click(await screen.findByRole('option', { name: 'PIPE - Pipe' }));
-    await userEvent.type(screen.getByRole('textbox', { name: /^Quantity/ }), '4');
+    await userEvent.type(screen.getByRole('textbox', { name: /^Quantity/ }), qty);
   };
 
   it('AC-TST-023 sending refuses a blank form without asking, then confirms once and sends the lines with a named receiver and one request id', async () => {
@@ -120,6 +121,37 @@ describe('StockTransferSend (AC-TST-023)', () => {
     expect(h.send.mock.calls[0][0]).toEqual({ fromWarehouseId: 'w1', toWarehouseId: 'w2', toUserId: 'p2', note: '', lines: [{ itemId: 'i1', quantity: '4' }] });
     expect(h.send.mock.calls[0][1]).toMatch(/[0-9a-f-]{36}/);
     await waitFor(() => expect(h.navigate).toHaveBeenCalledWith('/stock/transfers/tr-1'));
+  });
+
+  it.each([['id-ID', '1.000', '1000'], ['id-ID', '1,5', '1.5'], ['en-US', '1,000.5', '1000.5']])('%s: a quantity typed "%s" is sent as %s', async (numberLocale, typed, posted) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    await fillValidTransfer(typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Send stock transfer' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Send transfer' }));
+    await waitFor(() => expect(h.send).toHaveBeenCalledTimes(1));
+    expect(h.send.mock.calls[0][0].lines).toEqual([{ itemId: 'i1', quantity: posted }]);
+  });
+
+  it('the confirmation prints an Indonesian 1,125 as typed, never as 1.125', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    await fillValidTransfer('1,125');
+    await userEvent.click(screen.getByRole('button', { name: 'Send stock transfer' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('PIPE - Pipe: 1,125 pc')).toBeInTheDocument();
+  });
+
+  it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: a quantity typed in the other convention ("%s") is refused and nothing is sent', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    await fillValidTransfer(typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Send stock transfer' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(h.send).not.toHaveBeenCalled();
   });
 
   it('FR-SKD-005 cancelling the guard sends nothing and keeps the filled form', async () => {

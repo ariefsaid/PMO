@@ -24,7 +24,8 @@ vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => ({ data: []
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-11-01' }) }));
 
 import StockMovementForm from './StockMovementForm';
-import { normalizeDecimal } from '@/src/lib/stockFormat';
+import { parseUnitCost } from '@/src/lib/stockFormat';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
 const wh = (id: string, code: string) => ({ id, code, name: `${code} store`, kind: 'site', project_id: null, archived_at: null });
 const renderReceive = () => render(
@@ -172,27 +173,63 @@ describe('form bar: the receive form as the approved picture draws it', () => {
   });
 
   it.each([
-    ['85.000', '85.000'],
-    ['85000', '85000'],
-    ['85,5', '85.5'],
-  ])('posts the unit cost typed as "%s" as %s in Indonesian, exactly what normalizeDecimal gave before the display separators', async (typed, posted) => {
-    await i18next.changeLanguage('id');
+    ['id', 'id-ID', '85.000', '85.000', '85000'],
+    ['id', 'id-ID', '85.000,50', '85.000,5', '85000.5'],
+    ['id', 'id-ID', '85,5', '85,5', '85.5'],
+    ['en', 'en-US', '85,000.50', '85,000.5', '85000.5'],
+    ['en', 'en-US', '85,000', '85,000', '85000'],
+  ])('in %s (%s) a unit cost typed as "%s" shows "%s" after leaving the field and posts %s: the shown number is the posted number', async (lng, numberLocale, typed, shown, posted) => {
+    await i18next.changeLanguage(lng);
+    setActiveLocale({ locale: lng, numberLocale, timezone: 'Asia/Jakarta' });
     try {
       renderReceive();
-      await pickOption(await screen.findByLabelText(/^Gudang/), /SITE-A/);
-      await userEvent.click(screen.getByRole('combobox', { name: /^Barang/ }));
+      await pickOption(await screen.findByLabelText(/^(Warehouse|Gudang)/), /SITE-A/);
+      await userEvent.click(screen.getByRole('combobox', { name: /^(Item|Barang)/ }));
       await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
       await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
-      await userEvent.type(screen.getByLabelText(/^Kuantitas/), '4');
-      await userEvent.type(screen.getByLabelText(/^Biaya satuan/), typed);
-      await userEvent.tab(); // leaving the field shows separators; the typed text is what posts
-      await userEvent.click(screen.getByRole('button', { name: 'Terima 1 barang' }));
+      await userEvent.type(screen.getByLabelText(/^(Quantity|Kuantitas)/), '4');
+      const cost = screen.getByLabelText(/^(Unit cost|Biaya satuan)/);
+      await userEvent.type(cost, typed);
+      await userEvent.tab();
+      expect(cost).toHaveValue(shown);
+      await userEvent.click(screen.getByRole('button', { name: /^(Receive 1 item|Terima 1 barang)/ }));
       await userEvent.click(await screen.findByRole('button', { name: /^(Post|Posting)/ }));
       await vi.waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
       expect(documents.create.mock.calls[0][0].lines[0].unitCost).toBe(posted);
-      expect(posted).toBe(normalizeDecimal(typed));
+      // the shown text, read by the same parser, is the posted number
+      expect(parseUnitCost(shown)).toBe(posted);
     } finally {
       await i18next.changeLanguage('en');
+      resetActiveLocale();
+    }
+  });
+
+  it.each([
+    ['id', 'id-ID', '1250,1250', '1.250,125', '1250.125'],
+    ['en', 'en-US', '1250.1250', '1,250.125', '1250.125'],
+    ['id', 'id-ID', '0,0001', '0,0001', '0.0001'],
+  ])('in %s a unit cost with four decimals typed as "%s" shows "%s" on leaving the field and posts %s', async (lng, numberLocale, typed, shown, posted) => {
+    await i18next.changeLanguage(lng);
+    setActiveLocale({ locale: lng, numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      renderReceive();
+      await pickOption(await screen.findByLabelText(/^(Warehouse|Gudang)/), /SITE-A/);
+      await userEvent.click(screen.getByRole('combobox', { name: /^(Item|Barang)/ }));
+      await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+      await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+      await userEvent.type(screen.getByLabelText(/^(Quantity|Kuantitas)/), '4');
+      const cost = screen.getByLabelText(/^(Unit cost|Biaya satuan)/);
+      await userEvent.type(cost, typed);
+      await userEvent.tab();
+      expect(cost).toHaveValue(shown);
+      await userEvent.click(screen.getByRole('button', { name: /^(Receive 1 item|Terima 1 barang)/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /^(Post|Posting)/ }));
+      await vi.waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
+      expect(documents.create.mock.calls[0][0].lines[0].unitCost).toBe(posted);
+      expect(parseUnitCost(shown)).toBe(posted);
+    } finally {
+      await i18next.changeLanguage('en');
+      resetActiveLocale();
     }
   });
 });

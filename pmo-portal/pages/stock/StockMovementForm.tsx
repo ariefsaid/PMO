@@ -37,7 +37,7 @@ import {
 } from '@/src/hooks/useStock';
 import { parseRefusal } from '@/src/lib/refusals';
 import { AppError } from '@/src/lib/appError';
-import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, quantityText, readQuantity, parseUnitCost, typedQuantityText } from '@/src/lib/stockFormat';
 import type { StockDocumentInput, StockDocumentKind, StockLineInput } from '@/src/lib/db/stockDocuments';
 import StockCount from './StockCount';
 import { DateField } from '@/src/components/blocks/fields';
@@ -106,6 +106,8 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const tags = useStockTags(true, kindNow === 'receive');
   // The unit cost shows its thousands separators while it is not being edited; the typed text itself is never changed.
   const [editingCost, setEditingCost] = useState<number | null>(null);
+  // Left alone, the field shows the number the posting will use: the same parser reads it. Unreadable text stays as typed.
+  const shownUnitCost = (text: string) => { const posted = parseUnitCost(text); return posted ? formatNumberExact(Number(posted)) : text; };
   const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
 
   const requestId = useRef<string>(crypto.randomUUID()); // stable across retries of one submit (FR-STK-015)
@@ -212,15 +214,16 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
     if (kind === 'transfer' && (!toWarehouseId || toWarehouseId === warehouseId)) e.toWarehouse = t('form.errors.toWarehouse');
     if (needsProject && !projectId) e.project = t('form.errors.project');
     const out: StockLineInput[] = lines.map((l) => {
-      const q = normalizeDecimal(l.quantity);
+      const q = readQuantity(l.quantity);
       if (kind === 'return') { if (!l.sourceLineId) e[`source${l.key}`] = t('form.errors.source'); else if (staleSource(l.sourceLineId)) e[`source${l.key}`] = t('form.sourceStale', 'This issue line is no longer available to return. Choose another.'); }
       else if (!l.itemId) e[`item${l.key}`] = t('form.errors.item');
       if (!isPositiveDecimal(q)) e[`qty${l.key}`] = t('form.errors.quantity');
       else if (wholeOnlyItem(l) && !isWholeQuantity(q)) e[`qty${l.key}`] = t('errors.STK_FRACTION');
       if (kind === 'issue' && !l.boqItemId) e[`boq${l.key}`] = t('form.errors.workItem');
-      const cost = clientTag(l) ? '0' : normalizeDecimal(l.unitCost);
+      const parsedCost = clientTag(l) ? '0' : parseUnitCost(l.unitCost);
+      const cost = parsedCost ?? '';
       if (kind === 'receive' && !/^\d+(\.\d{1,4})?$/.test(cost)) e[`cost${l.key}`] = t('form.errors.unitCost');
-      const problem = needsCheck(l) && isPositiveDecimal(q) ? qualityProblem(q, l.quality) : null;
+      const problem = needsCheck(l) && isPositiveDecimal(q) ? qualityProblem(l.quantity, l.quality) : null;   // the typed text: it is read once, inside
       if (problem) e[`quality${l.key}`] = problem;
       return {
         itemId: l.itemId ?? '', quantity: q,
@@ -262,8 +265,8 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const placeName = (id: string) => { const w = (warehouses.data ?? []).find((x) => x.id === id); return w ? `${w.code} - ${w.name}` : ''; };
   const summary = lines.map((l) => {
     const item = l.itemId ? itemById.get(l.itemId) : undefined;
-    const check = needsCheck(l) ? ` (${t('quality.summary', { passed: normalizeDecimal(l.quality.passed), rejected: normalizeDecimal(l.quality.rejected) })})` : '';
-    return `${item ? `${item.code} - ${item.name}` : ''}: ${normalizeDecimal(l.quantity)} ${unitCodeOfLine(l)}${check}`.trim();
+    const check = needsCheck(l) ? ` (${t('quality.summary', { passed: typedQuantityText(l.quality.passed), rejected: typedQuantityText(l.quality.rejected) })})` : '';
+    return `${item ? `${item.code} - ${item.name}` : ''}: ${typedQuantityText(l.quantity)} ${unitCodeOfLine(l)}${check}`.trim();
   });
 
   async function submit(post = true) {
@@ -434,7 +437,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                         value={l.quantity}
                         onChange={(v) => setLine(l.key, { quantity: v })}
                         hideHelper={!(kind === 'return' && src)}
-                        helper={kind === 'return' && src ? t('form.issuedHelper', { qty: src.quantity, unit: stockUnitCode(src.item?.unit.code ?? '', t) }) : unitCodeOfLine(l) ? t('form.qtyUnitHelp', 'Enter the quantity in {{unit}}.', { unit: stockUnitCode(unitCodeOfLine(l), t) }) : undefined}
+                        helper={kind === 'return' && src ? t('form.issuedHelper', { qty: quantityText(src.quantity), unit: stockUnitCode(src.item?.unit.code ?? '', t) }) : unitCodeOfLine(l) ? t('form.qtyUnitHelp', 'Enter the quantity in {{unit}}.', { unit: stockUnitCode(unitCodeOfLine(l), t) }) : undefined}
                         error={fieldErrors[`qty${l.key}`]}
                       />
                       {kind === 'receive' && clientTag(l) && (
@@ -453,7 +456,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                           prefix={currency}
                           inputMode="decimal"
                           autoComplete="off"
-                          value={editingCost === l.key || !/^\d+(\.\d{1,4})?$/.test(l.unitCost) ? l.unitCost : formatNumberExact(Number(l.unitCost))}
+                          value={editingCost === l.key ? l.unitCost : shownUnitCost(l.unitCost)}
                           onFocus={() => setEditingCost(l.key)}
                           onBlur={() => setEditingCost(null)}
                           onChange={(v) => setLine(l.key, { unitCost: v })}

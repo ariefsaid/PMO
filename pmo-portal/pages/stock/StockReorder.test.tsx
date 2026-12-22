@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -12,6 +12,7 @@ import { AppError } from '@/src/lib/appError';
 import stockEn from '@/public/locales/en/stock.json';
 import stockId from '@/public/locales/id/stock.json';
 import { pickOption } from '@/src/test/pickCombobox';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
 const { master, reorder } = vi.hoisted(() => ({
   master: { listWarehouses: vi.fn(), listItems: vi.fn(), listUnits: vi.fn() },
@@ -73,6 +74,8 @@ beforeEach(() => {
   reorder.suggestion.mockResolvedValue(okSuggestion);
   reorder.setLevel.mockResolvedValue(undefined);
 });
+
+const afterTestResetLocale = () => { onTestFinished(() => resetActiveLocale()); };
 
 describe('StockReorder', () => {
   it('filters the reorder worklist, pages forward and back, and opens a purchase request', async () => {
@@ -206,7 +209,9 @@ describe('StockReorder', () => {
     expect(reorder.setLevel).toHaveBeenCalledWith({ warehouseId: 'w1', itemId: 'i1', level: '45.5', quantity: '60' });
   });
 
-  it('a level and quantity typed with a decimal comma are saved with a point, and a pasted word is refused', async () => {
+  it('a level and quantity typed with a decimal comma are saved with a point in Indonesian, and a pasted word is refused', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    afterTestResetLocale();
     renderPage();
     await pickPair();
     await screen.findByText('Suggested level');
@@ -226,6 +231,46 @@ describe('StockReorder', () => {
     await userEvent.paste('60,25');
     await userEvent.click(screen.getByRole('button', { name: 'Save level' }));
     expect(reorder.setLevel).toHaveBeenCalledWith({ warehouseId: 'w1', itemId: 'i1', level: '45.5', quantity: '60.25' });
+  });
+
+  it.each([['id-ID', '1.000', '1000'], ['id-ID', '1,5', '1.5'], ['en-US', '1,000.5', '1000.5']])('%s: a level typed "%s" is saved as %s', async (numberLocale, typed, posted) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    afterTestResetLocale();
+    renderPage();
+    await pickPair();
+    await screen.findByText('Suggested level');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const level = screen.getByRole('textbox', { name: /^Reorder level/ });
+    await userEvent.clear(level);
+    await userEvent.type(level, typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Save level' }));
+    expect(reorder.setLevel).toHaveBeenCalledWith(expect.objectContaining({ level: posted }));
+  });
+
+  it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: a level typed in the other convention ("%s") is refused', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    afterTestResetLocale();
+    renderPage();
+    await pickPair();
+    await screen.findByText('Suggested level');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const level = screen.getByRole('textbox', { name: /^Reorder level/ });
+    await userEvent.clear(level);
+    await userEvent.type(level, typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Save level' }));
+    expect(reorder.setLevel).not.toHaveBeenCalled();
+  });
+
+  it('an unchanged level shown in the Indonesian convention saves the same number', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    afterTestResetLocale();
+    renderPage();
+    await pickPair();
+    await screen.findByText('Suggested level');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('textbox', { name: /^Reorder level/ })).toHaveValue('42');
+    await userEvent.click(screen.getByRole('button', { name: 'Save level' }));
+    expect(reorder.setLevel).toHaveBeenCalledWith(expect.objectContaining({ level: '42', quantity: '60' }));
   });
 
   it('asks before discarding an edited reorder level and Stay keeps both values', async () => {

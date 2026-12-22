@@ -11,6 +11,8 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useAttendanceTarget, useSetAttendanceTarget } from '@/src/hooks/useAttendanceRate';
 import { attendanceTargetIssue } from '@/src/lib/db/attendanceRate';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
+import { normalizeTypedDecimal } from '@/src/lib/format';
 
 /**
  * Administration › Projects › Attendance target (#2706, FR-ATR-001..003).
@@ -34,13 +36,14 @@ function AttendanceEditor() {
   const saved = query.data ?? null;
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const shown = draft ?? (saved === null ? '' : String(saved));
+  const shown = draft ?? (saved === null ? '' : unitCostFieldText(String(saved)));
 
   const parse = (): number | null => {
     const trimmed = shown.trim();
     if (trimmed === '') return null;
-    const value = Number(trimmed.replace(',', '.'));
-    return Number.isFinite(value) ? value : Number.NaN;
+    // Read in the viewer's number convention; text in the other one is refused, never guessed.
+    const plain = normalizeTypedDecimal(trimmed, 6);
+    return plain === null ? Number.NaN : Number(plain);
   };
 
   const value = parse();
