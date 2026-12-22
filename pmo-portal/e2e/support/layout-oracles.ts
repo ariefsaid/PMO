@@ -534,13 +534,13 @@ export async function assertProjectsTableLayout(page: Page) {
   // reachable and never overflow it (asserted here and by the status/view scrollport checks below).
   const toolbarDimensions = await toolbar.evaluate((element) => ({ scrollWidth: element.scrollWidth, clientWidth: element.clientWidth }));
   expect(toolbarDimensions.scrollWidth).toBeLessThanOrEqual(toolbarDimensions.clientWidth);
-  const desktopStatusScroll = page.getByTestId('status-filter-scroll');
-  const desktopStatusBox = await desktopStatusScroll.boundingBox();
-  const desktopAtRiskBox = await desktopStatusScroll.getByRole('tab', { name: 'At risk', exact: true }).boundingBox();
+  // The status views are one drop-down that fits the toolbar and offers every view.
+  const desktopStatus = toolbar.getByRole('combobox', { name: 'Status filter' });
+  await expect(desktopStatus.locator('option').filter({ hasText: /^At risk/ })).toHaveCount(1);
+  const desktopStatusBox = await desktopStatus.boundingBox();
   expect(desktopStatusBox).not.toBeNull();
-  expect(desktopAtRiskBox).not.toBeNull();
-  expect(desktopAtRiskBox!.x).toBeGreaterThanOrEqual(desktopStatusBox!.x - 1);
-  expect(desktopAtRiskBox!.x + desktopAtRiskBox!.width).toBeLessThanOrEqual(desktopStatusBox!.x + desktopStatusBox!.width + 1);
+  expect(desktopStatusBox!.x).toBeGreaterThanOrEqual(toolbarBox!.x - 1);
+  expect(desktopStatusBox!.x + desktopStatusBox!.width).toBeLessThanOrEqual(toolbarBox!.x + toolbarBox!.width + 1);
 
   const scroller = page.getByTestId('dt-table-branch');
   await expect(scroller).toBeVisible({ timeout: 20_000 });

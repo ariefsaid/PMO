@@ -57,7 +57,7 @@ export async function measureCardTextEdges(page: Page): Promise<UntidyReport> {
       const edge = textLeft(head);
       if (edge == null) continue;
       const cardLeft = card.getBoundingClientRect().left;
-      const blocks = [...card.querySelectorAll('p')].filter((p) => p.closest('[data-slot="card"]') === card && !p.closest('table, [role="grid"], [role="dialog"], [role="listbox"], button, form, header, [data-testid="list-page-header"]') && p.getBoundingClientRect().height > 0 && p.textContent?.trim() && p.getBoundingClientRect().left - cardLeft < 40);
+      const blocks = [...card.querySelectorAll('p')].filter((p) => p.closest('[data-slot="card"]') === card && !p.closest('.kanban, table, [role="grid"], [role="dialog"], [role="listbox"], button, form, header, [data-testid="list-page-header"]') && p.getBoundingClientRect().height > 0 && p.textContent?.trim() && p.getBoundingClientRect().left - cardLeft < 40);
       const edges = [...new Set([edge, ...blocks.map((p) => textLeft(p)).filter((x): x is number => x != null)].map((x) => Math.round(x)))];
       cards.push({ heading: head.textContent?.trim().slice(0, 30), edge, blockEdges: blocks.map((p) => ({ t: p.textContent!.trim().slice(0, 30), left: textLeft(p) })), distinct: edges.length });
       for (const p of blocks) {
@@ -117,7 +117,7 @@ export async function measureFormRows(page: Page): Promise<UntidyReport> {
       const per = kids.map((k) => [...k.querySelectorAll(CONTROL)].filter(visible)[0] ?? (k.matches(CONTROL) ? k : null));
       const controls = per.filter((c): c is Element => c != null);
       if (controls.length < 3 || controls.length < kids.length - 2) continue;
-      if (parent.closest('table, [role="grid"], [role="listbox"], [role="dialog"][aria-modal="true"] [role="listbox"]')) continue;
+      if (parent.closest('.kanban, table, [role="grid"], [role="listbox"], [role="dialog"][aria-modal="true"] [role="listbox"]')) continue;
       const label = parent.getAttribute('aria-label') ?? parent.className.toString().slice(0, 40);
       seen.add(parent);
       // wrapped rows: kids whose boxes overlap vertically are on one line, and only a line's controls are compared

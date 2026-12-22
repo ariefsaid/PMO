@@ -101,7 +101,7 @@ async function aboveFold(page: Page, target: Locator) {
 // width: below md it scrolls sideways inside [data-testid="mobile-project-area-select"]. Only the
 // check that the selected label sits wholly inside the strip is limited to md and wider.
 const NARROW_AREA_NAV = 768;
-const PHONE_HEADER_FIRST = new Set<ProjectTab>(['procurement', 'orders', 'tasks']);
+const PHONE_HEADER_FIRST = new Set<ProjectTab>(['budget', 'procurement', 'orders', 'tasks']);
 /** The project and list reads have answered: no request in flight, so the first record is a render away
  *  and the 5 s check below measures geometry, not how long a loaded runner takes to boot and read. */
 const readsSettled = (page: Page) => page.waitForLoadState('networkidle');
@@ -162,7 +162,12 @@ async function checkTabWork(
   await readsSettled(page);
   let work: Locator;
   if (tab === 'budget') {
-    await panel.getByRole('tab', { name: 'Forecast', exact: true }).click();
+    // A phone draws the budget views as one drop-down, a wide panel as tabs.
+    const forecastTab = panel.getByRole('tab', { name: 'Forecast', exact: true });
+    const viewSelect = panel.getByRole('combobox', { name: 'Budget view', exact: true });
+    await expect(forecastTab.or(viewSelect)).toBeVisible({ timeout: 20_000 });
+    if (await forecastTab.isVisible()) await forecastTab.click();
+    else await viewSelect.selectOption({ label: 'Forecast' });
     const forecast = panel.getByTestId('budget-forecast-view');
     work = forecast.getByText('$4,500,000', { exact: true }).first();
     const forecastCards = forecast.getByRole('list', { name: 'Budget forecast by category', exact: true });
@@ -562,7 +567,7 @@ test('@layout AC-BWO-004: Bahasa Indonesia at 1024px and 1440px — Invoice is i
   await signIn(page, 'finance@acme.test');
   await page.goto(`/projects/${WO_PID}/orders`);
   await expect(page.locator('html')).toHaveAttribute('lang', 'id', { timeout: 60_000 });
-  const names = { invoice: 'Buat invoice', workOrderNumber: 'WO-2610070001', workOrdersTable: 'Perintah kerja', rowActions: 'Tindakan baris' };
+  const names = { invoice: 'Buat invoice', workOrderNumber: 'WO-2610070001', workOrdersTable: 'SPK', rowActions: 'Tindakan baris' };
   await assertWorkOrderInvoiceContainment(page, names);
   await page.setViewportSize({ width: 1440, height: 900 });
   await waitForFonts(page);
