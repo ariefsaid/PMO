@@ -656,7 +656,7 @@ export const ListPage: React.FC<ListPageProps> = ({
               <Toolbar flat className="flex-wrap items-center">
                 {searchConfig && (
                   <div data-testid="list-page-mobile-search-row" className={cn('flex min-w-0 basis-full items-center gap-2', !afterFilters && 'flex-wrap')}>
-                    <div className={cn(afterFilters && 'min-w-0 flex-1')}>{renderSearchField('w-full min-w-0')}</div>
+                    <div className="min-w-0 flex-1">{renderSearchField('w-full min-w-0')}</div>
                     {afterFilters && viewsConfig && <div data-testid="list-page-mobile-views" className="max-w-[48%] shrink-0">{renderViewPills(true)}</div>}
                   </div>
                 )}

@@ -1047,7 +1047,7 @@ const ApprovalsPageBody: React.FC = () => {
   const previewRegion = (
     <Card variant="bare" role="region" aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
       id="approvals-preview" data-return-row={selectedItem?.key} data-testid="approvals-preview-region"
-      onClickCapture={handlePreviewClickCapture} className="min-w-0 max-lg:px-4 max-lg:pb-4 max-lg:pt-3">
+      onClickCapture={handlePreviewClickCapture} className="min-w-0 max-lg:border-l-2 max-lg:border-primary max-lg:px-4 max-lg:pb-4 max-lg:pt-3">
       {selectedItem && <DecisionEvidenceHeader
         item={selectedItem}
         returnState={returnState}
@@ -1145,6 +1145,9 @@ const ApprovalsPageBody: React.FC = () => {
                         testId="approvals-waiting-error"
                         tone="amber"
                         label={t('approvalInbox:waitingCountLabel', 'Waiting on your decision')}
+                        sublabel={activeFailedSources.length > 0
+                          ? `${t('approvals.queue.loadError', "Couldn't load {{queue}}", { queue: activeFailedSources.map((source) => source.label.toLowerCase()).join(', ') })}. ${t('approvals.queue.loadErrorSub', 'Try again to refresh this queue.')}`
+                          : undefined}
                         onRetry={retryFailedWaiting}
                         retrying={retryingWaiting}
                       />
@@ -1170,7 +1173,8 @@ const ApprovalsPageBody: React.FC = () => {
                     <ul>{timesheetRows.filter((row) => timesheetBulk.failedIds.includes(row.id) && timesheetBulk.effectiveSelected.has(row.id)).map((row) => <li key={row.id}>{row.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown')} · {formatWeekLabel(row.week_start_date, translate)}</li>)}</ul>
                   </div>}
 
-                  {activeFailedSources.length > 0 && (
+                  {/* While the waiting-count tile is shown it carries the reason and the one retry, so the failed sources draw no second block. */}
+                  {activeFailedSources.length > 0 && !showWaitingError && (
                     <div className="mb-3 space-y-2">
                       {activeFailedSources.map((source) => (
                         <ListState
