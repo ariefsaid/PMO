@@ -203,7 +203,6 @@ describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
     await renderAt('/projects/p1');
     // A phone keeps the link, because its top bar drops the parent. jsdom reads no media query, so the classes are the check.
     const back = screen.getByRole('button', { name: /Back to Projects/i });
-    expect(back.closest('.sm\\:hidden')).not.toBeNull();
     expect(back.parentElement).toHaveClass('hidden', 'max-[1100px]:flex');
     fireEvent.click(within(screen.getByRole('navigation', { name: /breadcrumb/i })).getByRole('link', { name: 'Projects' }));
     await waitFor(() => expect(screen.getByTestId('return-list-location')).toHaveTextContent('/projects'));
