@@ -242,7 +242,12 @@ const QuantityChanges: React.FC = () => {
       </RecordSection>
 
       {mayLimit && <Card data-testid="qcr-limit-link"><CardPad><Link to="/administration/quantity-limit" className="text-control font-medium text-primary-text underline-offset-4 hover:underline">{t('limit.title', 'Request limit')}</Link></CardPad></Card>}
-      {mayLimit && <ApproverRolesSection />}
+      {mayLimit && (
+        <details data-testid="qcr-approver-disclosure" className="group rounded-card border border-border bg-card">
+          <summary className="cursor-pointer px-3 py-2.5 text-control font-medium">{t('approvers.disclosure', 'Reviewer settings')}</summary>
+          <ApproverRolesSection />
+        </details>
+      )}
       {raiseOpen && <RaiseQuantityChangeDialog presetProjectId={projectId || undefined} onClose={() => setRaiseOpen(false)} onCreated={(id) => navigate(`/quantity-changes/${id}`)} />}
       {forecastFor && <ForecastDialog row={forecastFor} onClose={() => setForecastFor(null)} />}
       </div>

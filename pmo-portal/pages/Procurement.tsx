@@ -728,6 +728,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       ) : undefined}
       viewsConfig={{
         semantics: 'menu',
+        compact: tab !== 'orphans',
         ariaLabel: t('tabs.label', 'Procurement lists'),
         value: tab,
         onChange: (value: string) => setTab(value as ProcurementTab),
@@ -769,7 +770,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
           {ready && tab === 'orphans' && (
             orphanQuery.isPending ? <ListState variant="loading" shape="table" rows={5} framed />
               : orphanQuery.isError ? <ListState variant="error" title={t('orphans.error', 'Documents not in a procurement could not be loaded.')} onRetry={() => void orphanQuery.refetch()} />
-                : orphanRows.length === 0 ? <ListState variant="empty" icon="table" title={t('orphans.empty.title', 'Every accounting-system document is in a procurement')} sub={t('orphans.empty.sub', 'New documents appear here after the next sync.')} action={{ label: t('tab.needsYou', 'Needs you'), onClick: () => setTab('needs-you') }} />
+                : orphanRows.length === 0 ? <ListState variant="empty" icon="table" title={t('orphans.empty.title', 'Every accounting-system document is in a procurement')} sub={t('orphans.empty.sub', 'New documents appear here after the next sync.')} action={{ label: t('tab.needsYou', 'Needs you'), onClick: () => setTab('needs-you') }} actionVariant="ghost" />
                   : projectQueryForOrphans.isPending ? <ListState variant="loading" shape="table" rows={5} framed />
                     : projectQueryForOrphans.isError || projectQueryForOrphans.data === undefined
                       ? <ListState

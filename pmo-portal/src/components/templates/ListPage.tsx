@@ -74,6 +74,8 @@ export interface ListViewsConfig<V extends string = string> {
    * Kept for callers migrating from tabs and toggles; views now share one compact menu in the toolbar.
    */
   semantics?: 'tabs' | 'toggle' | 'menu';
+  /** Hold the closed menu to a short width on a wide screen, so a long toolbar keeps one row. */
+  compact?: boolean;
   /** Keep the final view slot present while its options are being resolved. */
   pending?: boolean;
   /** Optional test id for the inert pending view slot. */
@@ -535,7 +537,7 @@ export const ListPage: React.FC<ListPageProps> = ({
             size="sm"
             value={viewsConfig.value}
             onChange={(e) => viewsConfig.onChange(e.target.value)}
-            className="min-w-0 max-w-full font-medium lg:max-w-36 [&>select]:pl-2.5 [&>select]:pr-7 [&>select]:text-ellipsis"
+            className={cn('min-w-0 max-w-full font-medium [&>select]:pl-2.5 [&>select]:pr-7 [&>select]:text-ellipsis', viewsConfig.compact && 'lg:max-w-36')}
           >
             {viewOptions.map((o) => (
               <option key={o.value} value={o.value} data-testid={o.testId} aria-label={o.ariaLabel}>{[(o.count ?? (o.value === viewsConfig.value ? count : undefined)) === undefined ? o.label : `${o.label} ${o.count ?? count}`, o.detail].filter(Boolean).join(' · ')}</option>
