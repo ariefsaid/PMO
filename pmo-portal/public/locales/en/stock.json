@@ -721,6 +721,7 @@
     },
     "worklist": {
       "title": "Below reorder level",
+      "recordName": "items",
       "emptyTitle": "Nothing is below its reorder level",
       "emptySub": "Items appear here when stock at a warehouse falls to its level.",
       "columns": {

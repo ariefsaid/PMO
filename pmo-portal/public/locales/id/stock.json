@@ -721,6 +721,7 @@
     },
     "worklist": {
       "title": "Di bawah level pemesanan ulang",
+      "recordName": "barang",
       "emptyTitle": "Tidak ada yang di bawah level pemesanan ulang",
       "emptySub": "Barang muncul di sini saat stok di suatu gudang turun ke levelnya.",
       "columns": {

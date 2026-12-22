@@ -201,7 +201,12 @@ const StockReorder: React.FC = () => {
       {state === 'error' && (
         <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} retrying={retry.retrying} onRetry={retry.button.onClick} />
       )}
-      {state === 'empty' && <ListState variant="empty" icon="folder" title={t('reorder.worklist.emptyTitle')} sub={t('reorder.worklist.emptySub')} />}
+      {state === 'empty' && (loaded.length > 0
+        ? <ListState variant="empty" icon="search"
+            title={t('ui:listState.noMatch', { record: t('reorder.worklist.recordName', 'items'), defaultValue: 'No {{record}} match these filters.' })}
+            action={{ label: t('ui:listState.clearAllFilters', 'Clear all filters'), onClick: () => { setSearch(''); pick(itemId, ''); } }}
+            actionVariant="outline" />
+        : <ListState variant="empty" icon="folder" title={t('reorder.worklist.emptyTitle')} sub={t('reorder.worklist.emptySub')} />)}
       {state === undefined && (
         <DataTable<BelowReorderRow>
           rows={rows}
