@@ -14,8 +14,8 @@ export const SETTINGS_GROUPS: Partial<Record<AdministrationSection, ReadonlyArra
 export const settingsGroupLabel = (t: TFunction, id: SettingsGroupId): string => {
   switch (id) {
     case 'accounting-tax': return t('administration:adminShell.settingsGroups.accountingTax', 'Tax and fiscal year');
-    case 'accounting-approvals': return t('administration:adminShell.settingsGroups.accountingApprovals', 'Approvals and checks');
-    case 'accounting-orders': return t('administration:adminShell.settingsGroups.accountingOrders', 'Purchase orders');
+    case 'accounting-approvals': return t('administration:adminShell.settingsGroups.accountingApprovals', 'Spend approvals');
+    case 'accounting-orders': return t('administration:adminShell.settingsGroups.accountingOrders', 'Purchasing rules');
     case 'accounting-posting': return t('administration:adminShell.settingsGroups.accountingPosting', 'Costs and account mapping');
     case 'projects-numbering': return t('administration:adminShell.settingsGroups.projectsNumbering', 'Numbering and project lists');
     case 'projects-site': return t('administration:adminShell.settingsGroups.projectsSite', 'Daily site reports');
