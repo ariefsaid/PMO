@@ -5,11 +5,11 @@ import { Link, MemoryRouter } from 'react-router';
 import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
-const h = vi.hoisted(() => ({ role: 'Engineer', enabled: true, upsert: vi.fn(), setActive: vi.fn(), setEnabled: vi.fn() }));
+const h = vi.hoisted(() => ({ role: 'Engineer', enabled: true, empty: false, upsert: vi.fn(), setActive: vi.fn(), setEnabled: vi.fn() }));
 const ok = { isPending: false, isError: false, refetch: vi.fn() };
 vi.mock('@/src/hooks/usePurchaseTypes', () => ({
   usePurchaseTypesEnabled: () => ({ ...ok, data: h.enabled }),
-  usePurchaseTypes: () => ({ ...ok, data: [
+  usePurchaseTypes: () => ({ ...ok, data: h.empty ? [] : [
     { id: 't1', name: 'Goods', nameId: 'Barang', isRental: false, position: 1, active: true },
     { id: 't2', name: 'Hire', nameId: null, isRental: true, position: 2, active: false },
   ] }),
@@ -26,7 +26,7 @@ import PurchaseTypeSettingsPage, { PurchaseTypeSettingsContent } from './Purchas
 const renderPage = () => render(<MemoryRouter><ToastProvider><PurchaseTypeSettingsPage /></ToastProvider></MemoryRouter>);
 
 describe('purchase type settings (#2697)', () => {
-  beforeEach(() => { h.role = 'Admin'; h.enabled = true; h.upsert.mockReset(); h.setActive.mockReset(); h.setEnabled.mockReset(); });
+  beforeEach(() => { h.role = 'Admin'; h.enabled = true; h.empty = false; h.upsert.mockReset(); h.setActive.mockReset(); h.setEnabled.mockReset(); });
 
   it('AC-PTR-016 a non-Admin sees no save, add or retire control', () => {
     h.role = 'Engineer';
@@ -34,6 +34,13 @@ describe('purchase type settings (#2697)', () => {
     expect(screen.getByText('Only an Admin can change purchase types.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add type' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retire' })).not.toBeInTheDocument();
+  });
+
+  it('an empty list says there are no purchase types yet, with the add form as its fix', () => {
+    h.empty = true;
+    renderPage();
+    expect(screen.getByText('No purchase types yet.')).toBeInTheDocument();
+    expect(screen.getByText('Add type')).toBeInTheDocument();
   });
 
   it('no sentence under the title explains the list', () => {

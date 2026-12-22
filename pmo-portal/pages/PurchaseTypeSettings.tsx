@@ -101,7 +101,7 @@ const TypeList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
       notice={<>
         {types.isPending && <ListState variant="loading" rows={3} />}
         {types.isError && <ListState variant="error" title={t('settings.loadError', "Couldn't load purchase types")} onRetry={() => void types.refetch()} />}
-        {types.data && list.length === 0 && <p className="text-muted-foreground">{t('settings.empty', 'No types yet.')}</p>}
+        {types.data && list.length === 0 && <p className="text-muted-foreground">{t('settings.empty', 'No purchase types yet.')}</p>}
       </>}
     >
       {types.data && (
