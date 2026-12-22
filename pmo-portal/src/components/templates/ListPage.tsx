@@ -559,14 +559,14 @@ export const ListPage: React.FC<ListPageProps> = ({
         <NativeSelect
           id="list-page-group-by"
           size="sm"
-          className="max-w-56 [&>select]:text-ellipsis"
+          className="max-w-72 [&>select]:text-ellipsis"
           aria-label={groupConfig.label}
           value={groupConfig.value}
           onChange={(e) => groupConfig.onChange(e.target.value)}
           disabled={groupConfig.pending}
           aria-busy={groupConfig.pending ? 'true' : undefined}
         >
-          {groupConfig.options.map((o) => <option key={o.value} value={o.value}>{o.value === 'none' ? groupConfig.label : o.label.includes(':') ? o.label.slice(o.label.indexOf(':') + 1).trim() : o.label}</option>)}
+          {groupConfig.options.map((o) => <option key={o.value} value={o.value}>{o.value === 'none' ? groupConfig.label : o.label.includes(':') ? o.label : `${groupConfig.label}: ${o.label}`}</option>)}
         </NativeSelect>
       </div>
     ) : null;

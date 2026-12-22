@@ -272,7 +272,7 @@ describe('ListPage template', () => {
 
     it('keeps the group select as narrow as its label, not as wide as its longest option', () => {
       renderPage({ groupConfig: { label: 'Group by', value: 'none', onChange: () => {}, options: [{ value: 'none', label: 'None' }, { value: 'next', label: 'Group by: Next step in the flow' }] } });
-      expect(screen.getByRole('combobox', { name: 'Group by' }).parentElement).toHaveClass('max-w-56');
+      expect(screen.getByRole('combobox', { name: 'Group by' }).parentElement).toHaveClass('max-w-72');
     });
 
     it('draws search, views menu, filters, group, columns, layout and count in one row', () => {
@@ -300,12 +300,11 @@ describe('ListPage template', () => {
       expect(screen.getByText('Cards')).toHaveClass('sr-only');
     });
 
-    it('shows only the chosen value in the group select, and the longer count in the footer', () => {
+    it('shows the short count in the toolbar and the longer count in the footer', () => {
       renderPage({
         groupConfig: { label: 'Group by', value: 'next', onChange: () => {}, options: [{ value: 'none', label: 'None' }, { value: 'next', label: 'Group by: Next step' }] },
         toolbarCount: '24 purchases', footerCount: '24 purchases, 3 need approval',
       });
-      expect(screen.getByRole('option', { name: 'Next step' })).toBeInTheDocument();
       expect(screen.getByTestId('list-page-count')).toHaveTextContent('24 purchases');
       expect(screen.getByTestId('list-page-footer-count')).toHaveTextContent('24 purchases, 3 need approval');
     });
