@@ -35,7 +35,7 @@ export const HealthFacts: React.FC<{ row: AttentionProject }> = ({ row }) => {
       {wrong.length === 0
         ? <span className="text-muted-foreground">{t('home.nothingOverdue', 'Nothing overdue')}</span>
         : wrong.map((fact) => (
-          <StatusPill key={fact.key} variant={fact.red ? 'overdue' : 'neutral'} wrap={false} data-testid="health-fact" data-tone={fact.red ? 'red' : 'grey'}>{fact.text}</StatusPill>
+          <StatusPill key={fact.key} variant={fact.red ? 'overdue' : 'neutral'} wrap className="min-w-0 max-w-full whitespace-normal" data-testid="health-fact" data-tone={fact.red ? 'red' : 'grey'}>{fact.text}</StatusPill>
         ))}
     </span>
   );
