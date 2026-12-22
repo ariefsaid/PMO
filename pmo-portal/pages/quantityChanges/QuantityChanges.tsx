@@ -10,6 +10,7 @@ import { QCR_PAGE_SIZE } from '@/src/lib/db/quantityChanges';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { listCountText } from '@/src/lib/ui/listCount';
@@ -90,7 +91,7 @@ const QuantityChanges: React.FC = () => {
         ? listCountText(t, { shown: page * pageSize + list.data.rows.length, total: page * pageSize + list.data.rows.length, noun: t('quantityChanges:list.countNoun', { count: page * pageSize + list.data.rows.length, defaultValue_one: 'request', defaultValue_other: 'requests' }) })
         : undefined}
       countLine={list.data?.hasMore ? t('quantityChanges:list.loadedCount', { count: list.data.rows.length, defaultValue: '{{count}} requests loaded, more available' }) : undefined}
-      primaryAction={mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}>{t('quantityChanges:newRequest', 'New request')}</Button> : null}
+      primaryAction={mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}><Icon name="plus" />{t('quantityChanges:newRequest', 'New request')}</Button> : null}
       // The read is one page with `hasMore`: there is no export-everything read yet (exception 2).
       exportImport={{
         content: <ExportButton rows={list.data?.rows ?? []} columns={columns} entity={t('quantityChanges:title', 'Quantity change requests')} />,
