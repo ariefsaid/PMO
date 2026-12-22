@@ -357,7 +357,9 @@
     "noPlanReason": "No direct cost plan is recorded",
     "noCostReason": "Direct cost cannot be determined",
     "currencyReason": "Costs include another currency",
-    "fixPlan": "Enter plan"
+    "fixPlan": "Enter plan",
+    "overCategories_one": "Over plan, {{count}} category",
+    "overCategories_other": "Over plan, {{count}} categories"
   },
   "views": {
     "label": "Cost breakdown view",

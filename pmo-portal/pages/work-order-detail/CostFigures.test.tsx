@@ -66,4 +66,12 @@ describe('cost figures and footer', () => {
     retry[0].click();
     expect(refetch).toHaveBeenCalled();
   });
+  it('names how many categories are over plan in the difference caption, once category plans are known', () => {
+    const over = { plan: { direct_budget: '100.00' }, direct: '150.00', directMargin: { amount: null }, result: { amount: null } } as never;
+    const { unmount } = render(<MemoryRouter><CostFigures work={work} figures={over} overCategories={3} retry={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByTestId('wo-cost-figure-difference')).toHaveTextContent('Over plan, 3 categories');
+    unmount();
+    render(<MemoryRouter><CostFigures work={work} figures={over} retry={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByTestId('wo-cost-figure-difference')).toHaveTextContent('Over the direct cost plan');
+  });
 });

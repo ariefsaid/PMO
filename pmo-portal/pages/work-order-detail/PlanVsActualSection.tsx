@@ -197,15 +197,17 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   const legRow = (key: string, head: React.ReactNode, plan: string | null, actual: string | null, planId?: string, actualId?: string): PvaRow =>
     ({ key, head, testId: key.startsWith('d:') ? `wo-page-pva-discipline-${key.slice(2)}` : undefined,
       cells: [planCell(plan, planId), { text: money(actual), testId: actualId }, diffCell(plan, actual)] });
+  // The plan per category is not read yet: the Delivery change supplies it here (see categoryBreakdownFromRollup).
+  const categoryRows = Object.entries(f.directByCategory).map(([id, actual]) => ({ id: id as DirectCategory, plan: null as string | null, actual: actual ?? null }));
   const columns = [{ key: 'plan', label: t('col.planShort', 'Plan') }, { key: 'actual', label: t('col.actualShort', 'Actual') }, { key: 'diff', label: t('col.difference', 'Difference') }];
   return (
     <div data-testid="wo-page-pva" className="space-y-4">
-      <CostFigures work={w} figures={f} retry={() => void query.refetch()} onOpenLedger={onOpenLedger} onOpenPlan={planAction ? () => setPlanning(true) : undefined} />
+      <CostFigures work={w} figures={f} overCategories={categoryRows.filter((r) => planVariance(r.plan, r.actual).state === 'over').length} retry={() => void query.refetch()} onOpenLedger={onOpenLedger} onOpenPlan={planAction ? () => setPlanning(true) : undefined} />
       {(f.directMargin.reason === 'different-currencies' || f.result.reason === 'different-currencies') && <OtherCurrencyNote />}
     <RecordSection title={title} actions={<><ViewToggle semantics="toggle" variant="segmented" ariaLabel={t('views.label', 'Cost breakdown view')} value={costView} onChange={setCostView} options={[{ value: 'category', label: t('views.category', 'By category') }, { value: 'discipline', label: t('views.discipline', 'By discipline') }]} />{planAction}</>}>
       <div hidden={costView !== 'category'} className="-mx-[var(--space-content-inset)]"><CategoryBreakdown workOrderId={workOrderId} currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0} sharedPlan={f.plan.indirect_budget} sharedActual={f.allocated ?? null} commitmentCount={f.lines.filter((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)).length}
         lines={f.lines} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} onOpenLedger={onOpenLedger} ledgerGroups={ledgerGroups}
-        rows={Object.entries(f.directByCategory).map(([id, actual]) => ({ id: id as DirectCategory, plan: null, actual: actual ?? null }))} /></div>
+        rows={categoryRows} /></div>
       <section hidden={costView !== 'discipline'} data-testid="wo-page-pva-disciplines">
         <h3 className="sr-only">{t('byDiscipline', 'By discipline')}</h3>
         {f.disciplines.length > 0 ? <PvaTable dense caption={t('byDiscipline', 'By discipline')} firstColumn={t('col.discipline', 'Discipline')} columns={columns}

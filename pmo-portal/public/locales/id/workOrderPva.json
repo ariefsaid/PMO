@@ -357,7 +357,9 @@
     "noPlanReason": "Rencana biaya langsung belum dicatat",
     "noCostReason": "Biaya langsung tidak dapat ditentukan",
     "currencyReason": "Biaya memakai mata uang lain",
-    "fixPlan": "Isi rencana"
+    "fixPlan": "Isi rencana",
+    "overCategories_one": "Di atas rencana, {{count}} kategori",
+    "overCategories_other": "Di atas rencana, {{count}} kategori"
   },
   "views": {
     "label": "Tampilan rincian biaya",
