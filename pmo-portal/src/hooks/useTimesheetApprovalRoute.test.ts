@@ -104,7 +104,7 @@ describe('FR-WAIT-006 timesheetWaitingForText — route facts, not a flat label'
         { id: 'a', name: 'Budi', role: 'Admin' },
         { id: 'e', name: 'Cici', role: 'Executive' },
       ],
-    }, t.t, labels)).toBe('Waiting for Budi, Admin or Cici, Executive');
+    }, t.t, labels)).toBe('Waiting for Budi (Admin) or Cici (Executive)');
   });
 
   it('falls back to the role word when the server supplies a blank full_name (never a fabricated name)', () => {
