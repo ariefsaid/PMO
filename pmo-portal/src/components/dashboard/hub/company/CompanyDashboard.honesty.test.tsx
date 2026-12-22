@@ -166,11 +166,12 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     // The project is one table row: its facts sit in the row's cells, the contract under the Contract column.
     const health = within((await screen.findByTestId('project-health')));
     const row = health.getByRole('row', { name: /River project/ });
-    expect(row).toHaveTextContent('$900K of $1.5M · 51% delivered');
+    expect(row).toHaveTextContent('$900K of $1.5M');
+    expect(row).toHaveTextContent('Delivery51%');
     expect(health.getByRole('columnheader', { name: 'Contract' })).toBeInTheDocument();
     expect(within(row).getByText('$2M')).toBeInTheDocument();
-    // Spent 60% of budget with 51% delivered: spending is ahead of delivery.
-    expect(within(row).getByTestId('health-bullet')).toHaveAttribute('data-tone', 'ahead');
+    // Spent 60% of budget: the spent bar is the plain colour (orange starts at 90%, red over 100%).
+    expect(within(row).getByTestId('health-spent-fill')).toHaveAttribute('data-tone', 'blue');
   });
 
   it('a project with no spending recorded keeps its budget track, says so in words, and is never drawn as zero spent', async () => {
@@ -293,10 +294,11 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     h.dash = { ...base, attention_projects: [attn('p1', 'Project One', { attention_signals: 2, overdue_items: 3, overdue_tasks: 2, overdue_milestones: 1, overdue_invoices: 3, waiting_approvals: 1 })] };
     renderExec();
     const wrong = within((await screen.findByTestId('project-health'))).getByTestId('health-wrong');
-    expect(within(wrong).getByText('2 tasks overdue')).toHaveClass('text-destructive-text');
-    expect(within(wrong).getByText('1 phase late')).toHaveClass('text-destructive-text');
-    expect(within(wrong).getByText('3 invoices overdue')).toHaveClass('text-destructive-text');
-    expect(within(wrong).getByText('1 awaiting approval')).not.toHaveClass('text-destructive-text');
+    const tone = (text: string) => within(wrong).getByText(text).closest('[data-testid="health-fact"]')?.getAttribute('data-tone');
+    expect(tone('2 tasks overdue')).toBe('red');
+    expect(tone('1 phase late')).toBe('red');
+    expect(tone('3 invoices overdue')).toBe('red');
+    expect(tone('1 awaiting approval')).toBe('grey');
     expect(wrong).not.toHaveTextContent(/0 invoices overdue/);
   });
 

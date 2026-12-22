@@ -111,8 +111,8 @@ export const ProjectHealthTable: React.FC<{
       ))] : []),
       column('status', t('home.colStatus', 'Status'), 130, (row) => {
         // At risk / On track only where the page holds that fact (the same off-track rule as the finding line); otherwise the real status.
-        if (isOffTrack(row)) return <StatusPill variant="overdue" wrap={false} className="min-w-0 max-w-full">{t('home.statusAtRisk', 'At risk')}</StatusPill>;
-        if (row.status === 'Ongoing Project') return <StatusPill variant="neutral" wrap={false} className="min-w-0 max-w-full">{t('home.statusOnTrack', 'On track')}</StatusPill>;
+        if (isOffTrack(row)) return <StatusPill variant="overdue" wrap className="min-w-0 max-w-full whitespace-normal">{t('home.statusAtRisk', 'At risk')}</StatusPill>;
+        if (row.status === 'Ongoing Project') return <StatusPill variant="neutral" wrap className="min-w-0 max-w-full whitespace-normal">{t('home.statusOnTrack', 'On track')}</StatusPill>;
         return <StatusPill record="project" state={row.status} wrap className="min-w-0 max-w-full whitespace-normal" />;
       }),
     ];
@@ -132,9 +132,9 @@ export const ProjectHealthTable: React.FC<{
     <Card data-testid="project-health" className={className ? `gap-0 pb-0 ${className}` : 'gap-0 pb-0'}>
       <CardHeader className="border-b border-border">
         <CardTitle><h2>{t('home.projectHealth', 'Project health')}</h2></CardTitle>
-        {!stateSlot && (rows.length > 0 || headerFigure) && (
+        {((!stateSlot && rows.length > 0) || headerFigure) && (
           <CardDescription className="tabular">
-            {total === undefined
+            {stateSlot || rows.length === 0 ? null : total === undefined
               ? t('home.healthCountBare', { count: rows.length, defaultValue_one: '{{count}} project, worst first', defaultValue_other: '{{count}} projects, worst first' })
               : t('home.healthCount', '{{count}} of {{total}} active projects, worst first', { count: rows.length, total })}
             {headerFigure && <span className="block">{headerFigure}</span>}

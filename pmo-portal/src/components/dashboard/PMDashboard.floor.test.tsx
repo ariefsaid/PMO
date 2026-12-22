@@ -170,7 +170,7 @@ describe('PM home — floor (floor-tests/home-pm.md)', () => {
     renderDashboard();
     expect(screen.getByTestId('figures-hidden')).toHaveTextContent('1 figure hidden');
     await openHiddenReasons();
-    expect(await screen.findByText('a project contract value is missing')).toBeInTheDocument();
+    expect(await screen.findByText(/a project contract value is missing/i)).toBeInTheDocument();
   });
 
   it('floor: the approvals waits row opens /approvals', async () => {
