@@ -218,7 +218,7 @@ export default function ReceivablesPage() {
         <div className="px-3 py-3">
         {cashError && <ListState
           variant="error"
-          title={t('finance:area.attentionLoadError', "Couldn't load finance activity")}
+          title={t('finance:area.attentionLoadError', 'Finance activity could not be loaded.')}
           onRetry={pagePosition.retryCash}
           testId="receivables-cash-load-error"
           className="mb-5"
@@ -229,7 +229,7 @@ export default function ReceivablesPage() {
         </section>}
         {receivablesError && <ListState
           variant="error"
-          title={t('finance:area.attentionLoadError', "Couldn't load finance activity")}
+          title={t('finance:area.attentionLoadError', 'Finance activity could not be loaded.')}
           onRetry={pagePosition.retryReceivables}
           testId="receivables-position-load-error"
           className="mb-5"

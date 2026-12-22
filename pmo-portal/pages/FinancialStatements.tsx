@@ -363,8 +363,8 @@ const FinancialStatements: React.FC = () => {
     noActivity: t('financialStatements.noActivity', 'No activity in this period'),
     noActivityDescription: t('financialStatements.noActivityDescription', 'There was no activity in the selected period.'),
     error: projectNames.isError && selectedScope !== null && selectedScope !== COMPANY_SCOPE
-      ? tf('statements.projectNameLoadFailed', "Couldn't load the selected project's name")
-      : t('financialStatements.error', "Couldn't load financial statements"),
+      ? tf('statements.projectNameLoadFailed', "The selected project's name could not be loaded.")
+      : t('financialStatements.error', 'Financial statements could not be loaded.'),
     errorDescription: projectNames.isError && selectedScope !== null && selectedScope !== COMPANY_SCOPE
       ? tf('statements.projectNameLoadFailedDescription', 'The selected project name could not be read. Retry to restore this project scope.')
       : t('financialStatements.errorDescription', 'The request failed. Check your connection and try again.'),

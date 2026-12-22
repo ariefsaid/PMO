@@ -1,7 +1,7 @@
-import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { Card, CardPad } from '@/src/components/blocks/Card';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -10,8 +10,10 @@ import { QCR_PAGE_SIZE } from '@/src/lib/db/quantityChanges';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { listCountText } from '@/src/lib/ui/listCount';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
 import { ExportButton } from '@/src/components/export';
@@ -27,7 +29,7 @@ import { useOverContract, useQuantityChangeApproverRoles, useQuantityChangeMutat
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { ORG_SETTINGS } from '@/src/lib/orgSettingsCatalogue';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import type { OverContractRow } from '@/src/lib/db/quantityChanges';
+import type { OverContractRow, QcrListRow } from '@/src/lib/db/quantityChanges';
 import type { RequestStatus } from '@/src/lib/quantityChangeRules';
 import {
   QCR_STATUSES, quantityChangeColumns, quantityChangeFilterDefs, quantityChangeGroupOf,
@@ -86,12 +88,10 @@ const QuantityChanges: React.FC = () => {
       title={t('quantityChanges:title', 'Quantity change requests')}
       count={list.data && !list.data.hasMore ? page * pageSize + list.data.rows.length : undefined}
       toolbarCount={list.data && !list.data.hasMore && !list.isPending && !list.isError
-        ? page * pageSize + list.data.rows.length === 1
-          ? t('ui:listPage.singleResult', '1 result')
-          : t('ui:listPage.searchResults', { count: page * pageSize + list.data.rows.length, defaultValue: '{{count}} results' })
+        ? listCountText(t, { shown: page * pageSize + list.data.rows.length, total: page * pageSize + list.data.rows.length, noun: t('quantityChanges:list.countNoun', { count: page * pageSize + list.data.rows.length, defaultValue_one: 'request', defaultValue_other: 'requests' }) })
         : undefined}
       countLine={list.data?.hasMore ? t('quantityChanges:list.loadedCount', { count: list.data.rows.length, defaultValue: '{{count}} requests loaded, more available' }) : undefined}
-      primaryAction={mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}>{t('quantityChanges:newRequest', 'New request')}</Button> : null}
+      primaryAction={mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}><Icon name="plus" />{t('quantityChanges:newRequest', 'New request')}</Button> : null}
       // The read is one page with `hasMore`: there is no export-everything read yet (exception 2).
       exportImport={{
         content: <ExportButton rows={list.data?.rows ?? []} columns={columns} entity={t('quantityChanges:title', 'Quantity change requests')} />,
@@ -129,7 +129,7 @@ const QuantityChanges: React.FC = () => {
         ) : over.isPending ? (
           <ListState variant="loading" rows={3} />
         ) : over.isError ? (
-          <ListState variant="error" title={t('quantityChanges:over.error', "Couldn't load contract lines")} onRetry={() => void over.refetch()} />
+          <ListState variant="error" title={t('quantityChanges:over.error', 'Contract lines could not be loaded.')} onRetry={() => void over.refetch()} />
         ) : over.data.length === 0 ? (
           <p className="text-muted-foreground">{t('quantityChanges:over.none', 'No contract line is over its contract quantity')}</p>
         ) : (
@@ -203,13 +203,22 @@ const QuantityChanges: React.FC = () => {
       </RecordSection>
 
       <RecordSection title={t('quantityChanges:list.title', 'Requests')} data-testid="qcr-requests">
-        <IndividualDecisionNotice />
         {list.isPending ? (
           <ListState variant="loading" rows={4} />
         ) : list.isError ? (
-          <ListState variant="error" title={t('quantityChanges:list.error', "Couldn't load requests")} onRetry={() => void list.refetch()} />
+          <ListState variant="error" title={t('quantityChanges:list.error', 'Requests could not be loaded.')} onRetry={() => void list.refetch()} />
         ) : list.data.rows.length === 0 ? (
-          <p className="text-muted-foreground">{t('quantityChanges:list.empty', 'No quantity change requests yet')}</p>
+          <DataTable
+            tableId="quantity-change-list-empty"
+            embedded
+            rows={[]}
+            rowKey={(r: QcrListRow) => r.id}
+            columns={columns}
+            state="empty"
+            recordName={t('quantityChanges:list.recordName', 'requests')}
+            emptyTitle={t('quantityChanges:list.empty', 'No quantity change requests yet')}
+            filteredEmpty={status || projectId ? { onClearFilters: () => { const next = new URLSearchParams(params); next.delete('status'); next.delete('project'); next.delete('page'); setParams(next); } } : undefined}
+          />
         ) : (
           <>
             <div data-testid="qcr-list">
@@ -232,7 +241,7 @@ const QuantityChanges: React.FC = () => {
         )}
       </RecordSection>
 
-      {mayLimit && <Link to="/administration/quantity-limit" className="text-primary-text underline">{t('limit.title', 'Request limit')}</Link>}
+      {mayLimit && <Card data-testid="qcr-limit-link"><CardPad><Link to="/administration/quantity-limit" className="text-control font-medium text-primary-text underline-offset-4 hover:underline">{t('limit.title', 'Request limit')}</Link></CardPad></Card>}
       {mayLimit && <ApproverRolesSection />}
       {raiseOpen && <RaiseQuantityChangeDialog presetProjectId={projectId || undefined} onClose={() => setRaiseOpen(false)} onCreated={(id) => navigate(`/quantity-changes/${id}`)} />}
       {forecastFor && <ForecastDialog row={forecastFor} onClose={() => setForecastFor(null)} />}
@@ -275,7 +284,7 @@ const ApproverRolesSection: React.FC = () => {
         </p>
       )}
       {query.isError ? (
-        <ListState variant="error" title={t('approvers.error', "Couldn't load the reviewer roles")} onRetry={() => void query.refetch()} />
+        <ListState variant="error" title={t('approvers.error', 'The reviewer roles could not be loaded.')} onRetry={() => void query.refetch()} />
       ) : query.data === undefined ? (
         <ListState variant="loading" rows={2} />
       ) : (

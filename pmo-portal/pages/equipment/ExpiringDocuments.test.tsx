@@ -49,7 +49,7 @@ describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
 
   it('localises the toolbar count in Indonesian', () => {
     h.q.data = [row(), row({ id: 'd2', subject_kind: 'equipment', subject_id: 'a1', subject_name: 'Crane One' })];
-    render(<BahasaProvider><MemoryRouter initialEntries={['/?kind=equipment']}><ToastProvider><ExpiringDocumentsPage /></ToastProvider></MemoryRouter></BahasaProvider>);
+    render(<BahasaProvider namespaces={['ui']}><MemoryRouter initialEntries={['/?kind=equipment']}><ToastProvider><ExpiringDocumentsPage /></ToastProvider></MemoryRouter></BahasaProvider>);
     expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 dari 2');
   });
 
@@ -66,7 +66,7 @@ describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
   it('keeps the filter available when no documents match', () => {
     h.q.data = [row()];
     renderPage('/?kind=equipment');
-    expect(screen.getByText('No documents match this filter')).toBeInTheDocument();
+    expect(screen.getByText('No documents match these filters.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Subject filter options/ })).toBeInTheDocument();
   });
 

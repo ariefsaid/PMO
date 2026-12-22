@@ -82,7 +82,7 @@ export const ExpenseReceiptsCard: React.FC<ExpenseReceiptsCardProps> = ({ claimI
       {list.isPending ? (
         <p className="text-sm text-muted-foreground">{t('expenses.receipts.loading', 'Loading receipts…')}</p>
       ) : list.isError ? (
-        <p role="alert" className="text-sm text-destructive">{t('expenses.receipts.error', "Couldn't load receipts.")}</p>
+        <p role="alert" className="text-sm text-destructive">{t('expenses.receipts.error', 'Receipts could not be loaded.')}</p>
       ) : files.length === 0 ? (
         <ListState variant="empty" quiet title={t('expenses.receipts.empty', 'No receipts attached.')} />
       ) : (

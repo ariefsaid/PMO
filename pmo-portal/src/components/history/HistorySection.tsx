@@ -8,11 +8,11 @@ import { RecordHistory } from './RecordHistory';
  * Collapsed History card for record pages that have no tab bar (company, contact): same structure as
  * the page's other Card sections, and nothing is fetched until it is opened.
  */
-export const HistorySection: React.FC<{ entityType: string; entityId: string }> = ({ entityType, entityId }) => {
+export const HistorySection: React.FC<{ entityType: string; entityId: string; className?: string }> = ({ entityType, entityId, className = 'mt-4' }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
-    <Card variant="bare" className="mt-4">
+    <Card variant="bare" className={className}>
       <CardHead>
         <button
           type="button"

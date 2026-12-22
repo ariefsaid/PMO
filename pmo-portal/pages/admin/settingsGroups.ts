@@ -14,8 +14,8 @@ export const SETTINGS_GROUPS: Partial<Record<AdministrationSection, ReadonlyArra
 export const settingsGroupLabel = (t: TFunction, id: SettingsGroupId): string => {
   switch (id) {
     case 'accounting-tax': return t('administration:adminShell.settingsGroups.accountingTax', 'Tax and fiscal year');
-    case 'accounting-approvals': return t('administration:adminShell.settingsGroups.accountingApprovals', 'Approvals and checks');
-    case 'accounting-orders': return t('administration:adminShell.settingsGroups.accountingOrders', 'Purchase orders');
+    case 'accounting-approvals': return t('administration:adminShell.settingsGroups.accountingApprovals', 'Spend approvals');
+    case 'accounting-orders': return t('administration:adminShell.settingsGroups.accountingOrders', 'Purchasing rules');
     case 'accounting-posting': return t('administration:adminShell.settingsGroups.accountingPosting', 'Costs and account mapping');
     case 'projects-numbering': return t('administration:adminShell.settingsGroups.projectsNumbering', 'Numbering and project lists');
     case 'projects-site': return t('administration:adminShell.settingsGroups.projectsSite', 'Daily site reports');
@@ -41,4 +41,11 @@ export function settingsGroupForHash(section: 'accounting' | 'projects', hash: s
   try { anchor = decodeURIComponent(anchor); } catch { /* A malformed legacy fragment uses the default section. */ }
   const groups = SETTINGS_GROUPS[section]!;
   return groups.find((group) => group === anchor || LEGACY_ANCHORS[group]?.includes(anchor)) ?? groups[0];
+}
+
+/** The accounting page has no menu parent: its crumb names the open page, as the menu item and the title do. */
+export function withAccountingGroupCrumb<P extends { label: string }>(parts: P[], pathname: string, hash: string, t: TFunction): P[] {
+  if (pathname !== '/administration/accounting' || parts.length === 0) return parts;
+  const label = settingsGroupLabel(t, settingsGroupForHash('accounting', hash));
+  return [...parts.slice(0, -1), { label } as P];
 }

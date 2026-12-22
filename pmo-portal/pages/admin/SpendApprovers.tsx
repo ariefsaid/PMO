@@ -319,7 +319,7 @@ const SpendApprovers: React.FC = () => {
       {isError ? (
         <ListState
           variant="error"
-          title={t('administration:admin.spendApprovers.loadError.title', "Couldn't load spend approvers")}
+          title={t('administration:admin.spendApprovers.loadError.title', 'Spend approvers could not be loaded.')}
           sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
           retryLabel={t('admin.retry', 'Retry')}
           onRetry={() => void refetch()}
@@ -340,7 +340,7 @@ const SpendApprovers: React.FC = () => {
               onRetry={() => void peopleRefetch()}
             />
           )}
-          {tiersQuery.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void tiersQuery.refetch()} /> : tiersQuery.isPending ? <ListState variant="loading" rows={1} /> : null}
+          {tiersQuery.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', 'This setting could not be loaded.')} onRetry={() => void tiersQuery.refetch()} /> : tiersQuery.isPending ? <ListState variant="loading" rows={1} /> : null}
           {(canManage || tiersOn === true) && (
             <div data-testid="spend-tiers-setting">
               {canManage && tiersChanged && <p className="text-control text-muted-foreground">{t('administration:pageSave.changed', 'Changed')}</p>}
@@ -555,7 +555,7 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, submitError, 
             // dialog that needs the list; the picker itself stays available for a second attempt.
             <ListState
               variant="error"
-              title={t('administration:admin.spendApprovers.form.projectLoadError', "Couldn't load the projects")}
+              title={t('administration:admin.spendApprovers.form.projectLoadError', 'The projects could not be loaded.')}
               retryLabel={t('admin.retry', 'Retry')}
               onRetry={() => void projectQuery.refetch()}
             />

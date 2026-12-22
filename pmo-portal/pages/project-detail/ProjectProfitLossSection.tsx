@@ -122,7 +122,7 @@ const ErpnextProjectProfitLoss: React.FC<ProjectProfitLossSectionProps & { catal
     unavailableDescription: t('financialStatements.unavailableDescription', 'Statements come from the accounting system.'),
     noActivity: t('financialStatements.noActivity', 'No activity in this period'),
     noActivityDescription: t('financialStatements.noActivityDescription', 'There was no activity in the selected period.'),
-    error: t('financialStatements.error', "Couldn't load financial statements"),
+    error: t('financialStatements.error', 'Financial statements could not be loaded.'),
     errorDescription: t('financialStatements.errorDescription', 'The request failed. Check your connection and try again.'),
     retry: t('financialStatements.retry', 'Retry'),
     updated: t('financialStatements.updated', 'Updated'),

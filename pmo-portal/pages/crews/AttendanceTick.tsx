@@ -382,7 +382,7 @@ const AwaitingApproval: React.FC = () => {
         query={awaiting}
         renderLoading={() => <CardPad><ListState variant="loading" rows={2} /></CardPad>}
         wrapError={(node) => <CardPad>{node}</CardPad>}
-        errorTitle={t('crews:awaitingError', "Couldn't load weeks waiting for your approval")}
+        errorTitle={t('crews:awaitingError', 'Weeks waiting for your approval could not be loaded.')}
         retryLabel={t('crews:retry', 'Retry')}
         empty={null}
       >
@@ -444,8 +444,8 @@ export const AttendanceTick: React.FC = () => {
       {workOrderId && !readFailed && (roster.isPending || day.isPending) && <ListState variant="loading" shape="table" rows={4} />}
       {readFailed && (
         <ListState variant="error" title={rosterRecovery.visible
-          ? t('crews:rosterError', "Couldn't load the roster")
-          : t('crews:attendanceDayError', "Couldn't load attendance for this day")}
+          ? t('crews:rosterError', 'The roster could not be loaded.')
+          : t('crews:attendanceDayError', 'Attendance for this day could not be loaded.')}
           retrying={rosterRecovery.retrying || dayRecovery.retrying}
           onRetry={retryFailedReads} retryLabel={t('crews:retry', 'Retry')} />
       )}

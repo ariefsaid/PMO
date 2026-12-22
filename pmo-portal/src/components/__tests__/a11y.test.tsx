@@ -183,7 +183,7 @@ describe('AC-A11Y-001: component-layer a11y gate — no critical/serious WCAG-AA
     await expectNoBlockingViolations(
       <div>
         <ListState variant="empty" title="No companies yet" sub="Add your first company to get started." />
-        <ListState variant="error" title="Couldn't load companies" sub="Something went wrong." onRetry={() => {}} />
+        <ListState variant="error" title="Companies could not be loaded." sub="Something went wrong." onRetry={() => {}} />
       </div>,
     );
   });

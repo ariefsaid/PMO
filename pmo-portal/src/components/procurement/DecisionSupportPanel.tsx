@@ -30,6 +30,8 @@ import { ErrBanner } from '@/src/components/blocks/ErrBanner';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useFigureReport } from '@/src/components/blocks/figures';
 import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
+import { ProgressCell } from '@/src/components/blocks/ProgressCell';
+import { DisclosurePanel } from '@/src/components/blocks/DisclosurePanel';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useProjectBudget } from '@/src/hooks/useBudget';
 import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions';
@@ -71,6 +73,8 @@ export interface DecisionSupportPanelProps {
   bare?: boolean;
   /** Keeps the card layout but drops its own inset, so the panel shares the left edge of the sections around it. */
   flush?: boolean;
+  /** The approvals queue: one "Left after this" line with a bar, and the other figures behind one closed disclosure. */
+  queueLine?: boolean;
   /** Record page only: the decision's own facts and note, placed under the decision figure (or at the end in other states). */
   aside?: React.ReactNode;
   onEvidenceStateChange?: (state: 'ready' | 'loading' | 'error') => void;
@@ -94,6 +98,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   currency,
   bare = false,
   flush = false,
+  queueLine = false,
   aside = null,
   onEvidenceStateChange,
   onEvidenceRetry,
@@ -128,7 +133,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   if (!scopedProjectId) return <>{aside}</>;
 
   if (onEvidenceStateChange && evidenceState === 'error') {
-    return <ListState variant="error" title={t('approvalRow.evidenceFailureTitle', "Couldn't load decision evidence")}
+    return <ListState variant="error" title={t('approvalRow.evidenceFailureTitle', 'Decision evidence could not be loaded.')}
       onRetry={() => { void budget.refetch(); void committed.refetch(); void reservedQ.refetch(); if (canReadPositions) void positions.refetch(); onEvidenceRetry?.(); }} />;
   }
 
@@ -414,7 +419,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
 
   return (
     <Frame bare={bare} flush={flush}>
-        {heading}
+        {queueLine && !bare ? null : heading}
 
         {bare ? (
           // Record page: the decision figure and its bar, the parts it is made of, then the decision itself.
@@ -425,15 +430,51 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
             <div className={leftTile ? 'mt-6' : undefined}>{partsList}</div>
           </>
         ) : (
+          queueLine ? (
+            <>
+              <div data-testid="budget-left-line" className="mb-3">
+                <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                  <span title={leftTooltip}>{leftLabel}</span>
+                  {projectStatus && PIPELINE_STATUSES.includes(projectStatus) ? <StatusPill record="project" state={projectStatus} wrap={false} /> : null}
+                </div>
+                {spendingKnown && !requestInOtherCurrency ? (
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className={afterRequest < 0 ? 'text-sm font-semibold tabular-nums text-destructive-text' : 'text-sm font-semibold tabular-nums text-foreground'}>{formatCurrency(afterRequest, currency)}</span>
+                    <ProgressCell
+                      value={usedAfterPct}
+                      tone={usedAfterPct >= AT_RISK_THRESHOLD * 100 ? 'danger' : usedAfterPct >= 70 ? 'warning' : 'positive'}
+                      label={t('decisionSupport.spentOrCommittedBarLabel', { defaultValue: 'Committed, including this purchase: {{pct}}% of {{budget}}', pct: Math.round(usedAfterPct), budget: formatCurrency(budgetAmount, budgetCurrency) })}
+                      className="justify-start text-control"
+                    >
+                      {t('decisionSupport.percentUsed', { defaultValue: '{{pct}}% used', pct: formatNumberExact(Math.round(usedAfterPct)) })}
+                    </ProgressCell>
+                  </div>
+                ) : (
+                  <p className="mt-0.5 text-control text-foreground">{leftTile?.unavailableReason ?? t('decisionSupport.leftSpendingUnknown', 'Spending not known yet')}</p>
+                )}
+              </div>
+              {withoutSpending !== null && (
+                <p className="mb-3 text-control text-muted-foreground tabular">
+                  {t('decisionSupport.leftWithoutSpending', { defaultValue: 'Without spending: {{amount}} left after orders, reserved and this purchase.', amount: formatCurrency(withoutSpending, currency) })}
+                </p>
+              )}
+              <DisclosurePanel label={t('decisionSupport.figures', 'Budget figures')} className="mb-3">
+                <div className="mt-3">
+                  <StatTiles tiles={tiles} columns={tiles.length >= 6 ? 3 : tiles.length} variant="bare" wideFigures alignRows figureTier="table" />
+                </div>
+              </DisclosurePanel>
+            </>
+          ) : (
           <>
             {bar}
             {/* Six tiles go 3 across (3 rows of 2 on a phone): six abreast crowd to 3-4px gaps in Bahasa at 1440.
                 Fewer take as many columns as they have, so no column is left empty. */}
             <StatTiles tiles={tiles} columns={tiles.length >= 6 ? 3 : tiles.length} variant="bare" wideFigures alignRows figureTier="table" />
           </>
+          )
         )}
 
-        {withoutSpending !== null && (
+        {withoutSpending !== null && !(queueLine && !bare) && (
           <p className="mt-3 text-control text-muted-foreground tabular">
             {t('decisionSupport.leftWithoutSpending', { defaultValue: 'Without spending: {{amount}} left after orders, reserved and this purchase.', amount: formatCurrency(withoutSpending, currency) })}
           </p>

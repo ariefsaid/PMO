@@ -193,7 +193,6 @@ const AdministrationTerminology: React.FC = () => {
         <>
           <SettingsSection
             title={t('administration:terminology.viewTerms', 'Terms')}
-            description={t('administration:terminology.intro', 'Rename terms across the portal in English and Indonesian.')}
             notice={<>
               {isLoading ? <ListState variant="loading" /> : null}
               {isError ? <ListState variant="error" onRetry={() => void refetch()} /> : null}

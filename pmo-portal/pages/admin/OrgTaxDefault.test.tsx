@@ -127,7 +127,7 @@ describe('OrgTaxDefault — the org-wide pre-selection (OD-TAX-1, migration 0207
   it('#695: a rejected default read shows an error with Retry, not a skeleton that never resolves', async () => {
     getTaxDefault.mockRejectedValue(new Error('network down'));
     renderPanel('Admin');
-    expect(await findPageAnnouncement('alert', /Couldn.t load the default tax treatment/i)).toHaveTextContent(/Couldn.t load the default tax treatment/i);
+    expect(await findPageAnnouncement('alert', /The default tax treatment could not be loaded/i)).toHaveTextContent(/The default tax treatment could not be loaded/i);
     expect(screen.queryByTestId('org-tax-default-loading')).not.toBeInTheDocument();
     expect(screen.queryByTestId('org-tax-default-select')).not.toBeInTheDocument();
 
@@ -135,7 +135,7 @@ describe('OrgTaxDefault — the org-wide pre-selection (OD-TAX-1, migration 0207
     getTaxDefault.mockResolvedValue('inclusive');
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(select().value).toBe('inclusive'));
-    expect(queryPageAnnouncement('alert', /Couldn.t load the default tax treatment/i)).toBeNull();
+    expect(queryPageAnnouncement('alert', /The default tax treatment could not be loaded/i)).toBeNull();
   });
 
   it('#695: a failed BACKGROUND refetch after a good read keeps the working control — the error replaces nothing', async () => {
@@ -146,14 +146,14 @@ describe('OrgTaxDefault — the org-wide pre-selection (OD-TAX-1, migration 0207
     await userEvent.selectOptions(select(), 'inclusive');
     await waitFor(() => expect(getTaxDefault).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(setTaxDefault).toHaveBeenCalledWith('inclusive'));
-    expect(screen.queryByText(/Couldn.t load the default tax treatment/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/The default tax treatment could not be loaded/i)).not.toBeInTheDocument();
     expect(select()).toBeInTheDocument();
   });
 
   it('#695: a read that resolves with NO value is an error with Retry, not a skeleton that never resolves', async () => {
     getTaxDefault.mockResolvedValue(null);
     renderPanel('Admin');
-    expect(await findPageAnnouncement('alert', /Couldn.t load the default tax treatment/i)).toHaveTextContent(/Couldn.t load the default tax treatment/i);
+    expect(await findPageAnnouncement('alert', /The default tax treatment could not be loaded/i)).toHaveTextContent(/The default tax treatment could not be loaded/i);
     expect(screen.queryByTestId('org-tax-default-loading')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });

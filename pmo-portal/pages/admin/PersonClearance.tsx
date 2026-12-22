@@ -168,7 +168,7 @@ export default function PersonClearance() {
   };
 
   if (enabled.isPending || person.isPending) return <ListState variant="loading" rows={3} />;
-  if (enabled.isError || person.isError) return <ListState variant="error" title={t('clearance.person.loadError', 'Couldn’t load this checklist')} onRetry={() => { void enabled.refetch(); void person.refetch(); }} />;
+  if (enabled.isError || person.isError) return <ListState variant="error" title={t('clearance.person.loadError', 'This checklist could not be loaded.')} onRetry={() => { void enabled.refetch(); void person.refetch(); }} />;
   if (!enabled.data) return <ListState variant="empty" title={t('clearance.off.title', 'The clearance checklist is not turned on')} sub={t('clearance.off.sub', 'An Admin can turn it on under Modules, in People and crews.')} />;
   if (!person.data) return <ListState variant="empty" title={t('clearance.person.notFound', 'This person was not found')} sub={t('clearance.person.notFoundSub', 'They may have been archived, or you may not have access.')} />;
 
@@ -185,7 +185,7 @@ export default function PersonClearance() {
       trail={[{ label: t('clearance.navLabel', 'Clearance'), href: clearancePath }, { label: person.data.code || person.data.name }]}
       header={(
         <RecordHeader name={person.data.name}
-          status={summary.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void summary.refetch()} /> : summary.isPending ? <ListState variant="loading" rows={1} /> : <StatusPill variant={cleared ? 'won' : 'warn'}>{cleared ? t('clearance.cleared', 'Cleared') : t('clearance.notCleared', 'Not cleared')}</StatusPill>} />
+          status={summary.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', 'This setting could not be loaded.')} onRetry={() => void summary.refetch()} /> : summary.isPending ? <ListState variant="loading" rows={1} /> : <StatusPill variant={cleared ? 'won' : 'warn'}>{cleared ? t('clearance.cleared', 'Cleared') : t('clearance.notCleared', 'Not cleared')}</StatusPill>} />
       )}
       items={[{ value: 'checklist', label: sectionLabel }]}
       value="checklist"
@@ -195,7 +195,7 @@ export default function PersonClearance() {
       back={{ label: t('clearance.navLabel', 'Clearance'), onBack: () => navigate(clearancePath), testId: 'clearance-back' }}
     >
       <RecordSection title={sectionLabel} headingId="clearance-checklist-heading" className="mt-4">
-        {checklist.isError || due.isError ? <ListState variant="error" title={t('clearance.person.loadError', 'Couldn’t load this checklist')} onRetry={() => { void checklist.refetch(); void due.refetch(); }} />
+        {checklist.isError || due.isError ? <ListState variant="error" title={t('clearance.person.loadError', 'This checklist could not be loaded.')} onRetry={() => { void checklist.refetch(); void due.refetch(); }} />
           : checklist.isPending ? <ListState variant="loading" rows={4} />
           : checklist.data.length === 0 ? (
             <ListState variant="empty" title={t('clearance.person.emptyTitle', 'No checklist items yet')}

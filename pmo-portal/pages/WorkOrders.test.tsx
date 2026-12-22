@@ -169,11 +169,11 @@ describe('Work orders dashboard', () => {
 
   it('says so when there is none, and offers a retry on error', () => {
     const { unmount } = renderPage();
-    expect(screen.getByText('You have no work orders yet')).toBeInTheDocument();
+    expect(screen.getByText('No work orders yet.')).toBeInTheDocument();
     unmount();
     h.state = { ...h.state, isError: true };
     renderPage();
-    expect(screen.getByText("Couldn't load your work orders")).toBeInTheDocument();
+    expect(screen.getByText("Work orders couldn't load.")).toBeInTheDocument();
   });
 });
 

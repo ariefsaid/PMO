@@ -34,7 +34,7 @@ export const TransferModeSettings: React.FC<{ deferred?: boolean; readOnly?: boo
   const scope = useStockSettingDraft(settings.data?.handoverScope, deferred && !readOnly, repo.settings.setScope, refresh);
   const photos = useStockSettingDraft(settings.data?.receiptPhotosRequired, deferred && !readOnly, repo.settings.setReceiptPhotos, refresh);
   if (settings.isError) {
-    return <ListState variant="error" title={t('transferSettings.loadError', "Couldn't load stock transfer settings")} onRetry={() => void settings.refetch()} />;
+    return <ListState variant="error" title={t('transferSettings.loadError', 'Stock transfer settings could not be loaded.')} onRetry={() => void settings.refetch()} />;
   }
   if (!settings.data) return null;
   return (

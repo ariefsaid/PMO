@@ -1,4 +1,5 @@
 {
+  "recordPlural": "proyek",
   "workOrderRateHint": "SPK memerlukan tarif pajak nominal. Masukkan 0 jika tarifnya nol. Jika tarif dikosongkan, Anda harus mengisinya di proyek sebelum membuat SPK.",
   "listCount_one": "{{count}} proyek",
   "listCount_other": "{{count}} proyek",
@@ -6,7 +7,7 @@
   "listCountFiltered_other": "{{matching}} dari {{total}} proyek",
   "listPage": {
     "loadedMoreAvailable": "{{count}} dimuat, masih ada lagi",
-    "showingRange": "Menampilkan {{from}} sampai {{to}} dari {{total}}"
+    "showingRange": "Menampilkan {{from}}-{{to}} dari {{total}}"
   },
   "coverage": {
     "hiddenNotLinked": "pengeluaran belum terhubung",

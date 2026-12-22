@@ -17,6 +17,8 @@ import en from '@/public/locales/en/common.json';
 import id from '@/public/locales/id/common.json';
 import enSales from '@/public/locales/en/sales.json';
 import idSales from '@/public/locales/id/sales.json';
+import enUi from '@/public/locales/en/ui.json';
+import idUi from '@/public/locales/id/ui.json';
 
 const viewport = vi.hoisted(() => ({ isDesktop: true }));
 vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => viewport.isDesktop }));
@@ -286,8 +288,8 @@ describe('SalesPipeline phone stage list (AC-S24-001)', () => {
 // only changed paint, so it adds no behaviour to prove here.
 describe.each(['en', 'id'] as const)('SalesPipeline AC-S24-004 synthetic pipeline in %s', (locale) => {
   const word = locale === 'id'
-    ? { stage: 'Tahap pipeline', search: 'Cari proyek', empty: 'Tidak ada proyek pada tahap ini', clear: 'Hapus filter', lost: /Kalah/, summary: /Ringkasan pipeline/i, caption: 'Nilai tidak termasuk PPN · % = peluang menang', chance: /Peluang untuk menang 10%; % Go 10%, % Get 100%/ }
-    : { stage: 'Pipeline stage', search: 'Search projects', empty: 'No projects in this stage', clear: 'Clear filters', lost: /Lost/, summary: /Pipeline summary/i, caption: 'Amounts excl. PPN · % = chance to win', chance: /Chance to win 10%; % Go 10%, % Get 100%/ };
+    ? { stage: 'Tahap pipeline', search: 'Cari proyek', empty: 'Tidak ada proyek pada tahap ini', clear: 'Hapus semua filter', lost: /Kalah/, summary: /Ringkasan pipeline/i, caption: 'Nilai tidak termasuk PPN · % = peluang menang', chance: /Peluang untuk menang 10%; % Go 10%, % Get 100%/ }
+    : { stage: 'Pipeline stage', search: 'Search projects', empty: 'No projects in this stage', clear: 'Clear all filters', lost: /Lost/, summary: /Pipeline summary/i, caption: 'Amounts excl. PPN · % = chance to win', chance: /Chance to win 10%; % Go 10%, % Get 100%/ };
   const stages = [
     { status: 'Leads', count: 1, total_value: 1_250_000_000_000, win_probability: 0.1, weighted_value: 125_000_000_000 },
     { status: 'PQ Submitted', count: 1, total_value: 800_000, win_probability: 0.25, weighted_value: 200_000 },
@@ -305,7 +307,7 @@ describe.each(['en', 'id'] as const)('SalesPipeline AC-S24-004 synthetic pipelin
 
   const renderLocalized = async (initialPath: string) => {
     const i18n = i18next.createInstance();
-    await i18n.init({ lng: locale, fallbackLng: 'en', defaultNS: 'common', ns: ['common', 'sales'], resources: { en: { common: en, sales: enSales }, id: { common: id, sales: idSales } } });
+    await i18n.init({ lng: locale, fallbackLng: 'en', defaultNS: 'common', ns: ['common', 'sales', 'ui'], resources: { en: { common: en, sales: enSales, ui: enUi }, id: { common: id, sales: idSales, ui: idUi } } });
     return render(
       <I18nextProvider i18n={i18n}>
         <ImpersonationProvider realRole="Admin">
@@ -384,7 +386,7 @@ describe('SalesPipeline states (AC-SP-203)', () => {
   it('AC-SP-203: error renders an alert + Retry that calls refetch', async () => {
     pipelineState.isError = true; pipelineState.data = undefined;
     renderPage();
-    expect(await findPageAnnouncement('alert', /Couldn't load the sales pipeline/i)).toHaveTextContent(/Couldn't load the sales pipeline/i);
+    expect(await findPageAnnouncement('alert', /The sales pipeline could not be loaded/i)).toHaveTextContent(/The sales pipeline could not be loaded/i);
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(pipelineState.refetch).toHaveBeenCalled();
   });
@@ -501,7 +503,7 @@ describe('SalesPipeline All scope and result count', () => {
     ];
     renderPage('/sales?view=table');
 
-    expect(screen.getByRole('tab', { name: /^All$/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^All\s*\d*$/i })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Open project')).toBeInTheDocument();
     expect(screen.getByText('Won project')).toBeInTheDocument();
     expect(screen.getByText('Lost project')).toBeInTheDocument();
@@ -600,7 +602,7 @@ describe('SalesPipeline Board has no scope (#682 Director ruling)', () => {
     expect(new URLSearchParams(probe.dataset.search).get('scope')).toBeNull();
 
     await userEvent.click(screen.getByRole('tab', { name: /^Table$/i }));
-    expect(screen.getByRole('tab', { name: /^All$/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^All\s*\d*$/i })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Coastal Depot Bid')).toBeInTheDocument();
   });
 
@@ -615,7 +617,7 @@ describe('SalesPipeline Board has no scope (#682 Director ruling)', () => {
     expect(screen.getByText('Coastal Depot Bid')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('tab', { name: /^Table$/i }));
-    expect(screen.getByRole('tab', { name: /^All$/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^All\s*\d*$/i })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Northwind ERP Rollout')).toBeInTheDocument();
     expect(screen.getByText('Coastal Depot Bid')).toBeInTheDocument();
   });
@@ -661,11 +663,11 @@ describe('SalesPipeline table zero-match', () => {
     expect(screen.getByText('Coastal Depot Bid')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Search projects/i), 'no-such-deal');
     // Lost projects DO exist — the search excluded them, so the scope-empty copy would be false.
-    expect(await screen.findByText(/No projects match your search/i)).toBeInTheDocument();
+    expect(await screen.findByText(/No projects match these filters/i)).toBeInTheDocument();
     expect(screen.queryByText(/No lost projects/i)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Clear filters/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Clear all filters/i }));
     expect(screen.getByText('Northwind ERP Rollout')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /^All$/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^All\s*\d*$/i })).toHaveAttribute('aria-selected', 'true');
   });
 });
 

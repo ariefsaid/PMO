@@ -106,7 +106,7 @@ const SwitchSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
       title={t('settings.switchTitle', 'Use the monthly plan')}
       description={t('settings.switchSub', "When on, planners list the month's equipment and services.")}
       notice={<>
-        {settings.isError && <ListState variant="error" title={t('settings.loadError', "Couldn't load the plan settings")} onRetry={() => void settings.refetch()} />}
+        {settings.isError && <ListState variant="error" title={t('settings.loadError', 'The plan settings could not be loaded.')} onRetry={() => void settings.refetch()} />}
         {error && <FormErrorStrip>{error}</FormErrorStrip>}
       </>}
     >
@@ -148,10 +148,9 @@ const CategoryList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
     <SettingsSection
       id="categories"
       title={t('settings.categoriesTitle', 'Plan categories')}
-      description={t('settings.categoriesSub', 'Your own list. Rename, add or retire them.')}
       notice={<>
         {categories.isPending && <ListState variant="loading" rows={3} />}
-        {categories.isError && <ListState variant="error" title={t('settings.loadError', "Couldn't load the plan settings")} onRetry={() => void categories.refetch()} />}
+        {categories.isError && <ListState variant="error" title={t('settings.loadError', 'The plan settings could not be loaded.')} onRetry={() => void categories.refetch()} />}
         {categories.data && list.length === 0 && <p className="text-muted-foreground">{t('settings.empty', 'No categories yet.')}</p>}
       </>}
     >

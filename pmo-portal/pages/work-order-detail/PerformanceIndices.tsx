@@ -150,7 +150,7 @@ const PerformancePanel: React.FC<{ projectId: string; workOrderId: string; recor
   if (query.isError || !query.data) {
     return (
       <RecordSection title={title} data-testid="wo-page-performance">
-        <ListState variant="error" title={t('performance.loadError', "Couldn't load cost and schedule performance")} retryLabel={t('performance.retry', 'Try again')} onRetry={() => { if (scope) void scope.invalidate(projectId).then(() => query.refetch()); else void query.refetch(); }} />
+        <ListState variant="error" title={t('performance.loadError', 'Cost and schedule performance could not be loaded.')} retryLabel={t('performance.retry', 'Try again')} onRetry={() => { if (scope) void scope.invalidate(projectId).then(() => query.refetch()); else void query.refetch(); }} />
       </RecordSection>
     );
   }

@@ -30,7 +30,7 @@ const EarnedSection: React.FC = () => {
         <CardHead level={2} className="text-base">{title}</CardHead>
         <CardPad className="pt-0">
           {earned.isError || batchError
-            ? <ListState variant="error" title={t('earnedBilled.loadError', 'Couldn\'t load earned and billed revenue')} retryLabel={t('profit.retry', 'Try again')} onRetry={() => { void (batchError ?? earned).refetch(); }} />
+            ? <ListState variant="error" title={t('earnedBilled.loadError', 'Earned and billed revenue could not be loaded.')} retryLabel={t('profit.retry', 'Try again')} onRetry={() => { void (batchError ?? earned).refetch(); }} />
             : <ListState variant="loading" rows={3} />}
         </CardPad>
       </Card>

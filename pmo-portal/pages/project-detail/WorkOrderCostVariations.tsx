@@ -17,7 +17,7 @@ export const WorkOrderCostVariations: React.FC<{ workOrderId: string; currency: 
     <section aria-label={t('subcontract.variations.workOrderHeading', 'Cost variations')} className="flex flex-wrap items-center gap-2 text-sm">
       <span className="font-medium text-muted-foreground">{t('subcontract.variations.workOrderHeading', 'Cost variations')}</span>
       {query.isPending ? <ListState variant="loading" rows={1} />
-        : query.isError ? <ListState variant="error" title={t('subcontract.variations.workOrderLoadError', 'Could not load cost variations.')}
+        : query.isError ? <ListState variant="error" title={t('subcontract.variations.workOrderLoadError', 'Cost variations could not be loaded.')}
           onRetry={() => void query.refetch()} retryLabel={t('subcontract.lines.retry', 'Retry')} />
           : (query.data ?? []).length === 0 ? <span className="text-muted-foreground">{t('subcontract.variations.workOrderEmpty', 'No linked cost variations')}</span>
             : <ul className="flex flex-wrap items-center gap-2" data-testid={`work-order-cost-variations-${workOrderId}`}>

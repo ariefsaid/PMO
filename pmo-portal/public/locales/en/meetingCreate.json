@@ -19,7 +19,7 @@
     "loadingName": "Loading project…",
     "missing": "Project not available",
     "nameError": "Project name not loaded",
-    "nameErrorHelp": "Couldn't load this project's name.",
+    "nameErrorHelp": "This project's name could not be loaded.",
     "retry": "Retry"
   }
 }

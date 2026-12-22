@@ -303,10 +303,10 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
     await waitFor(() => expect(pageCalls.at(-1)).toMatchObject({ page: 1, status: 'Closed', search: 'spill' }));
   });
 
-  it('#1991: the toolbar keeps the "Showing x of y" count against the unfiltered total', async () => {
+  it('#1991: the toolbar keeps the "x of y incidents" count against the unfiltered total', async () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: /^Investigating$/ }));
-    expect(screen.getByText('Showing 1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('1 of 3 incidents')).toBeInTheDocument();
   });
 
   it('the status pills and the search round-trip through the URL, and clearing them restores the whole list', async () => {
@@ -323,7 +323,7 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
     });
     // The block has no separate Clear-all bar: each control clears itself — the pill back to All,
     // the search box empty — and the address returns to the unfiltered list.
-    await userEvent.click(screen.getByRole('button', { name: /^All incidents$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^All incidents\s*\d*$/ }));
     await userEvent.clear(screen.getByLabelText(/Search incidents/i));
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
   });

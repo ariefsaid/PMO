@@ -224,7 +224,7 @@ describe('AC-MPN-008 manpower needs', () => {
       view();
       expect(screen.getByText('Worker One')).toBeVisible();
       expect(screen.getByRole('combobox', { name: 'Link a person' })).toBeEnabled();
-      expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent("Couldn't load project names");
+      expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('Project names could not be loaded.');
       await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(h.proj.refetch).toHaveBeenCalledTimes(1);
       expect(h.ppl.refetch).not.toHaveBeenCalled();

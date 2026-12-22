@@ -10,6 +10,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { useListStateCopy } from '@/src/components/blocks/useListStateCopy';
 import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
@@ -59,6 +60,7 @@ type ProjectGroupBy = 'none' | 'status' | 'pm' | 'client';
 
 const Projects: React.FC = () => {
   const { t } = useTranslation();
+  const copy = useListStateCopy();
   const statusLabel = useProjectStatusLabel();
   const { effectiveRole, realRole } = useEffectiveRole();
   const may = usePermission();
@@ -240,7 +242,7 @@ const Projects: React.FC = () => {
       >
         <ListState
           variant="error"
-          title={t('projects.states.errorTitle', "Couldn't load projects")}
+          title={t('projects.states.errorTitle', 'Projects could not be loaded.')}
           sub={t('projects.states.errorSub', 'Something went wrong fetching your projects.')}
           onRetry={() => refetch()}
         />
@@ -280,14 +282,13 @@ const Projects: React.FC = () => {
   const emptyState = {
     title: filter === 'at-risk'
       ? t('projects.empty.nothingAtRiskTitle', 'Nothing at risk')
-      : filtersActive ? t('projects.empty.noMatchTitle', 'No projects match these filters')
-        : t('projects.states.emptyTitle', 'No projects yet'),
+      : filtersActive ? copy.noMatch(t('projects:recordPlural', 'projects'))
+        : copy.empty(t('projects:recordPlural', 'projects')),
     sub: filter === 'at-risk'
       ? t('projects.empty.nothingAtRiskSub', "No confirmed budget-risk signal is showing. Missing spending or Active budget data can't be assessed.")
-      : filtersActive ? t('projects.empty.noMatchSub', 'Try a different status, customer, PM, or search term.')
-        : t('projects.states.emptySub', 'Projects you create or win will appear here.'),
+      : undefined,
     action: filter !== 'at-risk' && filtersActive
-      ? { label: t('projects.empty.clearFilters', 'Clear filters'), onClick: clearFilters } : undefined,
+      ? { label: copy.clearAll, onClick: clearFilters } : undefined,
   };
 
   const overBudgetProjects = canViewMoney ? all.filter(isOverBudget) : [];
@@ -351,7 +352,7 @@ const Projects: React.FC = () => {
         after={<WorkInHandSummary testId="projects-work-in-hand" />}
       >
       {projectScopeRead && tasksError && (
-        <ListState variant="error" title={t('projectDetail.tasks.errorTitle', "Couldn't load tasks")} onRetry={() => void refetchTasks()} />
+        <ListState variant="error" title={t('projectDetail.tasks.errorTitle', 'Tasks could not be loaded.')} onRetry={() => void refetchTasks()} />
       )}
       {riskScopeRead && moneyError && (
         <ListState

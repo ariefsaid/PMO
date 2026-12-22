@@ -640,7 +640,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
           // a second frame; it sits under the assembly header as its own block.
           <ListState
             variant="error"
-            title={t('projectDetail.documents.errorTitle', "Couldn't load documents")}
+            title={t('projectDetail.documents.errorTitle', 'Documents could not be loaded.')}
             sub={t(
               'projectDetail.documents.errorSub',
               'The request failed. Check your connection and try again.',

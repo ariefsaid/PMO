@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import type { TimesheetAwaitingApproval } from '@/src/lib/db/timesheetTransition';
@@ -136,7 +136,7 @@ vi.mock('@/src/hooks/useProcurementDetail', async (importOriginal) => {
 });
 vi.mock('./approvals/ProcurementApprovalRow', () => ({
   ProcurementApprovalPreview: ({ row, onOpenRecord }: { row: { id: string; title: string }; onOpenRecord?: (e: React.MouseEvent) => void }) => (
-    <><h2>{row.title}</h2><Link to={`/procurement/${row.id}`} data-return-open="open" onClick={onOpenRecord}>Open {row.title}</Link></>
+    <span data-testid="procurement-preview-stub" data-row={row.id} data-has-open={String(Boolean(onOpenRecord))} />
   ),
 }));
 
@@ -289,7 +289,7 @@ describe('Approvals page states', () => {
     correctionState.isError = true;
     renderPage('timesheets');
 
-    const previewTitle = screen.getByText("Couldn't load the selected queue");
+    const previewTitle = screen.getByText('The selected queue could not be loaded.');
     const previewError = previewTitle.closest('[role="alert"]');
     expect(previewError).not.toBeNull();
     await userEvent.click(within(previewError as HTMLElement).getByRole('button', { name: 'Retry' }));
@@ -322,7 +322,7 @@ describe('Approvals page states', () => {
     queryState.data = [];
     procState.data = [];
     renderPage();
-    expect(screen.getByText(/all caught up/i)).toBeInTheDocument();
+    expect(screen.getByText(/nothing is waiting on you/i)).toBeInTheDocument();
   });
 
   it('AC-NAR-002 (C-1) a customer invoice awaiting the viewer keeps the page out of "all caught up" and counts in the All tab', () => {
@@ -391,8 +391,8 @@ describe('Approvals page data', () => {
     queryState.data = submittedSheets;
     renderPage();
     const preview = screen.getByRole('region', { name: /Approval preview/i });
-    // 8 hours in entries, written in the viewer's number format with its unit (#2089)
-    expect(within(preview).getByText('8 h')).toBeInTheDocument();
+    // 8 hours in entries, written in the viewer's number format with its unit (#2089), as the amount fact of the evidence header
+    expect(within(within(preview).getByRole('list', { name: 'Decision facts' })).getByText('8 hours')).toBeInTheDocument();
   });
 
   it('FR-L10N-020: a procurement queue row renders its OWN currency, not USD', () => {
@@ -449,7 +449,7 @@ describe('Approvals desktop bulk actions (AC-912)', () => {
     await waitFor(() => expect(approveMutation.mutateAsync).toHaveBeenCalledTimes(2));
     expect(approveMutation.mutateAsync).toHaveBeenNthCalledWith(1, { id: 'ts-1', batch: true });
     expect(approveMutation.mutateAsync).toHaveBeenNthCalledWith(2, { id: 'ts-2', batch: true });
-    expect(await findToastAnnouncement('status', /2 approved/i)).toBeInTheDocument();
+    expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(/2 approved/i);
   });
 
   it('AC-912: scope=all selects both eligible kinds', async () => {
@@ -534,7 +534,7 @@ describe('Approvals procurement bulk approval (AC-1578)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: /approve 1/i }));
 
     await waitFor(() => expect(procurementTransition.mutateAsync).toHaveBeenCalledExactlyOnceWith({ id: 'pr-1', to: 'Approved' }));
-    expect(await findToastAnnouncement('status', /purchases approved/i)).toBeInTheDocument();
+    expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(/purchases approved/i);
   });
 
   it('AC-1578: selects purchase rows and reports per-row failures without cancelling successful approvals', async () => {
@@ -558,8 +558,10 @@ describe('Approvals procurement bulk approval (AC-1578)', () => {
     await waitFor(() => expect(procurementTransition.mutateAsync).toHaveBeenCalledTimes(2));
     expect(procurementTransition.mutateAsync).toHaveBeenNthCalledWith(1, { id: 'pr-1', to: 'Approved' });
     expect(procurementTransition.mutateAsync).toHaveBeenNthCalledWith(2, { id: 'pr-2', to: 'Approved' });
-    const toast = await findToastAnnouncement('alert', /1 approved, 1 failed/i);
-    expect(toast).toHaveTextContent('HVAC package');
+    const banner = await screen.findByTestId('decision-outcome');
+    expect(banner).toHaveAttribute('role', 'alert');
+    expect(banner).toHaveTextContent(/1 approved, 1 failed/i);
+    expect(banner).toHaveTextContent('HVAC package');
   });
 
   it('AC-1578: reports the purchase when every selected approval is refused', async () => {
@@ -575,8 +577,10 @@ describe('Approvals procurement bulk approval (AC-1578)', () => {
     const dialog = screen.getByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: /approve 1/i }));
 
-    const toast = await findToastAnnouncement('alert', /1 failed/i);
-    expect(toast).toHaveTextContent('Roof package');
+    const banner = await screen.findByTestId('decision-outcome');
+    expect(banner).toHaveAttribute('role', 'alert');
+    expect(banner).toHaveTextContent(/1 failed/i);
+    expect(banner).toHaveTextContent('Roof package');
   });
 });
 
@@ -703,7 +707,8 @@ describe('Approvals page actions', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: /^Approve$/i }));
     expect(approveMutation.mutateAsync).toHaveBeenCalledTimes(1);
     expect(approveMutation.mutateAsync).toHaveBeenCalledWith({ id: 'ts-1' });
-    expect(await findToastAnnouncement('status', /.+/)).toBeInTheDocument();
+    // One decision, one message: inside the queue it is the in-page banner, not a toast.
+    expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(/approved/i);
   });
 
   it('T3: Return requires a reason and the reject mutation fires only on Confirm', async () => {
@@ -1208,10 +1213,10 @@ describe('#3566 Back from an opened procurement restores the queue selection', (
     const user = userEvent.setup();
     mount();
     await user.click(screen.getByText('Item b'));
-    await user.click(await screen.findByRole('link', { name: 'Open Item b' }));
+    await user.click(await screen.findByRole('link', { name: 'Open procurement' }));
     await user.click(screen.getByText('record back'));
     await settle(); await settle();
-    expect(screen.getByRole('link', { name: 'Open Item b' })).toBe(document.activeElement);
+    expect(screen.getByRole('link', { name: 'Open procurement' })).toBe(document.activeElement);
   });
 
   it('an item that left the queue while away restores nothing', async () => {
@@ -1220,11 +1225,11 @@ describe('#3566 Back from an opened procurement restores the queue selection', (
     const user = userEvent.setup();
     mount();
     await user.click(screen.getByText('Item b'));
-    await user.click(await screen.findByRole('link', { name: 'Open Item b' }));
+    await user.click(await screen.findByRole('link', { name: 'Open procurement' }));
     procState.data = rows('a');
     await user.click(screen.getByText('record back'));
     await settle(); await settle();
-    expect(screen.getByRole('link', { name: 'Open Item a' })).not.toBe(document.activeElement);
+    expect(screen.queryByRole('link', { name: 'Open procurement' })).not.toBe(document.activeElement);
   });
 });
 
@@ -1279,7 +1284,7 @@ it('starts an executive attempt and transfers it only through the selected recor
   renderPage('procurement');
   await waitFor(() => expect(start).toHaveBeenCalledWith({ userId: 'u-mgr', orgId: 'org-1', role: 'Executive' }));
   await userEvent.click(screen.getByRole('button', { name: /Structural steel/i }));
-  await userEvent.click(await screen.findByRole('link', { name: 'Open Structural steel' }));
+  await userEvent.click(await screen.findByRole('link', { name: 'Open procurement' }));
   expect(transfer).toHaveBeenCalledWith('/procurement/pr-1');
   start.mockRestore();
   transfer.mockRestore();

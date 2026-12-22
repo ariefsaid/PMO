@@ -62,7 +62,7 @@
   "noConversations": "No conversations yet.",
   "loadingConversations": "Loading conversations…",
   "loadOlderConversations": "Load older conversations",
-  "loadConversationsError": "Couldn't load your conversations.",
+  "loadConversationsError": "Your conversations could not be loaded.",
   "outOfCredits": "You've used up your assistant credits for now — contact your admin to request more.",
   "approvalAwaiting": "A write action awaits your decision",
   "questionAwaiting": "A question awaits your answer",

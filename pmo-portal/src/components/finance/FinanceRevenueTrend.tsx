@@ -80,7 +80,7 @@ const FinanceRevenueTrend: React.FC<{ today: string | null; enabled: boolean; ac
           ? t('home.reasonTrend', 'fewer than three months have invoiced or collected amounts')
           : t('home.reasonTrendNoActivity', 'no invoice or collection amounts are recorded in these months')}
       pending={pending}
-      error={failed ? { title: t('home.financeRevenueTrendError', "Couldn't load the monthly totals"), retry: () => { void invoices.refetch(); void payments.refetch(); } } : undefined}
+      error={failed ? { title: t('home.financeRevenueTrendError', 'The monthly totals could not be loaded.'), retry: () => { void invoices.refetch(); void payments.refetch(); } } : undefined}
       testId="finance-revenue-trend"
     >
       <MonthColumns

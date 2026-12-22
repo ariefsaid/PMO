@@ -82,7 +82,7 @@ describe('BillingBoard', () => {
   it('AC-BBD-012 error state says so (not an empty board); empty state; truncated notice', () => {
     state.all = { isPending: false, isError: true, isSuccess: false, data: undefined, refetch: vi.fn() };
     const { unmount } = renderBoard();
-    expect(screen.getByText('The billing board could not be loaded')).toBeTruthy();
+    expect(screen.getByText('The billing board could not be loaded.')).toBeTruthy();
     expect(screen.queryByText('No claims to show')).toBeNull();
     unmount();
     setRows([]);

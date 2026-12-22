@@ -87,12 +87,11 @@ test(
     await projectButton(page, projectName).click();
     await expect(page).toHaveURL(new RegExp(`/projects/${projectId}`));
     // GOAL ORACLE: the PM sees the read-only contract rule and has no edit affordance.
-    // The lock control stays beside the contract in the compact header in both locales.
-    const lockToggle = page.locator('button[aria-controls="contract-value-lock-reason"]');
-    await expect(lockToggle).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByRole('button', { name: /Edit contract value/i })).toHaveCount(0);
-    await lockToggle.click();
-    const lockReason = page.getByTestId('contract-value-lock-reason');
+    // The rule reads in Project details, and the menu offers no way to change the value.
+    await page.getByRole('button', { name: /^(Project actions|Tindakan proyek)$/ }).click();
+    await expect(page.getByRole('menuitem', { name: /Change contract value|Ubah nilai kontrak/i })).toHaveCount(0);
+    await page.getByRole('menuitem', { name: /^(Project details|Detail proyek)$/ }).click();
+    const lockReason = page.getByTestId('phone-contract-lock-note');
     await expect(lockReason).toBeVisible();
     await expect(lockReason).toContainText(/Once a project is won, the contract value is locked for your role|Setelah proyek menang, nilai kontrak terkunci untuk role Anda/i);
 

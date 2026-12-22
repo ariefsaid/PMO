@@ -428,7 +428,7 @@ describe('company home loading gates: one read failed', () => {
   it('failed client invoices say so in Owed to us; the figures band and the supplier side show', async () => {
     h.reads.invoices = failed;
     renderExec();
-    expect((await screen.findByTestId('owed-to-us'))).toHaveTextContent("Couldn't load invoices");
+    expect((await screen.findByTestId('owed-to-us'))).toHaveTextContent('Invoices could not be loaded.');
     expect(tile('Contract on hand')).toHaveTextContent('$8M');
     expect(screen.getByTestId('owed-to-suppliers')).toHaveTextContent('No supplier invoice to pay');
   });

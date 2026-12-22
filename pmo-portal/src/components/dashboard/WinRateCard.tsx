@@ -244,7 +244,7 @@ export const WinRateCard: React.FC<WinRateCardProps> = ({ currency, embedded = f
       {isError ? (
         <ListState
           variant="error"
-          title={t('dashboard.winRate.errorTitle', "Couldn't load win rate")}
+          title={t('dashboard.winRate.errorTitle', 'Win rate could not be loaded.')}
           onRetry={() => refetch()}
           quiet
         />

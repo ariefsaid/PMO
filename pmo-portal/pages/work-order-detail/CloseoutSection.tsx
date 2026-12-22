@@ -66,7 +66,7 @@ const CloseoutBody: React.FC<CloseoutSectionProps> = ({ workOrderId, projectId, 
   const title = t('title', 'Close-out checklist');
   if (query.isError) {
     return <RecordSection title={title}>
-      <ListState variant="error" title={t('loadError', "Couldn't load the close-out checklist")} onRetry={() => void query.refetch()} />
+      <ListState variant="error" title={t('loadError', 'The close-out checklist could not be loaded.')} onRetry={() => void query.refetch()} />
     </RecordSection>;
   }
   const items = query.data;

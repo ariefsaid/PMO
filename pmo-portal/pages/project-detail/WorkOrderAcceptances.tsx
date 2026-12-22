@@ -63,7 +63,7 @@ const WorkOrderAcceptances: React.FC<WorkOrderAcceptancesProps> = ({
 
   if (state === 'loading') return <ListState variant="loading" rows={2} />;
   if (state === 'error') {
-    return <ListState variant="error" title={t('projectTabs:contractQuantities.workOrders.acceptances.error', 'Couldn’t load the BASTs')} onRetry={onRetry} />;
+    return <ListState variant="error" title={t('projectTabs:contractQuantities.workOrders.acceptances.error', 'The BASTs could not be loaded.')} onRetry={onRetry} />;
   }
 
   return (

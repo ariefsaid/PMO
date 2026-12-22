@@ -98,6 +98,7 @@ until their move lands.
 | `Toast` | Block | Announces brief notices and persistent warnings in a stack | An action needs feedback | `pages/Companies.tsx` |
 | `RecordHeader` | Block | The record name, status, key figures and actions in one header | The top of a record page, inside `RecordShell` | `pages/ImprestFloatDetail.tsx` |
 | `RecordHeaderIcon` | Block | The record identity's decorative icon, with a quiet outlined option | A list row uses the record header's icon | `pages/Companies.tsx` |
+| `RecordHolderLine` | Block | The held line of a record header: "Held by X. Next: Y.", who can act, and a History link | Under the title of a record page that has a holder and a next step | `pages/WorkOrderDetail.tsx` |
 | `ToolbarRow` | Page template | The dividing toolbar row for filters or tabs; `ToolbarPanel` supplies the enclosing library card | A framed list or figure band needs a toolbar | `pages/stock/StockSetup.tsx` |
 | `SettingsContentFrame` | Page template | The settings editor's optional framed content area | Settings content needs a single frame | `pages/Administration.tsx` |
 | `FigureDetailsGrid` | Page template | Responsive definition-list layouts for receipt and contract-to-payment details | A record shows related figure details | `pages/project-detail/ProjectBlocks.tsx` |
@@ -145,6 +146,8 @@ until their move lands.
 | `DecisionNotice` | Block | An announced decision with its date or source and reason | A returned or withdrawn record explains the decision | `pages/quantityChanges/QuantityChangeDetail.tsx` |
 | `ActiveContextFilter` | Block | An announced contextual filter value with its clear action | A list is scoped to a customer, project or other context | `pages/sales-invoices/SalesInvoicesFilters.tsx` |
 | `FramedList` | Block | A divided list with a shared boundary | A short group of settings or record rows needs one frame | `pages/admin/OrderJobRolesSection.tsx` |
+| `DecisionOutcomeBanner` | Block | An announced success line after a decision that names the item and the next one, with a dismiss action | A queue decision succeeds and one message must replace the toast | `pages/Approvals.tsx` |
+| `decisionOutcomeContext` | Block | A context and `useDecisionSuccess` hook that route one decision message to the queue banner, or to a toast outside a queue | A decision component reports its success | `pages/approvals/ProcurementApprovalRow.tsx` |
 | `StatusNotice` | Block | A framed neutral, warning or error message with caller-controlled announcement semantics | A status or error needs a short message and optional recovery action | `pages/project-budget/DistributionGrid.tsx` |
 | `AccessDenied` | Block | A centred page-level access-denied or not-found card with a single Back action | A role reaches a page it cannot open or a record is missing | `src/components/finance/FinanceAccessDenied.tsx` |
 | `HelpPopover` | Block | A `?` trigger button backed by shadcn `Popover` that opens a short explanation | A figure, column or setting needs an interactive help note | `pages/ExecutiveDashboard.tsx` |

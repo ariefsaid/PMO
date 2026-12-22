@@ -14,7 +14,7 @@ import { managedProject } from "../support/managedProject";
 // Un-quarantined 2026-07-25 (it was `test.fixme`d pending "e2e runs serially", which this lane gives).
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { login, requireServiceRoleKey, SEED_PASSWORD, visibleToast } from '../helpers';
+import { login, requireServiceRoleKey, SEED_PASSWORD, decisionOutcome } from '../helpers';
 
 // These journeys MUTATE shared DB state (approve timesheets/procurements). A retry would
 // re-run against the already-approved (depleted) fixtures and fail spuriously, so retries
@@ -106,8 +106,7 @@ test(
     await expect(dialog).toContainText(new RegExp(`Approve ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\?`, 'i'), { timeout: 10_000 });
     await dialog.getByRole('button', { name: /^approve$/i }).click();
     await expect(page).toHaveURL(/\/approvals(?:\?|$)/, { timeout: 5_000 });
-    const approvalToast = visibleToast(page, 'Procurement approved');
-    await expect(approvalToast.getByText('Procurement approved', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(decisionOutcome(page, 'Procurement approved')).toBeVisible({ timeout: 15_000 });
     await expect(queue.getByRole('button', { name: new RegExp(approvedName, 'i') })).toHaveCount(0, { timeout: 15_000 });
   },
 );
@@ -528,7 +527,7 @@ test(
   async ({ page }) => {
     await login(page, 'engineer@acme.test');
     await page.goto('/approvals');
-    await expect(page.getByText(/you.re all caught up/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/nothing is waiting on you/i)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/you don.t have access to approvals/i)).toHaveCount(0);
   },
 );

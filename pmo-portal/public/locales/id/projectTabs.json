@@ -84,7 +84,7 @@
         "edit": "Ubah",
         "editLabel": "Ubah draft BAST tanggal {{date}}",
         "empty": "Belum ada BAST",
-        "error": "BAST tidak dapat dimuat",
+        "error": "BAST tidak dapat dimuat.",
         "final": "Final",
         "form": {
           "date": "Tanggal BAST",
@@ -167,7 +167,7 @@
         "frozen": "$t(common:terms.clientWorkOrder) ini berstatus {{status}}: alokasinya dibekukan.",
         "heading": "Baris kontrak",
         "legend": "Baris bill of quantities",
-        "loadError": "Baris kontrak tidak dapat dimuat",
+        "loadError": "Baris kontrak tidak dapat dimuat.",
         "noBoq": "Proyek ini belum memiliki baris bill of quantities.",
         "overOrdered": "Pesanan melebihi sisa kontrak sebesar {{qty}} {{unit}}.",
         "readOnly": "Anda dapat melihat alokasi ini tetapi tidak dapat mengubahnya.",

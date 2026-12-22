@@ -121,7 +121,7 @@ export const AdministrationCredits: React.FC<AdministrationCreditsProps> = ({
       {balanceQuery.isError && (
         <ListState
           variant="error"
-          title={t('admin.credits.error.title', "Couldn't load balance")}
+          title={t('admin.credits.error.title', 'Balance could not be loaded.')}
           sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
           retryLabel={t('admin.retry', 'Retry')}
           onRetry={() => void balanceQuery.refetch()}

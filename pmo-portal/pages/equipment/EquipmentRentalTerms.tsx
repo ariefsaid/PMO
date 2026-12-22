@@ -123,7 +123,7 @@ export function EquipmentRentalTerms({ asset }: { asset: Asset }) {
       <DataTable<RentalTermRow> embedded rows={rows} columns={columns} rowKey={(term) => term.id} tableId="equipment-rental-terms"
         accessibleName={t('equipment:availability.terms', 'Rental terms')}
         state={terms.isError ? 'error' : terms.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined}
-        errorTitle={t('equipment:availability.termsError', 'Could not load rental terms')} onRetry={() => void terms.refetch()}
+        errorTitle={t('equipment:availability.termsError', 'Rental terms could not be loaded.')} onRetry={() => void terms.refetch()}
         emptyTitle={t('equipment:availability.noTerms', 'No rental terms')} />
 
       {endingTermId && <EntityFormModal open title={t('equipment:availability.endPeriod', 'End rental period')} submitLabel={t('equipment:availability.confirmEnd', 'Confirm end date')}

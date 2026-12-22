@@ -39,7 +39,7 @@ export const PriorRequestsList: React.FC<Props & { open: boolean }> = ({ workOrd
   return (
     <InsetSection as="div" variant="surface" compact radius="compact" role="region" aria-label={t('form.priorTitle', 'Earlier requests for this item')} className="text-control text-foreground" data-testid="mrq-prior-list">
       {list.isPending ? <p>…</p>
-        : list.isError ? <p>{t('form.priorError', "Couldn't load the earlier requests")}</p>
+        : list.isError ? <p>{t('form.priorError', 'The earlier requests could not be loaded.')}</p>
           : (
             <ul className="space-y-1">
               {(list.data ?? []).map((r) => (

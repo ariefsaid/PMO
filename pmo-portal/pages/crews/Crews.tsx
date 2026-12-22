@@ -73,7 +73,7 @@ const CrewsPage: React.FC = () => {
       <div id={tabPanelId('crews', view)} role="tabpanel" aria-labelledby={tabId('crews', view)}>
         {rateWaiting && !targetRetry.visible && <ListState variant="loading" rows={4} />}
         {rateWaiting && targetRetry.visible && (
-          <ListState variant="error" title={t('crews:rate.error', "Couldn't load the attendance rate")} retryLabel={t('crews:retry', 'Retry')}
+          <ListState variant="error" title={t('crews:rate.error', 'The attendance rate could not be loaded.')} retryLabel={t('crews:retry', 'Retry')}
             retrying={targetRetry.retrying} onRetry={targetRetry.button.onClick} />
         )}
         {view === 'crews' && <CrewList onCount={setCrewCount} creating={creating} onCreate={() => setCreating(true)} onCloseCreate={() => setCreating(false)} />}

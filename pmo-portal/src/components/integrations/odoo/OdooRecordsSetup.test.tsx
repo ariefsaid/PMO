@@ -183,7 +183,7 @@ describe('AC-ODS-004 the analytic plan is chosen once, inside setup', () => {
     h.links.data = undefined;
     h.links.isError = true;
     renderIt();
-    expect(screen.getByText('The analytic plans could not be loaded')).toBeInTheDocument();
+    expect(screen.getByText('The analytic plans could not be loaded.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(h.links.refetch).toHaveBeenCalled();
   });

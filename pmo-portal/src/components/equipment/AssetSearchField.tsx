@@ -63,7 +63,7 @@ export const AssetSearchField: React.FC<AssetSearchFieldProps> = ({ label, id, v
     : lookupState && value ? { value, label: lookupState === 'pending' ? t('assetSearch.loadingName', 'Loading machine…') : lookupState === 'missing' ? t('assetSearch.missing', 'Machine not available') : t('assetSearch.nameError', 'Machine name not loaded') }
     : null;
   const retry = lookupState === 'error'
-    ? <span role="status">{t('assetSearch.nameErrorHelp', "Couldn't load this machine's name.")}{' '}
+    ? <span role="status">{t('assetSearch.nameErrorHelp', "This machine's name could not be loaded.")}{' '}
         <button type="button" disabled={lookup.isFetching} onClick={() => { if (!lookup.isFetching) void lookup.refetch(); }} className="font-semibold text-primary-text">{t('assetSearch.retry', 'Retry')}</button></span>
     : undefined;
   // Excluded machines never reach the page (the search drops them before pagination); per-machine sub lines stay

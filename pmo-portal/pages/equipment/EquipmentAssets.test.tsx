@@ -115,7 +115,7 @@ describe('/equipment/assets list (S6.4)', () => {
     Object.assign(h.assetPages, { isError: true, isFetchNextPageError: true, hasNextPage: true, total: 8 });
     renderPage();
     expect(screen.getByRole('row', { name: /Crane/ })).toBeInTheDocument();
-    expect(screen.getByText("Couldn't load more assets")).toBeInTheDocument();
+    expect(screen.getByText('More assets could not be loaded.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(h.assetPages.fetchNextPage).toHaveBeenCalledOnce();
     expect(h.assetPages.refetch).not.toHaveBeenCalled();
@@ -128,6 +128,13 @@ describe('/equipment/assets list (S6.4)', () => {
     expect(screen.getByRole('button', { name: 'Next page' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(h.assetPages.fetchNextPage).toHaveBeenCalledOnce();
+  });
+
+  it('shows the asset count once, at the right end of the toolbar, with no line under the title', () => {
+    renderPage();
+    const count = screen.getByTestId('list-page-count');
+    expect(count).toHaveTextContent(/^\d+ assets?$/);
+    expect(within(screen.getByTestId('list-page-header')).queryByText(/^\d+ assets?$/)).toBeNull();
   });
 
   it('AC-EQU-017 an Engineer sees the list but no New asset', () => {
@@ -253,7 +260,7 @@ describe('/equipment/assets list (S6.4)', () => {
       h.assetPages = page([asset('a1', 'EQU-1', 'Loader 1')], { hasNextPage: false, total: 1 });
       renderPage();
       await user.type(screen.getByRole('searchbox', { name: 'Search assets' }), 'Grader');
-      expect(screen.getByText('No assets match')).toBeInTheDocument();
+      expect(screen.getByText('No assets match these filters.')).toBeInTheDocument();
       expect(screen.queryByText('No assets yet')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
     });

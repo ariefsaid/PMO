@@ -44,7 +44,7 @@ const OrgHidePrices: React.FC = () => {
   const enabled = setting.value === true;
 
   return (
-    <section id="org-hide-prices" tabIndex={-1} className="scroll-mt-4 mt-8 border-t border-border pt-6" aria-labelledby="org-hide-prices-heading">
+    <section id="org-hide-prices" tabIndex={-1} className="scroll-mt-4" aria-labelledby="org-hide-prices-heading">
       <h2 id="org-hide-prices-heading" className="text-group font-semibold tracking-[-0.01em]">
         {t('admin.hidePrices.title', 'Hide prices from requesters')}
       </h2>
@@ -61,7 +61,7 @@ const OrgHidePrices: React.FC = () => {
           </div>
         )}
         {query.isError ? (
-          <ListState variant="error" title={t('admin.hidePrices.loadError', "Couldn't load the hide prices setting")} onRetry={() => void query.refetch()} />
+          <ListState variant="error" title={t('admin.hidePrices.loadError', 'The hide prices setting could not be loaded.')} onRetry={() => void query.refetch()} />
         ) : query.data === undefined ? (
           <ListState variant="loading" rows={1} />
         ) : (

@@ -187,7 +187,7 @@ describe('ClosingTimeReport (AC-CTR-001 - AC-CTR-009)', () => {
     reportState.isError = true;
     reportState.data = [];
     renderComponent();
-    expect(screen.getByText(/Couldn't load report/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Report could not be loaded/i)).toBeInTheDocument();
 
     const retryBtn = screen.getByRole('button', { name: /retry/i });
     await userEvent.click(retryBtn);

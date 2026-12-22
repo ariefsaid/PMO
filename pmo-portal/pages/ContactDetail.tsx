@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordStack } from '@/src/components/blocks/RecordSection';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
@@ -128,7 +129,7 @@ const ContactDetail: React.FC = () => {
         <BackBar label={t('contactDetail.backToContacts', 'Contacts')} phoneOnly onBack={goBack} />
         <ListState
           variant="error"
-          title={t('contactDetail.error.title', "Couldn't load contact")}
+          title={t('contactDetail.error.title', 'Contact could not be loaded.')}
           sub={t('contactDetail.error.sub', 'Something went wrong fetching this contact.')}
           onRetry={() => query.refetch()}
         />
@@ -197,6 +198,7 @@ const ContactDetail: React.FC = () => {
           <CardPad><ContactActivityPanel contactId={contact.id} canLog={canLog} logFormOpen={logFormOpen} onLogFormOpenChange={setLogFormOpen} /></CardPad>
         </Card>}
         parentInBreadcrumb={canOpenBreadcrumbParent('/contacts', breadcrumbRole)}
+        backOnPhone
         trail={[{ label: t('contactDetail.backToContacts', 'Contacts'), href: '/contacts' }, { label: contact.full_name }]}
         back={{ label: t('contactDetail.backToContacts', 'Contacts'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
         header={<RecordHeader
@@ -267,16 +269,17 @@ const ContactDetail: React.FC = () => {
         ariaLabel={t('crm:contactRecord.tabs.label', 'Contact sections')}
         idBase="contact-detail"
       >
+        <RecordStack>
         <div
           role="tabpanel"
           id={tabPanelId('contact-detail', knownTab)}
           aria-labelledby={tabId('contact-detail', knownTab)}
           data-testid={`contact-tabpanel-${knownTab}`}
-        className="pt-4 md:pt-6"
+        className="flex flex-col gap-[var(--space-panel-gap)] empty:hidden"
         >
 
       {knownTab === 'overview' && contact.notes && (
-        <Card variant="bare" className="mb-4">
+        <Card variant="bare">
           <CardHead>{t('contactDetail.sectionTitle', 'Contact detail')}</CardHead>
           <CardPad>
             <dl className="grid grid-cols-1 gap-x-8 gap-y-4">
@@ -286,7 +289,7 @@ const ContactDetail: React.FC = () => {
         </Card>
       )}
 
-      {!ownershipReady && <p className="mb-3 text-sm text-muted-foreground">{ownership.mode === 'error' ? t('crm:ownershipError', 'Ownership could not be loaded. Try again.') : t('crm:ownershipChecking', 'Checking ownership…')}{ownership.mode === 'error' && <Button variant="ghost" size="sm" onClick={ownership.retry}>{t('crm:retry', 'Retry')}</Button>}</p>}
+      {!ownershipReady && <p className="text-sm text-muted-foreground">{ownership.mode === 'error' ? t('crm:ownershipError', 'Ownership could not be loaded. Try again.') : t('crm:ownershipChecking', 'Checking ownership…')}{ownership.mode === 'error' && <Button variant="ghost" size="sm" onClick={ownership.retry}>{t('crm:retry', 'Retry')}</Button>}</p>}
 
       {/* Rule 5: the meetings this person attended, worked where they are (on the record), each opening its page. */}
       {/* Rule 5: the meetings this person attended, worked where they are (on the record), on the
@@ -298,7 +301,8 @@ const ContactDetail: React.FC = () => {
         </div>
 
       {/* #719 (spec D5): read-only change history — record-wide, so it sits under the tabs on every one. */}
-      <HistorySection entityType="contact" entityId={contact.id} />
+      <HistorySection entityType="contact" entityId={contact.id} className="mt-0" />
+      </RecordStack>
 
       {/* Edit modal — the ONE shared contact form (PGA02-005/OE02R01-001): same fields,
           validation and persistent submit-error handling as the directory. The company

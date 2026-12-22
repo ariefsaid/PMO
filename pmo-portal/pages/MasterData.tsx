@@ -182,7 +182,7 @@ export default function MasterDataPage() {
                   <div className="mt-3">
                     <DataTable<MasterRecord> rows={rows} columns={columns[kind]} rowKey={(r) => r.id} tableId={`masterdata-${kind}`} state={state} accessibleName={tabs.find((x) => x.value === kind)?.label}
                       emptyTitle={t('administration:odoo.master.empty', 'Nothing here yet')}
-                      errorTitle={t('administration:odoo.master.error', 'This list could not be loaded')} onRetry={() => void list.refetch()} />
+                      errorTitle={t('administration:odoo.master.error', 'This list could not be loaded.')} onRetry={() => void list.refetch()} />
                   </div>
                 )}
 

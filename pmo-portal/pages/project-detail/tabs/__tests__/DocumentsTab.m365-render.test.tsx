@@ -140,7 +140,7 @@ describe('DocumentsTab — Microsoft reference rendering', () => {
     h.docs.data = [];
     h.docs.isError = true;
     renderTab();
-    expect(screen.getByText(/Couldn't load documents/)).toBeInTheDocument();
+    expect(screen.getByText(/Documents could not be loaded/)).toBeInTheDocument();
     expect(h.connectionReads).not.toHaveBeenCalled();
   });
 

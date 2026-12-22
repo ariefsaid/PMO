@@ -116,7 +116,7 @@ describe('SafetyDayForm', () => {
     h.query = { ...h.query, data: undefined, isError: true };
     const user = userEvent.setup();
     view();
-    expect(screen.getByText("Couldn't load this safety day")).toBeInTheDocument();
+    expect(screen.getByText('This safety day could not be loaded.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(h.query.refetch).toHaveBeenCalledTimes(1);
   });

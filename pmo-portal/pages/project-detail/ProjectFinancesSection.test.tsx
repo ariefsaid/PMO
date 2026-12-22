@@ -194,7 +194,7 @@ describe('ProjectFinancesSection reading states', () => {
   it('AC-PFIN-015 shows an alert on failure and Retry calls the query refetch', async () => {
     h.query.isError = true;
     const { container } = render(<ProjectFinancesSection project={project} />);
-    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load project finances.");
+    expect(screen.getByRole('alert')).toHaveTextContent('Project finances could not be loaded.');
     expect(await axe(container)).toHaveNoViolations();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(h.query.refetch).toHaveBeenCalledOnce());
@@ -533,7 +533,7 @@ describe('ProjectFinancesSection reading states', () => {
     h.query.isPending = false;
     h.query.isError = true;
     rerender(<ProjectFinancesSection project={project} />);
-    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load project finances.");
+    expect(screen.getByRole('alert')).toHaveTextContent('Project finances could not be loaded.');
     expect(screen.queryByTestId('spending-setup-prompt')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(h.query.refetch).toHaveBeenCalledOnce();
@@ -745,7 +745,7 @@ describe('ProjectFinancesSection billing kinds (#1471)', () => {
 
     h.query.isPending = false; h.query.isError = true;
     view.rerender(<MemoryRouter><ProjectFinancesSection project={onHandProject} /></MemoryRouter>);
-    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load project finances.");
+    expect(screen.getByRole('alert')).toHaveTextContent('Project finances could not be loaded.');
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(h.query.refetch).toHaveBeenCalledOnce());
 

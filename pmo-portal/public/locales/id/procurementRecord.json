@@ -58,6 +58,19 @@
     "addQuote": "Tambah penawaran",
     "requestQuotes": "Minta penawaran"
   },
+  "holder": {
+    "nextSubmit": "kirim untuk persetujuan.",
+    "nextDecide": "setujui atau kembalikan.",
+    "nextReceive": "catat penerimaan.",
+    "finance": "Keuangan",
+    "nextPay": "bayar."
+  },
+  "facts": {
+    "project": "Proyek",
+    "supplier": "Supplier",
+    "total": "Nilai total",
+    "hiddenFix": "Minta akses ke admin"
+  },
   "meta": {
     "raisedBy": "Diajukan oleh"
   },
@@ -145,7 +158,7 @@
     "due": "Jatuh tempo {{date}}",
     "overdue": "Terlambat {{days}} hari · jatuh tempo {{date}}",
     "budgetLoading": "Memuat sinyal anggaran",
-    "budgetUnavailable": "Anggaran proyek tidak dapat dimuat",
+    "budgetUnavailable": "Anggaran proyek tidak dapat dimuat.",
     "currencyUnavailable": "Perbandingan anggaran tidak tersedia untuk mata uang ini",
     "amountUnavailable": "Perbandingan anggaran tidak tersedia untuk jumlah ini",
     "noBudget": "Tidak ada anggaran aktif untuk proyek ini",

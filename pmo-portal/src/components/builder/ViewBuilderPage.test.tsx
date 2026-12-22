@@ -311,7 +311,7 @@ describe('ViewBuilderPage — guard states', () => {
     mockUseUserView.mockReturnValue({ data: null, isPending: false, isError: true, refetch });
     renderEdit('v1');
 
-    expect(screen.getByRole('alert')).toHaveTextContent(/could not load this view/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/This view could not be loaded/i);
     expect(screen.queryByText(/view not found/i)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(refetch).toHaveBeenCalledTimes(1);

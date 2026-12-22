@@ -69,7 +69,7 @@ describe('OrgProcurementGates', () => {
   it('shows a loading state, then an error with retry when the rules cannot be read', async () => {
     h.get.mockRejectedValueOnce(new Error('boom')).mockResolvedValue(OFF);
     renderIt();
-    expect(await screen.findByText('Couldn’t load purchase rules')).toBeInTheDocument();
+    expect(await screen.findByText('Purchase rules could not be loaded.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findAllByRole('switch')).toHaveLength(4);
   });

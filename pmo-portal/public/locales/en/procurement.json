@@ -1,4 +1,7 @@
 {
+  "recordPlural": "procurements",
+  "orphanCountNoun_one": "document",
+  "orphanCountNoun_other": "documents",
   "listCountSummary": "{{count}} purchases, {{approval}} need approval",
   "quoteComparison": {
     "selected": "Selected",
@@ -118,7 +121,7 @@
   "gates": {
     "heading": "Purchase rules",
     "intro": "All off: a purchase can start at any step.",
-    "loadError": "Couldn’t load purchase rules",
+    "loadError": "Purchase rules could not be loaded.",
     "onlyAdmin": "Only an Admin can change this.",
     "request_before_order": "Request required before order",
     "approval_before_order": "Approval required before order",
@@ -364,7 +367,7 @@
     "selectionDescription": "The selected quote sets the procurement value and supplier. If it is above the approved amount, the procurement goes back for approval."
   },
   "approvalRow": {
-    "evidenceFailureTitle": "Couldn't load decision evidence",
+    "evidenceFailureTitle": "Decision evidence could not be loaded.",
     "nextItem": "Next: {{title}}",
     "attachments": "Attachments",
     "decisionFor": "Decision for {{title}}",
@@ -377,7 +380,7 @@
     "approveTitle": "Approve {{title}}?",
     "approvedDetail": "{{title}} has been approved",
     "open": "Open procurement",
-    "loadError": "Couldn't load procurement details",
+    "loadError": "Procurement details could not be loaded.",
     "approved": "Procurement approved",
     "approveDescription": "Approve {{title}} ({{amount}})? This will advance the procurement to the ordering stage.",
     "rejectionComment": "Rejection comment",
@@ -385,7 +388,8 @@
     "rejectSubject": "purchase request",
     "returnShort": "Return",
     "returned": "Procurement returned",
-    "returnedDetail": "{{title}} has been returned"
+    "returnedDetail": "{{title}} has been returned",
+    "details": "Details"
   },
   "decisionSupport": {
     "projectBudget": "Project budget",
@@ -420,7 +424,9 @@
     "otherReservedCurrencies": "Approved, not yet ordered. Other currencies: {{amounts}}",
     "beforeTax": "Before tax",
     "budgetUnavailable": "Budget unavailable: budget impact can't be shown right now.",
-    "noActiveBudget": "No active budget set for this project."
+    "noActiveBudget": "No active budget set for this project.",
+    "percentUsed": "{{pct}}% used",
+    "figures": "Budget figures"
   },
   "headerEdit": {
     "heading": "Edit procurement details",
@@ -429,7 +435,7 @@
     "save": "Save procurement"
   },
   "preview": {
-    "loadErrorTitle": "Couldn't load procurement details"
+    "loadErrorTitle": "Procurement details could not be loaded."
   },
   "procurementDetail": {
     "decisionBar": "Procurement decisions",
@@ -455,7 +461,7 @@
       "noBoq": "This project has no BoQ items yet.",
       "line": "{{item}} ({{unit}})",
       "rate": "Rate {{rate}}",
-      "loadError": "Could not load project BoQ items."
+      "loadError": "Project BoQ items could not be loaded."
     },
     "attribute": {
       "title": "Attribute lines to bill {{number}}",
@@ -466,7 +472,7 @@
     },
     "lines": {
       "title": "Subcontract BoQ lines",
-      "loadError": "Could not load the subcontract position.",
+      "loadError": "The subcontract position could not be loaded.",
       "retry": "Retry",
       "setLines": "Set BoQ lines",
       "empty": "No BoQ lines issued",
@@ -481,7 +487,7 @@
       "issued": "BoQ lines issued",
       "notOnPoAge_one": "verified, not on PO for {{count}} day",
       "notOnPoAge_other": "verified, not on PO for {{count}} days",
-      "draftLoadError": "Could not load draft BoQ lines."
+      "draftLoadError": "Draft BoQ lines could not be loaded."
     },
     "exceptions": {
       "reason": {
@@ -494,7 +500,7 @@
     "acceptance": {
       "record": "Record acceptance",
       "title": "Acceptances",
-      "loadError": "Could not load the acceptances.",
+      "loadError": "The acceptances could not be loaded.",
       "empty": "No acceptances recorded",
       "document": "Signed document: {{title}}",
       "documentLabel": "Signed document:",
@@ -565,7 +571,7 @@
     },
     "variations": {
       "title": "Cost variations",
-      "loadError": "Could not load cost variations.",
+      "loadError": "Cost variations could not be loaded.",
       "empty": "No cost variations requested",
       "request": "Request variation",
       "preWorkAction": "Pre-work",
@@ -640,7 +646,7 @@
       "workOrdersLoading": "Loading project work orders…",
       "workOrdersLoadError": "Project work orders could not be loaded.",
       "workOrderHeading": "Cost variations",
-      "workOrderLoadError": "Could not load cost variations.",
+      "workOrderLoadError": "Cost variations could not be loaded.",
       "workOrderEmpty": "No linked cost variations",
       "approveTitle": "Approve this variation?",
       "rejectTitle": "Reject this variation?",
@@ -797,7 +803,7 @@
   "threeWayMatch": {
     "title": "Three-way match · {{bill}}",
     "approve": "Approve exception",
-    "loadError": "Couldn't load this bill's match",
+    "loadError": "This bill's match could not be loaded.",
     "heldLine": "Payments on this purchase are held until this bill matches or an exception is approved.",
     "notApplicableLine": "This bill is outside the three-way match.",
     "reasons": "Why it is held",
@@ -863,7 +869,7 @@
       "saved": "Lines saved.",
       "done": "Done",
       "save": "Save lines",
-      "loadError": "Couldn't load the order lines",
+      "loadError": "The order lines could not be loaded.",
       "noItems": "This purchase has no ordered items to match against.",
       "billHelp": "Enter the quantity and rate this bill charges for each ordered item. Leave a quantity empty to leave the item off.",
       "receiptHelp": "Enter the quantity this receipt received for each ordered item. Leave a quantity empty to leave the item off.",
@@ -987,7 +993,7 @@
     "title": "Purchase Order",
     "print": "Print",
     "back": "Back",
-    "error": "Couldn't load this purchase order",
+    "error": "This purchase order could not be loaded.",
     "notFound": "Purchase order not found",
     "notAvailable": "Purchase order printing is not enabled for your organisation.",
     "selectCollector": "Authorised collector",
@@ -1019,7 +1025,7 @@
   "poSettings": {
     "heading": "Purchase order printing",
     "subline": "Enable printable purchase orders, then set the signature blocks and the people authorised to collect goods.",
-    "loadError": "Couldn't load purchase order settings",
+    "loadError": "Purchase order settings could not be loaded.",
     "enablePrintHelp": "Shows the print action on purchase orders and lets a printed copy name who may collect the goods.",
     "collectorsHeading": "Authorised collectors",
     "collectorsHelp": "Named people who may collect purchased goods from a supplier. If the list is empty, the document prints an open line to be filled in by hand.",
@@ -1045,7 +1051,7 @@
     "conflict": "A saved tolerance changed. Reset to see the latest values before editing again.",
     "resetDraft": "Reset",
     "heading": "Three-way match",
-    "loadError": "Couldn’t load the three-way match setting",
+    "loadError": "The three-way match setting could not be loaded.",
     "switch": "Check vendor bills against the order and receipts before payment",
     "switchHelp": "Bills recorded before you switch this on are not matched.",
     "quantityTolerance": "Quantity tolerance (%)",
@@ -1064,7 +1070,7 @@
     "heading": "Payment channels",
     "intro": "Record how each purchase request will be paid. Edit the list of channels here.",
     "onlyAdmin": "Only an Admin can change this.",
-    "loadError": "Couldn’t load payment channels",
+    "loadError": "Payment channels could not be loaded.",
     "saving": "Saving…",
     "saved": "Saved",
     "listLabel": "Channels",
@@ -1086,8 +1092,8 @@
     "saveChannel": "Save channel",
     "fieldSaved": "Payment channel saved",
     "columnHeader": "Payment channel",
-    "listLoadError": "Could not load payment channels.",
-    "currentLoadError": "Could not load this payment channel."
+    "listLoadError": "Payment channels could not be loaded.",
+    "currentLoadError": "This payment channel could not be loaded."
   },
   "linePlanning": {
     "noCategoriesHere": "No categories yet. An Admin adds them under Line planning in Accounting setup.",
@@ -1102,7 +1108,7 @@
     "retireTitle": "Retire this category?",
     "retireBody": "It stays on lines that already carry it and can no longer be chosen.",
     "retireConfirm": "Retire category",
-    "loadError": "Couldn’t load line planning",
+    "loadError": "Line planning could not be loaded.",
     "onlyAdmin": "Only an Admin can change this.",
     "saved": "Saved",
     "noCategories": "No categories yet.",
@@ -1123,7 +1129,7 @@
     }
   },
   "lineWorkOrders": {
-    "loadError": "Could not load this project’s work orders.",
+    "loadError": "This project’s work orders could not be loaded.",
     "field": "Work order for {{line}}",
     "disciplineField": "Discipline for {{line}}",
     "noDiscipline": "No discipline",
@@ -1140,7 +1146,7 @@
   "orderRoles": {
     "heading": "Who can order purchases",
     "subline": "Admin, Executive, Project Manager and Finance can always order. Name built-in roles whose holders may also raise and send purchase orders, for approved purchases only.",
-    "loadError": "Couldn’t load who can order purchases",
+    "loadError": "Who can order purchases could not be loaded.",
     "none": "No built-in role is named, so only the access levels above can order.",
     "remove": "Remove",
     "removeNamed": "Remove {{role}}",
@@ -1160,8 +1166,8 @@
     "settingHeading": "Order needed-by date",
     "settingHelp": "When on, an order cannot be sent to the supplier until it has a needed-by date. Orders created before you turn this on are not blocked.",
     "settingLabel": "Require a needed-by date before an order is sent",
-    "loadError": "Couldn’t load this setting",
-    "valueLoadError": "Couldn’t load this order’s needed-by date"
+    "loadError": "This setting could not be loaded.",
+    "valueLoadError": "This order’s needed-by date could not be loaded."
   },
   "linePlan": {
     "line": "Line",
@@ -1177,7 +1183,7 @@
     "partialSave": "Saved: {{saved}}. Save not confirmed: {{unconfirmed}}. Not attempted: {{unattempted}}. {{reason}}"
   },
   "linkedDocuments": {
-    "error": "Couldn't load linked accounting documents"
+    "error": "Linked accounting documents could not be loaded."
   },
   "viTaxRequiredHint": "State the tax treatment and the tax amount to record this invoice — enter 0 if there is no tax. Whether the amount already includes tax cannot be worked out afterwards.",
   "quoteTotalInvalid": "Quoted total must be greater than 0 with no more than 2 decimal places.",

@@ -51,6 +51,19 @@ export interface InvoiceWaitingRoleLabels {
   role: (role: string) => string;
 }
 
+/** A named route: each person is spoken as "<name>, <role>"; a blank server name falls back to the role word. */
+export function invoiceApproverNames(route: InvoiceApprovalRoute, labels: InvoiceWaitingRoleLabels): string[] {
+  const people: string[] = [];
+  if (route.routeKind !== 'named') return people;
+  for (const approver of route.approvers) {
+    const role = labels.role(approver.role)?.trim() || approver.role;
+    const name = approver.name.trim();
+    const who = name ? (role ? `${name}, ${role}` : name) : role;
+    if (who && !people.includes(who)) people.push(who);
+  }
+  return people;
+}
+
 /**
  * Words the route for the requester. Every name and role is a fact the database returned: the eligible
  * Finance/Admin people the transition would let approve the invoice, already minus the primary author and
@@ -72,14 +85,7 @@ export function invoiceWaitingForText(
     return t('finance:invoice.waiting.nobody', 'No other Finance or Admin can approve this invoice right now.');
   }
 
-  // A named route: each person is spoken as "<name>, <role>"; a blank server name falls back to the role word.
-  const people: string[] = [];
-  for (const approver of route.approvers) {
-    const role = labels.role(approver.role)?.trim() || approver.role;
-    const name = approver.name.trim();
-    const who = name ? (role ? `${name}, ${role}` : name) : role;
-    if (who && !people.includes(who)) people.push(who);
-  }
+  const people = invoiceApproverNames(route, labels);
   // The server always names at least one person on a named route; a body without one is not a route to
   // show (showing "nobody" would be a claim it did not make).
   if (people.length === 0) return null;

@@ -197,7 +197,7 @@ const PayablesPage: React.FC = () => {
         return agePending
           ? <span aria-label={t('ui.listState.loading', 'Loading…')} className="text-muted-foreground">…</span>
           : ageError
-            ? <span title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} className="text-muted-foreground">—</span>
+            ? <span title={t('financeHub:hub.positionError', 'Balance ageings could not be loaded.')} className="text-muted-foreground">—</span>
             : row.ageDays === null ? null : isLateAge
             // Late in words, not only in colour: the pill reads "100 days overdue" to a screen reader.
             ? <StatusPill variant="overdue" data-testid="payables-late-age" className={isMostUrgentLateRow(lateRows, row) ? 'font-semibold' : undefined}>{t('financeHub:hub.daysSinceInvoice', '{{count}} days', { count: row.ageDays })}<span className="sr-only">{' '}{t('financeHub:hub.overdueWord', 'overdue')}</span></StatusPill>
@@ -309,7 +309,7 @@ const PayablesPage: React.FC = () => {
         <h2 className="mb-2 text-[14px] font-semibold">{t('financeHub:hub.invoiceAge', 'Invoice age')}</h2>
         <ListState variant="loading" shape="chart" rows={1} className="p-0" loadingLabel={t('ui.listState.loading', 'Loading…')} />
       </section></div>}
-      {ageingError && !isError && !overdueFilter && <ListState variant="error" title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} onRetry={payablesPosition.retryAge} className="mb-5" />}
+      {ageingError && !isError && !overdueFilter && <ListState variant="error" title={t('financeHub:hub.positionError', 'Balance ageings could not be loaded.')} onRetry={payablesPosition.retryAge} className="mb-5" />}
       {!ageingPending && !ageingError && <div className={AGEING_PANEL}><AgeingStrip band kind="payables" flush compact payablesStatusColors heading={t('financeHub:hub.invoiceAge', 'Invoice age')} ariaLabel={t('finance:area.payablesAgeingBasis', 'Invoice age, by days')} values={payablesPosition.payablesAgeing} unknownCounts={payablesPosition.payablesUnknownAgeing} /></div>}
     </div>,
   };
@@ -378,7 +378,7 @@ const PayablesPage: React.FC = () => {
       <div className="flex min-w-0 flex-col">
       {isError && <ListState
         variant="error"
-        title={t('financeHub:hub.payablesLoadError', "Couldn't load supplier invoices")}
+        title={t('financeHub:hub.payablesLoadError', 'Supplier invoices could not be loaded.')}
         onRetry={payablesPosition.retry}
         className="mb-5"
       />}
@@ -407,7 +407,7 @@ const PayablesPage: React.FC = () => {
           : overdueFilter ? t('financeHub:hub.noOverduePayablesMatch', 'No supplier invoices over 90 days match the current filters.')
           : statusFilter ? t('financeHub:hub.fix.payables.noStatusMatch', 'No supplier invoices match this status.')
           : search ? t('financeHub:hub.noPayablesMatch', 'No payables match this search.') : t('financeHub:hub.noPayables', 'No supplier invoices waiting to be paid.')}
-        errorTitle={overdueFilter && ageError && !isError ? t('financeHub:hub.positionError', "Couldn't load balance ageings") : t('financeHub:hub.payablesLoadError', "Couldn't load supplier invoices")}
+        errorTitle={overdueFilter && ageError && !isError ? t('financeHub:hub.positionError', 'Balance ageings could not be loaded.') : t('financeHub:hub.payablesLoadError', 'Supplier invoices could not be loaded.')}
         onRetry={overdueFilter && ageError && !isError ? payablesPosition.retryAge : payablesPosition.retry}
         accessibleName={t('financeHub:hub.payablesTable', 'Supplier invoices waiting to be paid')}
         tableId="finance-payables-table"

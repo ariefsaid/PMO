@@ -11,6 +11,8 @@
     "settingsView": "Settings view",
     "tableView": "Table view",
     "columns": "Columns",
+    "sort": "Sort",
+    "sortDefault": "Sort",
     "resetColumns": "Reset columns",
     "group": "Group",
     "export": "Export",
@@ -54,6 +56,8 @@
     "groupBy": "Group by",
     "none": "None",
     "rowsPerPage": "Rows per page",
+    "countAll": "{{total}} {{noun}}",
+    "countOf": "{{shown}} of {{total}} {{noun}}",
     "noGrouping": "No grouping",
     "searchPlaceholder": "Search…",
     "searchAria": "Search this list",
@@ -77,5 +81,27 @@
     "overview": "Overview",
     "openFullPage": "Open full page",
     "updated": "Updated {{when}}"
+  },
+  "recordHeader": {
+    "history": "History",
+    "holderLoading": "Loading holder",
+    "holderFailed": "Could not load who holds this record.",
+    "retry": "Retry",
+    "heldBy": "Held by",
+    "next": "Next:",
+    "onlyCanAct": "Only {{who}} can do this.",
+    "heldByNone": "Held by no one. No next step.",
+    "loading": "Loading…",
+    "failed": "Could not load",
+    "unknown": "Not yet known",
+    "hiddenFigures_one": "{{count}} figure hidden for your role: {{figures}}",
+    "hiddenFigures_other": "{{count}} figures hidden for your role: {{figures}}",
+    "heldByNoneShort": "Held by no one."
+  },
+  "listState": {
+    "noMatch": "No {{record}} match these filters.",
+    "noMatchDefault": "Nothing matches these filters.",
+    "empty": "No {{record}} yet.",
+    "clearAllFilters": "Clear all filters"
   }
 }

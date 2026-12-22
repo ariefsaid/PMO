@@ -197,7 +197,7 @@ describe('ProjectSearchField (#3553)', () => {
   it('a failed name read keeps the saved id, never shows No project, and a guarded Retry recovers', async () => {
     identities.mockRejectedValueOnce(new Error('down')).mockResolvedValue([{ id: 'p9', name: 'Quay Wall', short_name: 'Quay' }]);
     renderField({ initial: 'p9' });
-    expect(await screen.findByText(/Couldn't load this project's name/)).toBeInTheDocument();
+    expect(await screen.findByText(/This project's name could not be loaded/)).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Project name not loaded');
     expect(screen.getByRole('combobox', { name: 'Project' })).not.toHaveTextContent('No project');
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));

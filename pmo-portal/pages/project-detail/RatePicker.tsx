@@ -41,7 +41,7 @@ export default function RatePicker({ projectId, today, currency, onChange, initi
     onChange(itemId ? { itemId, variantId, asOf, rate: current?.rate ?? null, ...(picked ? { item: { itemCode: picked.item_code ?? '', description: picked.description ?? '', unit: picked.unit ?? '' } } : {}) } : null);
   }, [itemId, variantId, asOf, current, picked, onChange]);
   if (status === 'loading') return <p role="status">{t('rateCatalogue.loading', 'Loading rates…')}</p>;
-  if (status === 'error') return <div role="alert">{t('rateCatalogue.loadError', 'Could not load rates')} <Button variant="outline" onClick={() => setRetryCount((count) => count + 1)}>{t('rateCatalogue.retry', 'Retry')}</Button></div>;
+  if (status === 'error') return <div role="alert">{t('rateCatalogue.loadError', 'Rates could not be loaded.')} <Button variant="outline" onClick={() => setRetryCount((count) => count + 1)}>{t('rateCatalogue.retry', 'Retry')}</Button></div>;
   return <div className="space-y-3">
     <Combobox searchSurface="rate-item-picker" module="projects" label={t('rateCatalogue.pickItem', 'Catalogue item')} value={itemId || null} selectedOption={items.find((i) => i.id === itemId) ? { value: itemId, label: items.find((i) => i.id === itemId)?.description ?? '' } : null} loadOptions={async () => items.map((i) => ({ value: i.id, label: `${i.item_code} · ${i.description}` }))} onChange={setItemId} clearable onClear={() => setItemId('')} />
     {itemId && <>

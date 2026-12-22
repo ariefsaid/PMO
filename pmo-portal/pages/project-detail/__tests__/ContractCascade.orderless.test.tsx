@@ -663,7 +663,7 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     h.billing = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
     renderCascade('/', <div data-testid="child-content">Customer orders</div>);
     expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load the contract")).not.toBeInTheDocument();
+    expect(screen.queryByText('The contract could not be loaded.')).not.toBeInTheDocument();
     expect(screen.getByTestId('child-content')).toBeInTheDocument();
   });
 

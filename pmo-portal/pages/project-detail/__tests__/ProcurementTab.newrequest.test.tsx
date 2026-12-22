@@ -150,7 +150,7 @@ describe('project procurement tab', () => {
 
   it('shows the shared empty state with a create action on a project with no procurement', () => {
     renderTab('Project Manager');
-    expect(screen.getByText('No procurements yet')).toBeInTheDocument();
+    expect(screen.getByText('No procurements yet.')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /new procurement/i }).length).toBeGreaterThan(0);
   });
 

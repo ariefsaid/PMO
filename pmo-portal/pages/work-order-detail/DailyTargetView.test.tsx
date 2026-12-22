@@ -183,7 +183,7 @@ describe('DailyTargetView (#2672)', () => {
     unmount();
     state.query = { data: undefined, isPending: false, isError: true, error: { code: 'XX' }, refetch: vi.fn() };
     render(<DailyTargetView workOrderId="w" />);
-    expect(screen.getByText("Couldn't load the daily target")).toBeTruthy();
+    expect(screen.getByText('The daily target could not be loaded.')).toBeTruthy();
   });
   it('AC-WDT-013 renders Bahasa Indonesia strings', () => {
     setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' });

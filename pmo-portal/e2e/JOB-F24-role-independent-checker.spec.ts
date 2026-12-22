@@ -62,7 +62,9 @@ test('JOB-F24 submitted daily report cannot be validated by author or non-valida
     await expect(page.getByTestId('dsr-photos')).toContainText('daily-form.png', { timeout: 20_000 });
     await page.getByRole('button', { name: 'Submit' }).click();
     await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted', { timeout: 15_000 });
-    await expect(page.getByRole('button', { name: 'Withdraw' })).toBeVisible();
+    await page.getByRole('button', { name: 'Report actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Withdraw' })).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'Validate', exact: true })).toHaveCount(0);
 
     // 2. Another field role without validation authority sees the submitted report read-only with no Validate button.

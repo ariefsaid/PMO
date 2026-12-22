@@ -286,7 +286,7 @@ const Materials: React.FC = () => {
     >
       {state === 'loading' && <ListState variant="loading" shape="table" rows={6} framed />}
       {state === 'error' && (
-        <ListState variant="error" title={t('materialList.states.errorTitle', "Couldn't load the materials")} sub={t('setup.states.errorSub')} retryLabel={t('setup.actions.retry')} retrying={itemRetry.retrying} onRetry={() => { itemRetry.button.onClick(); retryLookups(); }} />
+        <ListState variant="error" title={t('materialList.states.errorTitle', 'The materials could not be loaded.')} sub={t('setup.states.errorSub')} retryLabel={t('setup.actions.retry')} retrying={itemRetry.retrying} onRetry={() => { itemRetry.button.onClick(); retryLookups(); }} />
       )}
       {missing && (state === 'empty' || state === undefined) && (
         <div data-testid={tagsDown ? 'stock-tags-unavailable' : undefined}>
@@ -317,9 +317,9 @@ const Materials: React.FC = () => {
             tableId="stock-materials"
             accessibleName={t('materialList.title', 'Materials')}
             state={rows.length === 0 ? 'empty' : undefined}
-            emptyTitle={t('materialList.table.emptyTitle', 'No materials match your filters')}
+            emptyTitle={t('materialList.table.emptyTitle', 'No materials match these filters.')}
             emptyActionVariant="outline"
-            emptyAction={{ label: t('materialList.table.clear', 'Clear filters'), onClick: clearAll }}
+            emptyAction={{ label: t('materialList.table.clear', 'Clear all filters'), onClick: clearAll }}
           />
         </>
       )}

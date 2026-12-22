@@ -53,6 +53,7 @@ vi.mock('@/src/lib/repositories', async (importOriginal) => {
   return { repositories: { ...actual.repositories, task: { ...actual.repositories.task, findOpenForRecord: async () => null } } };
 });
 
+import { setPricesHidden } from '@/src/lib/priceReadPath';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { jobTap, resetJobTap } from '@/src/test/jobTap';
@@ -1121,7 +1122,7 @@ describe('Action bar covers mid-flow transitions', () => {
     first.unmount();
     detailState.data = { ...baseProcurement, status: 'Requested', requested_by_id: 'u-alice' };
     renderPage('proc-001', 'files');
-    expect(screen.getAllByText('Waiting for project manager or Finance').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('procurement-holder')).toHaveTextContent('Held by project manager or Finance. Next: approve it or return it.');
     expect(screen.queryByTestId('ledger-capture-open')).not.toBeInTheDocument();
   });
 
@@ -2213,7 +2214,7 @@ describe('AC-1404: procurement detail composition and role-safe actions', () => 
 
     detailState.data = { ...baseProcurement, requested_by_id: 'u-alice' };
     renderPage();
-    expect(screen.getAllByText(/^Waiting for project manager or Finance/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId('procurement-holder').at(-1)!).toHaveTextContent('Held by project manager or Finance. Next: approve it or return it.');
   });
 
   it('AC-1404: Engineer sees no supplier-invoice or payment amounts', () => {
@@ -2344,8 +2345,9 @@ describe('Procurement detail restructure fixes', () => {
 
     renderPage();
 
-    const band = screen.getByTestId('procurement-band');
-    expect(within(band).getByText('Waiting for project manager or Finance')).toBeInTheDocument();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByTestId('procurement-holder')).toHaveTextContent('Held by project manager or Finance. Next: approve it or return it.');
+    expect(within(header).getByTestId('procurement-holder')).toHaveTextContent('Only project manager or Finance can do this.');
     expect(screen.queryByTestId('sod-ready-hint')).toBeNull();
   });
 
@@ -2384,7 +2386,7 @@ describe('Procurement detail restructure fixes', () => {
         approvalRoute: { procurementId: 'proc-001', route: 'org', reason: 'within_budget', approvers: [{ id: 'u-ed', fullName: 'Edi Direktur' }], requestAmount: 60000000, lineBudget: null, lineUsed: null },
       };
       renderPage();
-      expect(screen.getAllByText(/Waiting for Edi Direktur, senior approver/).length).toBeGreaterThan(0);
+      expect(screen.getByTestId('procurement-holder')).toHaveTextContent('Held by Edi Direktur, senior approver. Next: approve it or return it.');
     });
 
     it('the printable purchase order is a visible action beside the order, not only inside the More menu', () => {
@@ -2460,7 +2462,7 @@ describe('AC-WAIT-071/073: who an Ordered purchase is assigned to', () => {
     mockEffectiveRole = 'Engineer'; mockRealRole = 'Admin';
     renderPage();
     expect(receiptWaiting.calls.at(-1)).toEqual(['delivery_record', 'proc-001', false]);
-    expect(screen.queryByText(/^Waiting for /)).toBeNull();
+    expect(screen.queryByTestId('procurement-holder')).toBeNull();
     mockRealRole = null;
     mockEffectiveRole = 'Finance';
   });
@@ -2477,22 +2479,21 @@ describe('AC-WAIT-071/073: who an Ordered purchase is assigned to', () => {
       routeKind: 'delivery_record',
     };
     renderPage();
-    const line = screen.getByText(/^Waiting for Ada Admin/);
-    expect(line.textContent).toBe('Waiting for Ada Admin or Oscar Requester or Pia PM, Admin or Engineer or Project Manager');
+    expect(screen.getByTestId('procurement-holder')).toHaveTextContent('Held by Ada Admin or Oscar Requester or Pia PM, Admin or Engineer or Project Manager. Next: record the receipt.');
   });
 
   it('does not repeat the wait for the requester who already has the receipt action', () => {
     detailState.data = { ...orderedProcurement, requested_by_id: 'u-alice' };
     receiptWaiting.data = { approvers: [{ id: 'u-alice', name: 'Alice Manager', role: 'Engineer' }], routeKind: 'delivery_record' };
     renderPage();
-    expect(screen.queryByText(/^Waiting for Alice Manager/)).toBeNull();
+    expect(screen.queryByTestId('procurement-holder')).toBeNull();
   });
 
   it('says nothing while the route is still being read', () => {
     detailState.data = { ...orderedProcurement, requested_by_id: 'u-other' };
     receiptWaiting.isPending = true;
     renderPage();
-    expect(screen.queryByText(/^Waiting for/)).toBeNull();
+    expect(screen.queryByTestId('procurement-holder')).toBeNull();
   });
 
   it('says nothing rather than inventing a person when the route names nobody', () => {
@@ -2500,7 +2501,7 @@ describe('AC-WAIT-071/073: who an Ordered purchase is assigned to', () => {
     detailState.data = { ...orderedProcurement, requested_by_id: 'u-other' };
     receiptWaiting.data = { approvers: [], routeKind: 'delivery_record' };
     renderPage();
-    expect(screen.queryByText(/^Waiting for/)).toBeNull();
+    expect(screen.queryByTestId('procurement-holder')).toBeNull();
   });
 
   it('offers a retry when the route could not be read', async () => {
@@ -2508,8 +2509,8 @@ describe('AC-WAIT-071/073: who an Ordered purchase is assigned to', () => {
     detailState.data = { ...orderedProcurement, requested_by_id: 'u-other' };
     receiptWaiting.isError = true;
     renderPage();
-    const band = screen.getByTestId('procurement-band');
-    await userEvent.click(within(band).getByRole('button', { name: 'Retry' }));
+    const header = screen.getByTestId('record-header');
+    await userEvent.click(within(header).getByRole('button', { name: 'Retry' }));
     expect(receiptWaiting.refetch).toHaveBeenCalled();
   });
 });
@@ -2519,7 +2520,7 @@ it('withholds incomplete detail figures and retries failed accounting documents'
   Object.assign(detailState, { data: orderedProcurement, isPending: false, isError: false, error: null });
   linkedDocsState.isError = true;
   renderPage();
-  expect(screen.getByText("Couldn't load linked accounting documents")).toBeInTheDocument();
+  expect(screen.getByText('Linked accounting documents could not be loaded.')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
   expect(linkedDocsState.refetch).toHaveBeenCalled();
 });
@@ -2645,5 +2646,36 @@ describe('AP-2 real payment page boundaries', () => {
       await waitFor(() => expect(ap2Test.transition).toHaveBeenCalledTimes(2));
       await waitFor(() => expect(events()).toEqual([['user_job_started', { job_id: 'AP-2' }], ['user_job_done', { job_id: 'AP-2', duration_ms: expect.any(Number) }]]));
     }
+  });
+});
+
+describe('procurement record header: held line, key facts, hidden figures', () => {
+  it('shows the project, supplier and total as key facts and the requester as holder of a draft', () => {
+    mockEffectiveRole = 'Finance';
+    detailState.data = { ...baseProcurement, status: 'Draft', requested_by_id: 'u-other', requested_by: { full_name: 'Rina Requester' }, total_value: 1500, currency: 'USD' };
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getByTestId('procurement-holder')).toHaveTextContent('Held by Rina Requester. Next: submit it for approval.');
+    expect(header.getByText('Project')).toBeVisible();
+    expect(header.getByText('Supplier')).toBeVisible();
+    expect(header.getByTestId('procurement-total-fact')).toHaveTextContent('1,500');
+    expect(header.queryByTestId('record-header-hidden-line')).toBeNull();
+    // The stages are a flat band with no card of their own, and the meta line joins its parts with a dot.
+    const band = screen.getByTestId('procurement-stage-row');
+    expect(band.className).not.toMatch(/border|rounded/);
+    expect(within(screen.getByTestId('record-meta')).getByText('·')).toBeInTheDocument();
+  });
+
+  it('names the supplier and total once in the hidden-figure line when the role cannot see prices, and draws neither', () => {
+    mockEffectiveRole = 'Finance';
+    detailState.data = { ...baseProcurement, status: 'Draft', requested_by_id: 'u-other', requested_by: { full_name: 'Rina Requester' } };
+    setPricesHidden(true, true);
+    try {
+      renderPage();
+      const header = within(screen.getByTestId('record-header'));
+      expect(header.getByTestId('record-header-hidden-line')).toHaveTextContent('2 figures hidden for your role: Supplier, Total value · Ask an administrator for access');
+      expect(header.queryByTestId('procurement-total-fact')).toBeNull();
+      expect(header.getByText('Project')).toBeVisible();
+    } finally { setPricesHidden(false, true); }
   });
 });

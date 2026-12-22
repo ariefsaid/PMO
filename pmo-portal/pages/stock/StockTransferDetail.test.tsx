@@ -254,7 +254,7 @@ describe('StockTransferDetail who it is assigned to (#1122 Waiting 3, AC-WAIT-07
     h.waiting.data = { approvers: [{ id: 'keeper', name: 'Keeper Kasim', role: 'Engineer' }], routeKind: 'transfer_receipt' };
     renderPage();
     const line = await screen.findByTestId('transfer-waiting');
-    expect(line.textContent).toBe('Waiting for Keeper Kasim, Engineer');
+    expect(line).toHaveTextContent('Held by Keeper Kasim, Engineer. Next: receive and count the delivery.');
     expect(line.textContent).not.toMatch(/Admin|Finance|Executive/);
   });
 
@@ -269,7 +269,7 @@ describe('StockTransferDetail who it is assigned to (#1122 Waiting 3, AC-WAIT-07
     };
     renderPage();
     const line = await screen.findByTestId('transfer-waiting');
-    expect(line.textContent).toBe('Waiting for Keeper Kasim or Tono Store, Engineer or Finance');
+    expect(line).toHaveTextContent('Held by Keeper Kasim or Tono Store, Engineer or Finance. Next: receive and count the delivery.');
   });
 
   it('never repeats the addressed receiver: the summary already names them', async () => {
@@ -277,7 +277,7 @@ describe('StockTransferDetail who it is assigned to (#1122 Waiting 3, AC-WAIT-07
     h.waiting.data = { approvers: [{ id: 'me', name: 'Dest Keeper', role: 'Engineer' }], routeKind: 'transfer_receipt' };
     renderPage();
     expect(await screen.findByText(/Addressed to Dest Keeper/)).toBeInTheDocument();
-    expect(screen.queryByTestId('transfer-waiting')).toBeNull();
+    expect(screen.getByTestId('transfer-waiting')).toHaveTextContent(/^Held by Dest Keeper\. Next:/);
   });
 
   it('renders exactly the people the server named; the sender is excluded by the route, not re-filtered here', async () => {
@@ -285,7 +285,7 @@ describe('StockTransferDetail who it is assigned to (#1122 Waiting 3, AC-WAIT-07
     h.waiting.data = { approvers: [{ id: 'keeper', name: 'Keeper Kasim', role: 'Engineer' }], routeKind: 'transfer_receipt' };
     renderPage();
     const line = await screen.findByTestId('transfer-waiting');
-    expect(line.textContent).toBe('Waiting for Keeper Kasim, Engineer');
+    expect(line).toHaveTextContent('Held by Keeper Kasim, Engineer.');
     expect(line.textContent).not.toContain('me');
   });
 
@@ -293,14 +293,14 @@ describe('StockTransferDetail who it is assigned to (#1122 Waiting 3, AC-WAIT-07
     h.transfer = transfer({ sentBy: 'me', toUserId: null });
     h.waiting.data = { approvers: [], routeKind: 'transfer_receipt' };
     renderPage();
-    expect(screen.queryByTestId('transfer-waiting')).toBeNull();
+    expect(screen.getByTestId('transfer-waiting')).not.toHaveTextContent('Held by');
   });
 
   it('says nothing while the route is still being read', () => {
     h.transfer = transfer({ sentBy: 'me', toUserId: null });
     h.waiting.isPending = true;
     renderPage();
-    expect(screen.queryByTestId('transfer-waiting')).toBeNull();
+    expect(within(screen.getByTestId('transfer-waiting')).getByRole('status', { name: 'Loading holder' })).toBeInTheDocument();
   });
 
   it('offers a retry when the route could not be read, even when a receiver is addressed', async () => {
@@ -372,7 +372,7 @@ describe('StockTransferDetail recorded handovers while the read is pending or fa
   it('a failed confirmation read shows the failure with one Retry, not the empty message', async () => {
     h.confirm.error = true;
     renderPage();
-    expect(await screen.findByText('Handover confirmations could not load.')).toBeInTheDocument();
+    expect(await screen.findByText('Handover confirmations could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText(NONE)).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
     expect(screen.getByRole('textbox', { name: /^Counted/ })).toHaveValue('10.000');
@@ -447,5 +447,37 @@ describe('StockTransferDetail E13 STO-3 and CF-SK-2 in the two-step transfer', (
     await userEvent.click(screen.getByRole('button', { name: 'Confirm receipt' }));
     await waitFor(() => expect(h.receive).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(jobTap()).toEqual(['started:STO-3', 'started:CF-SK-2', 'done:STO-3', 'done:CF-SK-2']));
+  });
+});
+
+describe('StockTransferDetail record header', () => {
+  it('names who holds a sent transfer and the next step, with the route retry beside it', async () => {
+    h.transfer = transfer({ sentBy: 'me', toUserId: 'me' });
+    h.waiting.isError = true;
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(within(header).getByTestId('transfer-waiting')).getByRole('button', { name: 'Retry' })).toBeVisible();
+  });
+
+  it('says nobody holds a received transfer with nothing short', () => {
+    h.transfer = transfer({ status: 'Received', receivedBy: 'me', receivedAt: '2026-11-20T10:00:00Z', lines: [line({ qtyCounted: '10.000', qtyAccepted: '10.000', qtyRejected: '0' })] });
+    renderPage();
+    expect(within(screen.getByTestId('record-header')).getByTestId('transfer-waiting')).toHaveTextContent('Held by no one. No next step.');
+  });
+
+  it('keeps the received line, proof and note in the header and the four key facts', () => {
+    h.transfer = transfer({ status: 'Received', receivedBy: 'me', receivedAt: '2026-11-20T10:00:00Z', note: 'Gate 2', toUserId: 'me', lines: [line({ qtyCounted: '10.000', qtyAccepted: '10.000', qtyRejected: '0' })] });
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByText('Central store')).toBeVisible();
+    expect(within(header).getByText('Site one')).toBeVisible();
+    expect(within(header).getByText(/Addressed to Dest Keeper/)).toBeVisible();
+    expect(within(header).getByText(/Gate 2/)).toBeVisible();
+    expect(within(header).getByText(/Received by Dest Keeper/)).toBeVisible();
+  });
+
+  it('draws no hidden-figure line: a transfer carries no figure that a role can hide', () => {
+    renderPage();
+    expect(within(screen.getByTestId('record-header')).queryByTestId('record-header-hidden-line')).toBeNull();
   });
 });

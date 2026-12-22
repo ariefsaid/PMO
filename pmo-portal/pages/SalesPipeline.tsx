@@ -195,6 +195,7 @@ const SalesPipeline: React.FC = () => {
           hiddenColumns={columnVisibility.hiddenColumns}
           sort={sort}
           onSort={(key) => setSort((current) => cycleSort(current, key))}
+          onSortChange={setSort}
           groupBy={groupBy}
         />
       </SalesKanbanBoardTaxBasisContext.Provider>

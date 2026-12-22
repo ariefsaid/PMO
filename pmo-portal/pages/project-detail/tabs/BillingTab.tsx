@@ -536,7 +536,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
           state={boq.isPending ? 'loading' : boq.isError ? 'error' : boqRows.length === 0 ? 'empty' : undefined}
           emptyTitle={t('projectDetail.billing.boq.empty', 'No bill of quantities yet')}
           emptySub={t('projectDetail.billing.boq.emptySub', "Add the contract's priced lines to assess progress and bill by quantity.")}
-          errorTitle={t('projectDetail.billing.boq.error', 'Couldn’t load the bill of quantities')}
+          errorTitle={t('projectDetail.billing.boq.error', 'The bill of quantities could not be loaded.')}
           errorSub={t('projectDetail.billing.boq.errorSub', 'Retry, or reopen the project.')}
           onRetry={() => boq.refetch()}
           rowLabel={(row) => t('projectDetail.billing.boq.openLine', 'Open {{item}} contract line', { item: `${row.item_code} — ${row.description}` })}
@@ -641,7 +641,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
           rowKey={(row) => row.id}
           state={claims.isPending ? 'loading' : claims.isError ? 'error' : claimRows.length === 0 ? 'empty' : undefined}
           emptyTitle={t('projectDetail.billing.claims.empty', 'No billing claims yet')}
-          errorTitle={t('projectDetail.billing.claims.error', 'Couldn’t load the billing claims')}
+          errorTitle={t('projectDetail.billing.claims.error', 'The billing claims could not be loaded.')}
           errorSub={t('projectDetail.billing.claims.errorSub', 'Retry, or reopen the project.')}
           onRetry={() => claims.refetch()}
           rowLabel={(claim) => t('projectDetail.billing.claims.openLabel', 'Open {{kind}} claim from {{date}}', {
@@ -827,7 +827,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
           {billing.isPending ? (
             <ListState variant="loading" rows={2} />
           ) : billing.isError || !summary ? (
-            <ListState variant="error" title={t('projectDetail.billing.summary.error', "Couldn't load billing")} onRetry={() => void billing.refetch()} />
+            <ListState variant="error" title={t('projectDetail.billing.summary.error', 'Billing could not be loaded.')} onRetry={() => void billing.refetch()} />
           ) : (
             <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <Figure testId="billing-contract" label={t('projectDetail.billing.summary.contract', 'Contract value')} value={money(summary.contractNet)} source={t('projectDetail.billing.source.contract', 'Source: net contract value from the project billing summary.')} />
@@ -913,8 +913,8 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
       {evidenceFor && (
         <ClaimEvidenceModal documents={documents.data ?? []}
           sourcePending={documents.isPending || claims.isPending}
-          sourceError={documents.isError ? t('projectDetail.billing.evidence.documentsError', "Couldn't load evidence documents")
-            : claims.isError || (!claims.isPending && !evidenceClaim) ? t('projectDetail.billing.evidence.claimError', "Couldn't load the claim") : null}
+          sourceError={documents.isError ? t('projectDetail.billing.evidence.documentsError', 'Evidence documents could not be loaded.')
+            : claims.isError || (!claims.isPending && !evidenceClaim) ? t('projectDetail.billing.evidence.claimError', 'The claim could not be loaded.') : null}
           onRetry={() => { if (documents.isError) void documents.refetch(); if (claims.isError || !evidenceClaim) void claims.refetch(); }}
           attachedDocumentIds={(evidenceClaim?.evidence ?? []).map((e) => e.document_id)}
           onClose={() => setEvidenceFor(null)} onAttach={attachEvidence} onError={fail} />

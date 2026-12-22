@@ -308,7 +308,7 @@ describe('site report record — walk fixes', () => {
     renderPage();
     const progress = within(screen.getByTestId('dsr-progress'));
     const picker = progress.getByRole('combobox', { name: 'Contract item' });
-    const failure = await screen.findByText("Couldn't load saved contract items.", { selector: '[role="alert"]' }, { timeout: 10_000 });
+    const failure = await screen.findByText('Saved contract items could not be loaded.', { selector: '[role="alert"]' }, { timeout: 10_000 });
     expect(picker).toHaveTextContent('Contract item unavailable');
     const note = screen.getByRole('textbox', { name: /^Note$/ });
     await userEvent.type(note, 'Checked on site');
@@ -734,12 +734,12 @@ describe('site report record', () => {
       expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     });
 
-    it('non-waiting states show no line and ask for no route (the read is bound to Submitted)', () => {
+    it('non-waiting states make no waiting claim and ask for no route (the read is bound to Submitted)', () => {
       for (const st of ['draft', 'validated', 'returned'] as const) {
         h.detail = make(st);
         h.routeIdCalls = [];
         const { unmount } = renderPage();
-        expect(screen.queryByTestId('dsr-waiting-for')).toBeNull();
+        expect(screen.getByTestId('dsr-waiting-for')).not.toHaveTextContent('Waiting for');
         expect(h.routeIdCalls.length).toBeGreaterThan(0);
         expect(h.routeIdCalls.every((id) => id === null)).toBe(true);
         unmount();
@@ -1091,5 +1091,66 @@ describe('#3570 interruption and failed saves on the report form', () => {
     expect(await screen.findByTestId('dsr-conflict')).toBeInTheDocument();
     expect(window.localStorage.getItem(KEY)).not.toBeNull();
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SiteReportDetail record header', () => {
+  const holder = () => within(screen.getByTestId('record-header')).getByTestId('dsr-waiting-for');
+
+  it('holds a draft with its author and says the next step', () => {
+    h.detail = make('draft');
+    renderPage();
+    expect(holder()).toHaveTextContent('Held by the author. Next: send the report.');
+  });
+
+  it('holds a returned report with its author and says to fix and resend it', () => {
+    h.detail = make('returned', { returned_reason: 'Wrong date' });
+    renderPage();
+    expect(holder()).toHaveTextContent('Held by the author. Next: fix the report and send it again.');
+  });
+
+  it('keeps the waiting route wording on a submitted report inside the held line', () => {
+    h.detail = make('submitted');
+    h.route = { routeKind: 'finance_admin', approvers: [] };
+    renderPage();
+    expect(holder()).toHaveTextContent('Waiting for Finance or Admin. Next: validate the report.');
+  });
+
+  it('says nobody holds a validated report', () => {
+    h.detail = make('validated');
+    renderPage();
+    expect(holder()).toHaveTextContent('Held by no one. No next step.');
+  });
+
+  it('shows the project and date as key facts of the header', () => {
+    h.detail = make('draft');
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByText('Project')).toBeVisible();
+    expect(within(header).getByRole('link', { name: 'Pipeline' })).toHaveAttribute('href', '/projects/p1');
+  });
+
+  it('keeps day revenue as loading or failed in its place, never as a number', () => {
+    h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance'; h.revenuePending = true;
+    const first = renderPage();
+    const fact = within(screen.getByTestId('record-header')).getByText('Day revenue').parentElement!;
+    expect(within(fact).getByRole('status')).toHaveTextContent('Loading');
+    first.unmount();
+    h.revenuePending = false; h.revenueError = true;
+    renderPage();
+    const failed = within(screen.getByTestId('record-header')).getByText('Day revenue').parentElement!;
+    expect(within(failed).getByText('Could not load')).toBeVisible();
+  });
+
+  it('names the hidden day revenue once, with the fix, for a role that cannot see it', () => {
+    h.detail = make('draft');
+    renderPage();
+    expect(within(screen.getByTestId('record-header')).getByTestId('record-header-hidden-line')).toHaveTextContent('figures hidden for your role: Day revenue, Validated to date · Ask an administrator for access');
+  });
+
+  it('draws no hidden-figure line for a role that sees the revenue', () => {
+    h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance';
+    renderPage();
+    expect(within(screen.getByTestId('record-header')).queryByTestId('record-header-hidden-line')).toBeNull();
   });
 });

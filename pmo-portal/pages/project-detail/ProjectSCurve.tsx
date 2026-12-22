@@ -103,7 +103,7 @@ const ProjectSCurve: React.FC<ProjectSCurveProps> = ({ projectId }) => {
           'projectDetail.scurve.emptySub',
           'Add target dates to your delivery phases to see the planned-vs-actual curve.',
         )}
-        errorTitle={t('projectDetail.scurve.errorTitle', "Couldn't load the progress curve")}
+        errorTitle={t('projectDetail.scurve.errorTitle', 'The progress curve could not be loaded.')}
         errorSub={t(
           'projectDetail.scurve.errorSub',
           'The request failed. Check your connection and try again.',

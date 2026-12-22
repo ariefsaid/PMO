@@ -283,7 +283,7 @@ describe('BudgetProjection — the forward view (AC-BUD-050/051)', () => {
     comparisonMock.mockRejectedValueOnce(new Error('offline'));
     await act(async () => { await view.queryClient.invalidateQueries({ queryKey: key, exact: true }); });
 
-    expect(await screen.findByText('Forecast could not be loaded')).toBeInTheDocument();
+    expect(await screen.findByText('Forecast could not be loaded.')).toBeInTheDocument();
     expect(view.queryClient.getQueryData(key)).toEqual(priorRows);
     expect(screen.queryByRole('dialog', { name: 'Labor' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
@@ -295,7 +295,7 @@ describe('BudgetProjection — the forward view (AC-BUD-050/051)', () => {
     comparisonMock.mockRejectedValue(new Error('comparison offline'));
     renderForecast();
 
-    expect(await screen.findByText('Forecast could not be loaded')).toBeInTheDocument();
+    expect(await screen.findByText('Forecast could not be loaded.')).toBeInTheDocument();
     const retries = within(screen.getByTestId('budget-forecast-view')).getAllByRole('button', { name: 'Retry' });
     const calendarCalls = calendarMock.mock.calls.length;
     const yearsCalls = yearsMock.mock.calls.length;
@@ -780,7 +780,7 @@ describe('BudgetProjection — the forward view (AC-BUD-050/051)', () => {
   it('surfaces a saved distribution read error without guessing a project scope', async () => {
     distributionMock.mockReturnValue({ data: null, isSuccess: false, isPending: false, isError: true, refetch: vi.fn() });
     renderForecast({ budgetMode: 'whole_project' });
-    expect(await screen.findByText('Saved fiscal-year choices could not be loaded')).toBeInTheDocument();
+    expect(await screen.findByText('Saved fiscal-year choices could not be loaded.')).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -858,7 +858,7 @@ describe('BudgetProjection — the forward view (AC-BUD-050/051)', () => {
   it('H-4 surfaces a failure to read the fiscal years rather than falling back to a guessed year', async () => {
     yearsMock.mockRejectedValue(new Error('boom'));
     renderForecast();
-    expect(await screen.findByText('Saved fiscal-year choices could not be loaded')).toBeInTheDocument();
+    expect(await screen.findByText('Saved fiscal-year choices could not be loaded.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -897,7 +897,7 @@ describe('BudgetProjection — the forward view (AC-BUD-050/051)', () => {
     fetchMock.mockRejectedValueOnce(new Error('boom'));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Fiscal year' }), JSON.stringify({ kind: 'year', year: ERP_FISCAL_YEAR }));
 
-    expect(await screen.findByText('Forecast could not be loaded')).toBeInTheDocument();
+    expect(await screen.findByText('Forecast could not be loaded.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 });

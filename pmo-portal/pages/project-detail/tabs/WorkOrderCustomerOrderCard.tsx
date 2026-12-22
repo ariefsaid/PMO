@@ -313,7 +313,7 @@ const WorkOrderCustomerOrderCard: React.FC<WorkOrderCustomerOrderCardProps> = ({
           <span>{invoicesRead.isError || billingRead.isError
             ? billingRead.isError
               ? t('common:projectDetail.workOrders.billing.loadError', "Couldn't load billing for these work orders")
-              : t('projectDetail.cascade.invoiceError', "Couldn't load invoice figures.")
+              : t('projectDetail.cascade.invoiceError', 'Invoice figures could not be loaded.')
             : invoicesRead.isPending || billingRead.isPending
               ? t('projectDetail.cascade.invoiceLoading', 'Invoice figures are loading.')
               : t('projectDetail.workOrders.billing.figuresIncomplete', 'Invoice figures are incomplete.')}</span>
@@ -354,7 +354,7 @@ const WorkOrderCustomerOrderCard: React.FC<WorkOrderCustomerOrderCardProps> = ({
 
       {!orderLineFactsReady ? (
         lineReadsFailed
-          ? <ListState variant="error" title={t('projectDetail.cascade.error', "Couldn't load the contract")} onRetry={retryLineReads} />
+          ? <ListState variant="error" title={t('projectDetail.cascade.error', 'The contract could not be loaded.')} onRetry={retryLineReads} />
           : <ListState variant="loading" rows={3} />
       ) : hasOrderLines ? (
         <div className="mt-4" data-testid={`wo-lines-table-scroll-${row.id}`}>
@@ -414,8 +414,8 @@ const WorkOrderCustomerOrderCard: React.FC<WorkOrderCustomerOrderCardProps> = ({
       </div>
 
       <div className="mt-4 flex flex-col gap-3">
-        {linesRead.isError && <ListState variant="error" title={t('projectTabs:contractQuantities.workOrders.contractLines.loadError', 'Couldn’t load the contract lines')} onRetry={() => void linesRead.refetch()} />}
-        {acceptancesRead.isError && <ListState variant="error" title={t('projectTabs:contractQuantities.workOrders.acceptances.error', 'Couldn’t load the BASTs')} onRetry={() => void acceptancesRead.refetch()} />}
+        {linesRead.isError && <ListState variant="error" title={t('projectTabs:contractQuantities.workOrders.contractLines.loadError', 'The contract lines could not be loaded.')} onRetry={() => void linesRead.refetch()} />}
+        {acceptancesRead.isError && <ListState variant="error" title={t('projectTabs:contractQuantities.workOrders.acceptances.error', 'The BASTs could not be loaded.')} onRetry={() => void acceptancesRead.refetch()} />}
         {pendingBast && row.status === 'Issued' && (
           <AttentionRow layout="inline" data-testid={`bast-pending-${row.id}`}>
             <span className="text-sm font-medium">{t('projectTabs:contractQuantities.workOrders.acceptances.waitingOn', 'Waiting for Finance or an Admin to confirm')}</span>

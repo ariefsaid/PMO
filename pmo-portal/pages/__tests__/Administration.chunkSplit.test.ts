@@ -54,7 +54,7 @@ describe('Administration shell chunk split (#3243)', () => {
     // Intent starts the panel once the first content is shown (useDeferredRoutePreload), never before it.
     expect(shell()).toMatch(/const preloadSection = \(section: AdministrationSection\) => \{ void SECTION_PANELS\[section\]\.preload\(\); \};/);
     expect(shell()).toMatch(/useDeferredRoutePreload\(preloadSection, useAfterFirstData\(\)\)/);
-    expect(shell()).toMatch(/onPointerOver=\{\(\) => preloadOnIntent\(id\)\}/);
-    expect(shell()).toMatch(/onFocus=\{\(\) => preloadOnIntent\(id\)\}/);
+    expect(shell()).toMatch(/onPointerOver=\{\(\) => entry\.preload && preloadOnIntent\(entry\.preload\)\}/);
+    expect(shell()).toMatch(/onFocus=\{\(\) => entry\.preload && preloadOnIntent\(entry\.preload\)\}/);
   });
 });

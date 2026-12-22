@@ -54,7 +54,7 @@ describe('PlansSection — floor (floor-tests/imprest-float-record.md 19, 21, 24
     const { rerender } = page();
     h.plans = { data: undefined, isPending: false, isError: true, refetch: vi.fn(async () => { h.plans = ok({ rows: [plan()], truncated: false }); rerender(); }) };
     rerender();
-    const alert = screen.getByText("Couldn't load plans").closest('[role="alert"]') as HTMLElement;
+    const alert = screen.getByText('Plans could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Nov 2026')).toBeInTheDocument();
   });

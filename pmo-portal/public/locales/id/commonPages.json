@@ -133,7 +133,7 @@
     },
     "actionItems": {
       "empty": "Belum ada action item. Ketik /action di notulen untuk membuatnya.",
-      "error": "Gagal memuat action item rapat ini.",
+      "error": "Action item rapat ini tidak dapat dimuat.",
       "title": "Action item"
     },
     "archive": "Arsipkan",
@@ -162,7 +162,7 @@
     "delete": "Hapus",
     "error": {
       "sub": "Terjadi kesalahan saat mengambil rapat ini.",
-      "title": "Gagal memuat rapat"
+      "title": "Rapat tidak dapat dimuat."
     },
     "form": {
       "errors": {
@@ -251,7 +251,7 @@
       "empty": "Belum ada aktivitas yang dicatat.",
       "error": {
         "sub": "Permintaan gagal. Coba lagi.",
-        "title": "Gagal memuat aktivitas"
+        "title": "Aktivitas tidak dapat dimuat."
       },
       "logAction": "Catat aktivitas",
       "notes": "Catatan",
@@ -280,7 +280,7 @@
       "empty": "Belum ada kontak",
       "error": {
         "sub": "Terjadi kesalahan. Coba lagi.",
-        "title": "Gagal memuat kontak"
+        "title": "Kontak tidak dapat dimuat."
       },
       "loading": "Memuat…",
       "loadingLabel": "Memuat kontak",
@@ -289,7 +289,7 @@
     "edit": "Ubah",
     "error": {
       "sub": "Terjadi kesalahan saat mengambil data perusahaan ini.",
-      "title": "Gagal memuat perusahaan"
+      "title": "Perusahaan tidak dapat dimuat."
     },
     "field": {
       "clientNumberSegment": "Segmen nomor klien",
@@ -422,12 +422,12 @@
       "emptySub": "Tambahkan kontak pertama Anda untuk mulai mencatat telepon dan email dengan orang yang bekerja sama dengan Anda.",
       "emptyTitle": "Belum ada kontak",
       "errorSub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi.",
-      "errorTitle": "Gagal memuat kontak"
+      "errorTitle": "Kontak tidak dapat dimuat."
     },
     "table": {
-      "clearFilters": "Hapus filter",
+      "clearFilters": "Hapus semua filter",
       "emptySub": "Coba perusahaan lain atau hapus pencarian.",
-      "emptyTitle": "Tidak ada kontak yang cocok dengan filter"
+      "emptyTitle": "Tidak ada kontak yang cocok dengan filter ini."
     },
     "title": "Kontak",
     "toast": {
@@ -454,7 +454,7 @@
       "empty": "Belum ada aktivitas yang dicatat.",
       "error": {
         "sub": "Permintaan gagal. Coba lagi.",
-        "title": "Gagal memuat aktivitas"
+        "title": "Aktivitas tidak dapat dimuat."
       },
       "date": "Tanggal",
       "logAction": "Catat aktivitas",
@@ -487,7 +487,7 @@
     },
     "error": {
       "sub": "Terjadi kesalahan saat mengambil data kontak ini.",
-      "title": "Gagal memuat kontak"
+      "title": "Kontak tidak dapat dimuat."
     },
     "field": {
       "company": "Perusahaan",
@@ -525,7 +525,7 @@
     "unavailable": "Tidak tersedia",
     "loadOlder": "Muat yang lebih lama",
     "retry": "Coba lagi",
-    "error": "Tidak dapat memuat riwayat",
+    "error": "Riwayat tidak dapat dimuat.",
     "filterLabel": "Saring menurut jenis catatan",
     "empty": {
       "title": "Belum ada perubahan tercatat",
@@ -751,7 +751,7 @@
     "downPaymentItemLabel": "Item uang muka",
     "downPaymentItemPlaceholder": "Pilih item ERPNext",
     "downPaymentItemUnavailable": "Item tersimpan tidak ada dalam daftar item saat ini; item tetap tersimpan sampai diganti.",
-    "downPaymentLoadError": "Tidak dapat memuat item uang muka",
+    "downPaymentLoadError": "Item uang muka tidak dapat dimuat.",
     "downPaymentItemsError": "Tidak dapat memuat item ERPNext. Coba lagi.",
     "downPaymentNoItems": "Tidak ada item penjualan ERPNext.",
     "downPaymentRemoteChanged": "Item tersimpan berubah. Perubahan Anda tetap ada; muat ulang nilai tersimpan untuk membuangnya.",
@@ -773,12 +773,12 @@
     "savedChoiceUnavailable": "Nilai tersimpan tidak ada di bagan akun saat ini; nilai tetap tersimpan sampai diganti.",
     "vendorTaxHeading": "Akun pajak invoice supplier",
     "vendorTaxIntro": "Akun untuk PPN masukan (Aset) dan pajak yang dipotong dari invoice supplier (Kewajiban).",
-    "vendorTaxLoadError": "Tidak dapat memuat akun pajak",
+    "vendorTaxLoadError": "Akun pajak tidak dapat dimuat.",
     "vendorTaxRemoteChanged": "Akun tersimpan berubah. Perubahan Anda tetap ada; muat ulang nilai tersimpan untuk membuangnya.",
     "vendorTaxSaved": "Akun pajak supplier disimpan",
     "withholdingHeading": "Potongan pajak pada penerimaan",
     "withholdingIntro": "Akun Aset untuk pajak penghasilan yang dipotong klien. Atur sebelum mencatat penerimaan dengan pemotongan.",
-    "withholdingLoadError": "Tidak dapat memuat akun pajak dibayar di muka",
+    "withholdingLoadError": "Akun pajak dibayar di muka tidak dapat dimuat.",
     "withholdingPlaceholder": "Pilih…",
     "withholdingRemoteChanged": "Akun tersimpan berubah. Perubahan Anda tetap ada; muat ulang nilai tersimpan untuk membuangnya.",
     "withholdingSaved": "Akun potongan pajak penerimaan disimpan"
@@ -883,7 +883,7 @@
     "denied": "Kurs tersedia bagi Keuangan dan Admin.",
     "saved": "Kurs disimpan: {{new}} baru, {{changed}} diubah, {{unchanged}} tidak berubah.",
     "orgCurrencyError": "Mata uang organisasi tidak dapat ditentukan.",
-    "loadError": "Kurs tidak dapat dimuat",
+    "loadError": "Kurs tidak dapat dimuat.",
     "empty": "Belum ada kurs JISDOR",
     "emptyBody": "Unggah riwayat JISDOR untuk menampilkan padanan rupiah.",
     "retry": "Coba lagi",

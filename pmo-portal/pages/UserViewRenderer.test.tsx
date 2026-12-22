@@ -159,7 +159,7 @@ describe('UserViewRenderer — guard states', () => {
   it('AC-VR-019: renders page-level error state with retry when useUserView returns isError=true', () => {
     mockUseUserView.mockReturnValue({ data: undefined, isPending: false, isError: true });
     renderRenderer();
-    expect(screen.getByText(/could not load this view/i)).toBeInTheDocument();
+    expect(screen.getByText(/This view could not be loaded/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
     // Must not show not-found copy (isError should not fall through to not-found guard)
     expect(screen.queryByText(/this view was not found/i)).not.toBeInTheDocument();
@@ -510,8 +510,8 @@ describe('C4: the renderer\'s error and empty states read in Indonesian', () => 
   it('the network-error state reads in Indonesian', async () => {
     mockUseUserView.mockReturnValue({ data: undefined, isPending: false, isError: true });
     await renderIndonesian();
-    expect(screen.getByText('Tampilan ini tidak bisa dimuat.')).toBeInTheDocument();
+    expect(screen.getByText('Tampilan ini tidak dapat dimuat.')).toBeInTheDocument();
     expect(screen.getByText('Terjadi gangguan jaringan atau server. Coba lagi.')).toBeInTheDocument();
-    expect(screen.queryByText(/Could not load this view/)).toBeNull();
+    expect(screen.queryByText(/This view could not be loaded/)).toBeNull();
   });
 });

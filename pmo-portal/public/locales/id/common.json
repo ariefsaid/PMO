@@ -243,7 +243,7 @@
       "showingOf": "Menampilkan {{count}} dari {{total}}"
     },
     "listState": {
-      "readError": "Informasi ini gagal dimuat",
+      "readError": "Informasi ini tidak dapat dimuat.",
       "loading": "Memuat…",
       "retry": "Coba lagi",
       "tryAgainSentence": "Coba lagi.",
@@ -285,7 +285,7 @@
     "expenseMap": {
       "notReady": "Hubungkan ERPNext sebelum memetakan akun biaya.",
       "error": {
-        "title": "Tidak dapat memuat peta akun biaya",
+        "title": "Peta akun biaya tidak dapat dimuat.",
         "noCauseRemedy": "Akun tidak tersimpan. Isian Anda tetap ada; coba lagi.",
         "saveHeadline": "Akun biaya tidak dapat disimpan",
         "accountRemedy": "Periksa nama dan jenis akun di ERPNext, lalu coba lagi. Isian Anda tetap tersimpan."
@@ -359,7 +359,7 @@
         "inclusive": "Inklusif: nilai sudah termasuk pajak"
       },
       "loadError": {
-        "title": "Gagal memuat perlakuan pajak default"
+        "title": "Perlakuan pajak default tidak dapat dimuat."
       }
     },
     "retry": "Coba lagi",
@@ -416,7 +416,7 @@
         "unknownOrg": "Organisasi tersebut tidak ada."
       },
       "error": {
-        "title": "Gagal memuat pengguna"
+        "title": "Pengguna tidak dapat dimuat."
       },
       "empty": {
         "title": "Belum ada pengguna",
@@ -469,7 +469,7 @@
       "orgBalance": "Saldo organisasi",
       "unit": "kredit",
       "error": {
-        "title": "Gagal memuat saldo"
+        "title": "Saldo tidak dapat dimuat."
       },
       "toast": {
         "granted": "Kredit diberikan",
@@ -515,7 +515,7 @@
         "confirm": "Hapus"
       },
       "error": {
-        "title": "Gagal memuat peta akun"
+        "title": "Peta akun tidak dapat dimuat."
       },
       "toast": {
         "unmapped": "Pemetaan kategori dihapus",
@@ -543,7 +543,7 @@
       "description": "Format nomor proyek dari PMO. Pola khusus memakai {CLIENT}, {YY}, dan {SEQ4} masing-masing sekali; bawaan PRJ-{YY}-{SEQ4}.",
       "immutable": "Hanya berlaku untuk proposal berikutnya.",
       "loadError": {
-        "title": "Pola nomor proyek tidak dapat dimuat"
+        "title": "Pola nomor proyek tidak dapat dimuat."
       },
       "label": "Pola nomor proyek",
       "example": "Contoh: PRE-{CLIENT}-{YY}-{SEQ4}",
@@ -570,7 +570,7 @@
       "empty": "Belum ada.",
       "adminOnly": "Hanya Admin yang dapat mengubah ini.",
       "loadError": {
-        "title": "Gagal memuat penyetuju pengeluaran"
+        "title": "Penyetuju pengeluaran tidak dapat dimuat."
       },
       "toast": {
         "added": "Penyetuju ditambahkan",
@@ -592,7 +592,7 @@
         "projectPlaceholder": "Pilih proyek…",
         "projectRequired": "Pilih proyek.",
         "save": "Tambah",
-        "projectLoadError": "Tidak bisa memuat daftar proyek"
+        "projectLoadError": "Daftar proyek tidak dapat dimuat."
       }
     }
   },
@@ -600,7 +600,7 @@
     "salesInvoices": {
       "label": "Invoice pelanggan yang menunggu Anda",
       "heading": "Invoice pelanggan yang menunggu Anda ({{count}})",
-      "errorTitle": "Gagal memuat invoice yang menunggu Anda",
+      "errorTitle": "Invoice yang menunggu Anda tidak dapat dimuat.",
       "errorSub": "Pengadaan dan $t(common:terms.timesheet) di bawah tidak terpengaruh.",
       "raisedBy": "Dibuat oleh",
       "net": "Neto (sebelum pajak)",
@@ -651,7 +651,7 @@
       "and": "dan",
       "noKinds": "persetujuan",
       "sub": "Tidak ada {{kinds}} menunggu di PMO. Dokumen ERPNext disetujui di ERPNext.",
-      "title": "Semua sudah beres"
+      "title": "Tidak ada yang menunggu Anda."
     },
     "employeeLinks": {
       "uxs30": {
@@ -677,7 +677,7 @@
     },
     "previewError": {
       "sub": "Coba lagi dari panel antrean untuk memuat persetujuan terbaru.",
-      "title": "Gagal memuat antrean yang dipilih"
+      "title": "Antrean yang dipilih tidak dapat dimuat."
     },
     "previewRegionLabel": "Pratinjau persetujuan",
     "pushAttention": {
@@ -710,7 +710,7 @@
     },
     "scope": {
       "all": "Semua",
-      "procurement": "Kasus pengadaan",
+      "procurement": "Pengadaan",
       "timesheets": "$t(common:terms.timesheet)",
       "expense": "Klaim biaya",
       "invoice": "Invoice pelanggan"
@@ -847,11 +847,11 @@
     "states": {
       "emptyTitle": "Belum ada perusahaan",
       "errorSub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi.",
-      "errorTitle": "Gagal memuat perusahaan"
+      "errorTitle": "Perusahaan tidak dapat dimuat."
     },
     "table": {
-      "clearFilters": "Hapus filter",
-      "emptyTitle": "Tidak ada perusahaan yang cocok dengan filter"
+      "clearFilters": "Hapus semua filter",
+      "emptyTitle": "Tidak ada perusahaan yang cocok dengan filter ini."
     },
     "title": "Perusahaan",
     "toast": {
@@ -877,7 +877,7 @@
       "periodQuarter": "Kuartal terakhir",
       "periodTrailing": "12 bulan terakhir",
       "period": "Periode",
-      "errorTitle": "Gagal memuat tingkat kemenangan",
+      "errorTitle": "Tingkat kemenangan tidak dapat dimuat.",
       "emptyTitle": "Tidak ada proyek selesai dalam periode ini",
       "emptySub": "Pilih periode lebih panjang untuk melihat tingkat kemenangan.",
       "declined": "{{n}} tidak ikut tender, tidak dihitung dalam win rate"
@@ -923,7 +923,7 @@
   "expenses": {
     "postings": {
       "errorSub": "Klaim itu sendiri tidak terpengaruh. Coba lagi.",
-      "errorTitle": "Tidak dapat memuat posting buku besar",
+      "errorTitle": "Posting buku besar tidak dapat dimuat.",
       "kind": {
         "advancePayment": "Pembayaran uang muka",
         "advanceReturn": "Pengembalian tunai",
@@ -981,18 +981,18 @@
         "project": "Proyek"
       },
       "errorSub": "Daftar di bawah tidak terpengaruh. Coba lagi.",
-      "errorTitle": "Gagal memuat uang muka yang belum diselesaikan",
+      "errorTitle": "Uang muka yang belum diselesaikan tidak dapat dimuat.",
       "title": "Uang muka belum diselesaikan",
       "truncated": "Menampilkan {{count}} uang muka tertua."
     },
     "approvals": {
       "errorSub": "Pengadaan dan $t(common:terms.timesheet) di bawah tidak terpengaruh.",
-      "errorTitle": "Gagal memuat klaim biaya yang menunggu Anda",
+      "errorTitle": "Klaim biaya yang menunggu Anda tidak dapat dimuat.",
       "heading": "Klaim biaya menunggu Anda ({{count}})",
       "label": "Klaim biaya menunggu Anda",
       "noReceipts": "Tidak ada bukti terlampir.",
       "previewEvidence": "Pratinjau bukti klaim",
-      "receiptsError": "Gagal memuat bukti.",
+      "receiptsError": "Bukti tidak dapat dimuat.",
       "receiptsLoading": "Memuat bukti…"
     },
     "columns": {
@@ -1029,7 +1029,7 @@
       "cashPaid": "Kas dibayar",
       "editDetails": "Ubah detail",
       "errorSub": "Terjadi kesalahan saat memuat. Coba lagi.",
-      "errorTitle": "Gagal memuat catatan ini",
+      "errorTitle": "Catatan ini tidak dapat dimuat.",
       "linkedAdvance": "Menyelesaikan uang muka",
       "notFoundSub": "Tidak ada, atau bukan milik Anda dan Anda tidak menyetujui pengeluaran.",
       "notFoundTitle": "Tidak ditemukan",
@@ -1097,7 +1097,7 @@
       "editAria": "Ubah rincian {{description}}",
       "editTitle": "Ubah rincian",
       "empty": "Belum ada rincian. Tambahkan satu per bukti.",
-      "error": "Gagal memuat rincian.",
+      "error": "Rincian tidak dapat dimuat.",
       "errors": {
         "amountPositive": "Masukkan jumlah lebih dari nol.",
         "dateRequired": "Masukkan tanggal pengeluaran.",
@@ -1118,7 +1118,7 @@
       "attached": "Bukti terlampir",
       "empty": "Belum ada bukti terlampir.",
       "preview": "Pratinjau bukti",
-      "error": "Gagal memuat bukti.",
+      "error": "Bukti tidak dapat dimuat.",
       "loading": "Memuat bukti…",
       "remove": "Hapus {{name}}",
       "removeConfirm": "Hapus",
@@ -1130,7 +1130,7 @@
     },
     "states": {
       "errorSub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi.",
-      "errorTitle": "Gagal memuat biaya"
+      "errorTitle": "Biaya tidak dapat dimuat."
     },
     "table": {
       "emptyTitle": "Belum ada biaya",
@@ -1209,11 +1209,9 @@
     "states": {
       "emptyTitle": "Belum ada rapat",
       "errorSub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi.",
-      "errorTitle": "Gagal memuat rapat"
+      "errorTitle": "Rapat tidak dapat dimuat."
     },
     "table": {
-      "clearFilters": "Hapus filter",
-      "emptyTitle": "Tidak ada rapat yang cocok",
       "rowLabel": "Buka {{title}}"
     },
     "title": "Rapat",
@@ -1232,7 +1230,7 @@
     },
     "error": {
       "sub": "Terjadi kesalahan saat mengambil tugas Anda.",
-      "title": "Gagal memuat tugas Anda"
+      "title": "Tugas Anda tidak dapat dimuat."
     },
     "logTime": "Catat jam",
     "noProjectGroup": "Tanpa proyek",
@@ -1243,7 +1241,7 @@
     "searchLabel": "Cari tugas Anda",
     "searchPlaceholder": "Cari tugas Anda",
     "clearSearch": "Hapus pencarian",
-    "noSearchResults": "Tidak ada tugas yang cocok dengan pencarian",
+    "noSearchResults": "Tidak ada tugas yang cocok dengan filter ini.",
     "noTasksInView": "Tidak ada tugas dalam tampilan ini",
     "start": "Mulai {{date}}",
     "archived": "Diarsipkan",
@@ -1282,7 +1280,7 @@
     },
     "error": {
       "sub": "Terjadi kesalahan saat mengambil kasus pengadaan Anda.",
-      "title": "Gagal memuat pengadaan"
+      "title": "Pengadaan tidak dapat dimuat."
     }
   },
   "procurementDetail": {
@@ -1382,7 +1380,7 @@
     },
     "error": {
       "sub": "Terjadi kesalahan saat mengambil detail pengadaan.",
-      "title": "Gagal memuat pengadaan"
+      "title": "Pengadaan tidak dapat dimuat."
     },
     "tabsLabel": "Bagian pengadaan",
     "quotes": {
@@ -1484,7 +1482,7 @@
         "edit": "Ubah",
         "empty": "Belum ada bill of quantities",
         "emptySub": "Tambahkan baris harga kontrak untuk menilai progres dan menagih per kuantitas.",
-        "error": "Bill of quantities tidak dapat dimuat",
+        "error": "Bill of quantities tidak dapat dimuat.",
         "errorSub": "Coba lagi, atau buka ulang proyek.",
         "overClaimed": "Melebihi tagihan",
         "title": "Bill of quantities",
@@ -1557,7 +1555,7 @@
         },
         "empty": "Belum ada tagihan",
         "emptySub": "Satu tagihan menagih uang muka atau kuantitas yang diterima sebagai satu invoice ERP.",
-        "error": "Tagihan tidak dapat dimuat",
+        "error": "Tagihan tidak dapat dimuat.",
         "errorSub": "Coba lagi, atau buka ulang proyek.",
         "errors": {
           "claimWithdrawn": "Tagihan ini telah ditarik. Invoice-nya tidak dapat diterbitkan."
@@ -1593,7 +1591,7 @@
         "billed": "Ditagih s.d. saat ini",
         "contract": "Nilai kontrak",
         "dpHeld": "Uang muka tertahan",
-        "error": "Data penagihan tidak dapat dimuat",
+        "error": "Data penagihan tidak dapat dimuat.",
         "exclTax": "belum termasuk PPN",
         "gap": "Pekerjaan selesai, belum ditagih",
         "notSubmitted": "Klaim diterbitkan, belum dikirim",
@@ -1628,7 +1626,7 @@
       "dismiss": "Tutup",
       "emptyTitle": "Belum ada dokumen",
       "errorSub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi.",
-      "errorTitle": "Gagal memuat dokumen",
+      "errorTitle": "Dokumen tidak dapat dimuat.",
       "field": {
         "category": "Kategori",
         "code": "Kode",
@@ -1713,7 +1711,7 @@
       "draft": "Draf",
       "error": {
         "sub": "Total komitmen terhadap kontrak ini tidak dapat dibaca. Coba lagi, atau buka ulang proyek.",
-        "title": "Gagal memuat penyerapan"
+        "title": "Penyerapan tidak dapat dimuat."
       },
       "groupLabel": "Penyerapan kontrak",
       "headroom": "Sisa pagu",
@@ -1852,7 +1850,7 @@
       "editProgressForName": "Ubah progres untuk {{name}}",
       "emptyReadOnly": "Belum ada fase pelaksanaan",
       "errorSub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi.",
-      "errorTitle": "Gagal memuat fase",
+      "errorTitle": "Fase tidak dapat dimuat.",
       "fallbackName": "Fase",
       "heading": "Fase pelaksanaan",
       "moreActionsFor": "Tindakan lainnya untuk",
@@ -1930,7 +1928,7 @@
       },
       "error": {
         "sub": "Terjadi kesalahan saat mengambil kasus pengadaan proyek ini.",
-        "title": "Gagal memuat pengadaan"
+        "title": "Pengadaan tidak dapat dimuat."
       },
       "newRequest": "Buat pengadaan",
       "title": "Pengadaan"
@@ -1956,7 +1954,7 @@
       "emptySub": "Tambahkan tanggal target pada fase pelaksanaan untuk melihat kurva rencana vs realisasi.",
       "emptyTitle": "Belum ada fase bertanggal",
       "errorSub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi.",
-      "errorTitle": "Gagal memuat kurva progres",
+      "errorTitle": "Kurva progres tidak dapat dimuat.",
       "heading": "Kurva progres",
       "seriesActual": "Realisasi hingga kini",
       "seriesPlanned": "Rencana",
@@ -1997,7 +1995,7 @@
       "emptySub": "Pecah proyek menjadi tugas, tugaskan ke tim, dan lacak masing-masing hingga Done.",
       "emptyTitle": "Belum ada tugas",
       "errorSub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi.",
-      "errorTitle": "Gagal memuat tugas",
+      "errorTitle": "Tugas tidak dapat dimuat.",
       "fallbackName": "Tugas",
       "form": {
         "addDependency": "Tambah dependensi",
@@ -2224,7 +2222,7 @@
       }
     },
     "loadError": {
-      "title": "Gagal memuat proyek ini",
+      "title": "Proyek ini tidak dapat dimuat.",
       "sub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi.",
       "retry": "Coba lagi"
     },
@@ -2311,9 +2309,6 @@
       "archiveTitle": "Arsipkan proyek ini?"
     },
     "empty": {
-      "clearFilters": "Hapus filter",
-      "noMatchSub": "Coba status, klien, PM, atau kata kunci lain.",
-      "noMatchTitle": "Tidak ada proyek yang cocok dengan filter",
       "nothingAtRiskSub": "Belum ada sinyal risiko anggaran yang terkonfirmasi. Data pengeluaran atau Anggaran Aktif yang tidak lengkap belum dapat dinilai.",
       "nothingAtRiskTitle": "Tidak ada yang berisiko"
     },
@@ -2338,7 +2333,7 @@
       "emptySub": "Proyek yang Anda buat atau menangkan akan muncul di sini.",
       "emptyTitle": "Belum ada proyek",
       "errorSub": "Terjadi kesalahan saat mengambil proyek Anda.",
-      "errorTitle": "Gagal memuat proyek"
+      "errorTitle": "Proyek tidak dapat dimuat."
     },
     "title": "Proyek",
     "toast": {
@@ -2369,7 +2364,7 @@
     "import": "Impor",
     "mobile": {
       "clearAll": "Hapus semua",
-      "error": "Gagal memuat opsi",
+      "error": "Opsi tidak dapat dimuat.",
       "retry": "Coba lagi",
       "unavailable": "Pilihan tidak tersedia"
     },
@@ -2423,7 +2418,7 @@
     "current": "Periode berjalan",
     "currentColumn": "Kini",
     "delayed": "Pembaruan tertunda",
-    "error": "Laporan keuangan tidak dapat dimuat",
+    "error": "Laporan keuangan tidak dapat dimuat.",
     "errorDescription": "Permintaan gagal. Periksa koneksi lalu coba lagi.",
     "expense": "Pengeluaran",
     "fiscalYear": "Tahun fiskal",
@@ -2473,7 +2468,7 @@
     },
     "error": {
       "sub": "Terjadi kesalahan saat mengambil pipeline Anda.",
-      "title": "Gagal memuat pipeline penjualan"
+      "title": "Pipeline penjualan tidak dapat dimuat."
     },
     "funnel": {
       "weighted": "{{value}} tertimbang"
@@ -2487,7 +2482,7 @@
     "lastTouchUnavailable": "Aktivitas terakhir tidak tersedia",
     "lostError": {
       "sub": "Terjadi kesalahan saat mengambil proyek yang kalah.",
-      "title": "Gagal memuat proyek yang kalah"
+      "title": "Proyek yang kalah tidak dapat dimuat."
     },
     "newProject": "Proyek baru",
     "openRow": "Buka",
@@ -2510,7 +2505,6 @@
       }
     },
     "tableEmpty": {
-      "clearFilters": "Hapus filter",
       "lost": {
         "sub": "Proyek yang ditandai kalah akan muncul di sini.",
         "title": "Tidak ada proyek yang kalah"
@@ -2518,10 +2512,6 @@
       "needsAttention": {
         "sub": "Tidak ada proyek yang tak tersentuh selama {{days}}+ hari. Pipeline aktif.",
         "title": "Tidak ada proyek yang perlu perhatian"
-      },
-      "search": {
-        "sub": "Coba nama atau klien lain.",
-        "title": "Tidak ada proyek yang cocok dengan pencarian"
       }
     },
     "view": {
@@ -2624,7 +2614,7 @@
       "dialogLabel": "Palet perintah",
       "inputLabel": "Cari proyek, data, atau jalankan perintah",
       "inputPlaceholder": "Cari proyek, PR, klien, atau jalankan perintah…",
-      "recordsError": "Gagal memuat data.",
+      "recordsError": "Data tidak dapat dimuat.",
       "recordsGroup": "Data",
       "navigateGroup": "Navigasi",
       "actionsGroup": "Tindakan",
@@ -3111,8 +3101,6 @@
     "filterByStatus": "Filter berdasarkan status",
     "searchInvoices": "Cari invoice…",
     "searchSalesInvoices": "Cari invoice penjualan",
-    "noSalesInvoicesYet": "Belum ada invoice",
-    "noInvoicesMatchYourFilters": "Tidak ada invoice yang cocok dengan filter",
     "tryADifferentStatusOrClearTheSearch": "Coba status lain atau hapus pencarian.",
     "thisCancelsTheInvoiceInERPNextDocstatus12TheInvoiceWillBeMarkedCancelledAndCanNoLongerBeSubmittedOutstandingAmountIsReleased": "Tindakan ini membatalkan invoice di ERPNext (docstatus 1→2). Invoice akan berstatus Dibatalkan dan tidak dapat diajukan lagi. Jumlah terutang akan dilepaskan.",
     "cancelInvoice": "Batalkan invoice",
@@ -3208,12 +3196,12 @@
     "activateVersion": "Aktifkan versi",
     "cloneVersion": "Salin versi",
     "archiveVersion": "Arsipkan versi",
-    "salesInvoicesLoadFailed": "Invoice penjualan tidak dapat dimuat",
+    "salesInvoicesLoadFailed": "Invoice penjualan tidak dapat dimuat.",
     "cancelInvoiceNamed": "Batalkan {{invoice}}?",
     "cancelInvoiceQuestion": "Batalkan invoice?",
     "submitInvoiceNamed": "Ajukan {{invoice}}?",
     "submitInvoiceQuestion": "Ajukan invoice?",
-    "incomingPaymentsLoadFailed": "Pembayaran tidak dapat dimuat",
+    "incomingPaymentsLoadFailed": "Pembayaran tidak dapat dimuat.",
     "cancelPaymentNamed": "Batalkan {{payment}}?",
     "cancelPaymentQuestion": "Batalkan pembayaran?",
     "cancelPaymentDescription": "Tindakan ini membatalkan pembayaran di ERPNext (docstatus 1→2). Pembayaran akan ditandai Dibatalkan dan sisa tagihan invoice tertaut akan dipulihkan.",
@@ -3360,7 +3348,7 @@
     "alone": "Sendiri",
     "consortium": "Konsorsium",
     "unavailable": "Pilihan tidak dapat dimuat. Buka kembali formulir untuk mencoba lagi.",
-    "loadError": "Pilihan klasifikasi tidak dapat dimuat",
+    "loadError": "Pilihan klasifikasi tidak dapat dimuat.",
     "saved": "Pilihan klasifikasi disimpan",
     "retained": "Klasifikasi proyek yang ada tetap tersimpan.",
     "setupHelp": "Lini layanan dan sektor pada formulir proyek. Menghapus satu tidak mengubah proyek yang ada.",
@@ -3387,7 +3375,7 @@
     "asAt": "Per",
     "noAccessTitle": "Anda tidak memiliki akses ke laporan",
     "noAccessSub": "Laporan keuangan tersedia untuk peran Finance, Executive, dan Admin.",
-    "errorTitle": "Laporan gagal dimuat",
+    "errorTitle": "Laporan tidak dapat dimuat.",
     "invalidRange": "Pilih bulan awal pada atau sebelum bulan laporan, paling jauh 24 bulan.",
     "emptyTitle": "Tidak ada proyek untuk dilaporkan",
     "projectsAsAt": "Proyek per {{month}}",
@@ -3616,7 +3604,7 @@
       "emptyTitle": "Belum ada tautan",
       "emptySub": "Tautkan file atau folder SharePoint atau OneDrive ke kasus ini.",
       "emptySubReadOnly": "Belum ada yang ditautkan ke kasus ini.",
-      "errorTitle": "Tautan SharePoint tidak dapat dimuat",
+      "errorTitle": "Tautan SharePoint tidak dapat dimuat.",
       "errorSub": "Periksa koneksi Anda lalu coba lagi.",
       "legacyNote": "Tautan biasa, bukan dari Microsoft 365",
       "openLegacy": "Buka dokumen tertaut",
@@ -3638,7 +3626,7 @@
       "heading": "Dokumen bukti",
       "headingFor": "Dokumen bukti untuk {{version}}",
       "link": "Tautkan dari Microsoft 365",
-      "loadError": "Dokumen bukti tidak dapat dimuat",
+      "loadError": "Dokumen bukti tidak dapat dimuat.",
       "loadErrorSub": "Angka anggaran tidak terpengaruh. Coba lagi.",
       "readOnlyActive": "Bukti hanya-baca: versi ini Aktif. Arsipkan, lalu gunakan Salin untuk revisi guna memulai draf baru.",
       "readOnlyArchived": "Bukti hanya-baca: versi ini Diarsipkan. Salin versi ini, atau ubah draf yang ada, untuk menautkan bukti di sana.",

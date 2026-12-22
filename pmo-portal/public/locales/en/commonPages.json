@@ -133,7 +133,7 @@
     },
     "actionItems": {
       "empty": "No action items yet. Type /action in the minutes to create one.",
-      "error": "Couldn't load this meeting's action items.",
+      "error": "This meeting's action items could not be loaded.",
       "title": "Action items"
     },
     "archive": "Archive",
@@ -162,7 +162,7 @@
     "delete": "Delete",
     "error": {
       "sub": "Something went wrong fetching this meeting.",
-      "title": "Couldn't load meeting"
+      "title": "Meeting could not be loaded."
     },
     "form": {
       "errors": {
@@ -187,7 +187,7 @@
       }
     },
     "minutes": {
-      "actionError": "Couldn't load this action item.",
+      "actionError": "This action item could not be loaded.",
       "actionLoading": "Loading action item…",
       "actionTombstone": "This action item is no longer available.",
       "openTask": "Open task: {{name}}",
@@ -251,7 +251,7 @@
       "empty": "No activity logged yet.",
       "error": {
         "sub": "The request failed. Try again.",
-        "title": "Couldn't load activity"
+        "title": "Activity could not be loaded."
       },
       "logAction": "Log activity",
       "notes": "Notes",
@@ -280,7 +280,7 @@
       "empty": "No contacts yet",
       "error": {
         "sub": "Something went wrong. Try again.",
-        "title": "Couldn't load contacts"
+        "title": "Contacts could not be loaded."
       },
       "loading": "Loading…",
       "loadingLabel": "Loading contacts",
@@ -289,7 +289,7 @@
     "edit": "Edit",
     "error": {
       "sub": "Something went wrong fetching this company.",
-      "title": "Couldn't load company"
+      "title": "Company could not be loaded."
     },
     "field": {
       "clientNumberSegment": "Client number segment",
@@ -422,12 +422,12 @@
       "emptySub": "Add your first contact to start logging calls and emails against the people you work with.",
       "emptyTitle": "No contacts yet",
       "errorSub": "The request failed. Check your connection and try again.",
-      "errorTitle": "Couldn't load contacts"
+      "errorTitle": "Contacts could not be loaded."
     },
     "table": {
-      "clearFilters": "Clear filters",
+      "clearFilters": "Clear all filters",
       "emptySub": "Try a different company or clear the search.",
-      "emptyTitle": "No contacts match your filters"
+      "emptyTitle": "No contacts match these filters."
     },
     "title": "Contacts",
     "toast": {
@@ -454,7 +454,7 @@
       "empty": "No activity logged yet.",
       "error": {
         "sub": "The request failed. Try again.",
-        "title": "Couldn't load activity"
+        "title": "Activity could not be loaded."
       },
       "date": "Date",
       "logAction": "Log activity",
@@ -487,7 +487,7 @@
     },
     "error": {
       "sub": "Something went wrong fetching this contact.",
-      "title": "Couldn't load contact"
+      "title": "Contact could not be loaded."
     },
     "field": {
       "company": "Company",
@@ -525,7 +525,7 @@
     "unavailable": "Unavailable",
     "loadOlder": "Load older",
     "retry": "Retry",
-    "error": "Couldn't load history",
+    "error": "History could not be loaded.",
     "filterLabel": "Filter by record kind",
     "empty": {
       "title": "No changes recorded yet",
@@ -751,7 +751,7 @@
     "downPaymentItemLabel": "Down payment item",
     "downPaymentItemPlaceholder": "Choose an ERPNext item",
     "downPaymentItemUnavailable": "Saved item is not in the current item list; it remains saved until replaced.",
-    "downPaymentLoadError": "Couldn't load the down payment item",
+    "downPaymentLoadError": "The down payment item could not be loaded.",
     "downPaymentItemsError": "Couldn't load ERPNext items. Retry.",
     "downPaymentNoItems": "No ERPNext sales items were returned.",
     "downPaymentRemoteChanged": "The saved item changed. Your edit is kept; reload the saved value to discard it.",
@@ -773,12 +773,12 @@
     "savedChoiceUnavailable": "Saved value is not in the current chart; it remains saved until replaced.",
     "vendorTaxHeading": "Supplier bill tax accounts",
     "vendorTaxIntro": "Accounts for input VAT (Asset) and tax withheld from supplier bills (Liability).",
-    "vendorTaxLoadError": "Couldn't load the tax accounts",
+    "vendorTaxLoadError": "The tax accounts could not be loaded.",
     "vendorTaxRemoteChanged": "The saved accounts changed. Your edits are kept; reload the saved values to discard them.",
     "vendorTaxSaved": "Supplier tax accounts saved",
     "withholdingHeading": "Receipt withholding",
     "withholdingIntro": "Asset account for income tax withheld by clients. Set it before recording a receipt with withholding.",
-    "withholdingLoadError": "Couldn't load the tax-prepaid account",
+    "withholdingLoadError": "The tax-prepaid account could not be loaded.",
     "withholdingPlaceholder": "Choose…",
     "withholdingRemoteChanged": "The saved account changed. Your edit is kept; reload the saved value to discard it.",
     "withholdingSaved": "Receipt withholding account saved"
@@ -883,7 +883,7 @@
     "denied": "Exchange rates are available to Finance and Admin.",
     "saved": "Rates saved: {{new}} new, {{changed}} changed, {{unchanged}} unchanged.",
     "orgCurrencyError": "Could not resolve the organization currency.",
-    "loadError": "Could not load exchange rates",
+    "loadError": "Exchange rates could not be loaded.",
     "empty": "No JISDOR rates yet",
     "emptyBody": "Upload JISDOR history to show rupiah equivalents.",
     "retry": "Retry",
@@ -916,7 +916,7 @@
     "previewRows": "Normalized rate preview",
     "confirmUpload": "Save these JISDOR rates?",
     "confirmUploadDescription": "USD → IDR · JISDOR: {{new}} new, {{changed}} changed, {{unchanged}} unchanged.",
-    "rateError": "Could not load JISDOR rate.",
+    "rateError": "JISDOR rate could not be loaded.",
     "noRateForDate": "No JISDOR rate for {{date}}.",
     "setBy": "Set by",
     "lastChange": "Last change",
@@ -1120,7 +1120,7 @@
     "category": "Category",
     "unavailable": "Unavailable",
     "loading": "Loading project finances…",
-    "error": "Couldn't load project finances.",
+    "error": "Project finances could not be loaded.",
     "retry": "Retry",
     "mixedTaxBases": "Mixed tax bases",
     "contractInvoiced": "Invoiced against contract",

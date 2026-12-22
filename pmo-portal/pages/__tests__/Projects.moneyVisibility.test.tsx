@@ -333,7 +333,7 @@ describe('Projects persona money visibility — contract figure gated on the sha
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(hoisted.captured).toHaveLength(0);
-    await chooseStatus(user, /^all$/i);
+    await chooseStatus(user, /^all( \d+)?$/i);
     if (!screen.queryByRole('button', { name: /^export$/i })) await user.click(screen.getByRole('button', { name: /^(export and import|options)$/i }));
     expect(screen.getByRole('button', { name: /^export$/i })).toBeEnabled();
     const all = await exportWorkbook();

@@ -19,7 +19,7 @@ export const MeetingActionItemsList: React.FC<{
   return (
     <ListPage embedded title={title} primaryAction={primaryAction} {...list.pageProps}>
       {query.isPending ? <ListState variant="loading" shape="table" rows={4} loadingRole="status" />
-        : query.isError ? <ListState variant="error" title={t('meetingDetail.actionItems.error', "Couldn't load this meeting's action items.")} onRetry={() => void query.refetch()} />
+        : query.isError ? <ListState variant="error" title={t('meetingDetail.actionItems.error', "This meeting's action items could not be loaded.")} onRetry={() => void query.refetch()} />
           : <DataTable<TaskWithRefs> {...list.tableProps} {...list.missProps} rowKey={(task) => task.id}
             emptyTitle={t('meetings:record.actionItems.emptyTitle', 'No action items yet')}
             emptySub={t('meetingDetail.actionItems.empty', 'No action items yet. Type /action in the minutes to create one.')} />}

@@ -57,7 +57,7 @@ const TaskGroupsPanel: React.FC<TaskGroupsPanelProps> = ({ projectId, tasks, mil
     [milestones],
   );
 
-  if (isError) return <ListState variant="error" title={t("projectDetail.tasks.taskGroups.loadFailed", "Could not load task groups")} onRetry={() => { void refetch(); }} />;
+  if (isError) return <ListState variant="error" title={t("projectDetail.tasks.taskGroups.loadFailed", 'Task groups could not be loaded.')} onRetry={() => { void refetch(); }} />;
   if (isPending) return <ListState variant="loading" rows={2} />;
 
   // Tasks tab stays identical for an organisation with no groups unless a manager opens the manager from the menu.

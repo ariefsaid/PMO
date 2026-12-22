@@ -4,7 +4,7 @@ import { buyerTest as test } from '../support/buyerOrdering';
 import { moneyJobRole } from '../support/moneyJobRole';
 import { serviceClient, projectWithWorkOrders, runId, need, ok, ORG_ID } from '../support/jobFixtures';
 import { createProcurementFixture } from '../procurement-fixture';
-import { recordOrderWithConfirm, signIn } from '../helpers';
+import { recordOrderWithConfirm, signIn, openPurchaseMenu } from '../helpers';
 import { openWorkOrderArea } from '../support/workOrderArea';
 import { orgDay } from '../support/orgDay';
 
@@ -71,7 +71,7 @@ test('JOB-BQ9 part B: Admin records the supplier order amount and the quality ma
     // Admin records the supplier order amount on screen after the buyer places the order.
     // The native capture completes the numbered order stub with its explicit document price.
     await signIn(page, 'admin@acme.test', { goto: x.purchase.url });
-    await page.getByRole('button', { name: 'Record another document' }).click();
+    await openPurchaseMenu(page);
     await page.getByRole('menuitem', { name: /^Purchase order$/i }).click();
     const orderForm = page.getByTestId('form-capture-purchase_order');
     await orderForm.getByTestId('purchase_order-status-select').selectOption('Issued');

@@ -52,7 +52,7 @@ const ID_REFUSALS = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/
 const EN_CREWS = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/en/crews.json'), 'utf8'));
 const ID_CREWS = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/id/crews.json'), 'utf8'));
 
-function makeBahasaI18n(locale: 'en' | 'id') {
+function makeBahasaI18n(locale: 'en' | 'id', namespaces: string[] = []) {
   const i18n = i18next.createInstance();
   void i18n.init({
     lng: locale,
@@ -67,11 +67,17 @@ function makeBahasaI18n(locale: 'en' | 'id') {
     initImmediate: false,
     interpolation: { escapeValue: false },
   });
+  // A test names the extra catalogues its page reads (for example 'ui' or 'equipment'); the rest keep the English defaults.
+  for (const ns of namespaces) {
+    for (const lng of ['en', 'id'] as const) {
+      i18n.addResourceBundle(lng, ns, JSON.parse(readFileSync(join(process.cwd(), `public/locales/${lng}/${ns}.json`), 'utf8')), true, true);
+    }
+  }
   return i18n;
 }
 
-export const BahasaProvider: React.FC<{ children: React.ReactNode; locale?: 'en' | 'id' }> = ({ children, locale = 'id' }) => {
+export const BahasaProvider: React.FC<{ children: React.ReactNode; locale?: 'en' | 'id'; namespaces?: string[] }> = ({ children, locale = 'id', namespaces }) => {
   // One instance per mount — a new instance per render would reset every consumer's `t`.
-  const [i18n] = React.useState(() => makeBahasaI18n(locale));
+  const [i18n] = React.useState(() => makeBahasaI18n(locale, namespaces));
   return <I18nextProvider i18n={i18n}>{children}</I18nextProvider>;
 };

@@ -366,7 +366,7 @@ describe('Projects index — IA-3 (real data)', () => {
     renderPage();
     const statusTabs = screen.getByRole('tablist', { name: /status filter/i });
     expect(within(statusTabs).queryByRole('tab', { name: /^Leads$/ })).toBeNull();
-    expect(within(statusTabs).getByRole('tab', { name: /^All$/ })).toBeInTheDocument();
+    expect(within(statusTabs).getByRole('tab', { name: /^All\s*\d*$/ })).toBeInTheDocument();
     expect(within(statusTabs).getByRole('tab', { name: /^My Projects$/ })).toBeInTheDocument();
     expect(within(statusTabs).getByRole('tab', { name: /^Ongoing$/ })).toBeInTheDocument();
     expect(within(statusTabs).getByRole('tab', { name: /^Completed$/ })).toBeInTheDocument();
@@ -451,7 +451,7 @@ describe('Projects index states', () => {
     await userEvent.type(screen.getByPlaceholderText(/Search projects/i), 'zzzz-no-match');
     expect(screen.getByText(/No projects match/i)).toBeInTheDocument();
     // the LIVE "Clear filters" action is kept (it actually does something).
-    expect(screen.getByRole('button', { name: /Clear filters/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Clear all filters/i })).toBeInTheDocument();
   });
 });
 
@@ -1279,7 +1279,7 @@ describe('#758 — End customer column + filter on the Projects list (AC-EC-003)
     renderPage();
     expect(screen.queryByRole('button', { name: /optional columns|hide empty columns/i })).not.toBeInTheDocument();
     await userEvent.type(screen.getByRole('searchbox', { name: /search projects/i }), 'no matching project');
-    expect(screen.getByText('No projects match these filters')).toBeInTheDocument();
+    expect(screen.getByText('No projects match these filters.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /optional columns|hide empty columns/i })).not.toBeInTheDocument();
   });
 

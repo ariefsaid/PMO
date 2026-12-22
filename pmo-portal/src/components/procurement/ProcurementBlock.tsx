@@ -1055,26 +1055,24 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         selection={{ selectedIds, onChange: onSelectionChange, rowLabel: (row) => t('projectDetail.procurement.selection.selectRow', 'Select {{name}}', { name: row.title }) }}
         sort={sort}
         onSort={partialTotal === undefined ? onSort : undefined}
+        onSortChange={partialTotal === undefined ? setSort : undefined}
         tableId={projectId ? 'project-procurement' : 'company-procurement'}
         state={isPending ? 'loading' : isError ? 'error' : filteredRows.length === 0 ? 'empty' : undefined}
-        emptyTitle={hasUnfilteredRows
-          ? t('projectDetail.procurement.emptyFiltered.title', 'No procurement matches these filters.')
-          : projectId
-            // N7: an engineer only ever sees the procurements they raised, so an empty project says exactly that.
-            ? (role === 'Engineer'
-              ? t('projectDetail.procurement.empty.engineerTitle', "You haven't raised a procurement on this project.")
-              : t('projectDetail.procurement.empty.title', 'No procurement on this project yet.'))
-            : t('procurement.empty.title', 'No procurement yet.')}
-        emptySub={hasUnfilteredRows
-          ? t('projectDetail.procurement.emptyFiltered.sub', 'Adjust the search or filters and try again.')
-          : projectId && hasVisibleErpPurchases
-            ? t('uxs19.projectEmptyScope', 'Purchases recorded in ERPNext appear below.')
-            // The company list says what it leaves out, so an empty list is not read as "no purchases at all".
-            : !projectId ? t('procurement.empty.scopeNote', 'Purchases recorded only in the accounting system are not listed here.') : undefined}
-        emptyAction={hasUnfilteredRows ? { label: t('projectDetail.procurement.emptyFiltered.clear', 'Clear filters'), onClick: () => {
+        recordName={t('recordPlural', 'procurements')}
+        filteredEmpty={hasUnfilteredRows ? { onClearFilters: () => {
           setSearch(''); setCategoryFilter(''); setOwnerFilter(''); setSelectedStage(null); onClearFilters?.();
         } } : undefined}
-        errorTitle={projectId ? t('projectDetail.procurement.error.title', "Couldn't load procurement") : t('procurement.error.title', "Couldn't load procurement")}
+        emptyTitle={projectId
+          // N7: an engineer only ever sees the procurements they raised, so an empty project says exactly that.
+          ? (role === 'Engineer'
+            ? t('projectDetail.procurement.empty.engineerTitle', "You haven't raised a procurement on this project.")
+            : t('projectDetail.procurement.empty.title', 'No procurement on this project yet.'))
+          : t('procurement.empty.title', 'No procurement yet.')}
+        emptySub={projectId && hasVisibleErpPurchases
+          ? t('uxs19.projectEmptyScope', 'Purchases recorded in ERPNext appear below.')
+          // The company list says what it leaves out, so an empty list is not read as "no purchases at all".
+          : !projectId ? t('procurement.empty.scopeNote', 'Purchases recorded only in the accounting system are not listed here.') : undefined}
+        errorTitle={projectId ? t('projectDetail.procurement.error.title', 'Procurement could not be loaded.') : t('procurement.error.title', 'Procurement could not be loaded.')}
         errorSub={globalErrorSub}
         onRetry={() => { void refetch(); }}
       >

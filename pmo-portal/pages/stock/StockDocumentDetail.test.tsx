@@ -92,7 +92,7 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
     renderPage();
     expect(await screen.findByText('RCV-1')).toBeVisible();
     expect(screen.queryByText('—')).toBeNull();
-    expect(screen.getByText('Prices are hidden from requesters.')).toBeVisible();
+    expect(screen.getByTestId('record-header-hidden-line')).toHaveTextContent('1 figure hidden for your role: Value');
     expect(await screen.findByText('+30 bag')).toBeVisible();
     expect(screen.queryByRole('columnheader', { name: /^Value$/ })).toBeNull();
   });
@@ -166,7 +166,7 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
   it('AC-STK-032 error with retry, and a not-found state for a missing or foreign document', async () => {
     documents.get.mockRejectedValueOnce(new AppError('boom'));
     const { unmount } = renderPage();
-    expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
     unmount();
     documents.get.mockResolvedValue(null);
     renderPage();
@@ -338,7 +338,7 @@ describe('C1 a failed line-cost read is not silent', () => {
     documents.get.mockResolvedValue(adjDraft());
     documents.costs.mockRejectedValueOnce(new AppError('boom'));
     renderPage('Project Manager');
-    expect(await screen.findByText("Couldn't load the line costs")).toBeInTheDocument();
+    expect(await screen.findByText('The line costs could not be loaded.')).toBeInTheDocument();
     documents.costs.mockResolvedValue([{ lineId: 'l1', hasCost: true, unitCost: '1000000.0000' }]);
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     const table = await screen.findByRole('table', { name: 'Lines' });
@@ -397,7 +397,7 @@ describe('AC-STK-032 floor: every control on the document record still works', (
   it('a failed document read offers a Retry that shows the record once the read succeeds', async () => {
     documents.get.mockRejectedValueOnce(new AppError('boom'));
     renderPage();
-    expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
     documents.get.mockResolvedValue(detail());
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('ISS-1')).toBeInTheDocument();
@@ -477,4 +477,42 @@ it('lets other readers see attachments without giving them upload controls', asy
   await userEvent.click(screen.getByRole('button', { name: 'Attachments' }));
   expect(await screen.findByRole('button', { name: 'Slip' })).toBeInTheDocument();
   expect(screen.queryByLabelText('Choose file')).not.toBeInTheDocument();
+});
+
+describe('StockDocumentDetail record header', () => {
+  it('shows the held line for a draft: who holds it and what happens next', async () => {
+    documents.get.mockResolvedValue(detail({ status: 'Draft', posted_at: null, posted_by: null }));
+    renderPage('Engineer');
+    const header = await screen.findByTestId('record-header');
+    expect(await within(header).findByTestId('record-holder-line')).toHaveTextContent('Held by Eka Engineer. Next: post this document.');
+  });
+
+  it('says nobody holds a posted document', async () => {
+    renderPage('Engineer');
+    const header = await screen.findByTestId('record-header');
+    expect(within(header).getByTestId('record-holder-line')).toHaveTextContent('Held by no one. No next step.');
+  });
+
+  it('keeps the warehouse and project in the key facts of the header', async () => {
+    documents.get.mockResolvedValue(detail({ work_order_id: 'wo1', work_order: { id: 'wo1', wo_number: 'WO-1', title: 'Install' } }));
+    renderPage('Engineer');
+    const header = await screen.findByTestId('record-header');
+    expect(within(header).getByText('Warehouse')).toBeVisible();
+    expect(within(header).getByText('SITE-A')).toBeVisible();
+    expect(within(header).getByRole('link', { name: 'Tower A' })).toHaveAttribute('href', '/projects/p1');
+    expect(within(header).getByRole('link', { name: 'WO-1' })).toBeVisible();
+  });
+
+  it('names the hidden value once in the header line when prices are hidden', async () => {
+    act(() => setPricesHidden(true));
+    renderPage('Engineer');
+    const header = await screen.findByTestId('record-header');
+    expect(within(header).getByTestId('record-header-hidden-line')).toHaveTextContent('1 figure hidden for your role: Value · Ask an administrator for access');
+  });
+
+  it('draws no hidden-figure line when prices are visible', async () => {
+    renderPage('Engineer');
+    const header = await screen.findByTestId('record-header');
+    expect(within(header).queryByTestId('record-header-hidden-line')).toBeNull();
+  });
 });

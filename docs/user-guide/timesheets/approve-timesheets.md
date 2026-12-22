@@ -44,7 +44,7 @@ review list of everyone's weeks. Finance does not use timesheets.
 - A returned week shows **Returned** to the person, with who returned it, when, and your reason in
   a banner above their week grid, and **Revise this week** to fix and resubmit. It leaves your
   queue until they send it again.
-- When nothing waits, the page says **You’re all caught up**.
+- When nothing waits, the page says **Nothing is waiting on you.**.
 
 ## Review list (HR Officer, Admin)
 

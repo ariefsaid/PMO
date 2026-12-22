@@ -150,14 +150,14 @@ it('an equipment manager retains the work-page target editor', async () => {
 it('a viewer without configure rights cannot edit targets in the Administration panel', async () => {
   h.role = 'Finance';
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AuthContext.Provider value={auth}><MemoryRouter><ToastProvider><SettingsSaveProvider administration><EquipmentTargetsPanel /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
-  expect(await screen.findByText('Only authorised equipment managers can change these targets.')).toBeInTheDocument();
+  expect(await screen.findByText('Only an Admin, an Equipment Manager or a Project Manager can change these targets.')).toBeInTheDocument();
   expect(screen.getByLabelText('Availability target (%)')).toBeDisabled();
 });
 
 it('retries a failed Administration target load', async () => {
   h.loadTargets.mockRejectedValueOnce(new Error('offline')).mockImplementation(() => Promise.resolve(h.targets));
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AuthContext.Provider value={auth}><MemoryRouter><ToastProvider><SettingsSaveProvider administration><EquipmentTargetsPanel /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
-  expect(await screen.findByText('Could not load equipment targets')).toBeInTheDocument();
+  expect(await screen.findByText('Equipment targets could not be loaded.')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByLabelText('Availability target (%)')).toBeInTheDocument();
 });

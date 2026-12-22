@@ -45,8 +45,6 @@ import { OtherCurrencyCommitments } from './OtherCurrencyCommitments';
 import { ON_HAND_STATUSES, projectStatusGroup } from '@/src/lib/db/projectTransitions';
 import { projectIconColor } from '../../components/projects';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
-import { useOrgToday } from '@/src/hooks/useOrgToday';
-import { projectLateDays } from '@/src/lib/projects/projectHealth';
 
 const ProjectStatusControl = React.lazy(() => import('../../components/ProjectStatusControl'));
 const ProjectErpLink = React.lazy(() => import('./ProjectErpLink').then((m) => ({ default: m.ProjectErpLink })));
@@ -601,9 +599,6 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     ...(canDelete ? [{ key: 'delete', label: t('projectDetail.header.action.delete', 'Delete'), onSelect: () => setDeleteOpen(true), danger: true }] : []),
   ];
   const taxLabel = canViewMoney && project.tax_treatment;
-  const orgToday = useOrgToday();
-  // The Projects list's "late" reads this same rule (projectLateDays).
-  const pastEndDays = projectLateDays(project, orgToday);
   const phoneLockNote = showCompactContractLock;
   const hasDetails = compact && Boolean(menuContent || taxLabel || phoneLockNote);
   // Focus the details surface on opening, so its first fact does not automatically open a nested tooltip.
@@ -649,14 +644,8 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     </Popover>
   ) : undefined;
   const statusPill = <StatusPill record="project" state={status} />;
-  const statusWithEndDate = (
-    <span className="flex min-w-0 flex-wrap items-center gap-2">
-      {statusPill}
-      {pastEndDays !== null && pastEndDays > 0 && (
-        <StatusPill variant="warn">{t('projectDetail.header.pastEnd', { count: pastEndDays, defaultValue_one: '{{count}} day past end date', defaultValue_other: '{{count}} days past end date' })}</StatusPill>
-      )}
-    </span>
-  );
+  // The days past the end date sit under the project's dates in the facts row, not in a second pill.
+  const statusWithEndDate = statusPill;
   const compactMeta = <div className="flex min-w-0 flex-col gap-1">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && <span>{orderReference}</span>}</div>
     {facts}

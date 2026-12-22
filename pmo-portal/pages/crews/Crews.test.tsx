@@ -94,7 +94,7 @@ describe('the Crews page and the rate view (#2706)', () => {
     const user = userEvent.setup();
     const { rerender } = renderPage('/crews?view=rate');
     unrelated();
-    expect(screen.getByText("Couldn't load the attendance rate")).toBeInTheDocument();
+    expect(screen.getByText('The attendance rate could not be loaded.')).toBeInTheDocument();
     const retry = screen.getByRole('button', { name: 'Retry' });
     await user.click(retry);
     expect(h.refetch).toHaveBeenCalledTimes(1);

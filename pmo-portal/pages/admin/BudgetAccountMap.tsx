@@ -444,7 +444,7 @@ const BudgetAccountMap: React.FC = () => {
       <section>
         <ListState
           variant="error"
-          title={t('admin.budgetMap.error.title', "Couldn't load the account map")}
+          title={t('admin.budgetMap.error.title', 'The account map could not be loaded.')}
           sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
           retryLabel={t('admin.retry', 'Retry')}
           onRetry={() => refetch()}
@@ -523,7 +523,7 @@ const BudgetAccountMap: React.FC = () => {
           <details className="text-left">
             <summary
               aria-label={t('uxs10.rowOptions', 'Account options')}
-              className="touch-target ml-auto grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="touch-target ml-auto grid size-7 list-none cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
             >
               <span aria-hidden className="text-base leading-none">⋯</span>
             </summary>

@@ -1,6 +1,5 @@
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import React from 'react';
-import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -13,6 +12,8 @@ import { ExpenseDecisionBar } from '../expenses/ExpenseDecisionBar';
 import { DecisionBar } from '@/src/components/blocks/DecisionBar';
 import { ListState } from '@/src/components/blocks/ListState';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { Icon } from '@/src/components/blocks/Icon';
 import { ExpenseClaimEvidencePreview } from './ExpenseClaimApprovalSection';
 
 export const ExpenseQueuePreview: React.FC<{ row: ExpenseClaimAwaiting; onDecided?: () => string | void }> = ({ row, onDecided }) => {
@@ -27,14 +28,15 @@ export const ExpenseQueuePreview: React.FC<{ row: ExpenseClaimAwaiting; onDecide
   const own = Boolean(currentUser?.id && claim.claimant_id === currentUser.id);
   const actions = availableExpenseActions({ claim, userId: currentUser?.id, realRole, route, floatCustodianId: claim.imprest_float_id ? claim.float?.custodian_id ?? null : null, builtInRoleKey }).filter((action) => action === 'approve' || action === 'reject');
   return <div className="space-y-4">
-    <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">{claim.title}</h2><p>{claim.claimant?.full_name ?? '—'} · {formatCurrency(Number(claim.amount), claim.float?.currency ?? claim.currency)}</p></div><Link data-return-open="record" to={`/expenses/${claim.id}`}>{claim.claim_number ?? claim.title}</Link></div>
     {route?.isException && <StatusPill variant="warn">{t('imprest:plan.exception', 'Out of plan')}</StatusPill>}
-    {own && <p role="status">{t('approvalRow.ownRequest', 'You submitted this request. Another user must approve it.')}</p>}
-    <Link data-return-open="decision" to={`/expenses/${claim.id}`} className="text-primary-text underline">{t('expenseClaims:approvals.reviewDecision', 'Review and decide')}</Link>
+    {own && <GateNotice variant="blocked"><Icon name="lock" aria-hidden />{t('approvalRow.ownRequest', 'You submitted this request. Another user must approve it.')}</GateNotice>}
     <ExpenseClaimEvidencePreview claim={claim} />
-    {lines.data && lines.data.length > 0 && <ul>{lines.data.map((line) => <li key={line.id}>{line.description} · {formatCurrency(Number(line.amount), claim.currency, { precision: 'minor' })}</li>)}</ul>}
+    {lines.data && lines.data.length > 0 && <section>
+      <h3 className="mb-2 text-control font-semibold text-muted-foreground">{t('procurement:approvalRow.details', 'Details')}</h3>
+      <ul aria-label={t('procurement:approvalRow.details', 'Details')} className="divide-y divide-border">{lines.data.map((line) => <li key={line.id} className="flex items-baseline justify-between gap-3 py-2 text-control"><span className="min-w-0">{line.description}</span><span className="shrink-0 tabular-nums">{formatCurrency(Number(line.amount), claim.currency, { precision: 'minor' })}</span></li>)}</ul>
+    </section>}
     {unavailable && !lines.isPending && !list.isPending && <>
-      <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', "Couldn't load decision evidence")}
+      <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', 'Decision evidence could not be loaded.')}
         onRetry={() => { void lines.refetch(); void list.refetch(); }} />
       <DecisionBar><span role="status" className="text-control text-muted-foreground">{t('approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span></DecisionBar>
     </>}

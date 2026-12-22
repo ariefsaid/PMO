@@ -39,7 +39,7 @@ export const WorkOrderChecksSection: React.FC<Props> = ({ workOrderId, projectId
   const title = t('checks.title', 'Checks before issue');
 
   if (checks.isPending) return <RecordSection title={title}><ListState variant="loading" rows={2} /></RecordSection>;
-  if (checks.isError) return <RecordSection title={title}><ListState variant="error" title={t('checks.error', "Couldn't load the checks")} onRetry={() => void checks.refetch()} /></RecordSection>;
+  if (checks.isError) return <RecordSection title={title}><ListState variant="error" title={t('checks.error', 'The checks could not be loaded.')} onRetry={() => void checks.refetch()} /></RecordSection>;
 
   const rows = checks.data ?? [];
   const open = rows.filter((task) => task.status !== 'Done');

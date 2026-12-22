@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
@@ -31,7 +32,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useDeliveryNoteSettings } from '@/src/hooks/useMaterialRequests';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { useProofStatus, useStockTransfer, useTransferConfirmations, useTransferRefresh, useTransferSettings } from '@/src/hooks/useStockTransfers';
-import { useOperationalWaitingRoute, operationalWaitingForText } from '@/src/hooks/useOperationalWaitingRoute';
+import { useOperationalWaitingRoute } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { formatDecisionDateTime } from '@/src/lib/format';
 import { TRANSFER_VARIANT, openShortfalls } from './transferStatus';
@@ -139,7 +140,6 @@ const StockTransferDetail: React.FC = () => {
   const waitingOthers = waitingRoute.data
     ? { approvers: waitingRoute.data.approvers.filter((p) => p.id !== transfer.toUserId), routeKind: waitingRoute.data.routeKind }
     : undefined;
-  const waitingText = operationalWaitingForText(waitingOthers, t, { roleLabel, empty: 'none' });
   // An error is surfaced whenever the read failed: the summary names only the addressed person, so the extra people
   // are unknown until the read succeeds.
   const waitingFailed = waitingRoute.isError;
@@ -204,18 +204,24 @@ const StockTransferDetail: React.FC = () => {
   ];
   const checks = receiving ? transfer.lines.filter((l) => rejectedOf(countOf(l)) > 0 || flaggedLine(l) || shortOf(l, countOf(l)) > 0) : [];
   const recallItems = transfer.status === 'Sent' && !viewOnly && (mine || isAdmin) ? [{ key: 'recall', label: t('transfers.recallAction'), danger: true, onSelect: () => { setError(''); setRecalling(true); } }] : [];
-  const facts = (
-    <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-      {transfer.status === 'Sent' && waitingFailed && (
-        <span data-testid="transfer-waiting">
-          <button type="button" onClick={() => void waitingRoute.refetch()} className="font-medium text-primary-text hover:underline">{t('actions.retry')}</button>
-        </span>
-      )}
-      {transfer.status === 'Sent' && waitingText && <span data-testid="transfer-waiting">{waitingText}</span>}
-      {transfer.receivedAt && <span>{t('transfers.receivedBy', { name: person(transfer.receivedBy), at: formatDecisionDateTime(new Date(transfer.receivedAt)) })}</span>}
-      {proofRow && <span className="font-medium text-foreground">{proofRow.proofStatus === 'complete' ? t('proof.complete') : t('proof.outstandingMissing', { missing: proofRow.missing?.split(',').map((m) => t(`proof.rule.${m}`)).join(', ') })}</span>}
-      {transfer.note && <span>{t('form.note')}: {transfer.note}</span>}
-    </span>
+  // Held line: a Sent transfer is held by its addressed receiver and the keepers the database names for the receipt.
+  const heldNames = [...new Set([person(transfer.toUserId), ...(waitingOthers?.approvers ?? []).map((p) => p.name.trim())].filter(Boolean))];
+  const heldRoles = [...new Set((waitingOthers?.approvers ?? []).map((p) => (p.role ? roleLabel(p.role) : '')).filter(Boolean))];
+  const separator = t('transfers.holder.or', ' or ');
+  let holderProps: RecordHolderLineProps = {};
+  if (transfer.status === 'Sent') {
+    holderProps = waitingFailed ? { state: 'failed', onRetry: () => void waitingRoute.refetch() }
+      : waitingRoute.isPending ? { state: 'loading' }
+        : { holder: heldNames.length ? [heldNames.join(separator), heldRoles.join(separator)].filter(Boolean).join(', ') : undefined, next: t('transfers.holder.nextReceive', 'receive and count the delivery.') };
+  } else if (transfer.status === 'Received' && openShort.length > 0) {
+    holderProps = { next: t('transfers.holder.nextShortfall', 'settle the shortfall.') };
+  }
+  const notes = (
+    <>
+      {transfer.receivedAt && <p>{t('transfers.receivedBy', { name: person(transfer.receivedBy), at: formatDecisionDateTime(new Date(transfer.receivedAt)) })}</p>}
+      {proofRow && <p className="font-medium text-foreground">{proofRow.proofStatus === 'complete' ? t('proof.complete') : t('proof.outstandingMissing', { missing: proofRow.missing?.split(',').map((m) => t(`proof.rule.${m}`)).join(', ') })}</p>}
+      {transfer.note && <p>{t('form.note')}: {transfer.note}</p>}
+    </>
   );
 
   return (
@@ -231,7 +237,7 @@ const StockTransferDetail: React.FC = () => {
           status={<StatusPill variant={TRANSFER_VARIANT[transfer.status]}>{t(`transfers.status.${transfer.status}`)}</StatusPill>}
           meta={transfer.number}
           leading={transfer.cancelReason ? <StatusNotice tone="warning" role="status">{t('transfers.recalled', { reason: transfer.cancelReason })}</StatusNotice> : undefined}
-          holder={facts}
+          holder={<RecordHolderLine testId="transfer-waiting" {...holderProps} />}
           stats={[
             { label: t('form.fromWarehouse'), value: wh(transfer.fromWarehouseId) },
             { label: t('form.toWarehouse'), value: wh(transfer.toWarehouseId) },
@@ -245,7 +251,7 @@ const StockTransferDetail: React.FC = () => {
             ...(receiving && deliveryNotes.data?.enabled ? [{ key: 'print', label: t('transfers.print.action'), onSelect: () => navigate(`/stock/transfers/${transfer.id}/print`) }] : []),
             ...recallItems,
           ]}
-        />
+        >{notes}</RecordHeader>
       </section>}
       items={[{ value: 'transfer', label: t('transfers.summary') }]}
       value="transfer"

@@ -267,7 +267,7 @@ const SettingsCard: React.FC = () => {
       <CardHead>{t('crewTools:settingsTitle', 'Equipment coordinator')}</CardHead>
       <CardPad>
         {settingsRetry.visible && <ListState variant="error" title={t('crewTools:settingsError', "Couldn't load coordinator settings")} retrying={settingsRetry.retrying} onRetry={retry(settingsRetry)} retryLabel={t('crewTools:retry', 'Retry')} />}
-        {usersRetry.visible && <ListState variant="error" title={t('crewTools:peopleError', "Couldn't load the people list")} retrying={usersRetry.retrying} onRetry={retry(usersRetry)} retryLabel={t('crewTools:retry', 'Retry')} />}
+        {usersRetry.visible && <ListState variant="error" title={t('crewTools:peopleError', 'The people list could not be loaded.')} retrying={usersRetry.retrying} onRetry={retry(usersRetry)} retryLabel={t('crewTools:retry', 'Retry')} />}
         <div className="grid gap-3 sm:grid-cols-[1fr_160px_auto] sm:items-end">
           <Combobox searchSurface="person-picker" module="crews" id="crew-tool-coordinator" label={t('crewTools:coordinator', 'Gets the replacement task')} value={coordValue === '' ? null : coordValue}
             selectedOption={coordValue === '' ? null : options.find((o) => o.value === coordValue) ?? null}
@@ -325,7 +325,7 @@ const KitCard: React.FC = () => {
     <Card seam className="mt-6">
       <CardHead>{t('crewTools:kitTitle', 'Standard tool kit')}</CardHead>
       {kit.isPending ? <CardPad><ListState variant="loading" shape="table" rows={2} /></CardPad> : kit.isError ? (
-        <CardPad><ListState variant="error" title={t('crewTools:kitError', 'Could not load the kit')} onRetry={() => void kit.refetch()} retryLabel={t('crewTools:retry', 'Retry')} /></CardPad>
+        <CardPad><ListState variant="error" title={t('crewTools:kitError', 'The kit could not be loaded.')} onRetry={() => void kit.refetch()} retryLabel={t('crewTools:retry', 'Retry')} /></CardPad>
       ) : (
         <DataTable<KitItem> embedded rows={kit.data} columns={columns} rowKey={(k) => k.id} tableId="crew-tool-kit-table"
           state={kit.data.length === 0 ? 'empty' : undefined} emptyTitle={t('crewTools:kitEmpty', 'No standard kit yet')} />
@@ -481,7 +481,7 @@ export const CrewTools: React.FC = () => {
   ];
 
   if (crews.isPending) return <ListState variant="loading" shape="table" rows={4} />;
-  if (crews.isError) return <ListState variant="error" title={t('crewTools:error', "Couldn't load crews")} onRetry={() => void crews.refetch()} retryLabel={t('crewTools:retry', 'Retry')} />;
+  if (crews.isError) return <ListState variant="error" title={t('crewTools:error', 'Crews could not be loaded.')} onRetry={() => void crews.refetch()} retryLabel={t('crewTools:retry', 'Retry')} />;
   if (crewRows.length === 0) return <ListState variant="empty" title={t('crewTools:noCrews', 'No crews yet. Add a crew first.')} />;
 
   return (
@@ -499,7 +499,7 @@ export const CrewTools: React.FC = () => {
           {t('crewTools:linesTitle', 'Tools of {{crew}}', { crew: crew?.name ?? '' })}
         </CardHead>
           {lines.isPending ? <CardPad><ListState variant="loading" shape="table" rows={3} /></CardPad> : lines.isError ? (
-            <CardPad><ListState variant="error" title={t('crewTools:linesError', "Couldn't load this crew's tools")} onRetry={() => void lines.refetch()} retryLabel={t('crewTools:retry', 'Retry')} /></CardPad>
+            <CardPad><ListState variant="error" title={t('crewTools:linesError', "This crew's tools could not be loaded.")} onRetry={() => void lines.refetch()} retryLabel={t('crewTools:retry', 'Retry')} /></CardPad>
           ) : (
             <DataTable<ToolLineRow> embedded rows={lineRows} columns={lineColumns} rowKey={(l) => l.id} tableId="crew-tools-table"
               rowMenu={(l) => (canManage
@@ -511,7 +511,7 @@ export const CrewTools: React.FC = () => {
       <Card seam className="mt-6">
         <CardHead>{t('crewTools:openReports', 'Open reports')}</CardHead>
           {reports.isPending ? <CardPad><ListState variant="loading" shape="table" rows={2} /></CardPad> : reports.isError ? (
-            <CardPad><ListState variant="error" title={t('crewTools:reportsError', "Couldn't load the open reports")} onRetry={() => void reports.refetch()} retryLabel={t('crewTools:retry', 'Retry')} /></CardPad>
+            <CardPad><ListState variant="error" title={t('crewTools:reportsError', 'The open reports could not be loaded.')} onRetry={() => void reports.refetch()} retryLabel={t('crewTools:retry', 'Retry')} /></CardPad>
           ) : (
             <DataTable<ToolReportRow> embedded rows={reportRows} columns={reportColumns} rowKey={(r) => r.id} tableId="crew-tool-reports-table"
               state={reportRows.length === 0 ? 'empty' : undefined} emptyTitle={t('crewTools:noReports', 'Nothing damaged or lost right now')} />

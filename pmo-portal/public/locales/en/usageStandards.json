@@ -70,7 +70,7 @@
   },
   "plan": {
     "title": "Consumables",
-    "error": "Couldn't load the consumable plan",
+    "error": "The consumable plan could not be loaded.",
     "generate": "Generate plan",
     "regenerate": "Regenerate",
     "addItem": "Add item",
@@ -167,7 +167,7 @@
     "activityNeededBy": "Needed by {{date}}"
   },
   "countsFailed": {
-    "title": "Match counts could not be loaded",
+    "title": "Match counts could not be loaded.",
     "sub": "You can still review the standards below.",
     "retry": "Retry match counts"
   }

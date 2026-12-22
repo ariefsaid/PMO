@@ -62,7 +62,7 @@ describe('AC-NBR-001 /sales per-region loading', () => {
   it('(F) lost failed: open deals render and the Lost scope says it could not load', () => {
     reads.lost = mk({ data: undefined, isError: true });
     page('/sales?view=table&scope=Lost');
-    expect(screen.getByText("Couldn't load lost projects")).toBeInTheDocument();
+    expect(screen.getByText('Lost projects could not be loaded.')).toBeInTheDocument();
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
   });
   it('(F) lost failed on the board: deals still render', () => {

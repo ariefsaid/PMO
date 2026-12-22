@@ -70,7 +70,7 @@ const PoSearchField: React.FC<{
     : lookupState ? { value, label: lookupState === 'pending' ? t('subcontractCertificates:poSearch.loadingName', 'Loading purchase order…') : lookupState === 'missing' ? t('subcontractCertificates:poSearch.missing', 'Purchase order not available') : t('subcontractCertificates:poSearch.nameError', 'Purchase order name not loaded') }
     : null;
   const retry = lookupState === 'error'
-    ? <span role="status">{t('subcontractCertificates:poSearch.nameErrorHelp', "Couldn't load this purchase order's name.")}{' '}
+    ? <span role="status">{t('subcontractCertificates:poSearch.nameErrorHelp', "This purchase order's name could not be loaded.")}{' '}
         <button type="button" disabled={lookup.isFetching} onClick={() => { if (!lookup.isFetching) void lookup.refetch(); }} className="font-semibold text-primary-text">{t('subcontractCertificates:poSearch.retry', 'Retry')}</button></span>
     : undefined;
   return (
@@ -224,7 +224,7 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
   const columnVisibility = useColumnVisibility('subcontractCertificates', columns, userId ?? undefined);
   const [groupMode, setGroupMode] = useState('none');
   if (isPending) return <ListState variant="loading" rows={5} />;
-  if (isError) return <ListState variant="error" title={t('subcontractCertificates:error', "Couldn't load certificates")} onRetry={() => void refetch()} />;
+  if (isError) return <ListState variant="error" title={t('subcontractCertificates:error', 'Certificates could not be loaded.')} onRetry={() => void refetch()} />;
   // The read is 50 rows and `hasMore` with no exact total, so "Showing n of N" only speaks when
   // the page in hand IS the whole list; while more pages exist the pager carries the continuation.
   // The payable total of the certificates in hand, one line per currency (a total never mixes currencies).
@@ -295,7 +295,7 @@ const RateCard: React.FC<{ canManage: boolean; onNew: () => void }> = ({ canMana
     { key: 'to', header: t('subcontractCertificates:effectiveTo', 'Until'), cell: (r) => (r.effective_to ? formatMonthYearShort(r.effective_to) : t('subcontractCertificates:open', 'Open')) },
   ];
   if (rates.isPending) return <ListState variant="loading" rows={4} />;
-  if (rates.isError) return <ListState variant="error" title={t('subcontractCertificates:rateError', "Couldn't load the rate card")} onRetry={() => void rates.refetch()} />;
+  if (rates.isError) return <ListState variant="error" title={t('subcontractCertificates:rateError', 'The rate card could not be loaded.')} onRetry={() => void rates.refetch()} />;
   if (rates.data.length === 0) {
     return <ListState variant="empty" icon="reports" title={t('subcontractCertificates:rateEmpty', 'No rates set yet')}
       action={canManage ? { label: t('subcontractCertificates:addRate', 'Set a rate'), onClick: onNew } : undefined} />;

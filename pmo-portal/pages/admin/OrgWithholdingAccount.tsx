@@ -116,7 +116,7 @@ export default function OrgWithholdingAccount() {
       {t('uxs11.withholdingHeading', 'Receipt withholding')}
     </h2>
     <div className="mt-3 max-w-md">
-      {query.isError && !saveConflict ? <ListState variant="error" title={t('uxs11.withholdingLoadError', "Couldn't load the tax-prepaid account")} onRetry={() => void query.refetch()} />
+      {query.isError && !saveConflict ? <ListState variant="error" title={t('uxs11.withholdingLoadError', 'The tax-prepaid account could not be loaded.')} onRetry={() => void query.refetch()} />
         : query.isPending ? <ListState variant="loading" rows={3} />
         : canManage ? <form onSubmit={(event) => { event.preventDefault(); if (shared || invalid || saving || !dirty) return; setError(undefined); mutation.mutate(draftValues()); }} className="space-y-3">
           {remoteChanged ? (
@@ -131,7 +131,7 @@ export default function OrgWithholdingAccount() {
             </div>
           )}
           {saveConflict && query.isError && (
-            <ListState variant="error" title={t('uxs11.withholdingLoadError', "Couldn't load the tax-prepaid account")} onRetry={() => void query.refetch()} />
+            <ListState variant="error" title={t('uxs11.withholdingLoadError', 'The tax-prepaid account could not be loaded.')} onRetry={() => void query.refetch()} />
           )}
           {fields.map(({ key, draft: d, label, noun }) => {
             const candidate = candidates.find((account) => account.account === d.draft);

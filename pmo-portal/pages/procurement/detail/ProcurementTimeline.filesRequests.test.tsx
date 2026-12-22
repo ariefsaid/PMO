@@ -183,7 +183,7 @@ describe('AC-PERF-2106-2 the Timeline reads every record’s files in one reques
     renderTimeline();
     const row = screen.getAllByTestId('procurement-timeline-row')[1];
     await user.click(summaryOf(row));
-    expect(await within(row).findByText(/load attachments/)).toBeInTheDocument();
+    expect(await within(row).findByText(/Attachments could not be loaded/)).toBeInTheDocument();
   });
 
   it('AC-PERF-2106-2 one phase failing shows the error only on that phase’s entries; other phases keep their files', async () => {
@@ -195,10 +195,10 @@ describe('AC-PERF-2106-2 the Timeline reads every record’s files in one reques
     renderTimeline();
     const trows = screen.getAllByTestId('procurement-timeline-row');
     await user.click(summaryOf(trows[1])); // PR record — its phase failed
-    expect(await within(trows[1]).findByText(/load attachments/)).toBeInTheDocument();
+    expect(await within(trows[1]).findByText(/Attachments could not be loaded/)).toBeInTheDocument();
     await user.click(summaryOf(trows[4])); // PO record (rec-3) — its phase succeeded
     expect(await within(trows[4]).findByText('spec-rec-3.pdf')).toBeInTheDocument();
-    expect(within(trows[4]).queryByText(/load attachments/)).not.toBeInTheDocument();
+    expect(within(trows[4]).queryByText(/Attachments could not be loaded/)).not.toBeInTheDocument();
   });
   it('AC-HPG-046 a requester can attach evidence to the purchase request', async () => {
     renderTimeline(true);

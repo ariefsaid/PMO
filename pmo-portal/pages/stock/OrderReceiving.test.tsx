@@ -284,7 +284,7 @@ describe('receive against order workflow', () => {
     h.failed = true;
     h.searchOrders.mockRejectedValueOnce(new Error('unavailable'));
     const user = await mount();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load receiving.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Receiving could not be loaded.');
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(h.searchOrders).toHaveBeenCalledTimes(2);
   });

@@ -50,7 +50,7 @@ const PlanLines: React.FC<{ plan: ImprestPlanRow; currency: string; editable: bo
     try { await work(); } catch (err) { const { headline, detail } = classifyMutationError(err); toast(headline, detail, 'warning'); }
   };
   if (lines.isPending) return <ListState variant="loading" rows={2} />;
-  if (lines.isError) return <p role="alert" className="text-sm text-destructive-text">{t('imprest:plan.linesError', "Couldn't load the plan lines")}</p>;
+  if (lines.isError) return <p role="alert" className="text-sm text-destructive-text">{t('imprest:plan.linesError', 'The plan lines could not be loaded.')}</p>;
   return (
     <div className="space-y-2">
       <ul className="divide-y divide-border text-sm">
@@ -135,7 +135,7 @@ export const PlansSection: React.FC<{ floatId: string; custodianId: string; curr
       {!listHidden && <div className={cn('px-[var(--panel-inset)] pb-2', usage != null && 'border-t border-border')}>
         {plans.isPending && <ListState variant="loading" rows={2} />}
         {!plans.isPending && (plans.isError || !plans.data) && (
-          <ListState variant="error" title={t('imprest:plan.error', "Couldn't load plans")} onRetry={() => void plans.refetch()} />
+          <ListState variant="error" title={t('imprest:plan.error', 'Plans could not be loaded.')} onRetry={() => void plans.refetch()} />
         )}
         {!plans.isPending && !plans.isError && plans.data && (plans.data.rows.length === 0
           ? <p className="text-sm text-muted-foreground">{t('imprest:plan.noPlans', 'No plans yet. The custodian drafts one per month.')}</p>

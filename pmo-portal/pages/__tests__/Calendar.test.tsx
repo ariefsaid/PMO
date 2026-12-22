@@ -357,7 +357,7 @@ describe('Calendar — move 1: an empty month says so, a failed read retries', (
 
     calendarState.tasksError = true;
     rerender(renderTree());
-    expect(screen.getByText('Could not load the calendar')).toBeInTheDocument();
+    expect(screen.getByText('The calendar could not be loaded.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(calendarState.refetch).toHaveBeenCalledTimes(1);

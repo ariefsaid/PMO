@@ -49,7 +49,7 @@ describe('WorkOrderMaterialCompletion (1124d)', () => {
     renderPage();
     expect(screen.getByRole('region', { name: /not found/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /back/i })).toBeInTheDocument();
-    expect(screen.queryByText(/couldn.t load/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/couldn.t load|could not be loaded/i)).not.toBeInTheDocument();
   });
   it('AC-WMC-001 lists each material with its issued, returned, moved, counted and balance figures, and totals per unit', () => {
     renderPage();

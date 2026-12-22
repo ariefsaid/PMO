@@ -357,7 +357,7 @@ describe('StockReorder', () => {
     unmount();
     reorder.worklist.mockRejectedValueOnce(new AppError('boom'));
     renderPage();
-    expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
     reorder.worklist.mockResolvedValue([rowBelow]);
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('table', { name: 'Below reorder level' })).toBeInTheDocument();
@@ -375,7 +375,7 @@ describe('StockReorder', () => {
     reorder.suggestion.mockRejectedValueOnce(new AppError('STK_NOT_FOUND: nope', 'P0001'));
     renderPage();
     await pickPair();
-    expect(await screen.findByText("Couldn't load the reorder suggestion")).toBeInTheDocument();
+    expect(await screen.findByText('The reorder suggestion could not be loaded.')).toBeInTheDocument();
     reorder.suggestion.mockResolvedValue(okSuggestion);
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Suggested level')).toBeInTheDocument();

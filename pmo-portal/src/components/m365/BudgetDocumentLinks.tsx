@@ -87,7 +87,7 @@ export function BudgetDocumentLinks({ versionId, status, versionLabel }: BudgetD
         ) : query.isError ? (
           <ListState
             variant="error"
-            title={t('m365Documents.budget.loadError', 'Evidence documents could not be loaded')}
+            title={t('m365Documents.budget.loadError', 'Evidence documents could not be loaded.')}
             sub={t('m365Documents.budget.loadErrorSub', 'The budget figures are not affected. Try again.')}
             onRetry={() => void query.refetch()}
           />

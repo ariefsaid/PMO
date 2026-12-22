@@ -211,10 +211,10 @@ export const ManpowerNeeds: React.FC = () => {
   const retrying = currentReads.some((q) =>
     q.isFetching && (q.isError || (q.isPending && q.isFetched)));
   const failures = [
-    readFailed && t('crews:manpower.readError', "Couldn't load progress or linked people"),
-    positions.isError && t('crews:manpower.positionError', "Couldn't load position names"),
-    projects.isError && t('crews:manpower.projectError', "Couldn't load project names"),
-    openNeed && people.isError && t('crews:manpower.peopleError', "Couldn't load people's names"),
+    readFailed && t('crews:manpower.readError', 'Progress or linked people could not be loaded.'),
+    positions.isError && t('crews:manpower.positionError', 'Position names could not be loaded.'),
+    projects.isError && t('crews:manpower.projectError', 'Project names could not be loaded.'),
+    openNeed && people.isError && t('crews:manpower.peopleError', "People's names could not be loaded."),
   ].filter(Boolean);
   const banner = (failures.length > 0 || retrying) ? (
     <ListState quiet variant="error" title={failures.join('. ')} retrying={retrying}
@@ -240,7 +240,7 @@ export const ManpowerNeeds: React.FC = () => {
         </CardHead>
         {!openNeed && banner && <div className="border-b border-border px-4 py-3">{banner}</div>}
         {needs.isPending ? <CardPad><ListState variant="loading" shape="table" rows={3} /></CardPad> : needs.isError ? (
-          <CardPad><ListState variant="error" title={t('crews:manpower.error', "Couldn't load manpower needs")} onRetry={() => void needs.refetch()} retryLabel={t('crews:retry', 'Retry')} /></CardPad>
+          <CardPad><ListState variant="error" title={t('crews:manpower.error', 'Manpower needs could not be loaded.')} onRetry={() => void needs.refetch()} retryLabel={t('crews:retry', 'Retry')} /></CardPad>
         ) : (
           <DataTable<ManpowerNeedRow> embedded rows={rows} columns={columns} rowKey={(n) => n.id} tableId="manpower-needs-table"
             onActivate={(n) => setFilter('need', n.id)} selectedKey={openNeed?.id} cardBelow={1000}

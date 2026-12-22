@@ -90,7 +90,7 @@ test('AC-EXP-070 a field claim is filed, approved by the project approver, paid 
 
   await signIn(page, 'pm@acme.test');
   await page.goto('/expenses');
-    await expect(page.getByText(/Bulk decisions are unavailable|Keputusan massal tidak tersedia/)).toBeVisible();
+    await expect(page.getByText(/Bulk decisions are unavailable|Keputusan massal tidak tersedia/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Approve selected|Setujui yang dipilih/i })).toHaveCount(0);
   const title = `${tag} site visit`;
   await page.goto(`/approvals?scope=expense&q=${encodeURIComponent(title)}`);
@@ -98,7 +98,7 @@ test('AC-EXP-070 a field claim is filed, approved by the project approver, paid 
   const box = queue.getByRole('checkbox', { name: `Select ${title}`, exact: true });
   await expect(box).toBeDisabled();
   await expect(box).toHaveAccessibleDescription('Check each claim’s receipt separately.');
-  await expect(queue.getByText('Check each claim’s receipt separately.')).toBeVisible();
+  await expect(page.getByTestId('decision-kind-rule')).toHaveText('Check each claim’s receipt separately.');
   await queue.getByRole('button').filter({ hasText: title }).click();
   await expect(page.getByTestId('approvals-preview-region')).toContainText(title);
   await page.goto(claimUrl);
