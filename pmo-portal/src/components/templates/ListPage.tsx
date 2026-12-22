@@ -28,6 +28,8 @@ const Drawer = React.lazy(() => import('./Drawer').then((module) => ({ default: 
 export type { ListSummaryConfig, ListSummaryFigure };
 
 const EmbeddedExportTarget = React.createContext<HTMLElement | null>(null);
+// A list inside another list's card draws no card of its own: its square, white corners would show over the outer card's rounded ones.
+const InsideListCard = React.createContext(false);
 
 export interface ListLayoutConfig<L extends string = string> {
   options: ViewOption<L>[];
@@ -372,6 +374,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   const [tableFooters, setTableFooters] = useState(0);
   const [filterCounts, setFilterCounts] = useState<Record<string, number>>({});
   const parentExportTarget = React.useContext(EmbeddedExportTarget);
+  const insideListCard = React.useContext(InsideListCard);
   const [exportTarget, setExportTarget] = useState<HTMLElement | null>(null);
   const [summaryTarget, setSummaryTarget] = useState<HTMLDivElement | null>(null);
   const reportFilterCount = React.useCallback((id: string, count: number | null) => {
@@ -857,7 +860,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   });
   const content = (
     <>
-      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:56px]', !hasListChrome && BARE)}>
+      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:56px]', (!hasListChrome || insideListCard) && BARE, insideListCard && 'rounded-none')}>
       <div className="min-w-0 rounded-xl">
       {!dashboard && header}
       {!dashboard && sectionNavigation && <div className={hasListChrome ? 'px-3' : undefined}>{sectionNavigation}</div>}
@@ -874,7 +877,9 @@ export const ListPage: React.FC<ListPageProps> = ({
 
         <ListFooterContext.Provider value={{ frameHasPager: hasPager || resultsPending, registerTableFooter }}>
           <EmbeddedExportTarget.Provider value={exportTarget}>
+          <InsideListCard.Provider value={hasListChrome || insideListCard}>
             <ListPhoneSortContext.Provider value={phoneSortTarget}><ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{bodyClassName ? <div className={bodyClassName}>{children}</div> : <div ref={bodyRef} data-testid="list-page-slot" style={keepBodyHeight && bodyHeight.current ? { minHeight: bodyHeight.current } : undefined} className={cn(keepBodyHeight ? 'block' : 'contents', '[&>p]:px-3')}>{children}</div>}</ListSummaryTargetContext.Provider></ListPhoneSortContext.Provider>
+          </InsideListCard.Provider>
           </EmbeddedExportTarget.Provider>
         </ListFooterContext.Provider>
 
