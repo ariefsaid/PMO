@@ -131,7 +131,7 @@ const SafetySummary: React.FC = () => {
       </div>}
       primaryAction={client
         ? <Button variant="outline" onClick={() => window.print()}><Icon name="doc" />{t('summary.print', 'Print')}</Button>
-        : <Button variant="outline" onClick={() => setParams({ view: 'client' })} data-testid="safety-client-view"><Icon name="eye" /><span className="max-[639px]:sr-only">{t('summary.clientView', 'Client view')}</span></Button>}
+        : <Button variant="outline" onClick={() => setParams({ view: 'client' })} data-testid="safety-client-view"><Icon name="eye" />{t('summary.clientView', 'Client view')}</Button>}
       headerSubtitle={<>{monthDate && <span>{formatMonthYearShort(monthDate)}</span>}<span>{client ? t('summary.clientSubtitle', 'Figures for the month') : t('summary.subtitle', 'Hours, incidents and safety records for a month.')}</span>{hidden.length > 0 && <div data-testid="safety-hidden"><FigureHiddenLine compact countFigures figures={hidden.map((f) => {
           const attendance = f.reason === 'no locked or approved attendance in this month' || f.reason === 'no locked or approved attendance to count from';
           return { label: label(f), reason: (f.reason === 'no locked or approved attendance in this month' ? t('summary.noAttendanceHours', 'no locked or approved attendance in this month') : f.reason === 'no locked or approved attendance to count from' ? t('summary.noAttendanceSafe', 'no locked or approved attendance to count from') : f.reason) ?? t('summary.hiddenDefault', 'cannot be computed for this period'), ...(attendance ? { link: { to: '/timesheets', label: t('summary.openTimesheets', 'Open timesheets') } } : {}) };
