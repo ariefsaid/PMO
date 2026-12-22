@@ -543,7 +543,7 @@
       "budgetVariance": "Selisih anggaran",
       "budget": "Anggaran"
     },
-    "costOver": "Melebihi anggaran {{amount}}",
+    "costOver": "Lebih {{amount}}",
     "costRemaining": "Sisa {{amount}}",
     "costBudget": "Anggaran {{amount}}",
     "cannotTotal": "Tidak dapat dijumlah",
