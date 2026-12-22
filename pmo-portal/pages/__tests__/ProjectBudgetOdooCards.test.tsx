@@ -168,10 +168,10 @@ describe('AC-ODA-024 Odoo ledger basis: budget, spend and project in one currenc
     state.unlinked = true;
     renderPage(projectIn('IDR'));
     const figures = await screen.findByRole('region', { name: 'Budget figures' });
-    // Spent and Left read — with a short caption; no amount of the cached position leaks through.
-    // The cause is said once on Spent; Left carries the remedy, while Budget used stays unknown.
-    expect(within(figures).getAllByText('Spending is not linked')).toHaveLength(1);
-    expect(within(figures).getAllByText('Shown once spending is linked')).toHaveLength(1);
+    // Spent and Left read — with "Unknown"; no amount of the cached position leaks through.
+    // The page's one line names both figures, the cause and the remedy, each as its own sentence.
+    expect(within(figures).getAllByText('Unknown')).toHaveLength(2);
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent(/^2 figures unknown: Spent, Left after open orders\. Spending is not linked\. Shown once spending is linked/);
     expect(within(figures).getByText('Budget used').closest('div')?.parentElement).toHaveTextContent('—');
     expect(figures.textContent).not.toMatch(/1,500|4,500|≈\s*0%/);
   });
@@ -208,11 +208,10 @@ describe('AC-ODA-024 Odoo ledger basis: budget, spend and project in one currenc
     state.position = { ...state.position, spent: null, consumption: null, consumptionVariance: null, budgetComparisonKnown: false, usedPercent: null };
     renderPage(projectIn('IDR'));
     const figures = await screen.findByRole('region', { name: 'Budget figures' });
-    // Spent is withheld, never a zero: its own card reads — and says why in one short caption; no notice row.
-    expect(within(figures).getAllByText('Spending is not linked')).toHaveLength(1);
+    // Spent is withheld, never a zero: its own card reads — and the page's one line says why.
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent(/unknown: Spent.*Spending is not linked/);
     expect(within(figures).getAllByText('—').length).toBeGreaterThanOrEqual(1);
     expect(figures.textContent).not.toMatch(/Spent\s*0\b/);
-    expect(screen.queryByTestId('figures-hidden')).not.toBeInTheDocument();
   });
 });
 
@@ -243,9 +242,9 @@ describe('AC-ODA-024 a project with no active budget (#2249)', () => {
     renderPage(projectIn('IDR'));
     const figures = await screen.findByRole('region', { name: 'Budget figures' });
     expect(screen.queryByText('Shown once spending is linked')).not.toBeInTheDocument();
-    expect(within(figures).getAllByText('No active budget')).toHaveLength(1); // the Budget card names the cause
-    const rowAboveCards = screen.queryAllByText('No active budget').find((el) => !figures.contains(el) && el.tagName === 'P');
-    expect(rowAboveCards).toBeUndefined();
+    // The page's one line names the cause, once; the cards read "Unknown".
+    expect(screen.getByTestId('figures-hidden').textContent?.match(/No active budget/g)).toHaveLength(1);
+    expect(figures).not.toHaveTextContent('No active budget');
   });
 });
 
@@ -286,16 +285,16 @@ describe('AC-ODA-024 Odoo ledger basis: a USD budget against IDR Odoo spend (#20
     expect(within(figures).getByText(/·\s*using IDR 18,500 rate$/)).toBeInTheDocument(); // under Left
   });
 
-  it('with no rate uploaded Budget used and Left read — and say so on their own cards', async () => {
+  it('with no rate uploaded Budget used and Left read — and the page line says why', async () => {
     fxIdr.state = { status: 'none' };
     renderPage(projectIn('USD'));
     const figures = await screen.findByRole('region', { name: 'Budget figures' });
-    expect(screen.queryByTestId('figures-hidden')).not.toBeInTheDocument();
-    expect(within(figures).getAllByText('No exchange rate uploaded').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('1 figure unknown: Left after open orders. No exchange rate uploaded');
+    expect(within(figures).getAllByText('No exchange rate uploaded').length).toBeGreaterThanOrEqual(1); // under Budget used
     expect(figures.textContent).not.toMatch(/≈ \d/);
   });
 
-  it('the unknown-figure caption reads in Bahasa without a notice row', async () => {
+  it('the unknown-figure reason reads in Bahasa on the page line', async () => {
     fxIdr.state = { status: 'none' };
     render(
       <BahasaProvider locale="id">
@@ -306,9 +305,7 @@ describe('AC-ODA-024 Odoo ledger basis: a USD budget against IDR Odoo spend (#20
         </QueryClientProvider>
       </BahasaProvider>,
     );
-    await screen.findAllByText('Belum ada kurs yang diunggah');
-    expect(screen.queryByTestId('figures-hidden')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Belum ada kurs yang diunggah').length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByTestId('figures-hidden')).toHaveTextContent(/angka belum diketahui: .*Belum ada kurs yang diunggah/);
   });
 
   it('does not call mapped spending unmapped when only the comparison currency differs', async () => {
@@ -347,8 +344,7 @@ describe('AC-ODA-024 PMO basis is unchanged (#2066)', () => {
   it('one unknown category still makes Spent and Left unknown, in the project currency', async () => {
     renderPage();
     const figures = await screen.findByRole('region', { name: 'Budget figures' });
-    expect(within(figures).getAllByText('Spending is not linked')).toHaveLength(1);
-    expect(screen.queryByTestId('figures-hidden')).not.toBeInTheDocument();
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent(/unknown: Spent, Left.*Spending is not linked/);
     expect(figures.textContent).toMatch(/\$/);
     expect(figures.textContent).not.toMatch(/IDR|Spent excludes/);
     expect(screen.queryByText('Amounts in IDR')).not.toBeInTheDocument();
