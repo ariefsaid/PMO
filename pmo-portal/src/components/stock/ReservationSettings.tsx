@@ -37,11 +37,11 @@ export const ReservationSettings: React.FC<{ deferred?: boolean; readOnly?: bool
   return (
     <>
       <SettingFieldRow label={t('reservations.settings.mode')} help={t('reservations.settings.modeHelp')} mark={<SettingsChangedMark changed={deferred && draft !== null && draft.borrowMode !== q.data.borrowMode} />}>
-        <SelectField label={t('reservations.settings.mode')} hideLabel disabled={locked} value={s.borrowMode} onChange={(v) => apply({ borrowMode: v as BorrowMode })}
+        <SelectField label={t('reservations.settings.mode')} hideLabel fullWidth disabled={locked} value={s.borrowMode} onChange={(v) => apply({ borrowMode: v as BorrowMode })}
           options={[{ value: 'approve', label: t('reservations.settings.modeApprove') }, { value: 'warn', label: t('reservations.settings.modeWarn') }]} />
       </SettingFieldRow>
       <SettingFieldRow label={t('reservations.settings.role')} help={t('reservations.settings.roleHelp')} mark={<SettingsChangedMark changed={deferred && draft !== null && draft.borrowRole !== q.data.borrowRole} />}>
-        <SelectField label={t('reservations.settings.role')} hideLabel disabled={locked} value={s.borrowRole ?? ''} placeholder={t('reservations.settings.roleNone')}
+        <SelectField label={t('reservations.settings.role')} hideLabel fullWidth disabled={locked} value={s.borrowRole ?? ''} placeholder={t('reservations.settings.roleNone')}
           onChange={(v) => apply({ borrowRole: v || null, borrowLabel: v ? (s.borrowLabel ?? t('reservations.settings.labelDefault')) : null })}
           options={ROLES.map((r) => ({ value: r, label: r }))} />
       </SettingFieldRow>
