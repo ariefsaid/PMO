@@ -11,6 +11,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { SettingsPage } from '@/src/components/templates/SettingsPage';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useRefusalLine } from '@/src/lib/refusals';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { usePermission } from '@/src/auth/usePermission';
@@ -92,8 +93,11 @@ const TypeList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const { t } = useTranslation('purchaseTypes');
   const enabled = usePurchaseTypesEnabled();
   const types = usePurchaseTypes();
+  // An empty list shows one add button. The form opens only when it is chosen.
+  const [adding, setAdding] = useState(false);
   if (!enabled.data) return null;
   const list = types.data ?? [];
+  const showForm = canManage && (list.length > 0 || adding);
   return (
     <SettingsSection
       id="types"
@@ -109,7 +113,12 @@ const TypeList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
           <ul className="divide-y divide-border">
             {list.map((x) => <TypeRow key={x.id} type={x} canManage={canManage} nextPosition={0} />)}
           </ul>
-          {canManage && <TypeRow key={`new-${list.length}`} type={null} canManage nextPosition={list.length + 1} />}
+          {showForm && <TypeRow key={`new-${list.length}`} type={null} canManage nextPosition={list.length + 1} />}
+          {canManage && !showForm && (
+            <div className="px-4 py-4">
+              <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => setAdding(true)}><Icon name="plus" className="size-4" />{t('settings.addType', 'Add purchase type')}</Button>
+            </div>
+          )}
         </>
       )}
     </SettingsSection>

@@ -1552,7 +1552,7 @@
     },
     "workLinks": {
       "crewTools": "Laporan alat Kru",
-      "billingPlan": "Target dan mata uang penagihan",
+      "billingPlan": "Target dan langkah penagihan",
       "billingSteps": "Langkah penagihan",
       "purchaseTypes": "Jenis pembelian",
       "materialRequests": "Permintaan material",
@@ -1605,6 +1605,7 @@
     "readOnly": "Hanya Admin, Manajer Peralatan, atau Manajer Proyek yang dapat mengubah target ini."
   },
   "setupWorkflows": {
+    "admins": "Admin: {{names}}.",
     "title": "Impor SPK dan saldo awal",
     "settings": "Pengaturan",
     "label": "Impor SPK dan ringkasan saldo awal",

@@ -15,7 +15,7 @@ function mount(access: AdministrationAccess, entry = '/administration/people', s
 }
 describe('Administration groups and entry gates', () => {
   it.each([
-    ['Billing target and currency', '/finance/billing-plan'],
+    ['Billing target and steps', '/finance/billing-plan'],
     ['Billing steps', '/finance/billing-board'],
     ['Crew tool reports', '/crews?view=tools'],
   ])('links to %s on its work page without expanding Administration access', (name, path) => {
@@ -90,7 +90,7 @@ describe('Administration groups and entry gates', () => {
       ['Spend approvals', '/administration/accounting#accounting-approvals'],
       ['Costs and account mapping', '/administration/accounting#accounting-posting'],
       ['setup-workflows', '/administration/setup-workflows'],
-      ['Billing target and currency', '/finance/billing-plan'],
+      ['Billing target and steps', '/finance/billing-plan'],
       ['Billing steps', '/finance/billing-board'],
       ['exchange-rates', '/administration/exchange-rates'],
       ['cost-attribution', '/administration/cost-attribution'],
@@ -101,6 +101,14 @@ describe('Administration groups and entry gates', () => {
     expect(groupLinks('Purchasing').map((row) => row[0])).toContain('Purchasing rules');
     expect(groupLinks('Stock').map((row) => row[1])).toEqual(['/administration/stock-transfers']);
     expect(groupLinks('Projects and sites').map((row) => row[1])[0]).toBe('/administration/projects');
+  });
+  it('draws billing as one entry and keeps the steps and the cost mapping as indented links under their parents', () => {
+    viewport.desktop = true; mount(admin);
+    const nav = screen.getByRole('navigation', { name: 'Administration sections' });
+    const nested = (parent: string) => within(within(nav).getByRole('link', { name: parent }).closest('li') as HTMLElement).getAllByRole('link').slice(1).map((link) => [link.textContent, link.getAttribute('href')]);
+    expect(within(nav).queryByRole('link', { name: 'Billing target and currency' })).not.toBeInTheDocument();
+    expect(nested('Billing target and steps')).toEqual([['Billing steps', '/finance/billing-board']]);
+    expect(nested('Spend approvals')).toEqual([['Costs and account mapping', '/administration/accounting#accounting-posting']]);
   });
   it('marks the open accounting page, and the first one for the bare or an old address', () => {
     viewport.desktop = true;

@@ -48,6 +48,7 @@
     "listTitle": "Jenis",
     "listSub": "Ini jenis milik Anda sendiri. Ubah nama, tambah atau nonaktifkan. Hanya jenis yang memiliki masa sewa yang dapat diperpanjang.",
     "empty": "Belum ada jenis pembelian.",
+    "addType": "Tambah jenis pembelian",
     "name": "Nama (English)",
     "nameId": "Nama dalam Bahasa Indonesia",
     "isRental": "Jenis ini memiliki masa sewa",

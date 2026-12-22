@@ -407,7 +407,7 @@
     "noAccessDescription": "Opening balances are available to Finance and Admin roles."
   },
   "setupWorkflows": {
-    "help": "Allow work-order imports and show the opening balances overview for this organisation.",
+    "help": "When on: work-order import from a file and the opening balances overview in Finance.",
     "loading": "Checking setup workflow access",
     "error": "Could not load or save this setting. Try again.",
     "configure": "Set up in Administration"
