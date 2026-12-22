@@ -32,14 +32,14 @@ export function TimesheetAttributionSummary({ row, onChange, requirement, missin
     {order ? (
       <>
         <div className="break-words font-medium text-foreground">{order.title}</div>
-        <div title={row.projectLegalName} className="break-words text-control text-muted-foreground">
+        <div title={row.projectLegalName} className="break-words text-label text-muted-foreground">
           {[order.wo_number, row.code, row.project].filter(Boolean).join(' · ')}
         </div>
       </>
     ) : missing ? (
       <>
         <div className="break-words font-medium text-foreground">{t('timesheets:identityMissingWorkOrder', 'No work order selected')}</div>
-        <div title={row.projectLegalName} className="break-words text-control text-muted-foreground">{[row.code, row.project].filter(Boolean).join(' · ')}</div>
+        <div title={row.projectLegalName} className="break-words text-label text-muted-foreground">{[row.code, row.project].filter(Boolean).join(' · ')}</div>
         <span role="alert" className="mt-1 flex items-center gap-1.5 font-medium text-destructive-text">
           <Icon name="alert" aria-hidden className="size-4 shrink-0" />
           {t('timesheets:spkRequired', 'Choose a work order. This project uses work orders.')}
@@ -68,7 +68,7 @@ export function TimesheetRowEdit({ row, onChange, requirement, enabled }: {
     <Button
       variant="ghost"
       size="sm"
-      className="touch-target -ml-1 px-1.5"
+      className="-ml-1 min-h-6 px-1.5 text-control font-normal text-muted-foreground max-sm:min-h-11"
       aria-label={t('timesheets:editAttribution', 'Edit work order and discipline')}
       onClick={() => setOpen(true)}
     >

@@ -74,6 +74,8 @@ export interface TimesheetGridProps {
   onDeleteRow?: (rowId: string) => void;
   /** Omit the phone stack's week-total footer when the page already shows the week total beside its actions. */
   hideMobileWeekTotal?: boolean;
+  /** Phone: the page draws "Add row" above the day strip, so the stack does not repeat it under the rows. */
+  hideMobileAddRow?: boolean;
   renderAttribution?: (rowId: string) => React.ReactNode;
   renderDiscipline?: (rowId: string) => React.ReactNode;
   renderIdentity?: (rowId: string) => React.ReactNode;
@@ -123,6 +125,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
   onNoteChange,
   onDeleteRow,
   hideMobileWeekTotal = false,
+  hideMobileAddRow = false,
   renderAttribution,
   renderDiscipline,
   renderIdentity,
@@ -170,6 +173,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
         grandTotal={grandTotal}
         dailyTotals={dailyTotals}
         hideWeekTotal={hideMobileWeekTotal}
+        hideAddRow={hideMobileAddRow}
         onCellChange={onCellChange}
         onNoteChange={onNoteChange}
         onDeleteRow={onDeleteRow}
@@ -335,7 +339,7 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
   const totalCell = (r: TimesheetGridRow) => {
     const rowTotal = rowTotals.get(r.id) ?? 0;
     return (
-      <span data-testid={`tsgrid-row-total-${r.id}`} className="text-sm font-semibold tabular">
+      <span data-testid={`tsgrid-row-total-${r.id}`} className="text-sm font-semibold tabular text-foreground">
         {rowTotal > 0 ? formatNumberExact(rowTotal) : '·'}
       </span>
     );
@@ -444,7 +448,7 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
       <DataGridTableFootRowCell />
       {dailyTotals.map((total, i) => (
         <DataGridTableFootRowCell key={i} className={cn('text-center', weekendColumn(days[i]?.weekend ?? false))}>
-          <span data-testid={`tsgrid-daily-total-${i}`} className="text-sm font-semibold tabular">{formatNumberExact(total)}</span>
+          <span data-testid={`tsgrid-daily-total-${i}`} className="text-sm font-semibold tabular text-foreground">{formatNumberExact(total)}</span>
         </DataGridTableFootRowCell>
       ))}
       <DataGridTableFootRowCell className="text-center">
@@ -491,6 +495,7 @@ interface MobileTimesheetStackProps {
   grandTotal: number;
   dailyTotals: number[];
   hideWeekTotal?: boolean;
+  hideAddRow?: boolean;
   onCellChange?: (rowId: string, dayIndex: number, raw: string) => void;
   onNoteChange?: (rowId: string, note: string) => void;
   onDeleteRow?: (rowId: string) => void;
@@ -516,6 +521,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
   grandTotal,
   dailyTotals,
   hideWeekTotal = false,
+  hideAddRow = false,
   onCellChange,
   onNoteChange,
   onDeleteRow,
@@ -536,14 +542,14 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
   const selectedDayLabel = day ? (day.longLabel ?? `${day.label} ${day.dateNum}`) : '';
   const selectedDayTotal = dailyTotals[selectedDay] ?? 0;
   return (
-    <div data-testid="tsgrid-mobile" className={cn('divide-y divide-border', className)}>
+    <div data-testid="tsgrid-mobile" className={cn('grid gap-3', className)}>
       <div className="grid grid-cols-7 gap-0.5 px-1 py-2" role="group" aria-label={t('timesheets:dayStrip', 'Select a day')}>
         {days.map((d, i) => (
           // VD-01: the selected tile is a card with a foreground border — the page's ONE
           // primary fill stays the submit button. Zero-hour days read "·", never a bare 0.
           <button key={i} type="button" data-testid={`tsgrid-day-${i}`} aria-pressed={selectedDay === i}
             onClick={() => setSelectedDay(i)}
-            className={cn('min-h-11 min-w-0 rounded-md border px-0.5 py-1 text-center text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', selectedDay === i ? 'border-foreground bg-card font-semibold text-foreground' : 'border-transparent text-muted-foreground', d.weekend && selectedDay !== i && 'bg-secondary/60')}>
+            className={cn('min-h-11 min-w-0 rounded-md border px-0.5 py-1 text-center text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', selectedDay === i ? 'border-foreground bg-card font-semibold text-foreground' : 'border-border bg-card text-muted-foreground', d.weekend && selectedDay !== i && 'bg-secondary/60')}>
             <span className="block truncate">{d.label}</span>
             <span className="block tabular">{d.dateNum}</span>
             <span data-testid={`tsgrid-daily-total-${i}`} className="block font-semibold tabular">{(dailyTotals[i] ?? 0) > 0 ? formatNumberExact(dailyTotals[i] ?? 0) : '·'}</span>
@@ -567,7 +573,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
         // VD-02: a compact two-column card — attribution, discipline and the week total on the
         // left; the selected-day hour input (with the unit INSIDE it) and Delete on the right.
         return (
-          <div key={r.id} data-testid={`tsgrid-row-${r.id}`} className="px-3.5 py-3">
+          <div key={r.id} data-testid={`tsgrid-row-${r.id}`} className="rounded-card border border-border bg-card px-3.5 py-3">
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 {editable && renderIdentity && <span id={`ts-identity-${encodeURIComponent(r.id)}`} className="sr-only">{renderIdentity(r.id)}</span>}
@@ -688,7 +694,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
           {draftRow.discipline}
           <div className="flex flex-wrap justify-end gap-2">{draftRow.actions}</div>
         </div>
-      ) : editable && onAddRow && !(rows.length === 0 && emptyContent) ? (
+      ) : editable && onAddRow && !hideAddRow && !(rows.length === 0 && emptyContent) ? (
         <div data-testid="timesheets-add-project-control" className="px-1 py-1">
           <Button type="button" variant="ghost" className="touch-target justify-start text-muted-foreground" onClick={onAddRow}>
             <Icon name="plus" aria-hidden />
@@ -698,7 +704,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
       ) : null}
 
       {/* Grand total footer */}
-      {!hideWeekTotal && <div className="flex items-center justify-between border-t border-border bg-secondary/40 px-3.5 py-3">
+      {!hideWeekTotal && <div className="flex items-center justify-between rounded-card border border-border bg-secondary/40 px-3.5 py-3">
         <span className="text-control font-semibold text-muted-foreground">
           {t('timesheets.weekTotal', 'Week total')}
         </span>
@@ -721,7 +727,7 @@ const RowTools: React.FC<{
   onNoteChange?: (rowId: string, note: string) => void;
   renderRowTools?: (rowId: string) => React.ReactNode;
 }> = ({ rowId, project, note, onNoteChange, renderRowTools }) => (
-  <div data-testid={`tsgrid-row-tools-${rowId}`} className="mt-1 flex flex-wrap items-start gap-x-3 gap-y-1">
+  <div data-testid={`tsgrid-row-tools-${rowId}`} className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
     {renderRowTools?.(rowId)}
     <NoteCell rowId={rowId} project={project} value={note} onNoteChange={onNoteChange} />
   </div>
@@ -783,7 +789,7 @@ const NoteCell: React.FC<{
           focusOnExpand.current = true;
           setExpanded(true);
         }}
-        className="touch-target inline-flex items-center gap-1 text-control text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="inline-flex min-h-6 items-center gap-1 text-control text-muted-foreground hover:text-foreground max-sm:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <Icon name="plus" className="size-3" />
         {t('timesheets.note', 'Note')}
@@ -792,11 +798,12 @@ const NoteCell: React.FC<{
   }
 
   return (
-    <div className="flex min-w-[11rem] flex-1 items-baseline gap-1.5">
+    <div className="flex min-w-0 flex-1 basis-32 items-baseline gap-1.5">
     <span className="shrink-0 text-control text-muted-foreground">{t('timesheets.note', 'Note')}:</span>
     <TextArea
       ref={noteRef}
-      rows={2}
+      rows={1}
+      wrap="off"
       label=""
       hideLabel
       wrapperClassName="min-w-0 flex-1"
@@ -810,7 +817,7 @@ const NoteCell: React.FC<{
       onChange={(next) => onNoteChange?.(rowId, next)}
       // Demoted to a single bottom hairline (Single-Border Rule) so the note reads
       // quieter than the bordered hour cells; touch-target keeps a ≥44px hit-area.
-      className="touch-target min-h-12 w-full resize-none overflow-hidden rounded-none border-0 border-b border-border bg-transparent px-0 py-3 md:py-1 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-ring md:text-control"
+      className="min-h-6 w-full resize-none overflow-hidden whitespace-nowrap rounded-none border-0 border-b border-border bg-transparent px-0 py-0.5 text-control leading-5 text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-ring"
     />
     </div>
   );
