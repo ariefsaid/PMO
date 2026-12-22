@@ -1,4 +1,3 @@
-import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -200,7 +199,6 @@ const MaterialRequestsPage: React.FC = () => {
         : (list.data ? { shown: allRows.length, total: list.total ?? allRows.length } : undefined)}
       exportImport={{ label: t('ui:table.export', 'Export'), content: exportMenu }}
     >
-      <IndividualDecisionNotice />
       {view === 'waiting' ? <>
         {waiting.isPending && <ListState variant="loading" shape="table" rows={3} />}
         {!waiting.isPending && waiting.isError && <ListState variant="error" title={t('list.waitingError', "Couldn't load your approvals")}

@@ -843,6 +843,8 @@
     line-height: 1.25;
     padding-block: 2px;
   }
+  /* The parent crumb keeps its own width, so the arrow sits right after it. */
+  .route-labels > .truncate:not([aria-current]) { flex: 0 1 auto; }
   .route-labels > :is(a, button) {
     display: flex;
     align-items: center;

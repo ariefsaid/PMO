@@ -280,7 +280,7 @@ describe('recovering the waiting list when request details are missing (#3546)',
   });
 });
 
-it('explains that bulk decisions are unavailable', () => {
+it('draws no bulk decision line on a list whose rows cannot be selected', () => {
   renderPage();
-  expect(screen.getByText('Bulk decisions are unavailable. Review each item separately.')).toBeInTheDocument();
+  expect(screen.queryByText('Bulk decisions are unavailable. Review each item separately.')).not.toBeInTheDocument();
 });

@@ -22,6 +22,11 @@ describe('Breadcrumb', () => {
     },
   );
 
+  it('keeps the phone parent crumb at its own width so the arrow follows it closely', () => {
+    const css = readFileSync(join(process.cwd(), 'index.css'), 'utf8');
+    expect(css).toMatch(/\.route-labels > \.truncate:not\(\[aria-current\]\)\s*\{\s*flex:\s*0 1 auto/);
+  });
+
   it('keeps unpredictable record names and deeper paths bounded', () => {
     const parts = breadcrumbForPath('/projects/new');
     const { rerender } = render(<Breadcrumb parts={[parts[0], { label: 'A'.repeat(120) }]} />);

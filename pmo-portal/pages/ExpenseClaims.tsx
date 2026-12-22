@@ -1,4 +1,3 @@
-import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import { expensePageFilters } from '@/src/lib/expenses/expensePageFilters';
 import { RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -77,14 +76,14 @@ const ExpenseClaims: React.FC = () => {
   const columns = useMemo<Column<ExpenseClaimListRow>[]>(() => [
     { key: 'title', header: t('expenses.columns.title', 'Title'), kind: 'primary',
       lead: () => <RecordHeaderIcon variant="quiet"><Icon name="expenses" /></RecordHeaderIcon>,
-      cell: (r) => <span className="block min-w-0 break-words"><span className="block font-semibold" title={r.title}>{r.title}</span><span className="block text-xs font-normal text-muted-foreground">{[r.claim_number, expenseKindLabel(r.kind, t)].filter(Boolean).join(' · ')}</span></span>, exportValue: (r) => r.title, sortValue: (r) => r.title },
+      cell: (r) => <span className="block min-w-0 break-words"><span className="block font-semibold" title={r.title}>{r.title}</span><span className="block text-xs font-normal text-muted-foreground">{r.claim_number && <span className="xl:hidden">{r.claim_number} · </span>}{expenseKindLabel(r.kind, t)}</span></span>, exportValue: (r) => r.title, sortValue: (r) => r.title },
     { key: 'claim_number', header: t('expenses.columns.number', 'Number'), colClassName: 'hidden xl:table-cell',
       cell: (r) => <span className="whitespace-nowrap">{r.claim_number ?? '—'}</span>,
       exportValue: (r) => r.claim_number ?? '', sortValue: (r) => r.claim_number },
     { key: 'kind', header: t('expenses.columns.kind', 'Type'), colClassName: 'hidden xl:table-cell', cell: (r) => expenseKindLabel(r.kind, t), exportValue: (r) => r.kind, sortValue: (r) => r.kind },
     { key: 'claimant', header: t('expenses.columns.claimant', 'Claimant'),
       cell: (r) => r.claimant?.full_name ?? '—', exportValue: (r) => r.claimant?.full_name ?? '', sortValue: (r) => r.claimant?.full_name },
-    { key: 'project', header: t('expenses.columns.project', 'Project'),
+    { key: 'project', header: t('expenses.columns.project', 'Project'), colClassName: 'xl:min-w-[16rem]',
       cell: (r) => r.project ? <span title={r.project.name}>{projectDisplayName(r.project)}</span> : t('expenses.overhead', 'Overhead'), exportValue: (r) => r.project?.name ?? '', sortValue: (r) => r.project?.name ?? t('expenses.overhead', 'Overhead') },
     { key: 'budget_category', header: t('expenses.columns.category', 'Budget category'),
       cell: (r) => (r.budget_category ? budgetCategoryLabel(r.budget_category, t) : '—'), exportValue: (r) => r.budget_category ?? '', sortValue: (r) => r.budget_category },
@@ -164,7 +163,6 @@ const ExpenseClaims: React.FC = () => {
       showing={!isPending && !listFailed ? { shown: rows?.length ?? 0, total: total ?? rows?.length ?? 0 } : undefined}
       exportImport={{ label: t('ui:table.export', 'Export'), content: exportMenu }}
     >
-      <IndividualDecisionNotice />
       {isPending && <ListState variant="loading" shape="table" columns={6} rows={6} />}
       {!isPending && listFailed && (
         <ListState

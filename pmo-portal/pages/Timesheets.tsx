@@ -441,19 +441,20 @@ const TimesheetsPage: React.FC = () => {
             invalidCells={invalidCells} onCellChange={setCell} onNoteChange={setNote} onDeleteRow={requestDelete}
             hideMobileWeekTotal={!isDesktop}
             onAddRow={() => setAddOpen(true)} addRowLabel={t('timesheets:addRow', 'Add row')} draftRow={draftRow}
-            emptyContent={<>
-              <ListState testId="timesheets-empty" variant="empty" icon="clock" title={t('timesheets.emptyEdit.title', 'No hours logged this week')} />
-              {/* The approved empty week offers the copy on its own line too: the same action and gate as the toolbar. */}
-              <div data-testid="timesheets-empty-actions" className="flex flex-wrap items-center justify-center gap-2 pb-3">
-                <Button variant="outline" onClick={copyLastWeek} disabled={copyDisabled} title={copyDisabledReason ?? undefined}>
-                  <Icon name="clipboard-check" aria-hidden />
-                  {copyLabel}
-                </Button>
-                {copyDisabledReason && (
-                  <span data-testid="timesheets-copy-reason" className="text-control text-muted-foreground">{copyDisabledReason}</span>
-                )}
-              </div>
-            </>}
+            emptyContent={
+              // The approved empty week is one compact row: the message, then the copy with its reason. The grid's own "Add row" follows.
+              <div data-testid="timesheets-empty" className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-3">
+                <p className="text-control font-medium text-foreground">{t('timesheets.emptyEdit.title', 'No hours logged this week')}</p>
+                <div data-testid="timesheets-empty-actions" className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" onClick={copyLastWeek} disabled={copyDisabled} title={copyDisabledReason ?? undefined}>
+                    <Icon name="clipboard-check" aria-hidden />
+                    {copyLabel}
+                  </Button>
+                  {copyDisabledReason && (
+                    <span data-testid="timesheets-copy-reason" className="text-control text-muted-foreground">{copyDisabledReason}</span>
+                  )}
+                </div>
+              </div>}
             renderAttribution={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetAttributionSummary row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} missing={spk.missing.includes(rowId)} enabled={afterFirstData} /> : null; }}
             renderDiscipline={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetDisciplineLabel id={row.attribution.disciplineId} enabled={afterFirstData} /> : null; }}
             renderIdentity={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetRowIdentity {...row} enabled={afterFirstData} missing={spk.missing.includes(rowId)} /> : null; }} />
