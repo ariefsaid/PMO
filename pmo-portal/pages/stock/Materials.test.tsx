@@ -72,6 +72,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  window.localStorage.clear();
   vi.clearAllMocks();
   ownership.mode = 'pmo';
   realRole = 'Admin'; effectiveRole = 'Admin';
@@ -107,6 +108,20 @@ describe('the material list keeps what the Items tab showed', () => {
     expect(search).toHaveFocus();
     expect(screen.queryByText(/^Showing /)).toBeNull();
     expect(screen.getByText('Updating results…')).toBeInTheDocument();
+  });
+
+  it('keeps the code as an optional column that asks the server to sort by code', async () => {
+    renderPage();
+    await screen.findByRole('row', { name: /CEM-50/ });
+    const user = userEvent.setup();
+    expect(screen.queryByRole('columnheader', { name: /Code/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /columns/i }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Code' }));
+    await user.keyboard('{Escape}');
+    await user.click(within(screen.getByRole('columnheader', { name: /Code/ })).getByRole('button'));
+    expect(screen.getByRole('columnheader', { name: /Code/ })).toHaveAttribute('aria-sort', 'ascending');
+    await user.click(within(screen.getByRole('columnheader', { name: /Code/ })).getByRole('button'));
+    await waitFor(() => expect(master.listItemsPage).toHaveBeenCalledWith(expect.objectContaining({ sortKey: 'code', sortDir: 'desc' })), { timeout: 5000 });
   });
 
   it('clears the heat number filter and waits for the full register before calling it empty', async () => {

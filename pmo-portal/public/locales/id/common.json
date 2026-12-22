@@ -974,7 +974,7 @@
         "upTo30": "0–30 hari"
       },
       "columns": {
-        "advance": "Uang muka",
+        "advance": "Uang muka karyawan",
         "age": "Umur (hari)",
         "claimant": "Pengaju",
         "outstanding": "Belum diselesaikan",
@@ -1519,7 +1519,7 @@
           "recoveryPct": "Isi persentase di atas 0 dan paling tinggi 100, dengan paling banyak 3 angka desimal"
         },
         "kind": "Jenis tagihan",
-        "kindDownPayment": "Uang muka",
+        "kindDownPayment": "Uang muka klien",
         "kindProgress": "Progres: kuantitas terhadap bill of quantities",
         "linesLegend": "Kuantitas yang ditagih",
         "noLines": "Tidak ada baris bill of quantities dalam cakupan ini.",
@@ -1564,7 +1564,7 @@
         },
         "evidenceNeeded": "Lampirkan bukti sebelum menerbitkan",
         "kind": {
-          "downPayment": "Uang muka",
+          "downPayment": "Uang muka klien",
           "progress": "Progres"
         },
         "new": "Tagihan baru",

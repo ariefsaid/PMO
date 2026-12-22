@@ -117,7 +117,7 @@
     "panelAmounts": "Amounts",
     "panelDetails": "Details",
     "title": "Receivables",
-    "owed": "Owed to you",
+    "owed": "Client balance",
     "overdue": "Overdue",
     "dueNext30": "Due in next 30 days",
     "receivedThisMonth": "Received this month",
