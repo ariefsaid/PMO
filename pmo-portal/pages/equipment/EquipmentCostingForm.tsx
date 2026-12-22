@@ -10,7 +10,7 @@ import { usePreviewCosting, useSaveCosting } from '@/src/hooks/useEquipment';
 import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import type { CostingDraft, CostingPreviewRow, EquipmentAssetRow, EquipmentCostingRow } from '@/src/lib/db/equipment';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { formatMonthYear, formatMoneyInputValue, formatNumberMax2, parseMoneyInputAtScale } from '@/src/lib/format';
+import { formatMonthYear, formatMoneyInputValue, formatNumberMax2, parseTypedMoneyAtScale } from '@/src/lib/format';
 import { basisLabel, unitLabel } from './equipmentLabels';
 import { fromIso, monthStart } from './equipmentWeek';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -20,7 +20,7 @@ import { DataTable, type Column } from '@/src/components/templates/table';
 type Basis = CostingDraft['basis'];
 const BASES: Basis[] = ['none', 'hire_rate', 'actual_cost'];
 // Rates are numeric(14,2): read in the viewer's number convention; null for blank or unreadable text.
-const num = (s: string): number | null => parseMoneyInputAtScale(s, 2);
+const num = (s: string): number | null => parseTypedMoneyAtScale(s, 2);
 
 /** Change an asset's costing (Admin/Finance, FR-EQU-030..034). Preview runs the DB's own normaliser, so it cannot promise a number Save would not give. */
 export const EquipmentCostingForm: React.FC<{

@@ -599,6 +599,7 @@
       "releases": {
         "title": "Retention releases",
         "loading": "Loading releases…",
+        "amountInvalid": "Enter an amount in this language's number format, with at most 2 decimals.",
         "loadError": "Releases could not be loaded.",
         "empty": "No releases scheduled.",
         "due": "Due {{date}}",

@@ -131,6 +131,8 @@
   "rateEmpty": "Belum ada tarif",
   "rateError": "Daftar tarif tidak dapat dimuat.",
   "rateHelper": "Per {{unit}}, {{currency}}. Tarif purchase order adalah {{po}}.",
+  "rateInvalid": "Masukkan tarif dengan format angka bahasa ini, paling banyak 2 desimal.",
+  "amountInvalid": "Masukkan jumlah dengan format angka bahasa ini, paling banyak 2 desimal.",
   "rateSaved": "Tarif tersimpan",
   "rateTitle": "Tetapkan tarif",
   "reason": {

@@ -1,4 +1,4 @@
-import { formatCurrencyDecimal4, formatDecimalString, formatExactMoney, normalizeLocalizedDecimal, numberSymbols } from '@/src/lib/format';
+import { formatCurrencyDecimal4, formatDecimalString, formatExactMoney, normalizeTypedDecimal, numberSymbols } from '@/src/lib/format';
 
 /** Exact decimal-string formatting: `Intl.NumberFormat` accepts a numeric string and keeps all digits (NFR-STK-007). */
 export function formatQuantity(value: string, locale: string): string {
@@ -27,7 +27,7 @@ export const normalizeDecimal = (raw: string): string => raw.trim().replace(',',
 export function parseUnitCost(raw: string, locale?: string): string | null {
   const text = raw.trim();
   if (text === '') return '';
-  const value = normalizeLocalizedDecimal(text, 4, locale);
+  const value = normalizeTypedDecimal(text, 4, locale);
   return value !== null && /^\d+(\.\d{1,4})?$/.test(value) ? value : null;
 }
 /** A stored cost ("70.0000") placed in a field in the viewer's convention ("70,0000" in Indonesian). Every digit is kept, so the field reads back as the same number. */

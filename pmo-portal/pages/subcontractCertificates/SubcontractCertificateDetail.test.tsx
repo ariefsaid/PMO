@@ -141,6 +141,21 @@ describe('subcontract certificate screen', () => {
     } finally { resetActiveLocale(); }
   });
 
+  it.each([['en', 'en-US', '1e5'], ['en', 'en-US', '0x10'], ['id', 'id-ID', '85,000.50']])('shows a message at the backcharge amount for "%s"-language "%s" typed as "%s"', async (lng, numberLocale, typed) => {
+    h.view = make('draft');
+    h.backchargeRead.mockReturnValue({ data: [] });
+    setActiveLocale({ locale: lng, numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      renderPage(lng as 'en' | 'id');
+      await userEvent.click(await screen.findByRole('button', { name: lng === 'id' ? 'Catat potongan' : 'Record a backcharge' }));
+      const dialog = await screen.findByRole('dialog');
+      const field = within(dialog).getByLabelText(/^(Amount|Jumlah)/);
+      await userEvent.type(field, typed);
+      await userEvent.tab();
+      expect(field).toHaveAccessibleDescription(lng === 'id' ? /Masukkan jumlah/ : /Enter an amount/);
+    } finally { resetActiveLocale(); }
+  });
+
   it.each([['id', 'id-ID', '85,000.50'], ['id', 'id-ID', '85.5'], ['en', 'en-US', '85.000,50']])(
     'does not allow a backcharge typed in %s (%s) as "%s"', async (lng, numberLocale, typed) => {
       h.view = make('draft');

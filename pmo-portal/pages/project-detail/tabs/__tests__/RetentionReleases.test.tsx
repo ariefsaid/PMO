@@ -30,6 +30,20 @@ describe('RetentionReleases', () => {
     } finally { resetActiveLocale(); }
   });
 
+  it.each([['en-US', '1e5'], ['en-US', '0x10'], ['id-ID', '1e5'], ['id-ID', '85,000.50']])('shows a message at the amount field for "%s" typed in %s and does not schedule', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      const user = userEvent.setup();
+      render(<MemoryRouter><RetentionReleases claimId="c1" projectId="p1" currency="IDR" today="2026-03-20" withdrawn={false} /></MemoryRouter>);
+      const field = screen.getByRole('textbox', { name: 'Amount' });
+      await user.type(field, typed);
+      await user.tab();
+      expect(field).toHaveAccessibleDescription(/Enter an amount/);
+      expect(screen.getByRole('button', { name: 'Schedule release' })).toBeDisabled();
+      expect(h.schedule).not.toHaveBeenCalled();
+    } finally { resetActiveLocale(); }
+  });
+
   it.each([['id-ID', '85,000.50'], ['id-ID', '85.5'], ['en-US', '85.000,50'], ['en-US', '85,5'], ['en-US', '85.123']])(
     'refuses a mixed or over-precise amount typed in %s as "%s"', async (numberLocale, typed) => {
       setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });

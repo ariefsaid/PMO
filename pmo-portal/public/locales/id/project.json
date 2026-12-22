@@ -599,6 +599,7 @@
       "releases": {
         "title": "Pelepasan retensi",
         "loading": "Memuat pelepasan…",
+        "amountInvalid": "Masukkan jumlah dengan format angka bahasa ini, paling banyak 2 desimal.",
         "loadError": "Pelepasan tidak dapat dimuat.",
         "empty": "Belum ada pelepasan terjadwal.",
         "due": "Jatuh tempo {{date}}",
