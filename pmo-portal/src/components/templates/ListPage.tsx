@@ -850,7 +850,9 @@ export const ListPage: React.FC<ListPageProps> = ({
   });
   const content = (
     <>
-      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:56px]', (!hasListChrome || insideListCard) && BARE, insideListCard && 'rounded-none')}>
+      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:56px]', (!hasListChrome || insideListCard) && BARE, insideListCard && 'rounded-none',
+        // On a phone the nested list's table frame is square with only its dividing line: more content follows inside the same outer card.
+        insideListCard && phone && '[&_.rounded-b-lg.border-border]:rounded-none [&_.rounded-b-lg.border-border]:border-x-0 [&_.rounded-b-lg.border-border]:border-b-0')}>
       <div className="min-w-0 rounded-xl">
       {!dashboard && header}
       {!dashboard && sectionNavigation && <div className={hasListChrome ? 'px-3' : undefined}>{sectionNavigation}</div>}

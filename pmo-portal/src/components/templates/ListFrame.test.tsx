@@ -30,6 +30,20 @@ describe('list frame', () => {
     expect(cards[0].className).not.toContain('bg-transparent');
     expect(cards[1].className).toContain('bg-transparent');
     expect(cards[1].className).toContain('rounded-none');
+    // Desktop keeps the nested table frame as it is; a phone squares it (only its dividing line stays).
+    expect(cards[1].className).not.toContain('border-x-0');
+  });
+
+  it('squares the nested list table frame on a phone, so only its dividing line shows inside the outer card', () => {
+    viewport(false);
+    const { container } = render(
+      <ListPage title="Outer" forceFrame>
+        <ListPage title="Inner" hideHeader forceFrame><div>rows</div></ListPage>
+      </ListPage>,
+    );
+    const cards = Array.from(container.querySelectorAll('[data-slot=card]'));
+    expect(cards[1].className).toContain('border-x-0');
+    expect(cards[1].className).toContain('border-b-0');
   });
 
   it('uses a neutral singular for a single result and preserves the supplied count line', () => {
