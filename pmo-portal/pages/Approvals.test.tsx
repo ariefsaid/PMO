@@ -362,9 +362,9 @@ describe('Approvals page states', () => {
     const refetchMock = vi.fn();
     queryState.refetch = refetchMock;
     renderPage();
-    const retryBtn = screen.getAllByRole('button', { name: /retry/i });
-    expect(retryBtn.length).toBeGreaterThan(0);
-    fireEvent.click(retryBtn[retryBtn.length - 1]);
+    const retryBtn = within(screen.getByTestId('approvals-waiting-error')).getAllByRole('button', { name: /retry/i });
+    expect(retryBtn).toHaveLength(1);
+    fireEvent.click(retryBtn[0]);
     expect(refetchMock).toHaveBeenCalledOnce();
   });
 });
@@ -1181,7 +1181,7 @@ describe('AC-NBR-030 per-group loading', () => {
     renderPage('all');
     const queue = screen.getByTestId('approvals-queue-region');
     expect(within(queue).getByRole('button', { name: /Settled steel order/i })).toBeInTheDocument();
-    expect(within(queue).getByText("Couldn't load timesheets")).toBeInTheDocument();
+    expect(within(queue).getByText(/Couldn't load timesheets/)).toBeInTheDocument();
     expect(within(queue).getByTestId('approvals-waiting-error')).toBeInTheDocument();
     expect(screen.queryByTestId('approvals-caught-up')).toBeNull();
   });
