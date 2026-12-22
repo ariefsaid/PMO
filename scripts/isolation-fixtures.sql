@@ -657,6 +657,10 @@ insert into public.work_order_equipment (id, org_id, work_order_id, asset_id, as
   select 'a6120000-0000-4000-8000-000000000369', 'a6120000-0000-4000-8000-00000000000a', wo,
          'a6120000-0000-4000-8000-0000000000f4', profile from _iso_a
   on conflict do nothing;
+-- 3039 (MP3.12): give A one work order cost category so its by-id read and update probes run.
+insert into public.work_order_cost_categories (id, org_id, code, name)
+  values ('a6120000-0000-4000-8000-00000000036a', 'a6120000-0000-4000-8000-00000000000a', 'ISO-CC', 'Isolation cost category')
+  on conflict do nothing;
 select 'ISO-COPY-SKIPPED ' || tbl || ': ' || why from _iso_skipped order by tbl;
 \endif
 

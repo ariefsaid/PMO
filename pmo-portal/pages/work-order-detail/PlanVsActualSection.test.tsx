@@ -9,7 +9,7 @@ import idPva from '../../public/locales/id/workOrderPva.json';
 import enPva from '../../public/locales/en/workOrderPva.json';
 import { formatTableMoney } from '@/src/lib/format';
 import { setActiveLocale } from '@/src/lib/locale/activeLocale';
-import { rollupProject, type CostAmountLine, type PvaWorkOrder, type PlanLine } from '@/src/lib/workOrderPlanVsActual';
+import { rollupProject, UNCLASSIFIED_CATEGORY_ID, type CostAmountLine, type PvaWorkOrder, type PlanLine, type WorkOrderCategoryGrouping } from '@/src/lib/workOrderPlanVsActual';
 import { PlanVsActualSection, CategoryBreakdown } from './PlanVsActualSection';
 
 const viewport = vi.hoisted(() => ({ desktop: true }));
@@ -288,5 +288,63 @@ describe.each([{ lang: 'en', word: 'At plan' }, { lang: 'id', word: 'Sesuai renc
     expect(row.textContent).toContain(word);
     expect(row.textContent).not.toMatch(/Over plan|Melebihi rencana/);
     expect(row.querySelector('.text-destructive')).toBeTruthy();
+  });
+});
+
+describe('configured category breakdown on the work order page', () => {
+  const grouped = (lines: CostAmountLine[], categoryGroups: WorkOrderCategoryGrouping[]) => {
+    const workOrders = [wo('A', 'WO-1')];
+    return { workOrders, plans: [], split: null, rollup: rollupProject({ workOrders, lines, plans: [], split: null, restricted: false, categoryGroups }) };
+  };
+
+  it('shows display names, planned-only and actual-only categories and unclassified actuals in accessible drilldowns', () => {
+    const lines = [
+      line({ workOrderId: 'A', source: 'vendor_bill', recordId: 'vb-1', amount: '10.00', categoryId: 'cat-site' }),
+      line({ workOrderId: 'A', source: 'equipment_usage', recordId: 'eq-1', amount: '5.00', categoryId: 'cat-site', reference: 'EQ-1' }),
+      line({ workOrderId: 'A', source: 'expense_claim', recordId: 'cl-1', amount: '3.00' }),
+    ];
+    const d = grouped(lines, [{
+      workOrderId: 'A', currency: 'IDR', categories: [
+        { categoryId: 'cat-plan', name: 'Mobilization', plan: '40.00', actual: null },
+        { categoryId: 'cat-site', name: 'Site works', plan: '12.00', actual: '15.00' },
+        { categoryId: 'cat-only', name: 'Actual only', plan: null, actual: '3.00' },
+      ],
+    }]);
+    const i18n = createInstance();
+    void i18n.init({ lng: 'en', fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false,
+      resources: { en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    render(<I18nextProvider i18n={i18n}><MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} /></MemoryRouter></I18nextProvider>);
+    const table = screen.getByTestId('wo-page-pva-categories');
+    expect(within(table).getByText(/Site works/)).toBeTruthy();
+    expect(within(table).getByText(/Mobilization/)).toBeTruthy();
+    expect(within(table).queryByText('Supplier invoices')).toBeNull();
+    expect(screen.getByTestId('wo-category-cat-plan').textContent).toContain(formatTableMoney('40.00', 'IDR'));
+    expect(screen.getByTestId('wo-category-cat-plan').textContent).toContain('Unknown');
+    expect(screen.getByTestId('wo-category-cat-only').textContent).toContain('No plan');
+    expect(screen.getByTestId(`wo-category-${UNCLASSIFIED_CATEGORY_ID}`).textContent).toContain('Unclassified');
+    expect(screen.getByTestId(`wo-category-${UNCLASSIFIED_CATEGORY_ID}`).textContent).toContain(formatTableMoney('3.00', 'IDR'));
+    // The whole direct comparison and known-pairs subtotal remain separate and exact.
+    expect(screen.getByTestId('wo-category-direct-total').textContent).toContain(formatTableMoney('18.00', 'IDR'));
+    expect(screen.getByTestId('wo-category-subtotal').textContent).toContain(formatTableMoney('12.00', 'IDR'));
+    expect(screen.getByTestId('wo-category-subtotal').textContent).toContain(formatTableMoney('15.00', 'IDR'));
+    // Expanding the organisation category shows both source lines assigned to it, and nothing unassigned.
+    const toggle = within(screen.getByTestId('wo-category-cat-site')).getByRole('button', { name: /Site works/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('wo-category-item-cat-site-0')).toBeVisible();
+    expect(screen.getByTestId('wo-category-item-cat-site-1')).toBeVisible();
+    expect(screen.queryByTestId('wo-category-item-cat-site-2')).toBeNull();
+    expect(screen.queryByText('CL-1')).toBeNull();
+  });
+
+  it('hides configured category figures from a restricted reader', () => {
+    const workOrders = [wo('A', 'WO-1')];
+    const lines = [line({ workOrderId: 'A', amount: '10.00', categoryId: 'cat-site' })];
+    const d = { workOrders, plans: [], split: null, rollup: rollupProject({ workOrders, lines, plans: [], split: null, restricted: true,
+      categoryGroups: [{ workOrderId: 'A', currency: 'IDR', categories: [{ categoryId: 'cat-site', name: 'Site works', plan: '5.00', actual: '10.00' }] }] }) };
+    render(<PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} />);
+    expect(screen.getByRole('status').textContent).toMatch(/restricted/i);
+    expect(screen.queryByTestId('wo-page-pva-categories')).toBeNull();
   });
 });
