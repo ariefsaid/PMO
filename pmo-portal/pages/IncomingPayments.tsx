@@ -534,7 +534,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
           </span> : undefined}
           mobileCardDetails={embedded ? (payment) => {
             const state = displayStatus(payment);
-            const fallbackStatus = <StatusPill variant={statusVariantOf('receipt', state)}>{incomingPaymentStatusLabel(state, t)}</StatusPill>;
+            const fallbackStatus = <StatusPill dot variant={statusVariantOf('receipt', state)}>{incomingPaymentStatusLabel(state, t)}</StatusPill>;
             const receivedAmount = payment.received_amount ?? payment.amount;
             const total = payment.amount;
             // ponytail: wrap instead of overlap, same as the invoice cards.

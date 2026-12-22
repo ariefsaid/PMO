@@ -39,7 +39,13 @@ const STYLES: Record<StatusVariant, PillTone> = {
   superseded: { variant: 'secondary' },
 };
 
+/** A pill shows its small dot only where the approved picture draws one: record headers and the receivables lists. */
+const StatusDotContext = React.createContext(false);
+export const StatusDotProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => <StatusDotContext.Provider value>{children}</StatusDotContext.Provider>;
+
 interface StatusPillBase extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'children'> {
+  /** Draw the small dot before the name (off by default; the dot is picture by picture). */
+  dot?: boolean;
   /** Only for a sentence-long label that must wrap; a status name never does (it shortens with an ellipsis, full text in `title`). */
   wrap?: boolean;
 }
@@ -67,11 +73,14 @@ const PillBody: React.FC<StatusPillBase & { variant: StatusVariant; children: Re
   variant,
   children,
   wrap = false,
+  dot = false,
   className,
   style,
   ...rest
 }) => {
   const s = STYLES[variant];
+  const inDotScope = React.useContext(StatusDotContext);
+  const showDot = dot || inDotScope;
   return (
     <LibraryBadge
       variant={s.variant}
@@ -87,7 +96,7 @@ const PillBody: React.FC<StatusPillBase & { variant: StatusVariant; children: Re
       title={typeof children === 'string' ? children : undefined}
       {...rest}
     >
-      <span data-slot="status-dot" aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />
+      {showDot && <span data-slot="status-dot" aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />}
       {/* Not `.truncate`: table cells rewrite that class to wrap. */}
       <span className={wrap ? 'min-w-0 break-words' : 'min-w-0 overflow-hidden text-ellipsis'}>{children}</span>
     </LibraryBadge>

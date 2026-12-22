@@ -1,3 +1,4 @@
+import { StatusDotProvider } from '@/src/components/blocks/StatusPill';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -245,7 +246,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
               'min-w-0 max-w-full self-baseline [overflow-wrap:anywhere] [&>*]:h-auto [&>*]:min-h-5 [&>*]:whitespace-normal [&>*>span]:overflow-visible [&>*>span]:break-words',
               statusNoShrinkOnMobile && 'max-sm:shrink-0',
               statusBelowMetaOnMobile && 'col-span-2 row-start-3 justify-self-start sm:col-span-1 sm:row-start-auto',
-            )}>{status}</span>}
+            )}><StatusDotProvider>{status}</StatusDotProvider></span>}
           </div>
           {meta && !metaFullWidth && <div id={metaId} className={cn(
             'mt-0.5 text-sm font-normal text-muted-foreground',
