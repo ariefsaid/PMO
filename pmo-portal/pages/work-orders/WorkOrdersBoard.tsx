@@ -318,7 +318,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         return variance.state === 'over' ? variance.by : r.cost.plan ?? '';
       }, exportType: 'number' as const }] : []),
     ...(!projectId && costState === 'shown' ? [{ key: 'budget', header: t('all.col.budget', 'Budget'), kind: 'money' as const, size: 150, defaultHidden: true, cell: (r: DashboardRow) => r.cost?.plan != null ? formatTableMoney(r.cost.plan, r.cost.currency) : pendingMark, exportValue: (r: DashboardRow) => r.cost?.plan ?? '' }] : []),
-    ...(canBilling ? [{ key: 'value', header: t('all.tile.orderValue', 'Order value'), kind: 'money' as const, size: 120, defaultHidden: !projectId, cell: (r: DashboardRow) => r.billing?.complete ? formatTableMoney(r.billing.orderNet, r.billing.currency) : pendingMark, exportValue: (r: DashboardRow) => r.billing?.complete ? r.billing.orderNet : '' }] : []),
+    ...(canBilling ? [{ key: 'value', header: t('all.tile.orderValue', 'Order value'), kind: 'money' as const, size: 120, defaultHidden: true, cell: (r: DashboardRow) => r.billing?.complete ? formatTableMoney(r.billing.orderNet, r.billing.currency) : pendingMark, exportValue: (r: DashboardRow) => r.billing?.complete ? r.billing.orderNet : '' }] : []),
     ...(canBilling ? [{ key: 'billed', header: t('all.col.billed', 'Billed'), kind: 'money' as const, size: 120, minSize: projectId ? undefined : 96, keepWhenBlank: true,
       cell: (r: DashboardRow) => (!r.billing ? pendingMark : !r.billing.complete ? t('all.cannotTotal', "Can't total") : !projectId && r.status === 'Draft' ? '—'
         : <span data-testid={`wo-billed-${r.id}`} className="tabular-nums whitespace-nowrap">{formatTableMoney(r.billing.invoiced, r.billing.currency)}</span>),
@@ -346,7 +346,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
           {projectId && lateLine(r)}
         </span>
       )) }] : []),
-    ...(projectId ? [{ key: 'openTasks', header: t('projectBoard.openTasks', 'Open tasks'), size: 122, cell: (r: DashboardRow) => (
+    ...(projectId ? [{ key: 'openTasks', defaultHidden: true, header: t('projectBoard.openTasks', 'Open tasks'), size: 122, cell: (r: DashboardRow) => (
       <Link to={`/projects/${encodeURIComponent(projectId)}/tasks?wo=${encodeURIComponent(r.id)}`} className="whitespace-nowrap font-medium text-primary-text hover:underline">
         {t('projectBoard.openTasksCount', 'Open tasks · {{count}}', { count: r.openTaskCount ?? 0 })}
       </Link>
