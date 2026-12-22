@@ -644,14 +644,14 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       label: column.key === 'amount' ? t('financeCopy.amount', 'Amount') : column.key === 'due_date' ? t('finance:receivables.dueShort', 'Due date') : undefined,
       headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="whitespace-nowrap! text-xs normal-case tracking-normal" /> : undefined,
       align: column.align,
-      // The due date is short: it keeps its set width, and its heading may wrap.
-      kind: column.key === 'si_number' ? 'number' : column.key === 'due_date' ? 'text' : column.kind,
+      // The due date and the delivery text keep their set width: a long delivery text ("Draf oleh …") wraps instead of widening the column.
+      kind: column.key === 'si_number' ? 'number' : column.key === 'due_date' || column.key === 'delivery' ? 'text' : column.kind,
       size: ({ client: 170, si_number: 132, status: 144, due_date: 100, delivery: 110, amount: 120, erp_outstanding_amount: 105 } as Record<string, number>)[column.key],
       strong: column.key === 'erp_outstanding_amount',
       cell: column.key === 'due_date'
         ? (invoice: SalesInvoiceRow) => <span className="block whitespace-nowrap">{column.cell(invoice)}{!wideTable && !columnVisibility.hiddenColumns.has('delivery') && <span className="block text-xs text-muted-foreground">{deliveryLabelOf(invoice)}</span>}</span>
         : column.key === 'si_number'
-        ? (invoice: SalesInvoiceRow) => <span className="block whitespace-nowrap [&_*]:whitespace-nowrap [&_*]:break-normal">{column.cell(invoice)}</span>
+        ? (invoice: SalesInvoiceRow) => <span className={invoiceNumber(invoice) ? 'block whitespace-nowrap [&_*]:whitespace-nowrap [&_*]:break-normal' : 'block [&_*]:break-normal'}>{column.cell(invoice)}</span>
         : column.key === 'client'
         ? (invoice: SalesInvoiceRow) => <QueueClientCell name={invoice.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')} project={projectLabelOf(invoice) ?? null} manager={projectManagerNameOf(invoice)} />
         : column.cell,
