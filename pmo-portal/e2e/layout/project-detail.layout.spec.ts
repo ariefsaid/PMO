@@ -101,6 +101,7 @@ async function aboveFold(page: Page, target: Locator) {
 // width: below md it scrolls sideways inside [data-testid="mobile-project-area-select"]. Only the
 // check that the selected label sits wholly inside the strip is limited to md and wider.
 const NARROW_AREA_NAV = 768;
+const PHONE_HEADER_FIRST = new Set<ProjectTab>(['procurement', 'orders', 'tasks']);
 /** The project and list reads have answered: no request in flight, so the first record is a render away
  *  and the 5 s check below measures geometry, not how long a loaded runner takes to boot and read. */
 const readsSettled = (page: Page) => page.waitForLoadState('networkidle');
@@ -211,7 +212,8 @@ async function checkTabWork(
     const changesFilter = activityView.getByRole('button', { name: 'Changes', exact: true });
     await changesFilter.click();
     await expect(changesFilter).toHaveAttribute('aria-pressed', 'true');
-    const events = activity.getByTestId('history-event');
+    // Changes of one kind are grouped and a group starts closed, so the first row on screen is a group or an event.
+    const events = activity.getByRole('list').getByRole('listitem');
     const emptyState = activity.getByText('No changes recorded yet', { exact: true });
     await expect.poll(async () => (await events.count()) + (await emptyState.count())).toBeGreaterThan(0);
     const shown = await events.count() ? events.first() : emptyState;
@@ -250,6 +252,10 @@ async function checkTabWork(
     await arrivesOnScreen(page, contractHeading);
     await arrivesOnScreen(page, contractSummary);
     await expect(work).toBeVisible();
+  } else if (narrowAreaNav(page) && PHONE_HEADER_FIRST.has(tab)) {
+    // The approved phone header (21 Dec 2026) shows the holder, History and every fact before the tabs, so on arrival
+    // the area's tabs are in view and its first record is a short scroll below.
+    await expect(work).toBeVisible();
   } else {
     await arrivesOnScreen(page, work);
   }
@@ -281,7 +287,8 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
   await page.locator('main').evaluate((el) => { el.scrollTop = 0; });
   await aboveFold(page, await areaNav(page));
   await aboveFold(page, initialPanel.getByRole('heading', { name: 'Tasks', exact: true }));
-  await arrivesOnScreen(page, primaryTask);
+  // On a phone the approved header leaves room for the tabs and the Tasks title; the first task is a short scroll below.
+  if (!narrowAreaNav(page)) await arrivesOnScreen(page, primaryTask);
   // #1402 recomposition: retain the former exact Done-task target through its explicit disclosure.
   await initialPanel.getByRole('button', { name: '2 done', exact: true }).click();
   const completedTask = initialPanel.getByRole('button', { name: 'Open task ENG — Detail Design Package', exact: true });

@@ -57,7 +57,7 @@ export async function measureCardTextEdges(page: Page): Promise<UntidyReport> {
       const edge = textLeft(head);
       if (edge == null) continue;
       const cardLeft = card.getBoundingClientRect().left;
-      const blocks = [...card.querySelectorAll('p')].filter((p) => !p.closest('table, [role="grid"], [role="dialog"], [role="listbox"], button, form, header, [data-testid="list-page-header"]') && p.getBoundingClientRect().height > 0 && p.textContent?.trim() && p.getBoundingClientRect().left - cardLeft < 40);
+      const blocks = [...card.querySelectorAll('p')].filter((p) => p.closest('[data-slot="card"]') === card && !p.closest('table, [role="grid"], [role="dialog"], [role="listbox"], button, form, header, [data-testid="list-page-header"]') && p.getBoundingClientRect().height > 0 && p.textContent?.trim() && p.getBoundingClientRect().left - cardLeft < 40);
       const edges = [...new Set([edge, ...blocks.map((p) => textLeft(p)).filter((x): x is number => x != null)].map((x) => Math.round(x)))];
       cards.push({ heading: head.textContent?.trim().slice(0, 30), edge, blockEdges: blocks.map((p) => ({ t: p.textContent!.trim().slice(0, 30), left: textLeft(p) })), distinct: edges.length });
       for (const p of blocks) {

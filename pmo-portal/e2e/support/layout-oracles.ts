@@ -959,7 +959,7 @@ export const ADMINISTRATION_ORGANIZATION_SECTIONS = [
     heading: 'Organization integrations',
   },
   {
-    name: 'Accounting setup',
+    name: 'Tax and fiscal year',
     url: '/administration/accounting',
     testid: 'administration-panel-accounting',
     heading: 'Tax and fiscal year',
