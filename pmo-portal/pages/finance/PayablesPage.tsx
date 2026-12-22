@@ -140,7 +140,7 @@ const PayablesPage: React.FC = () => {
       key: 'supplier',
       header: t('financeHub:hub.supplier', 'Supplier'),
       kind: 'text',
-      size: 220, minSize: 190, maxSize: 230,
+      size: 196, minSize: 190, maxSize: 196,
       rowHeader: true,
       cell: (row) => <QueueClientCell name={row.procurement.vendor?.name ?? t('financeHub:hub.unknownSupplier', 'Supplier not recorded')} project={row.procurement.project ? projectDisplayName(row.procurement.project) : null} manager={projectManagers.get(row.procurement.project_id ?? '') ?? ''} />,
       exportValue: (row) => row.procurement.vendor?.name ?? '',
@@ -216,7 +216,7 @@ const PayablesPage: React.FC = () => {
       exportValue: (row) => (row.amount === null ? '' : row.amount / 100),
     },
     {
-      key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 190, minSize: 190,
+      key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 142, minSize: 142, maxSize: 142,
       cell: (row) => <NextStepButton tone={statusOf(row) === 'scheduled' ? 'accent' : 'warning'} aria-label={t('financeHub:hub.fix.payables.reviewSupplier', 'Review: {{supplier}}', { supplier: row.procurement.vendor?.name ?? row.procurement.title })} onClick={(event) => { event.stopPropagation(); navigate(`/procurement/${row.procurement.id}`, { state: { recordContext: { origin: 'finance-payables' } } }); }}>{t('financeHub:hub.fix.payables.review', 'Review')}</NextStepButton>,
     },
   ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, statusOf, navigate]);
