@@ -177,9 +177,6 @@ afterEach(() => {
 });
 
 
-// The line editor is a lazily loaded part; load it before the tests so the first open is not cold (#3524).
-await import('./project-budget/BudgetLineItemEditor');
-
 const EN_LOCALE = { locale: 'en', numberLocale: 'en-US', timezone: 'UTC' };
 const ID_LOCALE = { locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' };
 
@@ -1561,6 +1558,8 @@ describe('ProjectBudget Archived version actions', () => {
 // ---------------------------------------------------------------------------
 describe('ProjectBudget line-item add form (Draft)', () => {
   it('AC-CAT-007: keeps positioned input labels inside the editor scrolling region', async () => {
+    // Loaded here, not at the top: a test above checks that opening the page does not load the editor.
+    await import('./project-budget/BudgetLineItemEditor');
     budgetState.data = 0;
     versionsState.data = [draftVersion];
     renderPage();

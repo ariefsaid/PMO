@@ -47,6 +47,16 @@ describe('splitColumnWidths', () => {
     expect(widths[1]).toBeGreaterThan(190);
   });
 
+  it('brings long text down to two lines before another column takes its preferred width', () => {
+    const [title, project] = splitColumnWidths([
+      { least: 240, preferred: 320, most: 640, natural: 300, grows: true },
+      { least: 120, preferred: 190, natural: 260, grows: true },
+      { least: 140, preferred: 190, natural: 160, grows: true },
+    ], 550);
+    expect(project).toBeGreaterThanOrEqual(169);
+    expect(title).toBeGreaterThanOrEqual(240);
+  });
+
   it('lets text pass its most before width is left over', () => {
     expect(splitColumnWidths([{ least: 120, preferred: 200, natural: 100, grows: true }, { least: 120, preferred: 180, most: 200, natural: 280, grows: true }], 1000)[1]).toBeGreaterThanOrEqual(280);
   });

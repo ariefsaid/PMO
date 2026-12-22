@@ -14,11 +14,14 @@ export interface WidthTrack {
   grows: boolean;
 }
 
+/** The part of a text's one-line width that holds it in two lines. Above a half, because words do not break evenly. */
+const TWO_LINES = 0.65;
+
 /**
  * Share a table's width between its columns.
  *
- * Every column first gets its least width. The rest goes, in this order, to the text inside each
- * column's preferred width, to text that still wraps, to the preferred widths, and last to the text
+ * Every column first gets its least width. The rest goes, in this order, to text that needs more than
+ * two lines, to the text inside each column's preferred width, to text that still wraps, to the preferred widths, and last to the text
  * columns in proportion to their size. A table whose least widths do not fit wraps its text more.
  * The total passes `available` only when that is not enough.
  */
@@ -42,6 +45,7 @@ export function splitColumnWidths(tracks: readonly WidthTrack[], available?: num
     spare -= wanted * factor;
   };
   const targets: Array<(track: WidthTrack) => number> = [
+    (track) => (track.natural ?? 0) * TWO_LINES,
     (track) => Math.min(track.preferred, track.natural ?? track.preferred),
     (track) => track.natural ?? track.preferred,
     (track) => track.preferred,

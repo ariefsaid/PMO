@@ -99,7 +99,7 @@ export function useUnwrappedColumnWidths(
               if (text.width === 0) continue;
               const inset = Math.min(LEAD_ROOM, Math.max(0, text.left)) / zoom + paddingOf(index, cell) / 2;
               // Text that cannot wrap is cut in a narrower column.
-              if (text.nowrap && index > 0 && text.width < 400) next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(text.width / zoom + inset));
+              if (text.nowrap && text.width < 400) next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(text.width / zoom + inset));
               const longest = text.nowrap ? text.content.length : Math.max(...text.content.trim().split(/\s+/).map((part) => part.length));
               natural[column.key] = Math.max(natural[column.key] ?? 0, Math.ceil(text.width / zoom + inset) + 4);
               word[column.key] = Math.max(word[column.key] ?? 0, Math.ceil((text.width / zoom) * Math.min(1, (longest * 1.1) / text.content.trim().length) + inset));
