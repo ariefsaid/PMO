@@ -1,4 +1,4 @@
-/** One cell: the client name whole, the invoice code as a muted second line, the same open control and a kept sort by code. */
+/** The invoice code has its own column; the client cell is two lines (name, then project and manager); there is no extra sort control. */
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -9,8 +9,10 @@ const rows: Row[] = [{ id: 'a', name: 'Meridian Steel Fabrication International'
 
 function grid(onSortChange = vi.fn(), onOpen = vi.fn(), sort?: { key: string; dir: 'asc' | 'desc' }) {
   render(<InvoiceQueueGrid<Row>
-    columns={[{ key: 'client', header: 'Client', size: 240, alsoSortBy: { key: 'si_number', label: 'Invoice' },
-      cell: (row) => <QueueClientCell name={row.name} project={null} manager="Unassigned PM" code={<span className="record-id">{row.code}</span>} /> }]}
+    columns={[
+      { key: 'client', header: 'Client', size: 240, cell: (row) => <QueueClientCell name={row.name} project={null} manager="Unassigned PM" /> },
+      { key: 'si_number', header: 'Invoice', size: 160, cell: (row) => <span className="record-id">{row.code}</span> },
+    ]}
     groups={[{ key: 'all', label: '', tone: 'grey', rows }]}
     rowId={(row) => row.id} rowName={(row) => row.name} onOpen={onOpen} openLabel={(row) => `Open ${row.code}`}
     selected={new Set()} onSelectedChange={() => {}} selectLabel={(row) => row.name}
@@ -19,21 +21,33 @@ function grid(onSortChange = vi.fn(), onOpen = vi.fn(), sort?: { key: string; di
   return { onSortChange, onOpen };
 }
 
-describe('receivables queue: the client and invoice code share one cell', () => {
-  it('shows the client name whole and the invoice code muted under it, in one cell', () => {
+describe('receivables queue: the invoice code has its own column', () => {
+  it('shows the invoice code in an Invoice column, not inside the client cell', () => {
     grid();
+    expect(screen.getByRole('columnheader', { name: /^Invoice/ })).toBeInTheDocument();
+    const code = screen.getByText('DEMO-SI-240-0001');
     const name = screen.getByText('Meridian Steel Fabrication International');
     expect(name.className).toContain('whitespace-normal');
     expect(name.className).not.toContain('text-ellipsis');
-    const code = screen.getByTestId('queue-invoice-code');
-    expect(code).toHaveTextContent('DEMO-SI-240-0001');
-    expect(code.className).toContain('text-muted-foreground');
-    expect(name.closest('td')).toBe(code.closest('td'));
-    expect(screen.queryByRole('columnheader', { name: /^Invoice/ })).not.toBeInTheDocument();
+    expect(name.closest('td')).not.toBe(code.closest('td'));
+    expect(name.closest('td')).not.toHaveTextContent('DEMO-SI-240-0001');
+    expect(screen.queryByTestId('queue-invoice-code')).not.toBeInTheDocument();
+  });
+
+  it('has no separate sort control: sorting is the column headers', () => {
+    grid();
+    expect(screen.queryByTestId('queue-sort-menu')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sort order' })).not.toBeInTheDocument();
+  });
+
+  it('sorts by invoice number from the Invoice header', async () => {
+    const { onSortChange } = grid();
+    await userEvent.click(within(screen.getByRole('columnheader', { name: /^Invoice/ })).getByRole('button'));
+    expect(onSortChange).toHaveBeenLastCalledWith({ key: 'si_number', dir: 'asc' });
   });
 
   it('wraps the project and manager line instead of cutting it', () => {
-    render(<QueueClientCell name="Meridian Steelworks" project="Meridian Steelworks 4.2 MW Rooftop PV" manager="Diego Salvatierra" code="DEMO-SI-1" />);
+    render(<QueueClientCell name="Meridian Steelworks" project="Meridian Steelworks 4.2 MW Rooftop PV" manager="Diego Salvatierra" />);
     const context = screen.getByTitle('4.2 MW Rooftop PV · Diego Salvatierra');
     expect(context.className).toContain('whitespace-normal');
     expect(context.className).not.toContain('text-ellipsis');
@@ -44,41 +58,5 @@ describe('receivables queue: the client and invoice code share one cell', () => 
     const { onOpen } = grid();
     await userEvent.click(screen.getByRole('button', { name: 'Open DEMO-SI-240-0001' }));
     expect(onOpen).toHaveBeenCalledWith(rows[0]);
-  });
-
-  it('offers one sort menu in the Client header that says in words what it sorts by', async () => {
-    grid();
-    const header = screen.getByRole('columnheader', { name: /Client/ });
-    const trigger = within(header).getByRole('button', { name: 'Sort order' });
-    expect(trigger).toHaveAttribute('data-testid', 'queue-sort-menu');
-    expect(trigger).toHaveTextContent('Sort');
-    await userEvent.click(trigger);
-    const items = screen.getAllByRole('menuitemradio').map((item) => item.textContent);
-    expect(items).toEqual(['Client, A to Z', 'Client, Z to A', 'Invoice number, low to high', 'Invoice number, high to low']);
-  });
-
-  it('sorts by invoice number in both directions from the menu', async () => {
-    const { onSortChange } = grid();
-    await userEvent.click(screen.getByTestId('queue-sort-menu'));
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Invoice number, low to high' }));
-    expect(onSortChange).toHaveBeenLastCalledWith({ key: 'si_number', dir: 'asc' });
-    await userEvent.click(screen.getByTestId('queue-sort-menu'));
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Invoice number, high to low' }));
-    expect(onSortChange).toHaveBeenLastCalledWith({ key: 'si_number', dir: 'desc' });
-  });
-
-  it('sorts by client from the menu and marks the active choice', async () => {
-    const { onSortChange } = grid(vi.fn(), vi.fn(), { key: 'si_number', dir: 'asc' });
-    await userEvent.click(screen.getByTestId('queue-sort-menu'));
-    expect(screen.getByRole('menuitemradio', { name: 'Invoice number, low to high' })).toBeChecked();
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Client, Z to A' }));
-    expect(onSortChange).toHaveBeenLastCalledWith({ key: 'client', dir: 'desc' });
-  });
-
-  it('opens with the keyboard', async () => {
-    grid();
-    screen.getByTestId('queue-sort-menu').focus();
-    await userEvent.keyboard('{ArrowDown}');
-    expect(screen.getAllByRole('menuitemradio')).toHaveLength(4);
   });
 });

@@ -453,6 +453,9 @@ export const ListPage: React.FC<ListPageProps> = ({
       )}
       {primaryAction}
     </span>
+  ) : embeddedExportToHeader ? (
+    // On a phone the embedded list's Export & import still sits beside the page actions.
+    <span className="flex flex-wrap items-center gap-2"><span ref={setExportTarget} />{primaryAction}</span>
   ) : (
     primaryAction
   );

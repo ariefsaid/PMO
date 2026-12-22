@@ -218,6 +218,8 @@ describe('E12-REQ-06..09: Receivables Indonesian glossary and client-first payme
     };
 
     // E12-REQ-06: Klien
+    // One state, one name: the unpaid state is "Belum dibayar" everywhere, never capitalised mid-sentence.
+    expect(idCommon.financeCopy.approveInvoiceBody).toContain('menjadi Belum dibayar');
     expect(idCommon.financeCopy.customer).toBe('Klien');
     expect(idCommon.dashboard.uxs36CustomerFilterLabel).toBe('Klien');
     expect(idFinance.receivables.client).toBe('Klien');
@@ -273,9 +275,12 @@ describe('E12-REQ-06..09: Receivables Indonesian glossary and client-first payme
     expect(screen.getByText('Saldo klien menurut umur')).toBeInTheDocument();
     expect(screen.getByText('Tidak ada saldo untuk dikelompokkan menurut umur')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Klien' })).toBeInTheDocument();
-    // The invoice code is now the muted second line of the Klien cell; its sort stays in the Klien header.
-    expect(screen.queryByRole('columnheader', { name: 'Invoice' })).toBeNull();
-    expect(within(screen.getByRole('columnheader', { name: /Klien/ })).getByTestId('queue-sort-menu')).toBeInTheDocument();
+    // The invoice code has its own column and there is no extra sort control.
+    expect(screen.getByRole('columnheader', { name: 'Invoice' })).toBeInTheDocument();
+    expect(screen.queryByTestId('queue-sort-menu')).toBeNull();
+    // Count and page size sit in the footer, not the toolbar.
+    expect(screen.queryByText(/^Menampilkan \d+ dari \d+$/)).toBeNull();
+    expect(screen.getByRole('combobox', { name: /Baris per halaman|Rows per page/ })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Pengiriman' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Saldo' })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Belum dibayar' })).toBeNull();

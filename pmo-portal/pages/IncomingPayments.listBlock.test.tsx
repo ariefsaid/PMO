@@ -111,6 +111,13 @@ describe('a Finance Officer runs the payments-received list', () => {
     await userEvent.type(screen.getByLabelText('Search incoming payments'), 'acme');
     await waitFor(() => expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2'));
   });
+  it('embedded in Receivables: the status tabs sit on their own row and the count is in the footer', async () => {
+    mount('/finance/receivables?view=payments', true);
+    expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('tab', { name: 'Received' }).closest('.basis-full')).not.toBeNull();
+    expect(screen.queryByTestId('list-page-count')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Rows per page' })).toBeInTheDocument();
+  });
   it('finds a receipt and shows only the paid ones', async () => {
     mount();
     expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);

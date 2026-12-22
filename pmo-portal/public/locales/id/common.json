@@ -3001,7 +3001,7 @@
     "nativeSelectProject": "Pilih proyek…",
     "approve": "Setujui",
     "approveInvoiceNamed": "Setujui invoice untuk {{customer}}?",
-    "approveInvoiceBody": "Persetujuan menerbitkan invoice: invoice mendapat nomor, menjadi Belum Dibayar, dan dapat menerima pembayaran. Pembuatnya tidak dapat menyetujuinya.",
+    "approveInvoiceBody": "Persetujuan menerbitkan invoice: invoice mendapat nomor, menjadi Belum dibayar, dan dapat menerima pembayaran. Pembuatnya tidak dapat menyetujuinya.",
     "approveInvoice": "Setujui invoice",
     "invoiceApproved": "Invoice disetujui",
     "nativeCancelInvoiceBody": "Ini membatalkan invoice di PMO sehingga tidak lagi dihitung sebagai tagihan. Invoice yang memiliki penerimaan hanya dapat dibatalkan setelah penerimaannya dibatalkan.",

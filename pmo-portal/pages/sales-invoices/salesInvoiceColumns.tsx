@@ -36,6 +36,10 @@ interface Props {
     variant: StatusVariant;
     partlySettled: boolean;
     receiptAwaitingOdoo?: boolean;
+    /** A late invoice: its age as its own red pill, beside the pill that names its state. */
+    lateLabel?: string;
+    stateLabel?: string;
+    stateVariant?: StatusVariant;
     odooOutcome?: OdooOutcomeValue | null;
     odooOffline?: boolean;
   };
@@ -134,10 +138,14 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
       const receiptAwaitingOdoo = status.receiptAwaitingOdoo === true;
       const mappedState: StatusState<'salesInvoice'> = status.partlySettled ? 'PartlyPaid' : inv.status;
       const legacyLabel = statusLabel('salesInvoice', mappedState, t);
-      // Embedded (the receivables list): the desktop table's coloured pill needs its own 8px vertical
-      // inset, or the label sits flush against the tint (impeccable cramped-padding). The shared pill
-      // keeps DESIGN.md's 20px spec elsewhere; the desktop row has room for the taller chip.
-      const pill = <StatusPill wrap={embedded} className={embedded ? 'max-w-full py-2' : undefined} variant={embedded || receiptAwaitingOdoo ? status.variant : statusVariantOf('salesInvoice', mappedState)}>{embedded || receiptAwaitingOdoo ? status.label : legacyLabel}</StatusPill>;
+      // Embedded (the receivables list): a late invoice shows its state and, beside it, a red age pill.
+      const splitLate = embedded && !receiptAwaitingOdoo && status.lateLabel != null && status.stateLabel != null;
+      const pill = splitLate
+        ? <span className="flex min-w-0 flex-col items-start gap-1">
+          <StatusPill variant={status.stateVariant ?? 'neutral'}>{status.stateLabel}</StatusPill>
+          <StatusPill variant="overdue">{status.lateLabel}</StatusPill>
+        </span>
+        : <StatusPill wrap={embedded && (receiptAwaitingOdoo || status.state === 'Draft')} className={embedded ? 'max-w-full' : undefined} variant={embedded || receiptAwaitingOdoo ? status.variant : statusVariantOf('salesInvoice', mappedState)}>{embedded || receiptAwaitingOdoo ? status.label : legacyLabel}</StatusPill>;
       // The invoice keeps its own status; Odoo's word is added only while something is unsettled (a settled invoice is the normal case).
       if (!status.odooOutcome || status.odooOutcome.cls === 'confirmed') return pill;
       return <span className="flex min-w-0 flex-col items-start gap-1">{pill}<OdooOutcome outcome={status.odooOutcome} unreachable={status.odooOffline} compact /></span>;

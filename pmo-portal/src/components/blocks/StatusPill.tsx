@@ -87,6 +87,7 @@ const PillBody: React.FC<StatusPillBase & { variant: StatusVariant; children: Re
       title={typeof children === 'string' ? children : undefined}
       {...rest}
     >
+      <span data-slot="status-dot" aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />
       {/* Not `.truncate`: table cells rewrite that class to wrap. */}
       <span className={wrap ? 'min-w-0 break-words' : 'min-w-0 overflow-hidden text-ellipsis'}>{children}</span>
     </LibraryBadge>
