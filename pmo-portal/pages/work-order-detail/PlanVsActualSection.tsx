@@ -9,7 +9,6 @@ import { ListState } from '@/src/components/blocks/ListState';
 import WorkOrderPlanModal from '../project-detail/WorkOrderPlanModal';
 import { formatDayYear, formatQuantityUnit, formatTableMoney } from '@/src/lib/format';
 import { BreakdownTable, type BreakdownTableRow } from '@/src/components/blocks/BreakdownTable';
-import { PvaTable, type PvaCell, type PvaRow } from '../project-detail/PvaTable';
 import { planVariance, sortCategoryRows, categoryStatus, type DirectCategory } from '@/src/lib/workOrderPlanVsActual';
 import type { ProjectPlanVsActual } from '@/src/lib/repositories/workOrderFinance';
 import type { CostDiscipline } from '@/src/lib/db/workOrderCosts';
@@ -80,8 +79,10 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
     const count = t(`categories.count.${id}`, { count: items.length, defaultValue_one: '{{count}} item', defaultValue_other: '{{count}} items' });
     return sum === null ? count : `${count} · ${formatQuantityUnit(Math.round(sum * 100) / 100, items[0].quantityUnit)}`;
   };
+  // A plan nobody has entered reads as a dash with "not known yet", the same as an unread category plan.
+  const unknownPlan = <span className="grid justify-items-end leading-tight"><span className="text-muted-foreground">—</span><span className="text-label font-normal text-muted-foreground">{t('categories.unknownPlan', 'Not known yet')}</span></span>;
   const tableRows: BreakdownTableRow[] = [
-    { key: 'total', testId: 'wo-category-direct-total', label: t('categories.directTotal', 'Total direct cost'), total: true, cells: { plan: <span data-testid="wo-page-pva-plan-direct">{directPlan === null ? t('noPlan', 'No plan') : money(directPlan)}</span>, actual: <span data-testid="wo-page-pva-direct">{money(directActual)}</span>, difference: difference(directPlan, directActual), status: statusOf(directPlan, directActual) } },
+    { key: 'total', testId: 'wo-category-direct-total', label: t('categories.directTotal', 'Total direct cost'), total: true, cells: { plan: <span data-testid="wo-page-pva-plan-direct">{directPlan === null ? unknownPlan : money(directPlan)}</span>, actual: <span data-testid="wo-page-pva-direct">{money(directActual)}</span>, difference: difference(directPlan, directActual), status: statusOf(directPlan, directActual) } },
     ...ordered.flatMap((row, index): BreakdownTableRow[] => {
       const status = categoryStatus(row.plan, row.actual);
       const variance = planVariance(row.plan, row.actual);
@@ -133,11 +134,12 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
       ? { plan: money(moneyText(comparable.plan)), actual: money(moneyText(comparable.actual)), difference: difference(moneyText(comparable.plan), moneyText(comparable.actual)), status: '—' }
       : {} } satisfies BreakdownTableRow]),
     ...(commitmentCount > 0 ? [{ key: 'commitments', testId: 'wo-cost-commitments', label: t('figures.commitments', 'Purchase commitments'), meta: <>{t('figures.commitmentsReason', 'Not counted until the supplier bill is recorded')}{commitmentLedgerCount > 0 && onOpenLedger && <Button variant="ghost" className="ml-2 h-auto min-h-11 justify-start px-0 text-left text-primary-text" onClick={onOpenLedger}>{t('categories.viewLedger', 'View {{count}} lines in cost ledger', { count: commitmentLedgerCount })}</Button>}</>, cells: { plan: '—', actual: '—', difference: '—', status: t('categories.notCounted', 'Not counted yet') } } satisfies BreakdownTableRow] : []),
-    ...(sharedActual !== undefined ? [{ key: 'shared', testId: 'wo-category-shared', label: t('col.shared', 'Shared cost'), meta: t('categories.allocated', 'allocated'), cells: { plan: <span data-testid="wo-page-pva-plan-indirect">{sharedPlan == null ? t('noPlan', 'No plan') : money(sharedPlan)}</span>, actual: <span data-testid="wo-page-pva-allocated">{money(sharedActual)}</span>, difference: difference(sharedPlan ?? null, sharedActual), status: statusOf(sharedPlan ?? null, sharedActual) } } satisfies BreakdownTableRow] : []),
+    ...(sharedActual !== undefined ? [{ key: 'shared', testId: 'wo-category-shared', label: t('col.shared', 'Shared cost'), meta: t('categories.allocated', 'allocated'), cells: { plan: <span data-testid="wo-page-pva-plan-indirect">{sharedPlan == null ? unknownPlan : money(sharedPlan)}</span>, actual: <span data-testid="wo-page-pva-allocated">{money(sharedActual)}</span>, difference: difference(sharedPlan ?? null, sharedActual), status: statusOf(sharedPlan ?? null, sharedActual) } } satisfies BreakdownTableRow] : []),
   ];
-  const emptyNote = rows.length === 0 && <p data-testid="wo-page-pva-categories-empty" className="px-[var(--space-content-inset)] text-control text-muted-foreground">
-    {hasRecords ? t('categories.emptyWithRecords', 'No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency.', { currency }) : t('categories.empty', 'No costs are recorded for this work order yet.', { currency })} <Link className="text-primary-text" to="/expenses">{t('categories.openCosts', 'Open costs')} <span aria-hidden>›</span></Link>
-  </p>;
+  const emptyNote = rows.length === 0 && <div data-testid="wo-page-pva-categories-empty" className="flex min-h-40 flex-col items-start gap-2 px-[var(--space-content-inset)] text-control">
+    <p className="text-foreground">{hasRecords ? t('categories.emptyWithRecords', 'No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency.', { currency }) : t('categories.empty', 'No costs are recorded for this work order yet.', { currency })}</p>
+    <Link className="text-primary-text" to="/expenses">{t('categories.openCosts', 'Open costs')} <span aria-hidden>›</span></Link>
+  </div>;
   // Nothing recorded: one message and its link, no table of empty rows.
   if (rows.length === 0 && commitmentCount === 0 && directPlan === null && (sharedActual == null || moneyUnits(sharedActual) === 0n)) return emptyNote;
   return <>{emptyNote}<BreakdownTable testId="wo-page-pva-categories" caption={t('categories.title', 'Cost by category')} firstColumn={t('categories.category', 'Category')}
@@ -162,8 +164,9 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   if (query.isError || !query.data) {
     return (
       <div data-testid="wo-page-pva" className="space-y-4">
+        <CostFigures failed retry={() => void query.refetch()} />
         <RecordSection title={title}>
-          <ListState variant="error" section={title} onRetry={() => void query.refetch()} />
+          <ListState variant="error" section={title} holdClass="min-h-48" onRetry={() => void query.refetch()} />
         </RecordSection>
       </div>
     );
@@ -190,22 +193,18 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   const money = (value: string | null, currency = cur) =>
     value === null ? t('unknown', 'Unknown') : formatTableMoney(value, currency) ?? t('unknown', 'Unknown');
   const nameOf = (id: string | null) => (id === null ? t('noDiscipline', 'No discipline') : disciplines.find((d) => d.id === id)?.name ?? t('unknownDiscipline', 'Archived discipline'));
-  // The project tab's table family (PvaTable): Plan · Actual · Difference, the overspend in danger text and words.
-  const planCell = (plan: string | null, testId?: string): PvaCell => plan === null ? { text: t('noPlan', 'No plan'), tone: 'words', testId } : { text: money(plan), testId };
-  const diffCell = (plan: string | null, actual: string | null): PvaCell => {
+  // The discipline view is the same light table as the category view: Plan · Actual · Difference per discipline, direct and shared.
+  const diffText = (plan: string | null, actual: string | null): React.ReactNode => {
     const v = planVariance(plan, actual);
-    if (v.state === 'no-plan') return { text: '—', tone: 'words' };
-    if (v.state === 'unknown') return { text: t('unknown', 'Unknown'), tone: 'words' };
-    return v.state === 'over'
-      ? { text: t('overPlan', 'Over plan by {{amount}}', { amount: money(v.by) }), tone: 'over' }
-      : { text: t('underPlan', '{{amount}} left', { amount: money(v.by) }), tone: 'words' };
+    if (v.state === 'no-plan') return '—';
+    if (v.state === 'unknown') return t('unknown', 'Unknown');
+    return v.state === 'over' ? t('overPlan', 'Over plan by {{amount}}', { amount: money(v.by) }) : t('underPlan', '{{amount}} left', { amount: money(v.by) });
   };
-  const legRow = (key: string, head: React.ReactNode, plan: string | null, actual: string | null, planId?: string, actualId?: string): PvaRow =>
-    ({ key, head, testId: key.startsWith('d:') ? `wo-page-pva-discipline-${key.slice(2)}` : undefined,
-      cells: [planCell(plan, planId), { text: money(actual), testId: actualId }, diffCell(plan, actual)] });
+  const legRow = (key: string, name: string, kind: string, plan: string | null, actual: string | null): BreakdownTableRow =>
+    ({ key, label: name, meta: kind, testId: key.startsWith('d:') ? `wo-page-pva-discipline-${key.slice(2)}` : undefined,
+      cells: { plan: plan === null ? <span className="grid justify-items-end leading-tight"><span className="text-muted-foreground">—</span><span className="text-label text-muted-foreground">{t('categories.unknownPlan', 'Not known yet')}</span></span> : money(plan), actual: money(actual), difference: diffText(plan, actual) } });
   // The plan per category is not read yet: the Delivery change supplies it here (see categoryBreakdownFromRollup).
   const categoryRows = Object.entries(f.directByCategory).map(([id, actual]) => ({ id: id as DirectCategory, plan: null as string | null, actual: actual ?? null }));
-  const columns = [{ key: 'plan', label: t('col.planShort', 'Plan') }, { key: 'actual', label: t('col.actualShort', 'Actual') }, { key: 'diff', label: t('col.difference', 'Difference') }];
   return (
     <div data-testid="wo-page-pva" className="space-y-4">
       <CostFigures work={w} figures={f} overCategories={categoryRows.filter((r) => planVariance(r.plan, r.actual).state === 'over').length} retry={() => void query.refetch()} onOpenLedger={onOpenLedger} onOpenPlan={planAction ? () => setPlanning(true) : undefined} />
@@ -216,11 +215,12 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
         rows={categoryRows} /></div>
       <section hidden={costView !== 'discipline'} data-testid="wo-page-pva-disciplines">
         <h3 className="sr-only">{t('byDiscipline', 'By discipline')}</h3>
-        {f.disciplines.length > 0 ? <PvaTable dense caption={t('byDiscipline', 'By discipline')} firstColumn={t('col.discipline', 'Discipline')} columns={columns}
+        {f.disciplines.length > 0 ? <div className="-mx-[var(--space-content-inset)]"><BreakdownTable caption={t('byDiscipline', 'By discipline')} firstColumn={t('col.discipline', 'Discipline')} tableId="wo-discipline-breakdown"
+          columns={['plan', 'actual', 'difference']} columnLabels={{ plan: t('col.planShort', 'Plan'), actual: t('col.actualShort', 'Actual'), difference: t('col.difference', 'Difference'), quantity: t('col.quantity', 'Quantity'), status: t('categories.status', 'Status') }}
           rows={f.disciplines.flatMap((d) => [
-            legRow(`d:${d.disciplineId ?? 'none'}`, <>{nameOf(d.disciplineId)} <span className="text-muted-foreground">· {t('directShort', 'direct')}</span></>, d.planDirect, d.direct),
-            legRow(`s:${d.disciplineId ?? 'none'}`, <>{nameOf(d.disciplineId)} <span className="text-muted-foreground">· {t('sharedShort', 'shared')}</span></>, d.planIndirect, d.allocated),
-          ])} /> : <p className="text-control text-muted-foreground">{t('views.noDisciplines', 'No discipline costs or plans are recorded.')}</p>}
+            legRow(`d:${d.disciplineId ?? 'none'}`, nameOf(d.disciplineId), t('directShort', 'direct'), d.planDirect, d.direct),
+            legRow(`s:${d.disciplineId ?? 'none'}`, nameOf(d.disciplineId), t('sharedShort', 'shared'), d.planIndirect, d.allocated),
+          ])} /></div> : <p className="text-control text-muted-foreground">{t('views.noDisciplines', 'No discipline costs or plans are recorded.')}</p>}
       </section>
       <CostLeftOutBlock workOrderId={workOrderId} />
       {f.otherCurrency.map((o) => <p key={o.currency} className="mt-3 text-control">{t('otherCurrency', 'Cost in {{currency}}, listed apart', { currency: o.currency })}: <span data-testid={`wo-page-pva-other-${o.currency}`}>{money(o.amount, o.currency)}</span></p>)}

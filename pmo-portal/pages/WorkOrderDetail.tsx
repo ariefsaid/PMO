@@ -517,13 +517,14 @@ const WorkOrderDetail: React.FC = () => {
             {/* A reader who may not view the plan has no breakdown above: the ledger is then the only cost content, so it stays drawn. */}
             {(ledgerOpen || costRecords || (!canPlanView && maySeePrices)) && <div id="work-order-cost-ledger"><CostSection machineFilter={machineFilter} onClearMachineFilter={() => setMachineSelection(null)} reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
               onRetry={() => { void costLines.refetch(); void refreshCostInput().then(() => money.refetch()); void disciplines.refetch(); void links.refetch(); void labels.refetch(); }} moneyPending={money.isPending && flatLines.length > 0} /></div>}
-            <WorkOrderCostVariations card workOrderId={row.id} currency={row.currency ?? ''} />
             <PlanFiguresStrip />
             {/* #2671: the dated revenue plan; renders nothing unless the organisation switched it on. */}
             <RevenuePlanGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={row.status === 'Cancelled' || row.status === 'Closed'} />
             {!costGatePending && <PerformanceIndices projectId={row.project_id} workOrderId={row.id} recordedProgress={progress?.overallPercent} scope={{ key: costScope.key, read: costScope.read.performance, invalidate: costScope.read.invalidate }} />}
             {/* #2672: the daily target view; same switch and role gate as the plan above. */}
             <DailyTargetGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={row.status === 'Cancelled' || row.status === 'Closed'} costGroups={groups} />
+            {/* Last under the table, as the approved picture orders it. */}
+            <WorkOrderCostVariations card workOrderId={row.id} currency={row.currency ?? ''} />
           </PlanFiguresProvider>}
           {area === 'billing' && <>
             <BillingSection contractHref={canBilling ? `/projects/${row.project_id}/contract?wo=${row.id}` : null} billing={canBilling ? { row: billingRow, isPending: billing.isPending, isError: billing.isError, onRetry: () => void billing.refetch() } : null}

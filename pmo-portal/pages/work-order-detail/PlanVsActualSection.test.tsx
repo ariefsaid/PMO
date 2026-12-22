@@ -90,9 +90,9 @@ describe('PlanVsActualSection', () => {
     render(<PlanVsActualSection workOrderId="ZZ" query={ok(data([wo('A', 'WO-1')], []))} disciplines={[]} />);
     expect(screen.getByText(/No plan or actuals/)).toBeTruthy();
   });
-  it('says "No plan" rather than 0 when nothing is planned, and unknown revenue as such', () => {
+  it('says "—, not known yet" rather than 0 when nothing is planned, and unknown revenue as such', () => {
     render(<PlanVsActualSection workOrderId="A" query={ok(data([wo('A', 'WO-1', { revenue: null, revenueComplete: false })], [line({ workOrderId: 'A', amount: '10.00' })]))} disciplines={[]} />);
-    expect(screen.getByTestId('wo-page-pva-plan-direct').textContent).toBe('No plan');
+    expect(screen.getByTestId('wo-page-pva-plan-direct').textContent).toBe('—Not known yet');
     expect(screen.getByTestId('wo-page-pva-revenue').textContent).toContain('—');
     expect(screen.getByTestId('wo-cost-figures-recovery')).toHaveTextContent('Revenue unknown');
   });

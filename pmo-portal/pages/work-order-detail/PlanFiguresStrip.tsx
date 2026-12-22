@@ -17,8 +17,8 @@ export const PlanFiguresStrip: React.FC = () => {
   const title = t('figures.stripTitle', 'Plan and targets');
   return <div data-testid="wo-plan-figures" aria-label={title}>
     <RecordSection title={title} subline={t('figures.stripAsOf', 'As of {{date}}', { date: formatDayYear(today) })}>
-      <KPIRow band stackCaptions aria-label={title}>
-        {figures.map((figure) => <div key={figure.key} data-testid={`wo-plan-figure-${figure.key}`}><KPITile tone="blue" label={figure.label} value={figure.value} caption={figure.caption} keepWhenUnknown footerContent={figure.state === 'value' && figure.value === null && (figure.caption || figure.reason) ? <span>{figure.reason}{figure.reason && figure.caption ? ' · ' : ''}{figure.caption}</span> : undefined} loading={figure.state === 'loading'} error={figure.state === 'error'} onRetry={figure.state === 'error' ? figure.retry : undefined} /></div>)}
+      <KPIRow aria-label={title} className="grid-cols-2 min-[900px]:grid-cols-5">
+        {figures.map((figure) => <div key={figure.key} data-testid={`wo-plan-figure-${figure.key}`}><KPITile icon="grid" tone="blue" label={figure.label} value={figure.value} caption={figure.value === null ? undefined : figure.caption} keepWhenUnknown loading={figure.state === 'loading'} error={figure.state === 'error'} onRetry={figure.state === 'error' ? figure.retry : undefined} /></div>)}
       </KPIRow>
     </RecordSection>
   </div>;

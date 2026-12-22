@@ -57,13 +57,13 @@ describe('cost figures and footer', () => {
     expect(screen.getByTestId('wo-page-pva-allocated')).toBeVisible();
     expect(screen.getByTestId('wo-page-pva-other-USD')).toHaveTextContent(formatTableMoney('25.00', 'USD')!.replace(/\s/g, ' '));
   });
-  it('shows one failure message with one retry and no figure tiles when the section fails', () => {
+  it('keeps six failed tiles and the section retry when the section read fails', () => {
     const refetch = vi.fn();
     render(<MemoryRouter><PlanVsActualSection workOrderId="w" query={{ isPending: false, isError: true, refetch }} disciplines={[]} /></MemoryRouter>);
-    expect(screen.queryAllByTestId(/^wo-cost-figure-/)).toHaveLength(0);
+    expect(screen.getAllByTestId(/^wo-cost-figure-/)).toHaveLength(6);
     const retry = screen.getAllByRole('button', { name: /retry/i });
-    expect(retry).toHaveLength(1);
-    retry[0].click();
+    expect(retry).toHaveLength(7);
+    retry[retry.length - 1].click();
     expect(refetch).toHaveBeenCalled();
   });
   it('names how many categories are over plan in the difference caption, once category plans are known', () => {
