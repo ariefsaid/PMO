@@ -248,6 +248,15 @@ describe('ExpenseClaimDetail', () => {
     expect(screen.getByRole('button', { name: 'Add line' })).toBeInTheDocument();
   });
 
+  it.each(['Admin', 'Executive', 'Finance', 'Project Manager'])('E06-REQ-13 the detail view of a %s\'s own submitted claim has no Approve or Reject', (role) => {
+    h.claim = { ...base, status: 'Submitted', claimant_id: 'me', submitted_at: '2026-11-01T10:00:00Z' };
+    h.route = { claimId: 'c1', route: 'project', reason: 'within_budget', approvers: [{ id: 'me', fullName: 'Me' }], requestAmount: 300, lineBudget: 500, lineUsed: 0 };
+    as('me', role);
+    renderAt();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
+  });
+
   it('AC-EXP-061 a PM the route does not name sees who decides and no Approve', () => {
     h.claim = { ...base, status: 'Submitted' };
     h.route = { claimId: 'c1', route: 'project', reason: 'within_budget', approvers: [{ id: 'pma', fullName: 'Ayu Approver' }], requestAmount: 300, lineBudget: 500, lineUsed: 0 };
