@@ -6,6 +6,8 @@ import { I18nextProvider } from 'react-i18next';
 import { createInstance } from 'i18next';
 import idPva from '../../public/locales/id/workOrderPva.json';
 import enPva from '../../public/locales/en/workOrderPva.json';
+import idCommon from '../../public/locales/id/common.json';
+import enCommon from '../../public/locales/en/common.json';
 import idWo from '../../public/locales/id/workOrders.json';
 import enWo from '../../public/locales/en/workOrders.json';
 import { CategoryBreakdown, PlanVsActualSection } from './PlanVsActualSection';
@@ -14,8 +16,8 @@ vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 
 function i18n(lng: 'en' | 'id') {
   const instance = createInstance();
-  void instance.init({ lng, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'workOrders'], initImmediate: false, interpolation: { escapeValue: false },
-    resources: { id: { workOrderPva: idPva, workOrders: idWo }, en: { workOrderPva: enPva, workOrders: enWo } }, react: { useSuspense: false } });
+  void instance.init({ lng, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'workOrders', 'common'], initImmediate: false, interpolation: { escapeValue: false },
+    resources: { id: { workOrderPva: idPva, workOrders: idWo, common: idCommon }, en: { workOrderPva: enPva, workOrders: enWo, common: enCommon } }, react: { useSuspense: false } });
   return instance;
 }
 const view = (lng: 'en' | 'id', extra: Partial<React.ComponentProps<typeof CategoryBreakdown>> = {}) => render(
@@ -71,7 +73,7 @@ describe('breakdown section states', () => {
   });
   it('says the approved empty line with its link to the costs', () => {
     view('id', { rows: [], directPlan: null, sharedPlan: undefined, sharedActual: undefined, commitmentCount: 0, hasRecords: false });
-    expect(screen.getByTestId('wo-page-pva-categories-empty')).toHaveTextContent('Belum ada biaya tercatat untuk SPK ini.');
+    expect(screen.getByTestId('wo-page-pva-categories-empty')).toHaveTextContent('Belum ada biaya tercatat untuk Perintah kerja ini.');
     expect(screen.getByRole('link', { name: 'Buka biaya' })).toHaveAttribute('href', '/expenses');
     // One message and its link: no table of empty rows.
     expect(screen.queryByRole('table')).toBeNull();
