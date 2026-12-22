@@ -32,7 +32,7 @@ const validate = (
     errors.weight = t('projectDetail.milestoneForm.errors.weight', 'Relative weight must be 0 or greater');
   }
   if (v.sort_order.trim() !== '' && !/^-?\d+$/.test(v.sort_order.trim())) {
-    errors.sort_order = t('projectDetail.milestoneForm.errors.sortOrder', 'Position must be a whole number.');
+    errors.sort_order = t('projectDetail.pipeline.milestonePositionWhole', 'Position must be a whole number.');
   }
   if (v.input_pct.trim() !== '') {
     const p = Number(v.input_pct);

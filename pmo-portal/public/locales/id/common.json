@@ -1816,8 +1816,7 @@
       "errors": {
         "nameRequired": "Nama fase wajib diisi",
         "progressRange": "Progres harus antara 0 dan 100",
-        "weight": "Bobot relatif harus 0 atau lebih",
-        "sortOrder": "Posisi harus berupa bilangan bulat."
+        "weight": "Bobot relatif harus 0 atau lebih"
       },
       "inputPct": "Progres penggantian (opsional)",
       "inputPctPlaceholder": "Kosongkan untuk menggunakan progres tugas terkait",

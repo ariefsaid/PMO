@@ -52,7 +52,7 @@ const makeValidate =
       errors.company_id = t('contacts.form.errors.companyRequired', 'A company is required.');
     // A wrong email format keeps the button on: the message is at the field and nothing is sent.
     if (checkEmail && v.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim()))
-      errors.email = t('contacts.form.errors.emailInvalid', 'Enter an email address like name@example.com.');
+      errors.email = t('crm:contactEmailInvalid', 'Enter an email address like name@example.com.');
     return errors;
   };
 
