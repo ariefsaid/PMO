@@ -355,7 +355,7 @@ const WorkOrderDetail: React.FC = () => {
   } else if (issueWaitingApplies) {
     holderProps = issueWaiting.isError ? { state: 'failed', onRetry: () => void issueWaiting.refetch() }
       : issueWaiting.isPending || !checksReady ? { state: 'loading' }
-        : waitingHolder ? { holder: waitingHolder, next: t('holder.nextIssue', 'issue work order.'), whoCanAct } : null;
+        : { holder: waitingHolder || undefined, next: t('holder.nextIssue', 'issue work order.'), whoCanAct };
   } else if (row.status === 'Closed' || row.status === 'Cancelled') {
     holderProps = row.status === 'Cancelled' && may('create', 'workOrder')
       ? { noHolder: true, next: t('holder.nextReplace', 'create a replacement work order if the work continues.') }
