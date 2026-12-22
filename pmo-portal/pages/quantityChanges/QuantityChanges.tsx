@@ -101,7 +101,7 @@ const QuantityChanges: React.FC = () => {
         value: status ?? '',
         onChange: (next) => setParam('status', next || null),
         ariaLabel: t('quantityChanges:list.status', 'Status'),
-        semantics: 'toggle',
+        semantics: 'menu',
       }}
       filterBuilder={(
         <ListFilterChips

@@ -60,6 +60,7 @@ vi.mock('./RaiseQuantityChangeDialog', () => ({
 
 import { removeBuilderFilter } from '../__tests__/projectFilterBuilder.helpers';
 import QuantityChanges from './QuantityChanges';
+import { pickView } from '@/src/test/pickView';
 
 const overRow = (o: Partial<OverContractRow> = {}): OverContractRow => ({
   boq_item_id: 'b1', item_code: 'EXC', description: 'Excavation', unit: 'm3', rate: 50000, earning_basis: 'unit_rate',
@@ -105,7 +106,7 @@ describe('QuantityChanges hub', () => {
       <Route path="/quantity-changes/:id" element={<p>Request record</p>} />
     </Routes></ToastProvider></MemoryRouter></QueryClientProvider>);
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: /^Approved/i }));
+    await pickView(/^Status$/, 'Approved');
     await waitFor(() => expect(h.listArgs.filter).toEqual({ status: 'approved' }));
     await user.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByRole('link', { name: 'Journey 50' })).toBeInTheDocument();
@@ -286,7 +287,7 @@ describe('QuantityChanges hub', () => {
     const user = userEvent.setup();
     view();
     // The block's view pills are toggle buttons (no tabpanel behind them).
-    await user.click(screen.getByRole('button', { name: /^Approved/i }));
+    await pickView(/^Status$/, 'Approved');
     await waitFor(() => expect(h.listArgs.filter).toEqual({ status: 'approved' }));
   });
 

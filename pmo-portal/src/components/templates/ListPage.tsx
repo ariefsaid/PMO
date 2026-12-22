@@ -50,6 +50,8 @@ export interface ListSearchConfig {
   resultCount?: number;
   /** On a wide screen, draw the field at the right of the title row instead of in the toolbar. Narrow screens keep it in the toolbar. */
   inHeader?: boolean;
+  /** A search whose placeholder is long gets a wider field when the row has room for it. */
+  wide?: boolean;
 }
 
 export interface ListViewPreset<V extends string = string> {
@@ -564,7 +566,7 @@ export const ListPage: React.FC<ListPageProps> = ({
         <NativeSelect
           id="list-page-group-by"
           size="sm"
-          className="max-w-72 [&>select]:text-ellipsis"
+          className="max-w-80 [&>select]:text-ellipsis"
           aria-label={groupConfig.label}
           value={groupConfig.value}
           onChange={(e) => groupConfig.onChange(e.target.value)}
@@ -672,7 +674,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           <Toolbar flat className={desktopToolbarClassName}>
             <div data-testid={desktopToolbarTestId} className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2 [&_[data-slot=button]]:h-8 [&_[data-slot=native-select]]:h-8">
               {viewsConfig && (viewsOwnRow ? <div className="basis-full">{renderViewPills()}</div> : renderViewPills())}
-              {!searchInHeader && renderSearchField(busyToolbar ? 'w-40 shrink-0' : viewsConfig || layoutSwitch ? 'w-48 min-w-36 shrink' : 'w-72 min-w-36 shrink')}
+              {!searchInHeader && renderSearchField(busyToolbar ? 'w-40 shrink-0' : viewsConfig || layoutSwitch ? 'w-48 min-w-36 shrink' : searchConfig?.wide ? 'w-72 min-w-36 shrink' : 'w-56 min-w-36 shrink')}
               {/* Floor at the slot's own fit-content width (the widest control inside, e.g. a longer
                   locale's `+ Tambah filter` button): flex-basis 0 with a `min-w-0` floor let the row
                   shrink the slot under the Group select instead of wrapping it (#1202). The row is
