@@ -27,7 +27,7 @@ export interface BreakdownTableRow {
   cells: Partial<Record<BreakdownColumn, React.ReactNode>>;
 }
 
-const INDENT = ['', 'pl-4', 'pl-8'] as const;
+const INDENT = ['', 'pl-4', 'pl-14'] as const;
 
 /**
  * The breakdown table (UX audit rank 3): one row per category with plan, actual, difference and status. A category opens to its

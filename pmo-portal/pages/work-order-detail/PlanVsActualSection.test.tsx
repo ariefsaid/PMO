@@ -127,6 +127,33 @@ describe('cost view switch', () => {
   });
 });
 
+describe('cost tab layout', () => {
+  it('puts the figure tiles on the page above the section, and the section holds only its heading, switch, plan button and table', () => {
+    const d = data([wo('A', 'WO-1')], [line({ workOrderId: 'A', amount: '10.00' })]);
+    render(<PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} canPlan projectId="p" />);
+    const region = screen.getByRole('region', { name: 'Cost by category' });
+    expect(within(region).queryByTestId('wo-cost-figures')).toBeNull();
+    expect(screen.getByTestId('wo-cost-figures').compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(region).getByTestId('wo-page-pva-categories')).toBeTruthy();
+    expect(screen.getByTestId('wo-page-pva').contains(screen.getByTestId('wo-page-pva-result'))).toBe(true);
+  });
+  it('puts the line naming unknown figures between the tiles and the section', () => {
+    const d = data([wo('A', 'WO-1', { revenue: null, revenueComplete: false })], [line({ workOrderId: 'A', amount: '10.00' })]);
+    render(<PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} />);
+    const tiles = screen.getByTestId('wo-cost-figures');
+    const note = screen.getByTestId('wo-cost-figures-recovery');
+    const region = screen.getByRole('region', { name: 'Cost by category' });
+    expect(tiles.contains(note)).toBe(true);
+    expect(tiles.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it('shows the failed section as one plain line with a retry, no tinted box', () => {
+    render(<PlanVsActualSection workOrderId="A" query={{ isPending: false, isError: true, refetch: vi.fn() }} disciplines={[]} />);
+    const alert = screen.getByText(/Cost by category could not be loaded/).closest('[role="alert"]') as HTMLElement;
+    expect(alert.className).not.toContain('bg-destructive');
+    expect(alert.className).not.toContain('border-destructive');
+  });
+});
+
 describe('category breakdown', () => {
   it('shows direct total before one row per category with unknown plans', () => {
     const d = data([wo('A', '1')], [line({ workOrderId: 'A', source: 'equipment_usage', amount: '10.00' }), line({ workOrderId: 'A', source: 'vendor_bill', amount: '20.00' })]);
