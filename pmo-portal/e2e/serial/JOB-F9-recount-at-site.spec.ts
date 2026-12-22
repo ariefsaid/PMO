@@ -40,7 +40,7 @@ test('JOB-F9 the storekeeper recounts a delivery of 10 as 9 and the shortfall of
     await keeper.signIn(page);
     await page.goto('/stock/transfers');
     await page.locator(`a[href="/stock/transfers/${fx.transferId}"]`).click();
-    await expect(page.getByRole('heading', { name: new RegExp(fx.number) })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('record-header')).toContainText(fx.number, { timeout: 20_000 });
 
     // 2. Count what arrived: 9 of the 10 sent. The screen says where the 1 goes.
     const counted = page.getByRole('textbox', { name: /^Counted/ });
@@ -87,7 +87,7 @@ test('JOB-F9 the field user opens the delivery from their home, recounts 10 as 9
     await expect(delivery).toBeVisible({ timeout: 30_000 });
     await expect(delivery).toContainText('Count and confirm');
     await delivery.click();
-    await expect(page.getByRole('heading', { name: new RegExp(fx.number) })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('record-header')).toContainText(fx.number, { timeout: 20_000 });
 
     const counted = page.getByRole('textbox', { name: /^Counted/ });
     await expect(counted).toHaveValue(/10/);

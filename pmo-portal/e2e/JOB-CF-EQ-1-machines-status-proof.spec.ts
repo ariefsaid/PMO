@@ -63,7 +63,8 @@ test('JOB-CF-EQ-1 on a 390 px phone the machine list and the availability figure
   await page.setViewportSize({ width: 390, height: 800 });
   await signIn(page, 'pm@acme.test');
   await page.goto('/equipment');
-  await expect(page.getByRole('link', { name: code, exact: true })).toBeVisible({ timeout: 20_000 });
+  // The phone card opens with the machine's name and carries its code on the line below.
+  await expect(page.getByRole('list', { name: 'Equipment status' }).getByRole('listitem').filter({ hasText: code })).toBeVisible({ timeout: 20_000 });
   await page.goto('/equipment/availability');
   await expect(page.getByRole('heading', { name: 'This month' })).toBeVisible({ timeout: 20_000 });
   await waitForFonts(page);

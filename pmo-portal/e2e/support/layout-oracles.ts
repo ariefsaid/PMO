@@ -15,11 +15,19 @@ export async function findBleeders(page: Page, vw: number) {
       return false;
     };
     const inClippedBox = new Function(`return ${hiddenSrc}`)() as (el: Element) => boolean;
+    // Text cut with an ellipsis stays inside its row. Its hidden tail still measures wider than the screen.
+    const cutByEllipsis = (el: Element): boolean => {
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const s = getComputedStyle(p);
+        if (s.textOverflow === 'ellipsis' && s.overflowX !== 'visible' && p.getBoundingClientRect().right <= vw + tol) return true;
+      }
+      return false;
+    };
     const out: { tag: string; cls: string; right: number; text: string }[] = [];
     document.querySelectorAll('body *').forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return;
-      if (r.right > vw + tol && !inScroller(el) && !inClippedBox(el)) {
+      if (r.right > vw + tol && !inScroller(el) && !inClippedBox(el) && !cutByEllipsis(el)) {
         out.push({
           tag: el.tagName.toLowerCase(),
           cls: (el.getAttribute('class') ?? '').slice(0, 60),
@@ -471,10 +479,8 @@ export async function assertProjectsTableLayout(page: Page) {
       await expect(table.getByRole('columnheader', { name: header, exact: true }),
         `core Projects column "${header}" should be visible at 1440px`).toBeVisible();
     }
-    // The money column carries its tax basis in the header whenever the visible rows share one
-    // ("Contract (excl. PPN)" — pages/projects/projectTableColumns.tsx), so its name is a prefix
-    // match; every other core header above stays an exact match.
-    await expect(table.getByRole('columnheader', { name: /^Contract/ }),
+    // The shared tax basis is said in the note above the table, so the money heading stays short.
+    await expect(table.getByRole('columnheader', { name: 'Contract', exact: true }),
       'core Projects column "Contract" should be visible at 1440px').toBeVisible();
     await expect(page.getByRole('button', { name: /optional columns/i })).toHaveCount(0);
     for (const header of ['Progress', '% of budget used']) {
@@ -534,13 +540,13 @@ export async function assertProjectsTableLayout(page: Page) {
   // reachable and never overflow it (asserted here and by the status/view scrollport checks below).
   const toolbarDimensions = await toolbar.evaluate((element) => ({ scrollWidth: element.scrollWidth, clientWidth: element.clientWidth }));
   expect(toolbarDimensions.scrollWidth).toBeLessThanOrEqual(toolbarDimensions.clientWidth);
-  const desktopStatusScroll = page.getByTestId('status-filter-scroll');
-  const desktopStatusBox = await desktopStatusScroll.boundingBox();
-  const desktopAtRiskBox = await desktopStatusScroll.getByRole('tab', { name: 'At risk', exact: true }).boundingBox();
+  // The status views are one drop-down that fits the toolbar and offers every view.
+  const desktopStatus = toolbar.getByRole('combobox', { name: 'Status filter' });
+  await expect(desktopStatus.locator('option').filter({ hasText: /^At risk/ })).toHaveCount(1);
+  const desktopStatusBox = await desktopStatus.boundingBox();
   expect(desktopStatusBox).not.toBeNull();
-  expect(desktopAtRiskBox).not.toBeNull();
-  expect(desktopAtRiskBox!.x).toBeGreaterThanOrEqual(desktopStatusBox!.x - 1);
-  expect(desktopAtRiskBox!.x + desktopAtRiskBox!.width).toBeLessThanOrEqual(desktopStatusBox!.x + desktopStatusBox!.width + 1);
+  expect(desktopStatusBox!.x).toBeGreaterThanOrEqual(toolbarBox!.x - 1);
+  expect(desktopStatusBox!.x + desktopStatusBox!.width).toBeLessThanOrEqual(toolbarBox!.x + toolbarBox!.width + 1);
 
   const scroller = page.getByTestId('dt-table-branch');
   await expect(scroller).toBeVisible({ timeout: 20_000 });
@@ -959,7 +965,7 @@ export const ADMINISTRATION_ORGANIZATION_SECTIONS = [
     heading: 'Organization integrations',
   },
   {
-    name: 'Accounting setup',
+    name: 'Tax and fiscal year',
     url: '/administration/accounting',
     testid: 'administration-panel-accounting',
     heading: 'Tax and fiscal year',

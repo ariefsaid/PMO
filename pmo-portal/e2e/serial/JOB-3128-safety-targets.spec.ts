@@ -19,6 +19,9 @@ test('a safety officer compares monthly figures with the organisation targets', 
     await officer.signIn(page);
     await page.goto('/safety');
     await chooseOption(page, page, /^Project/, name, name, name);
+    // A month with no incidents says so in one line; the client view lists every figure beside its target, zeros included.
+    await expect(page.getByTestId('safety-off-track')).toContainText('No incidents recorded this month.');
+    await page.getByRole('button', { name: 'Client view' }).click();
     await expect(page.getByTestId('safety-figure-nearMisses')).toHaveText('0');
     await expect(page.getByTestId('safety-target-nearMisses')).toHaveText('Organisation target: 3');
     await expect(page.getByTestId('safety-target-lostTimeIncidents')).toHaveText('Organisation target: 0');

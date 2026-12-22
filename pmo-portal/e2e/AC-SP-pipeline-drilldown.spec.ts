@@ -63,9 +63,8 @@ test('AC-SP-206: the view toggle switches the body to a Table of deals', async (
   await page.waitForURL('**/sales');
 
   await page.getByRole('tab', { name: /Table/i }).click();
-  // Table view renders P011 (dedicated AC-SP seed row) in a row with a win-% progressbar.
-  await expect(page.getByText('Highfield Bridge Survey')).toBeVisible();
-  await expect(page.getByRole('progressbar').first()).toBeVisible();
+  // Table view renders P011 (dedicated AC-SP seed row) in a row with its two chances as percentages.
+  await expect(page.getByRole('row', { name: /Highfield Bridge Survey.*% Go \d+%.*% Get \d+%/ })).toBeVisible();
 });
 
 test('AC-SP-208: Mark-won inline SoD panel reveals contract-reference + contract-date fields', async ({ page }) => {

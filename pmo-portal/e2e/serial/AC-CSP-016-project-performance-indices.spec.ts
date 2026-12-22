@@ -121,7 +121,7 @@ test('AC-CSP-016 the project and the work order show the same cost and schedule 
 
     // The Admin card for the switch and the two limits.
     await signIn(page, 'admin@acme.test');
-    await page.goto('/administration/projects');
+    await page.goto('/administration/projects#org-performance-indices');
     const card = page.locator('#org-performance-indices');
     await expect(card).toBeVisible({ timeout: 20_000 });
     await shots(page, card, 'admin-performance-settings');

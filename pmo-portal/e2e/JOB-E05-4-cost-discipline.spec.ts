@@ -44,8 +44,9 @@ test('a project manager switches discipline view, opens plan entry and reads the
     await expect(strip.getByTestId('wo-plan-figure-revenueToDate')).toContainText(/schedule as of|jadwal rencana, per/i);
     await expect(strip.getByTestId('wo-plan-figure-revenueTotal')).toContainText(/entire schedule to completion|seluruh jadwal sampai selesai/i);
     await expect(strip.getByTestId('wo-plan-figure-scheduled')).toContainText(/straight line from start to finish|garis lurus mulai ke selesai/i);
-    await expect(strip.getByTestId('wo-plan-figure-targetToDate')).toContainText(/this month, daily targets summed|target bulan ini, dijumlah/i);
-    await expect(strip.getByTestId('wo-plan-figure-targetMonth')).toContainText(/daily targets in|target harian/i);
+    // No daily target is entered here, so both cards say Unknown and carry no basis that belongs to a value.
+    await expect(strip.getByTestId('wo-plan-figure-targetToDate')).toContainText(/unknown|belum diketahui/i);
+    await expect(strip.getByTestId('wo-plan-figure-targetMonth')).toContainText(/unknown|belum diketahui/i);
     await expect(page.getByTestId('wo-page-revenue-plan')).toContainText(/planned revenue to date|pendapatan rencana s\.d\. kini/i);
     await expect(page.getByTestId('wo-page-revenue-plan')).toContainText(/total planned revenue|total rencana pendapatan/i);
     await expect(page.getByTestId('wo-page-revenue-plan')).toContainText(/schedule as of|jadwal rencana, per/i);

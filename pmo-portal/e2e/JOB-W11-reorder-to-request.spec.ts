@@ -31,9 +31,8 @@ test('JOB-W11 storekeeper raises a purchase request from a low-stock item with t
     // 1. Storekeeper opens Stock → Reorder and sees the below-minimum stock.
     await storekeeper.signIn(page);
     await page.goto('/stock/reorder');
-    await expect(page.getByText(/Bulk purchase requests are unavailable|Permintaan pembelian massal tidak tersedia/)).toBeVisible();
-    await expect(page.getByRole('button', { name: /Request selected|Ajukan yang dipilih/i })).toHaveCount(0);
     await expect(page.getByRole('row').filter({ hasText: item.code })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: /Request selected|Ajukan yang dipilih/i })).toHaveCount(0);
     await page.getByRole('searchbox', { name: 'Item' }).fill(item.code);
     await expect(page.getByTestId('list-page-count')).toHaveText(/^1 (of \d+ )?items?$/);
     await expect(page.getByRole('row').filter({ hasText: item.code })).toBeVisible();

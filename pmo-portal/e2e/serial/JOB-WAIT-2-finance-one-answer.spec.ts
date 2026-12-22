@@ -16,7 +16,7 @@ test('JOB-WAIT-2 Finance sees the same waiting request on the home, the Finance 
     await page.goto('/finance');
     const card = page.getByTestId('finance-hub-waiting');
     await expect(card.getByText(/Waiting for your decision \(\d+\)/)).toBeVisible({ timeout: 20_000 });
-    await expect(card.getByRole('link', { name: /All \d+ approvals?/ })).toHaveAttribute('href', '/approvals');
+    await expect(card.getByRole('link', { name: /(All \d+ approvals?|more in Approvals)/ })).toHaveAttribute('href', '/approvals');
     const count = Number((await card.getByText(/Waiting for your decision \(\d+\)/).textContent())?.match(/\((\d+)\)/)?.[1]);
 
     // Home: the approvals line says the same number.

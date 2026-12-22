@@ -161,7 +161,12 @@ async function checkTabWork(
   await readsSettled(page);
   let work: Locator;
   if (tab === 'budget') {
-    await panel.getByRole('tab', { name: 'Forecast', exact: true }).click();
+    // A phone draws the budget views as one drop-down, a wide panel as tabs.
+    const forecastTab = panel.getByRole('tab', { name: 'Forecast', exact: true });
+    const viewSelect = panel.getByRole('combobox', { name: 'Budget view', exact: true });
+    await expect(forecastTab.or(viewSelect)).toBeVisible({ timeout: 20_000 });
+    if (await forecastTab.isVisible()) await forecastTab.click();
+    else await viewSelect.selectOption({ label: 'Forecast' });
     const forecast = panel.getByTestId('budget-forecast-view');
     work = forecast.getByText('$4,500,000', { exact: true }).first();
     const forecastCards = forecast.getByRole('list', { name: 'Budget forecast by category', exact: true });
@@ -211,7 +216,8 @@ async function checkTabWork(
     const changesFilter = activityView.getByRole('button', { name: 'Changes', exact: true });
     await changesFilter.click();
     await expect(changesFilter).toHaveAttribute('aria-pressed', 'true');
-    const events = activity.getByTestId('history-event');
+    // Changes of one kind are grouped and a group starts closed, so the first row on screen is a group or an event.
+    const events = activity.getByRole('list').getByRole('listitem');
     const emptyState = activity.getByText('No changes recorded yet', { exact: true });
     await expect.poll(async () => (await events.count()) + (await emptyState.count())).toBeGreaterThan(0);
     const shown = await events.count() ? events.first() : emptyState;

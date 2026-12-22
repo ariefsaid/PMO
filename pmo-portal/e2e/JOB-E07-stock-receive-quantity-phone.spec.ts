@@ -52,7 +52,7 @@ test('a warehouse keeper sees the item unit and receives stock on a phone', asyn
     await page.goto('/stock');
     await page.getByRole('searchbox', { name: 'Search items' }).fill(item.code);
     const card = page.getByTestId('dt-card-branch').getByRole('listitem')
-      .filter({ has: page.getByRole('link', { name: item.code, exact: true }) });
+      .filter({ hasText: item.code }); // the card's link is the item's name, its code is the line below
     await expect(card.getByText('Warehouse', { exact: true }).locator('+ dd')).toHaveText(site.name);
     await expect(card.getByText('On hand', { exact: true }).locator('+ dd')).toHaveText(`4 E2E-U${suffix}`);
   } finally {

@@ -81,7 +81,8 @@ test('JOB-W13 the requester asks 120 against a plan of 100 with a reason and it 
     // 3. Goal: it is the engineer's to decide — it is in that role's waiting queue.
     await engineer.signIn(page);
     await page.goto('/material-requests');
-    await page.getByRole('tab', { name: /Waiting for me/ }).click();
+    // On a phone the views are one selector, and it opens on what waits for this person.
+    await expect(page.getByRole('combobox', { name: 'Request views' }).locator('option:checked')).toHaveText(/^Waiting for me/, { timeout: 20_000 });
     // the phone shows the waiting queue as cards, one per request
     const row = page.getByRole('listitem').filter({ hasText: wo.number });
     await expect(row).toBeVisible({ timeout: 20_000 });

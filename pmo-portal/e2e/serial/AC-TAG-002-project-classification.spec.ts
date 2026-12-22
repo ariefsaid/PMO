@@ -26,8 +26,8 @@ test('AC-TAG-002 classifications persist through form, detail editing, Projects 
   try {
     await lines.fill(`${oldLines}\n${serviceLine}`);
     await sectors.fill(`${oldSectors}\n${sector}`);
-    await page.getByRole('button', { name: 'Save options' }).click();
-    await expect(visibleToast(page, 'Classification options saved')).toBeVisible();
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect(visibleToast(page, 'Changes saved')).toBeVisible();
     for (const [name, stage] of [[deal, 'Leads'], [internal, 'Internal Project']] as const) {
       await page.goto('/projects');
       await page.getByRole('button', { name: /new project/i }).click();
@@ -92,8 +92,8 @@ test('AC-TAG-002 classifications persist through form, detail editing, Projects 
     await page.goto('/administration/projects');
     await page.getByLabel('Service lines').fill(oldLines);
     await page.getByLabel('Sectors').fill(oldSectors);
-    await page.getByRole('button', { name: 'Save options' }).click();
-    await expect(visibleToast(page, 'Classification options saved')).toBeVisible();
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect(visibleToast(page, 'Changes saved')).toBeVisible();
     for (const name of created) {
       await page.goto(name === deal ? '/sales?view=table' : '/projects?view=table');
       await page.getByText(name, { exact: true }).click();

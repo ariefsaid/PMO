@@ -61,7 +61,7 @@ test('JOB-E13 ENG-1 an Engineer enters hours and submits the week: start, then d
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill('Acme Internal Platform');
     await listbox.getByRole('option', { name: /Acme Internal Platform/ }).first().click();
     await expect(listbox).toBeHidden({ timeout: 10_000 });
-    await page.getByRole('group', { name: 'Add row' }).getByRole('button', { name: 'Add row' }).click();
+    await page.getByRole('button', { name: 'Add this row' }).click();
     expect(await jobEvents(page)).toEqual([]);
 
     await page.getByRole('textbox', { name: /Acme Internal Platform.*Project level.*Mon hours$/i }).fill('8');
@@ -158,7 +158,7 @@ test('JOB-E13 STO-1 a Storekeeper picks an order and records the receipt: start,
     await expectJobEvents(page, jobs);
     await chooseOptionById(page, page, /^Warehouse/, warehouse.id, warehouse.name);
     await page.getByLabel(/^Counted quantity/).fill('37');
-    await page.getByRole('button', { name: 'Record receipt', exact: true }).click();
+    await page.getByRole('button', { name: 'Record receipt of 1 line', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Record receipt', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: /^Receipt posted$/ })).toBeVisible({ timeout: 20_000 });
     await expectJobEvents(page, jobs, true);

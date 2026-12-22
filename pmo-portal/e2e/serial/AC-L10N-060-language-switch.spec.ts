@@ -70,17 +70,18 @@ test('AC-L10N-060: switching to Bahasa Indonesia re-renders money and dates, and
   //    Indonesian convention (AC-L10N-060's goal oracle). ux/1110 recomposed the header: the
   //    secondary project context (details rail incl. the start date) now lives in ONE
   //    "Project details" popover in the header (formerly the S-13 details/actions disclosure),
-  //    so open that before checking the start date rather than weakening the visibility assertion.
+  //    opened from the header's actions menu, so open that before checking the start date rather than weakening the visibility assertion.
   await page.goto(`/projects/${PROJECT_ID}`);
   await expect(page.locator('main')).toBeVisible();
   await expect(page.getByText(MONEY_ID, { exact: true }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Detail proyek', exact: true }).click();
+  await page.getByRole('button', { name: 'Tindakan proyek', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Detail proyek', exact: true }).click();
   await expect(page.getByText(DATE_ID, { exact: true }).first()).toBeVisible();
   // Close the popover the way a user does before moving on, and wait for the close to settle —
   // its dismiss/exit window swallows an immediately-following outside click (the afterEach's
   // account-menu open), which would leave the locale restoration without its menu.
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Detail proyek', exact: true })).not.toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('project-detail-rail')).toBeHidden();
 });
 
 test.afterEach(async ({ page }) => {
