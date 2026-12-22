@@ -905,7 +905,7 @@ describe('overview restructure rulings (L5/L6/L10/C4/L12)', () => {
     expect(within(money).queryByText('Spent vs budget')).not.toBeInTheDocument();
     expect(within(money).queryByText('Gross margin')).not.toBeInTheDocument();
     expect(within(money).queryByText(/Unavailable/)).not.toBeInTheDocument();
-    const hidden = screen.getByTestId('figures-hidden');
+    expect(screen.getByTestId('figures-hidden')).toBeInTheDocument();
     expect(screen.getByText(/Gross margin is left out/)).toBeInTheDocument();
     expect(within(money).getByTestId('money-lead-cash')).toBeInTheDocument();
   });

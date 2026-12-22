@@ -183,7 +183,7 @@ describe('Equipment home', () => {
     renderAt();
     expect(screen.queryByText(/Machines without proof/)).not.toBeInTheDocument();
     expect(screen.queryByText('Not recorded')).not.toBeInTheDocument();
-    expect(screen.getByText('Availability: — Unknown')).toBeInTheDocument();
+    expect(screen.getByText('Availability: unknown')).toBeInTheDocument();
   });
 
   it('does not expose availability figures to a role without metrics access', () => {
@@ -195,7 +195,10 @@ describe('Equipment home', () => {
   it('shows the existing per-machine availability figures without inventing a fleet average', () => {
     h.metrics = [{ asset_id: 'a1', availability_pct: 75 }];
     renderAt();
-    expect(screen.getByText(/EX-1: 75%/)).toBeInTheDocument();
+    const region = screen.getByRole('region', { name: 'Availability this month' });
+    expect(within(region).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Machine', 'Availability']);
+    const row = within(region).getByRole('row', { name: /EX-1/ });
+    expect(row).toHaveTextContent('75%');
   });
 
   it('shows the known machine total in the dashboard figure row', () => {
@@ -306,5 +309,24 @@ describe('Equipment home', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save statuses' }));
     expect(await screen.findByText(/Status saved, but the photo for CR-2 did not upload/)).toBeInTheDocument();
     expect(h.bulk).toHaveBeenCalled();
+  });
+});
+
+describe('Equipment home availability', () => {
+  it('writes Unknown once per machine row, with no dash before it', () => {
+    h.metrics = [{ asset_id: 'a1', availability_pct: null }];
+    renderAt();
+    const row = within(screen.getByRole('region', { name: 'Availability this month' })).getByRole('row', { name: /EX-1/ });
+    expect(row.textContent).toMatch(/Unknown/);
+    expect(row.textContent).not.toContain('—');
+    expect((row.textContent ?? '').match(/Unknown/g)).toHaveLength(1);
+  });
+
+  it('puts each group on the page background with its own card, not inside one frame', () => {
+    renderAt();
+    // The list page's outer card is bare (transparent, no border): the groups sit on the page background.
+    expect(screen.getByTestId('equipment-waits').closest('[data-slot="card"]')?.className).toContain('bg-transparent');
+    expect(screen.getByRole('heading', { name: 'Equipment status' }).closest('[data-slot="card"]')).not.toBeNull();
+    expect(screen.getByRole('region', { name: 'Availability this month' }).closest('[data-slot="card"]')).not.toBeNull();
   });
 });

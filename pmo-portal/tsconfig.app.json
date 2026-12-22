@@ -67,6 +67,7 @@
     "public/sw.js",
     "src/auth/agentRoles.ts",
     "src/auth/priceVisibility.ts",
+    "src/components/dashboard/chartLabels.ts",
     "src/components/dashboard/procurementStatusTone.ts",
     "src/components/dashboard/restructure/NeedsYouList.tsx",
     "src/components/dashboard/usePrefersReducedMotion.ts",

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { ApprovalItems } from './ApprovalItems';
 import type { ApprovalPopulationEntry } from '@/src/lib/selectors/approvals';

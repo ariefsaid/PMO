@@ -610,6 +610,11 @@
     "loadedScope": "{{count}} mesin sewaan dari halaman peralatan yang dimuat; mesin lain tidak termasuk."
   },
   "home": {
+    "availColMachine": "Mesin",
+    "availColAvailability": "Ketersediaan",
+    "availColTarget": "Target",
+    "availUnknown": "Belum diketahui",
+    "availabilityUnknownLine": "Ketersediaan: belum diketahui",
     "groupOffTrack": "Di luar jalur",
     "groupPosition": "Posisi",
     "groupLinks": "Tautan",
@@ -620,7 +625,6 @@
     "showReady": "Tampilkan mesin siap ({{count}})",
     "hideReady": "Sembunyikan mesin siap",
     "availabilityHeading": "Ketersediaan bulan ini",
-    "availabilityUnknown": "Ketersediaan: — Belum diketahui",
 
     "countLine": "{{count}} mesin",
     "countLine_one": "{{count}} mesin",

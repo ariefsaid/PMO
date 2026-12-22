@@ -528,7 +528,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     const healthCard = wide
       ? <React.Suspense fallback={<div className={healthClass}>{tableHold}</div>}><ProjectHealthTable className={healthClass} showContract={finance || contractFits} rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} headerFigure={marginFigure} /></React.Suspense>
       : (
-        <ProjectHealthCard className="min-w-0 max-sm:order-[-1]" rows={healthRows} delivery={healthDelivery.data}
+        <ProjectHealthCard className="min-w-0 max-sm:order-[-1]" total={activeProjectCount} rows={healthRows} delivery={healthDelivery.data}
           pending={projectsPending} error={projectsError} retry={figures.dashboardRetry}
           budgetLinkOnOverBudget={finance} headerFigure={marginFigure} />
       );
@@ -607,7 +607,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
               <PageHeader
                 className="mb-1"
                 title={t('dashboard:hub.company.title', 'Dashboard')}
-                subtitleLine={<><span>{periodLabel}</span><FigureHiddenLine compact /></>}
+                subtitleLine={<FigureHiddenLine compact />}
                 help={t('home.help.basis', 'Position today in each record currency. Invoiced, collected and won cover the period chosen.')}
                 action={refreshAction}
               />

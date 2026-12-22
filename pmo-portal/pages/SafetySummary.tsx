@@ -87,7 +87,7 @@ const SafetySummary: React.FC = () => {
         onClick={() => setOpen(open === f.key ? null : f.key)}>{t('summary.showRows', 'Show the rows')}</button>}
     </> : undefined} />;
   };
-  const strip = (list: SafetyFigure[], threeUp: number) => <KPIRow dashboardCount={list.length} className={cn('min-[900px]:grid-flow-row min-[900px]:grid-cols-6 min-[900px]:auto-cols-auto min-[900px]:[&>*]:col-span-2', threeUp < list.length && '[&>*:nth-child(n+4)]:min-[900px]:col-span-3')}>{list.map(tile)}</KPIRow>;
+  const strip = (list: SafetyFigure[], threeUp: number) => <KPIRow dashboardCount={list.length} className={cn('max-[639px]:grid-cols-2 min-[900px]:grid-flow-row min-[900px]:grid-cols-6 min-[900px]:auto-cols-auto min-[900px]:[&>*]:col-span-2', threeUp < list.length && '[&>*:nth-child(n+4)]:min-[900px]:col-span-3')}>{list.map(tile)}</KPIRow>;
   // Hub order: what waits (open incidents), what is off track (incident figures above zero only), then the position figures.
   // A zero is not an alert and is not drawn; an unknown incident figure keeps its dash, never a zero.
   const offTrack = figures.filter((f) => incidentKeys.includes(f.key) && f.value !== 0);
@@ -116,7 +116,7 @@ const SafetySummary: React.FC = () => {
       dashboard
       title={t('summary.title', 'Safety summary')}
       summary={<div className="space-y-[var(--space-panel-gap)]">
-        <ToolbarRow variant="filters">
+        <ToolbarRow variant="filters" className="max-[639px]:grid max-[639px]:grid-cols-2 max-[639px]:px-0 max-[639px]:gap-3 max-[639px]:[&>*]:min-w-0">
           <DateField label={t('summary.month', 'Month')} value={month ? `${month}-01` : ''} onChange={(v) => { setMonth(v.slice(0, 7)); setOpen(null); }} />
           {!client && <ProjectSearchField label={t('summary.project', 'Project')} value={project} selected={pickedProject}
             onChange={(v, picked) => { setPickedProject(picked); setProject(v); setOpen(null); }} noneLabel={t('summary.allProjects', 'All projects')} />}

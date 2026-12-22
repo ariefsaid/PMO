@@ -29,31 +29,20 @@ import { MonthColumns } from './charts';
 
 const months = [40, 176, 20, 15, 10, 34].map((a, index) => ({ key: `m${index}`, tick: `M${index}`, a, labelA: `$${a}K` }));
 
-describe('Billing chart value labels on a phone', () => {
-  it('labels the tallest and the latest month, each above its own column', () => {
+describe('Billing chart with a value axis', () => {
+  it('draws no number over any column: the axis and the tooltip give the values', () => {
     render(<MonthColumns points={months} ariaLabel="Invoiced" valueAxis={(value) => String(value)} />);
-
-    const peak = screen.getByText('$176K');
-    const latest = screen.getByText('$34K');
-    expect(Number(peak.getAttribute('y'))).toBe(BASE - 176 - 5);
-    expect(Number(latest.getAttribute('y'))).toBe(BASE - 34 - 5);
-    // Anchored to its own column: the latest ends at its column's right edge, the peak is centred on its column.
-    expect(Number(latest.getAttribute('x'))).toBe(5 * 20 + COLUMN);
-    expect(Number(peak.getAttribute('x'))).toBe(1 * 20 + COLUMN / 2);
-    expect(screen.queryByText('$20K')).toBeNull();
+    expect(screen.queryByText('$176K')).toBeNull();
+    expect(screen.queryByText('$34K')).toBeNull();
   });
 
-  it('lifts the latest label clear of a taller neighbouring column it runs over', () => {
-    // The latest label is wider than its column and ends at it, so it runs over the month before; that month's
-    // collected column is taller, so the label sits above it instead of touching it.
+  it('draws none for two series either', () => {
     const points = [
       { key: 'm0', tick: 'M0', a: 150, labelA: '$150K', b: 20, labelB: '$20K' },
       { key: 'm1', tick: 'M1', a: 30, labelA: '$30K', b: 70, labelB: '$70K' },
-      { key: 'm2', tick: 'M2', a: 40, labelA: '$40K', b: 10, labelB: '$10K' },
     ];
     render(<MonthColumns points={points} ariaLabel="Invoiced" seriesNames={['Invoiced', 'Collected']} valueAxis={(value) => String(value)} />);
-
-    const latest = screen.getByText('$40K');
-    expect(Number(latest.getAttribute('y'))).toBeLessThanOrEqual(BASE - 70 - 5);
+    expect(screen.queryByText('$150K')).toBeNull();
+    expect(screen.queryByText('$70K')).toBeNull();
   });
 });

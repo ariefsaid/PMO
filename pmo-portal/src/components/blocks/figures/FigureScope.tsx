@@ -79,26 +79,41 @@ const FigureHiddenLineCore: React.FC<{
   }
   const reasons = [...new Set(hidden.map((h) => h.reason))];
   const links = [...new Map(hidden.flatMap((h) => (h.link ? [[h.link.to, h.link] as const] : []))).values()];
-  // The compact line names each figure, its reason and its fix link too: a bare count with "Why" hid the answer one tap away.
-  if (named || compact) {
+  const namedSentence = (
+    <>
+      <span>{t('figures.hiddenNamed', {
+        count: hidden.length,
+        figures: [...new Set(hidden.map((h) => h.label))].join(', '),
+        reason: joinReasons(reasons),
+        defaultValue_one: '{{count}} figure hidden: {{figures}}. {{reason}}',
+        defaultValue_other: '{{count}} figures hidden: {{figures}}. {{reason}}',
+      })}
+      {links.map((link) => (
+        <React.Fragment key={link.to}>
+          {' · '}
+          <Link to={link.to} className="font-medium text-primary-text underline-offset-4 hover:underline">{link.label}</Link>
+        </React.Fragment>
+      ))}</span>
+      {unknownPart && <span className="block">{unknownPart}</span>}
+      {extra && <span className="block">{extra}</span>}
+    </>
+  );
+  if (named) {
+    return <p role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>{namedSentence}</p>;
+  }
+  // The compact line is one short line ("2 figures hidden · Why"); the figures, their reasons and the fix links open under it and stay in the page.
+  if (compact) {
     return (
-      <p role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>
-        <span>{t('figures.hiddenNamed', {
-          count: hidden.length,
-          figures: [...new Set(hidden.map((h) => h.label))].join(', '),
-          reason: joinReasons(reasons),
-          defaultValue_one: '{{count}} figure hidden: {{figures}}. {{reason}}',
-          defaultValue_other: '{{count}} figures hidden: {{figures}}. {{reason}}',
-        })}
-        {links.map((link) => (
-          <React.Fragment key={link.to}>
+      <div role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>
+        <details>
+          <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+            {t('figures.hiddenCount', { count: hidden.length, defaultValue_one: '{{count}} figure hidden', defaultValue_other: '{{count}} figures hidden' })}
             {' · '}
-            <Link to={link.to} className="font-medium text-primary-text underline-offset-4 hover:underline">{link.label}</Link>
-          </React.Fragment>
-        ))}</span>
-        {unknownPart && <span className="block">{unknownPart}</span>}
-        {extra && <span className="block">{extra}</span>}
-      </p>
+            <span className="font-medium text-primary-text underline-offset-4 hover:underline">{t('figures.why', 'Why')}</span>
+          </summary>
+          <div className="mt-1">{namedSentence}</div>
+        </details>
+      </div>
     );
   }
   return (
