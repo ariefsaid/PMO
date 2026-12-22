@@ -552,7 +552,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         pending={needs.approvalsPending || (nothingYet && needs.isPending)} error={needs.approvalsError || (nothingYet && needs.isError)} onRetry={needs.refetch}
         lead={availableApprovals?.length || (needsEnabled && needs.approvalsPendingKinds?.length) ? <>
           {availableApprovals && <ApprovalItems entries={availableApprovals} />}
-          {needs.approvalsPendingKinds?.map((kind) => <li key={kind} role="status" className="py-2.5 text-control text-muted-foreground">{scopeLabelText(kind, (key, fallback) => t(key, fallback))}: {t('common:loading', 'Loading…')}</li>)}
+          {needsEnabled && needs.approvalsPendingKinds?.length ? <li className="py-2"><ListState variant="loading" shape="items" rows={2} waiting section={t('home.waits', 'Waits on you')} /></li> : null}
         </> : undefined}
         actions={!needs.approvalsPending && !needs.approvalsError && approvalsTotal > 0 ? cardLink('/approvals', t('home.allApprovals', { count: approvalsTotal, defaultValue_one: 'All {{count}} approvals', defaultValue_other: 'All {{count}} approvals' })) : undefined} />
     );
@@ -589,7 +589,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     ];
     // The finding chips: the director's sit in the grid so a phone can show what waits first, then the chips; Finance keeps them in the header.
     const findingStrip = (
-              <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <div className="flex min-h-7 flex-wrap items-center justify-start gap-x-6 gap-y-2">
                 {figures.dashboardPending || needs.approvalsPending ? <div aria-hidden className="flex gap-2"><div className="skel h-7 w-52 rounded-full" /><div className="skel h-7 w-64 rounded-full max-[639px]:hidden" /></div> : null}
                 <FindingLine offTrack={figures.dashboardPending || figures.dashboardError ? undefined : { count: offTrackCount, atLeast: offTrackSaturated, total: activeProjectCount, unchecked }} overdue={overdue /* undefined until its own invoices read and the org day resolve */} approvals={needs.approvals?.length}
                   failed={!figures.dashboardPending && !needs.approvalsPending && (figures.dashboardError || needs.isError)} onRetry={refresh} />
