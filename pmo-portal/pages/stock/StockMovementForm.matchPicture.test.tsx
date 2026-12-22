@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import i18next from 'i18next';
 import { pickOption } from '@/src/test/pickCombobox';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -169,6 +170,27 @@ describe('form bar: the receive form as the approved picture draws it', () => {
     expect(cost).toHaveValue('85,000');
     await userEvent.click(cost);
     expect(cost).toHaveValue('85000');
+  });
+
+  it.each([
+    ['85.000', '85'],
+    ['85000', '85.000'],
+    ['85,5', '85,5'],
+  ])('after leaving the field in Indonesian, "%s" shows "%s": exactly the number that will be posted', async (typed, shown) => {
+    await i18next.changeLanguage('id');
+    setActiveLocale({ locale: 'id', numberLocale: 'id', timezone: 'Asia/Jakarta' });
+    try {
+      renderReceive();
+      await pickOption(await screen.findByLabelText(/^Gudang/), /SITE-A/);
+      const cost = screen.getByLabelText(/^Biaya satuan/);
+      await userEvent.type(cost, typed);
+      await userEvent.tab();
+      expect(cost).toHaveValue(shown);
+      expect(Number(normalizeDecimal(typed))).toBe(Number(shown.replace(/\./g, '').replace(',', '.')));
+    } finally {
+      await i18next.changeLanguage('en');
+      resetActiveLocale();
+    }
   });
 
   it.each([

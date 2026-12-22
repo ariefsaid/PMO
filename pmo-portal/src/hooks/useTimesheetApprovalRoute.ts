@@ -109,6 +109,7 @@ export function timesheetWaitingForText(
       names: name ? [name] : [],
       role: labels.lineManager,
       alternativeRoles,
+      roleInBrackets: true,
     }, t);
   }
 
