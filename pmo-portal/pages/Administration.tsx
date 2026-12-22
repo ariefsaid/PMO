@@ -183,7 +183,7 @@ export const AdministrationNavigation: React.FC<{
           {childrenOf(entry).map((child) => (
             <li key={child.key}>
               <Link to={child.to} aria-current={child.current ? 'page' : undefined} onPointerOver={() => child.preload && preloadOnIntent(child.preload)} onFocus={() => child.preload && preloadOnIntent(child.preload)}
-                className="touch-target flex min-h-8 min-w-0 items-center rounded-md px-2 text-control text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-card aria-[current=page]:font-semibold aria-[current=page]:text-nav-active-text aria-[current=page]:ring-1 aria-[current=page]:ring-border">
+                className="touch-target flex min-h-8 min-w-0 items-center rounded-md px-2 text-control text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                 {child.label}
               </Link>
             </li>

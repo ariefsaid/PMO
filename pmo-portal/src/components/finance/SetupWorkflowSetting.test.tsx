@@ -70,7 +70,7 @@ describe('setup workflow setting', () => {
     expect(screen.queryByText(/Ratna Pertiwi/)).toBeNull();
     first.unmount();
     state.mayReadUsers = true; setup();
-    expect(screen.getByText('Only an Admin can change this. Admin: Ratna Pertiwi.')).toBeInTheDocument();
+    expect(screen.getByText('Only an Admin can change this. Admin to ask: Ratna Pertiwi.')).toBeInTheDocument();
   });
   it('describes the section as drawn', () => {
     setup();

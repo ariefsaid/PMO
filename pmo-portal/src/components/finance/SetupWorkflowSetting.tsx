@@ -30,7 +30,7 @@ export const SetupWorkflowSetting: React.FC = () => {
   } : null);
   const adminOnly = t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.');
   const names = mayReadUsers && admins.length ? admins.map((profile) => profile.full_name).join(', ') : null;
-  const notice = mayConfigure ? undefined : <SettingsReadOnlyNotice>{names ? `${adminOnly} ${t('administration:setupWorkflows.admins', { defaultValue: 'Admin: {{names}}.', names })}` : adminOnly}</SettingsReadOnlyNotice>;
+  const notice = mayConfigure ? undefined : <SettingsReadOnlyNotice>{names ? `${adminOnly} ${t('administration:setupWorkflows.admins', { defaultValue: 'Admin to ask: {{names}}.', names })}` : adminOnly}</SettingsReadOnlyNotice>;
   const checked = draft ?? setting.enabled;
   const showSwitch = mayRead;
   return <SettingsSection title={t('administration:setupWorkflows.settings', 'Settings')} notice={notice}>

@@ -1605,7 +1605,7 @@
     "readOnly": "Only an Admin, an Equipment Manager or a Project Manager can change these targets."
   },
   "setupWorkflows": {
-    "admins": "Admin: {{names}}.",
+    "admins": "Admin to ask: {{names}}.",
     "title": "Work order import and opening balances",
     "settings": "Settings",
     "label": "Work order import and opening balances",
