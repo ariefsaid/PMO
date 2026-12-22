@@ -29,6 +29,7 @@ import { useWorkOrderBilledMonths, useWorkOrderBilling } from '@/src/hooks/useWo
 import { useWorkOrderDocuments } from '@/src/hooks/useDocuments';
 import { useCostDisciplines, useWorkOrderCostLines, useWorkOrderCostMoney, useWorkOrderCostLinks, useWorkOrderTimesheetLabels } from '@/src/hooks/useWorkOrderCosts';
 import { useProjectPlanVsActual } from '@/src/hooks/useWorkOrderPlanVsActual';
+import { useWorkOrderCategoryRollup } from '@/src/hooks/useWorkOrderCostCategoryMaps';
 import { PERFORMANCE_SETTINGS_KEY } from '@/src/hooks/useWorkOrderPerformance';
 import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq, useWorkOrderClaimDocuments, workOrderIssuesQuery } from '@/src/hooks/useWorkOrderRecord';
 import { useOperationalWaitingRoute } from '@/src/hooks/useOperationalWaitingRoute';
@@ -265,6 +266,8 @@ const WorkOrderDetail: React.FC = () => {
   const disciplines = useCostDisciplines(area === 'cost');
   const costRecords = new URLSearchParams(location.search).get('costRecords') === '1';
   const pva = useProjectPlanVsActual(projectId, canPlanView && Boolean(wo.data) && area === 'cost' && !costGatePending, planScope);
+  // MP3.12: the database's per-category rollup of this work order, read once the cost read shows the money is readable.
+  const categoryRollup = useWorkOrderCategoryRollup(id ?? '', Boolean(id) && area === 'cost' && pva.data?.rollup.restricted === false);
   // A hover before the module setting resolves starts the same scoped prefetch once it settles.
   useEffect(() => {
     if (!costPrefetchPending) return;
@@ -518,7 +521,7 @@ const WorkOrderDetail: React.FC = () => {
           {area === 'cost' && <PlanFiguresProvider key={row.id}>
             {/* Is it costing what we planned? first; the records behind the actual follow. */}
             {(!maySeePrices || !canPlanView) && <p role="status" className="text-control text-muted-foreground">{t('costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')} {' '}<Link className="text-primary-text underline" to={costRecords ? location.pathname : `${location.pathname}?costRecords=1`}>{costRecords ? t('costs.backToCost', 'Back to cost') : t('costs.openRecords', 'Open cost records')}</Link></p>}
-            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={{ ...pva, refetch: () => refreshCostInput().then(() => pva.refetch()) }} disciplines={disciplines.data ?? []} ledgerGroups={groups} links={links.data ?? {}} labels={labels.data ?? {}} onOpenMachineLedger={(machine) => { setMachineSelection({ workOrderId: row.id, machine }); setLedgerOpenFor(row.id); }} onOpenLedger={() => { setMachineSelection(null); setLedgerOpenFor(row.id); }} idleScope={{ key: costScope.key, read: costScope.read.idle, invalidate: costScope.read.invalidate }} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} />}
+            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={{ ...pva, refetch: () => refreshCostInput().then(() => pva.refetch()) }} disciplines={disciplines.data ?? []} ledgerGroups={groups} links={links.data ?? {}} labels={labels.data ?? {}} onOpenMachineLedger={(machine) => { setMachineSelection({ workOrderId: row.id, machine }); setLedgerOpenFor(row.id); }} onOpenLedger={() => { setMachineSelection(null); setLedgerOpenFor(row.id); }} idleScope={{ key: costScope.key, read: costScope.read.idle, invalidate: costScope.read.invalidate }} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} categoryRollup={categoryRollup.data ?? null} categoryRead={categoryRollup} />}
             {(ledgerOpen || costRecords) && <div id="work-order-cost-ledger"><CostSection machineFilter={machineFilter} onClearMachineFilter={() => setMachineSelection(null)} reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
               onRetry={() => { void costLines.refetch(); void refreshCostInput().then(() => money.refetch()); void disciplines.refetch(); void links.refetch(); void labels.refetch(); }} moneyPending={money.isPending && flatLines.length > 0} /></div>}
             <PlanFiguresStrip />

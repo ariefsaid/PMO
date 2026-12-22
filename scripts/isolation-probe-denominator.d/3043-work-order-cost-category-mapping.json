@@ -1,0 +1,16 @@
+{
+  "tables": [
+    {
+      "table": "work_order_cost_category_maps",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "own-org-only",
+      "by_id": "applicable"
+    }
+  ],
+  "definer_functions": [
+    "set_work_order_cost_category_map(text,uuid,uuid,date)",
+    "work_order_cost_category_rollup(uuid)"
+  ]
+}

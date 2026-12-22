@@ -4,18 +4,23 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 
 type Item = { id: string; name: string; code: string; description?: string | null };
 type Target<Row> = { mode: 'create' } | { mode: 'edit'; row: Row };
-type Change<Row, Input> = { kind: 'archive'; row: Row; baseline: Row } | { kind: 'create'; row: Row; input: Input } | { kind: 'edit'; row: Row; baseline: Row; input: Input };
+type Change<Row, Input> = { kind: 'archive'; row: Row; baseline: Row } | { kind: 'restore'; row: Row; baseline: Row } | { kind: 'create'; row: Row; input: Input } | { kind: 'edit'; row: Row; baseline: Row; input: Input };
 
-/** Keep edits keyed by row, so a failed save never replays a successful create or archive. */
+/**
+ * Keep edits keyed by row, so a failed save never replays a successful create or archive.
+ * A `restore` change needs its own write (`options.restore`) and gate (`canRestore`); a caller that
+ * stages a restore without either is marked unavailable, never silently skipped (MP 3.12).
+ */
 export function useSettingsListDrafts<Row extends Item, Input extends { name: string; code: string }>(
   rows: Row[],
   options: {
-    canCreate: boolean; canEdit: boolean; canArchive: boolean;
+    canCreate: boolean; canEdit: boolean; canArchive: boolean; canRestore?: boolean;
     loading: boolean; refreshing?: boolean; busy: boolean; conflict: string; unavailable: string;
     refusals: Record<string, string>;
     makeRow: (id: string, input: Input) => Row;
     write: (value: { target: Target<Row>; input: Input }) => Promise<unknown>;
     archive: (id: string) => Promise<unknown>;
+    restore?: (id: string) => Promise<unknown>;
   },
 ) {
   const section = useContext(SettingsSaveContext);
@@ -32,6 +37,7 @@ export function useSettingsListDrafts<Row extends Item, Input extends { name: st
   const latest = useRef({ rows, options, sectionSaving: section?.saving ?? false });
   useLayoutEffect(() => { latest.current = { rows, options, sectionSaving: section?.saving ?? false }; });
   const allowed = (change: Draft, current = options) => change.kind === 'archive' ? current.canArchive
+    : change.kind === 'restore' ? Boolean(current.canRestore && current.restore)
     : change.kind === 'create' ? current.canCreate : current.canEdit;
   const conflict = (change: Draft, source: Row[]) => {
     if (change.kind === 'create') return false;
@@ -57,6 +63,10 @@ export function useSettingsListDrafts<Row extends Item, Input extends { name: st
         }
         try {
           if (change.kind === 'archive') await options.archive(change.row.id);
+          else if (change.kind === 'restore') {
+            if (!options.restore) { failed = true; stage({ ...change, error: options.unavailable }); continue; }
+            await options.restore(change.row.id);
+          }
           else await options.write({
             target: change.kind === 'create' ? { mode: 'create' } : { mode: 'edit', row: change.row },
             input: change.input,
@@ -97,6 +107,10 @@ export function useSettingsListDrafts<Row extends Item, Input extends { name: st
     archive(row: Row) {
       if (changes.get(row.id)?.kind === 'create') remove(row.id);
       else stage({ kind: 'archive', row, baseline: rows.find(item => item.id === row.id) ?? row });
+    },
+    restore(row: Row) {
+      if (changes.get(row.id)?.kind === 'create') return;
+      stage({ kind: 'restore', row, baseline: rows.find(item => item.id === row.id) ?? row });
     },
   };
 }
