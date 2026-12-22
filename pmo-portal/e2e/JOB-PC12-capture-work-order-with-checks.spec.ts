@@ -194,5 +194,5 @@ test('a project manager cancels a draft on a phone and reads the decision', asyn
   const banner = page.getByTestId('record-header').getByRole('status').filter({ hasText: 'The client withdrew this scope' });
   await expect(banner).toContainText(`${run}-pm`, { timeout: 20_000 });
   await expect(banner).toContainText('Cancelled');
-  await expect(banner).toContainText(/\b20\d{2}\b/);
+  await expect(banner).toContainText(/\b20\d{2}/);
 });

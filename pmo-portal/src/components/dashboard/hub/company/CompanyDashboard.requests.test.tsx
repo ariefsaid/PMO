@@ -163,7 +163,7 @@ describe('company dashboard layout stability (CLS) and loading gates', () => {
     const band = screen.getByRole('region', { name: 'Company figures' });
     expect(within(band).queryAllByTestId('kpi-skeleton')).toHaveLength(0);
     expect(within(screen.getByTestId('owed-to-suppliers')).getAllByTestId('liststate-loading').length).toBeGreaterThan(0);
-    expect(within(screen.getByTestId('waits-on-you')).getByText(/Procurement.*Loading/)).toBeInTheDocument();
+    expect(within(screen.getByTestId('waits-on-you')).getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'true');
     expect(within(screen.getByTestId('waits-on-you')).queryByText('Nothing waits on you.')).toBeNull();
   });
 });

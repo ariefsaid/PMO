@@ -254,6 +254,9 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
   // save failure (the user is retrying — the old outcome is no longer the current one).
   const handleFormSubmit = useCallback(
     (e: React.FormEvent) => {
+      // A number or date the browser cannot read arrives as an empty value, so the form would save it as blank or zero.
+      const unreadable = Array.from((e.currentTarget as HTMLFormElement).querySelectorAll('input')).find((el) => el.validity.badInput);
+      if (unreadable) { e.preventDefault(); unreadable.reportValidity(); return; }
       setSubmitSeq((n) => n + 1);
       setVisibleSaveError(null);
       onSubmit(e);

@@ -18,4 +18,18 @@ describe('MilestoneFormModal: a position that is not a whole number', () => {
     expect((await screen.findAllByText('Position must be a whole number.')).length).toBeGreaterThan(0);
     await waitFor(() => expect(position).toHaveFocus());
   });
+
+  it('refuses a number the browser cannot read, so the progress override is not cleared', () => {
+    const onUpdate = vi.fn().mockResolvedValue(undefined);
+    const milestone = { id: 'm1', name: 'Engineering', sort_order: 1, target_date: null, weight: 1, input_pct: 40 } as React.ComponentProps<typeof MilestoneFormModal>['milestone'];
+    render(<ToastProvider><MilestoneFormModal milestone={milestone} onClose={vi.fn()} onCreate={vi.fn()} onUpdate={onUpdate} onError={vi.fn()} /></ToastProvider>);
+    const override = screen.getByLabelText(/Progress override/i) as HTMLInputElement;
+    fireEvent.change(override, { target: { value: '' } });
+    // The browser reports "5-" as an empty value with badInput set. jsdom does not.
+    Object.defineProperty(override, 'validity', { value: { badInput: true } });
+    const report = vi.spyOn(override, 'reportValidity').mockReturnValue(false);
+    fireEvent.click(screen.getByRole('button', { name: /Save phase/i }));
+    expect(report).toHaveBeenCalled();
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
 });

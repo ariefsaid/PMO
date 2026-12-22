@@ -61,4 +61,12 @@ describe('unrecorded deal figures', () => {
     expect(saveProbability).toHaveBeenCalledWith(expect.anything(), 'get', true);
     expect(saveProbability).toHaveBeenCalledTimes(2);
   });
+
+  it('checks an emptied chance on blur even when the saved chance is 0', () => {
+    const saveProbability = vi.fn(async (event: { preventDefault(): void }) => { event.preventDefault(); });
+    const d = { ...deal(), cached: { go_probability: 0, get_probability: 0.25 }, canEditProbability: true, goInput: '', getInput: '25', saveProbability, setGoInput: () => {}, setGetInput: () => {}, saving: null } as unknown as DealActions;
+    render(<DealFigures d={d} />);
+    fireEvent.blur(screen.getByLabelText('Chance the project proceeds (%)'));
+    expect(saveProbability).toHaveBeenCalledWith(expect.anything(), 'go', true);
+  });
 });

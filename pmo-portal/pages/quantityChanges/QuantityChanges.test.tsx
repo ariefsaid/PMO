@@ -260,7 +260,8 @@ describe('QuantityChanges hub', () => {
     view('/quantity-changes?project=p1');
     await user.click(screen.getByRole('button', { name: 'Record forecast' }));
     await user.type(screen.getByLabelText(/Expected final quantity/), typed);
-    expect(screen.getByRole('button', { name: 'Save forecast' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Save forecast' }));
+    expect(screen.getByText('Enter a quantity above 0, up to 3 decimals.')).toBeInTheDocument();
     expect(h.m.recordForecast.mutateAsync).not.toHaveBeenCalled();
   });
 

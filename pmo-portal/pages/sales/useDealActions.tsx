@@ -149,7 +149,8 @@ export function useDealActions(project: ProjectWithRefs) {
 
   const saveProbability = async (event: React.FormEvent<HTMLFormElement>, kind: 'go' | 'get', fromBlur = false) => {
     event.preventDefault();
-    const percent = Number(kind === 'go' ? goInput : getInput);
+    const typed = (kind === 'go' ? goInput : getInput).trim();
+    const percent = typed === '' ? NaN : Number(typed); // an unreadable number arrives as '', and Number('') is 0
     const fail = t('projectDetail.pipeline.probabilityFailed', "Couldn't save this probability. Check your access and retry.");
     const setErr = (v: string | null) => setProbError((e) => ({ ...e, [kind]: v }));
     // A value that is not a whole number from 0 to 100 is refused here, before any request. A press shows the message at the field and moves focus;

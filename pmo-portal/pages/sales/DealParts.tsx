@@ -45,7 +45,7 @@ function useDealFigures(d: DealActions): Fig[] {
         <label className="sr-only" htmlFor={`opt-${kind}-${p.id}`}>{label}</label>
         <input id={`opt-${kind}-${p.id}`} type="number" min={0} max={100} step={1} value={input} onChange={(e) => set(e.target.value)} onBlur={(e) => {
           const saved = kind === 'go' ? (d.cached?.go_probability ?? 0.1) : (d.cached?.get_probability ?? 0.25);
-          if (Number(input) !== Math.round(saved * 100)) { blurSubmit.current = true; e.currentTarget.form?.requestSubmit(); }
+          if (input.trim() === '' || Number(input) !== Math.round(saved * 100)) { blurSubmit.current = true; e.currentTarget.form?.requestSubmit(); }
         }} disabled={d.saving !== null} aria-invalid={err && err !== t('projectDetail.pipeline.probabilityFailed', "Couldn't save this probability. Check your access and retry.") ? true : undefined}
           className="h-9 w-20 rounded-[var(--radius-control)] border border-border bg-background px-2 text-sm tabular focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50" />
         <span className="text-control font-normal text-muted-foreground">{d.saving === kind ? t('projectDetail.pipeline.statLoading', 'Loading…') : t('autoSave', 'Auto-save')}</span>
