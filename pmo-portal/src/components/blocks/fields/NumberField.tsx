@@ -8,6 +8,8 @@ import { useMoneyInputMask } from './useMoneyInputMask';
 export interface NumberFieldProps extends Omit<TextFieldProps, 'code' | 'type'> {
   /** Leading adornment (e.g. "$"). */
   prefix?: string;
+  /** Keep the helper as the accessible description but hide it from view. */
+  hideHelper?: boolean;
   /** Read-only trailing unit. */
   suffix?: string;
   /** Group valid money drafts using the active number locale while preserving partial decimals. */
@@ -25,6 +27,7 @@ export const NumberField: React.FC<NumberFieldProps> = ({
   onChange,
   required,
   helper,
+  hideHelper,
   error,
   fullWidth,
   hideLabel,
@@ -42,6 +45,7 @@ export const NumberField: React.FC<NumberFieldProps> = ({
       label={label}
       required={required}
       helper={helper}
+      hideHelper={hideHelper}
       error={error}
       fullWidth={fullWidth}
       hideLabel={hideLabel}
@@ -76,7 +80,7 @@ export const NumberField: React.FC<NumberFieldProps> = ({
               formControlShell,
               'tabular text-right',
               prefix && 'pl-6',
-              suffix && 'min-w-0 flex-1 border-0 bg-transparent pr-0',
+              suffix && 'min-w-0 flex-1 border-0 bg-transparent pr-0 focus-visible:outline-none',
               error && formControlInvalid,
               className,
             )}

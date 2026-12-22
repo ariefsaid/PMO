@@ -64,7 +64,7 @@ describe('MilestoneStrip states (AC-DEL-014)', () => {
     milestoneState.isPending = false;
     milestoneState.isError = true;
     const failed = render$(true);
-    expect(within(screen.getByTestId('milestone-summary')).getByRole('alert')).toHaveTextContent("Couldn't load phases");
+    expect(within(screen.getByTestId('milestone-summary')).getByRole('alert')).toHaveTextContent('Phases could not be loaded.');
     fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
     expect(milestoneState.refetch).toHaveBeenCalledTimes(1);
     failed.unmount();

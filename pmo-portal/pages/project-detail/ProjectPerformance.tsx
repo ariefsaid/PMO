@@ -48,7 +48,7 @@ const ProjectPerformancePanel: React.FC<{ projectId: string }> = ({ projectId })
   if (query.isError || !query.data) {
     return (
       <RecordSection title={title} subline={t('project:recordFrame.performance', 'The project’s recorded performance.')} className="mt-[var(--space-section)]" data-testid="project-performance">
-        <ListState variant="error" title={t('performance.loadError', "Couldn't load cost and schedule performance")} retryLabel={t('performance.retry', 'Try again')} onRetry={() => void query.refetch()} />
+        <ListState variant="error" title={t('performance.loadError', 'Cost and schedule performance could not be loaded.')} retryLabel={t('performance.retry', 'Try again')} onRetry={() => void query.refetch()} />
       </RecordSection>
     );
   }

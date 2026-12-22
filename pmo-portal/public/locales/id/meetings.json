@@ -1,4 +1,6 @@
 {
+  "countNoun_one": "rapat",
+  "countNoun_other": "rapat",
   "editor": {
     "unavailable": "Editor notulen tidak dapat dimuat.",
     "retry": "Coba lagi memuat editor"
@@ -25,7 +27,7 @@
   },
   "editDetails": "Ubah detail",
   "filters": {
-    "loadError": "Filter proyek gagal dimuat",
+    "loadError": "Filter proyek tidak dapat dimuat.",
     "loadingName": "Memuat nama…",
     "nameUnavailable": "Nama tidak tersedia",
     "clear": "Hapus semua",
@@ -44,7 +46,8 @@
     "oneMeeting": "1 rapat",
     "loadedCount": "{{count}} rapat dimuat, masih ada lainnya",
     "loadMore": "Muat lebih banyak",
-    "loadMoreFailed": "Gagal memuat rapat berikutnya",
+    "recordName": "rapat",
+    "loadMoreFailed": "Rapat berikutnya tidak dapat dimuat.",
     "mayBeMissing": "Sebagian hasil mungkin tidak tampil. Cari lagi untuk mencoba ulang."
   },
   "pill": {

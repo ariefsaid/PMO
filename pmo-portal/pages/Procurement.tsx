@@ -1,3 +1,4 @@
+import { listCountText } from '@/src/lib/ui/listCount';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { usePurchaseCaseRead } from '@/src/hooks/usePurchaseCaseRead';
 import { useScopedPurchaseList } from '@/src/hooks/useScopedPurchaseList';
@@ -12,6 +13,7 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
+import { useListStateCopy } from '@/src/components/blocks/useListStateCopy';
 import { ListFilterChips, type ListFilterDef } from './lists/ListFilterChips';
 import { useUpdateQuery } from '@/src/hooks/useUrlFilters';
 import { ExportButton } from '@/src/components/export';
@@ -170,6 +172,7 @@ const NEXT_GROUPS: ReadonlyArray<{ key: ReturnType<typeof groupKeyForStatus>; la
 export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fixedProjectId, projectName, embedded = false, figureCards: showFigureCards = false, onCountChange }) => {
   const { t } = useTranslation('procurementList');
   const { t: tProcurement } = useTranslation('procurement');
+  const copy = useListStateCopy();
   const navigate = useNavigate();
   const location = useLocation();
   const statusLabel = useProcurementStatusName();
@@ -670,7 +673,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         approval: filtered.filter((row) => groupKeyForStatus(row.status) === 'needs-approval').length,
         defaultValue: '{{count}} purchases, {{approval}} need approval',
       }) : ready && tab === 'orphans' && orphanQuery.data !== undefined
-        ? orphanRows.length === 1 ? t('ui:listPage.singleResult', '1 result') : `${orphanRows.length} ${title.toLocaleLowerCase()}`
+        ? listCountText(tProcurement, { shown: orphanRows.length, total: orphanRows.length, noun: tProcurement('orphanCountNoun', { count: orphanRows.length, defaultValue_one: 'document', defaultValue_other: 'documents' }) })
         : undefined}
       help={help}
       primaryAction={primaryAction}
@@ -754,23 +757,23 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         )}
 
         <div>
-          {tab !== 'orphans' && !isEngineer && linkedDocuments.isError && <ListState variant="error" title={tProcurement('linkedDocuments.error', "Couldn't load linked accounting documents")} onRetry={() => void linkedDocuments.refetch()} />}
+          {tab !== 'orphans' && !isEngineer && linkedDocuments.isError && <ListState variant="error" title={tProcurement('linkedDocuments.error', 'Linked accounting documents could not be loaded.')} onRetry={() => void linkedDocuments.refetch()} />}
           {tab !== 'orphans' && !isEngineer && linkedDocuments.isPending && <ListState variant="loading" rows={4} />}
           {tab !== 'orphans' && isPending && !partialPage && <ListState variant="loading" shape="table" columns={6} rows={6} framed />}
 
           {tab !== 'orphans' && (isError || (!isPending && !data)) && (
-            <ListState variant="error" title={t('error.title', "Couldn't load procurements")} sub={t('error.sub', 'Reload the list to try again.')} onRetry={() => void refetch()} />
+            <ListState variant="error" title={t('error.title', 'Procurements could not be loaded.')} sub={t('error.sub', 'Reload the list to try again.')} onRetry={() => void refetch()} />
           )}
 
           {ready && tab === 'orphans' && (
             orphanQuery.isPending ? <ListState variant="loading" shape="table" rows={5} framed />
-              : orphanQuery.isError ? <ListState variant="error" title={t('orphans.error', "Couldn't load documents not in a procurement")} onRetry={() => void orphanQuery.refetch()} />
+              : orphanQuery.isError ? <ListState variant="error" title={t('orphans.error', 'Documents not in a procurement could not be loaded.')} onRetry={() => void orphanQuery.refetch()} />
                 : orphanRows.length === 0 ? <ListState variant="empty" icon="table" title={t('orphans.empty.title', 'Every accounting-system document is in a procurement')} sub={t('orphans.empty.sub', 'New documents appear here after the next sync.')} action={{ label: t('tab.needsYou', 'Needs you'), onClick: () => setTab('needs-you') }} />
                   : projectQueryForOrphans.isPending ? <ListState variant="loading" shape="table" rows={5} framed />
                     : projectQueryForOrphans.isError || projectQueryForOrphans.data === undefined
                       ? <ListState
                         variant="error"
-                        title={t('orphans.projectsError', "Couldn't load project names")}
+                        title={t('orphans.projectsError', 'Project names could not be loaded.')}
                         sub={t('orphans.projectsErrorSub', 'Retry before reviewing project references.')}
                         onRetry={() => void projectQueryForOrphans.refetch()}
                       />
@@ -781,7 +784,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
             <ListState
               variant="empty"
               icon="cart"
-              title={isEngineer ? t('empty.engineer.title', "You haven't raised any procurements yet") : t('empty.title', 'No procurements yet')}
+              title={isEngineer ? t('empty.engineer.title', "You haven't raised any procurements yet") : copy.empty(tProcurement('recordPlural', 'procurements'))}
               sub={t('procurement:procurement.empty.scopeNote', 'Purchases recorded only in the accounting system are not listed here.')}
               action={canCreate ? { label: t('newProcurement', 'New procurement'), onClick: () => navigate(newProcurementPath) } : undefined}
             />
@@ -792,7 +795,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
           )}
 
           {ready && tab !== 'orphans' && currentView !== 'table' && all.length > 0 && tabRows.length > 0 && filtered.length === 0 && (
-            <ListState variant="empty" title={t('noMatch.title', 'No procurements match these filters')} sub={t('noMatch.sub', 'Clear a filter or change the search to see more procurements.')} action={{ label: t('noMatch.clear', 'Clear filters'), onClick: clearFilters }} />
+            <ListState variant="empty" icon="search" title={copy.noMatch(tProcurement('recordPlural', 'procurements'))} action={{ label: copy.clearAll, onClick: clearFilters }} actionVariant="outline" />
           )}
 
           {ready && tab !== 'orphans' && currentView !== 'table' && !maySeePrices && <WithheldPrice />}

@@ -36,7 +36,7 @@ const ORGANIZATION_SECTIONS = [
     heading: 'Organization integrations',
   },
   {
-    name: 'Accounting setup',
+    name: 'Tax and fiscal year',
     url: '/administration/accounting',
     testid: 'administration-panel-accounting',
     heading: 'Tax and fiscal year',
@@ -65,9 +65,8 @@ const EXPECTED_ORGANIZATION_LINKS = [
   // #2529 deliberately adds the org terminology settings.
   'Terminology',
   'Document categories', // #2579: an Admin-only destination, shown to this Admin
-  'Tax and fiscal year',
-  'Approvals and checks',
-  'Purchase orders',
+  'Spend approvals',
+  'Purchasing rules',
   'Costs and account mapping',
   'Numbering and project lists',
   'Daily site reports',
@@ -191,5 +190,5 @@ test('AC-ADMIA-001/003: the historical budget map bookmark resolves to Accountin
   await expect(map).toBeVisible();
   await expect(map).toContainText(/budget account map/i);
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).locator('[aria-current="page"]'))
-    .toHaveText('Accounting setup');
+    .toHaveText('Costs and account mapping');
 });

@@ -50,7 +50,7 @@ export default function IdleCostScopeField() {
     return (
       <>
         {heldNotice}
-        <ListState variant="error" title={t('orgSwitch.loadError', "Couldn't load this setting")}
+        <ListState variant="error" title={t('orgSwitch.loadError', 'This setting could not be loaded.')}
           onRetry={() => { if (enabledQ.isError) void enabledQ.refetch(); else void scopeQ.refetch(); }} />
       </>
     );

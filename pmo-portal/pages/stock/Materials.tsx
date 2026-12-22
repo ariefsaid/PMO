@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { RecordNameCell } from '@/src/components/blocks/RecordNameCell';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -169,14 +170,13 @@ const Materials: React.FC = () => {
 
   const columns: Column<StockItemPageRow>[] = useMemo(() => [
     {
-      key: 'code', header: t('setup.columns.code'), label: t('setup.columns.code'), kind: 'primary', rowHeader: true, sortKey: 'code',
-      cell: (r) => (
-        <div className={`min-w-0 ${r.archived_at ? 'opacity-60' : ''}`}>
-          <span className="block truncate record-id font-semibold text-foreground">{r.code}</span>
-          <span className="block truncate text-sm text-muted-foreground">{r.name}</span>
-        </div>
-      ),
-      exportValue: (r) => r.code,
+      key: 'identity', header: t('setup.columns.name'), label: t('setup.columns.name'), kind: 'primary', rowHeader: true, sortKey: 'identity',
+      cell: (r) => <RecordNameCell name={r.name} code={r.code} strong className={r.archived_at ? 'opacity-60' : undefined} />,
+      exportValue: (r) => r.name,
+    },
+    {
+      key: 'code', header: t('setup.columns.code'), label: t('setup.columns.code'), sortKey: 'code', defaultHidden: true,
+      cell: (r) => <span className="record-id">{r.code}</span>, exportValue: (r) => r.code,
     },
     { key: 'unit', header: t('setup.columns.unit'), label: t('setup.columns.unit'), cell: (r) => <span>{unitName.get(r.unit_id) ?? ''}</span> },
     { key: 'category', header: t('materialList.columns.category', 'Category'), label: t('materialList.columns.category', 'Category'), cell: (r) => (r.material_category_id ? <span>{categoryName.get(r.material_category_id) ?? '–'}</span> : <span className="text-muted-foreground">–</span>) },
@@ -286,7 +286,7 @@ const Materials: React.FC = () => {
     >
       {state === 'loading' && <ListState variant="loading" shape="table" rows={6} framed />}
       {state === 'error' && (
-        <ListState variant="error" title={t('materialList.states.errorTitle', "Couldn't load the materials")} sub={t('setup.states.errorSub')} retryLabel={t('setup.actions.retry')} retrying={itemRetry.retrying} onRetry={() => { itemRetry.button.onClick(); retryLookups(); }} />
+        <ListState variant="error" title={t('materialList.states.errorTitle', 'The materials could not be loaded.')} sub={t('setup.states.errorSub')} retryLabel={t('setup.actions.retry')} retrying={itemRetry.retrying} onRetry={() => { itemRetry.button.onClick(); retryLookups(); }} />
       )}
       {missing && (state === 'empty' || state === undefined) && (
         <div data-testid={tagsDown ? 'stock-tags-unavailable' : undefined}>
@@ -317,9 +317,9 @@ const Materials: React.FC = () => {
             tableId="stock-materials"
             accessibleName={t('materialList.title', 'Materials')}
             state={rows.length === 0 ? 'empty' : undefined}
-            emptyTitle={t('materialList.table.emptyTitle', 'No materials match your filters')}
+            emptyTitle={t('materialList.table.emptyTitle', 'No materials match these filters.')}
             emptyActionVariant="outline"
-            emptyAction={{ label: t('materialList.table.clear', 'Clear filters'), onClick: clearAll }}
+            emptyAction={{ label: t('materialList.table.clear', 'Clear all filters'), onClick: clearAll }}
           />
         </>
       )}

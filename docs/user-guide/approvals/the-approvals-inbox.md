@@ -35,7 +35,7 @@ sits in the bar at the bottom for most roles.
 6. Many clean timesheets or purchases? Tick several in the queue and use the bulk approve
    ("Select all approvable weeks"). Each item is decided on its own; the result tells you if any
    one failed.
-7. When nothing is left, the page says **You're all caught up**.
+7. When nothing is left, the page says **Nothing is waiting on you.**.
 
 ## What the result looks like
 

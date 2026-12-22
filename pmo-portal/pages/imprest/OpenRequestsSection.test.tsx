@@ -92,7 +92,7 @@ describe('AC-CAE-002 open purchase requests beside the plan', () => {
   it('AC-CAE-002 an error is said and retried; a truncated read says so', () => {
     h.q = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
     const { unmount } = render(tree());
-    expect(screen.getByText("Couldn't load the open purchase requests")).toBeInTheDocument();
+    expect(screen.getByText('The open purchase requests could not be loaded.')).toBeInTheDocument();
     unmount();
     h.q = ok({ rows, truncated: true });
     render(tree());

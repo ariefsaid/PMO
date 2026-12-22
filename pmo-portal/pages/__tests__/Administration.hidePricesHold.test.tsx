@@ -69,14 +69,14 @@ describe('Administration — hide prices setting release (#2790)', () => {
     access.clearanceEnabled = clearanceEnabled;
     renderAdministration('Admin');
 
-    expect(screen.getAllByRole('heading', { name: 'Purchase orders' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('heading', { name: 'Purchasing rules' }).length).toBeGreaterThan(0);
     // The section's panel is its own chunk (#3243): wait for it before reading its card by id.
     await screen.findByTestId('administration-panel-accounting');
     const card = await findHidePricesCard();
     expect(card).toBeVisible();
     expect(card?.closest('[data-testid="administration-panel-accounting"]')).toBeInTheDocument();
     expect(await within(card as HTMLElement).findByRole('button', { name: 'Hide prices from requesters' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Accounting setup' })).toHaveAttribute('href', '/administration/accounting');
+    expect(screen.getByRole('link', { name: 'Tax and fiscal year' })).toHaveAttribute('href', '/administration/accounting');
     expect(screen.queryByRole('link', { name: 'Clearance' })).toBeNull();
   });
 

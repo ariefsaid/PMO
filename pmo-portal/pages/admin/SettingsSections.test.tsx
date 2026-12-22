@@ -83,7 +83,7 @@ describe('one administration settings section', () => {
     ['projects', '#issue-closing-report-settings', 'projects-issues'],
   ] as const)('shows only %s %s including legacy links', async (panel, hash, expected) => {
     const { container } = renderPanel(panel, hash);
-    const selected = await screen.findByText(expected === 'accounting-posting' ? 'Costs and account mapping' : expected === 'accounting-tax' ? 'Tax and fiscal year' : expected === 'accounting-approvals' ? 'Approvals and checks' : expected === 'accounting-orders' ? 'Purchase orders' : expected === 'projects-numbering' ? 'Numbering and project lists' : expected === 'projects-site' ? 'Daily site reports' : expected === 'projects-work-orders' ? 'Work orders' : 'Issues');
+    const selected = await screen.findByText(expected === 'accounting-posting' ? 'Costs and account mapping' : expected === 'accounting-tax' ? 'Tax and fiscal year' : expected === 'accounting-approvals' ? 'Spend approvals' : expected === 'accounting-orders' ? 'Purchasing rules' : expected === 'projects-numbering' ? 'Numbering and project lists' : expected === 'projects-site' ? 'Daily site reports' : expected === 'projects-work-orders' ? 'Work orders' : 'Issues');
     expect(selected).toBeVisible();
     const groups = [...container.querySelectorAll<HTMLElement>('[data-settings-group]')];
     expect(groups.filter((group) => !group.closest('[hidden]')).map((group) => group.id)).toEqual([expected]);
@@ -104,8 +104,8 @@ describe('one administration settings section', () => {
       </AfterFirstDataContext.Provider>
     </MemoryRouter>);
     fireEvent.change(screen.getByRole('textbox', { name: 'Tax draft' }), { target: { value: 'edited' } });
-    fireEvent.click(screen.getByRole('link', { name: 'Purchase orders' }));
-    expect(await screen.findByRole('region', { name: 'Purchase orders' })).toBeVisible();
+    fireEvent.click(screen.getByRole('link', { name: 'Purchasing rules' }));
+    expect(await screen.findByRole('region', { name: 'Purchasing rules' })).toBeVisible();
     fireEvent.click(screen.getByRole('link', { name: 'Tax and fiscal year' }));
     expect(screen.getByRole('textbox', { name: 'Tax draft' })).toHaveValue('edited');
   });
@@ -119,16 +119,16 @@ describe('one administration settings section', () => {
     </MemoryRouter>);
     const draft = await screen.findByRole('textbox', { name: 'Purchase draft' });
     fireEvent.change(draft, { target: { value: 'edited' } });
-    fireEvent.click(screen.getByRole('link', { name: 'accounting' }));
-    fireEvent.click(screen.getByRole('link', { name: 'Purchase orders' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Tax and fiscal year' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Purchasing rules' }));
     expect(await screen.findByRole('textbox', { name: 'Purchase draft' })).toHaveValue('edited');
   });
   it('offers section links on desktop and in the phone picker', () => {
     viewport.desktop = true;
     const view = render(<MemoryRouter initialEntries={['/administration/accounting#accounting-orders']}><AdministrationNavigation section="accounting" sections={['accounting', 'projects']} isOperator={false} label={(id) => id} /></MemoryRouter>);
-    expect(screen.getByRole('link', { name: 'Purchase orders' })).toHaveAttribute('href', '/administration/accounting#accounting-orders');
+    expect(screen.getByRole('link', { name: 'Purchasing rules' })).toHaveAttribute('href', '/administration/accounting#accounting-orders');
     view.unmount(); viewport.desktop = false;
     render(<MemoryRouter initialEntries={['/administration/accounting#accounting-orders']}><AdministrationNavigation section="accounting" sections={['accounting', 'projects']} isOperator={false} label={(id) => id} /></MemoryRouter>);
-    expect(screen.getByRole('option', { name: 'Purchase orders' })).toHaveValue('/administration/accounting#accounting-orders');
+    expect(screen.getByRole('option', { name: 'Purchasing rules' })).toHaveValue('/administration/accounting#accounting-orders');
   });
 });

@@ -1,11 +1,11 @@
 {
   "ownInvoice": "Anda ikut menyiapkan invoice ini. Pengguna lain yang menyetujuinya.",
-  "evidenceFailureTitle": "Bukti keputusan tidak dapat dimuat",
+  "evidenceFailureTitle": "Bukti keputusan tidak dapat dimuat.",
   "decisionBar": "Bilah keputusan",
   "openRecord": "Buka catatan",
   "nextItem": "Berikutnya: {{title}}",
-  "countLine": "{{count}} persetujuan menunggu",
-  "countLine_one": "{{count}} persetujuan menunggu",
+  "countLine": "{{count}} menunggu keputusan Anda",
+  "countLine_one": "{{count}} menunggu keputusan Anda",
   "waitingCountLabel": "Menunggu keputusan Anda",
   "sortCaption": "Terlama menunggu, lalu terbesar",
   "search": {
@@ -55,6 +55,24 @@
     "amount": "Jumlah",
     "waiting": "Menunggu",
     "since": "sejak {{date}}",
-    "factsLabel": "Fakta keputusan"
+    "factsLabel": "Fakta keputusan",
+    "open": {
+      "procurement": "Buka pengadaan",
+      "expense": "Buka klaim",
+      "invoice": "Buka invoice"
+    },
+    "project": "Proyek"
+  },
+  "openHistory": "Buka riwayat disetujui",
+  "outcome": {
+    "dismiss": "Tutup"
+  },
+  "decisionFor": "Putusan untuk <b>{{title}}</b>",
+  "reason": {
+    "returnTitle": "Kembalikan {{name}}",
+    "rejectTitle": "Tolak {{name}}",
+    "returnLabel": "Alasan pengembalian",
+    "rejectLabel": "Alasan penolakan",
+    "placeholder": "Pemohon akan membaca alasan ini."
   }
 }

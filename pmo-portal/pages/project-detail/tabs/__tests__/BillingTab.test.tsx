@@ -339,7 +339,7 @@ describe('BillingTab', () => {
   it('AC-PB-008 a failed read shows the error, never zeros', () => {
     h.billing = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
     renderTab();
-    expect(screen.getByText("Couldn't load billing")).toBeInTheDocument();
+    expect(screen.getByText('Billing could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByTestId('billing-billed')).toBeNull();
   });
 

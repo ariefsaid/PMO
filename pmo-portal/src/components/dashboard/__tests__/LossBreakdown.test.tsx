@@ -82,7 +82,7 @@ describe('LossBreakdown', () => {
     mockData = undefined;
     render(<LossBreakdown range={sampleRange} />);
 
-    expect(screen.getByText("Couldn't load the loss breakdown")).toBeInTheDocument();
+    expect(screen.getByText('The loss breakdown could not be loaded.')).toBeInTheDocument();
     const retryBtn = screen.getByRole('button', { name: 'Try again' });
     fireEvent.click(retryBtn);
     expect(mockRefetch).toHaveBeenCalledTimes(1);

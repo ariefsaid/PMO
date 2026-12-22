@@ -90,6 +90,7 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
 
   return (
     <section
+      id="approvals-history"
       className="mb-4"
       aria-label={t(
         'approvals.reopen.sectionLabel',

@@ -10,8 +10,8 @@ vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => viewport.deskto
 const admin: AdministrationAccess = { isAdminViewer: true, isFinance: false, isOperator: false, canViewPeople: true, canFx: true, canManageCostAttribution: true, canManageDocumentCategories: true, canManageTaskTemplates: true, canManageScheduledReports: true };
 const finance: AdministrationAccess = { ...admin, isAdminViewer: false, isFinance: true, canManageDocumentCategories: false, canManageTaskTemplates: false, canManageScheduledReports: false };
 function Location() { return <span data-testid="location">{useLocation().pathname}{useLocation().search}</span>; }
-function mount(access: AdministrationAccess) {
-  return render(<MemoryRouter><AdministrationNavigation section="people" sections={administrationNavigationSections(access)} isOperator={false} label={(id) => ({ 'stock-transfers': 'Stock transfers and reservations', 'stock-receiving': 'Order-based receiving', 'equipment-plan': 'Monthly equipment plan', 'equipment-targets': 'Equipment targets', 'setup-workflows': 'Work order import and opening balances' } as Record<string, string>)[id] ?? id} showAllSettings={access.isAdminViewer} showWorkLinks={access.isAdminViewer} /><Location /></MemoryRouter>);
+function mount(access: AdministrationAccess, entry = '/administration/people', section: string = 'people') {
+  return render(<MemoryRouter initialEntries={[entry]}><AdministrationNavigation section={section as never} sections={administrationNavigationSections(access)} isOperator={false} label={(id) => ({ 'stock-transfers': 'Stock transfers and reservations', 'stock-receiving': 'Order-based receiving', 'equipment-plan': 'Monthly equipment plan', 'equipment-targets': 'Equipment targets', 'setup-workflows': 'Work order import and opening balances' } as Record<string, string>)[id] ?? id} showAllSettings={access.isAdminViewer} showWorkLinks={access.isAdminViewer} /><Location /></MemoryRouter>);
 }
 describe('Administration groups and entry gates', () => {
   it.each([
@@ -76,5 +76,58 @@ describe('Administration groups and entry gates', () => {
     const picker = screen.getByRole('combobox', { name: 'Administration sections' });
     expect(within(picker).queryByRole('option', { name: 'Stock transfers and reservations' })).not.toBeInTheDocument();
     expect(within(picker).getByRole('option', { name: 'exchange-rates' })).toBeInTheDocument();
+  });
+  const groupLinks = (name: string) => {
+    const nav = screen.getByRole('navigation', { name: 'Administration sections' });
+    return within(within(nav).getByText(name).parentElement as HTMLElement).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]);
+  };
+  it('lists the accounting pages flat in their groups, with no Accounting setup parent', () => {
+    viewport.desktop = true; mount(admin);
+    const nav = screen.getByRole('navigation', { name: 'Administration sections' });
+    expect(within(nav).queryByRole('link', { name: 'Accounting setup' })).not.toBeInTheDocument();
+    expect(groupLinks('Finance')).toEqual([
+      ['Tax and fiscal year', '/administration/accounting'],
+      ['Spend approvals', '/administration/accounting#accounting-approvals'],
+      ['Costs and account mapping', '/administration/accounting#accounting-posting'],
+      ['setup-workflows', '/administration/setup-workflows'],
+      ['Billing target and currency', '/finance/billing-plan'],
+      ['Billing steps', '/finance/billing-board'],
+      ['exchange-rates', '/administration/exchange-rates'],
+      ['cost-attribution', '/administration/cost-attribution'],
+    ].map((row) => row[0] === 'setup-workflows' ? ['Work order import and opening balances', row[1]] : row));
+    expect(groupLinks('Purchasing').map((row) => row[1])).toEqual([
+      '/administration/purchase-types', '/administration/material-requests', '/administration/stock-receiving', '/administration/accounting#accounting-orders',
+    ]);
+    expect(groupLinks('Purchasing').map((row) => row[0])).toContain('Purchasing rules');
+    expect(groupLinks('Stock').map((row) => row[1])).toEqual(['/administration/stock-transfers']);
+    expect(groupLinks('Projects and sites').map((row) => row[1])[0]).toBe('/administration/projects');
+  });
+  it('marks the open accounting page, and the first one for the bare or an old address', () => {
+    viewport.desktop = true;
+    const open = mount(admin, '/administration/accounting#accounting-approvals', 'accounting');
+    expect(screen.getByRole('link', { name: 'Spend approvals' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Tax and fiscal year' })).not.toHaveAttribute('aria-current');
+    open.unmount();
+    const bare = mount(admin, '/administration/accounting', 'accounting');
+    expect(screen.getByRole('link', { name: 'Tax and fiscal year' })).toHaveAttribute('aria-current', 'page');
+    bare.unmount();
+    mount(admin, '/administration/accounting#org-hide-prices', 'accounting');
+    expect(screen.getByRole('link', { name: 'Purchasing rules' })).toHaveAttribute('aria-current', 'page');
+  });
+  it('draws the open item on the card background so it shows on the page background', () => {
+    viewport.desktop = true; mount(admin, '/administration/accounting#accounting-approvals', 'accounting');
+    expect(screen.getByRole('link', { name: 'Spend approvals' })).toHaveClass('bg-card');
+  });
+  it('offers the same flat items in the phone picker, and none to a role without the section', () => {
+    viewport.desktop = false;
+    const phone = mount(admin);
+    const picker = screen.getByRole('combobox', { name: 'Administration sections' });
+    expect(within(picker).queryByRole('option', { name: 'Accounting setup' })).not.toBeInTheDocument();
+    expect(within(picker).getByRole('option', { name: 'Spend approvals' })).toHaveValue('/administration/accounting#accounting-approvals');
+    expect(within(picker).getByRole('option', { name: 'Purchasing rules' })).toHaveValue('/administration/accounting#accounting-orders');
+    phone.unmount();
+    viewport.desktop = true; mount(finance);
+    expect(screen.queryByRole('link', { name: 'Spend approvals' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Purchasing rules' })).not.toBeInTheDocument();
   });
 });

@@ -320,12 +320,12 @@ describe('Incoming Payments while PMO owns revenue (#784)', () => {
     expect((h.exportedRows as IncomingPaymentRow[]).map((row) => row.id)).toEqual(['ip-a']);
   });
 
-  it('the phone status tabs narrow the payment rows', async () => {
+  it('the phone status select narrows the payment rows', async () => {
     mockPhoneViewport();
     h.payments.data = [receipt({ id: 'ip-a', pmo_number: 'RCV-A' }), receipt({ id: 'ip-b', pmo_number: 'RCV-B', cancelled_at: '2026-10-08T00:00:00Z' })];
     const user = userEvent.setup();
     renderPage(true, '/finance/receivables?view=payments');
-    await user.click(screen.getByRole('tab', { name: 'Cancelled' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Filter by status' }), 'Cancelled');
     expect(screen.getByText('RCV-B')).toBeInTheDocument();
     expect(screen.queryByText('RCV-A')).not.toBeInTheDocument();
   });
@@ -813,7 +813,7 @@ describe('Receipt page — every allocation (S-06)', () => {
     h.payments.isError = true;
     h.payments.refetch.mockClear();
     renderAt('/incoming-payments/ip-erp');
-    expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('Couldn\'t load incoming payments'))).toBe(true);
+    expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('Incoming payments could not be loaded.'))).toBe(true);
     expect(screen.queryByText(/couldn.t find this receipt/i)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /retry|coba lagi/i }));
     expect(h.payments.refetch).toHaveBeenCalled();

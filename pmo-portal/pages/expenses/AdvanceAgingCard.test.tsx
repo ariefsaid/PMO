@@ -80,7 +80,7 @@ describe('AdvanceAgingCard', () => {
     h.aging.data = undefined;
     h.aging.isError = true;
     renderCard();
-    expect(screen.getByText("Couldn't load outstanding advances")).toBeInTheDocument();
+    expect(screen.getByText('Outstanding advances could not be loaded.')).toBeInTheDocument();
   });
   it('AC-EXP-062 bucket totals are the aggregate over every advance, not the sum of the listed rows', () => {
     h.aging.data = { rows: [row({})], truncated: true };
@@ -94,7 +94,7 @@ describe('AdvanceAgingCard', () => {
     h.aging.data = { rows: [row({})], truncated: false };
     h.totals.isError = true;
     renderCard();
-    expect(screen.getByText("Couldn't load outstanding advances")).toBeInTheDocument();
+    expect(screen.getByText('Outstanding advances could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByTestId('aging-IDR-0-30')).not.toBeInTheDocument();
     screen.getByRole('button', { name: 'Retry' }).click();
     expect(h.totals.refetch).toHaveBeenCalledTimes(1);

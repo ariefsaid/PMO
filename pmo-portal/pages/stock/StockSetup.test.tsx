@@ -100,7 +100,7 @@ describe('StockSetup screen states (AC-STK-032)', () => {
   it('AC-STK-032 an error shows a retry and no zero rows', async () => {
     master.listUnits.mockRejectedValueOnce(new AppError('boom'));
     renderPage();
-    expect(await screen.findByText("Couldn't load stock setup")).toBeInTheDocument();
+    expect(await screen.findByText('Stock setup could not be loaded.')).toBeInTheDocument();
     master.listUnits.mockResolvedValue([unit]);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByText('Bag')).toBeInTheDocument();
@@ -223,7 +223,7 @@ describe('StockSetup view-as and failed loads', () => {
     master.listKeepers.mockRejectedValueOnce(new AppError('boom'));
     renderPage('Admin');
     await userEvent.click(await screen.findByRole('tab', { name: 'Warehouses' }));
-    expect(await screen.findByText("Couldn't load warehouse keepers")).toBeInTheDocument();
+    expect(await screen.findByText('Warehouse keepers could not be loaded.')).toBeInTheDocument();
     expect(screen.getByText('Central store')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Keepers ·/ })).not.toBeInTheDocument();
     master.listKeepers.mockResolvedValue([]);

@@ -127,7 +127,7 @@ describe('attendance rate against the target (#2706)', () => {
   it('shows the error with a retry when the read is refused or fails', () => {
     h.report = { ...h.report, data: undefined, isPending: false, isError: true, isSuccess: false };
     render(<AttendanceRate />);
-    expect(screen.getByText("Couldn't load the attendance rate")).toBeInTheDocument();
+    expect(screen.getByText('The attendance rate could not be loaded.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 });

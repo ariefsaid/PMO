@@ -101,7 +101,7 @@ const AttendanceRate: React.FC = () => {
       {rangeInvalid && <p role="alert" className="text-sm text-destructive-text">{t('crews:rate.rangeError', 'The end date is before the start date.')}</p>}
       {!rangeInvalid && report.isPending && <ListState variant="loading" rows={4} />}
       {!rangeInvalid && report.isError && (
-        <ListState variant="error" title={t('crews:rate.error', "Couldn't load the attendance rate")} onRetry={() => void report.refetch()} />
+        <ListState variant="error" title={t('crews:rate.error', 'The attendance rate could not be loaded.')} onRetry={() => void report.refetch()} />
       )}
       {!rangeInvalid && report.isSuccess && rows.length === 0 && (
         <p className="text-control text-muted-foreground">{t('crews:rate.empty', 'No crew has attendance in this period.')}</p>

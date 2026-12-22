@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { serviceClient, need, ok, runId } from './support/jobFixtures';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
 import { jobRoleUser } from './support/jobRole';
-import { pickComboboxOption, exactly } from './helpers';
+import { pickComboboxOption, exactly, openPurchaseMenu } from './helpers';
 
 test.setTimeout(180_000);
 
@@ -35,7 +35,7 @@ test('AC-VBJR-002 an equipment officer records a rental bill and a buyer reads i
 
     await officer.signIn(page);
     await page.goto(`/procurement/${purchase.id}`);
-    await page.getByRole('button', { name: 'Record another document' }).click();
+    await openPurchaseMenu(page);
     await page.getByRole('menuitem', { name: 'Supplier invoice', exact: true }).click();
     const form = page.getByTestId('form-create-vi');
     await form.getByTestId('vi-ref-input').fill(tag);

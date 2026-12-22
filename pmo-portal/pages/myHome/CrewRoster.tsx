@@ -16,9 +16,9 @@ const OneRoster: React.FC<{ wo: MyHomeWorkOrder; today: string }> = ({ wo, today
   const crew = roster.data?.find((c) => c.crew_id === wo.crew_id);
   const rosterStatus = lookupRecovery(roster);
   const dayStatus = lookupRecovery(day);
-  const failure = roster.isError && day.isError ? t('myHome:roster.errorBoth', "Couldn't load the crew roster or today's attendance")
-    : roster.isError ? t('myHome:roster.errorRoster', "Couldn't load the crew roster")
-      : t('myHome:roster.errorDay', "Couldn't load today's attendance");
+  const failure = roster.isError && day.isError ? t('myHome:roster.errorBoth', "The crew roster or today's attendance could not be loaded.")
+    : roster.isError ? t('myHome:roster.errorRoster', 'The crew roster could not be loaded.')
+      : t('myHome:roster.errorDay', "Today's attendance could not be loaded.");
   // Retry repeats only the failed read that is idle; a read already running is not started again.
   const retry = () => {
     if (roster.isError && !roster.isFetching) void roster.refetch();

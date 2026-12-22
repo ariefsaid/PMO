@@ -28,7 +28,7 @@
   },
   "error": {
     "retry": "Try again",
-    "title": "Couldn't load work in hand"
+    "title": "Work in hand could not be loaded."
   },
   "help": {
     "backlog": "Months of backlog per row is Left to bill divided by the row's billing rate. Months of work in hand divides organisation-currency work in hand by the Admin's monthly capacity; other currencies are not converted or included.",
@@ -108,7 +108,7 @@
     "save": "Save capacity",
     "clear": "Clear capacity",
     "saved": "Monthly work capacity saved",
-    "loadError": "Couldn't load monthly work capacity",
+    "loadError": "Monthly work capacity could not be loaded.",
     "invalid": "Enter a valid amount.",
     "positive": "Monthly capacity must be greater than zero.",
     "precision": "Give monthly capacity at most two decimals.",

@@ -38,7 +38,7 @@
     "confirmArchiveDescription": "Disiplin ini keluar dari pilihan disiplin. Baris biaya yang sudah menyebutnya tetap memakainya.",
     "confirmArchive": "Arsipkan disiplin",
     "empty": "Belum ada disiplin",
-    "loadError": "Disiplin tidak dapat dimuat",
+    "loadError": "Disiplin tidak dapat dimuat.",
     "duplicateCode": "Disiplin aktif lain sudah memakai kode ini.",
     "adminOnly": "Hanya Admin yang dapat mengubah daftar disiplin.",
     "tooLong": "Gunakan {{max}} karakter atau kurang."

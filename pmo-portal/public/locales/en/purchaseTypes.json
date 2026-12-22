@@ -47,7 +47,7 @@
     "saved": "Purchase types updated",
     "listTitle": "Types",
     "listSub": "These are your own types. Rename, add or retire them. Only types marked as having a rental period can be extended.",
-    "empty": "No types yet.",
+    "empty": "No purchase types yet.",
     "name": "Name (English)",
     "nameId": "Name in Bahasa Indonesia",
     "isRental": "This type has a rental period",
@@ -56,7 +56,7 @@
     "retire": "Retire",
     "restore": "Restore",
     "retired": "Retired",
-    "loadError": "Couldn't load purchase types",
+    "loadError": "Purchase types could not be loaded.",
     "adminOnly": "Only an Admin can change purchase types.",
     "rentalColumn": "Rental period"
   }

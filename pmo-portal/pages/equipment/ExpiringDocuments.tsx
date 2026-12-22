@@ -1,6 +1,7 @@
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { listCountText } from '@/src/lib/ui/listCount';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -104,7 +105,7 @@ const ExpiringDocumentsPage: React.FC = () => {
 
   return (
     <ListPage title={t('equipment:expiry.title', 'Expiring documents')} count={isPending || isError ? undefined : rows.length}
-      toolbarCount={isPending || isError ? undefined : t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: rows.length, total: allRows.length })}
+      toolbarCount={isPending || isError ? undefined : listCountText(t, { shown: rows.length, total: allRows.length, noun: t('equipment:expiry.countNoun', { count: allRows.length, defaultValue_one: 'document', defaultValue_other: 'documents' }) })}
       filterBuilder={<ListFilterChips defs={filterDefs} values={{ kind }} onChange={(next) => setParams((current) => {
         const updated = new URLSearchParams(current);
         if (next.kind) updated.set('kind', next.kind); else updated.delete('kind');
@@ -112,18 +113,19 @@ const ExpiringDocumentsPage: React.FC = () => {
       }, { replace: true })} />}>
       {isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!isPending && isError && (
-        <ListState variant="error" title={t('equipment:expiry.error', "Couldn't load expiring documents")}
+        <ListState variant="error" title={t('equipment:expiry.error', 'Expiring documents could not be loaded.')}
           sub={t('equipment:expiry.errorSub', 'The request failed. Check your connection and try again.')}
           onRetry={() => void refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} />
       )}
-      {!isPending && !isError && (rows.length === 0
-        ? kind && allRows.length > 0
-          ? <ListState variant="empty" title={t('equipment:expiry.filterEmpty', 'No documents match this filter')} />
-          : <ListState variant="empty" title={t('equipment:expiry.empty', 'Nothing expires in the next 30 days')}
-              sub={t('equipment:expiry.emptySub', 'Documents for people and equipment show here as they come due.')} />
-        : <DataTable<ExpiringDocumentRow> rows={[...rows].sort((x, y) => x.days_left - y.days_left)} columns={columns} rowKey={(d) => d.id} tableId="expiring-documents-table"
-            accessibleName={t('equipment:expiry.title', 'Expiring documents')}
-            groupBy={(d) => (d.days_left < 0 ? 'expired' : 'due')} groupLabel={groupName} />
+      {!isPending && !isError && (
+        <DataTable<ExpiringDocumentRow> rows={[...rows].sort((x, y) => x.days_left - y.days_left)} columns={columns} rowKey={(d) => d.id} tableId="expiring-documents-table"
+          accessibleName={t('equipment:expiry.title', 'Expiring documents')}
+          state={rows.length === 0 ? 'empty' : undefined}
+          recordName={t('equipment:expiry.recordName', 'documents')}
+          emptyTitle={t('equipment:expiry.empty', 'Nothing expires in the next 30 days')}
+          emptySub={t('equipment:expiry.emptySub', 'Documents for people and equipment show here as they come due.')}
+          filteredEmpty={kind && allRows.length > 0 ? { onClearFilters: () => setParams((current) => { const updated = new URLSearchParams(current); updated.delete('kind'); return updated; }, { replace: true }) } : undefined}
+          groupBy={(d) => (d.days_left < 0 ? 'expired' : 'due')} groupLabel={groupName} />
       )}
       {renewing && <RenewDocument key={renewing.id} row={renewing} onClose={() => {
         setRenewing(null);

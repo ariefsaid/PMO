@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ErrBanner } from '@/src/components/blocks/ErrBanner';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
@@ -25,7 +26,7 @@ import { useVendorOptions } from '@/src/hooks/useFkOptions';
 import { useCertificateMutations, useCertificateView, useOpenBackcharges } from '@/src/hooks/useSubcontractCertificates';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { formatCurrencyCents, formatDay, formatMonthYearShort } from '@/src/lib/format';
-import { waitingForText, waitingRoleLabel } from '@/src/lib/approvals/waitingFor';
+import { waitingRoleLabel } from '@/src/lib/approvals/waitingFor';
 import type { CertificateView, ExcludedSource, MeasuredDay } from '@/src/lib/db/subcontractCertificates';
 import { BACKCHARGE_REASON_DEFAULT, REASON_CODES, STATUS_DEFAULT, STATUS_VARIANT } from './certificateUi';
 import { useCertificateErrorText } from './useCertificateErrorText';
@@ -55,7 +56,7 @@ const SubcontractCertificateDetail: React.FC = () => {
   const goBack = () => navigate('/subcontract-certificates');
   const back = <div className="hidden max-[920px]:block"><BackBar label={backLabel} onBack={goBack} /></div>;
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
-  if (query.isError) return (<>{back}<ListState variant="error" title={t('subcontractCertificates:detail.error', "Couldn't load this certificate")} onRetry={() => void query.refetch()} /></>);
+  if (query.isError) return (<>{back}<ListState variant="error" title={t('subcontractCertificates:detail.error', 'This certificate could not be loaded.')} onRetry={() => void query.refetch()} /></>);
   if (!query.data?.certificate) return (<>{back}<ListState variant="empty" icon="reports" title={t('subcontractCertificates:detail.notFound', 'Certificate not found')} /></>);
   return <CertificateRecord key={query.data.certificate.id} view={query.data} backLabel={backLabel} onBack={goBack} />;
 };
@@ -91,9 +92,12 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
   const itemCode = useMemo(() => new Map(d.lines.map((l) => [l.boq_item_id, l.item_code])), [d.lines]);
 
   // fix-waiting item 3: who the submitted certificate waits for (1186: Admin, Executive or Finance; preparer/submitter excluded).
-  const waitingLine = c.status === 'submitted'
-    ? waitingForText({ names: [], role: waitingRoleLabel('roleFinanceExecAdmin', t) }, t)
-    : null;
+  const approvers = waitingRoleLabel('roleFinanceExecAdmin', t);
+  // The held line: the approvers hold a submitted certificate. The data names no preparer, so a draft, a returned or an
+  // approved certificate shows no line. A billed or cancelled one is held by no one.
+  const holderProps: RecordHolderLineProps | null = c.status === 'submitted'
+    ? { holder: approvers, next: t('subcontractCertificates:holder.nextDecide', 'approve it or return it.'), whoCanAct: mayApprove || mayReturn ? null : approvers }
+    : c.status === 'billed' || c.status === 'cancelled' ? {} : null;
 
   const run = async (work: () => Promise<unknown>, success: string) => {
     try { await work(); toast(success, vendor, 'success'); setDialogError(null); return true; } catch (err) {
@@ -210,6 +214,7 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
         idBase="subcontract-certificate"
         header={<RecordHeader
         panelInset dockPrimaryOnMobile mobilePrimaryHidden={dialog !== null}
+        holder={holderProps ? <RecordHolderLine testId="spc-waiting-for" {...holderProps} /> : undefined}
         leading={c.status === 'returned' && c.returned_reason ? <ErrBanner title={t('subcontractCertificates:returned', 'Returned for changes')} sub={c.returned_reason} /> : undefined}
         name={`${vendor} · ${formatMonthYearShort(c.period_start)}`}
         status={<span data-testid="spc-status" data-status={c.status}><StatusPill variant={STATUS_VARIANT[c.status]}>{t(`subcontractCertificates:status.${c.status}`, STATUS_DEFAULT[c.status])}</StatusPill></span>}
@@ -224,10 +229,7 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
         menuItems={menuItems}
         menuLabel={t('subcontractCertificates:moreActions', 'More certificate actions')}
       >
-        {waitingLine || sameApprover ? <>
-          {waitingLine && <p className="font-medium text-foreground" role="status" data-testid="spc-waiting-for">{waitingLine}</p>}
-          {sameApprover && <p role="status">{t('subcontractCertificates:errors.needsDifferentApprover', 'A certificate needs a different approver than the person who prepared and submitted it.')}</p>}
-        </> : null}
+        {sameApprover && <p role="status">{t('subcontractCertificates:errors.needsDifferentApprover', 'A certificate needs a different approver than the person who prepared and submitted it.')}</p>}
       </RecordHeader>}
       >
       {c.bill_refusal && <ErrBanner title={t('subcontractCertificates:billRefused', 'The bill was refused')} sub={c.bill_refusal} />}

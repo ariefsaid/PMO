@@ -27,7 +27,7 @@
     "milestone": "Phase"
   },
   "error": {
-    "title": "Could not load the calendar",
+    "title": "The calendar could not be loaded.",
     "sub": "Check your connection and try again."
   },
   "phasesUnavailable": "Phases could not be loaded, so this calendar is missing them. Tasks are still shown.",

@@ -10,6 +10,7 @@ import { useOrgSwitch, useSetOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { FieldError } from '@/src/components/blocks/form';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingSwitch } from './SettingSwitch';
+import { SettingsChangedMark } from './SettingsChangedMark';
 
 interface Props {
   setting: OrgSwitchKey;
@@ -38,11 +39,11 @@ export function OrgSwitchSetting({ setting, label, helper, title, id, children, 
   const reportSaved = () => { if (isModule) safeTrack(() => trackJobDone('ADM-6')); };
   const pageSave = useSettingsSaveEntry(deferSave && canManage ? { dirty: draft !== null && draft !== q.data, busy: m.isPending, reset: () => { setDraft(null); m.reset(); }, save: async () => { if (draft !== null) { await m.mutateAsync(draft); reportSaved(); setDraft(null); } } } : null);
   const err = m.isError ? classifyMutationError(m.error) : null;
-  const body = q.isError ? <ListState variant="error" title={t('orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void q.refetch()} />
+  const body = q.isError ? <ListState variant="error" title={t('orgSwitch.loadError', 'This setting could not be loaded.')} onRetry={() => void q.refetch()} />
     : q.data === undefined ? <ListState variant="loading" rows={1} />
     : (
       <>
-        <SettingSwitch label={label} consequence={helper} controlPosition={controlPosition} checked={draft ?? q.data} onChange={(next) => {
+        <SettingSwitch label={label} consequence={helper} controlPosition={controlPosition} mark={deferSave && pageSave ? <SettingsChangedMark changed={draft !== null && draft !== q.data} /> : undefined} checked={draft ?? q.data} onChange={(next) => {
           if (isModule) safeTrack(() => trackJobStarted('ADM-6'));
           m.reset();
           if (deferSave && pageSave) setDraft(next);
@@ -50,9 +51,8 @@ export function OrgSwitchSetting({ setting, label, helper, title, id, children, 
           else m.mutate(next);
         }}
           disabled={!canManage || m.isPending || (deferSave && pageSaving)} />
-        {deferSave && pageSave && draft !== null && draft !== q.data && <p className="mt-1 text-control text-muted-foreground">{t('pageSave.changed', 'Changed')}</p>}
         {!canManage && showReadOnlyNotice && <AdminOnlyNotice className="mt-2 text-control text-muted-foreground">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>}
-        {err && <FieldError>{err.detail || err.headline}</FieldError>}
+        {err && <FieldError>{deferSave && pageSave && <>{t('pageSave.rowFailed', 'This setting was not saved. Try again.')} </>}{err.detail || err.headline}</FieldError>}
         {q.data && children}
       </>
     );

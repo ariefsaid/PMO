@@ -38,7 +38,7 @@
   "equipmentHours": "Equipment hours",
   "hours": "h",
   "indirectPlan": "Indirect budget",
-  "loadError": "Couldn't load plan vs actual",
+  "loadError": "Plan vs actual could not be loaded.",
   "noDiscipline": "No discipline",
   "noLines": "No cost records yet.",
   "noPlan": "No plan",
@@ -85,7 +85,7 @@
     "restricted": "Restricted",
     "unknown": "Unknown",
     "empty": "No validated revenue or cost per discipline yet.",
-    "loadError": "Couldn't load profit per discipline",
+    "loadError": "Profit per discipline could not be loaded.",
     "retry": "Try again",
     "archivedDiscipline": "Archived discipline",
     "revenueNote": "Revenue is validated progress at the contract rate.",
@@ -210,7 +210,7 @@
     "workOrdersCount": "{{count}} SPKs in performance",
     "truncated": "The first 500 work orders are shown; {{count}} more are left out.",
     "nothing": "Nothing is recorded yet for this work order.",
-    "loadError": "Couldn't load cost and schedule performance",
+    "loadError": "Cost and schedule performance could not be loaded.",
     "retry": "Try again",
     "workOrders": "By work order",
     "col": {
@@ -242,7 +242,7 @@
     "incompleteWorkOrders": "Incomplete: some work orders have no validated progress or a missing rate",
     "withoutProgress": "{{count}} of {{total}} work orders have no validated progress yet.",
     "empty": "No Issued or Closed work orders yet.",
-    "loadError": "Couldn't load earned and billed revenue",
+    "loadError": "Earned and billed revenue could not be loaded.",
     "invoicedLabel": "Invoiced",
     "claimedLabel": "Claimed",
     "missingProgress": "Incomplete: some work orders have no validated progress"
@@ -289,6 +289,7 @@
     }
   },
   "categories": {
+    "section": "Cost by category",
     "atPlan": "At plan",
     "comparableSubtotal": "Comparable categories subtotal",
     "noComparable": "No comparable categories",
@@ -305,7 +306,7 @@
     "over": "Over plan",
     "near": "Near limit",
     "within": "Within plan",
-    "empty": "No cost records are shown in this work order’s cost summary. No direct costs are counted in {{currency}}.",
+    "empty": "No costs are recorded for this work order yet.",
     "openCosts": "Open costs",
     "emptyWithRecords": "No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency.",
     "unnamed": "Unnamed item",
@@ -318,7 +319,9 @@
     "moreLinesBatch": "Show {{shown}} more ({{remaining}} left)",
     "unclassified": "Uncategorised",
     "unallocated": "Unallocated",
-    "archived": "archived"
+    "archived": "archived",
+    "notCounted": "Not counted yet",
+    "allocated": "allocated"
   },
   "figures": {
     "plan": "Cost plan",

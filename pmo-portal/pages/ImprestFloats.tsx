@@ -262,8 +262,8 @@ const ImprestFloatsPage: React.FC = () => {
             values={{ ...(projectId ? { project: projectId } : {}), ...(custodianId ? { custodian: custodianId } : {}) }}
             onChange={(next) => setFilters({ project: next.project ?? '', custodian: next.custodian ?? '', page: '' })}
           />
-          {projectsQuery.isError && <ListState quiet variant="error" title={t('imprest:list.projectFilterError', "Couldn't load project filters")} onRetry={() => void projectsQuery.refetch()} />}
-          {custodiansQuery.isError && <ListState quiet variant="error" title={t('imprest:list.custodianFilterError', "Couldn't load custodian filters")} onRetry={() => void custodiansQuery.refetch()} />}
+          {projectsQuery.isError && <ListState quiet variant="error" title={t('imprest:list.projectFilterError', 'Project filters could not be loaded.')} onRetry={() => void projectsQuery.refetch()} />}
+          {custodiansQuery.isError && <ListState quiet variant="error" title={t('imprest:list.custodianFilterError', 'Custodian filters could not be loaded.')} onRetry={() => void custodiansQuery.refetch()} />}
         </>
       }
       groupConfig={{
@@ -278,7 +278,7 @@ const ImprestFloatsPage: React.FC = () => {
     >
       {isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!isPending && listFailed && (
-        <ListState variant="error" title={t('imprest:list.error', "Couldn't load site cash")}
+        <ListState variant="error" title={t('imprest:list.error', 'Site cash could not be loaded.')}
           sub={t('imprest:list.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void refetch()} />
       )}
       {!isPending && !listFailed && data && (

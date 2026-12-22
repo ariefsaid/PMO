@@ -145,7 +145,7 @@ describe('AC-PROC1 one-page request creation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add line item' }));
     expect(screen.getAllByText('Unknown')).toHaveLength(4);
     expect(screen.queryByText(/\$200/)).not.toBeInTheDocument();
-    expect(screen.getByText("Couldn't load your organisation's currency.")).toBeVisible();
+    expect(screen.getByText("Your organisation's currency could not be loaded.")).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(mocks.orgFxContext.refetch).toHaveBeenCalledTimes(1);
     fireEvent.change(screen.getByLabelText(/title/i), { target: { value: 'Steel request' } });

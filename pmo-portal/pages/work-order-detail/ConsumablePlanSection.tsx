@@ -82,7 +82,7 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
 
   if (plan.isPending) return <RecordSection title={title}><ListState variant="loading" rows={1} className="py-0" /></RecordSection>;
   if (plan.isError || !plan.data) {
-    return <RecordSection title={title}><ListState variant="error" title={t('plan.error', "Couldn't load the consumable plan")} onRetry={() => void plan.refetch()} /></RecordSection>;
+    return <RecordSection title={title}><ListState variant="error" title={t('plan.error', 'The consumable plan could not be loaded.')} onRetry={() => void plan.refetch()} /></RecordSection>;
   }
   const p = plan.data;
   const hasPlan = p.lines.length > 0 || p.generatedAt !== null;

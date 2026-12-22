@@ -144,10 +144,10 @@ const WarningDays: React.FC<{ canManage: boolean }> = ({ canManage }) => {
 
   const title = t('documentTypes.daysTitle', 'Expiry warning days');
   if (q.isError && !q.data && draft === null) {
-    return <SettingsSection title={title} notice={<ListState variant="error" title={t('documentTypes.daysLoadError', "Couldn't load the warning days")} onRetry={() => void q.refetch()} />} />;
+    return <SettingsSection title={title} notice={<ListState variant="error" title={t('documentTypes.daysLoadError', 'The warning days could not be loaded.')} onRetry={() => void q.refetch()} />} />;
   }
   if (!q.data && draft === null) return <SettingsSection title={title} notice={<ListState variant="loading" rows={1} />} />;
-  const notice = q.isError ? <ListState variant="error" title={t('documentTypes.daysLoadError', "Couldn't load the warning days")} onRetry={() => void q.refetch()} /> : undefined;
+  const notice = q.isError ? <ListState variant="error" title={t('documentTypes.daysLoadError', 'The warning days could not be loaded.')} onRetry={() => void q.refetch()} /> : undefined;
   if (!canManage) {
     return (
       <SettingsSection title={title} notice={notice}>
@@ -279,7 +279,7 @@ const DocumentTypes: React.FC = () => {
       {addButton && <AdministrationActions>{addButton}</AdministrationActions>}
       <ListPage title={t('documentTypes.title', 'Document types')} headingLevel={2} hideHeader banner={!canManage && <SettingsReadOnlyNotice>{t('documentTypes.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}>
         {q.isPending && <ListState variant="loading" shape="table" rows={3} />}
-        {!q.isPending && q.isError && <ListState variant="error" title={t('documentTypes.error', "Couldn't load document types")}
+        {!q.isPending && q.isError && <ListState variant="error" title={t('documentTypes.error', 'Document types could not be loaded.')}
           sub={t('documentTypes.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('documentTypes.retry', 'Retry')} />}
         {!q.isPending && (!q.isError || rows.length > 0) && (rows.length === 0
           ? <ListState variant="empty" title={t('documentTypes.empty', 'No document types yet. Add one so documents can be recorded for people and equipment.')}

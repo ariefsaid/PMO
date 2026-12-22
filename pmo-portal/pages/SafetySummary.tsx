@@ -101,7 +101,7 @@ const SafetySummary: React.FC = () => {
         </ToolbarRow>
         {!client && (features.data ? incidentsEnabled && <WaitsOnYou band testId="safety-open-incidents" pending={count.isPending} error={count.isError} onRetry={() => void count.refetch()}
           rows={count.data === undefined ? [] : [{ id: 'open-incidents', count: count.data, label: t('summary.openIncidents', 'Open incidents'), href: '/incidents', tone: 'neutral' }]} />
-          : features.isError ? <ListState variant="error" title={t('summary.incidentsUnavailable', 'Could not load open incidents')} onRetry={() => void features.refetch()} />
+          : features.isError ? <ListState variant="error" title={t('summary.incidentsUnavailable', 'Open incidents could not be loaded.')} onRetry={() => void features.refetch()} />
           : <ListState variant="loading" rows={1} />)}
         {tiles}
       </div>}
@@ -112,16 +112,16 @@ const SafetySummary: React.FC = () => {
     >
     <div className="space-y-6 p-3">
       {summary.isPending ? <ListState variant="loading" rows={4} />
-        : summary.isError ? <ListState variant="error" title={t('summary.error', "Couldn't load the summary")} onRetry={() => void summary.refetch()} />
+        : summary.isError ? <ListState variant="error" title={t('summary.error', 'The summary could not be loaded.')} onRetry={() => void summary.refetch()} />
         : (
           <>
-            {targets.isError && <ListState variant="error" title={t('summary.targetError', "Could not load safety targets")} onRetry={() => void targets.refetch()} />}
+            {targets.isError && <ListState variant="error" title={t('summary.targetError', 'Safety targets could not be loaded.')} onRetry={() => void targets.refetch()} />}
             {open && (
               <Card>
                 <div className="p-4" data-testid="safety-detail">
                   <h2 className="text-group font-semibold">{t(`summary.figure.${open}`, FIGURE_LABEL[open])}</h2>
                   {detail.isPending ? <ListState variant="loading" rows={2} />
-                    : detail.isError ? <ListState variant="error" title={t('summary.detailError', "Couldn't load the rows")} onRetry={() => void detail.refetch()} />
+                    : detail.isError ? <ListState variant="error" title={t('summary.detailError', 'The rows could not be loaded.')} onRetry={() => void detail.refetch()} />
                     : (
                       <div className="relative mt-4 overflow-x-auto" role="region" aria-label={t(`summary.figure.${open}`, FIGURE_LABEL[open])} tabIndex={0}>
                         <Table containerClassName="contents" className="w-full text-control">

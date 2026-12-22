@@ -279,7 +279,7 @@ const WorkInHand: React.FC = () => {
     return frame(<ListState variant="loading" shape="table" rows={5} loadingLabel={t('loading', 'Loading work in hand')} />);
   }
   if (query.isError || !facts || !hidden) {
-    return frame(<ListState variant="error" title={t('error.title', "Couldn't load work in hand")} retryLabel={t('error.retry', 'Try again')} onRetry={() => void query.refetch()} />);
+    return frame(<ListState variant="error" title={t('error.title', 'Work in hand could not be loaded.')} retryLabel={t('error.retry', 'Try again')} onRetry={() => void query.refetch()} />);
   }
 
   const nothingRanked = groups.length === 0 && incompleteRows.length === 0;

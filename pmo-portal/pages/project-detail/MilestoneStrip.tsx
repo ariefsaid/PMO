@@ -134,7 +134,7 @@ const MilestoneStrip: React.FC<MilestoneStripProps> = ({ projectId, compactWhenE
       <div data-testid="milestone-summary" className="mb-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
         {isError ? (
           <>
-            <span role="alert">{t('projectDetail.milestones.errorTitle', "Couldn't load phases")}</span>
+            <span role="alert">{t('projectDetail.milestones.errorTitle', 'Phases could not be loaded.')}</span>
             <Button variant="ghost" size="sm" onClick={() => refetch()}>
               {t('projectDetail.loadError.retry', 'Retry')}
             </Button>
@@ -181,7 +181,7 @@ const MilestoneStrip: React.FC<MilestoneStripProps> = ({ projectId, compactWhenE
     return (
       <ListState
         variant="error"
-        title={t('projectDetail.milestones.errorTitle', "Couldn't load phases")}
+        title={t('projectDetail.milestones.errorTitle', 'Phases could not be loaded.')}
         sub={t(
           'projectDetail.milestones.errorSub',
           'The request failed. Check your connection and try again.',

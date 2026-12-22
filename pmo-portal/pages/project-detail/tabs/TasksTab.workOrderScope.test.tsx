@@ -133,7 +133,7 @@ describe('#3282 TasksTab workOrderId scope', () => {
   it('keeps the task count unknown when the list cannot be read', async () => {
     h.readFailed = true;
     renderScoped();
-    expect(screen.getByText(/load tasks/i).closest('[role="alert"]')).toBeInTheDocument();
+    expect(screen.getByText(/tasks could not be loaded/i).closest('[role="alert"]')).toBeInTheDocument();
     expect(screen.queryByText('0 tasks')).not.toBeInTheDocument();
     expect(screen.queryByText(/Showing 0 of 0/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'All tasks' })).toHaveAttribute('aria-pressed', 'true');

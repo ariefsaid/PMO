@@ -78,8 +78,8 @@ test('AC-WOD-008 the work-order level is one click from the project header and f
     await fullPage.click();
 
     await expect(page).toHaveURL((url) => url.pathname === '/work-orders/' + workOrderId);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(number);
-    await expect(page.getByText(title)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+    await expect(page.getByTestId('record-header')).toContainText(number);
   } catch (e) {
     failure = e;
   } finally {

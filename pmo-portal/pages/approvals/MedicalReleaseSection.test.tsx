@@ -83,7 +83,7 @@ describe('medical release section (AC-MR-009)', () => {
     // Override mock data behavior for refresh-error case: data stays populated while isError is true
     h.keepDataOnError = true;
     page();
-    expect(screen.getByText("Couldn't load medical releases").closest('[role="alert"]')).toBeInTheDocument();
+    expect(screen.getByText('Medical releases could not be loaded.').closest('[role="alert"]')).toBeInTheDocument();
     expect(screen.getByText('Ana')).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();

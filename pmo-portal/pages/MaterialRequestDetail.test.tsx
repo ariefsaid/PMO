@@ -457,4 +457,33 @@ describe('material request detail', () => {
       expect(screen.getByTestId('mrq-trace-purchases')).toHaveTextContent('Purchases could not be read just now.');
     });
   });
+
+  describe('record header: held line, key facts, hidden figures', () => {
+    const header = () => within(screen.getByTestId('record-header'));
+    it('names the open step as the holder and shows the key facts', () => {
+      renderPage();
+      expect(header().getByTestId('mrq-holder')).toHaveTextContent('Held by Check 2 · Project Manager. Next: decide step 2 of 3.');
+      expect(header().getByText('Raised by')).toBeVisible();
+      expect(header().getByText('Needed by')).toBeVisible();
+      expect(header().getByText('Work order')).toBeVisible();
+    });
+    it('says who can act when the viewer cannot decide', () => {
+      h.waiting = { data: [] };
+      renderPage();
+      expect(header().getByTestId('mrq-holder')).toHaveTextContent('Only Check 2 · Project Manager can do this.');
+    });
+    it('holds an approved request with the stock keeper and a finished one with no one', () => {
+      h.req = { data: request({ status: 'approved' }), isPending: false, isError: false, refetch: vi.fn() };
+      const { unmount } = renderPage();
+      expect(header().getByTestId('mrq-holder')).toHaveTextContent('Held by the stock keeper. Next: choose the warehouse and send the stock.');
+      unmount();
+      h.req = { data: request({ status: 'fulfilled' }), isPending: false, isError: false, refetch: vi.fn() };
+      renderPage();
+      expect(header().getByTestId('mrq-holder')).toHaveTextContent('Held by no one. No next step.');
+    });
+    it('shows no price, so no hidden-figure line appears', () => {
+      renderPage();
+      expect(screen.queryByTestId('record-header-hidden-line')).toBeNull();
+    });
+  });
 });

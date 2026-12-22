@@ -101,7 +101,7 @@ const AllocationsCard: React.FC<{ assetId: string; today: string; projectName: (
   return (
     <RecordSection title={t('equipment:allocations.title', 'Allocations')} subline={t('equipment:recordFrame.allocations', 'Usage and costs assigned to projects.')} flush={!q.isPending && !q.isError && Boolean(q.data) && rows.length > 0}>
         {q.isPending && <ListState variant="loading" rows={3} />}
-        {!q.isPending && (q.isError || !q.data) && <ListState variant="error" title={t('equipment:allocations.error', "Couldn't load allocations")}
+        {!q.isPending && (q.isError || !q.data) && <ListState variant="error" title={t('equipment:allocations.error', 'Allocations could not be loaded.')}
           sub={t('equipment:allocations.errorSub', 'No figure is shown rather than a wrong one. Try again.')} onRetry={() => void q.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} />}
         {!q.isPending && !q.isError && q.data && (
           <>
@@ -173,7 +173,7 @@ const CostingCard: React.FC<{ asset: { id: string; name: string; default_unit: s
         </span>
       </CanWrite>}>
         {q.isPending && <ListState variant="loading" rows={2} />}
-        {!q.isPending && (q.isError || !q.data) && <ListState variant="error" title={t('equipment:costing.error', "Couldn't load the costing setting")}
+        {!q.isPending && (q.isError || !q.data) && <ListState variant="error" title={t('equipment:costing.error', 'The costing setting could not be loaded.')}
           sub={t('equipment:costing.errorSub', 'Try again.')} onRetry={() => void q.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} />}
         {!q.isPending && !q.isError && q.data && (
           <>
@@ -232,7 +232,7 @@ const UsageCard: React.FC<{ assetId: string; today: string; projectName: (id: st
           </div>
         )}
         {q.isPending && <ListState variant="loading" rows={3} />}
-        {!q.isPending && (q.isError || !q.data) && <ListState variant="error" title={t('equipment:usage.totalsError', "Couldn't load usage totals")}
+        {!q.isPending && (q.isError || !q.data) && <ListState variant="error" title={t('equipment:usage.totalsError', 'Usage totals could not be loaded.')}
           sub={t('equipment:usage.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} />}
         {/* Nothing yet is one line, not an empty table frame. */}
         {!q.isPending && !q.isError && q.data && rows.length === 0 && <p className="text-muted-foreground">{t('equipment:usage.totalsEmpty', 'No usage in the last 12 months')}</p>}
@@ -248,7 +248,7 @@ const UsageCard: React.FC<{ assetId: string; today: string; projectName: (id: st
             detail: <div className="space-y-1 text-sm">
               <p>{t('equipment:usage.kindStandby', 'Standby')}: {r.standby_units == null ? '—' : `${formatNumberMax2(Number(r.standby_units))} ${unitLabel(t, r.unit)}`}</p>
               <p>{t('equipment:usage.fuel', 'Fuel (litres)')}: {r.fuel_litres == null ? '—' : formatNumberMax2(Number(r.fuel_litres))} · {t('equipment:usage.trips', 'Trips')}: {r.trips == null ? '—' : r.trips} · {t('equipment:usage.waiting', 'Waiting approval')}: {r.submitted_count == null ? '—' : r.submitted_count}</p>
-              <p>{records.isPending ? t('equipment:usage.loadingRecords', 'Loading visible records…') : records.isError ? t('equipment:usage.recordsError', 'Could not load visible records.') : records.data?.truncated ? t('equipment:usage.partialRecords', 'Only some visible records are shown.') : t('equipment:usage.visibleRecords', 'Records visible to you; monthly totals may include other records.')}</p>
+              <p>{records.isPending ? t('equipment:usage.loadingRecords', 'Loading visible records…') : records.isError ? t('equipment:usage.recordsError', 'Visible records could not be loaded.') : records.data?.truncated ? t('equipment:usage.partialRecords', 'Only some visible records are shown.') : t('equipment:usage.visibleRecords', 'Records visible to you; monthly totals may include other records.')}</p>
               {records.isError && <Button variant="outline" size="sm" onClick={() => void records.refetch()}>{t('equipment:usage.retry', 'Retry')}</Button>}
             </div>,
             lines: (records.data?.rows ?? []).filter((entry) => entry.project_id === r.project_id && entry.work_date.slice(0, 7) === r.month.slice(0, 7) && entry.unit === r.unit).map((entry) => ({ key: entry.id, content: `${formatDay(entry.work_date)} · ${entry.kind === 'work' ? t('equipment:usage.kindWork', 'Work') : t('equipment:usage.kindStandby', 'Standby')} · ${formatNumberMax2(Number(entry.quantity))} ${unitLabel(t, entry.unit)} · ${usageStatusLabel(t, entry.status)}` })),
@@ -285,7 +285,7 @@ const EquipmentAssetDetail: React.FC = () => {
   // The trail: the shell's breadcrumb carries it on a desktop; on a phone this is the way back (map #3277 rule 9).
   const back = <BackBar phoneOnly label={t('equipment:assets.backToList', 'Back to assets')} onBack={() => navigate('/equipment/assets')} />;
   if (assets.isPending) return <>{back}<ListState variant="loading" rows={4} /></>;
-  if (assets.isError || !assets.data) return <>{back}<ListState variant="error" title={t('equipment:assets.error', "Couldn't load equipment assets")}
+  if (assets.isError || !assets.data) return <>{back}<ListState variant="error" title={t('equipment:assets.error', 'Equipment assets could not be loaded.')}
     sub={t('equipment:assets.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void assets.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} /></>;
   // The register is paged: an asset past the loaded pages is NOT missing — say how many are loaded
   // and let the record be found with one more page.
@@ -307,6 +307,7 @@ const EquipmentAssetDetail: React.FC = () => {
       headerCard
       sidePanel={<RecordDateActivity title={t('equipment:recordActivity.title')} description={t('equipment:recordActivity.description')} label={t('equipment:recordActivity.created')} date={formatDay(asset.created_at)} />}
       parentInBreadcrumb
+      backOnPhone
       trail={[{ label: t('equipment:assets.title', 'Assets'), href: '/equipment/assets' }, { label: asset.name }]}
       back={{ label: t('equipment:assets.title', 'Assets'), onBack: () => navigate('/equipment/assets') }}
       items={[{ value: 'overview', label: t('equipment:assets.overview', 'Overview') }]} value="overview" onChange={() => undefined}
@@ -319,7 +320,11 @@ const EquipmentAssetDetail: React.FC = () => {
           {asset.client_ref && <span>{t('equipment:assets.clientRefLine', 'Client reference {{ref}}', { ref: asset.client_ref })}</span>}
         </span>}
         stats={[
-          { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: latestUsageMonth ? formatMonthYear(fromIso(latestUsageMonth)) : '—' },
+          { label: t('equipment:assets.unit', 'Default unit'), value: unitLabel(t, asset.default_unit) },
+          headerUsage.isPending ? { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: null, state: 'loading' as const }
+            : headerUsage.isError ? { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: null, state: 'failed' as const, onRetry: () => void headerUsage.refetch() }
+              : latestUsageMonth ? { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: formatMonthYear(fromIso(latestUsageMonth)) }
+                : { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: null, state: 'unknown' as const, caption: t('ui:recordHeader.unknown', 'Not yet known') },
           ...(asset.in_service_on ? [{ label: t('equipment:assets.inServiceSince', 'In service since'), value: formatDay(asset.in_service_on) }] : []),
         ]} />}>
       <RecordStack>

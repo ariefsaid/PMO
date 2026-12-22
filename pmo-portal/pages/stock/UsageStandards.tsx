@@ -168,7 +168,7 @@ const UsageStandards: React.FC = () => {
       showing={{ shown: rows.length, total: list.data?.total ?? rows.length }}
     >
       {countsFailed && (
-        <ListState variant="error" quiet title={t('countsFailed.title', 'Match counts could not be loaded')} sub={t('countsFailed.sub', 'You can still review the standards below.')}
+        <ListState variant="error" quiet title={t('countsFailed.title', 'Match counts could not be loaded.')} sub={t('countsFailed.sub', 'You can still review the standards below.')}
           retryLabel={t('countsFailed.retry', 'Retry match counts')} retrying={counts.isFetching} onRetry={() => retry('counts', counts)} />
       )}
       <DataTable<UsageStandardRow>

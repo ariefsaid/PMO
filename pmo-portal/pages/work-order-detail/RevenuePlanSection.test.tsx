@@ -79,7 +79,7 @@ describe('RevenuePlanSection (#2671)', () => {
     unmount();
     state.query = { data: undefined, isPending: false, isError: true, error: { code: 'XX' }, refetch: vi.fn() };
     renderIt();
-    expect(screen.getByText("Couldn't load the revenue plan")).toBeTruthy();
+    expect(screen.getByText('The revenue plan could not be loaded.')).toBeTruthy();
   });
   it('AC-WRP-014 renders Bahasa Indonesia strings and Indonesian-formatted money', () => {
     setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' });

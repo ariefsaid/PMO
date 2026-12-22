@@ -440,7 +440,7 @@ const MyTasks: React.FC = () => {
     {hasActiveFilters && <Button variant="ghost" size="sm" onClick={() => {
       setProjectFilter('all'); setStatusFilter('all'); setPriorityFilter('all');
       setParams({ wo: '', q: '', due: '', queue: '', page: '' });
-    }}>{tasksT('myTasks.clearFilters', 'Clear filters')}</Button>}
+    }}>{tasksT('myTasks.clearFilters', 'Clear all filters')}</Button>}
   </>;
   const summary = queue === 'open' && openTaskCount !== null && (tasks?.length ?? 0) > 0 ? (
     <QueueSummary tone="waiting" layout="inline" data-testid="my-tasks-waiting-summary">
@@ -491,14 +491,14 @@ const MyTasks: React.FC = () => {
       exportImport={{ label: t('ui:table.export', 'Export'), content: <ExportButton rows={visibleTasks} columns={exportColumns} entity={t('shell.nav.myTasks', 'My Tasks')} /> }}
     >
       {isPending && !retry.visible && <ListState variant="loading" shape="table" columns={5} rows={5} />}
-      {retry.visible && <ListState variant="error" title={t('myTasks.error.title', "Couldn't load your tasks")}
+      {retry.visible && <ListState variant="error" title={t('myTasks.error.title', 'Your tasks could not be loaded.')}
         sub={t('myTasks.error.sub', 'Something went wrong fetching your assigned tasks.')}
         retrying={retry.retrying} onRetry={retry.button.onClick} />}
       {!isPending && !isError && tasks && tasks.length === 0 && <ListState variant="empty" icon="check"
         title={t('myTasks.empty.title', 'No tasks assigned to you')}
         sub={t('myTasks.empty.sub', 'When tasks are assigned to you they will appear here across all your projects.')} />}
       {!isPending && !isError && tasks && tasks.length > 0 && visibleTasks.length === 0 && <div className="py-8 text-center" role="status">
-        <p className="text-sm text-muted-foreground">{search.trim() ? t('myTasks.noSearchResults', 'No tasks match your search')
+        <p className="text-sm text-muted-foreground">{search.trim() ? t('myTasks.noSearchResults', 'No tasks match these filters.')
           : queue === 'overdue' ? tasksT('myTasks.nothingOverdue', 'Nothing is overdue') : t('myTasks.noTasksInView', 'No tasks in this view')}</p>
       </div>}
       {!isPending && !isError && visibleTasks.length > 0 && <DataTable<MyTask>

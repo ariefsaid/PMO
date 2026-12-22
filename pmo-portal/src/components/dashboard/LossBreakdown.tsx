@@ -11,7 +11,7 @@ export const LossBreakdown: React.FC<{ range: WinRateRange; /** Inside its own c
   if (isError || !data) {
     return (
       <div data-testid="loss-breakdown-error" className="mt-3 flex items-center gap-2 text-control text-muted-foreground">
-        {t('breakdown.errorTitle', "Couldn't load the loss breakdown")}
+        {t('breakdown.errorTitle', 'The loss breakdown could not be loaded.')}
         <Button variant="ghost" size="sm" onClick={() => void refetch()}>{t('breakdown.retry', 'Try again')}</Button>
       </div>
     );

@@ -370,7 +370,7 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
     return (
       <ListState
         variant="error"
-        title={t('viewBuilder:viewLoadError', 'Could not load this view.')}
+        title={t('viewBuilder:viewLoadError', 'This view could not be loaded.')}
         sub={t('viewBuilder:viewLoadErrorDescription', 'Check your connection and retry.')}
         onRetry={() => {
           setUseCachedView(false);

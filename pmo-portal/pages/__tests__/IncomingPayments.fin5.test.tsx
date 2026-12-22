@@ -119,7 +119,7 @@ describe('FIN-S5: receipts list', () => {
     const user = userEvent.setup();
     renderPage('/incoming-payments?create=1&invoice=si-1');
 
-    const errorTitle = await screen.findByText("Couldn't load invoice numbers");
+    const errorTitle = await screen.findByText('Invoice numbers could not be loaded.');
     const error = errorTitle.closest('[role="alert"]') as HTMLElement | null;
     expect(error).not.toBeNull();
     expect(await screen.findByRole('dialog', { name: 'Receive payment' })).toBeInTheDocument();

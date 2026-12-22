@@ -115,7 +115,7 @@ describe('AC-CAT-014 Cost attribution screen', () => {
   it('shows a retryable error when the rules cannot be read', async () => {
     h.list.mockRejectedValueOnce(new Error('boom'));
     renderScreen();
-    expect(await screen.findByText(/Couldn't load cost attribution rules/)).toBeInTheDocument();
+    expect(await screen.findByText(/Cost attribution rules could not be loaded/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Engineer payroll')).toBeInTheDocument();
   });

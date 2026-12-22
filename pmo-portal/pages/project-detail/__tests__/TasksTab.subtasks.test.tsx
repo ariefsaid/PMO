@@ -177,7 +177,7 @@ describe('TasksTab — Move offers no parent that would make a cycle (AC-SUB-UI-
     listState.data = [{ ...t('p', 'Order task'), work_order_id: 'wo' }];
     renderTab('/projects/p1/tasks?wo=none');
     expect(screen.queryByText('Order task')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
     expect(screen.getByText('Order task')).toBeInTheDocument();
   });
   it('#2996: moving a branch is one call that carries the whole patch', async () => {

@@ -44,3 +44,14 @@ describe('createReadTimeoutFetch', () => {
     await expect(p).rejects.toThrow('gone');
   });
 });
+
+describe('isReadTimeout', () => {
+  it('knows a timed out read by its name, its message or its cause, and nothing else', async () => {
+    const { isReadTimeout } = await import('./readTimeoutFetch');
+    expect(isReadTimeout(new DOMException('The request timed out', 'TimeoutError'))).toBe(true);
+    expect(isReadTimeout({ message: 'TimeoutError: The request timed out' })).toBe(true);
+    expect(isReadTimeout(new Error('failed', { cause: new DOMException('x', 'TimeoutError') }))).toBe(true);
+    expect(isReadTimeout(new Error('permission denied'))).toBe(false);
+    expect(isReadTimeout(null)).toBe(false);
+  });
+});

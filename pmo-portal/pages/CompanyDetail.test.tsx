@@ -461,3 +461,30 @@ it('shows four company facts and keeps the remaining details available', () => {
   expect(header.getByText(/Harbour Road/)).toBeVisible();
   expect(header.queryByRole('button', { name: /show details/i })).not.toBeInTheDocument();
 });
+
+describe('CompanyDetail record header', () => {
+  it('shows the short name, client number segment, vendor code and payment terms as key facts', () => {
+    detailState.data = { ...company, short_name: 'Cascade', client_number_segment: '123', vendor_code: 'V1', payment_terms_days: 30 };
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getByText('Short name')).toBeVisible();
+    expect(within(header.getByText('Short name').parentElement!).getByText('Cascade')).toBeVisible();
+    expect(header.getByText('Client number segment')).toBeVisible();
+    expect(header.getByText('Vendor code')).toBeVisible();
+    expect(header.getByText('Payment terms (days)')).toBeVisible();
+  });
+
+  it('keeps a real zero for payment terms instead of leaving the fact out', () => {
+    detailState.data = { ...company, short_name: null, client_number_segment: null, vendor_code: null, payment_terms_days: 0 };
+    renderPage();
+    const fact = within(screen.getByTestId('record-header')).getByText('Payment terms (days)').parentElement!;
+    expect(within(fact).getByText('0')).toBeVisible();
+  });
+
+  it('leaves out the held line because a company has no holder, and the hidden-figure line because it has no figure to hide', () => {
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.queryByTestId('record-holder-line')).toBeNull();
+    expect(header.queryByTestId('record-header-hidden-line')).toBeNull();
+  });
+});

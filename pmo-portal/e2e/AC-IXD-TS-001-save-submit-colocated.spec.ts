@@ -36,10 +36,14 @@ async function stepToEmptyWeek(page: Page, maxWeeks = 30): Promise<void> {
   for (let attempt = 0; attempt < maxWeeks; attempt++) {
     await expect(page.getByTestId('timesheets-loading')).not.toBeVisible({ timeout: 15_000 });
     const addProject = page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' });
-    const gridRow = page.locator('tbody tr').first();
+    // The grid body also holds the empty line and the "Add row" line, so count only real rows:
+    // each carries a row total. An empty editable week shows the empty line inside the grid.
+    const gridRow = page.locator('[data-testid^="tsgrid-row-total-"]').first();
+    const emptyLine = page.getByTestId('timesheets-empty');
     const addVisible = await addProject.isVisible().catch(() => false);
     const hasRows = await gridRow.isVisible().catch(() => false);
-    if (addVisible && !hasRows) return;
+    const emptyVisible = await emptyLine.isVisible().catch(() => false);
+    if (addVisible && emptyVisible && !hasRows) return;
     await page.getByRole('button', { name: /next week/i }).click();
     await page.waitForTimeout(400);
   }

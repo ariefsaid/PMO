@@ -130,7 +130,7 @@ describe('Admin Users in Bahasa (#693 F-1)', () => {
   it('#693: the error and empty states are Bahasa, and the error keeps a Retry', async () => {
     listState.isError = true;
     const { unmount } = renderPage();
-    expect(screen.getByText('Gagal memuat pengguna')).toBeInTheDocument();
+    expect(screen.getByText('Pengguna tidak dapat dimuat.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Coba lagi' })).toBeInTheDocument();
     unmount();
     listState.isError = false;

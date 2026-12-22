@@ -133,6 +133,38 @@ describe('StockMovementForm', () => {
     }
   });
 
+  it('lays a receipt out as drawn: warehouse at 40%, the item on its own row, quantity and cost together, date beside note', async () => {
+    renderForm('receive');
+    const warehouse = await screen.findByLabelText(/^Warehouse/);
+    expect(warehouse.closest('.grid')?.className).toContain('sm:max-w-[40%]');
+    const item = screen.getByRole('combobox', { name: /^Item/ });
+    expect(item.closest('.col-span-full')).not.toBeNull();
+    const quantity = screen.getByLabelText(/^Quantity/);
+    const cost = screen.getByLabelText(/^Unit cost/);
+    expect(quantity.closest('.col-span-full')).toBeNull();
+    expect(quantity.closest('.grid')).toBe(cost.closest('.grid'));
+    expect(quantity.closest('.grid')?.className).toContain('repeat(2,minmax(0,1fr))]!');
+    expect(screen.getByLabelText(/^Date/).closest('.grid')).toBe(screen.getByLabelText(/^Note/).closest('.grid'));
+    await userEvent.click(screen.getByRole('button', { name: 'Add another line' }));
+    const remove = screen.getAllByRole('button', { name: 'Remove line' })[0];
+    // Top right of the line from sm up; below the fields on a phone, where a long label would run under it.
+    expect(remove.className).toContain('sm:absolute');
+    expect(remove.className).not.toMatch(/(^|\s)absolute(\s|$)/);
+  });
+
+  it('the ready transfer primary names its result and the number of items', async () => {
+    renderForm('transfer');
+    await pickOption(await screen.findByLabelText(/^From warehouse/), /SITE-A/);
+    await pickOption(await screen.findByLabelText(/^To warehouse/), /SITE-B/);
+    const bar = screen.getByTestId('form-bar');
+    expect(within(bar).getByRole('button', { name: 'Post stock transfer' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+    await userEvent.click(await screen.findByRole('option', { name: /CEM/ }));
+    await userEvent.type(screen.getByLabelText(/^Quantity/), '2');
+    expect(within(bar).getByRole('button', { name: 'Post stock transfer of 1 item' })).toBeEnabled();
+  });
+
   it('FR-WCA-050 offers attribution when returning stock from a project', async () => {
     renderForm('return');
     expect(await screen.findByLabelText(/^Project/)).toBeInTheDocument();
@@ -188,7 +220,7 @@ describe('StockMovementForm', () => {
     documents.create.mockRejectedValue({ code: 'P0001', message: 'STK_INSUFFICIENT: item CEM at SITE-A: available 5, requested 6', details: '{"available":"5","requested":"6"}' });
     renderForm('issue');
     await fillIssue('6');
-    await userEvent.click(screen.getByRole('button', { name: 'Post issue' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));   // the posting confirmation names item, quantity and place
     const alert = (await screen.findAllByRole('alert')).find((a) => /5/.test(a.textContent ?? ''));
     expect(alert).toHaveTextContent(/5.*6/);
@@ -241,10 +273,10 @@ describe('StockMovementForm', () => {
     documents.create.mockRejectedValueOnce(new Error('network down'));
     renderForm('issue');
     await fillIssue();
-    await userEvent.click(screen.getByRole('button', { name: 'Post issue' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));   // the posting confirmation names item, quantity and place
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
-    await userEvent.click(await screen.findByRole('button', { name: 'Post issue' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Post issue/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));   // the posting confirmation names item, quantity and place
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(2));
     expect(documents.create.mock.calls[1][1].clientRequestId).toBe(documents.create.mock.calls[0][1].clientRequestId);
@@ -257,7 +289,7 @@ describe('StockMovementForm', () => {
       documents.create.mockRejectedValue(new StockDispatchError(new AppError('x', code), 'doc-9'));
       const view = renderForm('issue');
       await fillIssue('5');
-      await userEvent.click(screen.getByRole('button', { name: 'Post issue' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
       await userEvent.click(await screen.findByRole('button', { name: 'Post' }));   // the posting confirmation names item, quantity and place
       expect(await screen.findByText('document page')).toBeInTheDocument();
       expect(screen.getAllByText(notice).length).toBeGreaterThan(0);
@@ -302,7 +334,7 @@ describe('StockMovementForm', () => {
   it('FR-STK-015 sends the exact payload as decimal strings with the chosen work item', async () => {
     renderForm('issue');
     await fillIssue('2,5', 'cab', /CAB - Cable 4mm/);
-    await userEvent.click(screen.getByRole('button', { name: 'Post issue' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));   // the posting confirmation names item, quantity and place
     await waitFor(() => expect(documents.create).toHaveBeenCalled());
     const input = documents.create.mock.calls[0][0];
@@ -320,7 +352,7 @@ describe('StockMovementForm', () => {
     documents.create.mockRejectedValue({ code: 'P0001', message: 'STK_BACKDATE: only an Admin may date a movement more than 31 days back' });
     renderForm('issue');
     await fillIssue('5');
-    await userEvent.click(screen.getByRole('button', { name: 'Post issue' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));   // the posting confirmation names item, quantity and place
     expect(await screen.findByText(/Only an Admin can date a movement more than 31 days back/)).toBeInTheDocument();
   });
@@ -334,7 +366,7 @@ describe('StockMovementForm', () => {
     try {
       renderForm('issue');
       await fillIssue('5');
-      await userEvent.click(screen.getByRole('button', { name: 'Post issue' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
       await userEvent.click(await screen.findByRole('button', { name: 'Post' }));   // the posting confirmation names item, quantity and place
       const alert = (await screen.findAllByRole('alert')).find((a) => /Only an Admin can date a movement more than 31 days back/.test(a.textContent ?? ''));
       expect(alert, 'the strip is announced as an alert').toBeDefined();
@@ -349,7 +381,7 @@ describe('StockMovementForm', () => {
   it('STK_FRACTION a fraction on a whole-number unit is refused before it is sent', async () => {
     renderForm('issue');
     await fillIssue('2.5');
-    await userEvent.click(screen.getByRole('button', { name: 'Post issue' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
     expect(await screen.findByText(/only allows whole numbers/i)).toBeInTheDocument();
     expect(documents.create).not.toHaveBeenCalled();
   });
@@ -440,7 +472,7 @@ describe('StockMovementForm', () => {
   it('AC-STK-032 error shows a retry, never a zero', async () => {
     master.listWarehouses.mockRejectedValueOnce(new Error('boom'));
     renderForm('receive');
-    expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
     master.listWarehouses.mockResolvedValue([wh('w1', 'SITE-A')]);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByLabelText(/^Warehouse/)).toBeInTheDocument();
@@ -467,7 +499,7 @@ describe('StockMovementForm', () => {
     expect(await within(lines).findByRole('button', { name: /retry/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Warehouse/)).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Receive items' })).toBeDisabled();
-    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Items could not be loaded');
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Items could not be loaded.');
     await userEvent.click(within(lines).getByRole('button', { name: /retry/i }));
     expect(await screen.findByRole('combobox', { name: /^Item/ })).toBeInTheDocument();
     // E07: the retry settles the lines and the reason advances to the next missing step.
@@ -521,12 +553,12 @@ describe('StockMovementForm posting guard (#1122 item 4)', () => {
   it('JOB-1122-4 cancelling the confirmation posts nothing and keeps the form; it names item, quantity and place first', async () => {
     renderForm('issue');
     await fillIssue('4');
-    await userEvent.click(screen.getByRole('button', { name: 'Post issue' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
     expect(await screen.findByText('Post this issue?')).toBeInTheDocument();
     expect(screen.getByText(/CEM - Cement 50kg: 4 bag/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(documents.create).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Post issue' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Post issue/ })).toBeInTheDocument();
   });
 });
 
@@ -576,7 +608,7 @@ describe('E13 stock movement job events', () => {
   it('a posted issue finishes ENG-7, STO-2 and CF-SK-2', async () => {
     renderForm('issue');
     await fillIssue();
-    await userEvent.click(screen.getByRole('button', { name: 'Post issue' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
     await waitFor(() => expect(jobTap().filter((e) => e.startsWith('user_job_done'))).toEqual(['user_job_done:ENG-7', 'user_job_done:STO-2', 'user_job_done:CF-SK-2']));
   });
@@ -585,7 +617,7 @@ describe('E13 stock movement job events', () => {
     documents.create.mockRejectedValueOnce(new Error('network down'));
     renderForm('issue');
     await fillIssue();
-    await userEvent.click(screen.getByRole('button', { name: 'Post issue' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
     expect(jobTap().filter((e) => e.startsWith('user_job_done'))).toEqual([]);
@@ -610,7 +642,7 @@ describe('E13 stock movement job events', () => {
     documents.create.mockClear();
     renderForm('transfer');
     await fillTransfer();
-    await userEvent.click(screen.getByRole('button', { name: 'Post stock transfer' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Post stock transfer/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
     await waitFor(() => expect(documents.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ post: true })));
     await waitFor(() => expect(jobTap().filter((e) => e.startsWith('user_job_done'))).toEqual(['user_job_done:STO-3', 'user_job_done:CF-SK-2']));

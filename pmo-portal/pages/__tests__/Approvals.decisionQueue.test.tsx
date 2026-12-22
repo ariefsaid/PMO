@@ -243,12 +243,35 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     // Selecting the expense row previews its existing decision/link controls (INV-1)
     await userEvent.click(within(queue).getByRole('button', { name: /Site hotel/i }));
     const preview = screen.getByTestId('approvals-preview-region');
-    expect(within(preview).getByRole('link', { name: 'EXP-14' })).toHaveAttribute('href', '/expenses/ex1');
-    expect(within(preview).getByRole('link', { name: /Review and decide/i })).toHaveAttribute('href', '/expenses/ex1');
+    expect(within(preview).getByRole('link', { name: /Open claim/i })).toHaveAttribute('href', '/expenses/ex1');
+    expect(within(preview).getByText('EXP-14')).toBeInTheDocument();
 
     // Selecting the daily report row previews its record link (INV-1)
     await userEvent.click(within(queue).getByRole('button', { name: /WO-12 · Foundation/i }));
     expect(within(preview).getByRole('link', { name: 'WO-12 · Foundation' })).toHaveAttribute('href', '/site-reports/d1');
+  });
+
+  it('opens the top item when a slower kind arrives with an older request, and keeps an item the person picked', async () => {
+    stubViewport(1440);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = () => <QueryClientProvider client={qc}><MemoryRouter><ImpersonationProvider realRole="Admin"><ToastProvider><ApprovalsPage /></ToastProvider></ImpersonationProvider></MemoryRouter></QueryClientProvider>;
+    state.role = 'Admin';
+    const report = (id: string, title: string, day: string) => ({ kind: 'daily_report', recordId: id, projectId: null, title, createdAt: `2026-11-${day}T08:00:00Z` });
+    state.database.data = [report('d1', 'Late report', '15')];
+    state.proc.isPending = true;
+    const view = render(tree());
+    const row = (name: RegExp) => within(screen.getByTestId('approvals-queue-list')).getByRole('button', { name });
+    expect(row(/Late report/)).toHaveAttribute('aria-pressed', 'true');
+
+    state.proc = { ...state.proc, data: [makeProc('p1', 'Turbine valve', '2026-11-10T08:00:00Z', 40000)], isPending: false };
+    view.rerender(tree());
+    expect(row(/Turbine valve/)).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(row(/Late report/));
+    state.database = { ...state.database, data: [report('d0', 'Oldest report', '01'), report('d1', 'Late report', '15')] };
+    view.rerender(tree());
+    expect(row(/Oldest report/)).toHaveAttribute('aria-pressed', 'false');
+    expect(row(/Late report/)).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('E06-REQ-02: folds permitted kinds beyond 5 under More popover on desktop and switches to NativeSelect below 640px even with 2-3 kinds', async () => {
@@ -693,13 +716,13 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     // Go to page 2 (EXP-026), follow the record link, then return via Back
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     await userEvent.click(screen.getByRole('button', { name: /Expense claim 26/ }));
-    await userEvent.click(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: 'EXP-026' }));
+    await userEvent.click(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: /Open claim/i }));
     await userEvent.click(screen.getByRole('button', { name: 'Return from expense' }));
 
     await waitFor(() => {
       expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
       expect(screen.getByRole('button', { name: /Expense claim 26/ })).toHaveAttribute('aria-pressed', 'true');
-      expect(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: 'EXP-026' })).toBeInTheDocument();
+      expect(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: /Open claim/i })).toBeInTheDocument();
     });
   });
 
@@ -731,8 +754,8 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     // Expense isolation
     const v1 = renderApprovals('/approvals?scope=expense', 1440);
     await userEvent.click(screen.getByRole('button', { name: /Beta Flight/ }));
-    expect(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: 'EXP-2' })).toBeInTheDocument();
-    expect(within(screen.getByTestId('approvals-preview-region')).queryByRole('link', { name: 'EXP-1' })).toBeNull();
+    expect(within(screen.getByTestId('approvals-preview-region')).getByText('EXP-2')).toBeInTheDocument();
+    expect(within(screen.getByTestId('approvals-preview-region')).queryByText('EXP-1')).toBeNull();
     v1.unmount();
 
     // Leave isolation
@@ -1004,5 +1027,25 @@ describe('Story 6.6 — timesheet and expense review use the same decision parts
     }];
     renderApprovals('/approvals?scope=timesheets');
     expect(screen.getByRole('region', { name: /can be re-opened for correction/i })).toHaveTextContent('History Owner');
+  });
+});
+
+describe('empty queue', () => {
+  it('names the fix with a link to the approved history when history exists', () => {
+    state.reopenable.data = [{
+      id: 'ts-reopen-1', user_id: 'u-other', week_start_date: '2026-11-01', status: 'Approved',
+      owner: { full_name: 'History Owner' }, entries: [], mirror: null, pushCommandState: null,
+    }];
+    renderApprovals('/approvals', 1440);
+    expect(screen.getByTestId('approvals-caught-up')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /open approved history/i });
+    expect(link).toHaveAttribute('href', expect.stringMatching(/#approvals-history$/));
+    expect(document.getElementById('approvals-history')).not.toBeNull();
+  });
+
+  it('shows no history link when there is no history to open', () => {
+    renderApprovals('/approvals', 1440);
+    expect(screen.getByTestId('approvals-caught-up')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /open approved history/i })).toBeNull();
   });
 });

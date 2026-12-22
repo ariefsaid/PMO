@@ -188,7 +188,7 @@ describe('Payables page', () => {
     state.payablesError = true;
     renderPage();
 
-    expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes("Couldn't load supplier invoices"))).toBe(true);
+    expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('Supplier invoices could not be loaded.'))).toBe(true);
     expect(screen.queryByText(/IDR 62\.4M/)).not.toBeInTheDocument();
     expect(screen.queryByText(/IDR\s*0\b/)).not.toBeInTheDocument();
   });
@@ -220,7 +220,7 @@ describe('Payables page', () => {
 
     expect(screen.getByText('IDR 62.4M')).toBeInTheDocument();
     expect(screen.getByRole('row', { name: /Sinar Supplier/ })).toHaveTextContent('62,400,000');
-    expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes("Couldn't load balance ageings"))).toBe(true);
+    expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('Balance ageings could not be loaded.'))).toBe(true);
     expect(screen.queryByText('100 days')).not.toBeInTheDocument();
   });
 
@@ -250,7 +250,7 @@ describe('Payables page', () => {
     renderPage('Finance', payablesFixture(), '/finance/payables?overdue=true');
 
     expect(screen.getAllByRole('alert')).toHaveLength(1);
-    expect(screen.getAllByRole('alert')[0]).toHaveTextContent("Couldn't load balance ageings");
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent('Balance ageings could not be loaded.');
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(state.retryOrgDay).toHaveBeenCalledTimes(1);
 

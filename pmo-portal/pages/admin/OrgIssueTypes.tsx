@@ -24,7 +24,7 @@ const IssueTypesCard: React.FC<{ canManage: boolean; onDirtyChange: (dirty: bool
           addLabel={t('admin.issueTypes.addLabel', 'New issue type')}
           saved={t('admin.issueTypes.saved', 'Issue types saved')}
           duplicate={t('admin.issueTypes.duplicate', 'That type is already in the list')}
-          loadError={t('admin.issueTypes.loadError', "Couldn't load the issue types")}
+          loadError={t('admin.issueTypes.loadError', 'The issue types could not be loaded.')}
           notice={(count) => count <= 1 && (
               <p className="text-control text-foreground" data-testid="issue-types-near-empty">
                 {count === 0

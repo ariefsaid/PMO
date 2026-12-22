@@ -85,7 +85,7 @@ describe('BudgetDocumentLinks rendering', () => {
   it('AC-M365DOC-059 an evidence read failure is its own error with retry; the empty list is distinct', async () => {
     mock.links = { data: [], isPending: false, isError: true, refetch: vi.fn() };
     const { rerender } = render(<BudgetDocumentLinks versionId="v1" status="Draft" />);
-    expect(screen.getByText('Evidence documents could not be loaded')).toBeInTheDocument();
+    expect(screen.getByText('Evidence documents could not be loaded.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(mock.links.refetch).toHaveBeenCalled();
     mock.links = { data: [], isPending: false, isError: false, refetch: vi.fn() };

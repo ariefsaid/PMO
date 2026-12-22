@@ -185,7 +185,7 @@ export const ProcurementFilesSubsection: React.FC<ProcurementFilesSubsectionProp
         <p className="text-sm text-muted-foreground">{t('files.loading', 'Loading attachments…')}</p>
       ) : listError ? (
         <p role="alert" className="text-sm text-destructive">
-          {t('files.loadError', "Couldn't load attachments.")}
+          {t('files.loadError', 'Attachments could not be loaded.')}
         </p>
       ) : files.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('files.empty', 'No files attached.')}</p>

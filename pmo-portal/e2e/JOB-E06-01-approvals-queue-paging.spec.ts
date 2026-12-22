@@ -45,7 +45,7 @@ test('JOB-E06-01 project manager filters Approvals by kind chip, pages to page 2
   );
   projectId = project.id;
 
-  const rows = Array.from({ length: 6 }, (_, i) => ({
+  const rows = Array.from({ length: 26 }, (_, i) => ({
     org_id: ORG_ID,
     project_id: projectId,
     requested_by_id: REQUESTER_ID,
@@ -53,7 +53,7 @@ test('JOB-E06-01 project manager filters Approvals by kind chip, pages to page 2
     title: `${tag} item ${String(i + 1).padStart(2, '0')}`,
     currency: 'USD',
     total_value: 1000 * (i + 1),
-    created_at: `2026-06-0${i + 1}T08:00:00.000Z`,
+    created_at: `2026-06-${String(i + 1).padStart(2, '0')}T08:00:00.000Z`,
   }));
   need('procurements', await db.from('procurements').insert(rows).select('id'));
 
@@ -62,13 +62,13 @@ test('JOB-E06-01 project manager filters Approvals by kind chip, pages to page 2
 
   const scopeGroup = page.getByTestId('approvals-scope-scroll').getByRole('group');
   await expect(scopeGroup).toBeVisible({ timeout: 15_000 });
-  await scopeGroup.getByRole('button', { name: /Procurement cases|Kasus pengadaan/i }).click();
+  await scopeGroup.getByRole('button', { name: /Procurement cases|Pengadaan/i }).click();
   await expect(page).toHaveURL(/scope=procurement/);
 
   await page.getByRole('searchbox').fill(tag);
   const queueList = page.getByTestId('approvals-queue-list');
-  await expect(queueList.getByRole('button')).toHaveCount(5, { timeout: 15_000 });
-  await expect(page.getByTestId('approvals-queue-pagination-summary')).toHaveText(/1.*5.*6/);
+  await expect(queueList.getByRole('button')).toHaveCount(25, { timeout: 15_000 });
+  await expect(page.getByTestId('approvals-queue-pagination-summary')).toHaveText(/1.*25.*26/);
   await expect(queueList.getByRole('button', { name: new RegExp(`${tag} item 01`) })).toBeVisible();
 
   const pagination = page.getByTestId('approvals-queue-pagination');
@@ -77,16 +77,16 @@ test('JOB-E06-01 project manager filters Approvals by kind chip, pages to page 2
   await pagination.getByRole('button', { name: /^(Next|Berikutnya)$/i }).click();
   await expect(page).toHaveURL(/scope=procurement/);
   await expect(page).toHaveURL(/page=2/);
-  await expect(page.getByTestId('approvals-queue-pagination-summary')).toHaveText(/6.*6.*6/);
+  await expect(page.getByTestId('approvals-queue-pagination-summary')).toHaveText(/26.*26.*26/);
   await expect(pagination.getByRole('button', { name: /^(Page 2|Halaman 2)$/i })).toHaveAttribute('aria-current', 'page');
   await expect(pagination.getByRole('button', { name: /^(Next|Berikutnya)$/i })).toBeDisabled();
-  await expect(queueList.getByRole('button', { name: new RegExp(`${tag} item 06`) })).toBeVisible();
+  await expect(queueList.getByRole('button', { name: new RegExp(`${tag} item 26`) })).toBeVisible();
 
   await page.reload();
   await expect(page).toHaveURL(/scope=procurement/);
   await expect(page).toHaveURL(/page=2/);
-  await expect(page.getByTestId('approvals-queue-pagination-summary')).toHaveText(/6.*6.*6/);
-  await expect(queueList.getByRole('button', { name: new RegExp(`${tag} item 06`) })).toBeVisible();
+  await expect(page.getByTestId('approvals-queue-pagination-summary')).toHaveText(/26.*26.*26/);
+  await expect(queueList.getByRole('button', { name: new RegExp(`${tag} item 26`) })).toBeVisible();
 
   await pagination.getByRole('button', { name: /^(Previous|Sebelumnya)$/i }).click();
   await expect(page).not.toHaveURL(/page=2/);

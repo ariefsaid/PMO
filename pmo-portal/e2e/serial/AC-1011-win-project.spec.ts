@@ -1,7 +1,7 @@
 // @e2e-isolation: serial — transitions seed project P012 to Won, Pending KoM (org-wide on-hand aggregate mutation); restores P012 in afterEach.
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { login, openPipelineCard, requireServiceRoleKey, stubErpProjectSync, visibleToast } from '../helpers';
+import { login, openPipelineCard, requireServiceRoleKey, stubErpProjectSync, visibleToast, openProjectDetails } from '../helpers';
 
 // AC-1011 — Win a deal end-to-end (single curated journey).
 //
@@ -92,6 +92,6 @@ test('AC-1011: a PM wins a deal — open it from the Pipeline, Mark won, enter c
   await expect(wonProject).toBeVisible({ timeout: 15_000 });
   await expect(wonProject.getByText('Won, pending kickoff')).toBeVisible({ timeout: 15_000 });
   await wonProject.getByRole('link', { name: DEAL_NAME, exact: true }).click();
-  await page.getByRole('button', { name: 'Project details', exact: true }).click();
+  await openProjectDetails(page);
   await expect(page.getByText('CPO-E2E-1').first()).toBeVisible({ timeout: 10_000 });
 });

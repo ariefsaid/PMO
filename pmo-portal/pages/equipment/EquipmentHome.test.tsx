@@ -115,7 +115,7 @@ describe('Equipment home', () => {
     h.proofError = true; h.documentsError = true;
     renderAt();
     expect(screen.getByText('Machines without proof: —')).toBeInTheDocument();
-    expect(screen.getByText(/Couldn't load expiring documents/)).toBeInTheDocument();
+    expect(screen.getByText(/Expiring documents could not be loaded/)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2);
     expect(screen.getByRole('heading', { name: 'Equipment status' })).toBeInTheDocument();
   });
@@ -144,8 +144,8 @@ describe('Equipment home', () => {
     h.latestError = true; h.metricsError = true;
     renderAt();
     expect(screen.getByText('Machines without proof: —')).toBeInTheDocument();
-    expect(screen.getByText(/Could not load statuses/)).toBeInTheDocument();
-    expect(screen.getByText(/Could not load metrics/)).toBeInTheDocument();
+    expect(screen.getByText(/Statuses could not be loaded/)).toBeInTheDocument();
+    expect(screen.getByText(/Metrics for this period could not be loaded/)).toBeInTheDocument();
     expect(screen.getByTestId('equipment-machine-total')).toBeInTheDocument();
   });
 

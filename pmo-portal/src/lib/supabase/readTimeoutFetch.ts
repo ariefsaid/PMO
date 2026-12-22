@@ -9,6 +9,16 @@
  */
 export const READ_TIMEOUT_MS = 30_000;
 
+/**
+ * True when a read failed because `READ_TIMEOUT_MS` ran out. The abort carries a `TimeoutError`; the data client may
+ * pass it on as the error itself, as its `cause`, or as text in the message.
+ */
+export function isReadTimeout(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const { name, message, cause } = error as { name?: unknown; message?: unknown; cause?: unknown };
+  return name === 'TimeoutError' || (typeof message === 'string' && message.includes('The request timed out')) || (cause !== undefined && cause !== error && isReadTimeout(cause));
+}
+
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 function requestInfo(input: RequestInfo | URL, init?: RequestInit): { method: string; url: string } {

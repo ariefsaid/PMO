@@ -95,7 +95,7 @@ const DailyReportValidateRoles: React.FC = () => {
         {query.isError ? (
           <ListState
             variant="error"
-            title={t('admin.dsrValidateRoles.loadError', "Couldn't load site report validator roles")}
+            title={t('admin.dsrValidateRoles.loadError', 'Site report validator roles could not be loaded.')}
             onRetry={() => void query.refetch()}
           />
         ) : query.isPending ? (

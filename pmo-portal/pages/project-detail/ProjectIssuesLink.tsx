@@ -8,7 +8,7 @@ export function ProjectIssuesLink({ projectId }: { projectId: string }) {
   const { t } = useTranslation('project');
   if (!enabled) return null;
   return (
-    <div className="mb-4">
+    <div>
       <Link className="text-control text-primary-text underline-offset-2 hover:underline" to={`/incidents?project=${encodeURIComponent(projectId)}`}>
         {t('projectDetail.projectIncidents', 'Project incidents')}
       </Link>

@@ -1,5 +1,5 @@
 import { expect, type Page, type Locator } from '@playwright/test';
-import { pinEnglishLocale, signIn, waitForFonts } from '../helpers';
+import { pinEnglishLocale, signIn, waitForFonts, openProjectDetails } from '../helpers';
 import { VISUALLY_HIDDEN_SRC } from './visually-hidden';
 
 export async function findBleeders(page: Page, vw: number) {
@@ -1218,9 +1218,7 @@ export async function assertCompactProjectHeader(page: Page) {
   await expect(moneyPosition.getByTestId('contract-value-amount')).toBeVisible();
   // Net fewer always-visible elements: the header's own disclosure is gone, the rail owns the codes.
   await expect(page.getByText('More project details', { exact: true })).toHaveCount(0);
-  const projectDetails = page.getByRole('button', { name: 'Project details', exact: true });
-  await expect(projectDetails).toHaveCount(1);
-  await projectDetails.click();
+  await openProjectDetails(page);
   await expect(page.getByTestId('project-detail-rail')).toBeVisible();
   // No prose in a figure slot: every figure is a money amount, a percentage or an em dash.
   // Contract and Spent are the strip's two stat tiles; the later stages (invoiced, paid ...) are the list below it

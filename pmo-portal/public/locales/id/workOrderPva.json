@@ -38,7 +38,7 @@
   "equipmentHours": "Jam alat",
   "hours": "jam",
   "indirectPlan": "Anggaran tidak langsung",
-  "loadError": "Gagal memuat rencana vs aktual",
+  "loadError": "Rencana vs aktual tidak dapat dimuat.",
   "noDiscipline": "Tanpa disiplin",
   "noLines": "Belum ada catatan biaya.",
   "noPlan": "Tanpa rencana",
@@ -85,7 +85,7 @@
     "restricted": "Dibatasi",
     "unknown": "Tidak diketahui",
     "empty": "Belum ada pendapatan tervalidasi atau biaya per disiplin.",
-    "loadError": "Laba per disiplin tidak dapat dimuat",
+    "loadError": "Laba per disiplin tidak dapat dimuat.",
     "retry": "Coba lagi",
     "archivedDiscipline": "Disiplin diarsipkan",
     "revenueNote": "Pendapatan adalah progres tervalidasi pada tarif kontrak.",
@@ -210,7 +210,7 @@
     "workOrdersCount": "{{count}} SPK dalam kinerja",
     "truncated": "500 $t(common:terms.clientWorkOrder) pertama ditampilkan; {{count}} lainnya tidak disertakan.",
     "nothing": "Belum ada yang tercatat untuk $t(common:terms.clientWorkOrder) ini.",
-    "loadError": "Tidak dapat memuat kinerja biaya dan jadwal",
+    "loadError": "Kinerja biaya dan jadwal tidak dapat dimuat.",
     "retry": "Coba lagi",
     "workOrders": "Per $t(common:terms.clientWorkOrder)",
     "col": {
@@ -242,7 +242,7 @@
     "incompleteWorkOrders": "Belum lengkap: sebagian $t(common:terms.clientWorkOrder) belum punya progres tervalidasi atau tarif",
     "withoutProgress": "{{count}} dari {{total}} $t(common:terms.clientWorkOrder) belum punya progres tervalidasi.",
     "empty": "Belum ada $t(common:terms.clientWorkOrder) berstatus Diterbitkan atau Ditutup.",
-    "loadError": "Pendapatan yang dihasilkan dan ditagih tidak dapat dimuat",
+    "loadError": "Pendapatan yang dihasilkan dan ditagih tidak dapat dimuat.",
     "invoicedLabel": "Nilai invoice",
     "claimedLabel": "Diklaim",
     "missingProgress": "Belum lengkap: sebagian perintah kerja belum memiliki progres tervalidasi"
@@ -289,6 +289,7 @@
     }
   },
   "categories": {
+    "section": "Biaya per kategori",
     "atPlan": "Sesuai rencana",
     "comparableSubtotal": "Subtotal kategori yang dapat dibandingkan",
     "noComparable": "Tidak ada kategori yang dapat dibandingkan",
@@ -305,7 +306,7 @@
     "over": "Melebihi rencana",
     "near": "Mendekati batas",
     "within": "Sesuai rencana",
-    "empty": "Tidak ada catatan biaya dalam ringkasan biaya SPK ini. Tidak ada biaya langsung yang dihitung dalam {{currency}}.",
+    "empty": "Belum ada biaya tercatat untuk SPK ini.",
     "openCosts": "Buka biaya",
     "emptyWithRecords": "Tidak ada biaya langsung dalam {{currency}} yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain.",
     "unnamed": "Item tanpa nama",
@@ -318,7 +319,9 @@
     "moreLinesBatch": "Tampilkan {{shown}} lagi ({{remaining}} tersisa)",
     "unclassified": "Tanpa kategori",
     "unallocated": "Belum dialokasikan",
-    "archived": "diarsipkan"
+    "archived": "diarsipkan",
+    "notCounted": "Belum dihitung",
+    "allocated": "dialokasikan"
   },
   "figures": {
     "plan": "Rencana biaya",

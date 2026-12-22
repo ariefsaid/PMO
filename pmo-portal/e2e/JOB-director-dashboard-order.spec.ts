@@ -3,13 +3,31 @@ import { test, expect, type Page } from '@playwright/test';
 import { openAppPath, signIn, waitForFonts } from './helpers';
 import { overrideProfile } from './support/profile-override';
 
-/** Top of an element on the page, so the tests compare what a person sees, not source order. */
-const box = async (page: Page, testId: string) => {
-  const region = await page.getByTestId(testId).first().boundingBox();
-  expect(region, `${testId} is on the page`).not.toBeNull();
-  return region!;
+type Rect = { x: number; y: number; width: number; height: number };
+const FIGURES = '[aria-label="Company figures"]';
+
+/**
+ * One synchronous snapshot of every named block's page rectangle, repeated until two snapshots agree.
+ * Blocks load at different times (the queue after the health table), so boxes read one by one would mix layouts.
+ */
+const layout = async (page: Page, selectors: string[]) => {
+  await expect(page.getByTestId('waits-on-you').first()).toBeVisible({ timeout: 20_000 });
+  const read = () => page.evaluate((list) => Object.fromEntries(list.map((selector) => {
+    const element = document.querySelector(selector);
+    if (!element) return [selector, null];
+    const rect = element.getBoundingClientRect();
+    return [selector, { x: rect.x + window.scrollX, y: rect.y + window.scrollY, width: rect.width, height: rect.height }];
+  })), selectors) as Promise<Record<string, Rect | null>>;
+  let previous = JSON.stringify(await read());
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await page.waitForTimeout(500);
+    const current = await read();
+    if (JSON.stringify(current) === previous && selectors.every((selector) => current[selector] !== null)) return current as Record<string, Rect>;
+    previous = JSON.stringify(current);
+  }
+  throw new Error(`The layout of ${selectors.join(', ')} did not settle`);
 };
-const figures = (page: Page) => page.getByRole('region', { name: 'Company figures' });
+const byId = (id: string) => `[data-testid="${id}"]`;
 
 for (const email of ['exec@acme.test', 'admin@acme.test']) {
   test.describe(`director dashboard order as ${email}`, () => {
@@ -19,16 +37,17 @@ for (const email of ['exec@acme.test', 'admin@acme.test']) {
       await signIn(page, email);
       await openAppPath(page, '/');
       await waitForFonts(page);
-      await expect(figures(page)).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Company figures' })).toBeVisible();
       await expect(page.getByTestId('project-health')).toBeVisible();
 
-      const kpi = (await figures(page).boundingBox())!;
-      const health = await box(page, 'project-health');
-      const waits = await box(page, 'waits-on-you');
-      const billing = await box(page, 'billing');
-      // The tiles sit first and end near y 325.
+      const blocks = await layout(page, [FIGURES, byId('project-health'), byId('waits-on-you'), byId('billing')]);
+      const kpi = blocks[FIGURES];
+      const health = blocks[byId('project-health')];
+      const waits = blocks[byId('waits-on-you')];
+      const billing = blocks[byId('billing')];
+      // The tiles sit first; the subtitle line that names hidden figures puts their end near y 368.
       expect(kpi.y + kpi.height).toBeGreaterThan(290);
-      expect(kpi.y + kpi.height).toBeLessThan(360);
+      expect(kpi.y + kpi.height).toBeLessThan(376);
       expect(health.y).toBeGreaterThan(kpi.y + kpi.height - 1);
       // Health and waits share one row: health on the left and about twice as wide.
       expect(Math.abs(health.y - waits.y)).toBeLessThan(8);
@@ -45,13 +64,47 @@ for (const email of ['exec@acme.test', 'admin@acme.test']) {
       await openAppPath(page, '/');
       await waitForFonts(page);
       await expect(page.getByTestId('project-health')).toBeVisible();
-      const waits = await box(page, 'waits-on-you');
-      const health = await box(page, 'project-health');
-      const kpi = (await figures(page).boundingBox())!;
+      const blocks = await layout(page, [FIGURES, byId('project-health'), byId('waits-on-you')]);
+      const waits = blocks[byId('waits-on-you')];
+      const health = blocks[byId('project-health')];
+      const kpi = blocks[FIGURES];
       expect(waits.y).toBeLessThan(health.y);
       expect(health.y).toBeLessThan(kpi.y);
       // No sideways page scroll at the phone width.
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+
+    test('1440: quiet group labels, waits in two columns without tabs, and the Status pill whole', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await overrideProfile(page, { locale: 'en' });
+      await signIn(page, email);
+      await openAppPath(page, '/');
+      await waitForFonts(page);
+      await expect(page.getByTestId('project-health')).toBeVisible();
+      const queue = page.getByTestId('waits-on-you');
+      await expect(queue.getByRole('tab')).toHaveCount(0);
+      // Decisions and follow-up work are both on screen at once. The columns sit side by side when the card is wide, and stack when it is narrow.
+      await expect(queue.getByTestId('waits-col-decide')).toBeVisible();
+      await expect(queue.getByTestId('waits-col-follow')).toBeVisible();
+      await expect(queue.getByTestId('waits-breakdown')).toHaveCount(0);
+      await expect(queue.getByTestId('waits-howcounted')).toHaveCount(0);
+      // The quiet labels sit above the figures (Position) and above the list links (Lists), in that reading order.
+      const blocks = await layout(page, [FIGURES, byId('project-health'), byId('group-label-position'), byId('group-label-lists'), byId('billing'), byId('work-orders-tile')]);
+      const position = blocks[byId('group-label-position')];
+      const lists = blocks[byId('group-label-lists')];
+      const kpi = blocks[FIGURES];
+      const billing = blocks[byId('billing')];
+      const workOrders = blocks[byId('work-orders-tile')];
+      expect(position.y).toBeLessThan(kpi.y);
+      expect(lists.y).toBeGreaterThan(billing.y);
+      expect(lists.y).toBeLessThan(workOrders.y);
+      // Every Status pill in Project health ends inside the card, so none is cut at the cell edge.
+      const health = blocks[byId('project-health')];
+      const pills = page.getByTestId('project-health').locator('td [title]');
+      for (const pill of await pills.all()) {
+        const rect = (await pill.boundingBox())!;
+        expect(rect.x + rect.width).toBeLessThanOrEqual(health.x + health.width + 1);
+      }
     });
 
     test('a waiting row opens its existing destination', async ({ page }) => {
@@ -61,12 +114,19 @@ for (const email of ['exec@acme.test', 'admin@acme.test']) {
       await openAppPath(page, '/');
       await waitForFonts(page);
       const queue = page.getByTestId('waits-on-you');
-      await expect(queue).toBeVisible();
+      await expect(queue).toBeVisible({ timeout: 20_000 });
+      // The queue fills in as its reads land and the first link changes with it: take the link once its address stops changing.
       const row = queue.getByRole('link').first();
-      const href = await row.getAttribute('href');
+      let href = await row.getAttribute('href');
+      await expect(async () => {
+        const before = href;
+        await page.waitForTimeout(750);
+        href = await row.getAttribute('href');
+        expect(href).toBe(before);
+      }).toPass({ timeout: 20_000 });
       expect(href).toMatch(/^\//);
       await row.click();
-      await expect(page).toHaveURL(new RegExp(href!.split('?')[0]));
+      await expect(page).toHaveURL(new RegExp(`^https?://[^/]+${href!.split('?')[0]}`));
     });
   });
 }
@@ -78,9 +138,10 @@ test('Finance keeps its dashboard order: waits, project health, then the figures
   await openAppPath(page, '/');
   await waitForFonts(page);
   await expect(page.getByTestId('project-health')).toBeVisible();
-  const waits = await box(page, 'waits-on-you');
-  const health = await box(page, 'project-health');
-  const kpi = (await figures(page).boundingBox())!;
+  const blocks = await layout(page, [FIGURES, byId('project-health'), byId('waits-on-you')]);
+  const waits = blocks[byId('waits-on-you')];
+  const health = blocks[byId('project-health')];
+  const kpi = blocks[FIGURES];
   expect(waits.y).toBeLessThan(health.y);
   expect(health.y).toBeLessThan(kpi.y);
   // Project health keeps its own full-width row: waits sits above it, not beside it.

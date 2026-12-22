@@ -136,7 +136,7 @@ describe('AC-IXD-PIPE-W5-C5 — Projects toolbar Engineer scope (N19)', () => {
   it('AC-IXD-PIPE-W5-C5-N19-3: Engineer toolbar STILL shows the status SegFilter tabs (not removed)', () => {
     renderAs('Engineer');
     // Status filter tabs should be present
-    expect(screen.getByRole('tab', { name: /^all$/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^all( \d+)?$/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /my projects/i })).toBeInTheDocument();
   });
 

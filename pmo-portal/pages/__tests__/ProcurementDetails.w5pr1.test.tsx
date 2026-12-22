@@ -403,14 +403,14 @@ describe('AC-IXD-PROC-W5-1 (c): SoD-blocked state — no decision actions, the r
     // u-alice (currentUser) is both Finance role AND the requester → SoD blocked
     detailState.data = { ...selfRequestedBase };
     renderPage();
-    // fix-waiting item 3: it names who it waits for instead of a bare "Waiting for approval".
-    expect(screen.getByText(/^waiting for /i)).toBeInTheDocument();
+    // The held line names who decides and the step.
+    expect(screen.getByTestId('procurement-holder')).toHaveTextContent('Held by project manager or Finance. Next: approve it or return it.');
   });
 
   it('JOB-WAIT-3: the requester sees the named approver and the kind of approver from the route the database computed', () => {
     detailState.data = { ...selfRequestedBase, approvalRoute: { procurementId: 'p1', route: 'org', reason: 'exceeds_line', approvers: [{ id: 'u-ani', fullName: 'Ani Wijaya' }], requestAmount: 1, lineBudget: null, lineUsed: null } };
     renderPage();
-    expect(screen.getByText('Waiting for Ani Wijaya, senior approver')).toBeInTheDocument();
+    expect(screen.getByTestId('procurement-holder')).toHaveTextContent('Held by Ani Wijaya, senior approver. Next: approve it or return it. Only Ani Wijaya, senior approver can do this.');
   });
 
   it('AC-IXD-PROC-W5-1c: SoD-blocked state has NO Approve/Reject in the header actions or its menu', async () => {

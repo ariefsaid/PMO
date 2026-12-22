@@ -57,7 +57,7 @@ export type ProjectWithRefs = ProjectRow & {
 // `profiles` since 0177 added `contract_value_set_by` (the money-SoD witness) alongside
 // `project_manager_id`, and PostgREST refuses an ambiguous embed rather than guessing — so the
 // unqualified `pm:profiles(full_name)` this used to be turned EVERY projects query into an error.
-// Not a slow page: "Couldn't load projects". 19 e2e specs went red across projects, tasks,
+// Not a slow page: 'Projects could not be loaded.'. 19 e2e specs went red across projects, tasks,
 // timesheets, documents, kanban and the pipeline, because they all list projects somewhere.
 //
 // ADDING A FOREIGN KEY IS A BREAKING CHANGE TO EVERY UNQUALIFIED EMBED OF ITS TARGET. Nothing

@@ -5,7 +5,10 @@ import { useQueueBack } from '@/src/hooks/useRowReturn';
 import { useTranslation } from 'react-i18next';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
+import { cn } from '@/src/components/shadcn/cn';
+import { buttonVariants } from '@/src/components/shadcn/button';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
@@ -287,7 +290,7 @@ const WorkOrderDetail: React.FC = () => {
     issues: t('pageIndex.issues', 'Issues'),
     tasks: t('pageIndex.tasks', 'Tasks'),
   };
-  const backLabel = t('back', 'Work orders');
+  const backLabel = projectId ? t('backToProject', 'Project') : t('back', 'Work orders');
   const goBack = useQueueBack(() => navigate(projectId ? `/projects/${encodeURIComponent(projectId)}/orders?wo=${encodeURIComponent(id ?? '')}` : '/work-orders'));
 
   const acceptances = useMemo(() => (bastList.data ?? []).filter((a) => a.work_order_id === id), [bastList.data, id]);
@@ -339,13 +342,28 @@ const WorkOrderDetail: React.FC = () => {
   const issuedHolderName = row.responsible_person_id
     ? row.responsible_person?.full_name?.trim()
     : project?.pm?.full_name?.trim();
-  const issuedHolder = issuedHolderName
-    ? t('holder.issued', 'Held by {{holder}}. Next: complete close-out checks.', { holder: issuedHolderName })
-    : row.responsible_person_id
-      ? t('holder.engineerUnavailable', 'Assigned site engineer is not available to show. Next: complete close-out checks.')
-      : !project || project.project_manager_id
-        ? t('holder.managerUnavailable', 'Project manager is not available to show. Next: complete close-out checks.')
-        : t('holder.none', 'No site engineer or project manager is assigned. Next: complete close-out checks.');
+  const closeoutNext = t('holder.nextCloseout', 'complete close-out checks.');
+  const canIssue = may('transition', 'workOrder');
+  // Who can act is read from the people the database names for the issue step, never from a fixed list.
+  const whoCanAct = !canIssue && waitingNames.length ? [waitingNames.join(separator), waitingRoles.join(separator)].filter(Boolean).join(', ') : null;
+  let holderProps: RecordHolderLineProps | null = null;
+  if (row.status === 'Issued') {
+    holderProps = issuedHolderName
+      ? { holder: issuedHolderName, role: row.responsible_person_id ? t('holder.roleEngineer', 'site engineer') : t('holder.roleManager', 'project manager'), next: closeoutNext }
+      : { next: closeoutNext, unavailable: row.responsible_person_id
+        ? t('holder.engineerUnavailable', 'Assigned site engineer is not available to show.')
+        : !project || project.project_manager_id
+          ? t('holder.managerUnavailable', 'Project manager is not available to show.')
+          : t('holder.none', 'No site engineer or project manager is assigned.') };
+  } else if (issueWaitingApplies) {
+    holderProps = issueWaiting.isError ? { state: 'failed', onRetry: () => void issueWaiting.refetch() }
+      : issueWaiting.isPending || !checksReady ? { state: 'loading' }
+        : { holder: waitingHolder || undefined, next: t('holder.nextIssue', 'issue work order.'), whoCanAct };
+  } else if (row.status === 'Closed' || row.status === 'Cancelled') {
+    holderProps = row.status === 'Cancelled' && may('create', 'workOrder')
+      ? { noHolder: true, next: t('holder.nextReplace', 'create a replacement work order if the work continues.') }
+      : {};
+  }
   const orgId = currentUser?.org_id;
   // Pointer over or focus on a tab starts that tab's reads, so opening it is instant (read from the tab's id; the Tabs component stays shared and untouched).
   const prefetchFromTab = (e: React.SyntheticEvent) => {
@@ -400,6 +418,7 @@ const WorkOrderDetail: React.FC = () => {
       <AreaHelpProvider>{(help, notes) => (<>
       <RecordShell<Area>
         parentInBreadcrumb
+        backOnPhone
         trail={[
           { label: t('common:shell.nav.projects', 'Projects'), href: '/projects' },
           ...(project ? [{ label: project.name, href: `/projects/${row.project_id}` }] : []),
@@ -408,29 +427,38 @@ const WorkOrderDetail: React.FC = () => {
         // The page's ONE help control sits at the end of the title row (the record pattern); the
         // definitions belong to the open area, so it is built here where the provider hands them over.
         header={
-          <div data-first-content="ready"><RecordHeader panelInset actionsOnTitleRow showAllStats dockPrimaryOnMobile name={row.title}
+          <div data-first-content="ready"><RecordHeader panelInset actionsOnTitleRow showAllStats dockPrimaryOnMobile statusBelowMetaOnMobile name={row.title}
             leading={row.status === 'Cancelled' ? <WorkOrderCancellation id={row.id} reason={row.cancel_reason} at={row.cancelled_at} /> : undefined}
             status={<StatusPill record="workOrder" state={row.status} />}
             meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>{row.wo_number ?? t('notNumbered', 'Not yet numbered')}</span>
               {row.client_po_number && <span>{t('clientPo', 'Client PO {{po}}', { po: row.client_po_number })}</span>}
             </span>}
-            holderEnd={<button type="button" className="touch-target font-medium text-primary-text hover:underline" onClick={() => setHistoryOpen(true)}>{t('history.title', 'History')}</button>}
-            holder={row.status === 'Issued' ? <p data-testid="wo-issued-holder">{issuedHolder}</p> : issueWaitingApplies && (issueWaiting.isError ? <p data-testid="wo-issue-waiting">{t('holder.failed', 'Could not load who holds this work order.')} <button type="button" onClick={() => void issueWaiting.refetch()} className="font-medium text-primary-text hover:underline">{t('common:ui.listState.retry', 'Retry')}</button></p> : issueWaiting.isPending || !checksReady ? <span role="status" aria-label={t('holder.loading', 'Loading holder')}><span aria-hidden="true" className="block h-5 w-48 animate-pulse rounded bg-muted" /></span> : waitingHolder ? <p data-testid="wo-issue-waiting">{t('holder.assigned', 'Held by {{holder}}. Next: issue work order.', { holder: waitingHolder })}</p> : null)}
+            holder={holderProps ? <RecordHolderLine testId={row.status === 'Issued' ? 'wo-issued-holder' : 'wo-issue-waiting'} {...holderProps} onHistory={() => setHistoryOpen(true)} /> : undefined}
             primaryAction={decision.primaryAction}
             menuItems={decision.menuItems.length > 0 ? decision.menuItems : undefined}
-            // #3490: no empty band between the title and its key facts. The shared header spaces the rule and the
-            // facts row 12px apart; on this page that read as a hole, so both take the standard 8px step.
+            // #3490: no empty band between the title and its key facts, so the rule and what follows it take the standard 8px step.
             className="[&>[data-slot=separator]]:mt-2 [&>[data-slot=separator]+div]:mt-2"
+            hiddenFix={t('headerFacts.hiddenFix', 'Ask an administrator for access')}
             stats={[
-              { label: t('project', 'Project'), title: project?.name, value: <Link className="underline" to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link> },
+              { label: t('project', 'Project'), title: project?.name, value: <span className="line-clamp-2"><Link className={cn(buttonVariants({ variant: 'link' }), 'inline h-auto whitespace-normal p-0 text-left font-semibold text-primary-text')} to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link></span> },
               { label: t('client', 'Client'), value: project?.client?.name ?? '—' },
-              { label: t('orderValue', 'Order value'), figure: true, value: maySeePrices ? (row.order_value == null ? <span>— <small>{t('headerFacts.unknown', 'Not yet known')}</small></span> : <span data-testid="wo-order-value">{formatTableMoney(row.order_value, row.currency ?? '') ?? '—'}{Number(row.order_value) === 0 && <small className="block">{t('headerFacts.zeroValue', 'No order value recorded')}</small>}</span>) : <span>—</span> },
-              { label: t('complete', 'Complete'), figure: true, value: allocations.isError || boq.isError || bastList.isError ? <span role="status">{t('headerFacts.progressFailed', 'Could not load progress')}</span> : allocations.isPending || boq.isPending || bastList.isPending || !checksReady ? <span role="status"><span className="sr-only">{t('headerFacts.loading', 'Loading…')}</span><span aria-hidden="true" className="block h-5 w-16 animate-pulse rounded bg-muted" /></span> : progress?.overallPercent == null ? <span>— <small>{t('headerFacts.unknown', 'Not yet known')}</small></span> : <span data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}<small className="block text-xs font-normal text-muted-foreground">{progress.overallPercent === 0 ? t('headerFacts.zeroProgress', 'No progress recorded') : t('headerFacts.progressBasis', 'By contract value')}</small></span> },
-            ]}>{!maySeePrices && <span>{t('headerFacts.hiddenValue', 'Order value is hidden for your role. Ask an administrator for access.')}</span>}</RecordHeader></div>
+              !maySeePrices
+                ? { label: t('orderValue', 'Order value'), value: null, state: 'hidden' as const }
+                : row.order_value == null
+                  ? { label: t('orderValue', 'Order value'), value: null, state: 'unknown' as const, caption: t('headerFacts.unknown', 'Not yet known') }
+                  : { label: t('orderValue', 'Order value'), figure: true, value: <span data-testid="wo-order-value">{formatTableMoney(row.order_value, row.currency ?? '') ?? '—'}</span>, caption: Number(row.order_value) === 0 ? t('headerFacts.zeroValue', 'No order value recorded') : undefined },
+              allocations.isError || boq.isError || bastList.isError
+                ? { label: t('complete', 'Complete'), value: null, state: 'failed' as const }
+                : allocations.isPending || boq.isPending || bastList.isPending || !checksReady
+                  ? { label: t('complete', 'Complete'), value: null, state: 'loading' as const }
+                  : progress?.overallPercent == null
+                    ? { label: t('complete', 'Complete'), value: null, state: 'unknown' as const, caption: t('headerFacts.unknown', 'Not yet known') }
+                    : { label: t('complete', 'Complete'), figure: true, value: <span data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span>, caption: progress.overallPercent === 0 ? t('headerFacts.zeroProgress', 'No progress recorded') : t('headerFacts.progressBasis', 'By contract value') },
+            ]}></RecordHeader></div>
         }
         beforeTabs={
-          <div data-testid="wo-record-band" className="mb-[var(--space-section)] empty:hidden">
+          <div data-testid="wo-record-band" className="mb-[var(--space-panel-gap)] empty:hidden">
             <WorkOrderAheadBadge workOrderId={row.id} alertCount={row.counts.materialAlerts} href={`/projects/${encodeURIComponent(row.project_id)}/orders?wo=${encodeURIComponent(row.id)}`} />
             <React.Suspense fallback={<ListState variant="loading" testId="wo-band-loading" />}>{recordBand}</React.Suspense>
           </div>
@@ -447,7 +475,7 @@ const WorkOrderDetail: React.FC = () => {
         tabsInsetFirstTab="panel"
         onTabIntent={prefetchFromTab}
       >
-      <div role="tabpanel" id={tabPanelId('wo', area)} aria-labelledby={tabId('wo', area)} data-testid={`wo-area-${area}`} className="pt-4 md:pt-6">
+      <div role="tabpanel" id={tabPanelId('wo', area)} aria-labelledby={tabId('wo', area)} data-testid={`wo-area-${area}`}>
         <AreaNotes notes={notes} />
         <React.Suspense fallback={<ListState variant="loading" testId="wo-area-loading" />}>
         <RecordStack className="[&>[data-near-viewport=seen]:empty]:hidden">

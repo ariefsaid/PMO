@@ -97,7 +97,7 @@ export const BillMatchDrawer: React.FC<BillMatchDrawerProps> = ({ invoiceId, bil
       </Button> : undefined}>
       <div className="space-y-4 p-4 text-sm" data-testid="bill-match">
         {query?.isError ? (
-          <ListState variant="error" title={t('procurement:threeWayMatch.loadError', "Couldn't load this bill's match")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
+          <ListState variant="error" title={t('procurement:threeWayMatch.loadError', "This bill's match could not be loaded.")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
         ) : !match ? (
           <ListState variant="loading" rows={3} />
         ) : <>

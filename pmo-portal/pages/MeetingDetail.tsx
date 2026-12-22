@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
+import { RecordStack } from '@/src/components/blocks/RecordSection';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -96,7 +97,7 @@ const MeetingDetail: React.FC = () => {
         <BackBar label={backLabel} phoneOnly onBack={goBack} />
         <ListState
           variant="error"
-          title={t('meetingDetail.error.title', "Couldn't load meeting")}
+          title={t('meetingDetail.error.title', 'Meeting could not be loaded.')}
           sub={t('meetingDetail.error.sub', 'Something went wrong fetching this meeting.')}
           onRetry={() => query.refetch()}
         />
@@ -195,6 +196,7 @@ const MeetingDetail: React.FC = () => {
     <div data-first-content="ready">
     <RecordShell
       parentInBreadcrumb
+      backOnPhone
       trail={[{ label: tMeetings('title', 'Meetings'), href: '/meetings' }, { label: meeting.title }]}
       back={{ label: backLabel, onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={
@@ -215,12 +217,13 @@ const MeetingDetail: React.FC = () => {
       ariaLabel={t('meetings:record.tabs.label', 'Meeting sections')}
       idBase="meeting-detail"
     >
+      <RecordStack>
       <div
         role="tabpanel"
         id={tabPanelId('meeting-detail', knownTab)}
         aria-labelledby={tabId('meeting-detail', knownTab)}
         data-testid={`meeting-tabpanel-${knownTab}`}
-        className="pt-4 md:pt-6"
+        className="flex flex-col gap-[var(--space-panel-gap)] empty:hidden"
       >
       <div hidden={knownTab !== 'minutes'}>
         <MeetingMinutes
@@ -263,6 +266,7 @@ const MeetingDetail: React.FC = () => {
         grantsQuery={grantsQuery}
         onError={onMutationError}
       />
+      </RecordStack>
 
       {actionLine !== null && (
         <ActionItemModal

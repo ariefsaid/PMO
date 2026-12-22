@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordStack } from '@/src/components/blocks/RecordSection';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -170,7 +171,7 @@ const CompanyDetail: React.FC = () => {
         <BackBar label={t('companyDetail.backToCompanies', 'Companies')} phoneOnly onBack={goBack} />
         <ListState
           variant="error"
-          title={t('companyDetail.error.title', "Couldn't load company")}
+          title={t('companyDetail.error.title', 'Company could not be loaded.')}
           sub={t('companyDetail.error.sub', 'Something went wrong fetching this company.')}
           onRetry={() => query.refetch()}
         />
@@ -238,8 +239,9 @@ const CompanyDetail: React.FC = () => {
   return (
     <RecordShell
       headerCard
-      sidePanel={knownTab === 'overview' ? <div className="pt-4 md:pt-6"><AccountActivityCard companyId={company.id} onAddContact={canCreateContact ? () => setAddContactOpen(true) : undefined} /></div> : undefined}
+      sidePanel={knownTab === 'overview' ? <div><AccountActivityCard companyId={company.id} onAddContact={canCreateContact ? () => setAddContactOpen(true) : undefined} /></div> : undefined}
       parentInBreadcrumb={canOpenBreadcrumbParent('/companies', breadcrumbRole)}
+      backOnPhone
       trail={[{ label: t('companyDetail.backToCompanies', 'Companies'), href: '/companies' }, { label: companyDisplayName(company) }]}
       back={{ label: t('companyDetail.backToCompanies', 'Companies'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
@@ -276,15 +278,16 @@ const CompanyDetail: React.FC = () => {
       ariaLabel={t('crm:companyRecord.tabs.label', 'Company sections')}
       idBase="company-detail"
     >
+      <RecordStack>
       <div
         role="tabpanel"
         id={tabPanelId('company-detail', knownTab)}
         aria-labelledby={tabId('company-detail', knownTab)}
         data-testid={`company-tabpanel-${knownTab}`}
-        className="pt-4 md:pt-6"
+        className="flex flex-col gap-[var(--space-panel-gap)] empty:hidden"
       >
 
-      {!ownershipReady && <p className="mb-3 text-sm text-muted-foreground">{ownership.mode === 'error' ? t('crm:ownershipError', 'Ownership could not be loaded. Try again.') : t('crm:ownershipChecking', 'Checking ownership…')}{ownership.mode === 'error' && <Button variant="ghost" size="sm" onClick={ownership.retry}>{t('crm:retry', 'Retry')}</Button>}</p>}
+      {!ownershipReady && <p className="text-sm text-muted-foreground">{ownership.mode === 'error' ? t('crm:ownershipError', 'Ownership could not be loaded. Try again.') : t('crm:ownershipChecking', 'Checking ownership…')}{ownership.mode === 'error' && <Button variant="ghost" size="sm" onClick={ownership.retry}>{t('crm:retry', 'Retry')}</Button>}</p>}
       {knownTab === 'overview' && (
         <>
       {/* #876 slice 2 (OD-VWH-1): the vendor's default tax treatment pre-fills its bills. */}
@@ -293,7 +296,7 @@ const CompanyDetail: React.FC = () => {
       {company.type === 'Vendor' && <SupplyRiskCard company={company} />}
 
       {/* The customer's aging doorway belongs to the account, not to a collection of its own. */}
-      {company.type === 'Client' && canViewSalesInvoices && <CompanyCollections companyId={company.id} />}
+      {company.type === 'Client' && canViewSalesInvoices && <div className="[&>section]:mb-0"><CompanyCollections companyId={company.id} /></div>}
 
         </>
       )}
@@ -327,7 +330,8 @@ const CompanyDetail: React.FC = () => {
       </div>
 
       {/* #719 (spec D5): read-only change history — record-wide, so it sits under the tabs on every one. */}
-      <HistorySection entityType="company" entityId={company.id} />
+      <HistorySection entityType="company" entityId={company.id} className="mt-0" />
+      </RecordStack>
 
       {/* T14: Add contact modal — the ONE shared contact form in its locked-company mode
           (PGA02-005/OE02R01-002): company_id pre-filled and locked to this record. */}

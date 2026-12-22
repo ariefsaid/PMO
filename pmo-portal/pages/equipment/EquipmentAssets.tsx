@@ -1,6 +1,8 @@
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
+import { RecordNameCell } from '@/src/components/blocks/RecordNameCell';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { listCountText } from '@/src/lib/ui/listCount';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -73,8 +75,8 @@ const EquipmentAssetsPage: React.FC = () => {
   };
 
   const columns: Column<EquipmentAssetRow>[] = [
-    { key: 'code', header: t('equipment:assets.code', 'Code'), kind: 'primary', rowHeader: true, cell: (a) => <span className="record-id font-semibold text-foreground">{a.code}</span> },
-    { key: 'name', header: t('equipment:assets.name', 'Name'), cell: (a) => <span>{a.name}</span> },
+    { key: 'name', header: t('equipment:assets.name', 'Name'), kind: 'primary', rowHeader: true, primaryTitle: (a) => a.name, cell: (a) => <RecordNameCell name={a.name} code={a.code} strong />, exportValue: (a) => a.name },
+    { key: 'code', header: t('equipment:assets.code', 'Code'), defaultHidden: true, cell: (a) => <span className="record-id">{a.code}</span>, sortValue: (a) => a.code, exportValue: (a) => a.code },
     { key: 'ownership', header: t('equipment:assets.ownership', 'Owned or rented'), cell: (a) => (a.ownership === 'rented' ? t('equipment:assets.rented', 'Rented') : t('equipment:assets.owned', 'Owned')) },
     { key: 'unit', header: t('equipment:assets.unit', 'Default unit'), cell: (a) => unitLabel(t, a.default_unit) },
     { key: 'ref', header: t('equipment:assets.externalRef', 'ERP reference'),
@@ -95,8 +97,8 @@ const EquipmentAssetsPage: React.FC = () => {
       sectionNavigation={<EquipmentNavigation />}
       title={t('equipment:assets.title', 'Assets')}
       count={matchingTotal}
-      toolbarCount={filtering && !hasNextPage && matchingTotal !== undefined && (exactTotal === undefined || exactTotal === loaded.length)
-        ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: rows.length, total: exactTotal ?? loaded.length })
+      toolbarCount={!hasNextPage && matchingTotal !== undefined && (exactTotal === undefined || exactTotal === loaded.length)
+        ? listCountText(t, { shown: rows.length, total: exactTotal ?? loaded.length, noun: t('equipment:assets.countNoun', { count: exactTotal ?? loaded.length, defaultValue_one: 'asset', defaultValue_other: 'assets' }) })
         : undefined}
       countLine={matchingTotal !== undefined ? t('equipment:assets.countLine', { count: matchingTotal, defaultValue_one: '{{count}} asset', defaultValue_other: '{{count}} assets' })
         : !isPending && !isError && hasNextPage && !partialMiss ? t('equipment:assets.loadedCount', { count: loaded.length, defaultValue: '{{count}} assets loaded, more available' }) : undefined}
@@ -143,7 +145,7 @@ const EquipmentAssetsPage: React.FC = () => {
       {problem && <p role="alert" className="mb-3 text-destructive-text">{problem}</p>}
       {isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!isPending && ((isError && !isFetchNextPageError) || !data) && (
-        <ListState variant="error" title={t('equipment:assets.error', "Couldn't load equipment assets")}
+        <ListState variant="error" title={t('equipment:assets.error', 'Equipment assets could not be loaded.')}
           sub={t('equipment:assets.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void refetch()}
           retryLabel={t('equipment:usage.retry', 'Retry')} />
       )}
@@ -163,18 +165,18 @@ const EquipmentAssetsPage: React.FC = () => {
             total={matchingTotal}
             hasMore={Boolean(hasNextPage)}
             isLoadingMore={isFetchingNextPage}
-            loadMoreError={isFetchNextPageError ? { title: t('equipment:assets.loadMoreFailed', "Couldn't load more assets") } : undefined}
+            loadMoreError={isFetchNextPageError ? { title: t('equipment:assets.loadMoreFailed', 'More assets could not be loaded.') } : undefined}
             onLoadMore={() => void fetchNextPage()}
             loadMoreLabel={t('equipment:assets.loadMore', 'Load more')}
             groupBy={group === 'none' ? undefined : (a) => (a.ownership === 'rented' ? t('equipment:assets.rented', 'Rented') : t('equipment:assets.owned', 'Owned'))}
             groupHeaderSpan
             state={rows.length === 0 ? 'empty' : undefined}
+            recordName={t('equipment:assets.recordName', 'assets')}
+            filteredEmpty={filtering && !partialMiss ? { onClearFilters: () => { setSearch(''); setOwnership(''); setUnit(''); } } : undefined}
             emptyTitle={!filtering ? t('equipment:assets.empty', 'No assets yet')
-              : partialMiss ? t('equipment:assets.noLoadedMatch', 'No loaded assets match')
-              : t('equipment:assets.noMatch', 'No assets match')}
+              : t('equipment:assets.noLoadedMatch', 'No loaded assets match')}
             emptySub={!filtering ? t('equipment:assets.emptySub', 'Add the machines crews log their hours against.')
-              : partialMiss ? t('equipment:assets.noLoadedMatchSub', 'More assets can be searched. Load more to keep looking.')
-              : t('equipment:assets.noMatchSub', 'Change or clear the search and filters.')}
+              : t('equipment:assets.noLoadedMatchSub', 'More assets can be searched. Load more to keep looking.')}
             emptyAction={partialMiss
               ? { label: t('equipment:assets.loadMore', 'Load more'), onClick: () => { if (!isFetchingNextPage) void fetchNextPage(); } }
               : !filtering && may('create', 'equipmentAsset', writeCtx)

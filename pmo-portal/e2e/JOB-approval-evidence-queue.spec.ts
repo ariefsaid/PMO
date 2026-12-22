@@ -1,7 +1,7 @@
 // @e2e-isolation: self-isolated — creates and removes its own project and purchase requests.
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
-import { login, requireServiceRoleKey, visibleToast } from './helpers';
+import { login, requireServiceRoleKey, decisionOutcome } from './helpers';
 import { managedProject } from './support/managedProject';
 
 const manager = '00000000-0000-0000-0000-0000000000a2';
@@ -35,13 +35,13 @@ test('a project manager approves and returns purchases while the next evidence o
     const bar = page.getByTestId('decision-bar');
     await bar.getByRole('button', { name: /^(approve|setujui)$/i }).click();
     await page.getByRole('dialog').getByRole('button', { name: /^(approve|setujui)$/i }).click();
-    await expect(visibleToast(page, 'Procurement approved')).toContainText(titles[0]);
+    await expect(decisionOutcome(page, 'Procurement approved')).toContainText(titles[0]);
     await expect(pane.getByRole('heading', { name: titles[1] })).toBeVisible();
     await bar.getByRole('button', { name: /^(return|kembalikan)$/i }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('textbox').fill('Please revise the requested quantity.');
     await dialog.getByRole('button', { name: /^(return|kembalikan)$/i }).click();
-    await expect(visibleToast(page, 'Procurement returned')).toContainText(titles[1]);
+    await expect(decisionOutcome(page, 'Procurement returned')).toContainText(titles[1]);
     await expect(pane.getByRole('heading', { name: titles[2] })).toBeVisible();
     const rows = await db.from('procurements').select('id,status').in('id', ids);
     expect(rows.error).toBeNull();

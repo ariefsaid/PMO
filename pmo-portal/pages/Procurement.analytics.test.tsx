@@ -122,7 +122,7 @@ describe('Procurement: empty_state_seen fires when there are zero requests (FIX 
   it('AC: renders the empty ListState and fires empty_state_seen with state_id/role/module', async () => {
     procState.data = [];
     renderPage();
-    expect(screen.getByText('No procurements yet')).toBeInTheDocument();
+    expect(screen.getByText('No procurements yet.')).toBeInTheDocument();
     // The facade is loaded lazily (ListState defers the analytics chunk off the first paint).
     await waitFor(() => expect(analytics.trackEmptyStateSeen).toHaveBeenCalledWith(
       'procurement-empty',

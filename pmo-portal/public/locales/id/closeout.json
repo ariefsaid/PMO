@@ -1,6 +1,6 @@
 {
   "title": "Daftar periksa penutupan",
-  "loadError": "Daftar periksa penutupan tidak dapat dimuat",
+  "loadError": "Daftar periksa penutupan tidak dapat dimuat.",
   "remaining": "Butir wajib belum selesai: {{count}}. $t(common:terms.clientWorkOrder) ini baru dapat ditutup setelah semua butir wajib selesai.",
   "complete": "Semua butir wajib sudah selesai. $t(common:terms.clientWorkOrder) ini dapat ditutup.",
   "closedBy": "Ditutup {{date}} oleh {{name}}.",
@@ -59,7 +59,7 @@
     "save": "Simpan daftar periksa",
     "saved": "Daftar periksa penutupan tersimpan",
     "savedSub": "$t(common:terms.clientWorkOrder) yang diterbitkan mulai sekarang memakai daftar ini.",
-    "loadError": "Daftar periksa penutupan tidak dapat dimuat",
+    "loadError": "Daftar periksa penutupan tidak dapat dimuat.",
     "retry": "Coba lagi",
     "readOnlyNote": "Hanya Admin yang dapat mengubah daftar periksa.",
     "limit": "Paling banyak 20 butir.",

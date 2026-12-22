@@ -14,7 +14,7 @@
   "amount": {
     "approveTitle": "Approve the proposed limit?",
     "current": "Current limit: {{amount}}",
-    "error": "Couldn't load the limit changes",
+    "error": "The limit changes could not be loaded.",
     "history": {
       "amount": "Amount",
       "date": "Date",
@@ -33,7 +33,7 @@
     "title": "Limit"
   },
   "approvals": {
-    "error": "Couldn't load site cash awaiting you",
+    "error": "Site cash awaiting you could not be loaded.",
     "errorSub": "Everything else below is unaffected.",
     "heading": "Site cash awaiting you ({{count}})",
     "label": "Site cash awaiting you",
@@ -71,7 +71,7 @@
     "requestTitle": "Request a top-up?"
   },
   "counts": {
-    "error": "Couldn't load counts",
+    "error": "Counts could not be loaded.",
     "none": "No cash count recorded yet.",
     "title": "Cash counts",
     "loading": "Loading cash counts…",
@@ -82,15 +82,16 @@
   "note": {
     "readFull": "Read full note"
   },
+  "holder": {
+    "unavailable": "The custodian is not available to show."
+  },
   "detail": {
     "active": "Active",
     "back": "Site cash",
-    "custodian": "Custodian: {{name}}",
-    "errorTitle": "Couldn't load this site cash",
+    "errorTitle": "This site cash could not be loaded.",
     "notFound": "Site cash not found",
     "notFoundSub": "It doesn't exist, or you don't have access to it.",
     "position": "Position",
-    "positionError": "Couldn't load the cash position",
     "positionErrorSub": "No figure is shown and actions are paused until the position loads.",
     "archived": "Archived",
     "floatRef": "Ref. {{id}}",
@@ -142,10 +143,10 @@
     "description": "Cash held on site, per project: what is in hand, what is out as advances and what is waiting for a top-up.",
     "empty": "No site cash yet",
     "emptySub": "Finance or an Admin sets up site cash for a project and names its custodian.",
-    "error": "Couldn't load site cash",
+    "error": "Site cash could not be loaded.",
     "errorSub": "The request failed. Check your connection and try again.",
-    "custodianFilterError": "Couldn't load custodian filters",
-    "projectFilterError": "Couldn't load project filters",
+    "custodianFilterError": "Custodian filters could not be loaded.",
+    "projectFilterError": "Project filters could not be loaded.",
     "positionUnavailable": "Unavailable",
     "rowLabel": "Open {{project}}",
     "search": "Search site cash",
@@ -166,12 +167,12 @@
       "keep": "Keep plan"
     },
     "drawn": "Drawn",
-    "error": "Couldn't load plans",
+    "error": "Plans could not be loaded.",
     "exception": "Out of plan",
     "exceptions": "Exceptions",
     "hideLines": "Hide lines",
     "late": "Approved after the month began",
-    "linesError": "Couldn't load the plan lines",
+    "linesError": "The plan lines could not be loaded.",
     "month": "Month",
     "new": "New plan",
     "nextMonth": "Next month ({{month}})",
@@ -219,11 +220,11 @@
     "pending": "Posting to ERP",
     "failed": "ERP posting failed",
     "uncertain": "ERP posting unconfirmed",
-    "error": "Couldn't load the ERP posting status",
+    "error": "The ERP posting status could not be loaded.",
     "truncated": "Showing posting status for the first {{count}} movements only."
   },
   "receipts": {
-    "error": "Couldn't load these records",
+    "error": "These records could not be loaded.",
     "inRequest": "Paid, in a top-up request",
     "none": "Nothing has been charged to this site cash yet.",
     "replenished": "Paid, topped up",
@@ -244,7 +245,7 @@
   "rep": {
     "actions": "Actions",
     "amount": "Amount",
-    "error": "Couldn't load top-ups",
+    "error": "Top-ups could not be loaded.",
     "funding": "Funding",
     "kind": "Type",
     "none": "No top-ups yet",
@@ -289,7 +290,7 @@
     "noPrices": "Add the lines yourself in the plan.",
     "nothingToStart": "To start a plan, a request needs a purpose and a visible total above zero in {{currency}}.",
     "skipped": "{{count}} request(s) with no purpose, no visible price or another currency are not counted in the plan.",
-    "error": "Couldn't load the open purchase requests",
+    "error": "The open purchase requests could not be loaded.",
     "noPurpose": "No purpose set",
     "noWorkOrder": "No work order",
     "truncated": "Showing the first {{count}} lines only.",

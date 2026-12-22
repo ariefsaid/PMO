@@ -88,7 +88,7 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
     </div>
     <div className="min-w-0 space-y-3">
     {rows.length > 0 && addButton}
-    {query.isError && <ListState variant="error" title={t('workOrders:lists.loadError', "Couldn't load the list")} onRetry={() => void query.refetch()} />}
+    {query.isError && <ListState variant="error" title={t('workOrders:lists.loadError', 'The list could not be loaded.')} onRetry={() => void query.refetch()} />}
     {!query.data && !drafts.changes.size ? (
       <ListState variant="loading" rows={2} />
     ) : rows.length === 0 ? (

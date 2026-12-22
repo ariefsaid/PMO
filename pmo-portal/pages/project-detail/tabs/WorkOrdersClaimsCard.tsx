@@ -142,7 +142,7 @@ const WorkOrdersClaimsCard: React.FC<{
           state={claimsRead.isPending ? 'loading' : claimsRead.isError ? 'error' : claimRows.length === 0 ? 'empty' : undefined}
           emptyTitle={t('projectDetail.billing.claims.empty', 'No billing claims yet')}
           emptySub={emptySub}
-          errorTitle={t('projectDetail.billing.claims.error', 'Couldn’t load the billing claims')}
+          errorTitle={t('projectDetail.billing.claims.error', 'The billing claims could not be loaded.')}
           errorSub={t('projectDetail.billing.claims.errorSub', 'Retry, or reopen the project.')}
           onRetry={() => void claimsRead.refetch()}
           cardBelow={1000}
@@ -233,7 +233,7 @@ export const WorkOrdersOrderlessInvoices: React.FC<{
           </p>
         ) : invoicesRead.isError ? (
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="alert">
-            <span>{t('projectDetail.cascade.invoiceError', "Couldn't load invoice figures.")}</span>
+            <span>{t('projectDetail.cascade.invoiceError', 'Invoice figures could not be loaded.')}</span>
             <button type="button" className="touch-target min-h-8 rounded-sm text-primary-text underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" onClick={() => void invoicesRead.refetch()}>{t('common.retry', 'Retry')}</button>
           </p>
         ) : <>

@@ -52,7 +52,7 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
     const fresh = await query.refetch();
     if (!permission.current || fresh.isError || !fresh.data || !baseline.current || listConflict(baseline.current, fresh.data, applied)) {
       if (fresh.data && !fresh.isError && baseline.current && listConflict(baseline.current, fresh.data, applied)) setApplied([]);
-      setError(fresh.isError ? t('admin.loadError', "Couldn't load the list") : t('crews:stale', 'Someone changed this since you opened it. Reload and try again.'));
+      setError(fresh.isError ? t('admin.loadError', 'The list could not be loaded.') : t('crews:stale', 'Someone changed this since you opened it. Reload and try again.'));
       throw new Error('List is unavailable or changed');
     }
     if (!permission.current) throw new Error('Permission changed');
@@ -136,7 +136,7 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
 
   const run = async (work: () => Promise<unknown>, after?: () => void) => {
     setError(undefined);
-    if (!canManage || query.isError || !query.data) { setError(t('admin.loadError', "Couldn't load the list")); return; }
+    if (!canManage || query.isError || !query.data) { setError(t('admin.loadError', 'The list could not be loaded.')); return; }
     try { await work(); after?.(); toast(t('admin.saved', 'List saved'), undefined, 'success'); }
     catch (err) {
       setError(message(err));
@@ -148,7 +148,7 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
       <h3 className="text-base font-semibold">{title}</h3>
       {dirty && blocked && <FieldError id={`safety-list-blocked-${kind}`}>{!canManage ? t('common:ui.accessDenied.title') : t('crews:stale', 'Someone changed this since you opened it. Reload and try again.')}</FieldError>}
       {error && <FieldError id={`safety-list-error-${kind}`}>{error}</FieldError>}
-      {query.isError && <ListState variant="error" title={t('admin.loadError', "Couldn't load the list")} onRetry={() => void query.refetch()} />}
+      {query.isError && <ListState variant="error" title={t('admin.loadError', 'The list could not be loaded.')} onRetry={() => void query.refetch()} />}
       {!lastRows.current && query.isError ? null : !lastRows.current ? (
         <ListState variant="loading" rows={2} />
       ) : rows.length === 0 && additions.length === 0 ? (
@@ -314,11 +314,11 @@ function SafetyTargetsContent({ canManage, onDirtyChange }: { canManage: boolean
   } : null);
 
   if (!lastTargets.current && query.isPending) return <ListState variant="loading" rows={2} />;
-  if (!lastTargets.current && query.isError) return <ListState variant="error" title={t('summary.targetError', "Could not load safety targets")} onRetry={() => void query.refetch()} />;
+  if (!lastTargets.current && query.isError) return <ListState variant="error" title={t('summary.targetError', 'Safety targets could not be loaded.')} onRetry={() => void query.refetch()} />;
   return (
     <fieldset disabled={busy || !canManage} className="mt-6 min-w-0 space-y-3">
       <h3 className="text-base font-semibold">{t('targets.title', 'Monthly safety targets')}</h3>
-      {query.isError && <ListState variant="error" title={t('summary.targetError', "Could not load safety targets")} onRetry={() => void query.refetch()} />}
+      {query.isError && <ListState variant="error" title={t('summary.targetError', 'Safety targets could not be loaded.')} onRetry={() => void query.refetch()} />}
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!shared) void save(); }}>
         <div className="grid gap-3 md:grid-cols-4">
           {figures.map((figure) => {

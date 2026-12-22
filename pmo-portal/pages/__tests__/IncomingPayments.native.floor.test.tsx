@@ -216,7 +216,7 @@ describe('Incoming payments floor controls', () => {
     h.payments.data = [receipt({ id: 'ip-a', pmo_number: 'RCV-A' }), receipt({ id: 'ip-b', pmo_number: 'RCV-B', cancelled_at: '2026-10-08T00:00:00Z' })];
     const user = userEvent.setup();
     renderPayments('/finance/receivables?view=payments');
-    await user.click(screen.getByRole('tab', { name: 'Cancelled' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Filter by status' }), screen.getByRole('option', { name: /^Cancelled/ }));
     expect(screen.getByText('RCV-B')).toBeInTheDocument();
     expect(screen.queryByText('RCV-A')).not.toBeInTheDocument();
   });

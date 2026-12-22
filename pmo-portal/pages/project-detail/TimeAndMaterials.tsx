@@ -345,7 +345,7 @@ const TimeAndMaterials: React.FC<TimeAndMaterialsProps> = ({ projectId, projectM
   const compactError = 'rounded-none border-0 bg-transparent p-0';
 
   const rateList = rateLines.isPending ? <ListState variant="loading" rows={2} />
-    : rateLines.isError ? <ListState variant="error" title={t('rateCard.loadError', "Couldn't load the rate card")} onRetry={() => void rateLines.refetch()} className={compactError} />
+    : rateLines.isError ? <ListState variant="error" title={t('rateCard.loadError', 'The rate card could not be loaded.')} onRetry={() => void rateLines.refetch()} className={compactError} />
       : rateRows.length === 0 ? <ListState variant="empty" title={t('rateCard.emptyTitle', 'No labour rates yet')} sub={t('rateCard.empty', 'Add a rate before assembling a claim.')} quiet />
         : <ul className="divide-y divide-border" aria-label={t('rateCard.title', 'Rate card')}>
           {rateRows.map((line) => {
@@ -467,7 +467,7 @@ const TimeAndMaterials: React.FC<TimeAndMaterialsProps> = ({ projectId, projectM
             </StatusNotice>}
             {rateLines.data?.truncated && <p role="status" className="mt-2 text-sm text-muted-foreground">{t('rateCard.truncated', 'More than {{limit}} rate lines exist; this list is incomplete.', { limit: LIST_LIMIT })}</p>}
             {assignments.data?.truncated && <p role="status" className="mt-2 text-sm text-muted-foreground">{t('rateCard.assignmentsTruncated', 'Some rate assignments may not be shown.', { limit: LIST_LIMIT })}</p>}
-            {assignments.isError && !rateLines.isError && <ListState variant="error" title={t('rateCard.assignmentError', "Couldn't load rate assignments")} onRetry={() => void assignments.refetch()} className={compactError} />}
+            {assignments.isError && !rateLines.isError && <ListState variant="error" title={t('rateCard.assignmentError', 'Rate assignments could not be loaded.')} onRetry={() => void assignments.refetch()} className={compactError} />}
             {people.isError && <p role="alert" className="mt-2 text-sm text-destructive-text">{t('rateCard.peopleError', "Couldn't load people. Retry before assigning a rate.")}</p>}
           </section>
 
@@ -514,7 +514,7 @@ const TimeAndMaterials: React.FC<TimeAndMaterialsProps> = ({ projectId, projectM
             {actionError && <p role="alert" className="mt-3 text-sm text-destructive-text">{actionError}</p>}
             <div className="mt-3">
               {claims.isPending && <ListState variant="loading" rows={2} />}
-              {claims.isError && <ListState variant="error" title={t('claims.error', "Couldn't load time-and-materials claims")} onRetry={() => void claims.refetch()} className={compactError} />}
+              {claims.isError && <ListState variant="error" title={t('claims.error', 'Time-and-materials claims could not be loaded.')} onRetry={() => void claims.refetch()} className={compactError} />}
               {!claims.isPending && !claims.isError && claimRows.length === 0 && <ListState variant="empty" title={t('claims.empty', 'No time-and-materials claims yet.')} quiet />}
               {claimRows.length > 0 && <ul className="divide-y divide-border">
                 {claimRows.map((claim) => <li key={claim.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -732,7 +732,7 @@ const PrepareSignoffModal: React.FC<PrepareSignoffModalProps> = ({ claim, docume
       setError({ headline: classified.headline, detail: classified.detail });
     });
   };
-  const sourceError = documentsError ? t('signoff.documentsError', "Couldn't load evidence documents") : null;
+  const sourceError = documentsError ? t('signoff.documentsError', 'Evidence documents could not be loaded.') : null;
 
   return <EntityFormModal open title={updating ? t('signoff.prepareAgainTitle', 'Update client sign-off') : t('signoff.prepareTitle', 'Prepare client sign-off')}
     submitLabel={updating ? t('signoff.prepareAgain', 'Prepare sign-off again') : t('signoff.prepare', 'Prepare sign-off')} onSubmit={handleSubmit} onClose={onClose} loading={loading}
@@ -833,7 +833,7 @@ const ClaimDetail: React.FC<ClaimDetailProps> = ({ documents, claim, sources, so
       {claim.status === 'Withdrawn' && sources.some((source) => !source.is_selected) && <p role="status" className="mt-2 text-sm text-muted-foreground">{t('detail.sourcesReleased', 'Released when the claim was withdrawn')}</p>}
       {sourcesTruncated && <p role="status" className="mt-2 text-sm text-muted-foreground">{t('detail.sourcesTruncated', 'Showing {{shown}} of {{total}} source entries.', { shown: sources.length, total: sourcesTotal })}</p>}
       {sourcesPending ? <ListState variant="loading" rows={2} />
-        : sourcesError ? <ListState variant="error" title={t('detail.sourcesError', "Couldn't load source entries")} onRetry={onRetry} />
+        : sourcesError ? <ListState variant="error" title={t('detail.sourcesError', 'Source entries could not be loaded.')} onRetry={onRetry} />
         : sources.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">{t('detail.noSources', 'No source entries are available for this claim.')}</p>
             : <ul className="mt-2 divide-y divide-border">
               {sourceGroups.map((group) => <li key={group.key} className="py-3">

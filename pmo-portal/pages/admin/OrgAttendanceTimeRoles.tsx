@@ -61,7 +61,7 @@ export default function OrgAttendanceTimeRoles() {
           onClick={() => { save.reset(); save.mutate({ secondRecordRoles: second, deciderRoles: decider }, { onSuccess: () => { remoteDraft.acceptSaved(JSON.stringify(roles)); toast(t('admin.attendanceRoles.saved', 'Time record roles saved'), 'success'); } }); }}>
           {t('admin.attendanceRoles.save', 'Save')}
         </Button> : undefined}>
-        {query.isError ? <ListState variant="error" title={t('admin.attendanceRoles.loadError', "Couldn't load the time record roles")} onRetry={() => void query.refetch()} />
+        {query.isError ? <ListState variant="error" title={t('admin.attendanceRoles.loadError', 'The time record roles could not be loaded.')} onRetry={() => void query.refetch()} />
           : query.isPending ? <ListState variant="loading" rows={1} />
           : (
             <>

@@ -3,7 +3,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import { prepareSubcontractJourney } from './support/subcontractJourneySetup';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { requireServiceRoleKey, signIn, pickComboboxOption } from './helpers';
+import { requireServiceRoleKey, signIn, pickComboboxOption, openPurchaseMenu } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import type { Database, TablesInsert } from '../src/lib/supabase/database.types';
 
@@ -128,7 +128,7 @@ test('AC-SCA-001 Finance can bill only the issued quantity', async ({ page }, te
   await signIn(page, 'finance@acme.test');
   await page.goto(`/procurement/${purchaseId}/items`);
   await expect(page.getByTestId('procurement-loading')).not.toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: 'Record another document' }).click();
+    await openPurchaseMenu(page);
     await page.getByRole('menuitem', { name: 'Supplier invoice' }).click();
     const firstBillLines = page.getByTestId('subcontract-bill-lines');
     const firstBillInput = firstBillLines.getByRole('textbox', { name: new RegExp(itemCode) });
@@ -194,7 +194,7 @@ test('AC-SCA-001 Finance bills the revised balance and reconciles the ledger', a
   await signIn(page, 'finance@acme.test');
   await page.goto(`/procurement/${purchaseId}/items`);
   await expect(page.getByTestId('procurement-loading')).not.toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: 'Record another document' }).click();
+    await openPurchaseMenu(page);
     await page.getByRole('menuitem', { name: 'Supplier invoice' }).click();
     const secondBillInput = page.getByTestId('subcontract-bill-lines').getByRole('textbox', { name: new RegExp(itemCode) });
     await expect(secondBillInput).toHaveValue('20');

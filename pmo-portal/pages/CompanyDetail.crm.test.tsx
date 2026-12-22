@@ -441,7 +441,7 @@ describe('CompanyDetail — activity card vs a failed contacts read (PGA02-002)'
     renderPage();
     expect(screen.queryByText(/add a contact to start logging activity/i)).not.toBeInTheDocument();
     // The card names the read failure and offers the retry the page gives every other section.
-    expect(screen.getAllByText(/couldn't load contacts/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Contacts could not be loaded/i).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: /retry/i }).length).toBeGreaterThan(0);
   });
 });

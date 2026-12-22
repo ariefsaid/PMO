@@ -288,7 +288,7 @@ export const AccountingSnapshotsSection: React.FC<AccountingSnapshotsSectionProp
     {showActuals && (
     <SnapshotBlock<ErpActualsSnapshotRow>
       title={t('dashboard:finance.actualsTitle', 'Actuals (ERP ledger)')}
-      errorLabel={t('dashboard:finance.actualsError', "Couldn't load actuals")}
+      errorLabel={t('dashboard:finance.actualsError', 'Actuals could not be loaded.')}
       emptyLabel={t('dashboard.actualsSnapshotEmpty', 'No actuals snapshot yet')}
       emptyDescription={`${t('dashboard.snapshots.unavailable', 'No accounting snapshot has been synced yet.')} ${t('dashboard.snapshots.guidance', 'Ask your administrator to sync accounting data.')}`}
       rows={actuals}
@@ -311,7 +311,7 @@ export const AccountingSnapshotsSection: React.FC<AccountingSnapshotsSectionProp
     {showApAging && (
     <SnapshotBlock<ErpAgingSnapshotRow>
       title={t('dashboard:hub.company.supplierAgingTitle', 'Supplier payables (AP)')}
-      errorLabel={t('dashboard:hub.company.supplierAgingError', "Couldn't load supplier payables")}
+      errorLabel={t('dashboard:hub.company.supplierAgingError', 'Supplier payables could not be loaded.')}
       emptyLabel={t('dashboard.agingSnapshotEmpty', 'No aging data to show yet.')}
       emptyDescription={t('dashboard.snapshots.guidance', 'Ask your administrator to sync accounting data.')}
       rows={apAging}
@@ -327,7 +327,7 @@ export const AccountingSnapshotsSection: React.FC<AccountingSnapshotsSectionProp
     )}
     {showArAging && <SnapshotBlock<ErpAgingSnapshotRow>
       title={t('dashboard:hub.company.clientAgingTitle', 'Client receivables (AR)')}
-      errorLabel={t('dashboard:hub.company.clientAgingError', "Couldn't load client receivables")}
+      errorLabel={t('dashboard:hub.company.clientAgingError', 'Client receivables could not be loaded.')}
       emptyLabel={t('dashboard.agingSnapshotEmpty', 'No aging data to show yet.')}
       emptyDescription={t('dashboard.snapshots.guidance', 'Ask your administrator to sync accounting data.')}
       rows={arAging}

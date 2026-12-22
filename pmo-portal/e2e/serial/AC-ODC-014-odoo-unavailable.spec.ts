@@ -2,6 +2,7 @@
 // AC-ODC-014: a connected org whose Odoo goes away keeps its last data with its age, shows the unavailable notice, queues nothing, and clears the notice after the bed returns.
 // Open halves, kept visible rather than implied: the project's link screen does not render the unavailable notice yet (the soft assertion below stays a failure),
 // and creating a cost account from PMO has no affordance yet (FR-ODC-072 is a later slice), so that half of the AC is not walked.
+import { openProjectDetails } from '../helpers';
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -100,7 +101,7 @@ test('AC-ODC-014: with Odoo down the item directory shows last data and the unav
   // rail renders none). A person opens that popover, so the journey does too — waiting without opening it is the 2026-11-10
   // "hidden 60 s" failure (the card existed but was not shown), a test race, not app slowness.
   await page.goto(`/projects/${projectId}`);
-  await page.getByRole('button', { name: 'Project details' }).click();
+  await openProjectDetails(page);
   const projectLink = page.getByTestId('project-odoo-link');
   await projectLink.waitFor({ timeout: 60_000 });
   await expect(projectLink.getByLabel('Cost account')).toBeVisible();

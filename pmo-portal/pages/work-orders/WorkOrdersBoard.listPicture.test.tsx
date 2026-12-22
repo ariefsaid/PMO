@@ -1,0 +1,155 @@
+/**
+ * The SPK list rows of the approved list-page picture that the first build left open: the plain states, the
+ * hidden-for-role line, and the drawer that shows project and status and steps through the rows.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import React from 'react';
+import { MemoryRouter } from 'react-router';
+import { ToastProvider } from '@/src/components/blocks/Toast';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { DashboardRow } from '@/src/lib/workOrderDashboard';
+
+const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], canBilling: true, costState: 'shown' as 'shown' | 'hidden', listError: false, error: undefined as unknown, create: true }));
+
+vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => ({ data: [], isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({
+  useWorkOrderDashboard: () => ({
+    rows: h.rows, disciplines: [], isPending: false, isError: h.listError, error: h.error, refetch: vi.fn(),
+    figuresPending: false, exceptionPending: false, costPending: false, exceptionError: false,
+    billingError: false, figuresError: false, retryFigures: vi.fn(), canBilling: h.canBilling, costState: h.costState,
+  }),
+}));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({
+  useProjectWorkOrderLines: () => ({ data: [], isPending: false, isError: false }),
+  useWorkOrderAcceptances: () => ({ data: [], isPending: false, isError: false }),
+}));
+vi.mock('@/src/hooks/useTasks', () => ({ useTasks: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string) => action !== 'create' || h.create }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'viewer-1', org_id: 'org-1' } }) }));
+vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => false }));
+vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({ useWorkOrderProjectChoices: () => ({ data: [], isError: false, isFetching: false, refetch: vi.fn() }) }));
+vi.mock('./WorkOrderProjectPanels', () => ({ WorkOrderProjectPanels: () => null }));
+vi.mock('./NewWorkOrderModal', () => ({ NewWorkOrderModal: () => null }));
+vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => null }));
+
+import { READ_TIMEOUT_MS } from '@/src/lib/supabase/readTimeoutFetch';
+import { WorkOrdersBoard } from './WorkOrdersBoard';
+
+const row = (id: string, title: string, status: DashboardRow['status'], late = 0): DashboardRow => ({
+  id, wo_number: id.toUpperCase(), title, status, project_id: 'p1', project_name: 'Tower A', end_date: '2026-12-10',
+  disciplineIds: [], progress: 50, billing: { currency: 'USD', invoiced: 100, orderNet: 400, complete: true },
+  cost: { currency: 'USD', direct: '100', plan: '200' }, openSteps: 1, late,
+});
+const renderBoard = (url = '/work-orders') => render(<MemoryRouter initialEntries={[url]}><WorkOrdersBoard /></MemoryRouter>);
+
+beforeEach(() => {
+  window.localStorage.clear();
+  h.canBilling = true; h.costState = 'shown'; h.listError = false; h.error = undefined; h.create = true;
+  h.rows = [row('wo-1', 'Bridge work', 'Draft', 2), row('wo-2', 'Pump work', 'Issued', 0), row('wo-3', 'Road work', 'Issued', 0)];
+});
+afterEach(() => { window.localStorage.clear(); });
+
+describe('plain states', () => {
+  it('says "No work orders yet." with the primary for a role that may create', () => {
+    h.rows = [];
+    renderBoard();
+    expect(screen.getByText('No work orders yet.')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'New work order' }).length).toBeGreaterThan(0);
+  });
+  it('says the same line without the primary for a role that may not create', () => {
+    h.rows = []; h.create = false;
+    renderBoard();
+    expect(screen.getByText('No work orders yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New work order' })).toBeNull();
+  });
+  it('keeps the chips and offers "Clear all filters" when no work order matches', async () => {
+    renderBoard('/work-orders?status=Cancelled');
+    expect(await screen.findByText('No work order matches these filters.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear all filters' })).toBeInTheDocument();
+    expect(await screen.findByTestId('work-orders-filter-chips', {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+  it('names the failed section in one line and keeps Retry', () => {
+    h.listError = true;
+    renderBoard();
+    expect(screen.getByText("Work orders couldn't load.")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+  });
+  it('adds the read time limit to the failed section only when the read timed out', () => {
+    h.listError = true;
+    h.error = new DOMException('The request timed out', 'TimeoutError');
+    renderBoard();
+    expect(screen.getByText(`No answer in ${READ_TIMEOUT_MS / 1000} seconds.`)).toBeInTheDocument();
+  });
+  it('adds no time line when the read failed for another reason', () => {
+    h.listError = true;
+    h.error = new Error('permission denied');
+    renderBoard();
+    expect(screen.queryByText(/No answer in/)).toBeNull();
+  });
+  it('has Indonesian lines for the same states', () => {
+    const id = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/id/workOrders.json'), 'utf8'));
+    expect(id.all.empty).toContain('Belum ada');
+    expect(id.all.noMatch).toContain('yang cocok dengan filter ini');
+    expect(id.all.clearAllFilters).toBe('Hapus semua filter');
+    expect(id.projectBoard.groupBy.label).toBe('Kelompokkan menurut');
+  });
+});
+
+describe('hidden for the role', () => {
+  it('names the hidden strip figures, the reason and the fix in one line', () => {
+    h.canBilling = false;
+    renderBoard();
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('3 figures hidden: order value, billed, left to bill. Your role does not see them. Ask an admin for access.');
+  });
+  it('names the over budget figure when cost is hidden', () => {
+    h.costState = 'hidden';
+    renderBoard();
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('1 figure hidden: over budget. Your role does not see them. Ask an admin for access.');
+  });
+  it('shows no line when the role sees every figure', () => {
+    renderBoard();
+    expect(screen.queryByTestId('figures-hidden')).toBeNull();
+  });
+});
+
+describe('the drawer', () => {
+  it('shows project and status, and steps to the next and previous row in list order', async () => {
+    renderBoard();
+    await userEvent.click(screen.getByRole('button', { name: /open WO-1.*Bridge work/i }));
+    const drawer = await screen.findByRole('dialog', { name: 'Bridge work' });
+    expect(drawer).toHaveTextContent('Project');
+    expect(drawer).toHaveTextContent('Tower A');
+    expect(drawer).toHaveTextContent('Status');
+    expect(drawer).toHaveTextContent('Draft');
+    expect(within(drawer).getByTestId('work-orders-drawer-position')).toHaveTextContent('Row 1 of 3');
+    expect(within(drawer).getByRole('button', { name: 'Previous row' })).toBeDisabled();
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Next row' }));
+    const next = await screen.findByRole('dialog', { name: 'Pump work' });
+    expect(within(next).getByTestId('work-orders-drawer-position')).toHaveTextContent('Row 2 of 3');
+    expect(within(next).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', '/work-orders/wo-2');
+    await userEvent.click(within(next).getByRole('button', { name: 'Previous row' }));
+    expect(await screen.findByRole('dialog', { name: 'Bridge work' })).toBeInTheDocument();
+  });
+});
+
+describe('Still missing, as the picture draws it', () => {
+  it('puts the late count above the open count in the table cell', () => {
+    renderBoard();
+    const cell = screen.getByTestId('wo-missing-wo-1');
+    expect(cell.textContent).toBe('2 late1 open');
+  });
+  it('shows the phone card with no project line and the missing figure on one line', () => {
+    const old = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      render(<MemoryRouter><ToastProvider><WorkOrdersBoard /></ToastProvider></MemoryRouter>);
+      const card = within(screen.getByTestId('dt-card-branch')).getAllByRole('listitem')[0];
+      expect(card).not.toHaveTextContent('Tower A');
+      expect(card).toHaveTextContent('2 late · 1 open');
+    } finally { window.matchMedia = old; }
+  });
+});

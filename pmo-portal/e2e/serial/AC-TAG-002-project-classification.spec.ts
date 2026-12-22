@@ -1,6 +1,6 @@
 // @e2e-isolation: serial — temporarily adds options to the org-wide project setup lists and restores them.
 import { test, expect } from '@playwright/test';
-import { login, pickComboboxOption, stubErpProjectSync, visibleToast } from '../helpers';
+import { login, pickComboboxOption, stubErpProjectSync, visibleToast, openProjectDetails } from '../helpers';
 import { addBuilderFilter, builderChip } from '../support/filter-builder';
 
 test.setTimeout(120_000);
@@ -10,9 +10,6 @@ test('AC-TAG-002 classifications persist through form, detail editing, Projects 
   const sector = `Sector-${suffix}`;
   const deal = `Classification deal ${suffix}`;
   const internal = `Classification internal ${suffix}`;
-  const openProjectDetails = async () => {
-    await page.getByRole('button', { name: 'Project details', exact: true }).click();
-  };
   const removeBuilderFilter = async (field: string) => {
     await builderChip(page, field).click();
     await page.getByRole('menuitem', { name: 'Remove filter', exact: true }).click();
@@ -68,7 +65,7 @@ test('AC-TAG-002 classifications persist through form, detail editing, Projects 
     await expect(page.getByTestId('record-header')).toContainText(deal);
     // SUB-I: pre-win classification lives in the current Project details menu section, with the codes.
     const rail = page.getByTestId('project-detail-rail');
-    await openProjectDetails();
+    await openProjectDetails(page);
     for (const value of [serviceLine, sector, 'West Java', 'Tender', 'Consortium']) await expect(rail.getByText(value, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /^Edit$/ }).click();
     const edit = page.getByRole('dialog');
@@ -77,7 +74,7 @@ test('AC-TAG-002 classifications persist through form, detail editing, Projects 
     await edit.getByRole('button', { name: 'Save project' }).click();
     await expect(edit).not.toBeVisible();
     await page.reload();
-    await openProjectDetails();
+    await openProjectDetails(page);
     await expect(rail.getByText('Bali', { exact: true })).toBeVisible();
     await expect(rail.getByText('Direct award', { exact: true })).toBeVisible();
     await page.goto('/projects?view=table');

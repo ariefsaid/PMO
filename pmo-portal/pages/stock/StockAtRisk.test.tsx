@@ -167,7 +167,7 @@ describe('StockAtRisk (#2694)', () => {
   it('AC-SAR-304 a failed read is an error state with a working retry, never a dead end', async () => {
     reports.atRisk.mockRejectedValue(new AppError('boom', '500'));
     renderPage();
-    expect(await screen.findByText(/couldn't load stock/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Stock could not be loaded/i)).toBeInTheDocument();
     reports.atRisk.mockResolvedValue([]);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByText('No location holds stock')).toBeInTheDocument();

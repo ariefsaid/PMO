@@ -243,7 +243,7 @@ describe('Companies index — states', () => {
   it('AC-CO-001: a filtered zero-match is the table empty state, NOT the collection-empty one (AC-LRC-012)', () => {
     h.directory = [seed[0]];
     renderPage('Admin', '/companies?q=zzz');
-    expect(screen.getByText(/No companies match your filters/i)).toBeInTheDocument();
+    expect(screen.getByText(/No companies match these filters/i)).toBeInTheDocument();
     expect(screen.queryByText(/No companies yet/i)).not.toBeInTheDocument();
   });
 });
@@ -563,8 +563,8 @@ describe('Companies index — list working set + return context (AC-LRC-006)', (
   it('a zero-match filtered result offers Clear filters, which restores the rows', async () => {
     renderPage('Admin');
     await userEvent.type(screen.getByLabelText(/Search companies/i), 'no-such-company');
-    expect(await screen.findByText(/No companies match your filters/i)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Clear filters/i }));
+    expect(await screen.findByText(/No companies match these filters/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Clear all filters/i }));
     expect(screen.getByText('Steelforge Fabrication')).toBeInTheDocument();
     expect(screen.getByText('Cascade Port Authority')).toBeInTheDocument();
     expect(screen.getByText('Internal Holdings')).toBeInTheDocument();
@@ -750,7 +750,7 @@ describe('Companies index — supply risk filter on the loaded page (#3551)', ()
     h.allTotal = 59;
     renderPage('Admin', '/companies?risk=at_risk');
     expect(await screen.findByText('No match on this page')).toBeInTheDocument();
-    expect(screen.queryByText('No companies match your filters')).not.toBeInTheDocument();
+    expect(screen.queryByText('No companies match these filters.')).not.toBeInTheDocument();
     expect(screen.getByText('Checked 1–50 of 59')).toBeInTheDocument();
     expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
     expect(search()).toContain('risk=at_risk');
@@ -781,7 +781,7 @@ describe('Companies index — supply risk filter on the loaded page (#3551)', ()
     h.directory = directoryOf(12);
     h.allTotal = 12;
     renderPage('Admin', '/companies?risk=at_risk');
-    expect(await screen.findByText('No companies match your filters')).toBeInTheDocument();
+    expect(await screen.findByText('No companies match these filters.')).toBeInTheDocument();
     expect(screen.queryByText('No match on this page')).not.toBeInTheDocument();
     expect(screen.getByTestId('list-page-count')).toHaveTextContent('0');
   });
@@ -791,7 +791,7 @@ describe('Companies index — supply risk filter on the loaded page (#3551)', ()
     h.allTotal = 59;
     renderPage('Admin', '/companies?risk=at_risk');
     await screen.findByText('No match on this page');
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
     expect(await screen.findByText('Company 001')).toBeInTheDocument();
     expect(search()).not.toContain('risk=');
   });
@@ -815,7 +815,7 @@ describe('Companies index — supply risk filter on the loaded page (#3551)', ()
     h.pending = false;
     h.error = true;
     renderPage('Admin', '/companies?risk=at_risk');
-    expect(await screen.findByText("Couldn't load companies")).toBeInTheDocument();
+    expect(await screen.findByText('Companies could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('No match on this page')).not.toBeInTheDocument();
   });
 

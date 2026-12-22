@@ -91,7 +91,7 @@ const OrgWorkInHandCapacity: React.FC = () => {
         <div className="mt-3">
           <ListState
             variant="error"
-            title={t('capacitySetting.loadError', "Couldn't load monthly work capacity")}
+            title={t('capacitySetting.loadError', 'Monthly work capacity could not be loaded.')}
             onRetry={() => void query.refetch()}
           />
         </div>

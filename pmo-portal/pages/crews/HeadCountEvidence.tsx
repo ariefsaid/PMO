@@ -66,7 +66,7 @@ export const HeadCountEvidence: React.FC<Props> = ({ headcountId, workOrderId, f
       {isFetching && !isPending && !isError && <p role="status" className="text-muted-foreground">{t('headCount.evidence.refreshing', 'Updating head count evidence…')}</p>}
       {isError && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive-text">
-          <span>{t('headCount.evidence.error', "Couldn't load head count evidence.")}</span>
+          <span>{t('headCount.evidence.error', 'Head count evidence could not be loaded.')}</span>
           <Button variant="ghost" size="sm" onClick={onRetry}>{t('headCount.evidence.retry', 'Retry')}</Button>
         </div>
       )}

@@ -335,7 +335,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
           </Button>
           <ListState
             variant="error"
-            title={t('financeCopy.incomingPaymentsLoadFailed', "Couldn't load incoming payments")}
+            title={t('financeCopy.incomingPaymentsLoadFailed', 'Incoming payments could not be loaded.')}
             onRetry={() => void refetch()}
             retryLabel={t('ui.listState.retry', 'Retry')}
           />
@@ -485,7 +485,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
       {/* Body */}
       {invoiceListError && <ListState
         variant="error"
-        title={t('finance:financeCopy.invoiceNumbersLoadFailed', "Couldn't load invoice numbers")}
+        title={t('finance:financeCopy.invoiceNumbersLoadFailed', 'Invoice numbers could not be loaded.')}
         onRetry={() => void refetchInvoiceList()}
       />}
       {state === 'loading' && (
@@ -495,7 +495,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
       {state === 'error' && (
         <ListState
           variant="error"
-          title={t('financeCopy.incomingPaymentsLoadFailed', "Couldn't load incoming payments")}
+          title={t('financeCopy.incomingPaymentsLoadFailed', 'Incoming payments could not be loaded.')}
           sub={t('financeCopy.theRequestFailedCheckYourConnectionAndTryAgain', "The request failed. Check your connection and try again.")}
           onRetry={() => refetch()}
         />

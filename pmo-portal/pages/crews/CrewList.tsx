@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { RecordNameCell } from '@/src/components/blocks/RecordNameCell';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { parsePageParam } from '@/src/hooks/usePageParam';
@@ -272,7 +273,7 @@ const CrewMembersCard: React.FC<{ crew: CrewRow; canPlace: boolean; onClose: () 
       <div className="space-y-3">
         {problem && <p role="alert" className="text-sm text-destructive-text">{problem}</p>}
         {members.isPending ? <ListState variant="loading" shape="table" rows={3} /> : members.isError ? (
-          <ListState variant="error" title={t('crews:membersError', "Couldn't load this crew's people")} onRetry={() => void members.refetch()}
+          <ListState variant="error" title={t('crews:membersError', "This crew's people could not be loaded.")} onRetry={() => void members.refetch()}
             retryLabel={t('crews:retry', 'Retry')} />
         ) : (
           <DataTable<CrewMemberRow> rows={members.data ?? []} columns={columns} rowKey={(m) => m.id} tableId="crew-members-table"
@@ -333,8 +334,8 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
     } catch (err) { setProblem(writeError(err)); }
   };
   const columns: Column<CrewRow>[] = [
-    { key: 'code', header: t('crews:code', 'Code'), kind: 'primary', rowHeader: true, cell: (c) => <span className="record-id font-semibold text-foreground">{c.code}</span> },
-    { key: 'name', header: t('crews:name', 'Name'), cell: (c) => c.name },
+    { key: 'name', header: t('crews:name', 'Name'), kind: 'primary', rowHeader: true, primaryTitle: (c) => c.name, cell: (c) => <RecordNameCell name={c.name} code={c.code} strong />, exportValue: (c) => c.name },
+    { key: 'code', header: t('crews:code', 'Code'), defaultHidden: true, cell: (c) => <span className="record-id">{c.code}</span>, sortValue: (c) => c.code, exportValue: (c) => c.code },
     { key: 'kind', header: t('crews:kind', 'Crew type'), size: 150, cell: (c) => (c.kind === 'vendor' ? t('crews:kindVendor', 'Vendor crew') : t('crews:kindOwn', 'Own staff')) },
     { key: 'controller', header: t('crews:controller', 'Field controller'), minSize: 190, cell: (c) => controllerName(c.field_controller_id) },
   ];
@@ -343,10 +344,10 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
       {problem && <p role="alert" className="mb-3 text-sm text-destructive-text">{problem}</p>}
       {crews.isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!crews.isPending && crews.isError && (
-        <ListState variant="error" title={t('crews:error', "Couldn't load crews")} onRetry={() => void crews.refetch()} retryLabel={t('crews:retry', 'Retry')} />
+        <ListState variant="error" title={t('crews:error', 'Crews could not be loaded.')} onRetry={() => void crews.refetch()} retryLabel={t('crews:retry', 'Retry')} />
       )}
       {!crews.isPending && !crews.isError && (
-        <DataTable<CrewRow> rows={rows} columns={columns} paginateRows total={rows.length} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }} rowKey={(c) => c.id} tableId="crews-table"
+        <DataTable<CrewRow> rows={rows} columns={columns} showColumnChooser paginateRows total={rows.length} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }} rowKey={(c) => c.id} tableId="crews-table"
           onActivate={(c) => setSelected(c.id)}
           rowLabel={(c) => t('crews:rowLabel', 'Show the people in {{name}}', { name: c.name })}
           rowMenu={(c) => (canManage ? [{ label: t('crews:archive', 'Archive'), onClick: () => setArchiving(c) }] : [])}

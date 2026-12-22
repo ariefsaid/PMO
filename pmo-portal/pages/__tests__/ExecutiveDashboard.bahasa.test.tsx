@@ -19,7 +19,7 @@ describe('AC-UXA-003 redesigned company dashboard Bahasa coverage', () => {
     dashboardHarness.pipelinePending = false;
     dashboardHarness.pipelineError = true;
     const errorRender = renderCompanyDashboard('id');
-    expect(screen.getByText('Tidak dapat memuat tahap pipeline')).toBeInTheDocument();
+    expect(screen.getByText('Tahap pipeline tidak dapat dimuat.')).toBeInTheDocument();
     errorRender.unmount();
 
     dashboardHarness.pipelineError = false;

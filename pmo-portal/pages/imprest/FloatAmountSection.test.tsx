@@ -128,6 +128,6 @@ describe('FR-IMP-002 float amount', () => {
   it('FR-IMP-002 a failed read shows an error, not a missing amount', () => {
     h.changes = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
     renderIt();
-    expect(screen.getByText("Couldn't load the limit changes")).toBeInTheDocument();
+    expect(screen.getByText('The limit changes could not be loaded.')).toBeInTheDocument();
   });
 });

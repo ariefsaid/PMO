@@ -1,6 +1,6 @@
+import { useDecisionSuccess, useQueueReasonCopy } from '@/src/components/blocks/decisionOutcomeContext';
 import { DecisionBar } from '@/src/components/blocks/DecisionBar';
 import { useDecisionEvidenceBlocked } from '@/src/components/blocks/decisionBarContext';
-import { EvidenceFrame } from '@/src/components/blocks/InlinePreviewPanel';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 /**
  * AC-IFW-PROC-01 / AC-IFW-PROC-02
@@ -63,6 +63,8 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
   const { currentUser } = useAuth();
   const may = usePermission();
   const { toast } = useToast();
+  const decided = useDecisionSuccess();
+  const reasonCopy = useQueueReasonCopy('return', row.title);
   const queryClient = useQueryClient();
   const detail = useProcurementDetail(row.id, { lean: true });
   const { transition } = useProcurementMutations(row.id);
@@ -111,12 +113,11 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
       const decisionDetail = action === 'Approved'
         ? t('approvalRow.approvedDetail', '{{title}} has been approved', { title: row.title })
         : t('approvalRow.returnedDetail', '{{title}} has been returned', { title: row.title });
-      toast(
+      decided(
         action === 'Approved'
           ? t('approvalRow.approved', 'Procurement approved')
           : t('approvalRow.returned', 'Procurement returned'),
         nextTitle ? `${decisionDetail}. ${t('approvalRow.nextItem', 'Next: {{title}}', { title: nextTitle })}` : decisionDetail,
-        'success',
       );
     } catch (err) {
       const { headline, detail: errDetail } = classifyMutationError(err);
@@ -152,8 +153,8 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
   return (
     <>
       <div className={isInline ? 'space-y-3' : 'flex h-full flex-col'}>
-        {/* Phone: the title and the decision stay in view while the evidence scrolls. */}
-        {ownRequest && <p role="status" className="text-control text-muted-foreground">{t('approvalRow.ownRequest', 'You submitted this request. Another user must approve it.')}</p>}
+                {ownRequest && <p role="status" className="text-control text-muted-foreground">{t('approvalRow.ownRequest', 'You submitted this request. Another user must approve it.')}</p>}
+        {!factsShown && (
         <div className={isInline ? 'space-y-3' : 'border-b border-border bg-background pb-4 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:pt-2'}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
@@ -195,14 +196,15 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
             )}
           </div>
         </div>
+        )}
 
-        <div className={isInline ? 'space-y-3' : 'min-h-0 flex-1 space-y-4 overflow-y-auto pt-4'}>
+        <div className={isInline ? 'space-y-3' : factsShown ? 'min-h-0 flex-1 space-y-4' : 'min-h-0 flex-1 space-y-4 overflow-y-auto pt-4'}>
           {detail.isPending ? (
             <ListState variant="loading" rows={3} />
           ) : detail.isError || detailMissing ? (
             <ListState
               variant="error"
-              title={t('approvalRow.loadError', "Couldn't load procurement details")}
+              title={t('approvalRow.loadError', 'Procurement details could not be loaded.')}
               sub={t('approvalRow.loadErrorSub', 'Something went wrong fetching the budget impact and line items.')}
               onRetry={() => detail.refetch()}
             />
@@ -220,6 +222,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
                   void queryClient.invalidateQueries({ queryKey: ['org-reads-erp-ledger', currentUser?.org_id] });
                 }}
                 captionInTooltip
+                queueLine={factsShown}
                 flush
                 status={detail.data.status}
                 currency={detail.data.currency}
@@ -233,15 +236,15 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
               {detail.data.items.length > 0 && (
                 <section>
                   <h3 className="mb-2 text-control font-semibold text-muted-foreground">
-                    {t('approvalRow.lineItems', 'Line items')}
+                    {t('approvalRow.details', 'Details')}
                   </h3>
-                  <ul className="space-y-1.5" aria-label={t('approvalRow.lineItems', 'Line items')}>
+                  <ul className="divide-y divide-border" aria-label={t('approvalRow.details', 'Details')}>
                     {detail.data.items.map((item) => {
                       const lineTotal = item.amount ?? item.quantity * item.rate;
                       return (
-                        <EvidenceFrame as="li"
+                        <li
                           key={item.id}
-                          className="flex items-baseline justify-between gap-3 text-control"
+                          className="flex items-baseline justify-between gap-3 py-2 text-control"
                         >
                           <span className="min-w-0 truncate">{item.name}</span>
                           <span className="shrink-0 tabular text-muted-foreground">
@@ -251,7 +254,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
                               {money(lineTotal)}
                             </span>
                           </span>
-                        </EvidenceFrame>
+                        </li>
                       );
                     })}
                   </ul>
@@ -299,6 +302,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
       <ReasonDialog
         open={pending === 'Rejected'}
         kind="return"
+        {...reasonCopy}
         subject={t('approvalRow.rejectSubject', 'purchase request')}
         context={`${row.title} · ${money(row.total_value)}`}
         loading={transition.isPending}

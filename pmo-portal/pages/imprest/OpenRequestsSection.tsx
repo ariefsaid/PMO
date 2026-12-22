@@ -54,7 +54,7 @@ export const OpenRequestsSection: React.FC<{ floatId: string; currency: string; 
         {...list.pageProps}
       >
         {q.isPending ? <ListState variant="loading" shape="table" rows={4} loadingRole="status" />
-          : q.isError ? <ListState variant="error" title={t('imprest:open.error', "Couldn't load the open purchase requests")} onRetry={() => void q.refetch()} />
+          : q.isError ? <ListState variant="error" title={t('imprest:open.error', 'The open purchase requests could not be loaded.')} onRetry={() => void q.refetch()} />
             : <DataTable<OpenRequest> {...list.tableProps} rowKey={(r) => r.id}
               emptyTitle={t('imprest:open.emptyTitle', 'No open purchase requests')}
               emptySub={t('imprest:open.empty', "No open purchase requests on this site's project. Project members raise one under Procurement, and it shows here until it is ordered.")} />}

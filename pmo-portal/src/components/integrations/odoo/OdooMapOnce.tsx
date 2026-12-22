@@ -49,7 +49,7 @@ export function OdooMapOnce() {
   if (!ready) return null;
   if (proposal.isPending) return <ListState variant="loading" rows={3} />;
   if (proposal.isError || !p) {
-    return <ListState variant="error" title={t('administration:odoo.mapOnce.loadFailed', 'The suggested settings could not be loaded')} onRetry={() => void proposal.refetch()} retryLabel={t('administration:odoo.mapOnce.retry', 'Retry')} />;
+    return <ListState variant="error" title={t('administration:odoo.mapOnce.loadFailed', 'The suggested settings could not be loaded.')} onRetry={() => void proposal.refetch()} retryLabel={t('administration:odoo.mapOnce.retry', 'Retry')} />;
   }
 
   const stale = new Set(p.attention);

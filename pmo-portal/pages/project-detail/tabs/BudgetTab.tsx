@@ -19,7 +19,7 @@ const BudgetTab: React.FC<BudgetTabProps> = ({ projectId }) => {
     return (
       <ListState
         variant="error"
-        title={t('projectDetail.budget.projectLoadError', "Couldn't load this project")}
+        title={t('projectDetail.budget.projectLoadError', 'This project could not be loaded.')}
         sub={t('projectDetail.budget.projectLoadErrorSub', 'Project details could not be checked for the budget. Try again.')}
         onRetry={() => void projectQuery.refetch()}
       />

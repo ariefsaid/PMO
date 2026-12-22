@@ -119,7 +119,7 @@ test('Admin hides purchase and stock prices from a requester while a procurement
         const itemDescriptionLabel = locale === 'id' ? 'Deskripsi item baru' : 'New item description';
         const itemDescription = requesterPage.getByLabel(itemDescriptionLabel);
         await expect(itemDescription).toBeVisible();
-        await expect(requesterPage.getByRole('alert').filter({ hasText: /load this order|memuat tanggal kebutuhan/i })).not.toBeVisible({ timeout: 20_000 });
+        await expect(requesterPage.getByRole('alert').filter({ hasText: /could not be loaded|tidak dapat dimuat/i })).not.toBeVisible({ timeout: 20_000 });
         if (width === 390) await itemDescription.scrollIntoViewIfNeeded();
         if (locale === 'en') {
           const orderDate = requesterPage.getByLabel('Order needed by');

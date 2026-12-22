@@ -482,7 +482,7 @@ const Companies: React.FC = () => {
       {state === 'error' && (
         <ListState
           variant="error"
-          title={t('companies.states.errorTitle', "Couldn't load companies")}
+          title={t('companies.states.errorTitle', 'Companies could not be loaded.')}
           sub={t('companies.states.errorSub', 'The request failed. Check your connection and try again.')}
           onRetry={() => directory.refetch()}
         />
@@ -524,10 +524,10 @@ const Companies: React.FC = () => {
             rowLabel={(c) => `Open ${companyDisplayName(c)}`}
             rowMenu={canRowWrite ? rowMenu : undefined}
             state={pageRows.length === 0 ? 'empty' : undefined}
-            emptyTitle={partialPage ? t('crm:companies.filters.pageMissTitle', 'No match on this page') : t('companies.table.emptyTitle', 'No companies match your filters')}
+            emptyTitle={partialPage ? t('crm:companies.filters.pageMissTitle', 'No match on this page') : t('companies.table.emptyTitle', 'No companies match these filters.')}
             emptySub={partialPage ? t('crm:companies.filters.pageMissSub', 'Other pages of this directory may still match. Use the page controls, or clear the filters.') : undefined}
             emptyActionVariant="outline"
-            emptyAction={{ label: t('companies.table.clearFilters', 'Clear filters'), onClick: clearAllFilters }}
+            emptyAction={{ label: t('companies.table.clearFilters', 'Clear all filters'), onClick: clearAllFilters }}
             tableId="companies-table"
           />
 

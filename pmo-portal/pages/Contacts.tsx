@@ -454,7 +454,7 @@ const Contacts: React.FC = () => {
       {state === 'error' && (
         <ListState
           variant="error"
-          title={t('contacts.states.errorTitle', "Couldn't load contacts")}
+          title={t('contacts.states.errorTitle', 'Contacts could not be loaded.')}
           sub={t('contacts.states.errorSub', 'The request failed. Check your connection and try again.')}
           onRetry={() => directory.refetch()}
         />
@@ -512,9 +512,9 @@ const Contacts: React.FC = () => {
             rowLabel={(c) => `Open ${c.full_name}`}
             rowMenu={canRowWrite ? rowMenu : undefined}
             state={pageRows.length === 0 ? 'empty' : undefined}
-            emptyTitle={partialPage ? t('crm:contacts.filters.pageMissTitle', 'No match on this page') : t('contacts.table.emptyTitle', 'No contacts match your filters')}
+            emptyTitle={partialPage ? t('crm:contacts.filters.pageMissTitle', 'No match on this page') : t('contacts.table.emptyTitle', 'No contacts match these filters.')}
             emptySub={partialPage ? t('crm:contacts.filters.pageMissSub', 'Other pages of this directory may still match. Use the page controls, or clear the filters.') : t('contacts.table.emptySub', 'Try a different company or clear the search.')}
-            emptyAction={{ label: t('contacts.table.clearFilters', 'Clear filters'), onClick: clear }}
+            emptyAction={{ label: t('contacts.table.clearFilters', 'Clear all filters'), onClick: clear }}
           tableId="contacts-table" />
 
         </>

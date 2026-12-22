@@ -351,7 +351,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     financePositionState.isError = true;
     await renderPage();
     const card = screen.getByTestId('chart-receivables-age');
-    const alert = within(card).getByText("Couldn't load overdue invoices").closest('[role="alert"]') as HTMLElement;
+    const alert = within(card).getByText('Overdue invoices could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(financePositionState.retry).toHaveBeenCalledOnce();
   });
@@ -361,7 +361,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     financePositionState.isError = true;
     await renderPage();
     const card = screen.getByRole('heading', { name: 'Client overdue' }).closest('[data-card-surface]') as HTMLElement;
-    const alert = within(card).getByText("Couldn't load overdue invoices").closest('[role="alert"]') as HTMLElement;
+    const alert = within(card).getByText('Overdue invoices could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(financePositionState.retry).toHaveBeenCalledOnce();
     expect(figureState.result?.todayRetry).not.toHaveBeenCalled();
@@ -372,7 +372,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     const user = userEvent.setup();
     await renderPage();
     await user.click(screen.getByText('Analysis'));
-    const alert = screen.getByText("Couldn't load the invoiced trend").closest('[role="alert"]') as HTMLElement;
+    const alert = screen.getByText('The invoiced trend could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(figureState.result?.trendRetry).toHaveBeenCalledOnce();
   });
@@ -392,7 +392,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     overviewLayout();
     pipelineState.isError = true;
     await renderPage();
-    const alert = screen.getByText("Couldn't load pipeline stages").closest('[role="alert"]') as HTMLElement;
+    const alert = screen.getByText('Pipeline stages could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(pipelineState.refetch).toHaveBeenCalledOnce();
   });

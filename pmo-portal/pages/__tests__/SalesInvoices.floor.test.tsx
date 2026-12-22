@@ -312,7 +312,7 @@ describe('Sales invoices — floor (sales-invoices-list)', () => {
     const user = userEvent.setup();
     renderPage('/sales-invoices');
 
-    const alert = screen.getAllByRole('alert').find((el) => el.textContent?.includes("Couldn't load sales invoices"));
+    const alert = screen.getAllByRole('alert').find((el) => el.textContent?.includes('Sales invoices could not be loaded.'));
     expect(alert).toBeDefined();
     await user.click(within(alert!).getByRole('button', { name: 'Retry' }));
 
@@ -323,7 +323,7 @@ describe('Sales invoices — floor (sales-invoices-list)', () => {
     h.invoices.data = [nativeInvoice({ status: 'Unpaid', pmo_number: 'INV-A', erp_outstanding_amount: 1_110_000 })];
     const user = userEvent.setup();
     renderPage('/sales-invoices?q=zzz-no-match');
-    expect(screen.getByText('No invoices match your filters')).toBeInTheDocument();
+    expect(screen.getByText('No invoices match these filters.')).toBeInTheDocument();
 
     await user.clear(screen.getByRole('searchbox', { name: 'Search sales invoices' }));
 

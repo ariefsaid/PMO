@@ -64,7 +64,7 @@ describe('OdooStatementsSection states', () => {
     h.catalogue.mockRejectedValueOnce(new AppError('x', 'XX000')).mockResolvedValue(catalogue);
     h.statement.mockResolvedValue(tb());
     mount();
-    expect(await screen.findByText("Couldn't load financial statements")).toBeInTheDocument();
+    expect(await screen.findByText('Financial statements could not be loaded.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Total')).toBeInTheDocument();
   });

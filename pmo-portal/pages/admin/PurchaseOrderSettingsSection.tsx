@@ -135,7 +135,7 @@ export default function PurchaseOrderSettingsSection() {
         {query.isError ? (
           <ListState
             variant="error"
-            title={t('procurement:poSettings.loadError', 'Couldn’t load purchase order settings')}
+            title={t('procurement:poSettings.loadError', 'Purchase order settings could not be loaded.')}
             onRetry={() => void query.refetch()}
           />
         ) : query.isPending ? (

@@ -28,6 +28,11 @@ const renderPage = (section?: string) => render(<MemoryRouter initialEntries={[s
 describe('monthly plan settings (#2700)', () => {
   beforeEach(() => { h.role = 'Admin'; h.enabled = true; h.approvalStep = 'spend_approvers'; h.setSettings.mockReset(); h.upsert.mockReset(); h.setActive.mockReset(); });
 
+  it('no sentence under the categories title explains the list', () => {
+    renderPage();
+    expect(screen.queryByText(/Your own list/)).not.toBeInTheDocument();
+  });
+
   it('AC-EQP-018 a non-Admin sees no save, add or retire control', () => {
     h.role = 'Engineer';
     renderPage();

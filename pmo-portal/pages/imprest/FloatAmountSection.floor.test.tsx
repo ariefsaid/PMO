@@ -63,7 +63,7 @@ describe('FloatAmountSection — floor (floor-tests/imprest-float-record.md 11, 
       view.rerender();
     }) };
     view.rerender();
-    const alert = screen.getByText("Couldn't load the limit changes").closest('[role="alert"]') as HTMLElement;
+    const alert = screen.getByText('The limit changes could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     const row = await screen.findByRole('row', { name: /5,000,000/ });
     expect(within(row).getByText(/decided by Finance reviewer/)).toBeInTheDocument();

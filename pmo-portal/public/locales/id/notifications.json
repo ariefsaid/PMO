@@ -83,13 +83,13 @@
   },
   "nouns": {
     "expenseClaim": "Klaim biaya",
-    "cashAdvance": "Uang muka",
+    "cashAdvance": "Uang muka karyawan",
     "siteFloatFunding": "Pendanaan kas lapangan",
     "siteCashReplenishment": "Pengisian ulang kas lapangan"
   },
   "nounsLower": {
     "expenseClaim": "klaim biaya",
-    "cashAdvance": "uang muka",
+    "cashAdvance": "uang muka karyawan",
     "siteFloatFunding": "pendanaan kas lapangan",
     "siteCashReplenishment": "pengisian ulang kas lapangan"
   }

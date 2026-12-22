@@ -189,7 +189,7 @@ export default function ReceivablesPage() {
       <div className="order-4 min-w-0">
         <ReceivablesTiles label={t('finance:receivables.figures', 'Receivables figures')} columns={figureCols((owedTile || receivablesPending || receivablesError ? 1 : 0) + (overdueTile || receivablesPending || receivablesError ? 1 : 0) + 2)}>
           <KPITile
-            icon="dollar" tone="blue" label={t('finance:receivables.owed', 'Owed to you')} caption={t('financeHub:hub.taxIncluded', 'tax included')}
+            icon="dollar" tone="blue" label={t('finance:receivables.owed', 'Client balance')} caption={t('financeHub:hub.taxIncluded', 'tax included')}
             value={owedTile?.value ?? null} exactValue={owedTile?.exactValue} loading={receivablesPending} error={receivablesError}
             unavailableReason={owedTile || receivablesPending || receivablesError ? undefined : unknownReason(owedUnknown)} hiddenLink={seeInvoices}
             help={t('finance:receivables.owedHelp', 'Known outstanding balances on submitted and unpaid client invoices, including tax.')}
@@ -218,7 +218,7 @@ export default function ReceivablesPage() {
         <div className="px-3 py-3">
         {cashError && <ListState
           variant="error"
-          title={t('finance:area.attentionLoadError', "Couldn't load finance activity")}
+          title={t('finance:area.attentionLoadError', 'Finance activity could not be loaded.')}
           onRetry={pagePosition.retryCash}
           testId="receivables-cash-load-error"
           className="mb-5"
@@ -229,7 +229,7 @@ export default function ReceivablesPage() {
         </section>}
         {receivablesError && <ListState
           variant="error"
-          title={t('finance:area.attentionLoadError', "Couldn't load finance activity")}
+          title={t('finance:area.attentionLoadError', 'Finance activity could not be loaded.')}
           onRetry={pagePosition.retryReceivables}
           testId="receivables-position-load-error"
           className="mb-5"

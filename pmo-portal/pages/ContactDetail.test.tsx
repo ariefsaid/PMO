@@ -641,3 +641,21 @@ it('offers edit as primary when logging activity is unavailable', () => {
   expect(header.getByTestId('contact-edit')).toBeVisible();
   expect(header.queryByTestId('contact-log-activity')).not.toBeInTheDocument();
 });
+
+describe('ContactDetail record header', () => {
+  it('keeps the company, email and phone as key facts, with a dash where a value is missing', () => {
+    detailState.data = { ...contact, email: null, phone: null };
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getByRole('link', { name: 'Cascade Port Authority' })).toBeVisible();
+    expect(within(header.getByText('Email').parentElement!).getByText('—')).toBeVisible();
+    expect(within(header.getByText('Phone').parentElement!).getByText('—')).toBeVisible();
+  });
+
+  it('leaves out the held line because a contact has no holder, and the hidden-figure line because it has no figure to hide', () => {
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.queryByTestId('record-holder-line')).toBeNull();
+    expect(header.queryByTestId('record-header-hidden-line')).toBeNull();
+  });
+});

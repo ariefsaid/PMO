@@ -22,7 +22,7 @@ test('a project manager filters, pages and opens a meeting', async ({ page }) =>
     await page.goto('/meetings');
     await page.getByRole('searchbox', { name: 'Search meetings' }).fill('Journey');
     await expect(page).toHaveURL(/[?&]q=Journey(?:&|$)/);
-    await expect(page.getByTestId('list-page-count')).toContainText('51 of 51');
+    await expect(page.getByTestId('list-page-count')).toHaveText('51 meetings');
     await expect(page.getByRole('link', { name: 'Open Journey meeting 00' })).toBeVisible();
     await page.getByRole('button', { name: 'Next page' }).click();
     await expect(page.getByRole('link', { name: 'Open Journey meeting 50' })).toBeVisible();

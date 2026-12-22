@@ -9,6 +9,9 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:is(.dark *));
+/* Base UI sets data-orientation on separators, scrollbars and groups. The shadcn parts style it as data-horizontal and data-vertical. */
+@custom-variant data-horizontal (&[data-orientation="horizontal"]);
+@custom-variant data-vertical (&[data-orientation="vertical"]);
 /* Test, eval and e2e sources never ship; keep their class names out of the generated stylesheet. */
 @source not "./e2e";
 @source not "./evals";
@@ -840,6 +843,8 @@
     line-height: 1.25;
     padding-block: 2px;
   }
+  /* The parent crumb keeps its own width, so the arrow sits right after it. */
+  .route-labels > .truncate:not([aria-current]) { flex: 0 1 auto; }
   .route-labels > :is(a, button) {
     display: flex;
     align-items: center;

@@ -22,10 +22,11 @@ export function weekLabel(weekStart: string, t: TFunction): string {
   return `${t('approvals.weekOf', 'Week of')} ${formatDay(new Date(y, (m ?? 1) - 1, d ?? 1))}`;
 }
 
-export function useTimesheetBulkApprove(sheets: TimesheetAwaitingApproval[], eligibleFromQueue = false) {
+export function useTimesheetBulkApprove(sheets: TimesheetAwaitingApproval[], eligibleFromQueue = false, report?: (headline: string, detail: string, tone: 'success' | 'warning') => void) {
   const { t } = useTranslation();
   const { approve, settleBatch } = useTimesheetMutations();
   const { toast } = useToast();
+  const announce = report ?? ((headline: string, detail: string, tone: 'success' | 'warning') => toast(headline, detail, tone));
   const may = usePermission();
   const isApprover = eligibleFromQueue || may('transition', 'approval');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -86,19 +87,19 @@ export function useTimesheetBulkApprove(sheets: TimesheetAwaitingApproval[], eli
       setSelected(new Set(failedNow));
     }
     if (failed === 0) {
-      toast(
+      announce(
         t('approvals.bulk.toast.allOk.headline', 'Timesheets approved'),
         t('approvals.bulk.toast.allOk.detail', '{{count}} approved', { count: ok }),
         'success',
       );
     } else if (ok === 0) {
-      toast(
+      announce(
         t('approvals.bulk.toast.noneOk.headline', "Couldn't approve"),
         t('approvals.bulk.toast.noneOk.detail', '{{count}} failed (separation of duties or stale)', { count: failed }),
         'warning',
       );
     } else {
-      toast(
+      announce(
         t('approvals.bulk.toast.partial.headline', 'Partially approved'),
         t('approvals.bulk.toast.partial.detail', '{{ok}} approved, {{failed}} failed (separation of duties or stale)', { ok, failed }),
         'warning',

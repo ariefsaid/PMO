@@ -93,7 +93,7 @@ test('AC-LRC-008: narrowing Meetings, opening a record, and returning (mobile Ba
     await expect(page.getByText(titleA)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(titleB)).toBeVisible();
     await expect(page.getByText('Meridian PV — weekly site coordination')).toBeVisible();
-    await expect(page.getByTestId('list-page-count')).toContainText(' of ');
+    await expect(page.getByTestId('list-page-count')).toHaveText(/^\d+ (of \d+ )?meetings$/);
 
     const main = page.locator('.main-scroll');
     await expect(main).toBeVisible();

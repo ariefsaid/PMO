@@ -77,7 +77,7 @@ describe('Combobox — translatable scaffold text (#684)', () => {
       </I18nextProvider>,
     );
     await userEvent.click(screen.getByRole('combobox'));
-    const err = await screen.findByText(/Gagal memuat/i);
+    const err = await screen.findByText(/Gagal memuat|tidak dapat dimuat/i);
     expect(err.textContent).not.toMatch(/zona waktus/i);
   });
 });

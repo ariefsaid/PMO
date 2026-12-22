@@ -841,7 +841,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
           <>
 
             {visibleCustomerOrders.length === 0 && (lineReadsFailed
-              ? <ListState variant="error" title={t('projectDetail.cascade.error', "Couldn't load the contract")} onRetry={retryLineReads} />
+              ? <ListState variant="error" title={t('projectDetail.cascade.error', 'The contract could not be loaded.')} onRetry={retryLineReads} />
               : lineReadsPending ? <ListState variant="loading" rows={3} /> : null)}
             {!showQuantities && visibleCustomerOrders.length === 0 && visibleDraftOrders.length === 0 && (
               <p className="px-[var(--panel-inset)] py-4 text-sm text-muted-foreground">

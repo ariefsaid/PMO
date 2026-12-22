@@ -157,7 +157,7 @@ const NonWorkingDatesCard: React.FC = () => {
       {shared && editing && !error && <p className="mt-2 text-control text-muted-foreground">{t('nonWorking.stage', 'Add the date to the list or clear both fields before saving.')}</p>}
       {error && <p role="alert" className="mt-2 text-control text-destructive">{error}</p>}
       <div className="mt-4">
-        {q.isError ? <ListState variant="error" title={t('nonWorking.loadError', "Couldn't load the non-working dates")} onRetry={() => void q.refetch()} />
+        {q.isError ? <ListState variant="error" title={t('nonWorking.loadError', 'The non-working dates could not be loaded.')} onRetry={() => void q.refetch()} />
           : q.isPending ? <ListState variant="loading" rows={2} />
           : visible.length === 0 ? <p className="text-control text-muted-foreground" data-testid="nwd-empty">{t('nonWorking.empty', 'No non-working dates. Every working day counts.')}</p>
           : (

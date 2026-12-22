@@ -130,14 +130,14 @@ afterEach(cleanup);
 describe('Finance hub Net profit tile with no accounting system (#2734)', () => {
   it('AC-NEF-006 links to Reports, says see management profit and loss, and has no Set up link', () => {
     renderHub(true);
-    expect(screen.getAllByText(/see management profit and loss/).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/accounting disconnected/)).toBeNull();
+    expect(screen.getAllByText(/see management profit and loss/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/accounting disconnected/i)).toBeNull();
     expect(screen.queryByRole('link', { name: /^Set up$/ })).toBeNull();
     expect(document.querySelector('a[href="/finance/reports"]')).not.toBeNull();
   });
   it('AC-NEF-006 an organisation with an accounting system keeps today\'s tile', () => {
     renderHub(false);
-    expect(screen.getAllByText(/accounting disconnected/).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/see management profit and loss/)).toBeNull();
+    expect(screen.getAllByText(/accounting disconnected/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/see management profit and loss/i)).toBeNull();
   });
 });

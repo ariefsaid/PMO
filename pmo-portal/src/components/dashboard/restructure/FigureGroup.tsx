@@ -59,7 +59,7 @@ export const FigureGroup: React.FC<FigureGroupProps> = ({
   if (isError) return (
     <ListState
       variant="error"
-      title={t('figures.error', "Couldn't load these figures")}
+      title={t('figures.error', 'These figures could not be loaded.')}
       sub={t('figures.errorSub', 'Retry to check the latest figures.')}
       onRetry={onRetry!}
       className={className}

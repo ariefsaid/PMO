@@ -88,7 +88,7 @@ export const ExpenseLinesCard: React.FC<ExpenseLinesCardProps> = ({ claimId, lin
       {isPending ? (
         <ListState variant="loading" rows={2} />
       ) : isError ? (
-        <p role="alert" className="text-sm text-destructive">{t('expenses.lines.error', "Couldn't load the lines.")}</p>
+        <p role="alert" className="text-sm text-destructive">{t('expenses.lines.error', 'The lines could not be loaded.')}</p>
       ) : lines.length === 0 ? (
         <ListState variant="empty" quiet title={t('expenses.lines.empty', 'No lines yet. Add one per receipt.')} />
       ) : isNarrow ? (

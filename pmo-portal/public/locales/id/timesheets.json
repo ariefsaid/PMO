@@ -20,7 +20,7 @@
   "weekProjectCount_one": "{{count}} proyek",
   "submitWeek": "Ajukan minggu ini",
   "approvalQueue": {
-    "evidenceFailure": "Bukti keputusan tidak dapat dimuat",
+    "evidenceFailure": "Bukti keputusan tidak dapat dimuat.",
     "evidenceNotLoaded": "Bukti belum dimuat.",
     "nextItem": "Berikutnya: {{title}}",
     "decisionFor": "Putusan untuk {{name}}",
@@ -39,7 +39,7 @@
     "approveDescription": "Setujui minggu yang diajukan {{name}}. Orang lain harus menyetujui $t(common:terms.timesheet) Anda.",
     "returnDescription": "Kembalikan minggu {{name}} untuk diperbaiki dan diajukan ulang.",
     "returnConfirm": "Kembalikan $t(common:terms.timesheet)",
-    "loadError": "Antrean persetujuan gagal dimuat",
+    "loadError": "Antrean persetujuan tidak dapat dimuat.",
     "loadErrorSub": "$t(common:terms.timesheet) yang menunggu persetujuan gagal dimuat.",
     "heading": "Antrean persetujuan tim",
     "bulkFailedLabel": "Minggu ini tidak dapat disetujui",
@@ -113,11 +113,11 @@
     "allProjects": "Semua proyek",
     "allPeople": "Semua orang",
     "unnamedPerson": "Orang tanpa nama",
-    "clearFilters": "Hapus filter",
-    "errorTitle": "Lembar waktu gagal dimuat",
+    "clearFilters": "Hapus semua filter",
+    "errorTitle": "Lembar waktu tidak dapat dimuat.",
     "errorSub": "Periksa sambungan Anda lalu coba lagi.",
     "empty": "Belum ada lembar waktu yang tercatat",
-    "filteredEmpty": "Tidak ada lembar waktu yang cocok dengan filter ini",
+    "filteredEmpty": "Tidak ada lembar waktu yang cocok dengan filter ini.",
     "unknownPerson": "Anggota tim",
     "hoursTotal": "{{hours}} jam",
     "showEntriesFor": "Tampilkan rincian untuk {{name}}",
@@ -129,7 +129,7 @@
     "projects": "Proyek",
     "hours": "Jam",
     "status": "Status",
-    "projectsError": "Gagal memuat proyek"
+    "projectsError": "Proyek tidak dapat dimuat."
   },
   "weekHours": {
     "project": "Proyek",

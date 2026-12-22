@@ -52,13 +52,16 @@ test('AC-RLT-017 paying the claim closes the follow-up task, and its owner sees 
   // The claimant makes the follow-up from the claim itself.
   await signIn(page, 'engineer@acme.test');
   await page.goto(`/expenses/${claimId}`);
-  await page.getByRole('button', { name: 'Create follow-up task' }).click();
+  // One primary and one menu: the follow-up action sits in the header menu.
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Create follow-up task' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/What needs following up/).fill(`${tag} chase the payment`);
   await dialog.getByRole('button', { name: 'Create task' }).click();
   // Once one is open the claim offers that task, never a second.
-  await expect(page.getByRole('link', { name: 'Open follow-up task' })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('button', { name: 'Create follow-up task' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Open follow-up task' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('menuitem', { name: 'Create follow-up task' })).toHaveCount(0);
 
   // Finance pays the claim: not the task's creator, assignee or editor.
   await signIn(page, 'finance@acme.test');

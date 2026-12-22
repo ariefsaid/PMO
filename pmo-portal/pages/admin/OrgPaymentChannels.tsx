@@ -57,7 +57,7 @@ export default function OrgPaymentChannels() {
         {drafts.shared && drafts.dirty && (!canManage || !on || onQuery.isError || list.isError || list.isPending) && <p role="status">{t('administration:purchaseDraftHeld', 'Unsaved changes are held until this setting is available again, or you reset them.')}</p>}
         {onQuery.isPending && <ListState variant="loading" rows={2} />}
         {!canManage && <AdminOnlyNotice className="mt-2 text-control text-muted-foreground">{t('procurement:paymentChannel.onlyAdmin', 'Only an Admin can change this.')}</AdminOnlyNotice>}
-        {on && (list.isError ? <ListState variant="error" title={t('procurement:paymentChannel.loadError', 'Couldn’t load payment channels')} onRetry={() => void list.refetch()} />
+        {on && (list.isError ? <ListState variant="error" title={t('procurement:paymentChannel.loadError', 'Payment channels could not be loaded.')} onRetry={() => void list.refetch()} />
           : list.isPending ? <ListState variant="loading" rows={4} />
           : (
             <fieldset disabled={drafts.saving} className="min-w-0">

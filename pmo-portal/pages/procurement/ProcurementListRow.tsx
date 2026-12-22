@@ -116,7 +116,7 @@ const ExpandedPanel: React.FC<{
       ) : detail.isError ? (
         <ListState
           variant="error"
-          title="Couldn't load procurement details"
+          title={t('procurement:preview.loadErrorTitle', 'Procurement details could not be loaded.')}
           sub={t('procurement.preview.loadErrorSub', 'Something went wrong fetching the preview.')}
           onRetry={() => detail.refetch()}
         />
