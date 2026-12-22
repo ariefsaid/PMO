@@ -95,7 +95,7 @@ describe('plain states', () => {
     expect(id.all.empty).toContain('Belum ada');
     expect(id.all.noMatch).toContain('yang cocok dengan filter ini');
     expect(id.all.clearAllFilters).toBe('Hapus semua filter');
-    expect(id.projectBoard.groupBy.label).toBe('Kelompokkan');
+    expect(id.projectBoard.groupBy.label).toBe('Kelompokkan menurut');
   });
 });
 
