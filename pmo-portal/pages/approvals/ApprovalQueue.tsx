@@ -48,7 +48,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
           defaultValue_other: '{{count}} days',
         });
 
-  const requesterText = item.requester
+  const requesterText = item.own ? t('approvalInbox:row.ownClaim', 'You submitted this claim') : item.requester
     ?? (item.kind === 'procurement' ? t('approvalInbox:row.unknownRequester', 'Unknown requester') : null);
   const metaParts = [requesterText].filter(Boolean);
 
@@ -70,7 +70,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
       <div data-testid="queue-row-meta" className="mt-0.5 flex min-w-0 items-baseline justify-between gap-3 text-xs text-muted-foreground">
         <span className="min-w-0 truncate" title={[metaParts.join(' · '), item.code, item.kindLabel].filter(Boolean).join(' · ')}>
           <span data-testid="queue-row-requester">{metaParts.length > 0 ? metaParts.join(' · ') : '—'}</span>
-          {item.code && <>{' · '}<span data-testid="queue-row-code" className="record-id text-xs">{item.code}</span></>}
+          {item.code && !item.own && <>{' · '}<span data-testid="queue-row-code" className="record-id text-xs">{item.code}</span></>}
           {' · '}<span data-testid="queue-row-kind">{item.kindLabel}</span>
         </span>
         <span data-testid="queue-row-age" className="shrink-0 tabular-nums">
