@@ -641,12 +641,12 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     .map((column) => ({
       key: column.key,
       header: column.header,
-      label: column.key === 'amount' ? t('financeCopy.amount', 'Amount') : undefined,
+      label: column.key === 'amount' ? t('financeCopy.amount', 'Amount') : column.key === 'due_date' ? t('finance:receivables.dueShort', 'Due date') : undefined,
       headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="whitespace-nowrap text-xs normal-case tracking-normal" /> : undefined,
       align: column.align,
       // The due date is short: it keeps its set width, and its heading may wrap.
       kind: column.key === 'si_number' ? 'number' : column.key === 'due_date' ? 'text' : column.kind,
-      size: ({ client: 170, si_number: 132, status: 158, due_date: 100, delivery: 110, amount: 120, erp_outstanding_amount: 105 } as Record<string, number>)[column.key],
+      size: ({ client: 170, si_number: 132, status: 150, due_date: 100, delivery: 110, amount: 120, erp_outstanding_amount: 105 } as Record<string, number>)[column.key],
       strong: column.key === 'erp_outstanding_amount',
       cell: column.key === 'due_date'
         ? (invoice: SalesInvoiceRow) => <span className="block whitespace-nowrap">{column.cell(invoice)}{!wideTable && !columnVisibility.hiddenColumns.has('delivery') && <span className="block text-xs text-muted-foreground">{deliveryLabelOf(invoice)}</span>}</span>
@@ -734,7 +734,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       groupConfig={{
         label: t('finance:receivables.groupBy', 'Group by'),
         options: [
-          ...(queue ? [{ value: 'step' as const, label: t('finance:receivables.groupStep', 'Next step') }] : []),
+          ...(queue ? [{ value: 'step' as const, label: wideTable ? t('finance:receivables.groupStep', 'Next step') : t('finance:receivables.groupStepShort', 'Next step') }] : []),
           { value: 'none', label: t('finance:receivables.groupNone', 'None') },
           { value: 'client', label: t('finance:receivables.groupClient', 'Client') },
           { value: 'project', label: t('finance:receivables.groupProject', 'Project') },

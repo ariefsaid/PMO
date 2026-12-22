@@ -74,11 +74,16 @@ const MENU = '__row-menu';
 
 /** The customer and its project context share the compact two-line row. */
 export function QueueClientCell({ name, project, manager }: { name: string; project: string | null; manager: string }) {
-  const projectShort = project?.startsWith(`${name} `) ? project.slice(name.length).replace(/^[\s—–-]+/, '') : project;
+  // The project line leaves out the words it shares with the client name (a project that repeats the client adds nothing).
+  const nameWords = name.split(/\s+/);
+  const projectWords = (project ?? '').split(/\s+/);
+  let shared = 0;
+  while (shared < nameWords.length && shared < projectWords.length && nameWords[shared].toLowerCase() === projectWords[shared].toLowerCase()) shared += 1;
+  const projectShort = project && (shared >= 2 || shared === nameWords.length) ? projectWords.slice(shared).join(' ').replace(/^[\s—–-]+/, '') : project;
   const context = [projectShort, manager].filter(Boolean).join(' · ');
   return (
     <span className="flex min-w-0 max-w-[16rem] flex-col">
-      <span className="line-clamp-3 min-w-0 whitespace-normal break-words font-medium text-foreground" title={name}>{name}</span>
+      <span className="line-clamp-2 min-w-0 whitespace-normal break-words font-medium text-foreground" title={name}>{name}</span>
       {context && <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-normal text-muted-foreground" title={context}>{context}</span>}
     </span>
   );
@@ -113,9 +118,9 @@ export function InvoiceQueueGrid<Row>({
     return () => observer.disconnect();
   }, []);
   const columnSizes = useMemo(() => {
-    const base = columns.map((col, index) => Math.max(col.size ?? 150, contentWidths[col.key] ?? 0, Math.min(headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)), 120)));
+    const base = columns.map((col) => Math.max(col.size ?? 150, contentWidths[col.key] ?? 0, Math.min(headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)), 120)));
     const floors = columns.map((col, index) => measuredColumns[index].unwrapped ? base[index] : Math.min(base[index], Math.max(110, headerMinWidth(col.label ?? (typeof col.header === 'string' ? col.header : col.key)))));
-    const total = base.reduce((sum, size) => sum + size, 0) + 40 + 160 + 40;
+    const total = base.reduce((sum, size) => sum + size, 0) + 40 + 156 + 40;
     const room = base.reduce((sum, size, index) => sum + size - floors[index], 0);
     const factor = available && total > available && room > 0 ? Math.min(1, (total - available) / room) : 0;
     return base.map((size, index) => Math.floor(size - (size - floors[index]) * factor));
@@ -237,7 +242,7 @@ export function InvoiceQueueGrid<Row>({
       accessorFn: (datum) => datum,
       enableSorting: false,
       enableResizing: false,
-      size: 160, minSize: 160,
+      size: 156, minSize: 156,
       meta: { headerTitle: nextStepHeader, headerMenu: false },
       header: () => <span className="font-normal text-secondary-foreground/80">{nextStepHeader}</span>,
       cell: ({ row }) => {
