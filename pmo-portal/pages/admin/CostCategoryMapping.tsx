@@ -59,7 +59,7 @@ export default function CostCategoryMapping() {
     </div>
     <div className="min-w-0 space-y-3">
       {failed ? (
-        <ListState variant="error" title={t('workOrderCost:mapping.loadError', "Couldn't load the cost category mapping")} retryLabel={t('admin.retry', 'Retry')}
+        <ListState variant="error" section={title} retryLabel={t('admin.retry', 'Retry')}
           onRetry={() => { void categories.refetch(); void maps.refetch(); }} />
       ) : loading ? (
         <ListState variant="loading" rows={3} />

@@ -11,6 +11,8 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
  */
 const h = vi.hoisted(() => ({
   role: 'Admin' as string,
+  failed: false,
+  refetch: vi.fn(),
   maps: [] as Array<Record<string, string | null>>,
   set: vi.fn(),
 }));
@@ -21,7 +23,7 @@ vi.mock('@/src/hooks/useWorkOrderCostCategories', () => ({
     { id: 'mat', code: 'MAT', name: 'Materials', archived_at: null },
     { id: 'lab', code: 'LAB', name: 'Labour', archived_at: null },
     { id: 'old', code: 'OLD', name: 'Old', archived_at: '2026-12-01T00:00:00Z' },
-  ], isError: false, refetch: vi.fn() }),
+  ], isError: h.failed, refetch: h.refetch }),
   useCanManageWorkOrderCostCategories: () => h.role === 'Admin',
 }));
 vi.mock('@/src/hooks/useWorkOrderCostCategoryMaps', () => ({
@@ -39,7 +41,7 @@ const setup = () => {
   return userEvent.setup();
 };
 
-beforeEach(() => { h.role = 'Admin'; h.maps = []; h.set.mockReset(); h.set.mockResolvedValue(map({})); });
+beforeEach(() => { h.role = 'Admin'; h.failed = false; h.refetch.mockReset(); h.maps = []; h.set.mockReset(); h.set.mockResolvedValue(map({})); });
 
 describe('CostCategoryMapping', () => {
   it('lists every budget category and live labour class with the category in force and the next change', () => {
@@ -89,5 +91,13 @@ describe('CostCategoryMapping', () => {
     setup();
     expect(screen.queryByRole('button', { name: /^Change / })).toBeNull();
     expect(screen.getByText('Only an Admin can change the cost category mapping.')).toBeTruthy();
+  });
+
+  it('a failed read names the section with the approved wording and offers Retry', async () => {
+    h.failed = true;
+    const user = setup();
+    expect(screen.getByText('Cost category mapping could not be loaded.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(h.refetch).toHaveBeenCalled();
   });
 });

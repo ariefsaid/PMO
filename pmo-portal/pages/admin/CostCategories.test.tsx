@@ -178,6 +178,8 @@ describe('MP 3.12 cost categories (Admin settings)', () => {
     h.state = 'error';
     const user = setup();
     expect(screen.queryByText('No cost categories yet')).toBeNull();
+    // The approved failed-section wording, named by the section.
+    expect(screen.getByText('Cost categories could not be loaded.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(h.refetch).toHaveBeenCalled();
   });

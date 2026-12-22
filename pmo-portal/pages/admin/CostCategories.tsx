@@ -159,7 +159,7 @@ export default function CostCategories() {
     </div>
     <div className="min-w-0 space-y-3">
       {canManage && rows.length > 0 && <Button disabled={blocked} variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrderCost:categories.add', 'Add cost category')}</Button>}
-      {query.isError && <ListState variant="error" title={t('workOrderCost:categories.loadError', "Couldn't load the cost categories")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />}
+      {query.isError && <ListState variant="error" section={title} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />}
       {!query.data && !drafts.changes.size ? (
         <ListState variant="loading" rows={2} />
       ) : rows.length === 0 ? (
