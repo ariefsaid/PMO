@@ -240,6 +240,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
               : ts('project:workOrderEligibility.unavailable', 'Issue eligibility could not be checked. Refresh this page and try again.');
     return <GateNotice variant="blocked" inline className="mt-1 text-sm">{message}</GateNotice>;
   }, [projectOrderMetadata, projectOrders.isError, projectOrders.isPending, ts]);
+  const lateLine = useCallback((r: DashboardRow) => r.late > 0 && (
+    <span className={projectId ? "block whitespace-nowrap font-medium text-warning-foreground" : worstIds.has(r.id) ? "block whitespace-nowrap font-medium text-destructive-text" : "block whitespace-nowrap"}>{t('all.late', '{{count}} late', { count: r.late })}</span>
+  ), [projectId, worstIds, t]);
   const columns = useMemo<Column<DashboardRow>[]>(() => [
     { key: 'number', header: t('all.col.workOrder', 'Work order'), kind: 'primary', rowHeader: true,
       // A work order with no number leads with its title, so unnumbered rows do not all read the same.
@@ -329,8 +332,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     { key: 'missing', header: t('missing.title', 'Still missing'), align: 'num', size: 118,
       cell: (r) => all.exceptionPending ? '…' : all.exceptionError ? '—' : (r.openSteps === 0 && r.late === 0 ? '—' : (
         <span className="block text-right tabular-nums" data-testid={`wo-missing-${r.id}`}>
+          {!projectId && lateLine(r)}
           {r.openSteps > 0 && <span className="block whitespace-nowrap">{t('all.openSteps', '{{count}} open', { count: r.openSteps })}</span>}
-          {r.late > 0 && <span className={projectId ? "block whitespace-nowrap font-medium text-warning-foreground" : worstIds.has(r.id) ? "block whitespace-nowrap font-medium text-destructive-text" : "block whitespace-nowrap"}>{t('all.late', '{{count}} late', { count: r.late })}</span>}
+          {projectId && lateLine(r)}
         </span>
       )) },
     ...(projectId ? [{ key: 'openTasks', header: t('projectBoard.openTasks', 'Open tasks'), size: 122, cell: (r: DashboardRow) => (
@@ -340,7 +344,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ) }] : []),
     { key: 'end', header: t('all.col.end', 'End'), kind: 'date', align: 'num', size: 108, defaultHidden: !projectId, cell: (r) => (r.end_date ? <span className="whitespace-nowrap">{formatDay(r.end_date)}</span> : '—'),
       exportValue: (r) => r.end_date ?? '', exportType: 'date' },
-  ], [t, ts, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, all.exceptionPending, all.exceptionError, worstIds]);
+  ], [t, ts, lateLine, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, all.exceptionPending, all.exceptionError, worstIds]);
   // #3278: every column header sorts and every column can be hidden; both read the column's own key,
   // so a new column is sortable and choosable the moment it is declared.
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
@@ -639,7 +643,6 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         mobileCardTitle={(row) => <div className="space-y-1.5">
           <span className="block font-semibold">{projectId ? (row.wo_number ?? row.title) : row.title}</span>
           {row.wo_number && <span className="block text-control text-muted-foreground">{projectId ? row.title : row.wo_number}</span>}
-          {!projectId && <span className="block text-control text-muted-foreground">{row.project_name ?? '—'}</span>}
           <StatusPill record="workOrder" state={row.status} />
           {billingMilestonePill(row)}
           {projectId && row.status === 'Draft' && may('transition', 'workOrder')
@@ -648,7 +651,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         mobileCardDetails={(row) => <dl className={projectId ? "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-control" : "grid grid-cols-2 gap-x-3 gap-y-2 text-control"}>
           {mobileColumns.map((column) => <div key={column.key} className={projectId ? "contents" : "min-w-0"}>
             <dt className="text-muted-foreground">{column.header}</dt>
-            <dd className={projectId ? "min-w-0 text-right tabular-nums" : "min-w-0 tabular-nums"}>{column.cell(row)}</dd>
+            <dd className={projectId ? "min-w-0 text-right tabular-nums" : "min-w-0 tabular-nums"}>{!projectId && column.key === 'missing' && !all.exceptionPending && !all.exceptionError && (row.late > 0 || row.openSteps > 0)
+              ? [row.late > 0 ? t('all.late', '{{count}} late', { count: row.late }) : null, row.openSteps > 0 ? t('all.openSteps', '{{count}} open', { count: row.openSteps }) : null].filter(Boolean).join(' · ')
+              : column.cell(row)}</dd>
           </div>)}
         </dl>}
         rowKey={(r) => r.id}

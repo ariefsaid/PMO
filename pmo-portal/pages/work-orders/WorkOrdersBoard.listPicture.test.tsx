@@ -7,6 +7,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
@@ -132,5 +133,23 @@ describe('the drawer', () => {
     expect(within(next).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', '/work-orders/wo-2');
     await userEvent.click(within(next).getByRole('button', { name: 'Previous row' }));
     expect(await screen.findByRole('dialog', { name: 'Bridge work' })).toBeInTheDocument();
+  });
+});
+
+describe('Still missing, as the picture draws it', () => {
+  it('puts the late count above the open count in the table cell', () => {
+    renderBoard();
+    const cell = screen.getByTestId('wo-missing-wo-1');
+    expect(cell.textContent).toBe('2 late1 open');
+  });
+  it('shows the phone card with no project line and the missing figure on one line', () => {
+    const old = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      render(<MemoryRouter><ToastProvider><WorkOrdersBoard /></ToastProvider></MemoryRouter>);
+      const card = within(screen.getByTestId('dt-card-branch')).getAllByRole('listitem')[0];
+      expect(card).not.toHaveTextContent('Tower A');
+      expect(card).toHaveTextContent('2 late · 1 open');
+    } finally { window.matchMedia = old; }
   });
 });
