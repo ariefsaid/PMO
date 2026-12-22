@@ -339,7 +339,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
         id: 'category',
         accessorFn: (row) => (row.kind === 'category' ? row.name : row.description),
         enableHiding: false,
-        size: 250,
+        size: 210,
         minSize: 200,
         meta: { headerTitle: t('financeCopy.category', 'Category'), headerMenu: false, fillWidth: true },
         header: ({ column }) => <DataGridColumnHeader column={column} title={t('financeCopy.category', 'Category')} />,
