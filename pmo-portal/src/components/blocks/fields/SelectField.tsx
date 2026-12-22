@@ -75,7 +75,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
           className={cn(
             compact ? compactControlShell : formControlShell,
             compact && (inline ? 'w-auto' : 'w-full'),
-            'appearance-none pr-11',
+            'appearance-none truncate pr-11',
             error && formControlInvalid,
             className,
           )}
