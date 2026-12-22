@@ -79,7 +79,7 @@
     "emptySub": "Journals appear here for the selected dates.",
     "searchPlaceholder": "Search journals…",
     "searchAria": "Search journals",
-    "noMatch": "No journals match this search",
+    "recordName": "journals",
     "date": "Date",
     "empty": "No journals in these dates",
     "error": "Couldn't load journals",
