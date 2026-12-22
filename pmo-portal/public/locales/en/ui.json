@@ -91,6 +91,7 @@
     "failed": "Could not load",
     "unknown": "Not yet known",
     "hiddenFigures_one": "{{count}} figure hidden for your role: {{figures}}",
-    "hiddenFigures_other": "{{count}} figures hidden for your role: {{figures}}"
+    "hiddenFigures_other": "{{count}} figures hidden for your role: {{figures}}",
+    "heldByNoneShort": "Held by no one."
   }
 }

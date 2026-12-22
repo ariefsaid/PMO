@@ -105,4 +105,11 @@ describe('SafetyTodayLink', () => {
     expect(screen.getByTestId('safety-today')).toHaveTextContent("Today's safety record");
     expect(screen.getByTestId('safety-today-open')).toHaveTextContent('Open');
   });
+
+  it('draws the strip with the library card, so its corners match the other cards', () => {
+    h.enabled = true;
+    h.days = [{ work_date: today, day_id: 'd9', status: 'draft', version: 1, workers_present: 0, missing: [], complete: false }];
+    renderLink();
+    expect(screen.getByTestId('safety-today')).toHaveAttribute('data-slot', 'card');
+  });
 });

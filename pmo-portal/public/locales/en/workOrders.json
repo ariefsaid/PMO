@@ -11,7 +11,8 @@
     "failed": "Could not load who holds this work order.",
     "assigned": "Held by {{holder}}. Next: issue work order.",
     "nextCloseout": "complete close-out checks.",
-    "nextIssue": "issue work order."
+    "nextIssue": "issue work order.",
+    "nextReplace": "create a replacement work order if the work continues."
   },
   "headerFacts": {
     "progressBasis": "By contract value",
@@ -669,5 +670,6 @@
       "board": "Work orders",
       "viewLabel": "Work orders view"
     }
-  }
+  },
+  "backToProject": "Project"
 }

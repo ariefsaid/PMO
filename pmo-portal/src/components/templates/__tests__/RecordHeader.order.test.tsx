@@ -12,6 +12,11 @@ describe('RecordHeader key facts', () => {
     expect(within(fact).getByText('By contract value')).toBeInTheDocument();
   });
 
+  it('keeps the value and its caption in one block, so the header grid rows hold two children per fact', () => {
+    render(<RecordHeader name="WO" status="Draft" stats={[{ label: 'Complete', value: '62%', caption: 'By contract value' }]} />);
+    expect(screen.getByText('Complete').parentElement!.children).toHaveLength(2);
+  });
+
   it('keeps a loading fact in its place as a skeleton while the other facts show', () => {
     render(<RecordHeader name="WO" status="Draft" stats={[
       { label: 'Client', value: 'PHR' },

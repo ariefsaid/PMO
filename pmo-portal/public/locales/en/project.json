@@ -903,6 +903,7 @@
     },
     "facts": {
       "noDates": "Dates not set",
+      "datesLabel": "Dates",
       "ariaLabel": "Project facts",
       "projectManager": "Project manager: {{name}}",
       "progressTooltip": "Weighted average of phase completion using each phase weight; source: project phase plan. Phase progress is not billable quantity.",

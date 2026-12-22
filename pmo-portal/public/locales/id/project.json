@@ -903,6 +903,7 @@
     },
     "facts": {
       "noDates": "Tanggal belum diatur",
+      "datesLabel": "Tanggal",
       "ariaLabel": "Informasi proyek",
       "projectManager": "Manajer proyek: {{name}}",
       "progressTooltip": "Rata-rata tertimbang penyelesaian tahapan berdasarkan bobot tiap tahap; sumber: rencana tahapan proyek. Progres fase bukan kuantitas yang dapat ditagihkan.",
