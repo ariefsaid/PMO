@@ -593,7 +593,7 @@
     "openRow": "Buka {{label}}",
     "figuresError": "Sebagian angka tidak dapat dimuat.",
     "phoneSort": "Urutkan SPK",
-    "phoneWorstFirst": "Terlambat dulu",
+    "phoneWorstFirst": "Terlambat",
     "phoneUnsorted": "Urutan awal",
     "searchShort": "Cari",
     "searchPlaceholder": "Cari $t(common:terms.clientWorkOrder), judul atau proyek",

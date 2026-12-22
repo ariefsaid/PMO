@@ -658,6 +658,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   return (
     <FigureScope>
     <ListPage
+      headerActionBesideOnPhone
       headerSubtitle={!mayOrder && !mayReadAllCases && (isEngineer || ownProjectsOnly)
         ? (isEngineer
           ? t('description.engineer', 'Track the procurements you raised, from request through payment.')
