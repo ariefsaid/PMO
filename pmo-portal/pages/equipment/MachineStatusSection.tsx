@@ -9,6 +9,8 @@ import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { GroupLabel } from '@/src/components/blocks/GroupLabel';
+import { WaitsOnYou, type WaitRow } from '@/src/components/dashboard/DashParts';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatDay } from '@/src/lib/format';
@@ -50,13 +52,45 @@ function ProofUpload({ code, onFile }: { code: string; onFile: (file: File | und
   </span>;
 }
 
-function ExpiringAttention() {
+type Read = { data?: unknown; isError: boolean; refetch: () => unknown };
+
+/**
+ * What waits on the person on the Equipment home, in the tinted waiting block: only a figure above zero is a row.
+ * A failed read keeps its label with Retry; a read still running holds the block; nothing waiting is one calm line.
+ */
+function EquipmentWaits({ flags, latest, proofStates, flagged, missingProof, partial, escalationLimit }: {
+  flags: Read; latest: Read; proofStates: Read & { isFetching: boolean }; flagged: number; missingProof: number; partial: boolean; escalationLimit: number;
+}) {
   const { t } = useTranslation();
-  const documents = useExpiringDocuments();
-  if (documents.isError) return <p role="alert">{t('equipment:expiry.error', 'Expiring documents could not be loaded.')} <Button onClick={() => void documents.refetch()}>{t('common:ui.retry', 'Retry')}</Button></p>;
-  if (!documents.data) return <p>{t('equipment:home.expiringUnknown', 'Expiring documents: — Unknown')}</p>;
-  const count = documents.data.filter((d) => d.subject_kind === 'equipment').length;
-  return <Link to="/expiring-documents?kind=equipment">{t('equipment:home.expiringCount', 'Expiring equipment documents: {{count}}', { count })}</Link>;
+  const may = usePermission();
+  const canSeeExpiry = may('view', 'expiryDocument');
+  const documents = useExpiringDocuments(undefined, canSeeExpiry);
+  const proofFailed = latest.isError || proofStates.isError;
+  const proofKnown = Boolean(latest.data) && !latest.isError && Boolean(proofStates.data) && !proofStates.isFetching && !proofStates.isError;
+  const downLabel = t('equipment:home.waitDown', 'Machines down more than {{days}} days', { days: escalationLimit });
+  const proofLabel = t('equipment:home.waitNoProof', 'Machines without proof');
+  const expiringLabel = t('equipment:home.waitExpiring', 'Expiring equipment documents');
+  const expiring = documents.data?.filter((d) => d.subject_kind === 'equipment').length ?? 0;
+  const gridHref = '#eav-status-h';
+  const expiringHref = '/expiring-documents?kind=equipment';
+  const rows: WaitRow[] = [
+    ...(flags.isError ? [{ id: 'down', count: '', label: downLabel, href: gridHref, tone: 'lost' as const, failed: true }]
+      : flags.data && flagged > 0 ? [{ id: 'down', count: flagged, label: downLabel, href: gridHref, tone: 'lost' as const }] : []),
+    ...(proofFailed ? [{ id: 'proof', count: '', label: proofLabel, href: gridHref, tone: 'warn' as const, failed: true }]
+      : proofKnown && missingProof > 0 ? [{ id: 'proof', count: `${missingProof}${partial ? '+' : ''}`, label: proofLabel, href: gridHref, tone: 'warn' as const }] : []),
+    ...(canSeeExpiry
+      ? documents.isError ? [{ id: 'expiring', count: '', label: expiringLabel, href: expiringHref, tone: 'warn' as const, failed: true }]
+        : expiring > 0 ? [{ id: 'expiring', count: expiring, label: expiringLabel, href: expiringHref, tone: 'warn' as const }] : []
+      : []),
+  ];
+  const pending = (!flags.data && !flags.isError) || (!proofFailed && !proofKnown) || (canSeeExpiry && !documents.data && !documents.isError);
+  const retry = () => {
+    if (flags.isError) void flags.refetch();
+    if (latest.isError) void latest.refetch();
+    if (proofStates.isError) void proofStates.refetch();
+    if (documents.isError) void documents.refetch();
+  };
+  return <WaitsOnYou band testId="equipment-waits" rows={rows} pending={pending} onRetry={retry} />;
 }
 
 type Props = {
@@ -224,12 +258,10 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
   }).length;
   return (
     <>
-    {embedded && <section className="space-y-2 p-3" aria-labelledby="equipment-attention-heading">
-      <h2 id="equipment-attention-heading" className="font-semibold">{t('equipment:home.attention', 'Needs attention')}</h2>
-      <p>{t('equipment:home.downCount', 'Machines down more than {{days}} days: {{displayCount}}', { days: escalationLimit, displayCount: flags.data && !flags.isError ? flagged.size : '—' })} {flags.isError && <Button onClick={() => void flags.refetch()}>{t('common:ui.retry', 'Retry')}</Button>}</p>
-      <p>{t('equipment:home.missingProofCount', 'Machines without proof: {{displayCount}}', { displayCount: latest.data && !latest.isError && proofStates.data && !proofStates.isFetching && !proofStates.isError ? `${missingProof}${partial ? '+' : ''}` : '—' })} {proofStates.isError && <Button onClick={() => void proofStates.refetch()}>{t('common:ui.retry', 'Retry')}</Button>}</p>
-      {may('view', 'expiryDocument') && <ExpiringAttention />}
-    </section>}
+    {embedded && <>
+      <div className="p-3 pb-0"><EquipmentWaits flags={flags} latest={latest} proofStates={proofStates} flagged={flagged.size} missingProof={missingProof} partial={partial} escalationLimit={escalationLimit} /></div>
+      <div className="px-3 pt-3"><GroupLabel id="off-track">{t('equipment:home.groupOffTrack', 'Off track')}</GroupLabel></div>
+    </>}
     {latest.isError ? <p role="alert">{t('equipment:availability.statusError', 'Statuses could not be loaded.')} <Button onClick={() => void latest.refetch()}>{t('common:ui.retry', 'Retry')}</Button></p> : !latest.data ? <p>{t('equipment:home.statusUnknown', 'Equipment status: — Unknown')}</p> : <RecordSection headingId="eav-status-h" title={t('equipment:availability.statusHeading', 'Equipment status')} flush footer={footer} className={embedded ? 'rounded-none border-0 bg-transparent shadow-none ring-0' : undefined}
       actions={<>
         {!allowDate && <span className="text-muted-foreground">{formatDay(statusDate)}</span>}

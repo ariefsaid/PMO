@@ -472,7 +472,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   const recognisedZeroCaption = !pack ? '' : recognisedBases.size > 1
     ? t('financeHub:managementPack.figures.zeroMixed', 'Nothing recognised yet')
     : recognisedBases.has('progress')
-      ? t('financeHub:managementPack.figures.zeroProgress', 'Recorded progress 0%')
+      ? t('financeHub:managementPack.figures.zeroProgress', 'By progress 0%, {{month}}', { month: monthLabel(pack.to) })
       : recognisedBases.has('earned')
         ? t('financeHub:managementPack.figures.zeroEarned', 'Earned value 0')
         : t('financeHub:managementPack.figures.invoicedToDateZeroCaption', 'No invoices yet');
@@ -486,6 +486,13 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     caption?: (month: PackTotalsMonth, currency: string, zero: boolean) => string;
   }> = [
     {
+      key: 'earnedToDate',
+      label: recognisedRevenueLabel,
+      help: t('financeHub:managementPack.figures.earnedToDateHelp', 'Cumulative recognised revenue through the as-at month. The caption names the basis.'),
+      amount: (month) => month.recognisedToDate,
+      caption: (_month, _currency, zero) => zero ? recognisedZeroCaption : recognisedBasisCaption,
+    },
+    {
       key: 'earnedNotInvoiced',
       label: t('financeHub:managementPack.figures.doneNotYetBilled', 'Done, not yet billed'),
       help: t('financeHub:managementPack.figures.doneNotYetBilledHelp', 'Earned to date minus invoiced to date, using the report’s revenue recognition basis.'),
@@ -493,13 +500,6 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       caption: (_month, _currency, zero) => zero
         ? t('financeHub:managementPack.figures.doneNotYetBilledZeroCaption', 'Recognised equals invoiced')
         : t('financeHub:managementPack.figures.doneNotYetBilledCaption', 'Recognised less invoiced'),
-    },
-    {
-      key: 'earnedToDate',
-      label: recognisedRevenueLabel,
-      help: t('financeHub:managementPack.figures.earnedToDateHelp', 'Cumulative recognised revenue through the as-at month. The caption names the basis.'),
-      amount: (month) => month.recognisedToDate,
-      caption: (_month, _currency, zero) => zero ? recognisedZeroCaption : recognisedBasisCaption,
     },
     {
       key: 'billedWorkInPeriod',
@@ -639,7 +639,8 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
         : t('finance:area.reports', 'Reports')}
       help={<p>{t('managementPack.description', 'Planned, recognised and invoiced revenue per project and month. All figures exclude tax.')}</p>}
       count={pack ? filteredRows.length : undefined}
-      headerSubtitle={<>{pack && <span>{monthLabel(pack.from)} – {monthLabel(pack.to)}</span>}<FigureHiddenLine named /></>}
+      countLine={pack ? t('financeHub:managementPack.projectCount', { count: new Set(filteredRows.map((row) => row.projectId ?? row.key)).size, defaultValue_one: '{{count}} project', defaultValue_other: '{{count}} projects' }) : undefined}
+      headerSubtitle={<>{pack && <span>{monthLabel(pack.from)} – {monthLabel(pack.to)}</span>}{pack && <span>{t('finance:managementPack.exclTax', 'excl. tax')}</span>}<FigureHiddenLine named /></>}
       headerKeepsAction
       total={pack ? pack.rows.length : undefined}
       headingLevel={embedded ? 2 : 1}
@@ -705,7 +706,6 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           {/* N6: group spacing between the filter panel and the table it introduces. */}
           <h2 className="mb-2 mt-4 px-4 text-[16px] font-semibold">
             {t('managementPack.projectsAsAt', 'Projects as at {{month}}', { month: monthLabel(pack.to) })}
-            <span className="ml-2 text-control font-normal text-muted-foreground">{t('finance:managementPack.exclTax', 'excl. tax')}</span>
           </h2>
           {invoiceCountStatus === 'error' && (
             <StatusNotice tone="error"

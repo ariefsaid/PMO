@@ -13,6 +13,8 @@ import { DashboardPage } from '@/src/components/templates/DashboardPage';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
+import { GroupLabel } from '@/src/components/blocks/GroupLabel';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { ListState } from '@/src/components/blocks/ListState';
 import { KPIRow, KPITile } from '@/src/components/blocks/figures';
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
@@ -192,16 +194,22 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
     </KPIRow>
   );
 
-  const waitingForYou = (
-    <Card role="region" aria-labelledby="finance-hub-waiting" data-testid="finance-hub-waiting">
+  // Nothing waits: one calm line with the inbox link, no frame. Otherwise the tinted waiting surface (same as the dashboard).
+  const waitingCalm = !waitingHold.failed && !waitingHold.pending && waiting.entries.length === 0;
+  const waitingForYou = waitingCalm ? (
+    <p data-testid="finance-hub-waiting" className="flex min-h-11 flex-wrap items-center gap-x-2 text-control text-muted-foreground">
+      <Icon name="circle-check" aria-hidden className="size-5 shrink-0" />
+      <span>{t('financeHub:hub.waitingNone', 'Nothing is waiting for your decision.')}</span>
+      <Link to="/approvals" className="font-medium text-primary-text underline-offset-4 hover:underline">{t('financeHub:hub.waitingAllBare', 'All approvals')}</Link>
+    </p>
+  ) : (
+    <Card role="region" aria-labelledby="finance-hub-waiting" data-testid="finance-hub-waiting" className="bg-waiting-surface">
       <CardHead id="finance-hub-waiting">{t('financeHub:hub.waitingForYou', 'Waiting for your decision')}{waiting.count !== undefined && ` (${waiting.count})`}</CardHead>
       <CardPad>
         {waitingHold.failed ? (
           <ListState variant="error" quiet section={t('financeHub:hub.waitingForYou', 'Waiting for your decision')} holdClass="min-h-24" retrying={waitingHold.retrying} onRetry={waiting.refetch} />
         ) : waitingHold.pending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.waitingForYou', 'Waiting for your decision')} holdClass="min-h-24" />
-          : waiting.entries.length === 0 ? (
-            <p className="text-control text-muted-foreground">{t('financeHub:hub.waitingNone', 'Nothing is waiting for your decision.')}</p>
-          ) : (
+          : (
             <>
               <ul className="divide-y divide-border">{<ApprovalItems entries={waiting.entries} limit={5} />}</ul>
               {/* The list itself ends in "Open all N approvals" once it passes five rows: one link, not two. */}
@@ -267,7 +275,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
           <p>{t('financeHub:hub.helpAges', 'Client balances by age count days past due, tax included. Waiting to pay counts days since the supplier invoice was recorded, or last updated.')}</p>
         </>}
         helpSubject={t('financeHub:hub.title', 'Finance')}
-        action={<div className="flex items-center gap-2">{may('configure', 'setupWorkflowSettings') && <Link id="setup-workflows-title" to="/administration/setup-workflows" className="text-control font-medium text-primary-text underline-offset-4 hover:underline">{t('financeHub:setupWorkflows.configure', 'Set up in Administration')}</Link>}{canAct ? (
+        action={<div className="flex items-center gap-2">{may('configure', 'setupWorkflowSettings') && <Link id="setup-workflows-title" to="/administration/setup-workflows" aria-label={t('financeHub:setupWorkflows.configure', 'Set up in Administration')} title={t('financeHub:setupWorkflows.configure', 'Set up in Administration')} className={buttonClasses('ghost', 'icon')}><Icon name="admin" aria-hidden /></Link>}{canAct ? (
           <MobileActionBar className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-background p-3 sm:static sm:inset-auto sm:z-auto sm:border-0 sm:bg-transparent sm:p-0">
             <Button variant="primary" onClick={() => navigate('/finance/receivables?create=1')} className="w-full shrink-0 sm:w-auto"><Icon name="plus" />{t('financeHub:hub.newInvoice', 'New invoice')}</Button>
           </MobileActionBar>
@@ -279,12 +287,15 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
       {firstContentPainted && deferredAccounting}
 </>}
     >
-        {/* Key figure cards first, above the fold (epic-ux-hub-order story 11.3), then what waits for Finance. */}
+        {/* Key figure cards first, above the fold (epic-ux-hub-order story 11.3), then what waits for Finance, what is off track, and the links last. */}
         <div data-first-content={figures.isPending ? 'pending' : 'ready'}>{tiles}</div>
         <div data-testid="finance-hub-first-row">
           <div className="min-w-0 space-y-[var(--space-panel-gap)]">
             {waitingForYou}
-            {attention}
+            <div>
+              <GroupLabel id="off-track">{t('financeHub:hub.groupOffTrack', 'Off track')}</GroupLabel>
+              {attention}
+            </div>
           </div>
         </div>
         <div className="min-w-0 space-y-[var(--space-panel-gap)]">
@@ -293,7 +304,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
             </React.Suspense> : hasRevenue ? <FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} /> : null}
             {ageings}
         </div>
-        {billingLinks && <Card><CardHead>{t('financeHub:hub.billingAndWork', 'Billing and work')}</CardHead><CardPad>{billingLinks}</CardPad></Card>}
+        {billingLinks && <div><GroupLabel id="links">{t('financeHub:hub.groupLinks', 'Links')}</GroupLabel><Card><CardPad>{billingLinks}</CardPad></Card></div>}
     </DashboardPage>
     </FigureScope>
   );

@@ -1,6 +1,5 @@
 import React from 'react';
 import { Link } from 'react-router';
-import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn/popover';
 import { useTranslation } from 'react-i18next';
 import { FigureScopeContext, useFigureScope, type FigureHelpEntry, type FigureScopeValue, type HiddenFigure } from './useFigureScope';
 
@@ -41,7 +40,7 @@ const joinReasons = (reasons: string[]) => reasons.map(upperFirst).map((r, i) =>
 /** "3 figures hidden: accounting is not connected · Set up". Renders nothing when every figure has a value. */
 const FigureHiddenLineCore: React.FC<{
   className?: string;
-  /** "N figures hidden · Why": the reasons and the fix link open from "Why". */
+  /** Same line as `named`: "N figures hidden: Name. Reason · Fix". Kept so each page keeps its own prop. */
   compact?: boolean;
   /** One panel's own hidden figures (no scope): the line names them — "Not shown yet: Ordered, Delivered · Why" — inside that panel. */
   figures?: HiddenFigure[];
@@ -52,7 +51,7 @@ const FigureHiddenLineCore: React.FC<{
   entries: HiddenFigure[];
   /** Caveat lines, appended inside the one line. */
   extra?: React.ReactNode;
-}> = ({ className, compact = false, figures, countFigures = false, named = false, entries: all, extra }) => {
+}> = ({ className, compact = false, named = false, entries: all, extra }) => {
   const { t } = useTranslation('status');
   if (all.length === 0) return extra ? <p role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>{extra}</p> : null;
   // A figure that stays on its tile as "—" is unknown, not hidden. The line names it, its reason and its fix once.
@@ -80,7 +79,8 @@ const FigureHiddenLineCore: React.FC<{
   }
   const reasons = [...new Set(hidden.map((h) => h.reason))];
   const links = [...new Map(hidden.flatMap((h) => (h.link ? [[h.link.to, h.link] as const] : []))).values()];
-  if (named) {
+  // The compact line names each figure, its reason and its fix link too: a bare count with "Why" hid the answer one tap away.
+  if (named || compact) {
     return (
       <p role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>
         <span>{t('figures.hiddenNamed', {
@@ -97,25 +97,6 @@ const FigureHiddenLineCore: React.FC<{
           </React.Fragment>
         ))}</span>
         {unknownPart && <span className="block">{unknownPart}</span>}
-        {extra && <span className="block">{extra}</span>}
-      </p>
-    );
-  }
-  if (compact) {
-    return (
-      <p role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>
-        {unknownPart}{unknownPart && ' · '}
-        {figures && !countFigures
-          ? t('figures.notShown', 'Not shown yet: {{figures}}', { figures: [...new Set(hidden.map((h) => h.label))].join(', ') })
-          : t('figures.hiddenCount', { count: hidden.length, defaultValue_one: '{{count}} figure hidden', defaultValue_other: '{{count}} figures hidden' })}
-        {' · '}
-        <Popover>
-          <PopoverTrigger className="font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{t('figures.why', 'Why')}</PopoverTrigger>
-          <PopoverContent align="start" className="max-w-[min(22rem,calc(100vw-2rem))] text-control leading-snug">
-            <ul className="list-disc space-y-1 pl-4">{reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
-            {links.map((link) => <Link key={link.to} to={link.to} className="mt-2 block font-medium text-primary-text underline-offset-4 hover:underline">{link.label}</Link>)}
-          </PopoverContent>
-        </Popover>
         {extra && <span className="block">{extra}</span>}
       </p>
     );
@@ -141,7 +122,7 @@ const FigureHiddenLineCore: React.FC<{
  */
 export const FigureHiddenLine: React.FC<{
   className?: string;
-  /** "N figures hidden · Why": the reasons and the fix link open from "Why". */
+  /** Same line as `named`: "N figures hidden: Name. Reason · Fix". Kept so each page keeps its own prop. */
   compact?: boolean;
   /** One panel's own hidden figures (no scope): the line names them — "Not shown yet: Ordered, Delivered · Why" — inside that panel. */
   figures?: HiddenFigure[];

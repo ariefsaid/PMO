@@ -134,6 +134,12 @@
     "title": "Catatan keselamatan harian"
   },
   "summary": {
+    "groupOffTrack": "Di luar jalur",
+    "groupPosition": "Posisi",
+    "noIncidents": "Tidak ada insiden tercatat bulan ini.",
+    "noOpenIncidents": "Tidak ada insiden terbuka.",
+    "allIncidents": "Semua insiden",
+    "openTimesheets": "Buka lembar waktu",
     "allProjects": "Semua proyek",
     "backToFull": "Kembali ke ringkasan lengkap",
     "clientSubtitle": "Angka untuk bulan ini",

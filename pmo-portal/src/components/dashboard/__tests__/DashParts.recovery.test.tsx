@@ -102,6 +102,8 @@ describe('dashboard personal task recovery (#3546)', () => {
 
   it('never adds a partial row to an exact total', () => {
     render(queue({ rows: [{ id: 'risk', count: '2+', label: 'at risk', href: '/projects', tone: 'lost' }] }));
+    const followTab = screen.queryByRole('tab', { name: /Follow-up work/ });
+    if (followTab) fireEvent.click(followTab);
     expect(screen.queryByTestId('waits-count')).toBeNull();
     expect(screen.getByRole('link', { name: '2+ at risk' })).toBeVisible();
     expect(screen.queryByTestId('waits-count')).toBeNull();

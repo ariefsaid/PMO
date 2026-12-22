@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead } from '@/src/components/blocks/Card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -83,7 +84,13 @@ export const WaitsOnYou: React.FC<{
   queueComplete?: boolean;
   /** The body's loaded height as CSS classes. Only the loading and failed states take it; the cells and the empty line keep their natural height. */
   holdClass?: string;
-}> = ({ rows, pending: pendingProp = false, error: errorProp = false, onRetry, errorTitle, retrying: retryingProp, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain = false, count, linkCount, band = false, skeletonRows = 3, waiting = pendingProp, readKey, queueComplete = true, holdClass }) => {
+  /** The sources still missing while the count is a lower bound, named in the helper line ("Expense claims not loaded yet"). */
+  missingSources?: string[];
+  /** The calm line's link when nothing waits ("All approvals"). */
+  emptyLink?: { to: string; label: string };
+  /** The calmer beige surface (the project manager's queue) instead of the director's yellow. */
+  calm?: boolean;
+}> = ({ rows, pending: pendingProp = false, error: errorProp = false, onRetry, errorTitle, retrying: retryingProp, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain = false, count, linkCount, band = false, skeletonRows = 3, waiting = pendingProp, readKey, queueComplete = true, holdClass, missingSources, emptyLink, calm = false }) => {
   // A first-load failure stays on screen, marked as retrying, while Retry re-reads.
   const hold = useHeldFailure(errorProp, pendingProp);
   const { pending, failed: error } = hold;
@@ -106,14 +113,20 @@ export const WaitsOnYou: React.FC<{
   const work = rows.filter((row) => !isPersonalRow(row));
   const split = !band && !pending && !error && Boolean(lead) && (linkCount ?? 0) > 0 && work.length > 0;
   if (split) {
-    return <WaitGroups {...{ title, testId, className, plain, actions, lead, work, personal, decisions: linkCount as number, complete: queueComplete }} />;
+    return <WaitGroups {...{ title, testId, className, plain, actions, lead, work, personal, decisions: linkCount as number, complete: queueComplete, missingSources, calm }} />;
   }
   // E11-REQ-03: nothing waits and nothing is still read: one calm line, no frame around it.
   if (!pending && !error && rows.length === 0 && !lead) {
-    return <p data-testid={testId} className="text-control text-muted-foreground">{emptyLabel ?? t('home.waitsNone', 'Nothing waits on you.')}</p>;
+    return (
+      <p data-testid={testId} className="flex min-h-11 flex-wrap items-center gap-x-2 text-control text-muted-foreground">
+        <Icon name="circle-check" aria-hidden className="size-5 shrink-0" />
+        <span>{emptyLabel ?? t('home.waitsNone', 'Nothing waits on you.')}</span>
+        {emptyLink && <Link to={emptyLink.to} className="font-medium text-primary-text underline-offset-4 hover:underline">{emptyLink.label}</Link>}
+      </p>
+    );
   }
   return (
-    <Card data-testid={testId} aria-label={title ?? t('home.waits', 'Waits on you')} className={cn('flex flex-col', !plain && 'bg-waiting-surface', className)}>
+    <Card data-testid={testId} aria-label={title ?? t('home.waits', 'Waits on you')} className={cn('flex flex-col', !plain && (calm ? 'bg-waiting-surface-calm' : 'bg-waiting-surface'), className)}>
       <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0"
         subline={badge !== undefined ? <WaitsCountBadge count={badge} atLeast={badgeAtLeast} label={t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })} /> : null}
       >
@@ -171,34 +184,40 @@ const GroupCount: React.FC<{ value: number | undefined; atLeast: boolean }> = ({
  */
 const WaitGroups: React.FC<{
   title?: string; testId: string; className?: string; plain: boolean; actions?: React.ReactNode; lead: React.ReactNode;
-  work: WaitRow[]; personal: WaitRow[]; decisions: number; complete: boolean;
-}> = ({ title, testId, className, plain, actions, lead, work, personal, decisions, complete }) => {
+  work: WaitRow[]; personal: WaitRow[]; decisions: number; complete: boolean; missingSources?: string[]; calm?: boolean;
+}> = ({ title, testId, className, plain, actions, lead, work, personal, decisions, complete, missingSources, calm = false }) => {
   const { t } = useTranslation('dashboard');
   const followUp = work.every((row) => typeof row.count === 'number') ? work.reduce((sum, row) => sum + Number(row.count), 0) : undefined;
+  const own = personal.every((row) => typeof row.count === 'number') ? personal.reduce((sum, row) => sum + Number(row.count), 0) : undefined;
+  const total = followUp === undefined || own === undefined ? undefined : decisions + followUp + own;
   const name = title ?? t('home.waits', 'Waits on you');
-  const column = 'min-w-0 @xl:px-[var(--panel-inset)] @xl:first:pl-0 @xl:last:pr-0';
   return (
-    <Card data-testid={testId} aria-label={name} className={cn('flex flex-col', !plain && 'bg-waiting-surface', className)}>
-      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0">
+    <Card data-testid={testId} aria-label={name} className={cn('flex flex-col', !plain && (calm ? 'bg-waiting-surface-calm' : 'bg-waiting-surface'), className)}>
+      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0"
+        subline={total !== undefined ? <span data-testid="waits-total" className="whitespace-nowrap text-control font-medium leading-6 text-warning-foreground tabular">{complete ? t('home.entriesInTotal', { count: total, defaultValue_one: '{{count}} entry in total', defaultValue_other: '{{count}} entries in total' }) : t('home.entriesInTotalAtLeast', { count: total, defaultValue: 'At least {{count}} entries in total' })}</span> : null}>
         <span className="whitespace-nowrap">{name}</span>
       </CardHead>
-      <div data-testid="waits-body" className="@container flex flex-col px-[var(--panel-inset)] pb-2">
+      <div data-testid="waits-body" className="@container flex flex-col gap-2 px-[var(--panel-inset)] pb-2">
         {!(complete && followUp !== undefined) && (
-          <p data-testid="waits-breakdown" className="pb-1 text-control text-muted-foreground">{t('home.queueBreakdownPartial', 'Some sources are still loading or unavailable, so these counts may rise.')}</p>
+          <p data-testid="waits-breakdown" className="text-control text-muted-foreground">{missingSources && missingSources.length > 0
+            ? t('home.queueMissingSources', '{{sources}} not loaded yet, so the count may rise.', { sources: missingSources.join(', ') })
+            : t('home.queueBreakdownPartial', 'Some sources are still loading or unavailable, so these counts may rise.')}</p>
         )}
-        {/* Two columns from a wide card, one after the other in a narrow one: decide on the left, follow-up work on the right. */}
-        <div className="grid gap-y-3 @xl:grid-cols-2 @xl:divide-x @xl:divide-border">
-          <section data-testid="waits-col-decide" className={column}>
-            <h3 className="flex items-center gap-2 text-control font-semibold">{t('home.groupDecide', 'To decide')}<GroupCount value={decisions} atLeast={!complete} /></h3>
-            <ul className="divide-y divide-border">{lead}</ul>
-          </section>
-          <section data-testid="waits-col-follow" className={column}>
-            <h3 className="flex items-center gap-2 text-control font-semibold">{t('home.groupFollowUp', 'Follow-up work')}<GroupCount value={followUp} atLeast={!complete} /></h3>
-            <ul className="divide-y divide-border">{work.map((row) => <WaitItem key={row.id} row={row} />)}</ul>
-          </section>
-        </div>
+        <p data-testid="waits-strip" className="text-control font-medium tabular">{t('home.waitsStrip', '{{decide}} to decide · {{follow}} follow-up · {{own}} your own', { decide: decisions, follow: followUp ?? '…', own: own ?? '…' })}</p>
+        <details data-testid="waits-howcounted" className="text-control text-muted-foreground">
+          <summary className="cursor-pointer font-medium text-primary-text">{t('home.howCounted', 'How this is counted')}</summary>
+          <p className="mt-1">{t('home.howCountedBody', 'Each entry is one line in a list below. A record that fits two lists is one entry in each.')}</p>
+        </details>
+        <Tabs defaultValue="decide">
+          <TabsList variant="line" className="w-full justify-start gap-4 border-b border-border">
+            <TabsTrigger value="decide" className="flex-none gap-2">{t('home.groupDecide', 'To decide')}<GroupCount value={decisions} atLeast={!complete} /></TabsTrigger>
+            <TabsTrigger value="follow" className="flex-none gap-2">{t('home.groupFollowUp', 'Follow-up work')}<GroupCount value={followUp} atLeast={!complete} /></TabsTrigger>
+          </TabsList>
+          <TabsContent value="decide" data-testid="waits-col-decide" className="min-w-0"><ul className="divide-y divide-border">{lead}</ul></TabsContent>
+          <TabsContent value="follow" data-testid="waits-col-follow" className="min-w-0"><ul className="divide-y divide-border">{work.map((row) => <WaitItem key={row.id} row={row} />)}</ul></TabsContent>
+        </Tabs>
         {personal.length > 0 && (
-          <section aria-label={t('home.groupPersonal', 'Your own tasks')} className="mt-2 border-t border-border pt-2">
+          <section aria-label={t('home.groupPersonal', 'Your own tasks')} className="border-t border-border pt-2">
             <h3 className="text-control font-semibold">{t('home.groupPersonal', 'Your own tasks')}</h3>
             <ul className="divide-y divide-border">{personal.map((row) => <WaitItem key={row.id} row={row} />)}</ul>
           </section>
@@ -290,7 +309,10 @@ export const DashboardWaitsOnYou: React.FC<{
   queueComplete?: boolean;
   /** The body's loaded height as CSS classes (see `WaitsOnYou`). */
   holdClass?: string;
-}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId, lead, actions, className, plain, count, linkCount, band, overdueOnly = false, skeletonRows, tasksEnabled = true, retryTasksWithQueue = false, waiting, readKey, queueComplete, holdClass }) => {
+  missingSources?: string[];
+  emptyLink?: { to: string; label: string };
+  calm?: boolean;
+}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId, lead, actions, className, plain, count, linkCount, band, overdueOnly = false, skeletonRows, tasksEnabled = true, retryTasksWithQueue = false, waiting, readKey, queueComplete, holdClass, missingSources, emptyLink, calm }) => {
   const { t } = useTranslation('dashboard');
   const tasks = useMyTasks(tasksEnabled);
   const today = useOrgToday();
@@ -366,6 +388,9 @@ export const DashboardWaitsOnYou: React.FC<{
       band={band}
       skeletonRows={skeletonRows}
       holdClass={holdClass}
+      missingSources={missingSources}
+      emptyLink={emptyLink}
+      calm={calm}
       queueComplete={queueComplete !== false && complete}
     />
   );

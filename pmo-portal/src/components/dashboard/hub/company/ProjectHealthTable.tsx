@@ -12,7 +12,19 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { AttentionProject } from '@/src/lib/db/dashboard';
 import { CardLink } from './CardLink';
 import { BulletBar } from './ProjectHealthCard';
-import { bulletFor, overBudget, overdueTaskCount } from './homeHealth';
+import { bulletFor, isOffTrack, overBudget, overdueTaskCount } from './homeHealth';
+import { cn } from '@/src/lib/ui/cn';
+
+/** One labelled bar: the label, the track with its fill, the percent. Spent is red over 100% and orange from 90%. */
+const LabelledBar: React.FC<{ label: string; ratio: number | null; tone: 'red' | 'amber' | 'blue'; testId: string }> = ({ label, ratio, tone, testId }) => (
+  <span className="grid grid-cols-[3.25rem_minmax(0,1fr)_2.5rem] items-center gap-x-2 text-control text-muted-foreground">
+    <span>{label}</span>
+    <span aria-hidden className="relative block h-1.5 w-full rounded-full bg-muted">
+      {ratio !== null && <span data-testid={testId} data-tone={tone} className={cn('absolute inset-y-0 left-0 rounded-full', tone === 'red' ? 'bg-destructive' : tone === 'amber' ? 'bg-warning' : 'bg-primary-text')} style={{ width: `${Math.min(1, ratio) * 100}%` }} />}
+    </span>
+    <span className={cn('text-right font-medium tabular', tone === 'red' ? 'text-destructive-text' : 'text-foreground')}>{ratio === null ? '—' : `${Math.round(ratio * 100)}%`}</span>
+  </span>
+);
 
 const money = (amount: number, currency: string) => formatTileMoney(amount, currency) ?? '';
 
@@ -55,7 +67,7 @@ export const ProjectHealthTable: React.FC<{
           </span>
         );
       }, true),
-      column('needs', t('home.healthColNeeds', 'Needs attention'), 160, (row, rowIndex) => {
+      column('needs', t('home.healthColNeeds', 'Needs attention'), 160, (row) => {
         const tasks = overdueTaskCount(row);
         const wrong = [
           tasks ? { key: 'tasks', red: true, text: t('home.mobileTasksOverdue', { count: tasks, defaultValue_one: '{{count}} task overdue', defaultValue_other: '{{count}} tasks overdue' }) } : null,
@@ -65,18 +77,11 @@ export const ProjectHealthTable: React.FC<{
           row.waiting_approvals > 0 ? { key: 'approvals', red: false, text: t('home.mobileAwaitingApproval', { count: row.waiting_approvals, defaultValue_one: '{{count}} awaiting approval', defaultValue_other: '{{count}} awaiting approval' }) } : null,
         ].filter((fact): fact is { key: string; red: boolean; text: string } => fact !== null);
         return (
-          <span data-testid="health-wrong" className="tabular">
+          <span data-testid="health-wrong" className="flex flex-wrap gap-1">
             {wrong.length === 0
               ? <span className="text-muted-foreground">{t('home.nothingOverdue', 'Nothing overdue')}</span>
-              : wrong.map((fact, index) => (
-                <React.Fragment key={fact.key}>
-                  {index > 0 && ' '}
-                  <span className="whitespace-nowrap">
-                    {index > 0 && <span aria-hidden className="text-muted-foreground">·&nbsp;</span>}
-                    {/* Red marks the worst project only (the first row), as in the phone list. */}
-                    <span className={fact.red && rowIndex === 0 ? 'text-destructive-text' : 'text-foreground'}>{fact.text}</span>
-                  </span>
-                </React.Fragment>
+              : wrong.map((fact) => (
+                <StatusPill key={fact.key} variant={fact.red ? 'overdue' : 'neutral'} wrap={false} data-testid="health-fact" data-tone={fact.red ? 'red' : 'grey'}>{fact.text}</StatusPill>
               ))}
           </span>
         );
@@ -85,7 +90,6 @@ export const ProjectHealthTable: React.FC<{
         const deliveredPct = delivery?.[row.id] ?? null;
         const bullet = bulletFor(row, deliveredPct);
         const currency = row.budget_currency ?? row.currency;
-        const delivered = deliveredPct === null ? '' : ` · ${t('home.deliveredPct', '{{percent}}% delivered', { percent: Math.round(deliveredPct) })}`;
         const words = !bullet
           ? t('home.noActiveBudget', 'No active budget')
           : bullet.spent === null
@@ -93,10 +97,12 @@ export const ProjectHealthTable: React.FC<{
             : t('home.spentOfBudgetShort', '{{spent}} of {{budget}}', { spent: money(row.spent as number, currency), budget: money(row.budget as number, currency) });
         // The amounts read in full on the row; hover adds the words (spent of budget), never the only copy.
         const context = bullet && bullet.spent !== null ? t('home.spentOfBudget', '{{spent}} spent of {{budget}} budget', { spent: money(row.spent as number, currency), budget: money(row.budget as number, currency) }) : undefined;
+        const spentTone = bullet?.spent != null && bullet.spent > 1 ? 'red' : bullet?.spent != null && bullet.spent >= 0.9 ? 'amber' : 'blue';
         return (
-          <span className="grid gap-1.5">
-            <span title={context} className={bullet?.spent == null ? 'tabular text-muted-foreground' : 'tabular'}>{words}{bullet ? delivered : ''}</span>
-            <BulletBar bullet={bullet} />
+          <span data-testid="health-bars" className="grid gap-1">
+            <LabelledBar label={t('home.barSpent', 'Spent')} ratio={bullet?.spent ?? null} tone={spentTone} testId="health-spent-fill" />
+            <LabelledBar label={t('home.barDelivery', 'Delivery')} ratio={deliveredPct === null ? null : deliveredPct / 100} tone="blue" testId="health-delivery-fill" />
+            <span title={context} className={cn('tabular text-control', bullet?.spent == null ? 'text-muted-foreground' : 'text-muted-foreground')}>{words}</span>
           </span>
         );
       }),
@@ -104,6 +110,9 @@ export const ProjectHealthTable: React.FC<{
         row.contract_value == null ? null : <span className="tabular">{money(row.contract_value, row.currency)}</span>
       ))] : []),
       column('status', t('home.colStatus', 'Status'), 130, (row) => {
+        // At risk / On track only where the page holds that fact (the same off-track rule as the finding line); otherwise the real status.
+        if (isOffTrack(row)) return <StatusPill variant="overdue" wrap className="min-w-0 max-w-full whitespace-normal">{t('home.statusAtRisk', 'At risk')}</StatusPill>;
+        if (row.status === 'Ongoing Project') return <StatusPill variant="neutral" wrap className="min-w-0 max-w-full whitespace-normal">{t('home.statusOnTrack', 'On track')}</StatusPill>;
         return <StatusPill record="project" state={row.status} wrap className="min-w-0 max-w-full whitespace-normal" />;
       }),
     ];
@@ -123,14 +132,15 @@ export const ProjectHealthTable: React.FC<{
     <Card data-testid="project-health" className={className ? `gap-0 pb-0 ${className}` : 'gap-0 pb-0'}>
       <CardHeader className="border-b border-border">
         <CardTitle><h2>{t('home.projectHealth', 'Project health')}</h2></CardTitle>
-        {!stateSlot && rows.length > 0 && (
+        {((!stateSlot && rows.length > 0) || headerFigure) && (
           <CardDescription className="tabular">
-            {total === undefined
+            {stateSlot || rows.length === 0 ? null : total === undefined
               ? t('home.healthCountBare', { count: rows.length, defaultValue_one: '{{count}} project, worst first', defaultValue_other: '{{count}} projects, worst first' })
               : t('home.healthCount', '{{count}} of {{total}} active projects, worst first', { count: rows.length, total })}
+            {headerFigure && <span className="block">{headerFigure}</span>}
           </CardDescription>
         )}
-        <CardAction><span className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">{headerFigure}<CardLink to="/projects">{t('home.allProjectsBare', 'All projects')}</CardLink></span></CardAction>
+        <CardAction><CardLink to="/projects">{t('home.allProjectsBare', 'All projects')}</CardLink></CardAction>
       </CardHeader>
       {stateSlot ? <div className="px-4 py-2">{stateSlot}</div>
         : rows.length === 0 ? <p className="px-4 py-4 text-muted-foreground">{t('home.noActiveProjects', 'No active projects.')}</p>
@@ -138,7 +148,7 @@ export const ProjectHealthTable: React.FC<{
             <DataGrid
               table={table}
               recordCount={rows.length}
-              tableLayout={{ headerBackground: true, headerBorder: true, rowBorder: true, cellBorder: true, width: 'fixed' }}
+              tableLayout={{ headerBackground: false, headerBorder: true, rowBorder: true, cellBorder: false, width: 'fixed' }}
             >
               {/* The grid draws its lines in the current text colour unless told; they take the border colour here. */}
               <div className="w-full overflow-x-auto [&_*]:border-border"><DataGridTable /></div>

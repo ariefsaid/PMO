@@ -194,6 +194,9 @@
     "workInHand": "Pekerjaan dalam tangan",
     "waitingForYou": "Menunggu keputusan Anda",
     "figures": "Angka keuangan",
+    "groupOffTrack": "Di luar jalur",
+    "groupLinks": "Tautan",
+    "waitingAllBare": "Semua persetujuan",
     "waitingNone": "Tidak ada yang menunggu keputusan Anda.",
     "waitingAll_one": "Semua {{count}} persetujuan",
     "waitingAll_other": "Semua {{count}} persetujuan",
@@ -224,6 +227,8 @@
     "overview": "Ringkasan"
   },
   "managementPack": {
+    "projectCount_one": "{{count}} proyek",
+    "projectCount_other": "{{count}} proyek",
     "basisEarned": "Nilai terealisasi",
     "search": "Cari proyek",
     "projectManager": "Manajer proyek",
@@ -273,7 +278,7 @@
       "invoicedToDateZeroCaption": "Belum ada invoice",
       "leftToBillZeroCaption": "Kontrak sudah ditagih penuh",
       "zeroMixed": "Belum ada yang diakui",
-      "zeroProgress": "Progres tercatat 0%",
+      "zeroProgress": "Menurut progres 0%, {{month}}",
       "zeroEarned": "Nilai capaian 0",
       "leftToBillCaveat": "invoice mata uang asing yang belum direkonsiliasi tidak termasuk",
       "unpricedCaveat": "invoice yang belum memiliki nilai tidak termasuk",
