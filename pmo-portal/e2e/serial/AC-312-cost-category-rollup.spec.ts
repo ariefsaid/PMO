@@ -30,6 +30,7 @@ test.afterEach(async () => {
   const db = serviceClient('AC-312');
   if (workOrderId) {
     sql(`set session_replication_role = replica;
+      delete from public.expense_posting_erp_mirror where claim_id in (select id from public.expense_claims where work_order_id = '${workOrderId}');
       delete from public.expense_claims where work_order_id = '${workOrderId}';
       delete from public.work_order_plan_lines where work_order_id = '${workOrderId}';
       delete from public.work_orders where id = '${workOrderId}';`);
@@ -65,7 +66,11 @@ test('AC-312 an Admin maps a kind of cost to a category and reads the work order
       ('${ORG_ID}', '${projectId}', '${workOrderId}', 'direct_budget', 400, '${categoryId}');
     insert into public.expense_claims (org_id, kind, claimant_id, project_id, work_order_id, budget_category, title, amount, status, claim_number, approved_at, created_at, currency) values
       ('${ORG_ID}', 'claim', '${ENGINEER_ID}', '${projectId}', '${workOrderId}', '${COST_TYPE}', 'AC-312 permit ${run}', 250, 'Approved', 'AC312-A-${run}', now(), now() + interval '1 day', '${currency}'),
-      ('${ORG_ID}', 'claim', '${ENGINEER_ID}', '${projectId}', '${workOrderId}', null, 'AC-312 other ${run}', 70, 'Approved', 'AC312-B-${run}', now(), now() + interval '1 day', '${currency}');`);
+      ('${ORG_ID}', 'claim', '${ENGINEER_ID}', '${projectId}', '${workOrderId}', null, 'AC-312 other ${run}', 70, 'Approved', 'AC312-B-${run}', now(), now() + interval '1 day', '${currency}');
+    -- The sample organisation reads the ERP ledger: a claim counts once its approval posting is pushed.
+    insert into public.expense_posting_erp_mirror (org_id, claim_id, posting, posting_identity, state_stamp, actor_id, push_state, pushed_at)
+      select org_id, id, 'approval', id || ':approval', now(), '${PM_ID}', 'pushed', now()
+        from public.expense_claims where work_order_id = '${workOrderId}';`);
 
   await signIn(page, 'admin@acme.test');
   await page.goto('/administration/projects#projects-numbering');
