@@ -414,7 +414,7 @@ export const ListState: React.FC<ListStateProps> = ({
       >
         <span className="sr-only">{slowLoading ? slowCopy : loadingLabel ?? (ready ? t('ui.listState.loading', 'Loading…') : 'Loading…')}</span>
         <SkeletonBody shape={shape} rows={rows} columns={columns} />
-        {slowLoading && <span aria-hidden="true" className="mt-2 block text-control text-muted-foreground">{slowCopy}</span>}
+        {slowLoading && <span aria-hidden="true" className="mt-2 block px-3 pb-3 text-control text-muted-foreground">{slowCopy}</span>}
       </div>
     );
     return framed ? <div data-testid={frameTestId} className={cn('rounded-card border', framed === 'compact' ? 'border-border/70' : 'border-border bg-card')}>{body}</div> : body;

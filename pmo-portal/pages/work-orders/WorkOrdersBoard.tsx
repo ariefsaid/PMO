@@ -568,7 +568,6 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       keepBodyHeight={state === 'error'}
       headerSecondaryActions={workInHand}
       summary={rows.length > 0 || all.isError ? summary : all.isPending ? loadingSummary : undefined}
-      phoneSummaryAfterList={!projectId}
       headerActionBesideOnPhone={!projectId}
       phoneListControls={!projectId ? <>
         <MobileToolbarDisclosure label={t('ui:filters', 'Filters')} icon="funnel" hideChevron className="relative shrink-0 [&>[role=region]]:absolute! [&>[role=region]]:left-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:w-[min(20rem,calc(100vw-2rem))]" panelClassName="mt-1 shadow-md">
