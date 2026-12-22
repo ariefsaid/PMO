@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { CrewChoice } from '@/src/components/crews/CrewChoice';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -100,8 +101,13 @@ const LineModal: React.FC<{ crewId: string; line: ToolLineRow | null; onClose: (
   const [problem, setProblem] = useState<string | null>(null);
   const qty = serial.trim() ? 1 : Number(held);
   const valid = name.trim() !== '' && Number.isInteger(qty) && qty >= 1;
+  // A blank name or count keeps the primary off. A wrong count (0, 1.5, letters) keeps it on: the press shows the message at the field.
+  const missing = name.trim() === '' || (!serial.trim() && held.trim() === '');
+  const heldError = !serial.trim() && held.trim() !== '' && !(Number.isInteger(qty) && qty >= 1) ? t('crewTools:heldInvalid', 'Enter a whole number, 1 or more.') : undefined;
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (missing) return;
+    if (!valid) { focusFirstInvalid(); return; } // nothing is sent
     setProblem(null);
     void (async () => {
       const input = { crew_id: crew, name: name.trim(), code: code.trim() || null, serial: serial.trim() || null, held_qty: qty, note: note.trim() || null };
@@ -116,13 +122,13 @@ const LineModal: React.FC<{ crewId: string; line: ToolLineRow | null; onClose: (
   return (
     <EntityFormModal open title={line ? t('crewTools:editTitle', 'Edit {{tool}}', { tool: line.name }) : t('crewTools:addTitle', 'Add a tool')}
       submitLabel={line ? t('crewTools:save', 'Save') : t('crewTools:add', 'Add tool')} onSubmit={submit} onClose={onClose}
-      loading={addLine.isPending || updateLine.isPending} dirty submitDisabled={!valid}
+      loading={addLine.isPending || updateLine.isPending} dirty submitDisabled={missing}
       submitError={problem ? { headline: t('crewTools:notSaved', 'Not saved'), detail: problem } : null}>
       <FormGrid>
         <TextField label={t('crewTools:name', 'Tool')} required value={name} onChange={setName} />
         <TextField label={t('crewTools:code', 'Code')} code value={code} onChange={setCode} />
         <TextField label={t('crewTools:serial', 'Serial number')} code value={serial} onChange={setSerial} helper={t('crewTools:serialHelp', 'A tool with a serial number counts as 1.')} />
-        <NumberField label={t('crewTools:held', 'Held')} required value={serial.trim() ? '1' : held} onChange={setHeld} inputMode="numeric" disabled={Boolean(serial.trim())} />
+        <NumberField label={t('crewTools:held', 'Held')} required value={serial.trim() ? '1' : held} onChange={setHeld} inputMode="numeric" disabled={Boolean(serial.trim())} error={heldError} />
         {line && (
           <CrewChoice label={t('crewTools:crew', 'Crew')} value={crew} onChange={setCrew} crews={crews.data ?? []} />
         )}

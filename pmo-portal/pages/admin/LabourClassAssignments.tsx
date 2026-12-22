@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { sameIntervals, type LabourDrafts } from './useLabourDrafts';
 import { Table } from '@/src/components/shadcn/table';
 import React, { useMemo, useState } from 'react';
@@ -141,9 +142,11 @@ const AssignmentFormModal: React.FC<{ shared: boolean; classes: LabourClass[]; o
   const options = useMemo(() => (peopleQ.data ?? []).map((p) => ({ value: p.id, label: p.name, sub: p.code })), [peopleQ.data]);
   const input = { workerId: workerId ?? '', classId, effectiveFrom: from, effectiveTo: to || null };
   const problem = validateAssignmentInput(input);
+  // Empty required values keep the primary off; an end before the start keeps it on and the press shows the message at the end date.
+  const missing = !workerId || !classId || !from;
   return <EntityFormModal open title={t('labourCost.assignments.add', 'Assign a class')} submitLabel={shared ? t('applyLabourChange', 'Apply change') : t('labourCost.save', 'Save')}
-    submitDisabled={problem !== null} dirty={workerId !== null || from !== ''} submitError={err} onClose={onClose}
-    onSubmit={(e) => { e.preventDefault(); if (problem) return; setErr(null);
+    submitDisabled={missing} dirty={workerId !== null || from !== ''} submitError={err} onClose={onClose}
+    onSubmit={(e) => { e.preventDefault(); if (missing) return; if (problem) { focusFirstInvalid(); return; } setErr(null);
       onSave(input, options.find(o => o.value === workerId)?.label ?? '').catch((x: unknown) => { const r = refusal(x); setErr({ headline: r.headline, detail: r.detail }); }); }}>
     <FormGrid>
       <Combobox searchSurface="person-picker" module="administration" label={t('labourCost.assignments.person', 'Person')} value={workerId} required
@@ -155,7 +158,8 @@ const AssignmentFormModal: React.FC<{ shared: boolean; classes: LabourClass[]; o
         emptyMessage={t('labourCost.assignments.noPeople', 'Everyone in the people register has a login. Add the crew member under People first.')} />
       <SelectField label={t('labourCost.class', 'Class')} value={classId} onChange={setClassId} fullWidth required options={classes.map((c) => ({ value: c.id, label: c.name }))} />
       <DateField label={t('labourCost.from', 'From')} required value={from} onChange={setFrom} fullWidth />
-      <DateField label={t('labourCost.to', 'To (optional)')} value={to} min={from || undefined} onChange={setTo} fullWidth />
+      <DateField label={t('labourCost.to', 'To (optional)')} value={to} min={from || undefined} onChange={setTo} fullWidth
+        error={problem === 'dates' ? t('labourCost.problem.dates', 'The end date cannot be before the start date.') : undefined} />
     </FormGrid>
   </EntityFormModal>;
 };

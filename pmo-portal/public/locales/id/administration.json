@@ -1341,6 +1341,7 @@
       "amount": "Masukkan jumlah di atas 0 dengan maksimal 2 desimal.",
       "multiplier": "Gunakan angka 1 sampai 5.",
       "dayHours": "Gunakan 1 sampai 24 jam.",
+      "dates": "Tanggal akhir tidak boleh sebelum tanggal mulai.",
       "monthHours": "Gunakan 1 sampai 744 jam."
     },
     "unnamedPerson": "Orang tanpa nama",
