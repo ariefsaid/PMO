@@ -646,6 +646,8 @@
       "saveProbability": "Simpan",
       "getProbabilitySaved": "Perkiraan peluang diperbarui",
       "probabilityFailed": "Perkiraan peluang tidak dapat disimpan. Periksa akses Anda lalu coba lagi.",
+      "probabilityRange": "Masukkan bilangan bulat dari 0 sampai 100.",
+      "milestonePositionWhole": "Posisi harus berupa bilangan bulat.",
       "nextStage": {
         "quotation": "Penawaran",
         "preQualification": "Prakualifikasi",

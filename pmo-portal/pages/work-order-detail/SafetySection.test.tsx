@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 
 /** #2596 AC-DSF-018 (off = invisible) and FR-DSF-008 (a day worked without a record is flagged on the work-order page). */
-const h = vi.hoisted(() => ({ enabled: false, role: 'Engineer', days: [] as unknown[], args: [] as unknown[][] }));
+const h = vi.hoisted(() => ({ enabled: false, role: 'Engineer', days: [] as unknown[], args: [] as unknown[][], createDay: vi.fn() }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.enabled, isPending: false }) }));
 vi.mock('@/src/hooks/useSafetyDays', () => ({
   useSafetyWorkOrderDays: (...a: unknown[]) => ({ data: (h.args.push(a), h.days), isPending: false, isError: false, refetch: vi.fn() }),
-  useSafetyMutations: () => ({ createDay: { mutateAsync: vi.fn(), isPending: false } }),
+  useSafetyMutations: () => ({ createDay: { mutateAsync: h.createDay, isPending: false } }),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
 
@@ -86,6 +86,21 @@ describe('SafetySection', () => {
     h.role = 'Engineer';
     renderIt();
     expect(screen.getByTestId('safety-new-day')).toBeInTheDocument();
+  });
+});
+
+describe('recording a safety day for a date after today', () => {
+  it('keeps the button on; a press shows the message at the field, focuses it and starts nothing', async () => {
+    h.enabled = true; h.role = 'Engineer';
+    renderIt();
+    const date = screen.getByLabelText('Date');
+    fireEvent.change(date, { target: { value: '2099-01-01' } });
+    const record = screen.getByTestId('safety-new-day');
+    expect(record).toBeEnabled();
+    fireEvent.click(record);
+    expect(h.createDay).not.toHaveBeenCalled();
+    expect(screen.getAllByText('The date cannot be after today.').length).toBeGreaterThan(0);
+    await waitFor(() => expect(date).toHaveFocus());
   });
 });
 

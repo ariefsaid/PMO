@@ -95,6 +95,7 @@ export const EfakturModal: React.FC<EfakturModalProps> = ({
       onSubmit={handleSubmit}
       onClose={onClose}
       loading={loading}
+      appValidates
       dirty={numberDraft !== (number ?? '') || dateDraft !== (date ?? '')}
       submitDisabled={errors.number === 'missing' || errors.date === 'missing'}
       submitError={saveError}

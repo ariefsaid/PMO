@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { RecordNameCell } from '@/src/components/blocks/RecordNameCell';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
@@ -139,7 +140,10 @@ const PlacePersonModal: React.FC<{ crew: CrewRow; onClose: () => void }> = ({ cr
     initialValues: { worker: '', newName: '', role: '', from: today, to: '' },
     idPrefix: 'crew-place',
     requiredFields: ['from'],
-    validate: (v) => (!v.worker && (!canCreatePerson || !v.newName.trim()) ? { worker: t('crews:personRequired', 'Choose a person or type a new name') } : {}),
+    validate: (v) => ({
+      ...(!v.worker && (!canCreatePerson || !v.newName.trim()) ? { worker: t('crews:personRequired', 'Choose a person or type a new name') } : {}),
+      ...(v.to && v.from && v.to < v.from ? { to: t('crews:endBeforeStart', 'The end date cannot be before the start date.') } : {}),
+    }),
   });
   // ONE field: pick someone in the register, or type a name and add them as a new person (Admin and Project Manager only).
   const NEW = 'new:';
@@ -159,6 +163,8 @@ const PlacePersonModal: React.FC<{ crew: CrewRow; onClose: () => void }> = ({ cr
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
+    // An end before the start: the message is at the field, focus moves there and nothing is sent.
+    if (form.values.to && form.values.from && form.values.to < form.values.from) { void form.handleSubmit(() => undefined); focusFirstInvalid(); return; }
     void form.handleSubmit(async (v) => {
       try {
         const placement = { crew_id: crew.id, standard_role_id: v.role || null, valid_from: v.from, valid_to: v.to || null };
@@ -181,7 +187,7 @@ const PlacePersonModal: React.FC<{ crew: CrewRow; onClose: () => void }> = ({ cr
   return (
     <EntityFormModal open title={t('crews:placeTitle', 'Add a person to {{crew}}', { crew: crew.name })}
       submitLabel={t('crews:place', 'Add person')} onSubmit={submit} onClose={onClose} loading={form.isSubmitting}
-      dirty={form.isDirty} submitDisabled={!form.isComplete} submitError={submitError}>
+      dirty={form.isDirty} appValidates submitDisabled={!form.isComplete} submitError={submitError}>
       <FormGrid>
         <Combobox searchSurface="person-picker" module="crews" id="crew-place-worker" label={t('crews:person', 'Person')} value={chosen || null} selectedOption={selectedOption}
           serverSearch={{ options: workerOptions, status: workers.isPending || workers.isFetching ? 'loading' : workers.isError ? 'error' : 'ready', onQueryChange: setQuery, onRetry: () => void workers.refetch() }}
@@ -196,7 +202,7 @@ const PlacePersonModal: React.FC<{ crew: CrewRow; onClose: () => void }> = ({ cr
         <SelectField label={t('crews:roleName', 'Crew role')} value={form.values.role} onChange={(v) => form.setValue('role', v)}
           options={[{ value: '', label: t('crews:noRole', 'Not set yet') }, ...(roles.data ?? []).map((r) => ({ value: r.id, label: r.name }))]} />
         <DateField label={t('crews:from', 'From')} required value={form.values.from} onChange={(v) => form.setValue('from', v)} />
-        <DateField label={t('crews:to', 'To')} value={form.values.to} onChange={(v) => form.setValue('to', v)} min={form.values.from} />
+        <DateField label={t('crews:to', 'To')} value={form.values.to} onChange={(v) => form.setValue('to', v)} min={form.values.from} error={form.errors.to} />
       </FormGrid>
     </EntityFormModal>
   );

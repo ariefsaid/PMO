@@ -44,6 +44,7 @@
     "line": "Baris kontrak",
     "linePlaceholder": "Pilih baris",
     "date": "Tanggal survei",
+    "dateFuture": "Tanggal survei tidak boleh setelah hari ini.",
     "surveyed": "Kuantitas disurvei ({{unit}})",
     "surveyedNoUnit": "Kuantitas disurvei",
     "quality": "Kuantitas siap mutu",

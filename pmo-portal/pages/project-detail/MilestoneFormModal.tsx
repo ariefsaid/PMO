@@ -31,6 +31,9 @@ const validate = (
   if (isNaN(w) || w < 0) {
     errors.weight = t('projectDetail.milestoneForm.errors.weight', 'Relative weight must be 0 or greater');
   }
+  if (v.sort_order.trim() !== '' && !/^-?\d+$/.test(v.sort_order.trim())) {
+    errors.sort_order = t('projectDetail.pipeline.milestonePositionWhole', 'Position must be a whole number.');
+  }
   if (v.input_pct.trim() !== '') {
     const p = Number(v.input_pct);
     if (isNaN(p) || p < 0 || p > 100) {
@@ -96,6 +99,7 @@ const MilestoneFormModal: React.FC<MilestoneFormModalProps> = ({
   const errorSummary = (() => {
     const items: { fieldId: string; message: string }[] = [];
     if (form.errors.name) items.push({ fieldId: nameField.id, message: form.errors.name });
+    if (form.errors.sort_order) items.push({ fieldId: sortField.id, message: form.errors.sort_order });
     if (form.errors.weight) items.push({ fieldId: weightField.id, message: form.errors.weight });
     if (form.errors.input_pct) items.push({ fieldId: pctField.id, message: form.errors.input_pct });
     return items.length > 0 ? items : undefined;
@@ -162,6 +166,7 @@ const MilestoneFormModal: React.FC<MilestoneFormModalProps> = ({
       submitError={saveError}
       onClose={onClose}
       loading={form.isSubmitting}
+      appValidates
       dirty={form.isDirty}
       submitDisabled={!form.isComplete}
       errorSummary={errorSummary}

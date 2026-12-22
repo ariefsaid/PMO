@@ -31,6 +31,7 @@
   "person": "Person on this step",
   "personNone": "No one named",
   "doneOn": "Done on",
+  "doneOnFuture": "The done date cannot be after today.",
   "markDoneNamed": "Mark {{item}} done",
   "markDone": "Mark done",
   "skipNamed": "Skip {{item}}",

@@ -214,6 +214,7 @@
     "workOrderUnavailable": "Perintah kerja tidak tersedia",
     "workOrderNoun": "perintah kerja",
     "workOrdersError": "$t(common:terms.clientWorkOrder) tidak dapat dimuat.",
+    "dateFuture": "Tanggal kerja tidak boleh di masa depan.",
     "noWorkOrders": "Tidak ada $t(common:terms.clientWorkOrder) terbuka",
     "loadingPeople": "Memuat daftar orang…",
     "peopleError": "Daftar orang tidak dapat dimuat.",

@@ -1,4 +1,5 @@
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { JobStartOnMount } from '@/src/lib/analytics/JobStartOnMount';
 import { FormPanel } from '@/src/components/blocks/form';
 import { DocumentChoice } from '@/src/components/documents/DocumentChoice';
@@ -169,11 +170,11 @@ const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId
             value={step.assigneeId ?? null} selectedOption={personChoices.find((o) => o.value === step.assigneeId) ?? null}
             onChange={(v) => void run(() => assign.mutateAsync({ stepId: step.id, personId: v || null }))}
             loadOptions={() => Promise.resolve(personChoices)} />
-          <DateField label={t('doneOn', 'Done on')} value={doneOn} max={today} onChange={setDoneOn} />
+          <DateField label={t('doneOn', 'Done on')} value={doneOn} max={today} onChange={setDoneOn} error={doneOn > today ? t('doneOnFuture', 'The done date cannot be after today.') : undefined} />
           {missingRequired && <p className="text-control text-muted-foreground">{t('needDocs', 'Attach every required document before marking this step done.')}</p>}
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" size="sm" disabled={complete.isPending || missingRequired} aria-label={t('markDoneNamed', 'Mark {{item}} done', { item: step.name })}
-              onClick={() => void run(async () => { await complete.mutateAsync({ stepId: step.id, doneOn }); setOpen(false); })}>{t('markDone', 'Mark done')}</Button>
+              onClick={() => { if (doneOn > today) { focusFirstInvalid(); return; } void run(async () => { await complete.mutateAsync({ stepId: step.id, doneOn }); setOpen(false); }); }}>{t('markDone', 'Mark done')}</Button>
             {step.optional && <Button variant="outline" size="sm" disabled={skip.isPending} aria-label={t('skipNamed', 'Skip {{item}}', { item: step.name })}
               onClick={() => { setSkipError(null); setSkipping(true); }}>{t('skip', 'Skip')}</Button>}
           </div>

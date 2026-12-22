@@ -82,6 +82,19 @@ describe('FX manual rate form', () => {
     expect(screen.getByRole('button', { name: 'Save rate' })).toBeDisabled();
   });
 
+  it('a publication date after today keeps Save on; a press shows the message at the field, focuses it and sends nothing', async () => {
+    const { onSubmit } = renderForm();
+    const date = screen.getByLabelText(/Publication date/);
+    fireEvent.change(date, { target: { value: '2026-11-15' } });
+    fireEvent.change(screen.getByLabelText(/IDR per USD/), { target: { value: '16300' } });
+    const save = screen.getByRole('button', { name: 'Save rate' });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getAllByText('Publication date cannot be in the future.').length).toBeGreaterThan(0);
+    await waitFor(() => expect(date).toHaveFocus());
+  });
+
   it('AC-FX-009 offers no day after today in the calendar', async () => {
     renderForm();
     const date = screen.getByLabelText(/Publication date/);

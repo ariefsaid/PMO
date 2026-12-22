@@ -40,6 +40,7 @@
     "loanOverlap": "This person is already on loan on some of these days."
   },
   "from": "From",
+  "endBeforeStart": "The end date cannot be before the start date.",
   "headcount": "Headcount",
   "hours": "Hours",
   "overtime": "Overtime",
