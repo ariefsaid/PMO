@@ -191,7 +191,7 @@ const RateModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           statusOverride={poId && position.isPending ? 'loading' : position.isError ? 'error' : undefined} onRetry={() => void position.refetch()}
           loadOptions={() => Promise.resolve(itemOptions)} onChange={setBoqItemId} />
         <TextField label={t('subcontractCertificates:rate', 'Rate')} required inputMode="decimal" value={rate} onChange={setRateValue} onBlur={() => setRateSeen(true)}
-          error={rateSeen && rate.trim() !== '' && amount === null ? t('subcontractCertificates:rateInvalid', "Enter a rate in this language's number format, with at most 2 decimals.") : undefined}
+          error={rateSeen && rate.trim() !== '' && amount === null ? t('subcontractCertificates:rateInvalid', "Enter a rate in your number format, with at most 2 decimals.") : undefined}
           helper={item ? t('subcontractCertificates:rateHelper', { defaultValue: 'Per {{unit}}, {{currency}}. The purchase order rate is {{po}}.', unit: item.unit, currency: po?.currency ?? '', po: item.rate }) : undefined} />
         <TextField label={t('subcontractCertificates:effectiveFrom', 'From month')} required type="month" value={month} onChange={setMonth} />
       </FormGrid>

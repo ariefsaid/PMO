@@ -353,7 +353,7 @@ const BackchargeModal: React.FC<{ certificateId: string; vendorId: string; proje
       onSubmit={(e) => void submit(e)} onClose={onClose} loading={m.recordBackcharge.isPending || m.setBackcharge.isPending} dirty={Boolean(amount || text)} submitDisabled={!valid} submitError={submitError}>
       <FormGrid>
         <TextField label={t('subcontractCertificates:amount', { defaultValue: 'Amount ({{currency}})', currency })} required inputMode="decimal" value={amount} onChange={setAmount} onBlur={() => setAmountSeen(true)}
-          error={amountSeen && amount.trim() !== '' && parseTypedMoneyAtScale(amount, 2) === null ? t('subcontractCertificates:amountInvalid', "Enter an amount in this language's number format, with at most 2 decimals.") : undefined} />
+          error={amountSeen && amount.trim() !== '' && parseTypedMoneyAtScale(amount, 2) === null ? t('subcontractCertificates:amountInvalid', "Enter an amount in your number format, with at most 2 decimals.") : undefined} />
         <SelectField label={t('subcontractCertificates:reasonLabel', 'Reason')} value={code} onChange={setCode}
           options={REASON_CODES.map((r) => ({ value: r, label: t(`subcontractCertificates:backchargeReason.${r}`, BACKCHARGE_REASON_DEFAULT[r] ?? r) }))} />
         <TextField label={t('subcontractCertificates:note', 'Note')} value={text} onChange={setText} />

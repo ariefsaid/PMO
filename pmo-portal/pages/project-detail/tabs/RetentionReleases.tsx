@@ -76,7 +76,7 @@ export const RetentionReleases: React.FC<{ claimId: string; projectId: string; c
     {canSchedule && releases.data?.some(row => !row.releasedOn) && documents.isError && <div role="alert" className="text-sm"><p>{t('projectDetail.billing.releases.documentsError', 'Proof documents could not be loaded.')}</p><Button variant="outline" size="sm" onClick={() => void documents.refetch()}>{t('projectDetail.billing.releases.retryDocuments', 'Retry documents')}</Button></div>}
     {canSchedule && <div className="mt-3 flex flex-wrap items-end gap-2">
       <TextField label={t('projectDetail.billing.releases.amount', 'Amount')} inputMode="decimal" value={amount} onChange={setAmount} onBlur={() => setAmountSeen(true)}
-        error={amountSeen && amount.trim() !== '' && parseTypedMoneyAtScale(amount, 2) === null ? t('projectDetail.billing.releases.amountInvalid', "Enter an amount in this language's number format, with at most 2 decimals.") : undefined} />
+        error={amountSeen && amount.trim() !== '' && parseTypedMoneyAtScale(amount, 2) === null ? t('projectDetail.billing.releases.amountInvalid', "Enter an amount in your number format, with at most 2 decimals.") : undefined} />
       <DateField compact label={t('projectDetail.billing.releases.dueDate', 'Due date')} value={dueOn} onChange={setDueOn} />
       <Button variant="outline" size="sm" disabled={schedule.isPending || !dueOn || !(scheduledAmount > 0)} onClick={() => void run(() => schedule.mutateAsync({ claimId, amount: scheduledAmount, dueOn, note: null })).then(ok => { if (ok) setAmount(''); })}>{t('projectDetail.billing.releases.schedule', 'Schedule release')}</Button>
     </div>}

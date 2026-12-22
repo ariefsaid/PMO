@@ -68,7 +68,7 @@ export const EquipmentCostingForm: React.FC<{
   // Text that cannot be read must never become "no rate": it is refused at the field, on blur or on the press.
   const unreadable = (s: string) => s.trim() !== '' && num(s) === null;
   const [rateShown, setRateShown] = useState({ work: false, standby: false });
-  const rateMessage = t('equipment:costing.rateInvalid', 'Enter a rate in this language\'s number format, with at most 2 decimals.');
+  const rateMessage = t('equipment:costing.rateInvalid', 'Enter a rate in your number format, with at most 2 decimals.');
   const workError = rateShown.work && unreadable(v.workRate) ? rateMessage : undefined;
   const standbyError = rateShown.standby && unreadable(v.standbyRate) ? rateMessage : undefined;
   const hireRateUnreadable = v.basis === 'hire_rate' && (unreadable(v.workRate) || unreadable(v.standbyRate));
