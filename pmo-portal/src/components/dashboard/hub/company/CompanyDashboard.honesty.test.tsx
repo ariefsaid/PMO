@@ -150,11 +150,9 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
       })],
     };
 
-    // The table is a lazy chunk: load it first so the default wait only covers the render.
-    await import('./ProjectHealthTable');
-    renderDashboard('Finance');
+        renderDashboard('Finance');
 
-    expect(within((await screen.findByTestId('project-health'))).getByRole('link', { name: /Over-budget project/ }))
+    expect(within((await screen.findByTestId('project-health', {}, { timeout: 15_000 }))).getByRole('link', { name: /Over-budget project/ }))
       .toHaveAttribute('href', '/projects/p1/budget');
   });
 

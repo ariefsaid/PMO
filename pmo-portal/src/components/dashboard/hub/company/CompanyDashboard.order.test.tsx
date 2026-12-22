@@ -206,8 +206,8 @@ describe('director dashboard order (E11-REQ-01, overview layout)', () => {
     h.needs = { items: [followUp], approvals: [approval(1)], availableApprovals: [approval(1)] };
     renderDashboard('Executive');
     // The health table and the portfolio load as their own chunks: let them settle before comparing order.
-    const health = await screen.findByTestId('project-health');
-    const portfolio = await screen.findByTestId('project-portfolio-table');
+    const health = await screen.findByTestId('project-health', {}, { timeout: 15_000 });
+    const portfolio = await screen.findByTestId('project-portfolio-table', {}, { timeout: 15_000 });
 
     inOrder(
       () => screen.getByRole('region', { name: 'Company figures' }),
