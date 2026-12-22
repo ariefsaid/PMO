@@ -182,7 +182,7 @@ const BillingPlan: React.FC = () => {
           <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())} disabled={picked.size === 0}>{t('billingPlan.clear', 'Clear picks')}</Button>
         </div>
         <ListFigureBand className="mt-2" items={[
-          { key: 'target', label: t('billingPlan.target', 'Target'), value: target ? fmt(target.amount, target.currency) : t('billingPlan.noTarget', 'No target set'), valueTestId: 'billing-plan-target', valueClassName: target ? undefined : 'min-w-0 max-w-full whitespace-normal break-words text-base' },
+          { key: 'target', label: t('billingPlan.target', 'Target'), value: target ? fmt(target.amount, target.currency) : <span className="block min-w-0 whitespace-normal break-words text-base">{t('billingPlan.noTarget', 'No target set')}</span>, valueTestId: 'billing-plan-target' },
           { key: 'picked', label: t('billingPlan.pickedTotal', { defaultValue: 'Picked ({{count}})', count: totals.pickedCount }), value: fmt(totals.counted, totals.countedCurrency), valueTestId: 'billing-plan-picked' },
           { key: 'remaining', label: totals.aboveTarget ? t('billingPlan.aboveTarget', 'Above target by') : t('billingPlan.leftToTarget', 'Left to target'), value: totals.remaining === null ? '—' : fmt(Math.abs(totals.remaining), totals.countedCurrency), valueTestId: 'billing-plan-remaining' },
         ]} />
