@@ -114,7 +114,7 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   await expect(form).toBeHidden({ timeout: 15_000 });
   let row = await invoiceRow(page);
   // #1405 copy: invoice states keep their core value and add the visible approval/due detail.
-  await expect(row.getByText(localizedExact('Draft · needs a second approver', 'Draf · perlu penyetuju kedua'))).toBeVisible({ timeout: 15_000 });
+  await expect(row.getByText(localizedExact('Needs a second approver', 'Perlu penyetuju kedua'))).toBeVisible({ timeout: 15_000 });
 
   // The draft has a stable record URL; reload keeps its project identity, and its author gets no approval action.
   await row.getByRole('button', { name: localized('Row actions', 'Tindakan baris') }).click();

@@ -249,6 +249,8 @@ export interface ListPageProps {
   mobileToolbar?: React.ReactNode;
   /** A primary phone filter that must stay visible outside the Options menu. */
   mobilePrimaryFilter?: React.ReactNode;
+  /** Phone order drawn in the names picture: search beside the view select, then the primary filters, then sort and Options. */
+  phoneControlsAfterFilters?: boolean;
   /** Viewport width at which the canonical desktop toolbar replaces `mobileToolbar` (default 768px). */
   mobileToolbarBreakpoint?: number;
   /** Page-specific desktop toolbar layout refinements. */
@@ -346,6 +348,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   view,
   mobileToolbar,
   mobilePrimaryFilter,
+  phoneControlsAfterFilters = false,
   mobileToolbarBreakpoint = 768,
   desktopToolbarClassName,
   mobileToolbarClassName,
@@ -641,6 +644,7 @@ export const ListPage: React.FC<ListPageProps> = ({
         </ListFilterCountContext.Provider>
       ) : null;
       const phoneRow = !(phone && phoneListControls) && Boolean(viewsConfig || optionsMenu);
+      const afterFilters = phoneControlsAfterFilters && phoneRow && Boolean(mobilePrimaryFilter);
       const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || optionsMenu || viewsConfig || toolbarCount != null);
       return (
         <div data-testid="list-page-toolbar" className={mobileToolbarClassName}>
@@ -648,12 +652,13 @@ export const ListPage: React.FC<ListPageProps> = ({
             {hasControlRow && (
               <Toolbar flat className="flex-wrap items-center">
                 {searchConfig && (
-                  <div data-testid="list-page-mobile-search-row" className="flex min-w-0 basis-full flex-wrap items-center gap-2">
-                    {renderSearchField('w-full min-w-0')}
+                  <div data-testid="list-page-mobile-search-row" className={cn('flex min-w-0 basis-full items-center gap-2', !afterFilters && 'flex-wrap')}>
+                    <div className={cn(afterFilters && 'min-w-0 flex-1')}>{renderSearchField('w-full min-w-0')}</div>
+                    {afterFilters && viewsConfig && <div data-testid="list-page-mobile-views" className="max-w-[48%] shrink-0">{renderViewPills(true)}</div>}
                   </div>
                 )}
                 {phone && phoneListControls && <div data-testid="work-orders-phone-controls" className="flex w-full min-w-0 items-center gap-2">{phoneListControls}{optionsMenu}</div>}
-                {phoneRow ? (
+                {afterFilters ? null : phoneRow ? (
                   // The picture's phone row: the view, the sort and Options side by side, the count under them.
                   <div data-testid="list-page-phone-controls" className="flex w-full min-w-0 items-center gap-2">
                     {viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 flex-1">{renderViewPills(true)}</div>}
@@ -667,7 +672,14 @@ export const ListPage: React.FC<ListPageProps> = ({
                 {!phoneRow && !(phone && phoneListControls) && optionsMenu}
               </Toolbar>
             )}
-            {mobilePrimaryFilter && <div className="px-3 pt-2 pb-3">{mobilePrimaryFilter}</div>}
+            {afterFilters ? (
+              // The filter buttons, the sort and Options share one wrapping row.
+              <div data-testid="list-page-phone-controls" className="flex w-full min-w-0 flex-wrap items-center gap-2 px-3 pt-2 pb-3">
+                {mobilePrimaryFilter}
+                <div ref={setPhoneSortTarget} data-testid="list-page-phone-sort" className="w-[4.75rem] min-w-0 flex-none empty:hidden" />
+                {optionsMenu}
+              </div>
+            ) : mobilePrimaryFilter && <div className="px-3 pt-2 pb-3">{mobilePrimaryFilter}</div>}
           </div>
         </div>
       );
