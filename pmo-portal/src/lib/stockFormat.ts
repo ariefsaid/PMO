@@ -16,8 +16,6 @@ export function formatStockValue(value: string | null | undefined, currency: str
 
 export const isWholeQuantity = (value: string): boolean => /^-?\d+(\.0+)?$/.test(value);
 
-/** A user-typed quantity in a decimal-comma locale becomes the dot form the RPC takes. */
-export const normalizeDecimal = (raw: string): string => raw.trim().replace(',', '.');
 /**
  * A typed unit cost as the plain dot decimal the RPC takes, read in the viewer's number convention:
  * Indonesian "85.000" is 85000 and "85,5" is 85.5, English "85,000" is 85000. '' for blank text.
