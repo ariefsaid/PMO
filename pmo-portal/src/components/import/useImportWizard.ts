@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNumberReading, type NumberReadingState } from './useNumberReading';
+import { useNumberReading, type ExtraGrid, type NumberReadingState } from './useNumberReading';
 import { checkTemplateMarker } from '@/src/lib/import/templateVersion';
 import {
   autoMap,
@@ -120,15 +120,43 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
   const [step, setStep] = useState<WizardStep>('upload');
   const [fileName, setFileName] = useState<string | null>(null);
   const { t } = useTranslation('import');
-  const [fileSheet, setParsed] = useState<ParsedSheet | null>(null);
+  // The file's first sheet as read (child rows not yet folded in) and its second sheet, so the number reading
+  // can change both before the fold: preview and commit then read one number.
+  const [fileSheet, setFileSheet] = useState<ParsedSheet | null>(null);
+  const [fileExtra, setFileExtra] = useState<{ headers: string[]; rows: string[][]; textCells?: boolean[][] } | null>(null);
+  const setParsed = useCallback((sheet: ParsedSheet | null) => { setFileSheet(sheet); if (!sheet) setFileExtra(null); }, []);
   const [mapping, setMapping] = useState<Mapping>({});
   // Only cells mapped to a number field can have a dotted-number reading.
   const numberColumns = useMemo(
     () => descriptor.fields.flatMap((f) => (f.numeric && mapping[f.key] != null ? [mapping[f.key] as number] : [])),
     [descriptor.fields, mapping],
   );
-  const numberReading = useNumberReading(fileSheet, numberColumns);
-  const parsed = useMemo<ParsedSheet | null>(() => (fileSheet ? { ...fileSheet, rows: numberReading.rows } : null), [fileSheet, numberReading.rows]);
+  const extraGrid = useMemo<ExtraGrid | null>(() => {
+    const spec = descriptor.extraSheet;
+    if (!spec || !fileSheet || !fileExtra) return null;
+    const childMapping = autoMap(fileExtra.headers, spec.fields as ImportField<unknown>[]);
+    const columns = spec.fields.flatMap((f) => (f.numeric && childMapping[f.key] != null ? [childMapping[f.key] as number] : []));
+    if (columns.length === 0) return null;
+    const parentCol = autoMap(fileSheet.headers, userFields(descriptor.fields))[spec.parentKey];
+    const parents = new Map<string, number>();
+    if (parentCol != null) fileSheet.rows.forEach((r, i) => { const k = (r[parentCol] ?? '').trim().toLowerCase(); if (k && !parents.has(k)) parents.set(k, i); });
+    const childCol = childMapping[spec.childKey];
+    return {
+      rows: fileExtra.rows,
+      textCells: fileExtra.textCells,
+      columns,
+      parentOf: (i) => (childCol == null ? null : (parents.get((fileExtra.rows[i][childCol] ?? '').trim().toLowerCase()) ?? null)),
+    };
+  }, [descriptor, fileSheet, fileExtra]);
+  const numberReading = useNumberReading(fileSheet, numberColumns, extraGrid);
+  const parsed = useMemo<ParsedSheet | null>(() => {
+    if (!fileSheet) return null;
+    const sheet = { ...fileSheet, rows: numberReading.rows };
+    // The scope lines are folded onto their rows AFTER the number reading, so the folded text holds the chosen number.
+    if (!descriptor.extraSheet) return sheet;
+    const extra = fileExtra ? { ...fileExtra, rows: extraGrid ? numberReading.extraRows : fileExtra.rows } : null;
+    return foldExtraSheet(sheet, descriptor, extra).sheet;
+  }, [fileSheet, fileExtra, extraGrid, descriptor, numberReading.rows, numberReading.extraRows]);
   const [parseError, setParseError] = useState<string | null>(null);
   const [parsing, setParsing] = useState(false);
   const parseGeneration = useRef(0);
@@ -150,11 +178,16 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
     const rows = numberReading.pending
       ? checked.map((v) => {
           const marked = numberReading.ambiguous.cells.get(v.index);
-          if (!marked) return v;
+          const childText = numberReading.extraMarks.get(v.index);
+          if (!marked && !childText) return v;
           const errors = { ...v.errors };
+          // A scope line on the second sheet marks the work order it belongs to, on its scope field.
+          if (childText && descriptor.extraSheet && !errors[descriptor.extraSheet.target]) {
+            errors[descriptor.extraSheet.target] = t('import:numberReading.rowMarked', '{{example}} can be read two ways. Choose a reading above.', { example: childText });
+          }
           for (const field of descriptor.fields) {
             const col = mapping[field.key];
-            if (field.numeric && col != null && marked.includes(col) && !errors[field.key]) {
+            if (marked && field.numeric && col != null && marked.includes(col) && !errors[field.key]) {
               errors[field.key] = t('import:numberReading.rowMarked', '{{example}} can be read two ways. Choose a reading above.', { example: parsed.rows[v.index][col].trim() });
             }
           }
@@ -172,7 +205,7 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
         ? { ...v, valid: false, already: true }
         : v,
     );
-  }, [parsed, descriptor.fields, descriptor.validateRow, descriptor.validateSheet, mapping, existingKeys, matchExisting, existing, numberReading.pending, numberReading.ambiguous, t]);
+  }, [parsed, descriptor.fields, descriptor.validateRow, descriptor.validateSheet, mapping, existingKeys, matchExisting, existing, numberReading.pending, numberReading.ambiguous, numberReading.extraMarks, t]);
 
   const allRequiredMapped = useMemo(
     () => userFields(descriptor.fields).every((f) => !f.required || mapping[f.key] != null),
@@ -225,17 +258,20 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
   }, [loadExisting]);
 
   /** One path for upload and paste: match columns on the file's own fields, fold the second sheet in, then preview or map. */
-  const acceptSheet = useCallback((sheet: ParsedSheet, extra: { headers: string[]; rows: string[][] } | null) => {
+  const acceptSheet = useCallback((sheet: ParsedSheet, extra: { headers: string[]; rows: string[][]; textCells?: boolean[][] } | null) => {
     const own = userFields(descriptor.fields);
     const mapped = autoMap(sheet.headers, own);
     const exact = isTemplateMatch(sheet.headers, own, mapped);
     const folded = foldExtraSheet(sheet, descriptor, extra);
     if (descriptor.extraSheet) mapped[descriptor.extraSheet.target] = folded.scopeColumn;
-    setParsed(folded.sheet);
+    // `foldExtraSheet` ran above only to refuse an orphan scope row and to place the scope column: the sheet and its
+    // child rows are kept apart, and folded together again once the number reading is known.
+    setParsed(sheet);
+    setFileExtra(extra);
     setMapping(mapped);
     if (exact) openPreview();
     else setStep('mapping');
-  }, [descriptor, openPreview]);
+  }, [descriptor, openPreview, setParsed]);
 
   const selectFile = useCallback(
     async (file: File) => {

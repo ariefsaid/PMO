@@ -231,7 +231,7 @@ const StockOpeningHistory: React.FC = () => {
             {file?.problem && <p role="alert" className="text-sm font-medium text-destructive-text">{file.problem}</p>}
           </RecordSection>
 
-          {file && <div className="px-4 py-3"><NumberReadingQuestion state={numberReading} /></div>}
+          {file && numberReading.ambiguous.count > 0 && <div className="px-4 py-3"><NumberReadingQuestion state={numberReading} /></div>}
 
           {file && file.clientErrors.length > 0 && (
             <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('stock:opening.preview.title')} headingId="osh-errors" flush>
