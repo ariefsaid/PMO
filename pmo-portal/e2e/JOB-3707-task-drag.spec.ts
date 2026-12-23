@@ -90,6 +90,31 @@ test('JOB-3707 REQ-01, REQ-03: the third task dragged to the top of the List sta
   await expect.poll(() => boardNames(page)).toEqual(['C', 'A', 'B', 'D']);
 });
 
+test('JOB-3707: a task dropped after a parent with an open subtask shows the line below the subtask and lands there', async ({ page }) => {
+  const id = crypto.randomUUID();
+  ids.push(id);
+  const { error } = await admin.from('tasks').insert({
+    id, org_id: ORG_ID, project_id: PROJECT_ID, name: nameOf('A-sub'), status: 'To Do', end_date: '2027-03-01', parent_task_id: ids[0],
+  });
+  if (error) throw new Error(`JOB-3707 seed subtask failed: ${error.message}`);
+  await openTasks(page, 'list');
+  await expect.poll(() => listNames(page)).toEqual(['A', 'A-sub', 'B', 'C', 'D']);
+  const grip = await listRow(page, 'D').getByTestId('task-drag-grip').boundingBox();
+  const parent = await page.locator(`tr[data-row-id="${ids[0]}"]`).boundingBox();
+  const sub = await page.locator(`tr[data-row-id="${id}"]`).boundingBox();
+  if (!grip || !parent || !sub) throw new Error('JOB-3707: rows not visible');
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2 + 12, grip.y + grip.height / 2, { steps: 3 });
+  await page.mouse.move(parent.x + parent.width / 2, parent.y + parent.height - 4, { steps: 15 });
+  const line = await page.getByTestId('drop-line').boundingBox();
+  expect(Math.abs(line!.y - (sub.y + sub.height))).toBeLessThan(6);
+  await page.mouse.up();
+  await expect.poll(() => listNames(page)).toEqual(['A', 'A-sub', 'D', 'B', 'C']);
+  await page.reload();
+  await expect.poll(() => listNames(page)).toEqual(['A', 'A-sub', 'D', 'B', 'C']);
+});
+
 test('JOB-3707 REQ-02, REQ-03: the last To Do card dragged to the top of its column stays first after a reload, before those tasks in the List', async ({ page }) => {
   await openTasks(page, 'board');
   await expect.poll(() => boardNames(page)).toEqual(['A', 'B', 'C', 'D']);
