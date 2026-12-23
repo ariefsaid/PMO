@@ -31,3 +31,25 @@ describe('receiving order search', () => {
     await expect(orderReceivingRepository.searchOrders({ query: '', offset: 25 })).rejects.toMatchObject({ code: '22023' });
   });
 });
+
+describe('orders to receive', () => {
+  it('asks for the newest few and reads the total from the first row', async () => {
+    rpc.mockResolvedValue({ data: [
+      { id: 'a', number: 'PO-1', title: 'Pipe', project_name: 'P', supplier_name: 'S', total_count: 7 },
+      { id: 'b', number: 'PO-2', title: 'Cement', project_name: null, supplier_name: 'S', total_count: 7 },
+    ], error: null });
+    const result = await orderReceivingRepository.toReceive(5);
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('list_orders_to_receive', { p_limit: 5 });
+    expect(result.total).toBe(7);
+    expect(result.rows).toEqual([
+      { id: 'a', number: 'PO-1', title: 'Pipe', project_name: 'P', supplier_name: 'S' },
+      { id: 'b', number: 'PO-2', title: 'Cement', project_name: null, supplier_name: 'S' },
+    ]);
+  });
+
+  it('gives no rows and a zero total for an empty answer, and fails on a read error', async () => {
+    rpc.mockResolvedValueOnce({ data: [], error: null }).mockResolvedValueOnce({ data: null, error: { message: 'Read unavailable', code: '57014' } });
+    await expect(orderReceivingRepository.toReceive(5)).resolves.toEqual({ rows: [], total: 0 });
+    await expect(orderReceivingRepository.toReceive(5)).rejects.toMatchObject({ code: '57014' });
+  });
+});

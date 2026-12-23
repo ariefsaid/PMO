@@ -10,6 +10,8 @@ export interface NumberFieldProps extends Omit<TextFieldProps, 'code' | 'type'> 
   prefix?: string;
   /** Keep the helper as the accessible description but hide it from view. */
   hideHelper?: boolean;
+  /** The error message is drawn elsewhere under `{id}-err` (see FieldShell). */
+  errorElsewhere?: boolean;
   /** Read-only trailing unit. */
   suffix?: string;
   /** Group valid money drafts using the active number locale while preserving partial decimals. */
@@ -28,6 +30,7 @@ export const NumberField: React.FC<NumberFieldProps> = ({
   required,
   helper,
   hideHelper,
+  errorElsewhere,
   error,
   fullWidth,
   hideLabel,
@@ -46,6 +49,7 @@ export const NumberField: React.FC<NumberFieldProps> = ({
       required={required}
       helper={helper}
       hideHelper={hideHelper}
+      errorElsewhere={errorElsewhere}
       error={error}
       fullWidth={fullWidth}
       hideLabel={hideLabel}

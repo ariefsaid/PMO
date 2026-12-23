@@ -594,7 +594,6 @@
       "sheet": "Lembar hitung"
     },
     "counted": "Terhitung",
-    "unitAfterItem": "Satuan tampil setelah barang dipilih.",
     "externalRef": "Nomor formulir klien (opsional)",
     "externalRefHelp": "Nomor yang tercetak pada formulir hitung bersama dari klien.",
     "signedCopy": "Salinan bertanda tangan (opsional)",
@@ -609,6 +608,7 @@
       "confirm": "Ganti baris"
     },
     "reason": "Alasan",
+    "reasonForDifference": "Alasan selisih",
     "reasonHelp": "Misalnya: rusak, hilang, ditemukan di halaman.",
     "direction": "Arah",
     "out": "Kurangi stok",
@@ -650,7 +650,23 @@
     "workOrderEmpty": "Proyek ini belum memiliki perintah kerja aktif.",
     "workOrderHelp": "Opsional: catat selisih hitungan ke perintah kerja ini.",
     "postCount_one": "Posting hitungan {{count}} barang",
-    "postCount_other": "Posting hitungan {{count}} barang"
+    "postCount_other": "Posting hitungan {{count}} barang",
+    "lineNumber": "Baris {{n}}",
+    "inSystem": "Di sistem",
+    "costNeededBecause": "Wajib diisi karena buku tidak mencatat biaya.",
+    "costOnFileShort": "biaya sudah tercatat",
+    "unitCostEnterOnly": "Biaya satuan (hanya diisi)",
+    "reasonPlaceholder": "Mengapa hasil hitung berbeda dari buku?",
+    "reasonNeeded_other": "Wajib diisi karena {{count}} baris berbeda.",
+    "sheet": {
+      "lines_other": "{{count}} baris",
+      "differ_other": "{{count}} berbeda dari buku",
+      "noneDiffer": "tidak ada yang berbeda dari buku",
+      "lines_one": "{{count}} baris",
+      "differ_one": "{{count}} berbeda dari buku"
+    },
+    "reasonNeeded_one": "Wajib diisi karena {{count}} baris berbeda.",
+    "fillShort": "Isi dari stok"
   },
   "consumption": {
     "from": "Dari bulan",

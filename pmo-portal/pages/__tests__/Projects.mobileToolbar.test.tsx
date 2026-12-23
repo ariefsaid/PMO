@@ -501,7 +501,6 @@ describe('AC-PRJUX-002/005 — option loading/error/empty + no-match keep All an
     await user.click(screen.getByRole('button', { name: /^Options/i }));
     await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
     await user.click(await screen.findByRole('option', { name: 'Customer' }));
-    await user.click(await screen.findByRole('option', { name: 'is' }));
     expect(screen.queryByText(/No options available/)).not.toBeInTheDocument();
     const options = screen.queryAllByRole('option').map((o) => o.textContent);
     expect(options.some((t) => !t || t.trim().length === 0)).toBe(false);

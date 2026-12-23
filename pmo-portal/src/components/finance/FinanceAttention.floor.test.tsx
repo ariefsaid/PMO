@@ -94,16 +94,12 @@ describe('Finance attention floor controls', () => {
     expect(route()).toBe('/finance/receivables?open=104');
   });
 
-  it('places each overdue status under the client and each amount in the right column', () => {
+  it('draws each overdue invoice on one table row, with only the worst days in red', () => {
+    // Intended layout change (#3358): the three-line stack is now one row of columns, as in the approved picture.
     mount({ ...emptyPosition, overdue: [{ invoice: invoice('104'), daysOverdue: 104, outstanding: 625_000 }, { invoice: invoice('20'), daysOverdue: 20, outstanding: 125_000 }], overdueTotals: { IDR: 750_000 }, receivablesCount: 2 });
-    for (const id of ['104', '20']) {
-      const row = screen.getByRole('link', { name: `Open Client ${id} invoice INV-${id}` });
-      expect(row).toHaveClass('grid-cols-[minmax(0,1fr)_auto]');
-      const client = screen.getByText(`Client ${id}`);
-      expect(client.parentElement).toHaveTextContent(`${id} days overdue`);
-      expect(client.parentElement?.parentElement).toBe(row);
-      expect(row.lastElementChild).toHaveClass('text-right');
-    }
+    for (const name of ['Client · invoice', 'Project', 'Due', 'Overdue', 'Outstanding', 'Invoice total']) expect(screen.getByRole('columnheader', { name })).toBeInTheDocument();
+    expect(screen.getByText(/104 days/)).toHaveClass('text-destructive-text');
+    expect(screen.getByText(/20 days/)).not.toHaveClass('text-destructive-text');
   });
 
   it('floor: Show all overdue opens the overdue invoice list', () => {

@@ -39,7 +39,6 @@
     "src/components/integrations/odoo/OdooItemPicker.tsx",
     "src/components/meetings/MeetingProjectSelect.tsx",
     "src/components/projects/StackedBar.tsx",
-    "src/components/shadcn/badge.tsx",
     "src/components/shadcn/select.tsx",
     "src/components/ui/AccessDenied.tsx",
     "src/components/ui/ApprovalRow.tsx",

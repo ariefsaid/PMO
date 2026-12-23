@@ -10,6 +10,20 @@ Each released section pins the full deploy manifest (app sha · DB migration hig
 edge-function state) so "what's in production" is unambiguous. The DB schema version (migration
 high-water mark) moves independently of the product tag.
 
+## [0.54.1](https://github.com/ariefsaid/PMO/compare/v0.54.0...v0.54.1) (2026-12-23)
+
+
+### Features
+
+* add an end customer from the project form, and open companies from the project page ([5606120](https://github.com/ariefsaid/PMO/commit/5606120bc5c72a53c9fe4b40623b1a547bae388c))
+* new company beside the end customer and company links on the project page ([#3709](https://github.com/ariefsaid/PMO/issues/3709)) ([278401a](https://github.com/ariefsaid/PMO/commit/278401aa919e28d6515e2298fcccbaa149c0e95b))
+* record a contract won before PMO, drag past an open parent task, end customer and company links ([#3721](https://github.com/ariefsaid/PMO/issues/3721)) ([22799e1](https://github.com/ariefsaid/PMO/commit/22799e1b7922b678c36e40507b98729948052d99))
+
+
+### Bug Fixes
+
+* imports ask what a number such as 1.250 means before they save it ([6212190](https://github.com/ariefsaid/PMO/commit/621219014a318f36aeac6dd74d7a6ff534957e64))
+
 ## [0.54.0](https://github.com/ariefsaid/PMO/compare/v0.52.0...v0.54.0) (2026-12-23)
 
 

@@ -197,13 +197,14 @@ describe('StockCount', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('#3142 the counted box says where its unit comes from before an item is chosen, then names the unit', async () => {
+  it('#3362 the counted box shows no unit before an item is chosen, then the unit beside the figure', async () => {
     renderAt('/stock/new/count');
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
-    expect(screen.getByText('The unit shows once you pick the item.')).toBeInTheDocument();
-    await pickItem('cab', /CAB - Cable 4mm/);
     expect(screen.queryByText('The unit shows once you pick the item.')).not.toBeInTheDocument();
-    expect(screen.getByText(/^Enter the quantity in /)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Counted/)).not.toHaveAccessibleDescription(/Enter the quantity in/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    expect(screen.getByLabelText(/^Counted/)).toHaveAccessibleDescription(/Enter the quantity in /);
+    expect(screen.getByTestId('count-line-1')).toHaveTextContent(/\bm\b/);
   });
 
   it('asks before Cancel discards typed count quantities and Stay keeps the count', async () => {
@@ -439,7 +440,7 @@ describe('StockCount', () => {
     renderAt('/stock/documents/d1/edit');
     const counted = await screen.findByLabelText(/^Counted/);
     expect(counted).toHaveValue('92');
-    expect(await screen.findByRole('combobox', { name: /^Item/ })).toHaveTextContent('CAB - Cable 4mm'); // the reopened line names its item
+    expect(await screen.findByRole('combobox', { name: /^Item/ })).toHaveTextContent('Cable 4mm · CAB'); // the reopened line names its item: the name, then the code
     await userEvent.clear(counted);
     await userEvent.type(counted, '100');
     await userEvent.click(await screen.findByRole('button', { name: /^Post count/ }));
@@ -524,9 +525,9 @@ describe('StockCount', () => {
     renderAt('/stock/new/count');
     const warehouse = await screen.findByLabelText(/^Warehouse/);
     const reserve = () => screen.getByTestId('stock-lines-loading').style.getPropertyValue('--lines-phone');
-    expect(reserve()).toBe('234px');
+    expect(reserve()).toBe('276px');
     await pickOption(warehouse, /SITE-A/);
-    expect(reserve()).toBe('290px');
+    expect(reserve()).toBe('246px');
   });
 
   it('AC-NBR-032 (F) units failed: the header stays editable and the line editor shows the error with retry', async () => {
@@ -632,5 +633,123 @@ describe('E13 STO-4 and CF-SK-6 job events', () => {
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '100');
     expect(within(screen.getByTestId('form-bar')).getByRole('button', { name: 'Post count of 1 item' })).toBeEnabled();
+  });
+});
+
+describe('#3362 count sheet grid', () => {
+  it('puts the sheet in one grid under the column heads, in the pictured order', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '92');
+    const sheet = screen.getByTestId('count-sheet');
+    const heads = Array.from(sheet.querySelectorAll('[data-sheet] > [aria-hidden="true"] > span')).map((e) => e.textContent);
+    expect(heads).toEqual(['#', 'Item', 'In system', 'Counted', 'Difference', 'Unit cost (enter only)', '']);
+    const row = within(sheet).getByTestId('count-line-1');
+    expect(within(row).getByTestId('system-1')).toHaveTextContent('100');
+    expect(within(row).getByTestId('variance-1')).toHaveTextContent('-8');
+    expect(within(row).getByLabelText(/^Counted/)).toHaveValue('92');
+    // the cost column keeps its place on a row that needs no cost
+    expect(within(row).queryByLabelText(/^Unit cost/)).toBeNull();
+    expect(within(sheet).getByText('1 line · 1 differs from the book')).toBeInTheDocument();
+    expect(within(within(sheet).getByRole('heading', { name: 'Count sheet' }).closest('div')!.parentElement!).getByRole('button', { name: 'Fill from stock on hand' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Add another line' })).toBeInTheDocument();
+  });
+
+  it('orders the page: Where, Count sheet, who posts, Reason, Details, then the bar', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '92');
+    const order = [
+      screen.getByLabelText(/^Warehouse/),
+      screen.getByTestId('count-sheet'),
+      screen.getByTestId('stock-count-who-posts'),
+      screen.getByLabelText(/^Reason/),
+      screen.getByLabelText(/^Client form number/),
+      screen.getByTestId('form-bar'),
+    ];
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(screen.getByText('Needed because 1 line differs.', { exact: false })).toBeInTheDocument();
+  });
+
+  it('removes a line with an icon button named for its line, only with two or more lines', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    expect(screen.queryByRole('button', { name: /^Remove line/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Add another line' }));
+    expect(screen.getAllByRole('button', { name: /^Remove line/ })).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove line 2' }));
+    expect(screen.queryByRole('button', { name: /^Remove line/ })).toBeNull();
+  });
+
+  it('an adjustment uses the same grid with Quantity and Direction', async () => {
+    renderAt('/stock/new/adjustment', 'Project Manager');
+    await screen.findByLabelText(/^Warehouse/);
+    const sheet = await screen.findByTestId('count-sheet');
+    const heads = Array.from(sheet.querySelectorAll('[data-sheet] > [aria-hidden="true"] > span')).map((e) => e.textContent);
+    expect(heads).toEqual(['#', 'Item', 'In system', 'Quantity', 'Direction', 'Unit cost', '']);
+  });
+
+  const visible = (el: HTMLElement) => {
+    expect(el).toBeVisible();
+    expect(el.closest('.sr-only')).toBeNull();
+  };
+  const adjIn = (over: Record<string, unknown> = {}) => draft({ number: 'ADJ-1', kind: 'adjustment', reason: 'found', lines: [{ ...draft().lines[0], quantity: '10', counted_quantity: null, direction: 'in' }], ...over });
+
+  it('shows the average-cost hint beside the cost field of an adjust-in line on the grid', async () => {
+    documents.get.mockResolvedValue(adjIn());
+    renderAt('/stock/documents/d1/edit', 'Project Manager');
+    visible(await screen.findByText('Leave empty to use the average cost.'));
+  });
+
+  it('shows "a unit cost is on file" beside the cost field on the grid', async () => {
+    documents.get.mockResolvedValue(adjIn());
+    documents.costs.mockResolvedValue([{ lineId: 'l1', hasCost: true }]);
+    renderAt('/stock/documents/d1/edit');
+    visible(await screen.findByText('A unit cost is on file. Leave empty to keep it.'));
+  });
+
+  it('puts every error of a row in one full-width row under it, and each field points at its message there', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), 'abc');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    const errors = await screen.findByTestId('count-line-1-errors');
+    expect(errors.querySelectorAll('[role="alert"], [id$="-err"]').length).toBeGreaterThanOrEqual(2);
+    const counted = screen.getByLabelText(/^Counted/);
+    const item = screen.getByRole('combobox', { name: /^Item/ });
+    for (const field of [counted, item]) {
+      const ids = (field.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+      expect(ids.some((id) => errors.querySelector(`[id="${id}"]`))).toBe(true);
+    }
+  });
+
+  it.each([[700, 'card'], [1100, 'grid']])('at %ipx the sheet is a %s: Remove is reached where it is drawn (first on a card, last in the grid)', async (width, mode) => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width);
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await userEvent.click(screen.getByRole('button', { name: 'Add another line' }));
+    const row = screen.getByTestId('count-line-1');
+    const remove = within(row).getByRole('button', { name: 'Remove line 1' });
+    const item = within(row).getByRole('combobox', { name: /^Item/ });
+    expect(row.closest('[data-sheet]')).toHaveAttribute('data-sheet', mode);
+    expect(item.compareDocumentPosition(remove) & (mode === 'card' ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+    vi.mocked(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!.get!).mockRestore();
+  });
+
+  it('names the count reason for the difference, and keeps "Reason" for an adjustment', async () => {
+    const view = renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '92');
+    expect(await screen.findByLabelText(/^Reason for the difference/)).toBeInTheDocument();
+    view.unmount();
+    renderAt('/stock/new/adjustment', 'Project Manager');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    expect(await screen.findByLabelText(/^Reason/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Reason for the difference/)).toBeNull();
   });
 });

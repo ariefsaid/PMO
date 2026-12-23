@@ -49,6 +49,7 @@ import {
   negateFilterOperator,
   operatorTakesValue,
   resolveFilterOperators,
+  visibleFilterOperators,
   type FilterOperatorLabels,
 } from "@/src/components/reui/filters/filters-operators"
 import {
@@ -782,16 +783,30 @@ export function Filters<V = unknown, O = unknown>({
       // Asked here too: this branch burns an id and points the focus store at
       // it, and a store naming a chip that never existed eats the tab stop.
       const id = nextId()
+      // PMO change to the library part: a field with one condition offers no
+      // choice, so its chip takes that condition and opens the value at once.
+      const field = getFilterField(latest.current.index, draft.path)
+      const offered = field
+        ? visibleFilterOperators(latest.current.resolveOperators(field))
+        : []
+      const only =
+        offered.length === 1 && operatorTakesValue(offered[0])
+          ? offered[0].value
+          : null
       addRule(
         createFilterRule<V>({
           id,
           path: draft.path,
           // Empty on purpose: the chip renders "Select condition" and opens.
-          operator: "",
+          operator: only ?? "",
           value: undefined,
         })
       )
-      focusStore.set({ id, segment: "operator", autoOpen: true })
+      focusStore.set({
+        id,
+        segment: only ? "value" : "operator",
+        autoOpen: true,
+      })
     }
     dispatchDraftRaw({ type: "close" })
   }, [draft, addRule, updateRule, nextId, focusStore, locked])
