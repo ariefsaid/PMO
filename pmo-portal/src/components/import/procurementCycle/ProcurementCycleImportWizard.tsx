@@ -176,7 +176,7 @@ export function ProcurementCycleImportWizard({
             </div>
 
             {/* Footer */}
-            <div className="flex items-center gap-2 border-t border-border px-[var(--space-content-inset)] py-3">
+            <div className="flex flex-wrap items-center gap-2 border-t border-border px-[var(--space-content-inset)] py-3">
               {(wiz.step === 'mapping' || wiz.step === 'preview') && (
                 <Button variant="ghost" size="sm" onClick={wiz.back}>
                   Back

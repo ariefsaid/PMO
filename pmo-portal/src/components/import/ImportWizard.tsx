@@ -214,7 +214,7 @@ export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: I
             </div>
 
             {/* Footer — per-step actions. */}
-            <div className="flex items-center gap-2 border-t border-border px-[var(--space-content-inset)] py-3">
+            <div className="flex flex-wrap items-center gap-2 border-t border-border px-[var(--space-content-inset)] py-3">
               {(wiz.step === 'mapping' || wiz.step === 'preview') && (
                 <Button variant="ghost" size="sm" onClick={wiz.back}>
                   {t('import:wizard.back', 'Back')}
@@ -606,7 +606,7 @@ function PreviewStep<Input>({ wiz, descriptor }: { wiz: Wiz<Input>; descriptor: 
         tableId={`components-import-importwizard-preview-${descriptor.entity.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
         // One left edge (screen rule 1): rows run to the panel edge so the cell text sits on the panel's own inset.
         embedded
-        className="-mx-[var(--table-cell-inset)] text-control"
+        className="-mx-[var(--table-cell-inset)] w-[calc(100%+2*var(--table-cell-inset))] max-w-none text-control"
       />
     </div>
   );

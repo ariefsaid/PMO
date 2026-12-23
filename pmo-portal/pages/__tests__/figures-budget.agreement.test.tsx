@@ -17,6 +17,8 @@ await Promise.all([
   OverviewContent.preload(), import('../../components/ProjectCard'), import('../project-detail/tabs/BudgetTab'),
   import('../project-detail/ProjectDetailRail'), import('../project-detail/ProjectPerformance'), import('../project-detail/ProjectActivity'),
   import('../../components/ProjectStatusControl'), import('../project-detail/ProjectErpLink'), import('../project-detail/ProjectApprovalPins'),
+  import('../projects/ProjectListActions'), import('../project-detail/budget/BudgetErpNotice'), import('../BudgetProjection'),
+  import('../project-detail/AttributedSpendingNote'), import('../project-budget/BudgetLineItemEditor'),
 ]);
 
 vi.unmock('@/src/hooks/useProjectsMoneyCollection');

@@ -40,16 +40,17 @@ test.afterEach(async () => {
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-test('AC-2421-1: on a phone the deal page has one More actions menu and the stage once, and Mark lost from it moves the deal', async ({ page }) => {
+test('AC-2421-1: on a phone the deal page has one menu and the stage once, and Mark lost from it moves the deal', async ({ page }) => {
   await signIn(page, 'exec@acme.test');
   await page.goto('/projects/' + PROJECT_ID);
 
-  await expect(page.getByRole('button', { name: 'More actions' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Project actions' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'More actions' })).toHaveCount(0);
   // The stage reads once as the status pill; the journey's own step list is the only other place it appears.
   await expect(page.locator('xpath=//main//*[normalize-space(text())="Negotiation" and not(ancestor::li) and not(ancestor::*[@role="listitem"])]')).toHaveCount(1);
   await expect(page.getByText('Current stage')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('button', { name: 'Project actions' }).click();
   await page.getByRole('menuitem', { name: 'Mark lost' }).click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog).toBeVisible();

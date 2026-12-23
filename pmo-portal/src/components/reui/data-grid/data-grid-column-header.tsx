@@ -203,6 +203,7 @@ function DataGridColumnHeaderInner<TData extends object, TValue>({
       />
     ) : (
       <IconPlaceholder
+        data-testid="sort-cue" // pmo: the hand-built table's mark for "this column sorts", read by list tests
         lucide="ChevronsUpDownIcon"
         tabler="IconSelector"
         hugeicons="UnfoldMoreIcon"

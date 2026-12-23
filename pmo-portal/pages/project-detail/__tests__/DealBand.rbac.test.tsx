@@ -62,7 +62,7 @@ vi.mock('@tanstack/react-query', async (orig) => {
   return { ...actual, useQueryClient: () => ({ invalidateQueries: vi.fn() }) };
 });
 
-import DealBand from '../../sales/DealBand';
+import { DealBandWithMenu } from './DealBandWithMenu';
 
 const dealRow = {
   id: 'd1',
@@ -84,7 +84,7 @@ const renderAs = (realRole: Role) =>
     <MemoryRouter>
       <ImpersonationProvider realRole={realRole}>
         <ToastProvider>
-          <DealBand project={dealRow} />
+          <DealBandWithMenu project={dealRow} />
         </ToastProvider>
       </ImpersonationProvider>
     </MemoryRouter>,
@@ -96,8 +96,8 @@ describe('DealBand — RBAC write-affordance gate (A-1)', () => {
   it('AC-W2-RBAC-002: a PM sees Advance / Mark won / Mark lost (authorized)', async () => {
     renderAs('Project Manager');
     expect(screen.getByRole('button', { name: /Advance to/i })).toBeInTheDocument();
-    // #2389: on phone the outcomes live in the action menu beside Advance.
-    await userEvent.click(screen.getByRole('button', { name: /More actions/i }));
+    // #2389: on phone the outcomes live in the header's one menu.
+    await userEvent.click(screen.getByRole('button', { name: /Project actions/i }));
     expect(await screen.findByRole('menuitem', { name: /Mark won/i })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /Mark lost/i })).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
@@ -115,7 +115,7 @@ describe('DealBand — RBAC write-affordance gate (A-1)', () => {
     expect(screen.queryByRole('button', { name: /Advance to/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Mark won/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Mark lost/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /More actions/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Project actions/i })).not.toBeInTheDocument();
     // A clean read-only note explains who manages the pipeline (not a wall of dead buttons).
     expect(screen.getByText(/managed by the project owner/i)).toBeInTheDocument();
   });

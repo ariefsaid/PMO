@@ -35,6 +35,11 @@ describe('column sizes', () => {
     expect(readColumnSizing('t', 'u', columns)).toEqual({ name: 640, status: 112, qty: 100 });
   });
 
+  it('keeps a width a person set under the declared minimum, because the table lets them set it', () => {
+    localStorage.setItem(SAVE, JSON.stringify({ status: 90 }));
+    expect(readColumnSizing('t', 'u', columns)).toEqual({ status: 90 });
+  });
+
   it('reads nothing without a table, a user or a readable save', () => {
     localStorage.setItem(SAVE, '{not json');
     expect(readColumnSizing('t', 'u', columns)).toEqual({});

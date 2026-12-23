@@ -6,6 +6,7 @@
  * optimistic-move choreography around that single write.
  */
 import React, { useMemo } from 'react';
+import { statusLabel } from '@/src/lib/status/statusMap';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
@@ -49,6 +50,12 @@ interface TaskBoardProps {
   today: string;
   statusBusy: boolean;
   externallyOwned: boolean;
+  /** The card whose new position is being saved. */
+  reorderingId?: string | null;
+  /** The card whose new position was refused. */
+  failedId?: string | null;
+  /** #3707: drop a card between two cards of its own column. Absent when the person may not reorder, and while a new position is saved. */
+  onReorder?: (id: string, anchorId: string, edge: 'before' | 'after') => void;
   pendingPushByTask: Record<string, PendingPushState>;
   orgId: string | undefined;
   projectId: string;
@@ -69,11 +76,15 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
   today,
   statusBusy,
   externallyOwned,
+  onReorder,
+  reorderingId = null,
+  failedId = null,
   pendingPushByTask,
   orgId,
   projectId,
 }) => {
   const { t } = useTranslation('project');
+  const { t: tStatus } = useTranslation('status');
   const qc = useQueryClient();
   const moves = useOptimisticMoves();
   const byId = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
@@ -107,12 +118,17 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
       canDrop={(id, col) => { const task = byId.get(id); return !!task && canSetStatus(task) && col !== task.status; }}
       isHome={(id, col) => byId.get(id)?.status === col}
       onMove={(id, col) => void dropTask(id, col as TaskStatus)}
+      onReorder={onReorder}
       cardLabel={(id) => byId.get(id)?.name ?? ''}
       columnLabel={(id) => id}
       renderOverlay={(id) => (
         // The card being held, at its own width (dnd-kit sizes the overlay to the source card).
         <KanbanCardSurface overlay>
           <span className="block whitespace-normal break-words text-sm font-semibold leading-snug">{byId.get(id)?.name}</span>
+          {byId.get(id)?.assignee && <span className="mt-2 flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+            <Avatar name={byId.get(id)!.assignee!.full_name} size="xs" decorative fallback="" />
+            <span className="truncate">{byId.get(id)!.assignee!.full_name}</span>
+          </span>}
         </KanbanCardSurface>
       )}
     >
@@ -123,15 +139,15 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
           <DroppableColumn key={s} id={s} testId={`task-col-${s}`} className="flex min-w-0 flex-col">
             {(dropState) => (
           <KanbanColumn
-            title={s}
+            title={statusLabel('task', s, tStatus)}
             presentation="flat"
             dropState={dropState}
             count={col.length}
             emptyMessage={t('projectDetail.tasks.board.noTasks', 'No tasks')}
             totals={<HelpPopover subject={s} ariaLabel={t('projectDetail.tasks.board.countHelp', 'Explain status count')}>{t('projectDetail.tasks.board.countTooltip', 'Count of current filtered project tasks in this status. Source: the current task list and filters.')}</HelpPopover>}
           >
-            {col.map((task) => <DraggableCard key={task.id} id={task.id} disabled={!canSetStatus(task)} moveState={moves.stateOf(task.id)}>
-            <KanbanCardSurface onClick={() => onActivate(task)}>
+            {col.map((task) => <DraggableCard key={task.id} id={task.id} place={s} disabled={!canSetStatus(task)} moveState={reorderingId === task.id ? 'saving' : moves.stateOf(task.id)}>
+            <KanbanCardSurface onClick={() => onActivate(task)} className={failedId === task.id ? 'border-destructive/40 bg-destructive/5' : undefined}>
               <div className="flex items-start justify-between gap-2">
                 <button type="button" aria-label={t('projectDetail.tasks.openTask', 'Open task {{name}}', { name: task.name })} onClick={(event) => { event.stopPropagation(); onActivate(task); }} className="min-w-0 text-left text-sm font-semibold leading-snug hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <span className="block whitespace-normal break-words">{task.name}</span>
@@ -152,7 +168,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
                   </span>
                 </Tooltip>}
               </div>
-              {moves.stateOf(task.id) === 'saving' && (
+              {(reorderingId === task.id || moves.stateOf(task.id) === 'saving') && (
                 <p className="mt-1 text-sm text-muted-foreground">{t('boardDrag:saving', 'Saving…')}</p>
               )}
             </KanbanCardSurface>

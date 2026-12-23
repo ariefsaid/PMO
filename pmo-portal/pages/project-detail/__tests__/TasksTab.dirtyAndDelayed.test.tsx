@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
@@ -174,6 +174,8 @@ const renderTab = (hash = '') => {
 };
 
 describe('TasksTab legacy hash redirect (#3281) and phase/parent dirty warnings (PGB-025)', () => {
+  // The drawer and the form load on first use. Load them here, so a wait below never times the download of a file.
+  beforeAll(async () => { await Promise.all([import('../tabs/TaskRecordDrawer'), import('../tabs/TaskFormModal')]); }, 60_000);
   beforeEach(() => {
     // Unmount the previous case's tree first: TasksTab subscribes to the module-level ownership
     // cache via useSyncExternalStore, so clearing/reseeding under a still-mounted observer would

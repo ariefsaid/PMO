@@ -367,7 +367,7 @@ const AwaitingApproval: React.FC = () => {
     { key: 'orders', header: t('crews:workOrders', 'Work orders'), cell: (w) => w.orders.join(', ') },
     { key: 'week', header: t('crews:week', 'Week'), kind: 'date', cell: (w) => formatDay(w.weekStart) },
     { key: 'hours', header: t('crews:hours', 'Hours'), kind: 'number', cell: (w) => formatNumberMax2(w.hours) },
-    { key: 'decide', header: <span className="sr-only">{t('crews:decision', 'Decision')}</span>, kind: 'actions', cell: (w) => (
+    { key: 'decide', header: <span className="sr-only">{t('crews:decision', 'Decision')}</span>, kind: 'actions', size: 188, minSize: 188, maxSize: 188, cell: (w) => (
       <span className="inline-flex gap-2">
         <Button variant="outline" size="sm" disabled={w.recordedByViewer} aria-describedby={w.recordedByViewer ? `sod-${w.workerId}-${w.weekStart}` : undefined}
           onClick={() => setReturning(w)}>{t('crews:return', 'Return')}</Button>

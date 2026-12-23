@@ -56,7 +56,7 @@ vi.mock('@tanstack/react-query', async (orig) => {
   return { ...actual, useQueryClient: () => ({ invalidateQueries: vi.fn() }) };
 });
 
-import DealBand from '../../sales/DealBand';
+import { DealBandWithMenu } from './DealBandWithMenu';
 
 const dealRow = {
   id: 'd1',
@@ -85,7 +85,7 @@ const renderLens = (project: ProjectWithRefs = dealRow) =>
     <MemoryRouter>
       <ImpersonationProvider realRole="Project Manager">
         <ToastProvider>
-          <DealBand project={project} />
+          <DealBandWithMenu project={project} />
         </ToastProvider>
       </ImpersonationProvider>
     </MemoryRouter>,
@@ -107,7 +107,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('DealBand at phone width (#2389)', () => {
   it('AC-2389-1: mark a deal lost with a reason from the phone action menu', async () => {
     renderLens();
-    await userEvent.click(screen.getByRole('button', { name: /More actions/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Project actions/i }));
     await userEvent.click(await screen.findByRole('menuitem', { name: /Mark lost/i }));
     const dialog = await screen.findByRole('alertdialog');
     const confirmBtn = within(dialog).getByRole('button', { name: /Mark lost/i });
@@ -119,14 +119,14 @@ describe('DealBand at phone width (#2389)', () => {
 
   it('AC-2389-1: Decline to bid is reachable from the phone action menu', async () => {
     renderLens();
-    await userEvent.click(screen.getByRole('button', { name: /More actions/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Project actions/i }));
     await userEvent.click(await screen.findByRole('menuitem', { name: /Decline to bid/i }));
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
   });
 
   it('AC-2389-2: Mark won (contract reference, date) is reachable where desktop offers it', async () => {
     renderLens();
-    await userEvent.click(screen.getByRole('button', { name: /More actions/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Project actions/i }));
     await userEvent.click(await screen.findByRole('menuitem', { name: /Mark won/i }));
     expect(await screen.findByLabelText(/Customer contract reference/i)).toBeVisible();
     expect(screen.getByLabelText(/Contract date/i)).toBeVisible();
@@ -135,14 +135,14 @@ describe('DealBand at phone width (#2389)', () => {
 
   it('AC-2389-3: Mark won is offered at Quotation Submitted, as the stage-move list (#2379) allows', async () => {
     renderLens({ ...dealRow, status: 'Quotation Submitted' } as ProjectWithRefs);
-    await userEvent.click(screen.getByRole('button', { name: /More actions/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Project actions/i }));
     expect(await screen.findByRole('menuitem', { name: /Mark won/i })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /Mark lost/i })).toBeInTheDocument();
   });
 
   it('AC-2389-3: a stage where desktop offers no Mark won (PQ Submitted) offers none in the phone menu either', async () => {
     renderLens({ ...dealRow, status: 'PQ Submitted' } as ProjectWithRefs);
-    await userEvent.click(screen.getByRole('button', { name: /More actions/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Project actions/i }));
     expect(await screen.findByRole('menuitem', { name: /Mark lost/i })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /Mark won/i })).toBeNull();
   });

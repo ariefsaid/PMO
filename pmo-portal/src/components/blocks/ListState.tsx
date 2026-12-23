@@ -1,10 +1,11 @@
 import { READ_TIMEOUT_MS } from '@/src/lib/supabase/readTimeoutFetch';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/shadcn/cn';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { Button, type ButtonVariant } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { InsideListCard } from './insideListCard';
 import { fillCopy, loadingCopy } from '@/src/lib/i18n/loading';
 
 /** A compact empty message inside an existing activity panel. */
@@ -399,6 +400,9 @@ export const ListState: React.FC<ListStateProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Bars start on the text edge of the card around them, not on its border.
+  const insideListCard = useContext(InsideListCard);
+
   if (variant === 'loading') {
     const body = (
       <div
@@ -409,7 +413,7 @@ export const ListState: React.FC<ListStateProps> = ({
         aria-busy={wait !== null}
         aria-label={loadingAriaLabel}
         aria-live={wait !== null ? 'polite' : 'off'}
-        className={cn(!SHAPES_WITHOUT_INSET.has(shape) && 'py-4', framed === 'compact' && 'p-0', holdClass, className)}
+        className={cn(!SHAPES_WITHOUT_INSET.has(shape) && 'py-4', (shape === 'lines' || shape === 'table') && (insideListCard || framed) && 'px-3', framed === 'compact' && 'p-0', holdClass, className)}
         style={minHeight ? { minHeight } : undefined}
       >
         <span className="sr-only">{slowLoading ? slowCopy : loadingLabel ?? (ready ? t('ui.listState.loading', 'Loading…') : 'Loading…')}</span>

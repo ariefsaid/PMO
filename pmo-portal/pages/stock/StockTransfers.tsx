@@ -90,7 +90,7 @@ const StockTransfers: React.FC = () => {
 
   return (
     <div>
-      <ListPage forceFrame sectionNavigation={<StockTabs />}
+      <ListPage forceFrame bodyInset={false} sectionNavigation={<StockTabs />}
         title={t('transfers.title')}
         count={searchKnown ? rows.length : undefined}
         primaryAction={twoStep && realRole === effectiveRole ? <Link to="/stock/transfers/new"><Button variant="primary">{t('transfers.send')}</Button></Link> : undefined}

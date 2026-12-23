@@ -29,12 +29,12 @@ The page is one header plus these tabs:
 1. **Overview** — the key facts and the **Money position**: contract, in work orders,
    delivered, invoiced, paid, received, spent, committed and left. "Needs attention" rows and
    the **Activity** record of changes open from here.
-2. **Work order** — the client's orders under this project, with their progress and billing.
+2. **Tasks** — the phase plan and the task list. See [Phases and tasks](phases-and-tasks.md).
+3. **Work order** — the client's orders under this project, with their progress and billing.
    See [Work orders](../office/work-orders.md).
-3. **Budget** — the planned budget beside what is spent and committed, per category. See
-   [Budget and budget changes](budget-and-budget-changes.md).
 4. **Procurement** — this project's purchase requests, orders, receipts and supplier bills.
-5. **Tasks** — the phase plan and the task list. See [Phases and tasks](phases-and-tasks.md).
+5. **Budget** — the planned budget beside what is spent and committed, per category. See
+   [Budget and budget changes](budget-and-budget-changes.md).
 6. **Contract** — the bill of quantities, progress, billing claims and the customer's orders
    with their acceptances. Record progress here; see
    [Record progress](record-progress.md).

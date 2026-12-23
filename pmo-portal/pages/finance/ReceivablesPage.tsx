@@ -167,6 +167,7 @@ export default function ReceivablesPage() {
     <FigureScope>
     <ListPage
       forceFrame
+      bodyInset={false}
       embeddedExportToHeader
       headerActionBesideOnPhone={false}
       title={t('finance:receivables.title', 'Receivables')}

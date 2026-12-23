@@ -15,13 +15,16 @@ test('main lists show every column at 1440 in Indonesian', async ({ page }) => {
   await signIn(page, 'admin@acme.test');
   await overrideProfile(page, localePatch('id'));
   // The seed projects share one manager. An unassigned project makes the manager column show.
+  // One project has a long name without spaces and a long client code, as a client can type them.
   await page.route('**/rest/v1/projects?*', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const response = await route.fetch({ maxRetries: 2 });
     const rows: unknown = await response.json().catch(() => null);
     if (!Array.isArray(rows)) return route.fulfill({ response });
     await route.fulfill({ response, json: rows.map((row) => row.code === 'P003' && 'project_manager_id' in row
-      ? { ...row, project_manager_id: null, pm: null } : row) });
+      ? { ...row, project_manager_id: null, pm: null }
+      : row.code === 'P013' && 'project_manager_id' in row
+        ? { ...row, name: 'Area-7-Pipe-Identifiers-1798007813971', short_name: null, code: 'CLIENT-1798007813971' } : row) });
   });
   // One site cash row, so the list shows its table whatever the database holds.
   await page.route('**/rest/v1/imprest_floats?*', async (route) => {

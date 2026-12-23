@@ -104,6 +104,7 @@ const SalesPipeline: React.FC = () => {
     <FigureScope>
     <ListPage
       forceFrame
+      bodyInset={false}
       headerActionBesideOnPhone
       title={t('shell.nav.sales', 'Sales Pipeline')}
       // Reserve the translated count width so Options does not wrap when Won and Lost arrive.

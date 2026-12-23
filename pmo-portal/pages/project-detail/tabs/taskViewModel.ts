@@ -63,6 +63,12 @@ export interface TaskMoves {
   neighbour: (id: string, step: -1 | 1) => string | undefined;
   /** Every id to renumber, in the new order, when `id` moves one step. */
   order: (id: string, step: -1 | 1) => string[];
+  /**
+   * #3707: every id to renumber when `id` is dropped before or after the visible task `anchor`. Empty when the anchor is
+   * in another place or the task would not move. A drop above a visible task lands directly after the visible task above
+   * it (before the first one at the top), so the hidden tasks keep their order.
+   */
+  drop: (id: string, anchor: string, edge: 'before' | 'after') => string[];
 }
 
 /**
@@ -95,16 +101,32 @@ export function taskMoves(
     });
   }
   const neighbour = (id: string, step: -1 | 1) => (step === -1 ? previous : next).get(id);
+  /** Every task that has a number, then the unnumbered tasks of `id`'s place, without `id`. */
+  const numbered = (id: string) => [
+    ...all.filter((task) => task.sort_order != null).sort(compareManual),
+    ...(placeById.get(id) ?? []).filter((task) => task.sort_order == null),
+  ].map((task) => task.id).filter((x) => x !== id);
   return {
     neighbour,
     order: (id, step) => {
       const target = neighbour(id, step);
-      const ids = [
-        ...all.filter((task) => task.sort_order != null).sort(compareManual),
-        ...(placeById.get(id) ?? []).filter((task) => task.sort_order == null),
-      ].map((task) => task.id).filter((x) => x !== id);
+      const ids = numbered(id);
       if (!target) return [];
       ids.splice(ids.indexOf(target) + (step === 1 ? 1 : 0), 0, id);
+      return ids;
+    },
+    drop: (id, anchor, edge) => {
+      const place = placeById.get(id);
+      if (id === anchor || !place || placeById.get(anchor) !== place) return [];
+      const above = edge === 'before' ? previous.get(anchor) : undefined;
+      // After this task, or (above the first visible task) before it.
+      const after = edge === 'after' ? anchor : above;
+      if (after === id) return [];
+      const at = place.findIndex((task) => task.id === (after ?? anchor));
+      const from = place.findIndex((task) => task.id === id);
+      if (from === at + (after ? 1 : -1)) return [];
+      const ids = numbered(id);
+      ids.splice(ids.indexOf(after ?? anchor) + (after ? 1 : 0), 0, id);
       return ids;
     },
   };
