@@ -64,7 +64,7 @@ import { CostBlock, MoneyBlock } from '../ProjectBlocks';
 
 const project = {
   id: '11111111-1111-4111-8111-111111111111', name: 'Sample project', status: 'Ongoing Project',
-  currency: 'USD', contract_value: 100, budget: 0, tax_treatment: 'exclusive', contract_date: null,
+  currency: 'USD', contract_value: 100, budget: 0, tax_treatment: 'exclusive', tax_amount: 0, contract_date: null,
 } as unknown as ProjectWithRefs;
 
 const activeVersion = (lines: Array<[string, number]>) => ({
