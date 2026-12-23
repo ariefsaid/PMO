@@ -18,7 +18,8 @@ import { useTaskGroups } from '@/src/hooks/useTaskGroups';
 import { buildRollups, collectDescendants, countedTasks } from '@/src/lib/tasks/taskTree';
 import type { SubtaskDraft, TaskInput } from '@/src/lib/db/tasks';
 import { MoveTaskDialog, NewGroupingDialog } from './TaskOutlineDialogs';
-import { placePatch } from './taskViewModel';
+import { boardOrder, compareTaskOrder, placePatch, taskMoves } from './taskViewModel';
+import { useReorderTasks } from '@/src/hooks/useReorderTasks';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { classifyExternalError } from '@/src/lib/adapterSeam/pendingPush';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
@@ -487,6 +488,41 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   }), [sourceIssueMap, openTask, canSetStatus, onRowStatusChange, pendingPushByTask, today, updateStatus.isPending]);
   const buildColumns = useProjectTaskColumns(taskColumnDeps);
 
+  // QA PMO-009: the manual order. A column sort or a time view has its own order, so no move is offered there.
+  const [sort, setSort] = useState<SortState | undefined>(undefined);
+  const { mutateAsync: reorderAsync, isPending: reordering } = useReorderTasks(projectId);
+  const canReorder = canStructure && routeKnown && !externallyOwned && (view === 'board' || view === 'list');
+  const boardTasks = useMemo(() => boardOrder(leafTasks), [leafTasks]);
+  const moves = useMemo(() => {
+    if (!canReorder) return null;
+    const live = all.filter((task) => task.archived_at == null);
+    const visible = new Set((view === 'board' ? leafTasks : filteredTasks).map((task) => task.id));
+    if (view === 'board') return taskMoves(boardOrder(live.filter((task) => !rollups.has(task.id))), visible, (task) => task.status, () => 0);
+    const ids = new Set(live.map((task) => task.id));
+    const groupIds = new Set(activeTaskGroups.map((group) => group.id));
+    const shown = live.map((task) => {
+      const rollup = rollups.get(task.id);
+      return rollup ? { ...task, status: rollup.status, end_date: rollup.end } : task;
+    });
+    // The same places the list draws: under a parent, else the group or phase (or the work order), finished apart.
+    return taskMoves(shown, visible, (task) => [
+      task.status === 'Done',
+      task.parent_task_id && ids.has(task.parent_task_id) ? task.parent_task_id
+        : groupMode === 'workOrder' ? task.work_order_id
+          : task.task_group_id && groupIds.has(task.task_group_id) ? task.task_group_id : task.milestone_id,
+    ].join(':'), compareTaskOrder);
+  }, [activeTaskGroups, all, canReorder, filteredTasks, groupMode, leafTasks, rollups, view]);
+  const onReorder = useCallback(async (task: ProjectTabTask, step: -1 | 1) => {
+    const ids = moves?.order(task.id, step);
+    if (!ids?.length) return;
+    try {
+      await reorderAsync(ids);
+    } catch (err) {
+      const { headline, detail } = classifyWriteError(err);
+      toast(headline, detail, 'warning');
+    }
+  }, [classifyWriteError, moves, reorderAsync, toast]);
+
   const rowMenu = useCallback((task: ProjectTabTask): TaskRowMenuItem[] => {
     const items: TaskRowMenuItem[] = [{
       label: t('comments.open', 'Comments'),
@@ -509,6 +545,11 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         label: t('projectDetail.tasks.action.move', 'Move…'),
         onClick: () => setMoveTarget(task),
       });
+    if (moves && task.archived_at == null)
+      items.push(
+        { label: t('projectDetail.tasks.action.moveUp', 'Move up'), onClick: () => void onReorder(task, -1), disabled: reordering || !!sort || !moves.neighbour(task.id, -1) },
+        { label: t('projectDetail.tasks.action.moveDown', 'Move down'), onClick: () => void onReorder(task, 1), disabled: reordering || !!sort || !moves.neighbour(task.id, 1) },
+      );
     if (canArchive && !externallyOwned) {
       items.push({
         label:
@@ -525,7 +566,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         danger: true,
       });
     return items;
-  }, [canArchive, canCreate, canDelete, canEditTask, externallyOwned, onArchive, openTask, t]);
+  }, [canArchive, canCreate, canDelete, canEditTask, externallyOwned, moves, onArchive, onReorder, openTask, reordering, sort, t]);
 
   // Stable per-group "Add task" seam (#2104): the grouped table's memo compares this prop.
   const onAddTaskInGroup = useCallback(
@@ -596,7 +637,6 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // The column chooser needs one stable column list; the tree changes the cells, never the four columns.
   const chooserColumns = useMemo(() => buildColumns(EMPTY_TREE), [buildColumns]);
   const columnVisibility = useColumnVisibility(TASKS_LIST_ID, chooserColumns, currentUserId ?? undefined);
-  const [sort, setSort] = useState<SortState | undefined>(undefined);
   const onSort = useCallback((key: string) => setSort((current) => cycleSort(current, key)), []);
   const toolbar = useMemo(() => {
     const config = tasksToolbar({
@@ -780,7 +820,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
 
       {state === undefined && view === 'board' && (
         <TaskBoard
-          tasks={leafTasks}
+          tasks={boardTasks}
           canSetStatus={canSetStatus}
           onStatusChange={onStatusChange}
           onActivate={openTask}
