@@ -29,6 +29,7 @@ import { LeadSlot, PrimaryCell } from './DataTableShared';
 import { columnAlignmentClass, isNumericColumn, numericColumnClass } from './dataTableColumns';
 import { columnDefaultSize, columnMaxSize, columnMinSize } from '@/src/hooks/useTableColumnSizing';
 import { extractNodeText } from './dataTableSort';
+import { rowContentKey, useLiveRowProps } from '@/src/hooks/useLiveRowProps';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useResponsiveColumns } from './useResponsiveColumns';
 import { splitColumnWidths } from './splitColumnWidths';
@@ -173,7 +174,7 @@ export function DataTableGrid<Row>({
   collapsedGroups,
   onToggleGroup,
   onActivate,
-  accessibleRowLabel,
+  accessibleRowLabel: rowLabelOf,
   rowHref,
   rowTarget,
   rowTestId,
@@ -329,10 +330,16 @@ export function DataTableGrid<Row>({
     }));
   }, [columns, columnSizing, hasRowMenu, hasSelection, available, contentWidths, naturalWidths, wordWidths]);
 
+  // A row's label is asked for several times in one pass, and each answer is a translation.
+  const labels = new Map<Row, string | undefined>();
+  const accessibleRowLabel = (row: Row) => {
+    if (!labels.has(row)) labels.set(row, rowLabelOf(row));
+    return labels.get(row);
+  };
   const numberLocale = getNumberLocale();
-  // Cached cells call the newest handler, not the one from the pass that painted them.
-  const latest = useRef({ onActivate });
-  useEffect(() => { latest.current = { onActivate }; });
+  // Rows that are not redrawn call the newest handler and menu item, not the one from the pass that drew them.
+  const selectionLabel = selection?.rowLabel;
+  const live = useLiveRowProps<Row, Column<Row>>({ onActivate, rowHref, rowMenu, accessibleRowLabel, selectionLabel: selectionLabel ?? (() => '') });
   // Painted cells per row object; a new column set, language or activation drops them all.
   // ponytail: whole-cache reset on any column change; per-column invalidation if that ever shows up in a profile.
   const cellCache = useMemo(
@@ -377,13 +384,21 @@ export function DataTableGrid<Row>({
     return <div className="flex flex-wrap items-center justify-between gap-x-4 font-semibold">{toggle}{groupHeader(datum.label, members)}</div>;
   }, [collapsedGroups, gridI18n, onToggleGroup, groupLabel, groupHeader]);
 
+  // A screen passes new callbacks on every pass. New column definitions make the grid build its headers and cells again, so
+  // the definitions read the newest callbacks from here and change only when a column, a width or a feature does.
+  const fresh = useRef({ selection, groupHeading, rowExpander, rowDetail });
+  fresh.current = { selection, groupHeading, rowExpander, rowDetail };
+  const canActivate = Boolean(onActivate);
+  const hasRowExpander = Boolean(rowExpander);
+  const hasRowDetail = Boolean(rowDetail);
+  const sortableKeys = columns.map((col) => (sortableColumn(col) ? '1' : '0')).join('');
   const gridColumns = useMemo<ColumnDef<DataGridFeatures, GridDatum<Row>>[]>(() => {
     const defs: ColumnDef<DataGridFeatures, GridDatum<Row>>[] = columns.map((col, colIndex) => {
       const spoken = (typeof col.header === 'string' ? col.header : extractNodeText(col.header)).replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim();
       const title = col.label ?? (spoken || col.key.charAt(0).toUpperCase() + col.key.slice(1));
       const headerProps = React.isValidElement(col.header) ? (col.header.props as { title?: string; 'aria-label'?: string }) : undefined;
       const hint = headerProps?.title;
-      const sortable = sortableColumn(col);
+      const sortable = sortableKeys[colIndex] === '1';
       // A tooltip or a header of several lines is drawn as the caller wrote it. Its own text names the column.
       const ownHeader = col.caveat !== undefined || (React.isValidElement(col.header) && (!sortable || typeof col.header.type !== 'string'
         || React.Children.toArray((col.header.props as { children?: React.ReactNode }).children).some(React.isValidElement)));
@@ -415,7 +430,7 @@ export function DataTableGrid<Row>({
           // A cell's own `.truncate` span (a column's `cell()` often returns one) is rewritten like the hand-built table does: left alone, an inline `truncate` span neither clips nor wraps and its text runs over the next column.
           cellClassName: cn(CELL_INSET, alignClass, compactRows && 'py-0.5', 'text-sm break-words overflow-visible! text-clip! [&_.truncate]:break-words [&_.truncate]:overflow-visible [&_.truncate]:text-clip', col.kind === 'date' || isNumericColumn(col) ? 'whitespace-nowrap [&_.truncate]:whitespace-nowrap' : 'whitespace-normal! [&_.truncate]:whitespace-normal'),
           fillWidth: colIndex === fillIndex && columnSizing[col.key] === undefined,
-          ...(colIndex === 0 && rowDetail ? { expandedContent: (datum: GridDatum<Row>) => (datum.kind === 'row' ? rowDetail(datum.row, false) : null) } : {}),
+          ...(colIndex === 0 && hasRowDetail ? { expandedContent: (datum: GridDatum<Row>) => (datum.kind === 'row' ? fresh.current.rowDetail?.(datum.row, false) : null) } : {}),
         },
         header: ({ column }) => (!sortable
           // A column that does not sort offers no button.
@@ -429,11 +444,11 @@ export function DataTableGrid<Row>({
         cell: ({ row }) => {
           const datum = row.original;
           if (datum.kind === 'group') {
-            return colIndex === 0 ? groupHeading(datum) : null;
+            return colIndex === 0 ? fresh.current.groupHeading(datum) : null;
           }
           const record = datum.row;
-          const label = colIndex === 0 ? accessibleRowLabel(record) : undefined;
-          const href = colIndex === 0 ? rowHref?.(record) : undefined;
+          const label = colIndex === 0 ? live.accessibleRowLabel(record) : undefined;
+          const href = colIndex === 0 ? live.rowHref(record) : undefined;
           // A cell is painted once per row object (#2102, the hand-built table's row memo): the same
           // element is handed back on a parent pass, so React skips it. Name and link are part of the key.
           const key = `${col.key}\u0000${label ?? ''}\u0000${href ?? ''}`;
@@ -448,11 +463,11 @@ export function DataTableGrid<Row>({
             : withTitle(col.cell(record));
           // Only a named row gets the open control (the hand-built table's `canActivate`): an unnamed one
           // would wrap the cell's own link in a button with no name.
-          const open = colIndex === 0 && onActivate && label && col.ownActivation !== true;
+          const open = colIndex === 0 && canActivate && label && col.ownActivation !== true;
           const node = colIndex !== 0 ? guarded(content) : (
-            <LeadSlot lead={rowExpander ? <>{guarded(rowExpander(record))}{col.lead?.(record)}</> : col.lead?.(record)}>
+            <LeadSlot lead={hasRowExpander ? <>{guarded(fresh.current.rowExpander?.(record))}{col.lead?.(record)}</> : col.lead?.(record)}>
               {open
-                ? <RowOpenControl href={href} label={label} onActivate={() => latest.current.onActivate?.(record)}>{content}</RowOpenControl>
+                ? <RowOpenControl href={href} label={label} onActivate={() => live.onActivate(record)}>{content}</RowOpenControl>
                 : guarded(content)}
             </LeadSlot>
           );
@@ -461,7 +476,7 @@ export function DataTableGrid<Row>({
         },
       };
     });
-    if (selection) {
+    if (hasSelection) {
       const selectAll = t('table.selectAllRows', { ns: 'projects', defaultValue: 'Select all rows' });
       defs.unshift({
         id: SELECT_COLUMN,
@@ -473,15 +488,18 @@ export function DataTableGrid<Row>({
         minSize: SELECT_WIDTH,
         maxSize: SELECT_WIDTH,
         meta: { headerTitle: selectAll },
-        header: () => <Checkbox checked={selection.allChecked} onChange={selection.onToggleAll} label={selectAll} disabled={selection.disabled} />,
+        header: () => {
+          const current = fresh.current.selection;
+          return current ? <Checkbox checked={current.allChecked} onChange={current.onToggleAll} label={selectAll} disabled={current.disabled} /> : null;
+        },
         cell: ({ row }) => (row.original.kind === 'row' ? (
           <span onClick={(event) => event.stopPropagation()}>
-            <Checkbox checked={row.getIsSelected()} onChange={(checked) => row.toggleSelected(checked)} label={selection.rowLabel(row.original.row, columns[0])} />
+            <Checkbox checked={row.getIsSelected()} onChange={(checked) => row.toggleSelected(checked)} label={live.selectionLabel(row.original.row, columns[0])} />
           </span>
         ) : null),
       });
     }
-    if (rowMenu) {
+    if (hasRowMenu) {
       defs.push({
         id: ROW_MENU_COLUMN,
         accessorFn: (datum) => datum,
@@ -496,7 +514,7 @@ export function DataTableGrid<Row>({
         header: () => <span className="sr-only">{t('table.actions', { ns: 'projects', defaultValue: 'Actions' })}</span>,
         cell: ({ row }) => {
           if (row.original.kind !== 'row') return null;
-          const items = rowMenu(row.original.row) ?? [];
+          const items = live.rowMenu(row.original.row) ?? [];
           return items.length > 0
             ? <span onClick={(event) => event.stopPropagation()}><RowMenu items={items} onOpenChange={onRowMenuOpenChange} /></span>
             : null;
@@ -508,7 +526,7 @@ export function DataTableGrid<Row>({
       if (typeof def.cell === 'function') def.cell = stableRenderer(`${def.id}:cell`, def.cell);
     }
     return defs;
-  }, [instanceId, caveatId, groupHeading, selection, columns, columnSizing, fittedSizing, sortableColumn, accessibleRowLabel, onActivate, rowHref, rowMenu, rowExpander, rowDetail, onRowMenuOpenChange, t, cellCache, fillIndex, compactRows]);
+  }, [instanceId, caveatId, hasSelection, columns, columnSizing, fittedSizing, sortableKeys, live, canActivate, hasRowMenu, hasRowExpander, hasRowDetail, onRowMenuOpenChange, t, cellCache, fillIndex, compactRows]);
 
   const table = useTable<DataGridFeatures, GridDatum<Row>>({
     features: dataGridFeatures,
@@ -555,6 +573,10 @@ export function DataTableGrid<Row>({
       } : undefined}
       canClickRow={(datum: GridDatum<Row>) => datum.kind === 'row' && accessibleRowLabel(datum.row) !== ''}
       getRowDomId={(datum: GridDatum<Row>) => (datum.kind === 'row' ? rowTarget?.(datum.row) : undefined)}
+      getRowRenderKey={(datum: GridDatum<Row>) => (datum.kind === 'group' || openRowIds?.has(datum.id) ? undefined : [
+        datum.row, cellCache, compactRows, hasSelection, hasRowMenu, onRowMenuOpenChange, datum.id === selectedKey, rowTestId?.(datum.row),
+        rowContentKey(datum.row, { onActivate, rowHref, rowMenu, accessibleRowLabel, selectionLabel: selectionLabel ?? (() => ''), rowTarget }, columns[0]),
+      ])}
       getRowTestId={(datum: GridDatum<Row>) => (datum.kind === 'row' ? rowTestId?.(datum.row) : undefined)}
       renderFullWidthRow={groupHeaderSpan ? (datum: GridDatum<Row>) => (datum.kind === 'group' ? groupHeading(datum) : undefined) : undefined}
       tableClassNames={{ header: failed ? 'sr-only' : '', fullWidthCell: 'px-3 py-1.5' }}

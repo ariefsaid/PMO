@@ -366,7 +366,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   bodyInset = forceFrame,
   banner,
   summaryNotice,
-  keepBodyHeight = false,
+  keepBodyHeight,
   children,
   bodyClassName,
   className,
@@ -850,10 +850,15 @@ export const ListPage: React.FC<ListPageProps> = ({
   const bodyRef = React.useRef<HTMLDivElement>(null);
   const bodyHeight = React.useRef(0);
   // The slot is `display: contents`, so its height is the sum of its children's.
-  React.useLayoutEffect(() => {
-    if (keepBodyHeight || !bodyRef.current) return;
-    const height = Array.from(bodyRef.current.children).reduce((sum, child) => sum + (child as HTMLElement).offsetHeight, 0);
-    if (height > 0) bodyHeight.current = height;
+  // Reading a height makes the browser lay out the page at once, so only a page that
+  // passes `keepBodyHeight` does it, and once a frame, not on every redraw.
+  React.useEffect(() => {
+    if (keepBodyHeight !== false) return;
+    const frame = requestAnimationFrame(() => {
+      const height = Array.from(bodyRef.current?.children ?? []).reduce((sum, child) => sum + (child as HTMLElement).offsetHeight, 0);
+      if (height > 0) bodyHeight.current = height;
+    });
+    return () => cancelAnimationFrame(frame);
   });
   const content = (
     <>

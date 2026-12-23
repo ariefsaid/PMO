@@ -841,6 +841,9 @@ export interface DataGridProps<
   canClickRow?: (row: TData) => boolean
   /** pmo: DOM id for a body row (list return-to-row and prefetch read `tr[id]`). */
   getRowDomId?: (row: TData) => string | undefined
+  /** pmo: everything that changes what a body row draws. A row with the same key is not drawn again when the grid
+   *  redraws; column widths still follow, because they are CSS variables on the table. undefined draws the row every time. */
+  getRowRenderKey?: (row: TData) => readonly unknown[] | undefined
   /** pmo: `data-testid` for a body row, so a selector scoped to a record reaches every cell of it. */
   getRowTestId?: (row: TData) => string | undefined
   /** pmo: marks the one row that is open beside the list (`data-current`); a ticked row is `data-state=selected`. */
@@ -1347,6 +1350,7 @@ function DataGridContainer({
 export {
   useDataGrid,
   useDataGridAtom,
+  DataGridContext,
   DataGridProvider,
   DataGrid,
   DataGridContainer,

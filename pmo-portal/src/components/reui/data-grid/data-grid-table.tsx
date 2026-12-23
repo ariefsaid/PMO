@@ -13,6 +13,7 @@ import {
   useRef,
 } from "react"
 import type {
+  ContextType,
   CSSProperties,
   MouseEvent as ReactMouseEvent,
   ReactNode,
@@ -21,6 +22,7 @@ import type {
   RefObject,
 } from "react"
 import {
+  DataGridContext, // pmo: see DataGridTableKeyedRow
   dataGridCellSelectionCellClasses,
   getDataGridCellSelectionCellAttrs,
   getColumnHeaderLabel,
@@ -1942,11 +1944,30 @@ function DataGridTableRowSpacer() {
   )
 }
 
+/** pmo: the column elements alone decide every width, so a body cell needs none of its own. */
+const hasColumnWidths = (props: { tableLayout?: { columnsResizable?: boolean; width?: "auto" | "fixed" } }) =>
+  !!props.tableLayout?.columnsResizable && props.tableLayout.width !== "auto"
+
 function DataGridTableBody({ children }: { children: ReactNode }) {
-  const { props } = useDataGrid()
+  const { props, table } = useDataGrid()
+  // pmo: a width variable that changes on the table makes the browser compute the style of every element that inherits it,
+  // each cell included. The columns and the header set the widths of a fixed table, so the body does not pass them on.
+  const widthVars = hasColumnWidths(props)
+    ? Object.fromEntries(
+        [
+          "--data-grid-fill",
+          "--data-grid-fill-size",
+          ...getDataGridTableAllFlatHeaders(table).flatMap((header) => [
+            `--header-${header.id}-size`,
+            `--col-${header.column.id}-size`,
+          ]),
+        ].map((name) => [name, "initial"])
+      )
+    : undefined
 
   return (
     <tbody
+      style={widthVars}
       data-slot="data-grid-table-body"
       className={cn(
         props.tableLayout?.rowRounded &&
@@ -2088,7 +2109,8 @@ function DataGridTableBodyRowSkeletonCell<TData extends object>({
   const isLastStartPinned =
     isPinned === "start" && column.getIsLastColumn("start")
   const isFirstEndPinned = isPinned === "end" && column.getIsFirstColumn("end")
-  const edges = getDataGridTableColumnEdges(table, column.id)
+  // pmo: the edges only place `edgeCell`, so a grid without it skips the search for each cell.
+  const edges = props.tableClassNames?.edgeCell ? getDataGridTableColumnEdges(table, column.id) : undefined
   const bodyCellSpacing = bodyCellSpacingVariants({
     size: props.tableLayout?.dense ? "dense" : "default",
   })
@@ -2100,7 +2122,7 @@ function DataGridTableBodyRowSkeletonCell<TData extends object>({
           column.getCanPin() &&
           getPinningStyles(column)),
         ...(props.tableLayout?.columnsResizable && {
-          width: `calc(var(--col-${column.id}-size) * 1px)`,
+          width: hasColumnWidths(props) ? undefined : `calc(var(--col-${column.id}-size) * 1px)`,
         }),
       }}
       data-pinned={isPinned || undefined}
@@ -2127,7 +2149,7 @@ function DataGridTableBodyRowSkeletonCell<TData extends object>({
         props.tableLayout?.columnsPinnable &&
           column.getCanPin() &&
           "data-pinned:isolate data-pinned:bg-[color:var(--data-grid-surface,var(--data-grid-card-surface,var(--background)))] [&[data-pinned=end][data-last-col=end]]:shadow-[inset_calc(1px*var(--data-grid-dir,1))_0_0_0_var(--border)] [&[data-pinned=start][data-last-col=start]]:shadow-[inset_calc(-1px*var(--data-grid-dir,1))_0_0_0_var(--border)]",
-        edges.isFirst || edges.isLast ? props.tableClassNames?.edgeCell : ""
+        edges?.isFirst || edges?.isLast ? props.tableClassNames?.edgeCell : ""
       )}
     >
       {children}
@@ -2333,7 +2355,8 @@ function DataGridTableBodyRowCell<TData extends object>({
   const isLastStartPinned =
     isPinned === "start" && column.getIsLastColumn("start")
   const isFirstEndPinned = isPinned === "end" && column.getIsFirstColumn("end")
-  const edges = getDataGridTableColumnEdges(table, column.id)
+  // pmo: the edges only place `edgeCell`, so a grid without it skips the search for each cell.
+  const edges = props.tableClassNames?.edgeCell ? getDataGridTableColumnEdges(table, column.id) : undefined
   const bodyCellSpacing = bodyCellSpacingVariants({
     size: props.tableLayout?.dense ? "dense" : "default",
   })
@@ -2373,7 +2396,7 @@ function DataGridTableBodyRowCell<TData extends object>({
         // the ::before selection chrome on pinned cells.
         ...(cellSelectionOn ? { contain: undefined } : null),
         ...(props.tableLayout?.columnsResizable && {
-          width: `calc(var(--col-${column.id}-size) * 1px)`,
+          width: hasColumnWidths(props) ? undefined : `calc(var(--col-${column.id}-size) * 1px)`,
         }),
         ...(dndStyle ? dndStyle : null),
       }}
@@ -2466,7 +2489,7 @@ function DataGridTableBodyRowCell<TData extends object>({
             "[&[data-pinned=start][data-last-col=start]]:shadow-[inset_calc(-1px*var(--data-grid-dir,1))_0_0_0_var(--border)]",
             "[&[data-pinned=end][data-last-col=end]]:shadow-[inset_calc(1px*var(--data-grid-dir,1))_0_0_0_var(--border)]"
           ),
-        edges.isFirst || edges.isLast ? props.tableClassNames?.edgeCell : "",
+        edges?.isFirst || edges?.isLast ? props.tableClassNames?.edgeCell : "",
         selection && dataGridCellSelectionCellClasses
       )}
     >
@@ -2646,6 +2669,31 @@ function DataGridTableRenderedRow<TData extends object>({
     </Fragment>
   )
 }
+
+/**
+ * pmo: a body row that is drawn again only when its key changes (`getRowRenderKey`). It hands its cells the context it was
+ * drawn with, because a new context value would redraw every cell past the memo. That context reads the current props and
+ * table through getters, so a click in a row that was not redrawn still reaches the newest handler.
+ */
+const DataGridTableKeyedRow = memo(
+  function DataGridTableKeyedRow({ context, row, pinnedBoundary }: {
+    renderKey?: readonly unknown[]
+    context: ContextType<typeof DataGridContext>
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- one context serves every row type
+    row: Row<DataGridFeatures, any>
+    pinnedBoundary?: DataGridTablePinnedBoundary
+  }) {
+    return (
+      <DataGridContext.Provider value={context}>
+        <DataGridTableRenderedRow row={row} pinnedBoundary={pinnedBoundary} />
+      </DataGridContext.Provider>
+    )
+  },
+  ({ renderKey: previous }, { renderKey: next }) =>
+    previous !== undefined && next !== undefined &&
+    previous.length === next.length &&
+    next.every((part, index) => Object.is(part, previous[index]))
+)
 
 function DataGridTableEmpty() {
   const { i18n, table, props } = useDataGrid()
@@ -2914,7 +2962,8 @@ function DataGridTableBodyRows<TData extends object>({
 }: {
   table: DataGridTableInstance<TData>
 }) {
-  const { i18n, isLoading, props } = useDataGrid()
+  const context = useDataGrid<TData>()
+  const { i18n, isLoading, props } = context
   const pagination = table.state.pagination
 
   if (isLoading && props.loadingMode === "skeleton" && pagination?.pageSize) {
@@ -2997,13 +3046,18 @@ function DataGridTableBodyRows<TData extends object>({
 
   return (
     <>
-      {resolvedRows.map(({ row, pinnedBoundary }) => (
-        <DataGridTableRenderedRow
-          key={row.id}
-          row={row}
-          pinnedBoundary={pinnedBoundary}
-        />
-      ))}
+      {resolvedRows.map(({ row, pinnedBoundary }) => {
+        const key = props.getRowRenderKey?.(row.original)
+        return (
+          <DataGridTableKeyedRow
+            key={row.id}
+            renderKey={key && [...key, row.getIsSelected(), row.getIsExpanded(), pinnedBoundary]}
+            context={context}
+            row={row}
+            pinnedBoundary={pinnedBoundary}
+          />
+        )
+      })}
     </>
   )
 }
