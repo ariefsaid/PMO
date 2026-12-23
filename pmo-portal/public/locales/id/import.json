@@ -448,6 +448,7 @@
     }
   },
   "numberReading": {
+    "count_one": "{{count}} angka di berkas ini punya titik dan tiga digit di belakangnya.",
     "count_other": "{{count}} angka di berkas ini punya titik dan tiga digit di belakangnya.",
     "question": "{{example}} di berkas ini berarti",
     "choose": "— Pilih cara baca —",

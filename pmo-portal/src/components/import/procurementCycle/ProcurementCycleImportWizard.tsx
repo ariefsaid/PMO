@@ -34,7 +34,8 @@ import {
   type CycleMapping,
   type CycleProgress,
 } from './useProcurementCycleImport';
-import { NumberReadingQuestion, useNumberReadingWords } from '../NumberReadingQuestion';
+import { NumberReadingQuestion } from '../NumberReadingQuestion';
+import { useNumberReadingWords } from '../useNumberReading';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 
 type PendingImportExit = { kind: 'close' | 'leave'; run: () => void };

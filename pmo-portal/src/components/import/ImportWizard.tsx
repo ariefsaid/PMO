@@ -18,7 +18,8 @@ import { buildFailedRowsWorkbook } from '@/src/lib/import/failedRowsFile';
 import { buildTemplateWorkbook } from '@/src/lib/import/templateFile';
 import { triggerBlobDownload } from '@/src/lib/download';
 import { useImportWizard, type WizardStep } from './useImportWizard';
-import { NumberReadingQuestion, useNumberReadingWords } from './NumberReadingQuestion';
+import { NumberReadingQuestion } from './NumberReadingQuestion';
+import { useNumberReadingWords } from './useNumberReading';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import type { TFunction } from 'i18next';
 

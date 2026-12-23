@@ -1,5 +1,15 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { findAmbiguousNumbers, applyNumberReading, type AmbiguousNumbers, type NumberReading, type ParsedSheet } from '@/src/lib/import';
+
+/** The words of the question and the marker, shared by every import. */
+export function useNumberReadingWords() {
+  const { t } = useTranslation('import');
+  return {
+    blocked: t('import:numberReading.blocked', 'Choose how to read the numbers with a dot before importing.'),
+    rowMarked: (example: string) => t('import:numberReading.rowMarked', '{{example}} can be read two ways. Choose a reading above.', { example }),
+  };
+}
 
 const NONE: AmbiguousNumbers = { count: 0, example: null, cells: new Map() };
 const NO_MARKS: ReadonlyMap<number, string> = new Map();

@@ -2,17 +2,8 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectField } from '@/src/components/blocks/fields';
 import { readingsOf, type NumberReading } from '@/src/lib/import';
-import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { formatNumberExact } from '@/src/lib/format';
 import type { NumberReadingState } from './useNumberReading';
-
-/** The words of the question and the marker, shared by every import. */
-export function useNumberReadingWords() {
-  const { t } = useTranslation('import');
-  return {
-    blocked: t('import:numberReading.blocked', 'Choose how to read the numbers with a dot before importing.'),
-    rowMarked: (example: string) => t('import:numberReading.rowMarked', '{{example}} can be read two ways. Choose a reading above.', { example }),
-  };
-}
 
 /**
  * Asks once for the file which reading the dotted numbers have, with the first such cell as the example. Shows nothing when
@@ -25,7 +16,6 @@ export function NumberReadingQuestion({ state, describedById }: { state: NumberR
   if (ambiguous.count === 0 || ambiguous.example === null) return null;
   const example = ambiguous.example;
   const both = readingsOf(example);
-  const show = (n: number) => new Intl.NumberFormat(getNumberLocale(), { maximumFractionDigits: 3 }).format(n);
   return (
     <div className="flex flex-col gap-1.5 rounded-md border border-border p-3" data-testid="number-reading-question" id={describedById}>
       <p className="text-control text-muted-foreground">
@@ -44,8 +34,8 @@ export function NumberReadingQuestion({ state, describedById }: { state: NumberR
         onChange={(next) => setReading(next === '' ? null : (next as NumberReading))}
         options={[
           { value: '', label: t('import:numberReading.choose', '— Choose a reading —') },
-          { value: 'thousands', label: t('import:numberReading.thousands', '{{value}} (the dot groups thousands)', { value: show(both.thousands) }) },
-          { value: 'decimal', label: t('import:numberReading.decimal', '{{value}} (the dot is a decimal point)', { value: show(both.decimal) }) },
+          { value: 'thousands', label: t('import:numberReading.thousands', '{{value}} (the dot groups thousands)', { value: formatNumberExact(both.thousands) }) },
+          { value: 'decimal', label: t('import:numberReading.decimal', '{{value}} (the dot is a decimal point)', { value: formatNumberExact(both.decimal) }) },
         ]}
       />
     </div>

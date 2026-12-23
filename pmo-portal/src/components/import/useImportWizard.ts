@@ -205,7 +205,7 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
         ? { ...v, valid: false, already: true }
         : v,
     );
-  }, [parsed, descriptor.fields, descriptor.validateRow, descriptor.validateSheet, mapping, existingKeys, matchExisting, existing, numberReading.pending, numberReading.ambiguous, numberReading.extraMarks, t]);
+  }, [parsed, descriptor.fields, descriptor.validateRow, descriptor.validateSheet, descriptor.extraSheet, mapping, existingKeys, matchExisting, existing, numberReading.pending, numberReading.ambiguous, numberReading.extraMarks, t]);
 
   const allRequiredMapped = useMemo(
     () => userFields(descriptor.fields).every((f) => !f.required || mapping[f.key] != null),
@@ -234,7 +234,7 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
     setResult(null);
     existingGeneration.current++;
     setExisting(null);
-  }, []);
+  }, [setParsed]);
 
   const loadExisting = useCallback(() => {
     if (!existingKeys && !matchExisting) return;
@@ -303,7 +303,7 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
         if (generation === parseGeneration.current) setParsing(false);
       }
     },
-    [descriptor, acceptSheet],
+    [descriptor, acceptSheet, setParsed],
   );
 
   const selectPaste = useCallback(
@@ -319,7 +319,7 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
         setParseError(err instanceof ImportParseError ? err.message : 'Could not read the pasted rows.');
       }
     },
-    [descriptor.maxRows, acceptSheet],
+    [descriptor.maxRows, acceptSheet, setParsed],
   );
 
   const setFieldMapping = useCallback((fieldKey: string, headerIndex: number | null) => {
