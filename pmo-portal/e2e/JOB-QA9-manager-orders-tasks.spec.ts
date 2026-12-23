@@ -36,6 +36,6 @@ test('JOB-QA9 a project manager moves a task up and the order stays, in the list
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Board' }).click();
-  await expect(page).toHaveURL(/view=board/);
+  await expect(page.getByTestId('task-col-To Do')).toBeVisible();
   await order([survey, pour, dig]);
 });
