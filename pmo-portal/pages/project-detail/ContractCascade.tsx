@@ -103,9 +103,10 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const showSummary = !isCascadePending && !isCascadeError && canViewMoney && (hasReadingLayer || (
     invoices.isPending || invoices.isError || invoiceRows.length > 0 || Number(project.contract_value) > 0
   ));
-  const contractValue = hasReadingLayer
-    ? contract
-    : (billing.data?.contractNet ?? 0);
+  // Contract items are entered over time. Until they add up to the approved value (excluding tax), that value is the contract.
+  const approvedNet = billing.data?.contractNet ?? 0;
+  const itemsAreContract = hasReadingLayer && contract >= approvedNet;
+  const contractValue = itemsAreContract ? contract : approvedNet;
   const contractBasis = project.tax_treatment === 'inclusive'
     ? t('projectDetail.cascade.signedContractInclusive', 'Signed contract · including tax')
     : project.tax_treatment === 'exclusive'
@@ -213,8 +214,8 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const overdueSum = sumOutstanding(invoiceRows.filter((invoice) => clientInvoiceOverdueDays(invoice, orgDay) !== null));
   const overdue = outstandingIn(overdueSum, project.currency);
   const overdueUnknown = overdueSum.denomination !== 'none' && overdue === null;
-  const percent = (value: number | null) => contractValue > 0 && value !== null
-    ? Math.max(0, Math.round(value / contractValue * 100))
+  const percent = (value: number | null, contract = contractValue) => contract > 0 && value !== null
+    ? Math.max(0, Math.round(value / contract * 100))
     : null;
   const unorderedRows: UnorderedLine[] = items.flatMap((item) => {
     const balance = facts.get(item.id)?.contractBalance ?? 0;
@@ -264,7 +265,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
           {isCascadeError && <ListState variant="error" section={t('projectDetail.cascade.title', 'Contract')} holdClass="min-h-44" retrying={cascadeHold.retrying} onRetry={() => { void boq.refetch(); void billing.refetch(); void orders.refetch(); }} />}
           {showSummary && <React.Fragment key="contract-summary-content">
           <ListFigureBandFrame as="ol" framed aria-label={t('projectDetail.cascade.title', 'Contract')}>
-            <MoneyStep lead label={t('projectDetail.cascade.contract', 'Contract value')} value={tableMoney(contractValue)} caption={contractBasis} detail={hasReadingLayer ? t('projectDetail.cascade.source.contract', 'Source: priced contract lines (quantity × rate), excluding tax.') : t('projectDetail.cascade.source.contractFallback', 'Source: the project billing summary, excluding tax.')} />
+            <MoneyStep lead label={t('projectDetail.cascade.contract', 'Contract value')} value={tableMoney(contractValue)} caption={contractBasis} detail={itemsAreContract ? t('projectDetail.cascade.source.contract', 'Source: priced contract lines (quantity × rate), excluding tax.') : t('projectDetail.cascade.source.contractFallback', 'Source: the project billing summary, excluding tax.')} />
             {hasReadingLayer && hasCustomerOrders && <>
               <MoneyStep label={t('projectDetail.cascade.ordered', 'Ordered')} value={tableMoney(ordered)} percentage={percent(ordered)} detail={t('projectDetail.cascade.source.ordered', 'Source: contract allocation quantities × contract rates.')} />
               <MoneyStep label={t('projectDetail.cascade.delivered', 'Delivered')} value={tableMoney(delivered)} percentage={percent(delivered)} detail={t('projectDetail.cascade.source.delivered', 'Source: quantities accepted on confirmed BASTs × contract rates.')} />
@@ -278,7 +279,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
             {canViewMoney && settlementReading !== null && !projectFinances.isPending && (settlement === null || settlement.balancesKnown) && <MoneyStep
               label={t('projectDetail.cascade.paid', 'Paid')}
               value={settlement?.settled == null ? '—' : tableMoney(settlement.settled)}
-              percentage={invoiceRows.length > 0 ? percent(settlement?.settled ?? null) : null}
+              percentage={invoiceRows.length > 0 ? percent(settlement?.settled ?? null, itemsAreContract ? contractValue : Number(project.contract_value ?? contractValue)) : null}
               caption={invoiceRows.length === 0 || settlement?.gross == null ? undefined : t('projectDetail.cascade.paidOfInvoiced', 'of {{amount}} invoiced, including tax', { amount: tableMoney(settlement.gross), interpolation: { escapeValue: false } })}
               detail={t('projectDetail.cascade.source.paid', 'Source: invoice amount including tax, less the accounting balance outstanding.')}
             />}
