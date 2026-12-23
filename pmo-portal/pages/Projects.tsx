@@ -1,7 +1,8 @@
 import { projectsToolbar } from './projects/ProjectsToolbar';
 import { useProjectListModel } from './projects/useProjectListModel';
 import { projectTableColumns } from './projects/projectTableColumns';
-import { ProjectTreeContext, ProjectTreeToggle, ProjectTreeDetail, useProjectTree } from './projects/ProjectTree';
+import { ProjectTreeToggle, ProjectTreeDetail } from './projects/ProjectTree';
+import { ProjectTreeContext, useProjectTree } from './projects/projectTreeState';
 import { LeadsInPipelineHint } from './projects/LeadsInPipelineHint';
 import { ProjectsFinding } from './projects/ProjectsFinding';
 import { useNavigate } from 'react-router';

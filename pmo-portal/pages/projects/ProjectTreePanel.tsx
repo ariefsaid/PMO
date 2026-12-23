@@ -18,6 +18,8 @@ import { daysLate, isOverdue, outlineRows } from '../project-detail/tabs/taskVie
 const MAX_DEPTH = 2;
 const ROW_LIMIT = 25;
 const CARD_ROW_LIMIT = 15;
+/** The list around this table sets a tall row for its own cells; the outline is denser. */
+const CELL = 'h-9! py-1';
 const LINK = 'font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 const ProjectTreePanel: React.FC<{ projectId: string; card: boolean }> = ({ projectId, card }) => {
@@ -54,6 +56,7 @@ const ProjectTreePanel: React.FC<{ projectId: string; card: boolean }> = ({ proj
   const statusOf = (task: ProjectTabTask) => rollups.get(task.id)?.status ?? task.status;
   const indent = (task: ProjectTabTask) => ({ paddingInlineStart: (depths.get(task.id) ?? 0) * (card ? 16 : 24) });
   const fold = (task: ProjectTabTask) => {
+    if (rollups.size === 0) return null; // a flat list keeps no room for fold buttons
     if (!rollups.has(task.id) || (depths.get(task.id) ?? 0) >= MAX_DEPTH) return <span aria-hidden className="size-7 shrink-0" />;
     const open = !folded.has(task.id);
     return (
@@ -75,9 +78,9 @@ const ProjectTreePanel: React.FC<{ projectId: string; card: boolean }> = ({ proj
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn('flex flex-col', card ? 'gap-2' : 'rounded-lg border border-border bg-card')}>
       <span role="status" className="sr-only">{t('tree.loaded', '{{count}} tasks loaded', { count: live.length })}</span>
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <div className={cn('flex flex-wrap items-baseline gap-x-3 gap-y-1', !card && 'px-3 py-2')}>
         <span className="font-semibold text-foreground">{t('tree.title', 'Work in this project')}</span>
         <span className="text-muted-foreground">{t('tree.count', '{{count}} tasks', { count: live.length })}</span>
         {late > 0 && <span className="text-destructive-text">{t('tree.late', '{{count}} late', { count: late })}</span>}
@@ -99,28 +102,28 @@ const ProjectTreePanel: React.FC<{ projectId: string; card: boolean }> = ({ proj
       ) : (
         <Table>
           <TableHeader><TableRow>
-            <TableHead>{tProject('projectDetail.tasks.column.task', 'Task')}</TableHead>
-            <TableHead>{tProject('projectDetail.tasks.column.status', 'Status')}</TableHead>
-            <TableHead>{tProject('projectDetail.tasks.column.assignee', 'Assignee')}</TableHead>
-            <TableHead>{tProject('projectDetail.tasks.column.due', 'Due')}</TableHead>
+            <TableHead className="h-9! ps-3">{tProject('projectDetail.tasks.column.task', 'Task')}</TableHead>
+            <TableHead className="h-9!">{tProject('projectDetail.tasks.column.status', 'Status')}</TableHead>
+            <TableHead className="h-9!">{tProject('projectDetail.tasks.column.assignee', 'Assignee')}</TableHead>
+            <TableHead className="h-9!">{tProject('projectDetail.tasks.column.due', 'Due')}</TableHead>
           </TableRow></TableHeader>
           <TableBody>
             {shownRows.map((task) => (
               <TableRow key={task.id} className="cursor-pointer" onClick={(event) => { if (!(event.target as HTMLElement).closest('a, button')) void navigate(hrefOf(task)); }}>
-                <TableCell className="whitespace-normal py-1.5"><span className="flex items-center gap-1" style={indent(task)}>
+                <TableCell className={cn(CELL, 'whitespace-normal ps-3')}><span className="flex items-center gap-1" style={indent(task)}>
                   {fold(task)}
                   <Link to={hrefOf(task)} className={cn('min-w-0 break-words text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring', rollups.has(task.id) && 'font-semibold')}>{task.name}</Link>
                 </span></TableCell>
-                <TableCell className="py-1.5"><TaskStatusBadge status={statusOf(task)} /></TableCell>
-                <TableCell className="py-1.5 text-muted-foreground">{task.assignee?.full_name ?? '—'}</TableCell>
-                <TableCell className="py-1.5">{due(task) ?? <span className="text-muted-foreground">—</span>}</TableCell>
+                <TableCell className={CELL}><TaskStatusBadge status={statusOf(task)} /></TableCell>
+                <TableCell className={cn(CELL, 'text-muted-foreground')}>{task.assignee?.full_name ?? '—'}</TableCell>
+                <TableCell className={CELL}>{due(task) ?? <span className="text-muted-foreground">—</span>}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       )}
       {shownRows.length < live.length && (
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+        <div className={cn('flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground', !card && 'border-t border-border px-3 py-2')}>
           <span>{t('tree.showing', 'Showing {{shown}} of {{total}} tasks', { shown: shownRows.length, total: live.length })}</span>
           <Link to={tasksHref} className={LINK}>{t('tree.viewAllN', 'View all {{count}} tasks', { count: live.length })}</Link>
         </div>

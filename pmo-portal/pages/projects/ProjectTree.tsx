@@ -4,23 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/shadcn/button';
 import { cn } from '@/src/lib/ui/cn';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
+import { ProjectTreeContext } from './projectTreeState';
 
 /** QA PMO-013: a project row in the list opens to show its tasks. The panel and its task read load on the first open. */
 const ProjectTreePanel = React.lazy(() => import('./ProjectTreePanel'));
-
-interface ProjectTreeState { openIds: ReadonlySet<string>; toggle: (id: string) => void }
-
-export const ProjectTreeContext = React.createContext<ProjectTreeState>({ openIds: new Set(), toggle: () => {} });
-
-export function useProjectTree(): ProjectTreeState {
-  const [openIds, setOpenIds] = React.useState<ReadonlySet<string>>(() => new Set());
-  const toggle = React.useCallback((id: string) => setOpenIds((current) => {
-    const next = new Set(current);
-    if (!next.delete(id)) next.add(id);
-    return next;
-  }), []);
-  return React.useMemo(() => ({ openIds, toggle }), [openIds, toggle]);
-}
 
 const toggleId = (projectId: string) => `project-tree-toggle-${projectId}`;
 const panelId = (projectId: string) => `project-tree-${projectId}`;
@@ -52,11 +39,10 @@ export const ProjectTreeDetail: React.FC<{ project: ProjectWithRefs; card: boole
   if (!openIds.has(project.id)) return null;
   return (
     // The card around this panel opens the project on a plain click; the panel keeps its own clicks.
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/click-events-have-key-events -- it only stops clicks and reads Escape
     <section
       id={panelId(project.id)}
       aria-label={t('tree.region', 'Tasks of {{name}}', { name: project.name })}
-      className={cn('whitespace-normal bg-secondary/30 text-control', card ? '-mx-[var(--table-cell-inset)] border-y border-border/70 px-[var(--table-cell-inset)] py-3' : 'px-4 py-3 ps-12')}
+      className={cn('whitespace-normal bg-secondary/30 text-control', card ? '-mx-[var(--table-cell-inset)] border-y border-border/70 px-[var(--table-cell-inset)] py-3' : 'px-3 py-3 ps-12')}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;

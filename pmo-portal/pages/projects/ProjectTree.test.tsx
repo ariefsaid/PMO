@@ -5,7 +5,8 @@ import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { DataTable, type Column } from '@/src/components/templates/table';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
-import { ProjectTreeContext, ProjectTreeDetail, ProjectTreeToggle, useProjectTree } from './ProjectTree';
+import { ProjectTreeDetail, ProjectTreeToggle } from './ProjectTree';
+import { ProjectTreeContext, useProjectTree } from './projectTreeState';
 await import('./ProjectTreePanel');
 
 const tasksBox = vi.hoisted(() => ({ data: [] as unknown[] | undefined, isPending: false, isError: false, isFetching: false, refetch: vi.fn(), calls: [] as string[] }));

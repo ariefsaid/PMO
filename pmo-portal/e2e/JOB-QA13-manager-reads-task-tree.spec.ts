@@ -26,9 +26,17 @@ test.afterEach(async () => {
 test('JOB-QA13 a project manager reads the task tree in the project list and opens a subtask', async ({ page }) => {
   await signIn(page, 'pm@acme.test');
   await page.goto(`/projects?q=${encodeURIComponent(run)}`);
-  await page.getByRole('button', { name: `Show tasks of ${name}` }).click();
+  const show = page.getByRole('button', { name: `Show tasks of ${name}` });
+  await expect(show).toBeVisible({ timeout: 20_000 });
+  // Opening a row leaves the list's own columns as they were.
+  const widths = () => page.locator('thead th[data-col-key]').evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().width)));
+  await expect.poll(async () => JSON.stringify(await widths()) === JSON.stringify(await page.waitForTimeout(300).then(widths))).toBe(true);
+  const before = await widths();
+  await show.click();
   const panel = page.getByRole('region', { name: `Tasks of ${name}` });
   await expect(panel.getByText('3 tasks', { exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(300);
+  expect(await widths()).toEqual(before);
   await panel.getByRole('link', { name: `Pile A ${run}` }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/tasks\\?open=`));
   await expect(page.getByRole('dialog').getByText(`Pile A ${run}`).first()).toBeVisible({ timeout: 20_000 });
