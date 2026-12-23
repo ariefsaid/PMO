@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { FieldError, FormGrid, FormLine, FormPanel, FormReference, FormSection } from '../index';
+import { TextField } from '../../fields';
 
 describe('form frame', () => {
   it('keeps a linked record and its change action together', () => {
@@ -51,4 +52,10 @@ describe('form frame', () => {
     expect(line).toContainElement(screen.getByRole('button', { name: 'Remove' }));
   });
 
+  it('spaces fields that stand straight in a section, without a grid', () => {
+    render(<FormSection legend="Invite details"><TextField label="Full name" value="" onChange={() => {}} /><TextField label="Email" value="" onChange={() => {}} /></FormSection>);
+    const section = screen.getByRole('group', { name: 'Invite details' });
+    expect(section).toHaveClass('[&>[data-slot=field]+[data-slot=field]]:mt-3.5');
+    expect(section.querySelectorAll(':scope > [data-slot=field] + [data-slot=field]')).toHaveLength(1);
+  });
 });
