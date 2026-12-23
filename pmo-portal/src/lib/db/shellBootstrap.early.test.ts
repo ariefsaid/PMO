@@ -129,3 +129,40 @@ it('rejects an old early result so the provider must read current permissions', 
   expect(await m.earlyShellBootstrap(A, stored.access_token)).toBeNull();
   clock.mockRestore();
 });
+
+const head = (token: string, body: unknown, startedAt = Date.now()) => {
+  (window as { __earlySignIn?: unknown }).__earlySignIn = { token, startedAt, answer: Promise.resolve(body) };
+};
+
+it('uses the answer the page HTML asked for, once, when it is for the stored token', async () => {
+  localStorage.setItem(KEY, JSON.stringify(session(A, 'stored', 3600)));
+  head(jwt(A, 'stored'), { profile: { id: A, org_id: 'o1' } });
+  const m = await load();
+  m.startEarlyShellBootstrap();
+  expect((await m.earlyShellBootstrap(A, jwt(A, 'stored')))?.profile?.id).toBe(A);
+  expect(rpcCalls()).toHaveLength(0);
+  expect((window as { __earlySignIn?: unknown }).__earlySignIn).toBeUndefined();
+});
+
+it.each([
+  ['another token', () => head(jwt(A, 'other'), { profile: { id: A, org_id: 'o1' } })],
+  ['a failed answer', () => head(jwt(A, 'stored'), null)],
+])('reads again when the page HTML holds %s', async (_name, arrange) => {
+  localStorage.setItem(KEY, JSON.stringify(session(A, 'stored', 3600)));
+  arrange();
+  const m = await load();
+  m.startEarlyShellBootstrap();
+  expect((await m.earlyShellBootstrap(A, jwt(A, 'stored')))?.profile?.id).toBe(A);
+  expect(rpcCalls()).toHaveLength(1);
+});
+
+it('never serves the page HTML answer for another person or when it is old', async () => {
+  localStorage.setItem(KEY, JSON.stringify(session(A, 'stored', 3600)));
+  head(jwt(A, 'stored'), { profile: { id: B, org_id: 'o2' } });
+  const m = await load();
+  m.startEarlyShellBootstrap();
+  expect(await m.earlyShellBootstrap(A, jwt(A, 'stored'))).toBeNull();
+  head(jwt(A, 'stored'), { profile: { id: A, org_id: 'o1' } }, Date.now() - 6_000);
+  m.startEarlyShellBootstrap();
+  expect(await m.earlyShellBootstrap(A, jwt(A, 'stored'))).toBeNull();
+});
