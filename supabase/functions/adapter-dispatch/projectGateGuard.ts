@@ -40,11 +40,31 @@ export interface ProjectGateResult {
 const OK: ProjectGateResult = { ok: true, status: 200, message: '' };
 const PROJECT_REQUIRED: ProjectGateResult = { ok: false, status: 422, message: 'project-required' };
 const GATE_CHECK_FAILED: ProjectGateResult = { ok: false, status: 422, message: 'gate-check-failed' };
+const VALUE_AWAITING: ProjectGateResult = { ok: false, status: 422, message: 'contract-value-awaiting' };
 
 interface GateCommand {
   domain: string;
   operation: string;
   record: { id: string; erp_doc_kind?: unknown; verb?: unknown; projectId?: string | null; [key: string]: unknown };
+}
+
+/**
+ * #3708: a project whose contract value awaits a second person takes no invoice. The database trigger (migration 3047)
+ * exempts the service-role mirror, because by then the ERP document exists; this refuses before it does.
+ */
+async function checkContractValueConfirmed(client: ProjectGateClient, orgId: string, projectId: string): Promise<ProjectGateResult> {
+  const { data, error } = await client
+    .from('projects')
+    .select('contract_value_awaiting')
+    .eq('id', projectId)
+    .eq('org_id', orgId)
+    .maybeSingle();
+  if (error) {
+    console.error('[adapter-dispatch] project contract value read failed:', error);
+    return GATE_CHECK_FAILED;
+  }
+  // No row is not this check's question: the project mapping refuses an unknown project.
+  return (data as { contract_value_awaiting?: boolean } | null)?.contract_value_awaiting ? VALUE_AWAITING : OK;
 }
 
 /** Does this command SUBMIT an existing Sales Invoice (post its revenue to the ERP ledger)? */
@@ -83,11 +103,12 @@ export async function checkSiProjectGate(
     console.warn('[adapter-dispatch] require_bast_before_si is true but not enforced in P3a (inert)');
   }
 
-  if (!gates.require_project_on_si) return OK;
+  const absent = gates.require_project_on_si ? PROJECT_REQUIRED : OK;
 
   if (buildsBody) {
     // The command is the authority: the ERP body carries whatever project it names (or none).
-    return (command.record.projectId ?? null) === null ? PROJECT_REQUIRED : OK;
+    const projectId = command.record.projectId ?? null;
+    return projectId === null ? absent : checkContractValueConfirmed(client, orgId, projectId);
   }
 
   // Submit: the PMO mirror row is the authority — org-scoped, so a foreign id can never satisfy it.
@@ -102,6 +123,6 @@ export async function checkSiProjectGate(
     return GATE_CHECK_FAILED;
   }
   const row = data as { project_id: string | null } | null;
-  if (!row) return PROJECT_REQUIRED;   // no readable PMO row ⇒ no provable project attribution
-  return row.project_id === null ? PROJECT_REQUIRED : OK;
+  if (!row || row.project_id === null) return absent;   // no readable PMO row ⇒ no provable project attribution
+  return checkContractValueConfirmed(client, orgId, row.project_id);
 }
