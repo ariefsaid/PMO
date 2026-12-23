@@ -20,7 +20,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { login, signIn, waitForFonts, openProjectDetails, openProjectSection, expectProjectSectionShown } from '../helpers';
+import { openPhasePlanner, login, signIn, waitForFonts, openProjectDetails, openProjectSection, expectProjectSectionShown } from '../helpers';
 import { formatDay } from '../../src/lib/format';
 import { registerLayoutSweep } from '../support/layout-sweep';
 import {
@@ -339,8 +339,7 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
     const moneyPosition = panel.getByRole('region', { name: 'Money position', exact: true });
     await arrivesOnScreen(page, moneyPosition.getByRole('heading', { name: 'Money position', exact: true }));
     await arrivesOnScreen(page, page.getByTestId('contract-value-amount'));
-    // The filled header action opens the phase planner in the timeline panel.
-    await page.getByRole('button', { name: 'Update phases', exact: true }).click();
+    await openPhasePlanner(page);
     await panel.getByRole('button', { name: 'Edit progress for Engineering Design', exact: true }).click();
     if (viewport.width === 1440) {
       await expect(panel.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
@@ -418,7 +417,7 @@ test.describe('UX-006: effective phone action targets', () => {
   test('@layout UX-006: the routine phase-edit action receives the coarse-pointer hit area', async ({ page }) => {
     await login(page, 'pm@acme.test');
     await page.goto(`${projectPath}/overview`);
-    await page.getByRole('button', { name: 'Update phases', exact: true }).click();
+    await openPhasePlanner(page);
     const edit = page.getByRole('button', { name: 'Edit progress for Engineering Design', exact: true });
     await expect(edit).toBeVisible();
     // #1888: CSS visibility alone does not establish an in-viewport pointer target — the edit

@@ -8,7 +8,7 @@
  * FOLDER rows are filtered so the folder action stays visible).
  */
 import { expect, type Locator, type Page } from '@playwright/test';
-import { waitForFonts } from '../helpers';
+import { openProjectSection, waitForFonts } from '../helpers';
 import { PROJECT_ID } from '../document-file-upload.helpers';
 import { overrideProfile } from './profile-override';
 
@@ -183,8 +183,7 @@ export async function forceBahasa(page: Page) {
 
 export async function openDocuments(page: Page, tabName: string) {
   await page.goto(`/projects/${PROJECT_ID}`);
-  // The project's areas are one "Project sections" tab strip at every width (it scrolls sideways on a phone).
-  await page.getByRole('tablist', { name: 'Project sections' }).getByRole('tab', { name: tabName }).click();
+  await openProjectSection(page, tabName);
   await expect(page.getByTestId('liststate-loading')).toHaveCount(0, { timeout: 20_000 });
   await waitForFonts(page);
 }
