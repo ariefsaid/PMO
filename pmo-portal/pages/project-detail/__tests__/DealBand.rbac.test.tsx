@@ -123,7 +123,7 @@ describe('DealBand — RBAC write-affordance gate (A-1)', () => {
   it('keeps deal value and weighted money out of the Engineer delivery lens', async () => {
     renderAs('Engineer');
     await userEvent.click(screen.getByText('More project details'));
-    expect(screen.queryByText('Value')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^(Estimated value|Value)$/)).not.toBeInTheDocument();
     expect(screen.queryByText('Weighted')).not.toBeInTheDocument();
     expect(screen.queryByText('$1,200,000')).not.toBeInTheDocument();
   });

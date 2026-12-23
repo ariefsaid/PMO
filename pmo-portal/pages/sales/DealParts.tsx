@@ -55,7 +55,7 @@ function useDealFigures(d: DealActions, onEditValue?: () => void): Fig[] {
   };
   const contractValue = p.contract_value ?? d.cached?.contract_value;
   const value: Fig = {
-    key: 'value', label: t('projectDetail.pipeline.stat.value', 'Value'), value: !onEditValue ? (contractValue == null ? '—' : formatCurrency(contractValue, p.currency)) : (
+    key: 'value', label: d.isTerminal ? t('projectDetail.pipeline.stat.value', 'Value') : t('projectDetail.header.estimatedValue', 'Estimated value'), value: !onEditValue ? (contractValue == null ? '—' : formatCurrency(contractValue, p.currency)) : (
       <span className="inline-flex flex-wrap items-baseline gap-x-2">
         {contractValue == null ? <span className="font-normal text-muted-foreground">{t('projectDetail.pipeline.valueEmpty', 'Not entered')}</span> : formatCurrency(contractValue, p.currency)}
         <button type="button" onClick={onEditValue} className="touch-target text-control font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">

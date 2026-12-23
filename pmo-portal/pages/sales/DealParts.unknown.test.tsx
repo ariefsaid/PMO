@@ -16,12 +16,12 @@ const figure = (name: string) => within(screen.getByText(name).parentElement as 
 describe('unrecorded deal figures', () => {
   it('F10 shows an unknown value rather than zero', () => {
     render(<DealFigures d={deal()} />);
-    expect(figure('Value').getByText('—')).toBeInTheDocument();
+    expect(figure('Estimated value').getByText('—')).toBeInTheDocument();
   });
   it('QA PMO-012 offers to enter or edit the estimate only to a person who may change it', () => {
     const edit = vi.fn();
     const { rerender } = render(<DealFigures d={deal()} onEditValue={edit} />);
-    expect(figure('Value').getByText('Not entered')).toBeInTheDocument();
+    expect(figure('Estimated value').getByText('Not entered')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Enter estimate' }));
     expect(edit).toHaveBeenCalledTimes(1);
     const filled = deal();

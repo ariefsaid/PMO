@@ -18,5 +18,5 @@ function View() {
 }
 it('keeps deal figures within the selected project money scope', () => {
   render(<QueryClientProvider client={new QueryClient()}><ToastProvider><ProjectMoneyScopeContext.Provider value={false}><View /></ProjectMoneyScopeContext.Provider></ToastProvider></QueryClientProvider>);
-  expect(screen.queryByText('Value')).toBeNull();
+  expect(screen.queryByText(/^(Estimated value|Value)$/)).toBeNull();
 });
