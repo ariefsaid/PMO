@@ -8,13 +8,15 @@ const h = vi.hoisted(() => {
   const signed = vi.fn(async () => ({ data: { signedUrl: 'https://signed/handover' }, error: null }));
   const query: Record<string, unknown> = {};
   const fromCalls: string[] = [];
+  const or = vi.fn((_filter: string) => query);
+  const within = vi.fn((_column: string, _values: string[]) => query);
   const from = vi.fn((t: string) => { fromCalls.push(t); return query; });
-  Object.assign(query, { select: () => query, order: () => query, eq: () => query, limit: () => query, range: () => query, update: () => query, maybeSingle, then: (r: (v: unknown) => void) => r(queue.shift() ?? { data: [], error: null }) });
-  return { rpc, queue, upload, query, maybeSingle, signed, fromCalls, from };
+  Object.assign(query, { or, in: within, select: () => query, order: () => query, eq: () => query, limit: () => query, range: () => query, update: () => query, maybeSingle, then: (r: (v: unknown) => void) => r(queue.shift() ?? { data: [], error: null }) });
+  return { rpc, queue, upload, query, maybeSingle, signed, fromCalls, from, or, within };
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from, storage: { from: () => ({ upload: h.upload, createSignedUrl: h.signed }) } } }));
 
-import { getMovementProofStatus, getTransferSettings, getStockTransfer, handoverPhotoUrl, listHandoverConfirmations, listStockTransfers, receiveStockTransfer, recallStockTransfer, recordStockHandover, resolveStockShortfall, sendStockTransfer, setItemQualityCheck, setHandoverScope, setProofTiming, setReceiptPhotosRequired, setTagProofRule, setTransferMode, uploadHandoverPhoto } from './stockTransfers';
+import { getMovementProofStatus, getTransferSettings, getStockTransfer, handoverPhotoUrl, listHandoverConfirmations, listStockTransfers, receiveStockTransfer, recallStockTransfer, recordStockHandover, resolveStockShortfall, searchReferenceDocuments, sendStockTransfer, setItemQualityCheck, setHandoverScope, setProofTiming, setReceiptPhotosRequired, setTagProofRule, setTransferMode, uploadHandoverPhoto } from './stockTransfers';
 
 beforeEach(() => { h.queue.length = 0; h.rpc.mockClear(); h.upload.mockClear(); h.fromCalls.length = 0; });
 
@@ -24,6 +26,27 @@ describe('stockTransfers DAL', () => {
     const id = await sendStockTransfer({ fromWarehouseId: 'a', toWarehouseId: 'b', toUserId: null, note: ' hi ', lines: [{ itemId: 'i', quantity: '2.5' }] }, 'req-1');
     expect(id).toBe('tr-1');
     expect(h.rpc).toHaveBeenCalledWith('send_stock_transfer', { p_header: { warehouse_id: 'a', to_warehouse_id: 'b', to_user_id: '', note: 'hi' }, p_lines: [{ item_id: 'i', quantity: '2.5' }], p_client_request_id: 'req-1' });
+  });
+  it('QA PMO-014 the reference document goes in the header; the search asks for Issued or Approved and for every word', async () => {
+    await sendStockTransfer({ fromWarehouseId: 'a', toWarehouseId: 'b', toUserId: null, note: '', referenceDocumentId: 'd1', lines: [] }, 'req-2');
+    expect(h.rpc).toHaveBeenLastCalledWith('send_stock_transfer', expect.objectContaining({ p_header: expect.objectContaining({ reference_document_id: 'd1' }) }));
+    h.queue.push({ data: [{ id: 'd1', code: 'SK-014', title: 'Pipe move order', category: 'Letters', doc_date: '2026-12-22', status: 'Issued', project: { name: 'Cikarang' } },
+      { id: 'd2', code: null, title: 'No number', category: 'Letters', doc_date: null, status: 'Approved', project: null }], error: null });
+    await expect(searchReferenceDocuments(' sk  014 ')).resolves.toEqual([
+      { id: 'd1', label: 'SK-014 · Pipe move order', project: 'Cikarang', category: 'Letters', date: '2026-12-22', status: 'Issued' },
+      { id: 'd2', label: 'No number', project: '', category: 'Letters', date: null, status: 'Approved' }]);
+    expect(h.within).toHaveBeenCalledWith('status', ['Issued', 'Approved']);
+    expect(h.or.mock.calls.map((c) => c[0])).toEqual(['code.ilike."%sk%",title.ilike."%sk%"', 'code.ilike."%014%",title.ilike."%014%"']);
+  });
+  it('QA PMO-014 a transfer keeps the document text when the reader may not open the document', async () => {
+    const row = { id: 't', number: 'TST-1', from_warehouse_id: 'a', to_warehouse_id: 'b', transit_warehouse_id: 'c', status: 'Sent', sent_by: 'u', sent_at: 'x', stock_transfer_lines: [], reference_label: 'SK-014' };
+    h.queue.push({ data: { ...row, reference: { id: 'd1', project_id: 'p1' } }, error: null });
+    expect(await getStockTransfer('t')).toMatchObject({ referenceLabel: 'SK-014', referenceDocument: { id: 'd1', projectId: 'p1' } });
+    h.queue.length = 0;
+    h.queue.push({ data: { ...row, reference: null }, error: null });
+    const hidden = await getStockTransfer('t');
+    expect(hidden?.referenceLabel).toBe('SK-014');
+    expect(hidden?.referenceDocument).toBeUndefined();
   });
   it('AC-TST-024 receive sends counted, accepted, reason and quality per line, and the confirmation as is', async () => {
     await receiveStockTransfer('t', [{ lineId: 'l', counted: '8', accepted: '6', rejectReason: ' dented ', qualityResult: 'pass' }], null);

@@ -23864,6 +23864,8 @@ export type Database = {
           org_id: string
           received_at: string | null
           received_by: string | null
+          reference_document_id: string | null
+          reference_label: string | null
           send_document_id: string | null
           sent_at: string
           sent_by: string
@@ -23885,6 +23887,8 @@ export type Database = {
           org_id: string
           received_at?: string | null
           received_by?: string | null
+          reference_document_id?: string | null
+          reference_label?: string | null
           send_document_id?: string | null
           sent_at?: string
           sent_by: string
@@ -23906,6 +23910,8 @@ export type Database = {
           org_id?: string
           received_at?: string | null
           received_by?: string | null
+          reference_document_id?: string | null
+          reference_label?: string | null
           send_document_id?: string | null
           sent_at?: string
           sent_by?: string
@@ -23942,6 +23948,13 @@ export type Database = {
             columns: ["received_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfers_reference_document_id_fkey"
+            columns: ["reference_document_id"]
+            isOneToOne: false
+            referencedRelation: "project_documents"
             referencedColumns: ["id"]
           },
           {
