@@ -93,7 +93,7 @@ vi.mock('@/src/hooks/useProcurements', () => ({
   useProjectProcurements: () => ({ data: state.procurements, isPending: state.procurementsPending, isError: state.procurementsError, refetch: state.procurementsRefetch }),
   useProjectCommittedSpend: () => ({ data: 0, otherCurrencies: [], commitmentSource: 'pmo', ledgerBasis: 'erp', ownershipPending: false, ownershipError: false, isPending: false, isError: false, refetch: vi.fn() }),
 }));
-vi.mock('@/src/hooks/useProgressBilling', () => ({ useBoqItems: () => ({ data: state.boqItems, isPending: false, isError: false, refetch: vi.fn() }), useProjectBilling: () => ({ data: { contractNet: 0, ...state.billing }, isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useProgressBilling', () => ({ useBoqItems: () => ({ data: state.boqItems, isPending: false, isError: false, refetch: vi.fn() }), useProjectBilling: () => ({ data: { contractNet: 1_000, ...state.billing }, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useTasks', () => ({ useTasks: (id: string) => { if (id) state.taskReads.push(id); return { data: state.tasks, isPending: false, isError: false, refetch: vi.fn() }; } }));
 vi.mock('../ProjectProfitLossSection', () => ({ default: () => null }));
 
@@ -106,7 +106,7 @@ import { MyOpenTasks } from '../ProjectActivity';
 
 const project = (overrides: Omit<Partial<ProjectWithRefs>, 'contract_value'> & { contract_value?: number | null } = {}) => ({
   id: 'p1', status: 'Ongoing Project', currency: 'USD', contract_value: 1_000,
-  contract_date: '2026-10-10', tax_treatment: null,
+  contract_date: '2026-10-10', tax_treatment: 'exclusive', tax_amount: 0,
   ...overrides,
 }) as ProjectWithRefs;
 
@@ -727,16 +727,15 @@ describe('contract billing block', () => {
   it.each([
     // Items worth 1,000 on a 7,800,000 contract once read "7700% of contract".
     ['add up to less than the approved value: the approved value', 5_000, 5_000, '5% of contract', /Contract items add up to \$1,000 so far.*approved contract value/],
-    ['add up to less than the approved value without its tax', 5_550, 5_000, '5% of contract', /Contract items add up to \$1,000 so far/],
-    ['equal the approved value without its tax', 1_110, 1_000, '25% of contract', null],
+    ['equal the approved value', 1_000, 1_000, '25% of contract', null],
     ['add up to more than the approved value: the items', 500, 500, '25% of contract', /Contract items add up to \$1,000\. The shares above use that total/],
-    ['are the only value recorded', null, 0, '25% of contract', /Contract items add up to \$1,000\. The shares above use that total/],
+    ['are the only value recorded', null, 0, null, /Contract items add up to \$1,000\. The shares above use that total/],
   ])('takes each share of the contract when its items %s', (_case, contractValue, contractNet, share, note) => {
     state.boqItems = [{ id: 'boq-1', quantity: 10, rate: 100 }];
     state.billing = { contractNet, contractLines: [] };
     state.finances = { contract_invoiced: '250', invoices: [usdBucket()], cash_received: null, actuals: null };
     renderMoneyPosition(project({ contract_value: contractValue }));
-    expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent(share);
+    expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent(share ?? /^Invoiced\$250\$250$/);
     if (note) expect(screen.getByText(note)).toBeInTheDocument();
     else expect(screen.queryByText(/Contract items add up to/)).not.toBeInTheDocument();
   });
@@ -745,7 +744,7 @@ describe('contract billing block', () => {
     state.boqItems = [{ id: 'boq-1', quantity: 10, rate: 100 }];
     state.billing = { contractNet: 5_000, contractLines: [{ allocations: [{ boqItemId: 'boq-1', quantity: 5, acceptedQuantity: 4 }] }] };
     state.finances = { contract_invoiced: '555', invoices: [usdBucket({ invoiced: '555.00', settled: '555.00', outstanding: '0.00' })], cash_received: null, actuals: null };
-    renderMoneyPosition(project({ contract_value: 5_550, tax_treatment: 'inclusive' }));
+    renderMoneyPosition(project({ contract_value: 5_550, tax_treatment: 'inclusive', tax_amount: 550 }));
     expect(screen.getByTestId('money-figure-ordered')).toHaveTextContent('10% of contract');
     expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent('10% of contract');
   });
@@ -818,10 +817,10 @@ describe('contract billing block', () => {
       actuals: { currency: 'USD', total: '100.00', as_of: null, excludes_restricted_rows: false, categories: [] },
     };
 
-    renderMoneyPosition(project({ contract_value: 1_000, tax_treatment: 'exclusive' }));
+    renderMoneyPosition(project({ contract_value: 1_000, tax_treatment: 'exclusive', tax_amount: 110 }));
     expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent('$1,110');
     expect(screen.getByTestId('money-figure-paid')).toHaveTextContent('$1,110');
-    expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent('111% of contract');
+    expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent('100% of contract');
   });
 
   it('AC-SET-005 #2204 shows the Paid share when the contract value is on the same gross basis', () => {
@@ -835,7 +834,7 @@ describe('contract billing block', () => {
       actuals: { currency: 'USD', total: '100.00', as_of: null, excludes_restricted_rows: false, categories: [] },
     };
 
-    renderMoneyPosition(project({ contract_value: 1_110, tax_treatment: 'inclusive' }));
+    renderMoneyPosition(project({ contract_value: 1_110, tax_treatment: 'inclusive', tax_amount: 110 }));
     expect(screen.getByTestId('money-figure-paid')).toHaveTextContent('50% of contract');
   });
 

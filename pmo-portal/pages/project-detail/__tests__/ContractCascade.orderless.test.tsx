@@ -75,7 +75,7 @@ const StatefulContractTools: React.FC = () => {
   const [reference, setReference] = React.useState('');
   return <label>Contract reference<input aria-label="Contract reference" value={reference} onChange={(event) => setReference(event.target.value)} /></label>;
 };
-const renderCascade = (initialEntry = '/', children?: React.ReactNode) => render(<MemoryRouter initialEntries={[initialEntry]}><FinanceI18nTestProvider><ContractCascade project={project}>{children}</ContractCascade><RouteSearch /></FinanceI18nTestProvider></MemoryRouter>);
+const renderCascade = (initialEntry = '/', children?: React.ReactNode, record = project) => render(<MemoryRouter initialEntries={[initialEntry]}><FinanceI18nTestProvider><ContractCascade project={record}>{children}</ContractCascade><RouteSearch /></FinanceI18nTestProvider></MemoryRouter>);
 
 describe('ContractCascade orderless invoices (AC-1402)', () => {
   beforeEach(() => {
@@ -288,6 +288,22 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     const summary = screen.getByRole('list', { name: 'Contract' });
     // Gross 2.22M less 1.11M still owed: 1.11M settled, shown beside the 2.22M it is a part of.
     expect(within(summary).getByRole('listitem', { name: /^Paid / })).toHaveAccessibleName(/^Paid IDR\s1,110,000 \d+% of IDR\s2,220,000 invoiced, including tax$/);
+  });
+
+  it.each([
+    ['exclusive', 1_000_000, 110_000, '1000000.00', 1_000_000],
+    ['inclusive', 1_110_000, 110_000, '1110000.00', 1_000_000],
+    ['exclusive', 1_000_000, 110_000, '2000000.00', 2_000_000],
+  ])('a fully billed and paid %s contract of %i, tax %i, invoiced %s, items %i: Invoiced and Paid read the whole contract', (treatment, value, tax, invoiced, items) => {
+    const gross = items * 1.11;
+    h.boq = { ...h.boq, data: [{ id: 'boq-1', quantity: 1, rate: items }] };
+    h.billing = { ...h.billing, data: { ...(h.billing.data as object), contractNet: 1_000_000 } };
+    h.finances = { contract_invoiced: invoiced, remaining_to_invoice: '0.00', invoices: [bucketOf({
+      invoiced, settled: gross.toFixed(2), outstanding: '0.00', tax_basis: treatment })] };
+    renderCascade('/', undefined, { ...project, contract_value: value, tax_treatment: treatment, tax_amount: tax } as unknown as ProjectWithRefs);
+    const summary = within(screen.getByRole('list', { name: 'Contract' }));
+    expect(summary.getByRole('listitem', { name: /^Invoiced / })).toHaveTextContent('100%');
+    expect(summary.getByRole('listitem', { name: /^Paid / })).toHaveTextContent('100%');
   });
 
   it('AC-SET-005 #2204 a fully paid tax-exclusive invoice names the gross invoiced its Paid is a part of', () => {
