@@ -157,6 +157,9 @@ function useGridI18n(): DataGridI18nOverrides {
   }), [t, i18n.language]);
 }
 
+/** 12 px at each side of a cell, through the shared inset variable, so a column that sets its own inset keeps it. */
+const CELL_INSET = '[--table-cell-inset:0.75rem] px-[var(--table-cell-inset)]';
+
 export function DataTableGrid<Row>({
   instanceId,
   columns: allColumns,
@@ -407,10 +410,10 @@ export function DataTableGrid<Row>({
           rowHeader: (datum: GridDatum<Row>) => (datum.kind === 'group' ? colIndex === 0 : col.rowHeader === true),
           headerMenu: false, // a header click sorts on every column (the list block's contract); the identity column stays pinned
           // The last header keeps the inset of its cells, so its name lines up with its figures.
-          headerClassName: cn('px-3', alignClass, 'whitespace-nowrap text-sm text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end', columnAlignmentClass(col) === 'text-center' && '[&>div]:justify-center'),
+          headerClassName: cn(CELL_INSET, alignClass, 'whitespace-nowrap text-sm text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end', columnAlignmentClass(col) === 'text-center' && '[&>div]:justify-center'),
           // DESIGN.md: a cell holds its text whole (a customer or project name wraps, never an ellipsis); the full text is also its title tooltip.
           // A cell's own `.truncate` span (a column's `cell()` often returns one) is rewritten like the hand-built table does: left alone, an inline `truncate` span neither clips nor wraps and its text runs over the next column.
-          cellClassName: cn('px-3', alignClass, compactRows && 'py-0.5', 'text-sm break-words overflow-visible! text-clip! [&_.truncate]:break-words [&_.truncate]:overflow-visible [&_.truncate]:text-clip', col.kind === 'date' || isNumericColumn(col) ? 'whitespace-nowrap [&_.truncate]:whitespace-nowrap' : 'whitespace-normal! [&_.truncate]:whitespace-normal'),
+          cellClassName: cn(CELL_INSET, alignClass, compactRows && 'py-0.5', 'text-sm break-words overflow-visible! text-clip! [&_.truncate]:break-words [&_.truncate]:overflow-visible [&_.truncate]:text-clip', col.kind === 'date' || isNumericColumn(col) ? 'whitespace-nowrap [&_.truncate]:whitespace-nowrap' : 'whitespace-normal! [&_.truncate]:whitespace-normal'),
           fillWidth: colIndex === fillIndex && columnSizing[col.key] === undefined,
           ...(colIndex === 0 && rowDetail ? { expandedContent: (datum: GridDatum<Row>) => (datum.kind === 'row' ? rowDetail(datum.row, false) : null) } : {}),
         },
@@ -612,7 +615,7 @@ export function DataTableGrid<Row>({
           <DataGridTableFootRow key={total.key} fillCell={false} className="h-[var(--table-row-min-height)] bg-secondary font-semibold tabular [&>td]:border-t-[1.5px] [&>td]:border-border [&>td]:bg-secondary">
             {selection && <DataGridTableFootRowCell columnId={SELECT_COLUMN} />}
             {columns.map((column, index) => (
-              <DataGridTableFootRowCell key={column.key} columnId={column.key} className={cn('px-3 font-semibold text-foreground', columnAlignmentClass(column), numericColumnClass(column), column.colClassName)}>
+              <DataGridTableFootRowCell key={column.key} columnId={column.key} className={cn(CELL_INSET, 'font-semibold text-foreground', columnAlignmentClass(column), numericColumnClass(column), column.colClassName)}>
                 {total.values?.[column.key] ?? (index === 0 ? total.label : null)}
               </DataGridTableFootRowCell>
             ))}
