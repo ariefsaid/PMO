@@ -132,7 +132,7 @@ for (const email of ['exec@acme.test', 'admin@acme.test']) {
   });
 }
 
-test('Finance keeps its dashboard order: waits, project health, then the figures', async ({ page }) => {
+test('Finance reads the figures first, then project health beside what waits', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await overrideProfile(page, { locale: 'en' });
   await signIn(page, 'finance@acme.test');
@@ -144,8 +144,9 @@ test('Finance keeps its dashboard order: waits, project health, then the figures
   const waits = blocks[byId('waits-on-you')];
   const health = blocks[byId('project-health')];
   const kpi = blocks[FIGURES];
-  expect(waits.y).toBeLessThan(health.y);
-  expect(health.y).toBeLessThan(kpi.y);
-  // Project health keeps its own full-width row: waits sits above it, not beside it.
-  expect(waits.y + waits.height).toBeLessThanOrEqual(health.y + 1);
+  expect(kpi.y + kpi.height).toBeLessThanOrEqual(health.y + 1);
+  // Project health takes two thirds and what waits takes one third, on one row.
+  expect(Math.abs(waits.y - health.y)).toBeLessThan(8);
+  expect(waits.x).toBeGreaterThanOrEqual(health.x + health.width);
+  expect(health.width).toBeGreaterThan(waits.width * 1.6);
 });
