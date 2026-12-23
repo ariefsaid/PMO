@@ -8,7 +8,7 @@ import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { Area } from './projectDetailAreas';
 import { DocumentsTab, ProjectSCurve } from './lazyProjectChunks';
 import { ProjectAttention } from './ProjectAttention';
-import { CostBlock, DeliveryBlock, MoneyBlock } from './ProjectBlocks';
+import { CostBlock, DeliveryBlock, MoneyBlock, type PhasePlannerRequest } from './ProjectBlocks';
 import { BillingMilestonesBlock } from './BillingMilestonesBlock';
 import { ProjectPerformance } from './ProjectPerformance';
 import { ProjectFinancesSection } from './ProjectFinancesSection';
@@ -25,7 +25,7 @@ const PipelineRecordBlocks: React.FC<{ project: ProjectWithRefs }> = ({ project 
 };
 
 /** The overview, led by the approved role-specific composition: money cockpit for finance roles, task lead for engineers. */
-const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean; lens: 'money' | 'delivery'; onOpen: (a: Area) => void; /** The Activity panel (delivery projects only). */ activity?: React.ReactNode }> = ({ project, isPipeline, lens, onOpen, activity }) => {
+const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean; lens: 'money' | 'delivery'; onOpen: (a: Area) => void; planner?: PhasePlannerRequest }> = ({ project, isPipeline, lens, onOpen, planner }) => {
   const { t } = useTranslation('project');
   const attention = useProjectAttention(project, lens);
   const attentionProps = { items: attention.items, isPending: attention.isPending, pendingSources: attention.pendingSources, error: attention.error, excludeKeys: lens === 'delivery' ? attention.myVisibleTaskKeys : undefined };
@@ -46,7 +46,11 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
   const openBudget = useCallback(() => onOpen('budget'), [onOpen]);
   const canSeeMoney = useMayViewProjectMoney();
   // Phase actions and progress must exist before scrolling; defer their paint, not their mount.
-  const delivery = <div className={BELOW_FOLD}><DeliveryBlock projectId={project.id}>{curve}</DeliveryBlock><ProjectPerformance projectId={project.id} /></div>;
+  const delivery = <div className={BELOW_FOLD}><DeliveryBlock projectId={project.id} planner={planner}>{curve}</DeliveryBlock>{(lens === 'delivery' || !canSeeMoney) && <ProjectPerformance projectId={project.id} />}</div>;
+  const costFooter = useMemo(() => <>
+    <WhenNearViewport minHeight={0} rootMargin="0px"><BillingMilestonesBlock projectId={project.id} empty="line" /></WhenNearViewport>
+    {canSeeMoney && <ProjectPerformance projectId={project.id} fold />}
+  </>, [project.id, canSeeMoney]);
   if (isPipeline) {
     if (lens === 'delivery') {
       return (
@@ -95,27 +99,17 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
             <BillingMilestonesBlock projectId={project.id} />
           </WhenNearViewport>
         </div>
-        {activity}
       </div>
     ) : (
-      // One question: is this project OK, and what needs me now? Needs attention leads; the money figures answer
-      // contracted, billed, paid and spent; then Budget and the Phase timeline. A panel whose data does not exist yet
-      // (no active budget, no phases) is one line: two of those share a row rather than stacking as near-empty cards.
-      <div className="grid min-w-0 gap-[var(--space-panel-gap)] xl:[&:has(>:nth-child(2)_[data-empty]):has(>:nth-child(3)_[data-empty])]:grid-cols-2 [&>:not(:nth-child(2)):not(:nth-child(3))]:col-[1/-1] [&>[data-near-viewport=seen]:empty]:hidden">
-        {/* Needs attention leads as a full-width band, its rows two abreast on a wide screen; Money position spans the row
-            under it. Neither panel is ever stretched to the other's height, in either language (Bahasa rows wrap taller). */}
-        <div className="grid min-w-0 gap-[var(--space-panel-gap)]">
-          <ProjectAttention items={attention.items} isPending={attention.isPending} pendingSources={attention.pendingSources} error={attention.error} band className="min-w-0" />
-          {canSeeMoney && <div className="min-w-0"><MoneyBlock project={project} footer={<WhenNearViewport minHeight={0} rootMargin="0px"><BillingMilestonesBlock projectId={project.id} empty="line" /></WhenNearViewport>} /></div>}
+      // Owner-approved order (2026-12-23): what needs me beside the money, then progress, then the budget by category.
+      // A panel whose data does not exist yet (no active budget, no phases) is one line: two of those share a row.
+      <div className="grid min-w-0 gap-[var(--space-panel-gap)] xl:[&:has(>:nth-child(2)_[data-empty]):has(>:nth-child(3)_[data-empty])]:grid-cols-2 [&>:not(:nth-child(2)):not(:nth-child(3))]:col-[1/-1]">
+        <div className={`grid min-w-0 gap-[var(--space-panel-gap)] ${canSeeMoney ? 'xl:grid-cols-2' : ''}`}>
+          <ProjectAttention items={attention.items} isPending={attention.isPending} pendingSources={attention.pendingSources} error={attention.error} band={!canSeeMoney} fillRow={canSeeMoney} className="min-w-0" />
+          {canSeeMoney && <MoneyBlock project={project} fillRow />}
         </div>
-        <CostBlock project={project} onOpenBudget={openBudget} showUnit={!canSeeMoney} />
         {delivery}
-        {/* An empty milestones slot (its line lives in Money position) takes no gap. */}
-        <WhenNearViewport>
-          <BillingMilestonesBlock projectId={project.id} empty={canSeeMoney ? 'none' : 'panel'} />
-        </WhenNearViewport>
-        {/* Activity closes the overview: present, but never competing with the work above (Lessons). */}
-        {activity}
+        <CostBlock project={project} onOpenBudget={openBudget} showUnit={!canSeeMoney} footer={costFooter} />
       </div>
     )
   );

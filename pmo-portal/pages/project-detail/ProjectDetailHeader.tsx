@@ -110,12 +110,12 @@ export interface ProjectDetailHeaderProps {
   /** Place compact canonical budget figures beside the desktop project facts when the page owns that row. */
   /** Increment to open the contract-value editor from elsewhere on the page. */
   editValueRequest?: number;
+  /** Opens the phase planner on the Overview; absent on a deal, which has no running phases. */
+  onUpdatePhases?: () => void;
   /** The project's incident register, offered in the header menu when the organisation has incidents. */
   incidentsHref?: string;
   /** Who holds the record now, from the data the page reads. Omit when no one is named. */
   holder?: React.ReactNode;
-  /** A short note at the end of the identity line (the last update, shown on a phone). */
-  metaEnd?: React.ReactNode;
   /** Extra quiet action beside Edit (the Activity drawer button). */
   secondaryAction?: React.ReactNode;
   /** Existing project detail content mounted from the header's single overflow menu. */
@@ -312,9 +312,9 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   primaryAction,
   compact = false,
   editValueRequest = 0,
+  onUpdatePhases,
   incidentsHref,
   holder,
-  metaEnd,
   secondaryAction,
   menuContent,
   facts,
@@ -592,16 +592,23 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // The state's own verb (Raise invoice, Chase payment) is the primary action when the page offers one;
   // otherwise Edit is. Edit stays one click away either way.
   // Phone keeps the header to one row: Edit moves into the menu there.
-  const editInMenu = canEdit && (primaryRendered || (compact && phone));
+  // A delivery project's own verb is "Update phases" (owner, 2026-12-23): it takes the filled slot, and Edit the menu.
+  const phasesButton = canEdit && onUpdatePhases && !primaryRendered ? (
+    <Button variant="primary" size="sm" className="touch-target w-full sm:w-auto" onClick={onUpdatePhases}>
+      <Icon name="pencil" />{t('projectDetail.delivery.manage', 'Update phases')}
+    </Button>
+  ) : undefined;
+  const editInMenu = canEdit && (primaryRendered || Boolean(onUpdatePhases) || (compact && phone));
   const editButton = canEdit && !editInMenu ? (
     <Button variant="primary" size="sm" className="touch-target" onClick={onEditProject}>
       <Icon name="pencil" />{t('projectDetail.header.action.edit', 'Edit')}
     </Button>
   ) : undefined;
   // Keep the state action mounted even when it resolves to nothing, so the fallback can change with its reads.
-  const headerPrimary = primaryAction ? <><span ref={primarySlotRef} className="inline-flex w-full sm:w-auto">{primaryAction}</span>{editButton}</> : editButton;
+  const headerPrimary = primaryAction ? <><span ref={primarySlotRef} className="inline-flex w-full sm:w-auto">{primaryAction}</span>{phasesButton ?? editButton}</> : phasesButton ?? editButton;
   const menuItems: RecordMenuItem[] = [
     ...(compact ? [{ key: 'copy-link', label: t('projectDetail.header.copyLink', 'Copy link'), onSelect: () => void copyProjectLink() }] : []),
+    ...(canEdit && onUpdatePhases && primaryRendered ? [{ key: 'phases', label: t('projectDetail.delivery.manage', 'Update phases'), onSelect: onUpdatePhases }] : []),
     ...(editInMenu ? [{ key: 'edit', label: t('projectDetail.header.action.edit', 'Edit'), onSelect: () => onEditProject?.() }] : []),
     ...(compact && (menuContent || (canViewMoney && project.tax_treatment) || showCompactContractLock) ? [{ key: 'details', label: t('projectDetail.header.projectDetails', 'Project details'), onSelect: () => setDetailsOpen(true) }] : []),
     ...(compact && canChangeValue ? [{ key: 'change-value', label: t('projectDetail.header.changeContractValue', 'Change contract value'), onSelect: () => beginValueEdit() }] : []),
@@ -658,7 +665,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // The days past the end date sit under the project's dates in the facts row, not in a second pill.
   const statusWithEndDate = statusPill;
   const compactMeta = <div className="flex min-w-0 flex-col gap-1">
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && !(phone && !facts) && <span>{orderReference}</span>}{metaEnd}</div>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && !(phone && !facts) && <span>{orderReference}</span>}</div>
   </div>;
   /** Existing explicit editor + role explanation; the idle value lives only in the metric. */
   const sodRow = isDelivery ? (
@@ -790,7 +797,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         metaFullWidth={compact}
         actionsOnTitleRow
         dockPrimaryOnMobile={compact}
-        mobilePrimaryHidden={compact && !primaryRendered}
+        mobilePrimaryHidden={compact && !primaryRendered && !phasesButton}
         actions={compact ? undefined : secondaryAction}
         primaryAction={headerPrimary}
         menuItems={menuItems}

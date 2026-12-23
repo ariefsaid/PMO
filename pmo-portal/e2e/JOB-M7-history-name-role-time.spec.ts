@@ -4,7 +4,7 @@
 // the time. (The acceptance script says "approved by another"; the app records the second person's change the same way.)
 import { test, expect } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { pickComboboxOption } from './helpers';
+import { openProjectEdit, pickComboboxOption } from './helpers';
 import { need, ok, ORG_ID, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 
@@ -61,7 +61,7 @@ test('JOB-M7 the Executive sees who created and who changed the record, each wit
   const events = activity.getByTestId('history-event');
   await expect(events.first().getByTestId('history-actor-role')).toHaveText('Project Manager', { timeout: 20_000 });
 
-  await page.getByRole('button', { name: /^Edit$/i }).click();
+  await openProjectEdit(page);
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 15_000 });
   await dialog.getByLabel(/expected end/i).fill('2027-01-15');

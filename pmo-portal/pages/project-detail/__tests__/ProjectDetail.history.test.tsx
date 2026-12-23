@@ -66,7 +66,7 @@ vi.mock('@/src/lib/supabase/client', () => ({ supabase: stageStub.client }));
 
 const project = {
   id: 'p1', name: 'Innovate HQ', status: 'Ongoing Project', currency: 'USD', contract_value: 200_000,
-  client_id: null, project_manager_id: null, client: null, pm: null, code: 'P-1',
+  client_id: null, project_manager_id: null, client: null, pm: { full_name: 'Alice Manager' }, code: 'P-1',
 } as never;
 
 vi.mock('@/src/hooks/useProjectOverviewRead', () => ({ useProjectOverviewRead: activityReads.overview }));
@@ -114,7 +114,7 @@ vi.mock('@/src/hooks/useComments', () => ({
 vi.mock('@/src/components/comments/CommentComposer', () => ({ CommentComposer: () => null }));
 
 // The header's details panel carries the sales-history disclosure (#design-1115); the stub renders it open.
-vi.mock('../ProjectDetailHeader', () => ({ default: ({ menuContent }: { menuContent?: React.ReactNode }) => <div>Header{menuContent}</div>, hasFinanceView: () => true }));
+vi.mock('../ProjectDetailHeader', () => ({ default: ({ menuContent, holder }: { menuContent?: React.ReactNode; holder?: React.ReactNode }) => <div>Header{holder}{menuContent}</div>, hasFinanceView: () => true }));
 vi.mock('../ProjectDetailRail', () => ({ default: () => <aside data-testid="project-detail-rail" /> }));
 vi.mock('../ProjectAttention', () => ({ ProjectAttention: () => null }));
 vi.mock('../ProjectBlocks', () => ({ CostBlock: () => null, DeliveryBlock: () => null, MoneyBlock: () => null }));
@@ -280,18 +280,18 @@ describe('ProjectDetail Activity drawer (AC-CHG-018)', () => {
     expect(within(drawer).getByTestId('record-history')).toHaveTextContent('project:p1:true:true');
   });
 
-  it('AC-CHG-018: the Activity entry is keyboard-operable', async () => {
+  it('AC-CHG-018: the header History entry is keyboard-operable', async () => {
     await renderAt('/projects/p1');
-    const activityLine = screen.getByRole('button', { name: /Activity · 0 comments/i });
+    const activityLine = within(screen.getByTestId('record-holder-line')).getByRole('button', { name: 'History' });
     activityLine.focus();
     await userEvent.keyboard('{Enter}');
     const drawer = await screen.findByRole('dialog', { name: 'Activity' });
     expect(within(drawer).getByTestId('record-history')).toHaveTextContent('project:p1:true:true');
   });
 
-  it('AC-CHG-018: Activity is available from Overview only and closing its drawer restores focus', async () => {
+  it('AC-CHG-018: History opens the Activity drawer from every tab and closing it restores focus', async () => {
     const overviewPage = await renderAt('/projects/p1');
-    const activityLine = screen.getByRole('button', { name: /Activity · 0 comments/i });
+    const activityLine = within(screen.getByTestId('record-holder-line')).getByRole('button', { name: 'History' });
     expect(activityLine).toBeInTheDocument();
 
     await userEvent.click(activityLine);
@@ -303,7 +303,8 @@ describe('ProjectDetail Activity drawer (AC-CHG-018)', () => {
 
     const tasksPage = await renderAt('/projects/p1/tasks');
     expect(screen.getByRole('tab', { name: 'Tasks', selected: true })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Activity · 0 comments/i })).not.toBeInTheDocument();
+    await userEvent.click(within(screen.getByTestId('record-holder-line')).getByRole('button', { name: 'History' }));
+    expect(await screen.findByRole('dialog', { name: 'Activity' })).toBeInTheDocument();
     tasksPage.unmount();
   });
 });

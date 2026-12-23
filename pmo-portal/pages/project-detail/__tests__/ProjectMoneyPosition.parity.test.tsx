@@ -158,7 +158,7 @@ describe('project money position consumer parity (AC-PMP-003)', () => {
     await waitFor(() => expect(h.getProjectFinances).toHaveBeenCalled());
     // One read serves every consumer (shared query key).
     expect(h.getProjectFinances.mock.calls.every(([id]) => id === project.id)).toBe(true);
-    expect(await within(costBlock()).findByText(/Spent (?:US)?\$10 of (?:US)?\$40/)).toBeInTheDocument();
+    expect(await within(costBlock()).findByTestId('budget-total-row')).toHaveTextContent(/\$40.*\$10/);
     await userEvent.click(await screen.findByRole('button', { name: 'Details' }));
     const section = await screen.findByTestId('project-finances');
     // Whole-unit display: the independent ERP reading 10.10 appears as 10; 100 − 10.10 = 89.90 appears as 90.
@@ -181,9 +181,9 @@ describe('project money position consumer parity (AC-PMP-003)', () => {
     h.getProjectFinances.mockResolvedValue(reading({ invoices: [{ ...reading().invoices![0], invoiced: '0', settled: '0', outstanding: '0' }] }));
     renderOverviewMoney();
     const money = await screen.findByRole('region', { name: /Money position/ });
-    expect(await within(money).findByTestId('contract-value-amount')).toHaveTextContent('$100');
+    await within(money).findByTestId('money-figure-invoiced');
     // Known zeros keep their figure; a share under a zero says nothing, so it has no caption.
-    expect(within(money).getByText('Invoiced', { selector: 'dt *' })).toBeInTheDocument();
+    expect(within(money).getByText('Invoiced')).toBeInTheDocument();
     expect(within(money).queryByText(/% of contract/)).not.toBeInTheDocument();
     expect(within(money).queryAllByRole('progressbar')).toHaveLength(0);
   });

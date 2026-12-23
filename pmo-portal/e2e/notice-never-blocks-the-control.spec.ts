@@ -1,7 +1,7 @@
 // @e2e-isolation: self-isolated — creates its own project, its own tasks and its own draft budget each run (and archives the project); the purchases legs only READ a seeded row (Copy link, no write).
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { pinEnglishLocale, requireServiceRoleKey, signIn, visibleToast, waitForFonts } from './helpers';
+import { openProjectSection, pinEnglishLocale, requireServiceRoleKey, signIn, visibleToast, waitForFonts } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import type { Database } from '../src/lib/supabase/database.types';
 
@@ -121,7 +121,7 @@ async function createOwnProject(admin: Admin, label: string) {
 /** The project's area switcher: tabs at ≥768px (md), the labelled select below it. */
 async function openTaskArea(page: Page) {
   // The areas are one tab strip at every width; it scrolls sideways on a phone. The search is the Tasks control every width shows.
-  await page.getByRole('tab', { name: /tasks/i }).click();
+  await openProjectSection(page, /tasks/i);
   await expect(page.getByRole('tabpanel', { name: /tasks/i }).getByRole('searchbox', { name: 'Search tasks', exact: true }))
     .toBeVisible({ timeout: 20_000 });
   await waitForFonts(page);
