@@ -121,3 +121,23 @@ it('measures a one-line text that is cut with an ellipsis once, not as two lines
   await vi.waitFor(() => expect(screen.getByTestId('width')).not.toHaveTextContent(/^0$/));
   expect(screen.getByTestId('width')).toHaveTextContent(/^153$/);
 });
+
+it('counts the longest part between hyphens as the longest word, because a line can break after a hyphen', async () => {
+  vi.spyOn(document, 'createRange').mockImplementation(() => ({
+    selectNodeContents() {},
+    getClientRects: () => [{ left: 0, right: 200, width: 200, top: 0 }],
+  }) as unknown as Range);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
+  const names = [{ key: 'name', unwrapped: false }];
+  function NameTable() {
+    const ref = useRef<HTMLDivElement>(null);
+    const widths = useUnwrappedColumnWidths(ref, names, null, null);
+    return <>
+      <output data-testid="width">{widths.word.name ?? 0}</output>
+      <div ref={ref}><table><tbody><tr><td style={{ padding: 0 }}>aaaa-bbbb-cccc-dddd-</td></tr></tbody></table></div>
+    </>;
+  }
+  render(<NameTable />);
+  // 5 of 20 letters, with 10 percent spare: 55 px of the 200.
+  await vi.waitFor(() => expect(screen.getByTestId('width')).toHaveTextContent(/^5[56]$/));
+});
