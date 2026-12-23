@@ -41,8 +41,6 @@ test.afterEach(async () => {
 test.use({ viewport: { width: 390, height: 844 } });
 
 test('AC-2421-1: on a phone the deal page has one More actions menu and the stage once, and Mark lost from it moves the deal', async ({ page }) => {
-  // QUARANTINE: the first visit to the project page shows its content after more than 5 seconds on a busy machine (#3710). Un-skip when #3710 is fixed.
-  test.skip(true, 'QUARANTINE: slow first visit to the project page (#3710)');
   await signIn(page, 'exec@acme.test');
   await page.goto('/projects/' + PROJECT_ID);
 

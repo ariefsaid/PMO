@@ -37,12 +37,6 @@ const ODOO_BED_RESTORE = 'Run under the Odoo and DB locks with the Odoo bed up a
 
 export const ALLOWED_SKIPS = [
   {
-    file: 'AC-2421-phone-deal-outcome.spec.ts',
-    reason: 'The first visit to the project page shows its content after more than 5 seconds on a busy machine (#3710). The owner parked it for v0.53 on 2026-12-23.',
-    restore: 'Fix the first visit speed (#3710), then delete the test.skip line and this entry. Keep the 5-second limit.',
-    verified: '2026-12-23',
-  },
-  {
     file: 'AC-LEG-024-mobile-account-menu.spec.ts',
     reason: 'owner hid legal links from the account menu 2026-10-30',
     restore: 'Unhide the Terms and Privacy links in the account menu.',
