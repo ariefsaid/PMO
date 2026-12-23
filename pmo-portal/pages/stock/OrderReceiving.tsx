@@ -132,6 +132,7 @@ export default function OrderReceiving() {
   const canReceive = may('create', 'stockDocument', { record: { viewOnly, isKeeper: mine.keeps(warehouse) } });
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: ['order-receiving'] });
+    await qc.invalidateQueries({ queryKey: ['orders-to-receive'] });
     await qc.invalidateQueries({ queryKey: ['stock'] });
   };
   const run = async (work: () => Promise<unknown>) => {

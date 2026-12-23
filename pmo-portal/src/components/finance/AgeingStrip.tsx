@@ -17,6 +17,8 @@ type BucketKey = keyof AgeingBuckets | keyof PayablesAgeingBuckets;
 export interface AgeingStripProps {
   kind: AgeingKind;
   heading?: string;
+  /** What the age counts, beside the heading (the basis of the buckets). */
+  caption?: string;
   ariaLabel?: string;
   values: AgeingValues;
   /** L12: invoices whose balance is unknown, counted in their age bucket — never added as zero, never dropped. */
@@ -32,6 +34,8 @@ export interface AgeingStripProps {
   compact?: boolean;
   /** Show the age amounts as joined cells with the chart below. */
   band?: boolean;
+  /** Show the age amounts as bordered cells (label above, amount below) with the chart under them: the Finance hub's look. A word in a label never breaks. */
+  cells?: boolean;
 }
 
 const RECEIVABLE_BUCKETS = ['notDue', 'noDueDate', 'd1_30', 'd31_60', 'd61_90', 'over90'] as const;
@@ -53,7 +57,7 @@ const PAYABLE_STATUS_COLORS: Record<BucketKey, string> = {
   d61_90: 'hsl(var(--warning) / 0.72)',
 };
 
-export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, ariaLabel, values, unknownCounts = {}, noDueDateCounts = {}, unknownTotal = 0, payablesStatusColors = false, flush = false, compact = false, band = false }) => {
+export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, caption, ariaLabel, values, unknownCounts = {}, noDueDateCounts = {}, unknownTotal = 0, payablesStatusColors = false, flush = false, compact = false, band = false, cells = false }) => {
   const { t } = useTranslation();
   const { currency: orgCurrency, isResolved } = useOrgCurrencyState();
   const bucketKeys: readonly BucketKey[] = kind === 'receivables' ? RECEIVABLE_BUCKETS : PAYABLE_BUCKETS;
@@ -83,10 +87,11 @@ export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, ariaLab
       : (buckets as PayablesAgeingBuckets | undefined)?.[key as keyof PayablesAgeingBuckets] ?? 0;
 
   return (
-    <section aria-label={ariaLabel ?? title} className={cn('min-w-0', !flush && 'mb-5')}>
+    <section aria-label={ariaLabel ?? title} className={cn('min-w-0', cells && '@container', !flush && 'mb-5')}>
       {/* The heading and the unknown count share one line, so the table below starts higher. */}
       <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
         <h2 className="text-[14px] font-semibold">{title}</h2>
+        {caption && <p className="text-control text-muted-foreground">{caption}</p>}
         {currencies.length > 0 && unknownTotal > 0 && <p className="text-control text-muted-foreground">{t('finance:area.ageingUnknownCount', { defaultValue: unknownTotal === 1 ? '{{count}} balance unknown' : '{{count}} balances unknown', count: unknownTotal })}</p>}
       </div>
       {currencies.length === 0 && <p className="text-sm text-muted-foreground">{unknownTotal > 0
@@ -127,15 +132,34 @@ export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, ariaLab
                 sub: <>{unknown > 0 && amount !== 0 && t('financeHub:hub.fix.ageing.plusUnknown', { defaultValue: '+ {{label}}', label: unknownLabel })}{noDueDateCount > 0 && <> {t('finance:area.ageingNoDueDateCount', { count: noDueDateCount, defaultValue_one: '{{count}} invoice', defaultValue_other: '{{count}} invoices' })}</>}</>,
               };
             })} /></div>}
+            {cells && <div data-testid={`ageing-legend-${currency}`} style={{ '--ageing-cols': bucketKeys.length } as React.CSSProperties}
+              className="mb-2 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border bg-border @[720px]:grid-cols-[repeat(var(--ageing-cols),minmax(0,1fr))]">
+              {bucketKeys.map((key, index) => {
+                const amount = amounts[index] ?? 0;
+                const unknown = unknownCounts[currency]?.[key] ?? 0;
+                const noDueDateCount = kind === 'receivables' && key === 'noDueDate' ? noDueDateCounts[currency] ?? 0 : 0;
+                const unknownLabel = t('financeHub:hub.fix.ageing.unknownCount', { defaultValue: unknown === 1 ? '{{count}} balance unknown' : '{{count}} balances unknown', count: unknown });
+                return (
+                  <div key={key} data-testid={`ageing-bucket-${currency}-${key}`} className="min-w-0 bg-card px-3 py-2">
+                    <span className="block text-label text-muted-foreground [overflow-wrap:normal] [word-break:normal]">{labels[key]}</span>
+                    {unknown > 0 && amount === 0
+                      ? <span className="block text-control text-muted-foreground">{unknownLabel}</span>
+                      : <Figure className={cn('block whitespace-nowrap font-semibold', amount === 0 ? 'text-muted-foreground' : 'text-foreground')}>{formatCurrency(amount / 100, currency)}</Figure>}
+                    {unknown > 0 && amount !== 0 && <span className="block text-label text-muted-foreground">{t('financeHub:hub.fix.ageing.plusUnknown', { defaultValue: '+ {{label}}', label: unknownLabel })}</span>}
+                    {noDueDateCount > 0 && <span className="block text-label text-muted-foreground">{t('finance:area.ageingNoDueDateCount', { count: noDueDateCount, defaultValue_one: '{{count}} invoice', defaultValue_other: '{{count}} invoices' })}</span>}
+                  </div>
+                );
+              })}
+            </div>}
             <SplitBar
               label={t('financeHub:hub.fix.ageingBarLabel', '{{currency}} balance distribution by age', { currency })}
               parts={barParts}
-              className={band ? 'h-3 rounded-md' : compact ? 'h-6 rounded-md' : 'h-9 rounded-md'}
-              trackClassName={band || compact ? 'absolute inset-0' : 'absolute inset-x-0 top-1/2 h-6 -translate-y-1/2'}
+              className={band || cells ? 'h-3 rounded-md' : compact ? 'h-6 rounded-md' : 'h-9 rounded-md'}
+              trackClassName={band || cells || compact ? 'absolute inset-0' : 'absolute inset-x-0 top-1/2 h-6 -translate-y-1/2'}
               scaleMax={total}
               testId={`ageing-bar-${currency}`}
             />
-            {!band && <div data-testid={`ageing-legend-${currency}`} className={cn('mt-2', compact ? 'flex flex-wrap gap-x-6 gap-y-2' : 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-x-3 gap-y-2', flush && !compact && '-ml-4')}>
+            {!band && !cells && <div data-testid={`ageing-legend-${currency}`} className={cn('mt-2', compact ? 'flex flex-wrap gap-x-6 gap-y-2' : 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-x-3 gap-y-2', flush && !compact && '-ml-4')}>
               {bucketKeys.map((key, index) => {
                 const amount = amounts[index] ?? 0;
                 const unknown = unknownCounts[currency]?.[key] ?? 0;

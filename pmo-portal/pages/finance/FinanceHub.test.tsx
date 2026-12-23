@@ -192,8 +192,8 @@ describe('Finance hub', () => {
     const payablesTile = screen.getByRole('link', { name: 'Open Payables' }).parentElement as HTMLElement;
     expect(within(receivablesTile).getByText('IDR 83.2M')).toBeInTheDocument();
     expect(within(payablesTile).getByText('IDR 62.4M')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Receivables' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Payables' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Receivables by age' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Payables by age' })).toBeInTheDocument();
     expect(screen.getByTestId('finance-attention-loading')).toBeInTheDocument();
   });
 
@@ -206,8 +206,8 @@ describe('Finance hub', () => {
     expect(receivablesTile).not.toHaveTextContent('IDR 83.2M');
     expect(receivablesTile).not.toHaveTextContent('IDR 0');
     expect(within(payablesTile).getByText('IDR 62.4M')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Receivables' })).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Payables' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Receivables by age' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Payables by age' })).toBeInTheDocument();
     expect(screen.getAllByText(/could not be loaded/).length).toBeGreaterThan(0);
   });
 
@@ -220,8 +220,8 @@ describe('Finance hub', () => {
     expect(within(receivablesTile).getByText('IDR 83.2M')).toBeInTheDocument();
     expect(payablesTile).not.toHaveTextContent('IDR 62.4M');
     expect(payablesTile).not.toHaveTextContent('IDR 0');
-    expect(screen.getByRole('region', { name: 'Receivables' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Payables' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Receivables by age' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Payables by age' })).not.toBeInTheDocument();
     expect(screen.getAllByText(/could not be loaded/).length).toBeGreaterThan(0);
   });
 
@@ -231,9 +231,9 @@ describe('Finance hub', () => {
 
     const receivablesTile = screen.getByRole('link', { name: 'Open Receivables' }).parentElement as HTMLElement;
     expect(within(receivablesTile).getByText('IDR 83.2M')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Receivables' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Receivables by age' })).toBeInTheDocument();
     // The supplier invoices are read after the first paint: Payables holds back from then on.
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Payables' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Payables by age' })).not.toBeInTheDocument());
   });
 
   it('keeps receivables visible and reports the linked supplier invoice error on payables', () => {
@@ -245,7 +245,7 @@ describe('Finance hub', () => {
     expect(within(receivablesTile).getByText('IDR 83.2M')).toBeInTheDocument();
     expect(payablesTile).not.toHaveTextContent('IDR 0');
     expect(payablesTile).not.toHaveTextContent('IDR 62.4M');
-    expect(screen.getByRole('region', { name: 'Receivables' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Receivables by age' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Ageing' })).toHaveTextContent('could not be loaded');
   });
 
@@ -320,13 +320,14 @@ describe('Finance hub', () => {
     renderHub();
 
     expect(screen.getByRole('heading', { name: 'Finance', level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Overdue · 5 invoices· IDR\s45,000,000/ })).toBeInTheDocument();
+    // Intended change (#3358): the heading states the compact total and the word "outstanding"; the exact amount stays on hover.
+    expect(screen.getByRole('heading', { name: /Overdue · 5 invoices·\s?IDR\s45M outstanding/ })).toBeInTheDocument();
     expect(screen.queryByText(/\.00\b/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Receivables' })).toHaveAttribute('href', '/finance/receivables');
     expect(screen.getByRole('link', { name: 'Open Payables' })).toHaveAttribute('href', '/finance/payables');
     expect(screen.getByRole('link', { name: 'Open Reports' })).toHaveAttribute('href', '/finance/reports');
     expect(screen.getAllByText('Receivables').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Payables').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Payables by age').length).toBeGreaterThan(0);
     expect(screen.getByText('through Oct 2026')).toBeInTheDocument();
     // The foreign currency is a separate footer fact, with both amounts available in full.
     const payables = screen.getByRole('link', { name: 'Open Payables' }).parentElement as HTMLElement;
@@ -346,7 +347,8 @@ describe('Finance hub', () => {
   it('L6: each overdue and supplier figure is shown once on the hub', () => {
     renderHub();
     // Overdue is owned by the attention block; payables by the Payables area card.
-    expect(screen.getAllByText(/45,000,000/)).toHaveLength(1);
+    expect(screen.getAllByText(/IDR\s45M outstanding/)).toHaveLength(1);
+    expect(screen.getByTitle(/45,000,000/)).toBeInTheDocument();
     expect(screen.getAllByText(/62,400,000/)).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Open Payables' }).parentElement).toHaveTextContent('IDR 62.4M');
     expect(screen.getByText(/1 unpaid supplier invoices?/)).toBeInTheDocument();
@@ -379,17 +381,20 @@ describe('Finance hub', () => {
     expect(ageing.parentElement).toBe(trend.parentElement);
     expect(trend.compareDocumentPosition(ageing) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(ageing.compareDocumentPosition(screen.getByTestId('finance-hub-claims-board-link')) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    expect(screen.getByRole('region', { name: 'Receivables' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Payables' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Receivables by age' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Payables by age' })).toBeInTheDocument();
     expect(screen.getAllByTestId('ageing-bar-IDR')).toHaveLength(2);
     expect(screen.getByRole('heading', { name: /Waiting on Finance/ })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Finance areas' }).children).toHaveLength(4);
     const firstRow = screen.getByTestId('finance-hub-first-row');
     const [left] = Array.from(firstRow.children) as HTMLElement[];
+    // The picture's order: the first row holds waiting and orders to receive; Off track follows it, full width.
     const attention = screen.getByRole('region', { name: 'Finance attention' });
     const waiting = screen.getByTestId('finance-hub-waiting');
     expect(waiting.compareDocumentPosition(attention) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    expect(left).toContainElement(attention);
+    expect(left).toContainElement(waiting);
+    expect(firstRow).not.toContainElement(attention);
+    expect(firstRow.compareDocumentPosition(attention) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(screen.getByRole('region', { name: 'Finance areas' }).compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(firstRow.compareDocumentPosition(trend) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(ageing.parentElement).toBe(trend.parentElement);
@@ -397,7 +402,7 @@ describe('Finance hub', () => {
     expect(within(trend).getByText('Invoiced, excl. tax')).toBeInTheDocument();
     expect(within(trend).getByText('Collected')).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
-    expect(within(screen.getByRole('region', { name: 'Receivables' })).getByText(/38[,.]?200[,.]?000/)).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Receivables by age' })).getByText(/38[,.]?200[,.]?000/)).toBeInTheDocument();
   });
 
   it('AC-1405-HUB-005: Executive sees no finance action controls while the read-only waiting list remains visible', () => {
@@ -435,7 +440,7 @@ describe('Finance hub', () => {
     position.payablesUnknownCount = 1;
     state.position = position;
     render(<MemoryRouter><FinanceHub /></MemoryRouter>);
-    const ageing = screen.getByRole('region', { name: 'Payables' });
+    const ageing = screen.getByRole('region', { name: 'Payables by age' });
     expect(within(ageing).getByTestId('ageing-bucket-IDR-over90')).toHaveTextContent('+ 1 balance unknown');
   });
 
@@ -454,7 +459,7 @@ describe('Finance hub', () => {
     state.role = 'Executive';
     render(<MemoryRouter><FinanceHub /></MemoryRouter>);
 
-    const receivables = screen.getByRole('region', { name: 'Receivables' });
+    const receivables = screen.getByRole('region', { name: 'Receivables by age' });
     expect(within(receivables).getByTestId('ageing-bucket-IDR-notDue')).toHaveTextContent('IDR 400,000');
     const over90 = within(receivables).getByTestId('ageing-bucket-IDR-over90');
     expect(over90).toHaveTextContent('1 balance unknown');
@@ -472,7 +477,7 @@ describe('Finance hub', () => {
     state.role = 'Executive';
     render(<MemoryRouter><FinanceHub /></MemoryRouter>);
 
-    const receivables = screen.getByRole('region', { name: 'Receivables' });
+    const receivables = screen.getByRole('region', { name: 'Receivables by age' });
     const noDueDate = within(receivables).getByTestId('ageing-bucket-IDR-noDueDate');
     expect(noDueDate).toHaveTextContent('No due date');
     expect(noDueDate).toHaveTextContent('1 invoice');
@@ -489,14 +494,13 @@ describe('Finance hub', () => {
     state.role = 'Executive';
     render(<MemoryRouter><FinanceHub /></MemoryRouter>);
 
-    const receivables = screen.getByRole('region', { name: 'Receivables' });
-    const payables = screen.getByRole('region', { name: 'Payables' });
+    const receivables = screen.getByRole('region', { name: 'Receivables by age' });
+    const payables = screen.getByRole('region', { name: 'Payables by age' });
     expect(within(receivables).getByTestId('ageing-bar-IDR')).toHaveAttribute('data-scale-max', '100');
     expect(within(payables).getByTestId('ageing-bar-IDR')).toHaveAttribute('data-scale-max', '1000000');
-    const zeroBucket = within(receivables).getByTestId('ageing-bucket-IDR-d1_30').querySelector('.tabular');
-    const positiveBucket = within(receivables).getByTestId('ageing-bucket-IDR-notDue').querySelector('.tabular');
+    const zeroBucket = within(receivables).getByTestId('ageing-bucket-IDR-d1_30').querySelector('[data-figure-tier]');
+    const positiveBucket = within(receivables).getByTestId('ageing-bucket-IDR-notDue').querySelector('[data-figure-tier]');
     expect(zeroBucket).toHaveClass('text-muted-foreground');
-    expect(zeroBucket).toHaveClass('font-normal');
     expect(zeroBucket).not.toHaveClass('font-semibold');
     expect(positiveBucket).not.toHaveClass('text-muted-foreground');
   });

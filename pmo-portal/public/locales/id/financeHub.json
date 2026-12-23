@@ -107,7 +107,17 @@
         "due": "Jatuh tempo {{date}}",
         "ofGross": "dari {{amount}}",
         "headingCount_one": "Jatuh tempo · {{count}} invoice",
-        "headingCount_other": "Jatuh tempo · {{count}} invoice"
+        "headingCount_other": "Jatuh tempo · {{count}} invoice",
+        "tableName": "Invoice lewat jatuh tempo",
+        "colClient": "Klien · invoice",
+        "colProject": "Proyek",
+        "colDue": "Jatuh tempo",
+        "colOverdue": "Terlambat",
+        "colOutstanding": "Sisa",
+        "colTotal": "Total invoice",
+        "daysShort_one": "{{count}} hari",
+        "daysShort_other": "{{count}} hari",
+        "outstandingTotal": "{{amount}} sisa"
       },
       "waiting": {
         "draftsApprove_one": "{{count}} draf untuk disetujui",
@@ -218,7 +228,23 @@
       "supplier": "Kelompokkan menurut: Supplier",
       "project": "Kelompokkan menurut: Proyek"
     },
-    "invoiceAgeContext": "sejak tanggal invoice supplier"
+    "invoiceAgeContext": "sejak tanggal invoice supplier",
+    "ordersToReceive": {
+      "title": "Pesanan pembelian yang perlu diterima",
+      "colOrder": "Pesanan pembelian · Supplier",
+      "colAction": "Aksi",
+      "receive": "Terima",
+      "open": "Buka",
+      "receiveOrder": "Terima {{number}}",
+      "openOrder": "Buka {{number}}",
+      "none": "Tidak ada yang menunggu untuk diterima.",
+      "showing": "Menampilkan {{shown}} dari {{total}}",
+      "openReceiving": "Buka penerimaan"
+    },
+    "receivablesByAge": "Piutang menurut umur",
+    "receivablesByAgeCaption": "Hari lewat jatuh tempo, termasuk pajak",
+    "payablesByAge": "Utang menurut umur",
+    "payablesByAgeCaption": "Hari sejak invoice supplier dicatat atau terakhir diperbarui"
   },
   "nav": {
     "finance": "Keuangan",
