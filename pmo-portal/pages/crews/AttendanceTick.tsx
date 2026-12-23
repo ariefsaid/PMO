@@ -433,7 +433,7 @@ export const AttendanceTick: React.FC = () => {
   const holds = useReleaseHolds(workOrderId ? date : null);
   const heldKey = (day.data ?? []).map((d) => `${d.id}:${d.status}:${d.hours}`).join('|');
   return (
-    <div className="space-y-6 max-sm:pb-24">
+    <div className="space-y-6 px-3 pb-3 max-sm:pb-24">
       {canApprove && <AwaitingApproval />}
       <div className={`grid grid-cols-[minmax(0,1fr)_9.5rem] gap-4 ${crews.length > 1 ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,2fr)]' : 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'}`}>
         <WorkOrderPicker id="attendance-work-order" remember value={workOrderId} onChange={(v) => setFilters({ wo: v ?? '', crew: '' })} />

@@ -93,7 +93,7 @@ const AttendanceRate: React.FC = () => {
       cell: () => (targetValue === null ? '—' : formatPercent(targetValue / 100, 2)) },
   ];
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 px-3 pb-3">
       <div className="grid gap-4 sm:grid-cols-[minmax(0,200px)_minmax(0,200px)]">
         <DateField label={t('crews:rate.from', 'From')} value={from} max={to} onChange={setFrom} />
         <DateField label={t('crews:rate.to', 'To')} value={to} min={from} max={today} onChange={setTo} />
