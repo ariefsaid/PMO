@@ -92,8 +92,14 @@ test('AC-SPC-020 validated vendor-crew work is certified at the agreed rate, app
 
   // A different person (Finance) approves and bills.
   await signIn(page, 'finance@acme.test');
+  await page.goto('/subcontract-certificates');
+    await expect(page.getByText(/Bulk decisions are unavailable|Keputusan massal tidak tersedia/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Approve selected|Setujui yang dipilih/i })).toHaveCount(0);
   await page.goto(certificateUrl);
   await expect(page.getByTestId('spc-status')).toHaveAttribute('data-status', 'submitted', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'More certificate actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Return' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Approve' }).click();
   await expect(page.getByTestId('spc-status')).toHaveAttribute('data-status', 'approved', { timeout: 15_000 });
   await page.getByRole('button', { name: 'Create bill' }).click();

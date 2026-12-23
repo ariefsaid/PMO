@@ -333,7 +333,7 @@ describe('SalesInvoiceApprovalSection (#784)', () => {
     h.isError = true;
     const user = userEvent.setup();
     renderSection();
-    expect(screen.getByText("Couldn't load invoices awaiting you")).toBeInTheDocument();
+    expect(screen.getByText('Invoices awaiting you could not be loaded.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /retry/i }));
     expect(h.refetch).toHaveBeenCalled();
   });
@@ -347,5 +347,27 @@ describe('SalesInvoiceApprovalSection (#784)', () => {
     await user.click(screen.getByRole('button', { name: 'Approve invoice' }));
     expect(await findToastAnnouncement('alert', /approver must differ from author/)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Customer invoices awaiting you' })).toHaveTextContent('Site survey');
+  });
+
+  it('selectedInvoiceId isolates a single draft when multiple drafts are awaiting approval', () => {
+    h.data = [
+      draft({ id: 'si-n1', customer_name: 'Acme Energy' }),
+      draft({ id: 'si-n2', customer_name: 'Borealis Marine' }),
+    ];
+    render(
+      <FinanceI18nTestProvider>
+        <ImpersonationProvider realRole="Finance">
+          <MemoryRouter>
+            <ToastProvider>
+              <SalesInvoiceApprovalSection selectedInvoiceId="si-n2" />
+            </ToastProvider>
+          </MemoryRouter>
+        </ImpersonationProvider>
+      </FinanceI18nTestProvider>,
+    );
+    const section = screen.getByRole('region', { name: 'Customer invoices awaiting you' });
+    expect(section).toHaveTextContent('Customer invoices awaiting you (1)');
+    expect(section).toHaveTextContent('Borealis Marine');
+    expect(section).not.toHaveTextContent('Acme Energy');
   });
 });

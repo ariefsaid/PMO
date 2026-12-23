@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
-import type { TaskTemplateInput, TemplatePickerPage, TemplateRecordType } from '@/src/lib/db/taskTemplates';
+import type { TaskTemplateDetail, TaskTemplateInput, TemplatePickerPage, TemplateRecordType } from '@/src/lib/db/taskTemplates';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 
@@ -23,7 +23,9 @@ export function useSaveTaskTemplate() {
   };
   const save = useMutation({ mutationFn: ({ id, input }: { id: string | null; input: TaskTemplateInput }) => repositories.taskTemplate.save(id, input), onSuccess: invalidate });
   const archive = useMutation({ mutationFn: (id: string) => repositories.taskTemplate.archive(id), onSuccess: invalidate });
-  return { save, archive };
+  const saveIfUnchanged = useMutation({ mutationFn: ({ before, input }: { before: TaskTemplateDetail; input: TaskTemplateInput }) => repositories.taskTemplate.saveIfUnchanged(before, input), onSuccess: invalidate });
+  const archiveIfUnchanged = useMutation({ mutationFn: (before: TaskTemplateDetail) => repositories.taskTemplate.archiveIfUnchanged(before), onSuccess: invalidate });
+  return { save, archive, saveIfUnchanged, archiveIfUnchanged };
 }
 
 const DEBOUNCE_MS = 250;

@@ -15,8 +15,9 @@ import { useSiteReportPickerPages, useSiteReportPickerSearch } from './useSiteRe
 import { useDailySiteReportMutations } from '@/src/hooks/useDailySiteReports';
 import { useCrews } from '@/src/hooks/useCrews';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
-import { trackFormOutcome, trackFormRetried } from '@/src/lib/analytics';
+import { safeTrack, trackFormOutcome, trackFormRetried, trackJobStarted } from '@/src/lib/analytics';
 import { orgDayNow as todayIso } from '@/src/hooks/useOrgToday';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { clearNewReportChoices, clearNewReportRequestId, loadNewReportChoices, newReportRequestId, saveNewReportChoices } from './siteReportDraftStore';
 
 const orderOption = (order: DsrWorkOrderChoice) => ({
@@ -34,6 +35,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
   const orgId = currentUser?.org_id;
   const crews = useCrews();
   const formScope = orgId && currentUser?.id ? { orgId, userId: currentUser.id } : null;
+  useEffect(() => { safeTrack(() => trackJobStarted('CF-FC-1')); }, []);
   // The choices come back after an interruption (a reload, a closed tab). Only "Start over" or a confirmed create removes them.
   const [saved] = useState(() => (formScope ? loadNewReportChoices(formScope) : null));
   const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(saved?.project ?? null);
@@ -130,6 +132,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!workOrderId || !workDate) return;
+    if (workDate > todayIso()) { focusFirstInvalid(); return; } // the message is at the field; nothing is sent
     if (error) trackFormRetried('new-site-report', 'site-reports');
     setError(null);
     const scope = orgId && currentUser?.id ? { orgId, userId: currentUser.id, workOrderId, workDate } : null;
@@ -156,6 +159,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
       onClose={onClose}
       formSurface="new-site-report"
       module="site-reports"
+      appValidates
       submitDisabled={!workOrderId || !workDate}
       loading={save.isPending}
       submitError={error ? { headline: error } : null}
@@ -198,17 +202,18 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
             moreLabel: t('new.moreWorkOrders', 'Show more work orders'),
           }}
         />
-        <DateField label={t('new.date', 'Work date')} required value={workDate} onChange={setWorkDate} max={todayIso()} />
+        <DateField label={t('new.date', 'Work date')} required value={workDate} onChange={setWorkDate} max={todayIso()}
+          error={workDate > todayIso() ? t('new.dateFuture', 'The work date cannot be in the future.') : undefined} />
         {/* A loaded empty list hides the picker (no crews to choose); a pending or failed read keeps it, with its own loading or Retry. */}
         {(crews.isPending || crews.isError || (crews.data ?? []).length > 0) && (<>
           <CrewPicker id={crewField} value={crewId} crews={crews.data ?? []}
             read={{ pending: crews.isPending, error: crews.isError, retry: () => { if (!crews.isFetching) void crews.refetch(); } }}
             onChange={(v) => { setPickedCrew(v); if (v) setPickedPerson(''); }} />
-          {crews.isError && feedback(crewField, crews, t('new.crewsError', "Couldn't load crews."), t('new.loadingCrew', 'Loading crew…'))}
+          {crews.isError && feedback(crewField, crews, t('new.crewsError', 'Crews could not be loaded.'), t('new.loadingCrew', 'Loading crew…'))}
         </>)}
         <PersonPicker id={personField} value={pickedPerson} people={people.data ?? []}
           read={{ pending: people.isPending, error: false, retry: () => undefined }}
-          helper={feedback(personField, people, t('new.peopleError', "Couldn't load people."), t('new.loadingPeople', 'Loading people…'))}
+          helper={feedback(personField, people, t('new.peopleError', 'People could not be loaded.'), t('new.loadingPeople', 'Loading people…'))}
           disabled={Boolean(crewId) || people.isError}
           onChange={(v) => { setPickedPerson(v); if (v) setPickedCrew(''); }} />
       </FormGrid>

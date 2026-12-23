@@ -40,6 +40,7 @@
     "projectLevel": "Project-level orders (no work order named)"
   },
   "warning": {
+    "anonymousSupplier": "Supplier",
     "lead": "Supplier warning",
     "body": "is {{status}} and has an open order on this work order.",
     "purchaseBody": "is {{status}}."

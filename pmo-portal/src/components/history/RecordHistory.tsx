@@ -7,6 +7,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { RecordEmptyState } from '@/src/components/blocks/RecordEmptyState';
 import { useRecordHistory } from '@/src/hooks/useRecordHistory';
 import { useAuth } from '@/src/auth/useAuth';
+import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import type { HistoryEvent, FieldChange, HistoryNameKind } from '@/src/lib/repositories/types';
 import { formatCurrency, formatDay, formatDateTime, formatMonthYear, formatNumber } from '@/src/lib/format';
@@ -18,6 +19,7 @@ import {
 import { groupHistoryEvents, historyEventSummary } from './historyPresentation';
 import { useHistoryRefs, type RefMaps } from './useHistoryRefs';
 import { useHistoryEnumLabel } from './useHistoryEnumLabel';
+import { redactWorkOrderHistory } from './workOrderHistoryPrivacy';
 
 /**
  * Capture started with migration 0260, deployed in October 2026. The empty state names the month, not
@@ -26,6 +28,8 @@ import { useHistoryEnumLabel } from './useHistoryEnumLabel';
 const HISTORY_BEGINS = new Date(2026, 9, 1);
 
 interface RecordHistoryProps {
+  /** Redact values in the work order timeline for viewers without price access. */
+  hideAmounts?: boolean;
   deferReferences?: boolean;
   referencesReady?: boolean;
   entityType: string;
@@ -332,37 +336,40 @@ function entityIdsOf(events: HistoryEvent[], entityType: string): string[] {
 /**
  * Read-only change history of one record (spec D5 / FR-CHG-010..012): newest first, one group per save
  * (`Actor · time`, then `Label: old → new` per field), 50 per page with "Load older". Visibility is the
- * record's own RLS (the RPC); the FE filters nothing on its behalf and sends no org_id.
+ * record's own RLS (the RPC); the client sends no org_id and redacts the work-order view when prices are hidden.
  */
 export const RecordHistory: React.FC<RecordHistoryProps> = ({
-  entityType, entityId, includeChildren = false, kindFilters = false, kind: controlledKind, activity = false, onCountChange, onLoadingChange, deferReferences = false, referencesReady = true,
+  entityType, entityId, includeChildren = false, kindFilters = false, kind: controlledKind, activity = false, hideAmounts = entityType === 'work_order', onCountChange, onLoadingChange, deferReferences = false, referencesReady = true,
 }) => {
   const afterFirstData = useAfterFirstData();
   const { t } = useTranslation();
   const { currentUser } = useAuth();
+  const maySeePrices = useMaySeePrices();
+  const shouldHideAmounts = hideAmounts || (entityType === 'work_order' && (typeof window === 'undefined' || !maySeePrices));
   const [ownKind, setOwnKind] = useState('all');
   const kindKey = controlledKind ?? ownKind;
   const entityTypes = KIND_FILTERS.find((k) => k.key === kindKey)?.types ?? null;
   const q = useRecordHistory({ entityType, entityId, includeChildren, entityTypes });
   const readKey = JSON.stringify([currentUser?.org_id ?? null, entityType, entityId, includeChildren, entityTypes]);
   const filters = useMemo(() => filterLabels(t), [t]);
-  const events = useMemo(() => q.data?.pages.flatMap((p) => p.events) ?? [], [q.data]);
+  const pages = useMemo(() => (q.data?.pages ?? []).map((page) => ({ ...page, events: shouldHideAmounts ? page.events.map(redactWorkOrderHistory) : page.events })), [q.data, shouldHideAmounts]);
+  const events = useMemo(() => pages.flatMap((p) => p.events), [pages]);
   useEffect(() => {
     onCountChange?.(q.isPending || q.isError ? null : events.length, Boolean(q.hasNextPage));
   }, [events.length, onCountChange, q.hasNextPage, q.isError, q.isPending]);
   const groups = useMemo(
-    () => q.data?.pages.flatMap((page) => groupHistoryEvents(page.events)) ?? [],
-    [q.data],
+    () => pages.flatMap((page) => groupHistoryEvents(page.events)),
+    [pages],
   );
-  const companyIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => companyIdsOf(page.events)), [q.data]);
-  const profileIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => profileIdsOf(page.events)), [q.data]);
-  const taskIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => taskIdsOf(page.events)), [q.data]);
-  const milestoneIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => milestoneIdsOf(page.events)), [q.data]);
-  const workOrderIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => workOrderIdsOf(page.events)), [q.data]);
-  const procurementIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => procurementIdsOf(page.events)), [q.data]);
-  const budgetVersionIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => entityIdsOf(page.events, 'budget_version')), [q.data]);
-  const budgetLineIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => entityIdsOf(page.events, 'budget_line_item')), [q.data]);
-  const recordIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => {
+  const companyIdsByPage = useMemo(() => pages.map((page) => companyIdsOf(page.events)), [pages]);
+  const profileIdsByPage = useMemo(() => pages.map((page) => profileIdsOf(page.events)), [pages]);
+  const taskIdsByPage = useMemo(() => pages.map((page) => taskIdsOf(page.events)), [pages]);
+  const milestoneIdsByPage = useMemo(() => pages.map((page) => milestoneIdsOf(page.events)), [pages]);
+  const workOrderIdsByPage = useMemo(() => pages.map((page) => workOrderIdsOf(page.events)), [pages]);
+  const procurementIdsByPage = useMemo(() => pages.map((page) => procurementIdsOf(page.events)), [pages]);
+  const budgetVersionIdsByPage = useMemo(() => pages.map((page) => entityIdsOf(page.events, 'budget_version')), [pages]);
+  const budgetLineIdsByPage = useMemo(() => pages.map((page) => entityIdsOf(page.events, 'budget_line_item')), [pages]);
+  const recordIdsByPage = useMemo(() => pages.map((page) => {
     const ids: Partial<Record<HistoryNameKind, string[]>> = {};
     for (const event of page.events) {
       if (event.entityType === 'sales_invoice') {
@@ -377,7 +384,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
       }
     }
     return ids;
-  }), [q.data]);
+  }), [pages]);
   // SUB-G: kind chips only earn their place when the loaded events span two kinds, or a filter is on
   // (a filtered list is one kind by construction, and the chips are the way back to "All"). A caller
   // that owns the one filter row (the Activity drawer) gets no chips here.
@@ -424,7 +431,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
       ) : q.isError ? (
         <ListState
           variant="error"
-          title={t('history.error', "Couldn't load history")}
+          title={t('history.error', 'History could not be loaded.')}
           onRetry={() => void q.refetch()}
           retryLabel={t('history.retry', 'Retry')}
         />

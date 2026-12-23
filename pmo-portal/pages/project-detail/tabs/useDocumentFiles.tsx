@@ -1,3 +1,4 @@
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -166,6 +167,7 @@ export function useDocumentFiles(
       a.href = url;
       a.download = doc.file_path.split('/').pop() || 'file';
       a.click();
+      safeTrack(() => trackJobDone('ENG-12'));
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
       toast(headline, detail, 'warning');
@@ -180,7 +182,7 @@ export function useDocumentFiles(
       statusLabel('document', doc.status, t),
     ].filter(Boolean).join(' · ');
     const target = projectRegisterTarget(doc, (path, opts) => repositories.document.getSignedUrl(path, opts), detail);
-    if (target) { viewer.open(target); return; }
+    if (target) { safeTrack(() => trackJobDone('ENG-12')); viewer.open(target); return; }
     if (projectReference(doc)?.web_url) toast(t('m365Documents.cell.openRefused', 'This Microsoft link cannot be opened.'), undefined, 'warning');
   };
 

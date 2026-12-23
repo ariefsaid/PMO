@@ -83,6 +83,25 @@ describe('AC-LOAN-010 crew loans card', () => {
     expect(screen.getByTestId('crew-loans-who')).toHaveTextContent('Only people who manage crews');
   });
 
+  it('a loan ending before it starts: the browser does not stop the press, the message is at the end date, focus is there and nothing is sent', async () => {
+    const user = userEvent.setup();
+    h.schedule = [{ valid_from: '2026-03-01', valid_to: null }];
+    h.lend.mockClear();
+    view();
+    await fillLoanSpan(user);
+    const dialog = within(screen.getByRole('dialog'));
+    const to = dialog.getByLabelText(/^To/);
+    await user.clear(to);
+    await user.type(to, '2026-03-01');
+    await user.tab();
+    const lend = dialog.getByRole('button', { name: 'Lend worker' });
+    expect(lend.closest('form')).toHaveAttribute('novalidate');
+    await user.click(lend);
+    expect(to).toHaveAccessibleDescription(/Choose a date on or after/);
+    await waitFor(() => expect(to).toHaveFocus());
+    expect(h.lend).not.toHaveBeenCalled();
+  });
+
   it('AC-SD-002: refuses a loan when the host crew is on no work order, naming the crew', async () => {
     const user = userEvent.setup();
     h.schedule = [];

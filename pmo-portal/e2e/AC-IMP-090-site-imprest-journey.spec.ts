@@ -320,7 +320,12 @@ test('AC-IMP-090 the custodian requests replenishment of settled receipts', asyn
   await expect(page.getByTestId('figure-receipts')).toContainText(/500[.,]000/, {
     timeout: 20_000,
   });
-  await page.getByRole('button', { name: 'Request top-up' }).click();
+  const header = page.getByTestId('record-header');
+  await expect(header.getByText('Cash in hand')).toBeVisible();
+  await header.getByRole('button', { name: 'More actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Record count' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await header.getByRole('button', { name: 'Request top-up' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Request top-up' }).click();
   await expect(page.getByRole('button', { name: 'Request top-up' })).toHaveCount(0, {
     timeout: 15_000,
@@ -429,10 +434,16 @@ test('AC-IMP-090 the project approver cannot decide an out-of-plan claim', async
   const claimUrl = await prepareOutOfPlanClaim({ projectId, floatId, tag });
   // The project approver is not in the senior route: no Approve. The senior approver (Admin) decides it.
   await signIn(page, 'exec@acme.test');
-  await page.goto('/approvals');
+  await page.goto(`/approvals?q=${encodeURIComponent(`${tag} out of plan`)}`);
   await expect(page).toHaveURL(/\/approvals/);
-  await expect(page.getByTestId('approvals-loading')).not.toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(`${tag} out of plan`)).toHaveCount(0); // the project approver's inbox does not list it
+  await expect(
+    page.getByTestId('approvals-caught-up').or(page.getByTestId('approvals-queue-region')),
+  ).toBeVisible({ timeout: 15_000 });
+  const waitingCount = page.getByTestId('approvals-waiting-count');
+  if (await waitingCount.isVisible()) {
+    await expect(waitingCount).not.toHaveText('—', { timeout: 15_000 });
+  }
+  await expect(page.getByTestId('approvals-queue-region').getByRole('button').filter({ hasText: `${tag} out of plan` })).toHaveCount(0); // the project approver's inbox does not list it
   await page.goto(claimUrl);
   await expect(page.getByTestId('imprest-exception-note')).toContainText('Out of plan', {
     timeout: 15_000,
@@ -445,8 +456,12 @@ test('AC-IMP-090 the senior approver discovers and decides the out-of-plan claim
 }) => {
   const claimUrl = await prepareOutOfPlanClaim({ projectId, floatId, tag });
   await signIn(page, 'admin@acme.test');
-  await page.goto('/approvals');
-  const inboxRow = page.locator('li', { hasText: `${tag} out of plan` });
+  await page.goto(`/approvals?scope=expense&q=${encodeURIComponent(`${tag} out of plan`)}`);
+  const queueRow = page.getByTestId('approvals-queue-region').getByRole('button').filter({ hasText: `${tag} out of plan` });
+  await expect(queueRow).toBeVisible({ timeout: 15_000 });
+  await queueRow.click();
+  const inboxRow = page.getByTestId('approvals-preview-region');
+  await expect(inboxRow.getByRole('heading', { name: `${tag} out of plan`, exact: true })).toBeVisible();
   await expect(inboxRow).toContainText('Out of plan', { timeout: 15_000 }); // the deciding inbox lists it, tagged
   await page.goto(claimUrl);
   await page.getByRole('button', { name: /^(Approve|Setujui)$/ }).click();
@@ -457,4 +472,27 @@ test('AC-IMP-090 the senior approver discovers and decides the out-of-plan claim
   await expect(page.getByTestId('expense-status')).toHaveAttribute('data-status', 'Approved', {
     timeout: 15_000,
   });
+});
+
+
+test('AC-IMP-090 the senior approver rejects a claim from the decision queue with a reason', async ({ page }) => {
+  const claimUrl = await prepareOutOfPlanClaim({ projectId, floatId, tag });
+  const claimId = claimUrl.split('/').pop()!;
+  await signIn(page, 'admin@acme.test');
+  await page.goto(`/approvals?scope=expense&q=${encodeURIComponent(`${tag} out of plan`)}`);
+  const row = page.getByTestId('approvals-queue-region').getByRole('button').filter({ hasText: `${tag} out of plan` });
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await row.click();
+  const reject = page.getByTestId('decision-bar').getByRole('button', { name: /^(Reject|Tolak)$/ });
+  await expect(reject).toBeEnabled({ timeout: 15_000 });
+  await reject.click();
+  const dialog = page.getByRole('alertdialog');
+  await dialog.getByRole('textbox').fill('Please clarify the receipt');
+  await dialog.getByRole('button', { name: /^(Reject|Tolak)$/ }).click();
+  // The modal hides the queue from role queries while the mutation is pending.
+  await expect(dialog).not.toBeVisible({ timeout: 15_000 });
+  await expect(row).not.toBeVisible({ timeout: 15_000 });
+  const result = need('rejected claim', await admin!.from('expense_claims').select('status, rejection_notes').eq('id', claimId).single());
+  expect(result.status).toBe('Rejected');
+  expect(result.rejection_notes).toBe('Please clarify the receipt');
 });

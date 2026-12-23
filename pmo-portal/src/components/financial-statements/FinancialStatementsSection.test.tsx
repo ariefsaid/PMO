@@ -36,7 +36,7 @@ const labelsByLocale: Record<Locale, FinancialStatementsSectionProps['labels']> 
     unavailableDescription: 'Belum ada laporan lengkap untuk periode ini.',
     noActivity: 'Tidak ada aktivitas pada periode ini',
     noActivityDescription: 'Tidak ada aktivitas selama periode ini.',
-    error: 'Laporan keuangan tidak dapat dimuat',
+    error: 'Laporan keuangan tidak dapat dimuat.',
     errorDescription: 'Coba lagi. Jika masalah berlanjut, hubungi administrator.',
     retry: 'Coba lagi',
     updated: 'Diperbarui',

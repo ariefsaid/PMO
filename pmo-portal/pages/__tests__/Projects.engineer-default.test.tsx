@@ -151,7 +151,7 @@ describe('Projects page — Engineer default filter (B-11, AC-W2-IXD-009)', () =
     myTasksState.isPending = true;
     myTasksState.data = [];
     renderAsEngineer();
-    fireEvent.click(screen.getByRole('tab', { name: /^all$/i }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Status filter' }), { target: { value: 'All' } });
     expect(screen.getByText('Northwind ERP')).toBeInTheDocument();
     expect(screen.getByText('Acme Internal')).toBeInTheDocument();
   });
@@ -226,23 +226,20 @@ describe('Projects page — Engineer default filter (B-11, AC-W2-IXD-009)', () =
     vi.unstubAllGlobals();
   });
 
-  it('AC-W2-IXD-009: Engineer sees "My Projects" tab selected by default', () => {
+  it('AC-W2-IXD-009: Engineer sees "My Projects" selected by default', () => {
     renderAsEngineer();
-    // "My Projects" filter tab should be selected (aria-selected=true or pressed state).
-    const myProjectsTab = screen.getByRole('tab', { name: /my projects/i });
-    expect(myProjectsTab).toHaveAttribute('aria-selected', 'true');
+    // The approved list has one toolbar row, so the views are the options of one select.
+    expect(screen.getByRole('combobox', { name: 'Status filter' })).toHaveValue('My Projects');
   });
 
-  it('AC-W2-IXD-009: "All" tab is NOT selected by default for Engineer', () => {
+  it('AC-W2-IXD-009: "All" is NOT selected by default for Engineer', () => {
     renderAsEngineer();
-    const allTab = screen.getByRole('tab', { name: /^all$/i });
-    expect(allTab).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('combobox', { name: 'Status filter' })).not.toHaveValue('All');
   });
 
   it('AC-W2-IXD-009: PM defaults to "All" (not "My Projects")', () => {
     renderAsPM();
-    const allTab = screen.getByRole('tab', { name: /^all$/i });
-    expect(allTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('combobox', { name: 'Status filter' })).toHaveValue('All');
   });
 
   it('AC-W2-IXD-009: Engineer "My Projects" shows projects they are ASSIGNED to (via tasks), not an empty PM-owned set', () => {

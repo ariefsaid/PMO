@@ -52,7 +52,7 @@ export const ActionItemView: React.FC<{ taskId: string }> = ({ taskId }) => {
   if (failed) {
     return (
       <div className={shell} data-testid="action-item-error">
-        {t('meetingDetail.minutes.actionError', "Couldn't load this action item.")}
+        {t('meetingDetail.minutes.actionError', 'This action item could not be loaded.')}
       </div>
     );
   }

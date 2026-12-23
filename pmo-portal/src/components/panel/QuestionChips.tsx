@@ -55,25 +55,20 @@ export const QuestionChips: React.FC<QuestionChipsProps> = ({
     <section
       aria-label={prompt}
       aria-live="polite"
-      className="rounded-xl border border-border bg-card p-4 text-sm shadow-sm"
+      className="rounded-xl border border-border bg-card p-3 text-panel shadow-xs"
     >
-      <div className="mb-3 flex items-start justify-between gap-3">
+      <div className="mb-2 flex items-start justify-between gap-3">
         <p className="font-medium text-foreground">{prompt}</p>
-        {stepCount > 1 && (
-          <span className="shrink-0 rounded-full bg-secondary px-2 py-1 text-xs tabular-nums text-secondary-foreground">
-            {t('question.step', { current: stepNumber, total: stepCount, defaultValue: '{{current}}/{{total}}' })}
-          </span>
-        )}
       </div>
 
       {isResolved && (
-        <p className="mb-3 text-sm text-muted-foreground">
+        <p className="mb-3 text-panel text-muted-foreground">
           {t('youAnswered', 'You answered: ')}<span className="font-medium text-foreground">{resolvedText ?? options.find((option) => option.id === selectedOptionId)?.label}</span>
         </p>
       )}
 
       {!isResolved && (
-        <fieldset disabled={controlsDisabled} className="space-y-1.5">
+        <fieldset disabled={controlsDisabled} className="space-y-0.5">
           <legend className="sr-only">{prompt}</legend>
           {options.map((option) => {
             const id = `${inputId}-${option.id}`;
@@ -81,7 +76,7 @@ export const QuestionChips: React.FC<QuestionChipsProps> = ({
               <label
                 key={option.id}
                 htmlFor={id}
-                className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2 text-foreground hover:bg-accent focus-within:ring-2 focus-within:ring-ring"
+                className="flex min-h-8 cursor-pointer items-center gap-3 rounded-sm px-2 py-1.5 text-foreground hover:bg-muted focus-within:ring-2 focus-within:ring-ring max-sm:min-h-11"
               >
                 <input
                   id={id}
@@ -98,8 +93,8 @@ export const QuestionChips: React.FC<QuestionChipsProps> = ({
           })}
 
           {allowFreeText && (
-            <div className="rounded-lg border border-border px-3 py-2 focus-within:ring-2 focus-within:ring-ring">
-              <label htmlFor={freeTextRadioId} className="flex min-h-7 cursor-pointer items-center gap-3 text-foreground">
+            <div className="rounded-sm px-2 py-1.5">
+              <label htmlFor={freeTextRadioId} className="flex min-h-8 cursor-pointer items-center gap-3 rounded-sm py-1 text-foreground hover:bg-muted focus-within:ring-2 focus-within:ring-ring max-sm:min-h-11">
                 <input
                   id={freeTextRadioId}
                   type="radio"
@@ -122,7 +117,7 @@ export const QuestionChips: React.FC<QuestionChipsProps> = ({
                   setChoice({ optionId: 'free-text' });
                 }}
                 onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); submit(); } }}
-                className="mt-2 h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+                className="mt-1 h-8 w-full rounded-sm border border-border bg-muted px-2.5 text-panel text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed max-sm:h-10 max-sm:text-base"
                 placeholder={t('answerPlaceholder', 'Type an answer…')}
               />
             </div>
@@ -130,26 +125,33 @@ export const QuestionChips: React.FC<QuestionChipsProps> = ({
         </fieldset>
       )}
 
-      {!isResolved && (
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            disabled={controlsDisabled}
-            onClick={() => onAnswer({ freeText: t('question.skipAnswer', 'Skip') })}
-            className="min-h-10 rounded-md px-3 text-sm text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {t('question.skip', 'Skip')}
-          </button>
-          <button
-            type="button"
-            disabled={!canContinue}
-            onClick={submit}
-            className="min-h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {t('question.continue', 'Continue')}
-          </button>
-        </div>
-      )}
+      <div className="mt-3 flex items-center justify-between gap-3">
+        {stepCount > 1 ? (
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {t('question.step', { current: stepNumber, total: stepCount, defaultValue: '{{current}}/{{total}}' })}
+          </span>
+        ) : <span />}
+        {!isResolved && (
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              disabled={controlsDisabled}
+              onClick={() => onAnswer({ freeText: t('question.skipAnswer', 'Skip') })}
+              className="h-8 rounded-sm px-2.5 text-panel text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 max-sm:h-11"
+            >
+              {t('question.skip', 'Skip')}
+            </button>
+            <button
+              type="button"
+              disabled={!canContinue}
+              onClick={submit}
+              className="h-8 rounded-sm bg-primary px-3 text-panel font-medium text-primary-foreground hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 max-sm:h-11"
+            >
+              {t('question.continue', 'Continue')}
+            </button>
+          </div>
+        )}
+      </div>
     </section>
   );
 };

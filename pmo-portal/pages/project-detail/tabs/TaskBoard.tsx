@@ -18,7 +18,7 @@ import { BoardDnd, DraggableCard, DroppableColumn } from '@/src/components/kanba
 import { useOptimisticMoves } from '@/src/components/kanban/useOptimisticMoves';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import { IDLE_PENDING_PUSH } from '@/src/lib/adapterSeam/pendingPush';
-import type { TaskWithRefs, TaskStatus } from '@/src/lib/db/tasks';
+import type { ProjectTabTask, TaskStatus } from '@/src/lib/db/tasks';
 import { formatDay } from '@/src/lib/format';
 import { BOARD_STATUSES, daysLate, isOverdue } from './taskViewModel';
 
@@ -41,11 +41,11 @@ const TaskCardMenu: React.FC<{ items: RowMenuItem[] }> = ({ items }) => {
 };
 
 interface TaskBoardProps {
-  tasks: TaskWithRefs[];
-  canSetStatus: (t: TaskWithRefs) => boolean;
-  onStatusChange: (t: TaskWithRefs, status: TaskStatus) => Promise<boolean>;
-  onActivate: (t: TaskWithRefs) => void;
-  rowMenu: (task: TaskWithRefs) => RowMenuItem[];
+  tasks: ProjectTabTask[];
+  canSetStatus: (t: ProjectTabTask) => boolean;
+  onStatusChange: (t: ProjectTabTask, status: TaskStatus) => Promise<boolean>;
+  onActivate: (t: ProjectTabTask) => void;
+  rowMenu: (task: ProjectTabTask) => RowMenuItem[];
   today: string;
   statusBusy: boolean;
   externallyOwned: boolean;
@@ -94,7 +94,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
       else moves.release(id);
     }
   };
-  const cardMenu = (task: TaskWithRefs): RowMenuItem[] => [
+  const cardMenu = (task: ProjectTabTask): RowMenuItem[] => [
     ...(canSetStatus(task) ? BOARD_STATUSES.filter((to) => to !== task.status).map((to) => ({
       label: t('projectDetail.tasks.moveTo', 'Move to {{status}}', { status: to }),
       disabled: statusBusy,

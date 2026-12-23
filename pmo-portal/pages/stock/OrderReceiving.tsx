@@ -1,9 +1,10 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import React, { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
+import { FormBar } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FieldError } from '@/src/components/blocks/form';
@@ -16,6 +17,7 @@ import { DateField } from '@/src/components/blocks/fields';
 import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { useAuth } from '@/src/auth/useAuth';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useOrderReceiving, useOrderReceivingEnabled, useReceivingOrderById, useReceivingOrders } from '@/src/hooks/useOrderReceiving';
@@ -24,7 +26,7 @@ import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { useRefusalLine } from '@/src/lib/refusals';
 import { orderReceivingRepository as repository } from '@/src/lib/repositories/orderReceiving';
 import type { ReceiptCount, ReceivingOrderChoice } from '@/src/lib/db/orderReceiving';
-import { formatQuantity, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, isPositiveDecimal, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { NO_QUALITY, qualityProblem, qualityWire, type QualityProblem, type QualityValue } from '@/src/lib/receiptQuality';
 import { OrderReceivingLines } from './OrderReceivingLines';
@@ -69,6 +71,10 @@ export default function OrderReceiving() {
   const { t } = useTranslation('stock');
   const [search, setSearch] = useSearchParams();
   const orderId = search.get('order') ?? '';
+  // STO-1 starts when an order is picked (or opened by link).
+  useEffect(() => {
+    if (orderId) safeTrack(() => trackJobStarted('STO-1'));
+  }, [orderId]);
   const [typed, setTyped] = useState('');
   const [query, setQuery] = useState('');
   useEffect(() => {
@@ -98,11 +104,13 @@ export default function OrderReceiving() {
   const may = usePermission();
   const refusal = useRefusalLine();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const day = useFxOrgDay(true);
   const [warehouse, setWarehouse] = useState('');
   const [date, setDate] = useState('');
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [checks, setChecks] = useState<Record<string, QualityValue>>({});
+  const [qtyErrors, setQtyErrors] = useState<Record<string, string>>({});
   const [problems, setProblems] = useState<Record<string, QualityProblem | null>>({});
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
@@ -135,9 +143,10 @@ export default function OrderReceiving() {
       lines: count ? count.lines.map((l) => ({ ...l, quantity: String(l.quantity) })) : Object.entries(quantities).filter(([, q]) => q !== '').map(([id, q]) => {
         const flagged = data?.lines.find((l) => l.id === id)?.needs_quality_check;
         const check = flagged ? qualityWire(checks[id] ?? NO_QUALITY) : null;
-        return { item_id: id, quantity: normalizeDecimal(q), ...(check ? { rejected: check.rejected, ...(check.rejectNote ? { reject_note: check.rejectNote } : {}) } : {}) };
+        return { item_id: id, quantity: readQuantity(q), ...(check ? { rejected: check.rejected, ...(check.rejectNote ? { reject_note: check.rejectNote } : {}) } : {}) };
       }),
       requestId: count?.id ?? requestId });
+    if (result.status === 'posted') safeTrack(() => trackJobDone('STO-1'));
     setMessage(t(result.status === 'posted' ? 'receiving.posted' : 'receiving.waiting'));
     if (!count) { setQuantities({}); setChecks({}); setProblems({}); setRequestId(crypto.randomUUID()); }
   });
@@ -145,11 +154,19 @@ export default function OrderReceiving() {
   const askToRecord = () => {
     const found: Record<string, QualityProblem | null> = {};
     for (const line of data?.lines ?? []) {
-      const q = normalizeDecimal(quantities[line.id] ?? '');
-      if (line.needs_quality_check && isPositiveDecimal(q)) found[line.id] = qualityProblem(q, checks[line.id] ?? NO_QUALITY);
+      const q = readQuantity(quantities[line.id] ?? '');
+      if (line.needs_quality_check && isPositiveDecimal(q)) found[line.id] = qualityProblem(quantities[line.id] ?? '', checks[line.id] ?? NO_QUALITY);
     }
+    // A wrong format is shown beside its field and nothing is sent; the button itself stays enabled.
+    const badFormat: Record<string, string> = {};
+    for (const line of data?.lines ?? []) {
+      const raw = quantities[line.id] ?? '';
+      if (raw.trim() !== '' && !isPositiveDecimal(readQuantity(raw))) badFormat[line.id] = t('form.errors.quantity');
+    }
+    setQtyErrors(badFormat);
+    if (Object.keys(badFormat).length > 0) focusFirstInvalid();
     setProblems(found);
-    if (Object.values(found).every((p) => p === null)) setConfirm(true);
+    if (Object.keys(badFormat).length === 0 && Object.values(found).every((p) => p === null)) setConfirm(true);
   };
   const initialOrders = query === '' && !orders.data;
   const pending = (initialOrders && orders.isPending) || warehouses.isPending || mine.isPending;
@@ -170,8 +187,20 @@ export default function OrderReceiving() {
     { key: 'rejected', header: t('quality.rejected'), align: 'num', cell: (r) => Number(r.line.rejected ?? 0) > 0
       ? <span className="tabular-nums whitespace-nowrap">{formatQuantity(String(r.line.rejected), getNumberLocale())}<span className="block text-control text-muted-foreground">{r.line.reject_note ?? ''}</span></span> : null },
   ];
-  const canRecord = !!warehouse && !!(date || day.day) && Object.values(quantities).some((q) => isPositiveDecimal(normalizeDecimal(q))) && !Object.values(quantities).some((q) => q !== '' && !isPositiveDecimal(normalizeDecimal(q)));
-  return <div className="space-y-6 pb-24 md:pb-0">
+  const lineCount = Object.values(quantities).filter((q) => q.trim() !== '').length;
+  const barReason = viewOnly ? t('form.viewOnly')
+    : pending ? t('form.bar.loadDetails')
+    : failure ? t('form.bar.retryDetails')
+      : !orderId ? t('form.bar.pickOrder')
+        : !warehouse ? t('form.receiveBar.pickWarehouse')
+          : !canReceive ? t('form.receiveBar.notKeeper')
+            : order.isPending ? t('form.bar.loadDetails')
+              : order.isError || !data ? t('form.bar.retryDetails')
+                : !(date || day.day) ? t('form.bar.enterDate')
+                  : !Object.values(quantities).some((q) => q.trim()) ? t('form.receiveBar.enterQuantity')
+                    : undefined;
+  const ready = !barReason && canReceive;
+  return <div className="flex flex-col gap-6 pb-24 md:pb-0">
     <PageHeader title={t('receiving.title')} action={<OrderReceivingSetting />} />
     {pending ? <ListState variant="loading" rows={3} /> : failure ? <div role="alert" className="space-y-2"><p>{t('receiving.loadError')}</p><Button variant="outline" disabled={orders.isFetching} onClick={() => { retryOrders(); void warehouses.refetch(); void mine.refetch(); }}>{t('receiving.retry')}</Button></div> : <>
       <div className="grid gap-4 md:grid-cols-3">
@@ -199,16 +228,17 @@ export default function OrderReceiving() {
       {typed.trim() === '' && query === '' && orders.isSuccess && orderOptions.length === 0 && <p className="text-control text-muted-foreground">{t('receiving.noOrders')}</p>}
       {orderId && (order.isPending ? <ListState variant="loading" rows={3} /> : order.isError ? <div role="alert" className="space-y-2"><p>{t('receiving.loadError')}</p><Button variant="outline" onClick={() => void order.refetch()}>{t('receiving.retry')}</Button></div> : data && <>
         <OrderReceivingLines lines={data.lines} purchaser={data.purchaser} quantities={quantities} disabled={busy || viewOnly}
-          onChange={(id, q) => setQuantities((old) => ({ ...old, [id]: q }))} checks={checks} onCheck={(id, v) => setChecks((old) => ({ ...old, [id]: v }))} problems={problems}
+          errors={qtyErrors} onChange={(id, q) => { setQuantities((old) => ({ ...old, [id]: q })); setQtyErrors((old) => { const { [id]: _gone, ...rest } = old; return rest; }); }} checks={checks} onCheck={(id, v) => setChecks((old) => ({ ...old, [id]: v }))} problems={problems}
           mapping={(line) => editable
             ? <ItemPicker id={`mapping-${line.id}`} hideLabel label={`${t('receiving.stockItem')} · ${line.name}`} value={line.stock_item_id} onChange={(id) => void run(() => repository.map(line.id, id))} />
             : line.stock_name && <span className="text-control text-muted-foreground">{line.stock_name}</span>}
           rowMenu={editable ? (line) => line.stock_item_id && !data.requests.some((r) => r.lines.some((l) => l.item_id === line.id))
             ? [{ label: t('receiving.clearMapping'), onClick: () => void run(() => repository.map(line.id, null)), disabled: busy }] : undefined : undefined} />
-        {canReceive && <MobileActionBar className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 flex justify-end border-t border-border bg-background p-3 md:static md:z-auto md:border-0 md:bg-transparent md:p-0">
-          <Button variant="primary" className="w-full md:w-auto" loading={busy} disabled={!canRecord} onClick={askToRecord}>{t('receiving.record')}</Button>
-        </MobileActionBar>}
-        {data.requests.length > 0 && <section className="space-y-3" aria-label={t('receiving.receipts')}>
+
+      </>)}
+    </>}
+    <FormBar submitLabel={ready ? t('receiving.recordCount', { count: lineCount }) : t('receiving.record')} cancelLabel={t('receiving.cancel')} onCancel={() => navigate('/stock/documents')} onSubmit={askToRecord} loading={busy} disabled={!ready} reason={barReason} />
+    {!pending && !failure && orderId && !order.isPending && !order.isError && data && data.requests.length > 0 && <section className="space-y-3" aria-label={t('receiving.receipts')}>
           <h2 className="text-base font-semibold">{t('receiving.receipts')}</h2>
           <DataTable<ReceiptRow> rows={receiptRows} columns={receiptColumns} rowKey={(r) => r.key} tableId="order-receiving-receipts" accessibleName={t('receiving.receipts')} embedded cardValuesEnd
             groupBy={(r) => r.count.id} groupHeaderSpan
@@ -218,8 +248,6 @@ export default function OrderReceiving() {
               {receiptActions(count)}
             </div>; }} />
         </section>}
-      </>)}
-    </>}
     <FieldError>{error}</FieldError><p role="status" className="text-control">{message}</p>
     <ConfirmDialog open={confirm} title={t('receiving.confirm')} description={t('receiving.confirmBody')} confirmLabel={t('receiving.record')} cancelLabel={t('receiving.cancel')} onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); void post(); }} />
     <ConfirmDialog open={!!decision} title={t(decision?.reverse ? 'receiving.reverse' : 'receiving.approve')} description={<TextField id="receipt-decision-reason" label={t('receiving.reason')} value={reason} onChange={setReason} />} confirmLabel={t('receiving.confirmAction')} cancelLabel={t('receiving.cancel')} confirmDisabled={!reason.trim() || busy} onCancel={() => setDecision(null)} onConfirm={() => { if (!decision) return; const d = decision; setDecision(null); void run(() => d.reverse ? repository.reverse(d.count.id, reason) : repository.approve(d.count.id, reason)); }} />

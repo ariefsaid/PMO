@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within, act } from '@testing-library/react';
+import { render, screen, act } from '@testing-library/react';
 import { toast as sonnerToast } from 'sonner';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -159,19 +159,14 @@ describe('ProjectDetailHeader — the quiet contract-value lock button (ux/1110 
     expect(screen.queryByTestId('contract-value-lock-reason')).not.toBeInTheDocument();
   });
 
-  it('the compact (phone/drawer) header carries the same quiet lock button and reason lane', async () => {
-    render(
-      <MemoryRouter>
-        <ToastProvider>
-          <ProjectDetailHeader project={onHand} compact />
-        </ToastProvider>
-      </MemoryRouter>,
-    );
-    expect(screen.queryByText(/^Contract value is locked for your role$/i)).not.toBeInTheDocument();
-    const lock = screen.getByRole('button', { name: /locked for your role/i });
-    expect(lock).toHaveAttribute('aria-controls', 'contract-value-lock-reason');
-    await userEvent.click(lock);
-    expect(within(screen.getByTestId('contract-value-lock-lane')).getByTestId('contract-value-lock-reason'))
-      .toHaveTextContent(/Once a project is won, the contract value is locked for your role/i);
+  it('shows the compact lock explanation in project details without a misleading toggle', async () => {
+    desktopBox.value = false;
+    render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} compact /></ToastProvider></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Project details' }));
+    expect(screen.getByTestId('phone-contract-lock-note')).toBeVisible();
+    expect(screen.getByTestId('phone-contract-lock-note')).toHaveTextContent(/Once a project is won, the contract value is locked for your role/i);
+    expect(screen.queryByRole('button', { name: /locked for your role/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('contract-value-lock-lane')).not.toBeInTheDocument();
   });
 });

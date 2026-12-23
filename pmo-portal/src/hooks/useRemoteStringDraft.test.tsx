@@ -22,9 +22,14 @@ describe('useRemoteStringDraft', () => {
     expect(cleared.result.current.dirty).toBe(false);
   });
 
-  it('leaves the draft empty while the saved-value read is still pending', () => {
+  it('leaves the draft empty and baseline undefined while the saved-value read is still pending', () => {
     const view = renderDraft({ remote: undefined, isSuccess: false });
     expect(view.result.current.draft).toBe('');
+    expect(view.result.current.baseline).toBeUndefined();
+    expect(view.result.current.dirty).toBe(false);
+
+    view.rerender({ remote: null, isSuccess: true });
+    expect(view.result.current.baseline).toBeNull();
     expect(view.result.current.dirty).toBe(false);
   });
 

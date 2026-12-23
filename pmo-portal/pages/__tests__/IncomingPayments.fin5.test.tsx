@@ -119,7 +119,7 @@ describe('FIN-S5: receipts list', () => {
     const user = userEvent.setup();
     renderPage('/incoming-payments?create=1&invoice=si-1');
 
-    const errorTitle = await screen.findByText("Couldn't load invoice numbers");
+    const errorTitle = await screen.findByText('Invoice numbers could not be loaded.');
     const error = errorTitle.closest('[role="alert"]') as HTMLElement | null;
     expect(error).not.toBeNull();
     expect(await screen.findByRole('dialog', { name: 'Receive payment' })).toBeInTheDocument();
@@ -154,14 +154,22 @@ describe('FIN-S5: receipts list', () => {
     expect(status?.exportValue?.(receipt())).toBe('Received');
   });
 
-  it('shows seven columns and keeps cash received, tax withheld, not-yet-applied and slip out of the default list', () => {
+  it('shows client-first columns and keeps payment number, cash received, tax withheld, not-yet-applied and slip in the download', () => {
     h.payments.data = [receipt({ withheld_amount: 5_000, withholding_slip_number: 'SLIP-9' })];
     renderPage();
     const cols = columnHeaders();
     expect(cols.length).toBeLessThanOrEqual(7);
-    for (const gone of ['Cash received', 'Tax withheld', 'Not yet applied', 'Withholding slip']) expect(cols).not.toContain(gone);
-    expect(cols).toEqual(expect.arrayContaining(['Payment #', 'Status', 'Amount', 'Date']));
+    for (const gone of ['Payment #', 'Cash received', 'Tax withheld', 'Not yet applied', 'Withholding slip']) expect(cols).not.toContain(gone);
+    expect(cols[0]).toBe('Client');
+    expect(cols).toEqual(expect.arrayContaining(['Client', 'Invoice', 'Status', 'Amount', 'Date']));
     expect(screen.queryByText('SLIP-9')).not.toBeInTheDocument();
+    const { exportColumns } = receiptColumns({
+      t: financeTestI18n.t,
+      embedded: false,
+      location: { pathname: '/incoming-payments', search: '', hash: '', state: null, key: 'test' },
+      invoiceNumberById: new Map(),
+    });
+    expect(exportColumns.map((column) => column.key)).toContain('ip_number');
   });
 });
 

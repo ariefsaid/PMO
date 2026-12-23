@@ -1,3 +1,5 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
+import { useSettingsListDrafts } from './useSettingsListDrafts';
 import { Table } from '@/src/components/shadcn/table';
 import React, { useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
@@ -55,10 +57,26 @@ export default function CostDisciplines() {
   const archive = useMutation({ mutationFn: (id: string) => workOrderCostRepository.archiveDiscipline(id), onSuccess: invalidate });
 
   const title = t('workOrderCost:disciplines.title', 'Cost disciplines');
-  const rows = query.data ?? [];
+  const persisted = query.data ?? [];
+  const drafts = useSettingsListDrafts<CostDiscipline, CostDisciplineInput>(persisted, {
+    canCreate, canEdit, canArchive, refusals,
+    loading: query.isError || !query.data, refreshing: query.isFetching, busy: save.isPending || archive.isPending,
+    conflict: t('administration:pageSave.listConflict', 'This entry changed or was removed. Reset the draft and review the current list.'),
+    unavailable: t('administration:pageSave.listUnavailable', 'This change cannot be saved while the list or permission is unavailable.'),
+    makeRow: (id, input) => ({ id, ...input }),
+    write: save.mutateAsync,
+    archive: archive.mutateAsync,
+  });
+  const rows = drafts.rows;
 
   const runArchive = async () => {
     if (!archiveFor) return;
+    if (!canArchive || query.isError || !query.data || query.isFetching || save.isPending || archive.isPending || drafts.saving) return;
+    if (drafts.deferred) {
+      drafts.archive(archiveFor);
+      setArchiveFor(null);
+      return;
+    }
     try {
       await archive.mutateAsync(archiveFor.id);
       toast(t('workOrderCost:disciplines.archived', 'Discipline archived'), archiveFor.name, 'success');
@@ -72,17 +90,17 @@ export default function CostDisciplines() {
   return <section aria-label={title} className="grid gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6">
     <div>
       <h3 className="text-base font-semibold">{title}</h3>
+      <p className="mt-1 text-sm text-muted-foreground">{t('workOrderCost:disciplines.subline', 'Trades and work types on cost lines')}</p>
     </div>
     <div className="min-w-0 space-y-3">
-      {canCreate && rows.length > 0 && <Button variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrderCost:disciplines.add', 'Add discipline')}</Button>}
-    {query.isError ? (
-      <ListState variant="error" title={t('workOrderCost:disciplines.loadError', "Couldn't load the disciplines")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
-    ) : !query.data ? (
+      {canCreate && rows.length > 0 && <Button disabled={drafts.saving || query.isError || !query.data || query.isFetching} variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrderCost:disciplines.add', 'Add discipline')}</Button>}
+    {query.isError && <ListState variant="error" title={t('workOrderCost:disciplines.loadError', 'The disciplines could not be loaded.')} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />}
+    {!query.data && !drafts.changes.size ? (
       <ListState variant="loading" rows={2} />
     ) : rows.length === 0 ? (
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span className="text-muted-foreground">{t('workOrderCost:disciplines.empty', 'No disciplines yet')}</span>
-        {canCreate && <Button variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrderCost:disciplines.add', 'Add discipline')}</Button>}
+        {canCreate && <Button disabled={drafts.saving || query.isError || !query.data || query.isFetching} variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrderCost:disciplines.add', 'Add discipline')}</Button>}
       </div>
     ) : (
       <Table containerClassName="contents" className="w-full text-sm">
@@ -90,18 +108,25 @@ export default function CostDisciplines() {
           <tr className="text-left text-muted-foreground">
             <th scope="col" className="py-2 pr-4 font-normal">{t('workOrderCost:disciplines.code', 'Code')}</th>
             <th scope="col" className="py-2 pr-4 font-normal">{t('workOrderCost:disciplines.name', 'Name')}</th>
-            {(canEdit || canArchive) && <th scope="col" className="py-2 font-normal"><span className="sr-only">{t('workOrderCost:disciplines.actions', 'Actions')}</span></th>}
+            {(canEdit || canArchive || drafts.changes.size > 0) && <th scope="col" className="py-2 font-normal"><span className="sr-only">{t('workOrderCost:disciplines.actions', 'Actions')}</span></th>}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className="border-t border-border">
-              <td className="py-2 pr-4 font-medium">{row.code}</td>
+              <td className="py-2 pr-4 font-medium">{row.code}
+                {drafts.changes.has(row.id) && <span className="block text-control text-muted-foreground">
+                  {drafts.changes.get(row.id)?.kind === 'archive' ? t('administration:pageSave.pendingArchive', 'Will be archived') : t('administration:pageSave.changed', 'Changed')}
+                </span>}
+                {drafts.conflict(row.id) && <span role="alert" className="block text-destructive-text">{t('administration:pageSave.listConflict', 'This entry changed or was removed. Reset the draft and review the current list.')}</span>}
+                {!drafts.conflict(row.id) && drafts.changes.get(row.id)?.error && <span role="alert" className="block text-destructive-text">{drafts.changes.get(row.id)?.error}</span>}
+              </td>
               <td className="py-2 pr-4">{row.name}</td>
-              {(canEdit || canArchive) && <td className="py-2 text-right">
+              {(canEdit || canArchive || drafts.changes.size > 0) && <td className="py-2 text-right">
                 <div className="flex justify-end gap-1.5">
-                  {canEdit && <Button variant="ghost" size="sm" aria-label={t('workOrderCost:disciplines.editLabel', 'Edit {{name}}', { name: row.name })} onClick={() => setForm({ mode: 'edit', row })}>{t('workOrderCost:disciplines.edit', 'Edit')}</Button>}
-                  {canArchive && <Button variant="ghost" size="sm" aria-label={t('workOrderCost:disciplines.archiveLabel', 'Archive {{name}}', { name: row.name })} onClick={() => setArchiveFor(row)}>{t('workOrderCost:disciplines.archive', 'Archive')}</Button>}
+                  {drafts.changes.has(row.id) && <Button disabled={drafts.saving} variant="ghost" size="sm" onClick={() => drafts.remove(row.id)}>{t('administration:pageSave.reset', 'Reset')}</Button>}
+                  {canEdit && drafts.changes.get(row.id)?.kind !== 'archive' && <Button disabled={drafts.saving} variant="ghost"  size="sm" aria-label={t('workOrderCost:disciplines.editLabel', 'Edit {{name}}', { name: row.name })} onClick={() => setForm({ mode: 'edit', row })}>{t('workOrderCost:disciplines.edit', 'Edit')}</Button>}
+                  {canArchive && !drafts.changes.has(row.id) && <Button disabled={drafts.saving} variant="ghost"  size="sm" aria-label={t('workOrderCost:disciplines.archiveLabel', 'Archive {{name}}', { name: row.name })} onClick={() => setArchiveFor(row)}>{t('workOrderCost:disciplines.archive', 'Archive')}</Button>}
                 </div>
               </td>}
             </tr>
@@ -111,9 +136,17 @@ export default function CostDisciplines() {
     )}
     {!canCreate && <AdminOnlyNotice className="text-sm text-muted-foreground">{t('workOrderCost:disciplines.adminOnly', 'Only an Admin can change the discipline list.')}</AdminOnlyNotice>}
     </div>
-    {form && <DisciplineForm target={form} pending={save.isPending} refusals={refusals}
+    {form && <DisciplineForm target={form} pending={save.isPending || drafts.saving} refusals={refusals}
       onClose={() => setForm(null)}
       onSave={async (input) => {
+        if ((form.mode === 'create' ? !canCreate : !canEdit) || query.isError || !query.data || query.isFetching || save.isPending || archive.isPending || drafts.saving) {
+          throw new Error(t('administration:pageSave.listUnavailable', 'This change cannot be saved while the list or permission is unavailable.'));
+        }
+        if (drafts.deferred) {
+          drafts.edit(form, input);
+          setForm(null);
+          return;
+        }
         await save.mutateAsync({ target: form, input });
         toast(t('workOrderCost:disciplines.saved', 'Discipline saved'), input.name, 'success');
         setForm(null);
@@ -142,16 +175,18 @@ const DisciplineForm: React.FC<{
   const codeError = input.code.length > DISCIPLINE_CODE_MAX ? t('workOrderCost:disciplines.tooLong', 'Use {{max}} characters or fewer.', { max: DISCIPLINE_CODE_MAX }) : undefined;
   const nameError = input.name.length > DISCIPLINE_NAME_MAX ? t('workOrderCost:disciplines.tooLong', 'Use {{max}} characters or fewer.', { max: DISCIPLINE_NAME_MAX }) : undefined;
   const unchanged = target.mode === 'edit' && input.code === target.row.code && input.name === target.row.name;
-  const invalid = !input.code || !input.name || Boolean(codeError || nameError) || unchanged;
+  const missing = !input.code || !input.name || unchanged;
+  const wrongFormat = Boolean(codeError || nameError); // shown at its field; the primary stays enabled and the press moves focus there
   const submitLabel = target.mode === 'create' ? t('workOrderCost:disciplines.add', 'Add discipline') : t('workOrderCost:disciplines.save', 'Save discipline');
   return <EntityFormModal open
     title={target.mode === 'create' ? t('workOrderCost:disciplines.addTitle', 'Add a discipline') : t('workOrderCost:disciplines.editTitle', 'Edit discipline')}
-    submitLabel={submitLabel} submitDisabled={invalid || pending} loading={pending}
+    submitLabel={submitLabel} submitDisabled={missing || pending} loading={pending}
     dirty={input.code !== initial.code || input.name !== initial.name} submitError={submitError}
     onClose={onClose}
     onSubmit={(e) => {
       e.preventDefault();
-      if (invalid) return;
+      if (missing) return;
+      if (wrongFormat) { focusFirstInvalid(); return; }
       setSubmitError(null);
       onSave(input).catch((error: unknown) => setSubmitError(classifyMutationError(error, refusals)));
     }}>

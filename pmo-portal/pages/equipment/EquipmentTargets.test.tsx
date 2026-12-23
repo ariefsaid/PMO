@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { Link, MemoryRouter } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -12,7 +12,9 @@ import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
 
 const h = vi.hoisted(() => ({
   role: 'Admin' as string,
+  equipmentManager: false,
   save: vi.fn(),
+  loadTargets: vi.fn(),
   targets: { availability_target_pct: null, utilisation_target_pct: null, escalation_down_days: 2 } as { availability_target_pct: number | null; utilisation_target_pct: number | null; escalation_down_days: number },
 }));
 vi.mock('@/src/hooks/useEquipment', () => ({
@@ -37,12 +39,14 @@ vi.mock('@/src/hooks/useEquipmentAvailability', () => ({
   useEquipmentWorkingHours: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('@/src/lib/repositories', () => ({
-  repositories: { equipmentAvailability: { getTargets: () => Promise.resolve(h.targets), setTargets: (v: unknown) => h.save(v) } },
+  repositories: { equipmentAvailability: { getTargets: () => h.loadTargets(), setTargets: (v: unknown) => h.save(v) } },
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role as Role, effectiveRole: h.role as Role }) }));
-vi.mock('@/src/auth/policy', async (orig) => ({ ...(await orig<typeof import('@/src/auth/policy')>()), can: (action: string) => action !== 'configure' || ['Admin', 'Project Manager'].includes(h.role) })); // the configure roles themselves are proven in policy.test.ts
+vi.mock('@/src/auth/policy', async (orig) => ({ ...(await orig<typeof import('@/src/auth/policy')>()), can: (action: string) => action !== 'configure' || (['Admin', 'Project Manager'].includes(h.role) || h.equipmentManager) })); // the configure roles themselves are proven in policy.test.ts
 
 import EquipmentAvailabilityPage from './EquipmentAvailability';
+import EquipmentTargetsPanel from '../admin/panels/EquipmentTargets';
+import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 
 const auth = { currentUser: { org_id: 'org-1' } } as unknown as AuthContextValue;
 const renderPage = () => render(
@@ -52,8 +56,10 @@ const renderPage = () => render(
 
 beforeEach(() => {
   h.role = 'Admin';
+  h.equipmentManager = false;
   h.save = vi.fn().mockResolvedValue(undefined);
   h.targets = { availability_target_pct: null, utilisation_target_pct: null, escalation_down_days: 2 };
+  h.loadTargets.mockReset().mockImplementation(() => Promise.resolve(h.targets));
 });
 
 describe('equipment target settings (#2701)', () => {
@@ -107,4 +113,64 @@ describe('equipment target settings (#2701)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save targets' }));
     expect(h.save).toHaveBeenCalledWith(expect.objectContaining({ availability: '90' }));
   });
+});
+
+it('Administration holds targets and retries after a failed save', async () => {
+  h.save.mockRejectedValueOnce(new Error('failed')).mockImplementationOnce(async (value) => { h.targets = { ...h.targets, availability_target_pct: Number(value.availability) }; });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AuthContext.Provider value={auth}><MemoryRouter><ToastProvider><SettingsSaveProvider administration><EquipmentTargetsPanel /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
+  await userEvent.type(await screen.findByLabelText('Availability target (%)'), '90');
+  expect(h.save).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Some changes were not saved. Try again.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(h.save).toHaveBeenCalledTimes(2);
+  expect(await screen.findByDisplayValue('90')).toBeInTheDocument();
+});
+
+it('Administration protects a target draft when switching sections', async () => {
+  h.role = 'Admin'; h.save.mockReset();
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AuthContext.Provider value={auth}><MemoryRouter><ToastProvider><SettingsSaveProvider administration><Link to="/administration/equipment-plan">Monthly equipment plan</Link><EquipmentTargetsPanel /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
+  await userEvent.type(await screen.findByLabelText('Availability target (%)'), '90');
+  await userEvent.click(screen.getByRole('link', { name: 'Monthly equipment plan' }));
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Stay on this page' }));
+  expect(screen.getByLabelText('Availability target (%)')).toHaveValue('90');
+  expect(h.save).not.toHaveBeenCalled();
+});
+
+it('an equipment manager retains the work-page target editor', async () => {
+  h.role = 'Engineer'; h.equipmentManager = true;
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Targets and hours' }));
+  await userEvent.type(await screen.findByLabelText('Availability target (%)'), '88');
+  await userEvent.click(screen.getByRole('button', { name: 'Save targets' }));
+  expect(h.save).toHaveBeenCalledWith(expect.objectContaining({ availability: '88' }));
+});
+
+it('a viewer without configure rights cannot edit targets in the Administration panel', async () => {
+  h.role = 'Finance';
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AuthContext.Provider value={auth}><MemoryRouter><ToastProvider><SettingsSaveProvider administration><EquipmentTargetsPanel /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
+  expect(await screen.findByText('Only an Admin, an Equipment Manager or a Project Manager can change these targets.')).toBeInTheDocument();
+  expect(screen.getByLabelText('Availability target (%)')).toBeDisabled();
+});
+
+it('retries a failed Administration target load', async () => {
+  h.loadTargets.mockRejectedValueOnce(new Error('offline')).mockImplementation(() => Promise.resolve(h.targets));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AuthContext.Provider value={auth}><MemoryRouter><ToastProvider><SettingsSaveProvider administration><EquipmentTargetsPanel /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
+  expect(await screen.findByText('Equipment targets could not be loaded.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByLabelText('Availability target (%)')).toBeInTheDocument();
+});
+
+it('marks staged equipment targets and clears the mark on Reset without writing', async () => {
+  h.role = 'Admin'; h.save.mockReset();
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AuthContext.Provider value={auth}><MemoryRouter><ToastProvider><SettingsSaveProvider administration><EquipmentTargetsPanel /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
+  const input = await screen.findByLabelText('Availability target (%)');
+  await userEvent.type(input, '90');
+  expect(screen.getByText('Changed')).toBeVisible();
+  expect(h.save).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+  expect(input).toHaveValue('');
+  expect(h.save).not.toHaveBeenCalled();
 });

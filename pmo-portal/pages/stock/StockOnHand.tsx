@@ -2,7 +2,8 @@ import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { stockUnitCode } from "@/src/lib/i18n/stockUnitLabel";
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -35,6 +36,7 @@ import { withUnreservedFigures } from '@/src/lib/reservedFigures';
 import type { FreeReservedRow } from '@/src/lib/repositories/stockReservations';
 
 import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 const NEW_KINDS = ['receive', 'transfer', 'issue', 'return', 'count', 'adjustment'] as const;
 
 /**
@@ -64,6 +66,8 @@ const StockOnHand: React.FC = () => {
   // The search text is local and reaches the URL (and the server read) after a typing pause.
   const { values, setFilter, setFilters, search, setSearch } = useDebouncedUrlFilters(['warehouse', 'zero', 'q', 'belowReorder', 'tag', 'kind', 'page'], { page: '' });
   const [group, setGroup] = useState<'none' | 'warehouse'>('none');
+  // CF-SK-3 (partly): the screen opening starts the job; the first use of the tag filter finishes it.
+  useEffect(() => { safeTrack(() => trackJobStarted('CF-SK-3')); }, []);
   const warehouseId = values.warehouse;
   const includeZero = values.zero === '1';
   const committedSearch = values.q.trim();
@@ -80,7 +84,7 @@ const StockOnHand: React.FC = () => {
   const below = useBelowReorder(belowOnly);
   // The default list is one server page with the whole filtered set's summary (2879). The below-level view merges the worklist
   // into the balances in the browser, so it keeps reading every balance.
-  const pageSize = 25;
+  const [pageSize, setPageSize] = usePageSize(25);
   const paged = useStockOnHandPage({
     ...(warehouseId ? { warehouseId } : {}), ...(includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}),
     ...(tag ? { tag } : {}), page: requestedPage, pageSize,
@@ -128,7 +132,7 @@ const StockOnHand: React.FC = () => {
   const total = pagedData ? pagedData.total : rows.length;
   const allTotal = pagedData ? pagedData.allTotal : allRows.length;
   const page = pagedData ? pagedData.page : Math.min(requestedPage, Math.max(1, Math.ceil(rows.length / pageSize)));
-  const pageRows = useMemo(() => (pagedData ? pagedData.rows : rows.slice((page - 1) * pageSize, page * pageSize)), [pagedData, rows, page]);
+  const pageRows = useMemo(() => (pagedData ? pagedData.rows : rows.slice((page - 1) * pageSize, page * pageSize)), [pagedData, rows, page, pageSize]);
   const figureOf = useMemo(() => (figures.data ? withUnreservedFigures(figures.data, pageRows) : new Map<string, FreeReservedRow>()), [figures.data, pageRows]);
   const tagNames = useMemo(() => [...(pagedData ? pagedData.tags : new Set(allRows.flatMap((r) => (r.tagName ? [r.tagName] : []))))].sort((a, b) => a.localeCompare(b)), [pagedData, allRows]);
   // Cost columns follow the DATA, not the role: if the server omitted them they are absent, never a fabricated 0.
@@ -148,8 +152,8 @@ const StockOnHand: React.FC = () => {
         key: 'item', header: t('onHand.columns.item'), rowHeader: true, stickyLeft: true,
         cell: (r) => (
           <div className="min-w-0">
-            <Link to={`/stock/ledger?item=${r.itemId}`} className="block truncate record-id font-semibold text-foreground hover:underline">{r.itemCode}</Link>
-            <span className="block truncate text-sm font-normal text-muted-foreground">{r.itemName}</span>
+            <Link to={`/stock/ledger?item=${r.itemId}`} className="block truncate font-semibold text-foreground hover:underline">{r.itemName}</Link>
+            <span className="block truncate record-id text-sm font-normal text-muted-foreground">{r.itemCode}</span>
             <StockItemTag name={r.tagName} />
           </div>
         ),
@@ -265,7 +269,7 @@ const StockOnHand: React.FC = () => {
           ...(tagNames.length > 0 ? [{ key: 'tag', label: t('onHand.filters.tag', 'Tag'), kind: 'select' as const, options: tagNames.map((n) => ({ value: n, label: n })) }] : []),
         ]}
         values={{ warehouse: warehouseId, kind, tag }}
-        onChange={(next) => setFilters({ warehouse: next.warehouse ?? '', kind: next.kind ?? '', tag: next.tag ?? '', page: '' })}
+        onChange={(next) => { if (next.tag && next.tag !== tag) safeTrack(() => trackJobDone('CF-SK-3')); setFilters({ warehouse: next.warehouse ?? '', kind: next.kind ?? '', tag: next.tag ?? '', page: '' }); }}
         testId="stock-on-hand-filters"
       />}
       groupConfig={{
@@ -280,7 +284,7 @@ const StockOnHand: React.FC = () => {
       columnsConfig={columnVisibility.columnsConfig}
       exportImport={{ content: <ExportButton rows={pageRows} columns={columns} entity={t('onHand.title')} /> }}
       showing={resultsKnown ? { shown: total, total: allTotal } : undefined}
-      pagination={state === 'empty' ? { page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)) } : undefined}
+      pagination={state === 'empty' ? { page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)), onPageSizeChange: setPageSize } : undefined}
       paginationTotal={state === 'empty' ? total : undefined}
       paginationShown={state === 'empty' ? 0 : undefined}
       summary={state === undefined ? {
@@ -346,7 +350,7 @@ const StockOnHand: React.FC = () => {
           groupBy={group === 'none' ? undefined : (r) => r.warehouseName}
           groupHeaderSpan
           total={total}
-          pagination={{ page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)) }}
+          pagination={{ page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)), onPageSizeChange: setPageSize }}
           onOverflowChange={setOverflowing}
           columns={columns}
           onActivate={(r) => navigate(`/stock/ledger?item=${r.itemId}`)}
@@ -358,37 +362,37 @@ const StockOnHand: React.FC = () => {
           // laid out as a tight two-column list so the card stays short without losing a line.
           mobileCardTitle={(r) => (
             <div className="min-w-0">
-              <Link to={`/stock/ledger?item=${r.itemId}`} className="block min-h-11 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap record-id font-semibold text-foreground hover:underline">{r.itemCode}</Link>
-              <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-sm text-muted-foreground">{r.itemName}</span>
+              <Link to={`/stock/ledger?item=${r.itemId}`} className="-my-3 block min-h-11 min-w-0 overflow-hidden py-3 text-ellipsis whitespace-nowrap font-semibold text-foreground hover:underline">{r.itemName}</Link>
+              <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap record-id text-label text-muted-foreground">{r.itemCode}</span>
               <StockItemTag name={r.tagName} />
             </div>
           )}
           mobileCardDetails={(r) => (
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 text-control">
-              <dt className="text-muted-foreground">{t('onHand.columns.warehouse')}</dt>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-control">
+              <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('onHand.columns.warehouse')}</dt>
               <dd className="min-w-0">
                 {r.warehouseName}{sharedNames.has(r.warehouseName) && <span className="record-id"> · {r.warehouseCode}</span>}{r.warehouseKind === 'vendor' && <span className="text-muted-foreground"> · {r.vendorName ? t('onHand.atVendorNamed', { name: r.vendorName }) : t('onHand.atVendor')}</span>}
-              </dd>
-              <dt className="text-muted-foreground">{t('onHand.columns.quantity')}</dt>
+              </dd></div>
+              <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('onHand.columns.quantity')}</dt>
               <dd className="tabular-nums font-semibold">
                 {formatQuantity(r.qtyOnHand, loc)} <span className="font-normal text-muted-foreground">{stockUnitCode(r.unitCode, t)}</span>
-              </dd>
+              </dd></div>
               {rsvOn && (
                 <>
-                  <dt className="text-muted-foreground">{t('reservations.free')}</dt>
-                  <dd className="min-w-0"><FreeFigure figures={figureOf.get(`${r.itemId}:${r.warehouseId}`)} unitCode={r.unitCode} /></dd>
-                  <dt className="text-muted-foreground">{t('reservations.reserved')}</dt>
-                  <dd className="min-w-0 [&>div]:items-start [&>div]:text-left"><ReservedFigure figures={figureOf.get(`${r.itemId}:${r.warehouseId}`)} unitCode={r.unitCode} /></dd>
+                  <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('reservations.free')}</dt>
+                  <dd className="min-w-0"><FreeFigure figures={figureOf.get(`${r.itemId}:${r.warehouseId}`)} unitCode={r.unitCode} /></dd></div>
+                  <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('reservations.reserved')}</dt>
+                  <dd className="min-w-0 [&>div]:items-start [&>div]:text-left"><ReservedFigure figures={figureOf.get(`${r.itemId}:${r.warehouseId}`)} unitCode={r.unitCode} /></dd></div>
                 </>
               )}
               {showCost && (
                 <>
                   {/* Average cost is blank for a zero balance (the read computes it only above zero): the
                       shared empty marker says "not known", never a fabricated 0. */}
-                  <dt className="text-muted-foreground">{t('onHand.columns.avgCost')}</dt>
-                  <dd className="tabular-nums">{formatStockValue(r.avgCost, currency, loc) || <span className="text-muted-foreground">—</span>}</dd>
-                  <dt className="text-muted-foreground">{t('onHand.columns.value')}</dt>
-                  <dd className="tabular-nums">{formatStockValue(r.valueOnHand, currency, loc) || <span className="text-muted-foreground">—</span>}</dd>
+                  <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('onHand.columns.avgCost')}</dt>
+                  <dd className="tabular-nums">{formatStockValue(r.avgCost, currency, loc) || <span className="text-muted-foreground">—</span>}</dd></div>
+                  <div className="min-w-0"><dt className="text-label text-muted-foreground">{t('onHand.columns.value')}</dt>
+                  <dd className="tabular-nums">{formatStockValue(r.valueOnHand, currency, loc) || <span className="text-muted-foreground">—</span>}</dd></div>
                 </>
               )}
               {rsvOn && mayReserveAt(r) && <dd className="col-span-2 pt-1"><ReserveAction onReserve={() => setReserving(r)} /></dd>}

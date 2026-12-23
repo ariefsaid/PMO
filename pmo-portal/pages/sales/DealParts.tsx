@@ -17,8 +17,9 @@ import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
 type Fig = { key: string; label: string; value: React.ReactNode; sub?: React.ReactNode };
 
 /** The deal's figures, one list: open deals show what is in play, decided deals show the decision. */
-function useDealFigures(d: DealActions): Fig[] {
+function useDealFigures(d: DealActions, onEditValue?: () => void): Fig[] {
   const { t } = useTranslation('project');
+  const blurSubmit = React.useRef(false);
   const p = d.project;
   const unavailable = (
     <span className="inline-flex items-center gap-1.5 text-sm font-normal text-muted-foreground">
@@ -40,12 +41,12 @@ function useDealFigures(d: DealActions): Fig[] {
       return probability == null ? '—' : formatPercent(probability);
     }
     return (
-      <form onSubmit={(e) => void d.saveProbability(e, kind)} className="flex flex-wrap items-center gap-2">
+      <form noValidate onSubmit={(e) => { const fromBlur = blurSubmit.current; blurSubmit.current = false; void d.saveProbability(e, kind, fromBlur); }} className="flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor={`opt-${kind}-${p.id}`}>{label}</label>
         <input id={`opt-${kind}-${p.id}`} type="number" min={0} max={100} step={1} value={input} onChange={(e) => set(e.target.value)} onBlur={(e) => {
           const saved = kind === 'go' ? (d.cached?.go_probability ?? 0.1) : (d.cached?.get_probability ?? 0.25);
-          if (Number(input) !== Math.round(saved * 100)) e.currentTarget.form?.requestSubmit();
-        }} disabled={d.saving !== null}
+          if (input.trim() === '' || Number(input) !== Math.round(saved * 100)) { blurSubmit.current = true; e.currentTarget.form?.requestSubmit(); }
+        }} disabled={d.saving !== null} aria-invalid={err && err !== t('projectDetail.pipeline.probabilityFailed', "Couldn't save this probability. Check your access and retry.") ? true : undefined}
           className="h-9 w-20 rounded-[var(--radius-control)] border border-border bg-background px-2 text-sm tabular focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50" />
         <span className="text-control font-normal text-muted-foreground">{d.saving === kind ? t('projectDetail.pipeline.statLoading', 'Loading…') : t('autoSave', 'Auto-save')}</span>
         {err && <span role="alert" className="w-full text-control text-destructive-text">{err}</span>}
@@ -54,7 +55,14 @@ function useDealFigures(d: DealActions): Fig[] {
   };
   const contractValue = p.contract_value ?? d.cached?.contract_value;
   const value: Fig = {
-    key: 'value', label: t('projectDetail.pipeline.stat.value', 'Value'), value: contractValue == null ? '—' : formatCurrency(contractValue, p.currency),
+    key: 'value', label: d.isTerminal ? t('projectDetail.pipeline.stat.value', 'Value') : t('projectDetail.header.estimatedValue', 'Estimated value'), value: !onEditValue ? (contractValue == null ? '—' : formatCurrency(contractValue, p.currency)) : (
+      <span className="inline-flex flex-wrap items-baseline gap-x-2">
+        {contractValue == null ? <span className="font-normal text-muted-foreground">{t('projectDetail.pipeline.valueEmpty', 'Not entered')}</span> : formatCurrency(contractValue, p.currency)}
+        <button type="button" onClick={onEditValue} className="touch-target text-control font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          {contractValue == null ? t('projectDetail.pipeline.enterEstimate', 'Enter estimate') : t('projectDetail.pipeline.editValue', 'Edit value')}
+        </button>
+      </span>
+    ),
     sub: <TaxBasisLabel treatment={p.tax_treatment} taxRate={p.tax_rate} taxBaseNumerator={p.tax_base_numerator} taxBaseDenominator={p.tax_base_denominator} />,
   };
   const owner: Fig = { key: 'owner', label: t('projectDetail.pipeline.stat.owner', 'Owner'), value: p.pm?.full_name ?? t('projectDetail.pipeline.notSet', 'Not set') };
@@ -79,8 +87,8 @@ function useDealFigures(d: DealActions): Fig[] {
   ];
 }
 
-export const DealFigures: React.FC<{ d: DealActions; className?: string }> = ({ d, className }) => {
-  const figs = useDealFigures(d);
+export const DealFigures: React.FC<{ d: DealActions; className?: string; onEditValue?: () => void }> = ({ d, className, onEditValue }) => {
+  const figs = useDealFigures(d, onEditValue);
   const isLost = d.project.status === 'Loss Tender' || d.project.status === 'Declined';
   return (
     <>

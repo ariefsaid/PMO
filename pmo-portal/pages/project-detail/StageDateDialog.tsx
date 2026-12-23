@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -36,7 +37,8 @@ export default function StageDateDialog({ title, subtitle, initialDate, min, max
   const outOfRange = value === '' || (min != null && value < min) || value > hi;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (outOfRange) return;
+    if (value === '') return;
+    if (outOfRange) { focusFirstInvalid(); return; } // the message is at the date field; nothing is sent
     setSaving(true);
     setSaveError(null);
     try {
@@ -54,8 +56,7 @@ export default function StageDateDialog({ title, subtitle, initialDate, min, max
   const rangeError = outOfRange && value !== '' ? rangeMessage : null;
   return (
     <EntityFormModal open title={title} submitLabel={t('projectDetail.stageHistory.save', 'Save date')}
-      onSubmit={(e) => void submit(e)} onClose={onClose} loading={saving} submitDisabled={outOfRange}
-      disabledReason={outOfRange ? rangeMessage : undefined}
+      onSubmit={(e) => void submit(e)} onClose={onClose} loading={saving} submitDisabled={value === ''} appValidates
       dirty={value !== (initialDate ?? today) || stage !== (stageOptions?.[0] ?? "")}
       submitError={saveError}>
       {stageOptions && (

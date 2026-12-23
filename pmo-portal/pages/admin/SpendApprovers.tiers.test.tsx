@@ -6,6 +6,7 @@ import { pickOption } from '@/src/test/pickCombobox';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -147,6 +148,33 @@ describe('AC-TIER-012 amount tiers on the spend approvers card', () => {
     expect(m.addSpendApprover).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['id-ID', '85.000', 85000], ['id-ID', '85.000,50', 85000.5], ['en-US', '85,000.50', 85000.5], ['en-US', '85,000', 85000], ['en-US', '0', 0],
+  ])('reads a from-amount typed in %s as "%s" as %d', async (numberLocale, typed, amount) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      renderPanel('Admin');
+      await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
+      await pickOption(screen.findByLabelText('Person'), 'Eve Exec');
+      await userEvent.type(screen.getByLabelText(/From amount/), typed);
+      await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+      await waitFor(() => expect(m.addSpendApprover).toHaveBeenCalledWith('u-exec', null, amount));
+    } finally { resetActiveLocale(); }
+  });
+
+  it.each([['id-ID', '85,000.50'], ['id-ID', '85.5'], ['en-US', '85.000,50']])('refuses a from-amount typed in %s as "%s"', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      renderPanel('Admin');
+      await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
+      await pickOption(screen.findByLabelText('Person'), 'Eve Exec');
+      await userEvent.type(screen.getByLabelText(/From amount/), typed);
+      await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+      expect(await screen.findByText('Enter an amount of zero or more.')).toBeInTheDocument();
+      expect(m.addSpendApprover).not.toHaveBeenCalled();
+    } finally { resetActiveLocale(); }
+  });
+
   it('AC-TIER-012: a non-Admin sees no switch', async () => {
     renderPanel('Finance');
     await screen.findByText('Fiona Finance');
@@ -165,4 +193,24 @@ it('explains an unavailable tier setting with retry alongside loaded approvers',
   renderPanel('Admin');
   expect(await screen.findByRole('button', { name: /Retry/i })).toBeInTheDocument();
   expect(screen.getByText('Fiona Finance')).toBeInTheDocument();
+});
+
+it('stages the amount switch in Administration and resets it without a write', async () => {
+  realRole = 'Admin';
+  const { MemoryRouter } = await import('react-router');
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider>
+    <SettingsSaveProvider administration><SpendApprovers /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  const box = await screen.findByRole('checkbox', { name: 'Choose the approver by amount' });
+  await waitFor(() => expect(box).toBeEnabled());
+  await userEvent.click(box);
+  expect(m.setSpendApprovalTiersEnabled).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(box).not.toBeChecked();
+  await userEvent.click(box);
+  m.getSpendApprovalTiersEnabled.mockResolvedValue(true);
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(m.setSpendApprovalTiersEnabled).toHaveBeenCalledWith(true));
+  expect(m.setSpendApprovalTiersEnabled).toHaveBeenCalledTimes(1);
 });

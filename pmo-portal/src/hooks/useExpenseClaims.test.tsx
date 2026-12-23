@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 
 const { expenseClaim } = vi.hoisted(() => ({
   expenseClaim: {
@@ -139,5 +140,32 @@ describe('AC-EXP-062 advance aging reads', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.IDR['0-30']).toBe(5);
     expect(client.getQueryData(['expense-advance-aging', 'org-1', 'totals'])).toBe(result.current.data);
+  });
+});
+
+describe('E13 ENG-8 done at the claim submit', () => {
+  beforeEach(async () => {
+    resetJobTap();
+    const { trackJobStarted } = await import('@/src/lib/analytics');
+    trackJobStarted('ENG-8');
+  });
+
+  it('E13-REQ-02 a submit that saves sends one ENG-8 done', async () => {
+    const { result } = renderHook(() => useExpenseClaimMutations(), { wrapper: wrap(fresh()) });
+    await act(async () => { await result.current.transition.mutateAsync({ id: 'c1', to: 'Submitted' }); });
+    expect(jobTap()).toEqual(['started:ENG-8', 'done:ENG-8']);
+  });
+
+  it('E13-REQ-03 a submit that fails sends no done', async () => {
+    expenseClaim.transition.mockRejectedValue(new Error('boom'));
+    const { result } = renderHook(() => useExpenseClaimMutations(), { wrapper: wrap(fresh()) });
+    await act(async () => { await result.current.transition.mutateAsync({ id: 'c1', to: 'Submitted' }).catch(() => undefined); });
+    expect(jobTap()).toEqual(['started:ENG-8']);
+  });
+
+  it('another transition sends no ENG-8 done', async () => {
+    const { result } = renderHook(() => useExpenseClaimMutations(), { wrapper: wrap(fresh()) });
+    await act(async () => { await result.current.transition.mutateAsync({ id: 'c1', to: 'Approved' }); });
+    expect(jobTap()).toEqual(['started:ENG-8']);
   });
 });

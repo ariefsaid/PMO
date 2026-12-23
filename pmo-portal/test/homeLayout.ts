@@ -6,9 +6,8 @@ export function pinHomeLayout(layout: HomeLayout) {
   beforeEach(() => localStorage.setItem('home-layout', layout));
 }
 
-/** Open the page's "N figures hidden · Why" reasons and return them (the reasons and the fix link live in the popover). */
+/** The page's hidden-figures line now names each figure, its reason and the fix link in the line itself: nothing to open. Kept so callers read the same. */
 export async function openHiddenReasons() {
-  const { screen, within } = await import('@testing-library/react');
-  const { default: userEvent } = await import('@testing-library/user-event');
-  await userEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
+  const { screen } = await import('@testing-library/react');
+  screen.getByTestId('figures-hidden');
 }

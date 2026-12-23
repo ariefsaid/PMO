@@ -40,7 +40,7 @@ const Row: React.FC<{ step: WaitingStep; request: MaterialRequestHeaderRow | und
  * queue the material-requests screen uses (the server applies role, pin, stand-in window and earlier decisions). Mounted
  * only while the organisation's setting is on. Each row opens the request, where the decision is made. Hidden when none.
  */
-export const MaterialRequestApprovalSection: React.FC = () => {
+export const MaterialRequestApprovalSection: React.FC<{ selectedRequestId?: string }> = ({ selectedRequestId }) => {
   const { t } = useTranslation('materialRequests');
   const search = useApprovalSearch();
   const { data, isPending, isError, refetch } = useWaitingForMe();
@@ -51,25 +51,27 @@ export const MaterialRequestApprovalSection: React.FC = () => {
   useProjectPickerOptions(ids.length > 0);
   const byId = React.useMemo(() => new Map((headers.data ?? []).map((h) => [h.id, h])), [headers.data]);
   const visibleData = (data ?? []).filter((step) => {
+    if (selectedRequestId) return step.requestId === selectedRequestId;
     const request = byId.get(step.requestId);
     return matchesApprovalSearch(search, request?.number, request?.workOrder?.wo_number, request?.workOrder?.title, step.label, step.stepPosition);
   });
+  const checkedIds = selectedRequestId ? ids.filter((id) => id === selectedRequestId) : ids;
   const { panelRef, remember } = useRowReturn({
     scope: 'material-request-approvals', rowIds: visibleData.map(rowKey),
-    ready: !isPending && !isError && !headers.isPending && !headers.isError && ids.every((id) => byId.has(id)),
+    ready: !isPending && !isError && !headers.isPending && !headers.isError && checkedIds.every((id) => byId.has(id)),
   });
   if (isPending) return <div className="mb-4"><ListState variant="loading" rows={3} /></div>;
   if (isError) {
     return (
       <div className="mb-4">
-        <ListState variant="error" title={t('inbox.errorTitle', "Couldn't load material requests awaiting you")}
+        <ListState variant="error" title={t('inbox.errorTitle', 'Material requests awaiting you could not be loaded.')}
           sub={t('inbox.errorSub', 'Other approvals are unaffected.')} onRetry={() => void refetch()} />
       </div>
     );
   }
   // A search by request number or work order cannot exclude a row until its header arrives.
-  if (!ids.length) return null;
-  const incomplete = ids.some((id) => !byId.has(id));
+  if (!checkedIds.length) return null;
+  const incomplete = checkedIds.some((id) => !byId.has(id));
   const failed = headers.isError || (incomplete && !headers.isPending);
   if (!visibleData.length && !incomplete && !failed) return null;
 

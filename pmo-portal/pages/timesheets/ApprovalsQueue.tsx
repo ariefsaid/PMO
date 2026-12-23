@@ -1,7 +1,11 @@
+import { useDecisionSuccess, useQueueReasonCopy } from '@/src/components/blocks/decisionOutcomeContext';
+import { DecisionBar } from '@/src/components/blocks/DecisionBar';
+import { useDecisionEvidenceBlocked } from '@/src/components/blocks/decisionBarContext';
 import { InlinePreviewPanel } from '@/src/components/blocks/InlinePreviewPanel';
 import { WeekHoursTable } from './WeekHoursTable';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import React, { useMemo, useState } from 'react';
+import { timesheetRowKey } from '@/src/lib/timesheet-edit';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ApprovalRow } from '@/src/components/blocks/ApprovalRow';
@@ -23,6 +27,7 @@ import type { TimesheetAwaitingApproval } from '@/src/lib/db/timesheetTransition
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import { formatNumberExact, formatWeekday } from '@/src/lib/format';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 
 /** Sum a sheet's entry hours (entries are number-normalised at the DAL boundary). */
 function sumHours(sheet: TimesheetAwaitingApproval): number {
@@ -57,12 +62,13 @@ function buildGrid(sheet: TimesheetAwaitingApproval, t: TFunction): { days: Time
 
   const map = new Map<string, TimesheetGridRow>();
   for (const e of sheet.entries) {
-    const key = `${e.project_id}:${e.work_order_id ?? ''}`;
+    const key = timesheetRowKey(e.project_id, e.work_order_id, e.discipline_id);
     let row = map.get(key);
     if (!row) {
       row = {
         id: key,
         projectId: e.project_id,
+        ...(e.discipline?.name ? { disciplineLabel: e.discipline.name } : {}),
         ...(e.work_order ? { workOrderLabel: [e.work_order.wo_number, e.work_order.title].filter(Boolean).join(' · ') } : {}),
         project: e.project ? projectDisplayName(e.project) : t('timesheets:approvalQueue.unknownProject', 'Unknown Project'),
         projectLegalName: e.project?.name,
@@ -85,21 +91,25 @@ type PendingApproval = { kind: 'approve' | 'return'; id: string; name: string };
  * Each component keeps its OWN instance (independent `pending` slot and current loading behavior);
  * the flow itself — the confirm copy, the mutation choice, the success/error toasts — exists once.
  */
-function useApprovalDecision() {
+function useApprovalDecision(onDecided?: () => string | void, blocked = false, isIdBlocked?: (id: string) => boolean) {
   const { t } = useTranslation(['common', 'timesheets']);
   const { approve, reject } = useTimesheetMutations();
   const { toast } = useToast();
+  const decided = useDecisionSuccess();
   const [pending, setPending] = useState<PendingApproval | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
+  const pendingBlocked = blocked || Boolean(pending && isIdBlocked?.(pending.id));
+  useEffect(() => { if (pendingBlocked) { setPending(null); setDecisionError(null); } }, [pendingBlocked]);
 
   const request = (kind: PendingApproval['kind'], id: string, name: string) => {
     setDecisionError(null);
+    if (kind === 'return') safeTrack(() => trackJobStarted('PM-3')); // the reason dialog opens
     setPending({ kind, id, name });
   };
   const cancel = () => { setPending(null); setDecisionError(null); };
 
   const commit = async (reason?: string) => {
-    if (!pending) return;
+    if (!pending || blocked || isIdBlocked?.(pending.id)) return;
     setDecisionError(null);
     const mutation = pending.kind === 'approve' ? approve : reject;
     const okHeadline = pending.kind === 'approve'
@@ -115,7 +125,8 @@ function useApprovalDecision() {
         pending.kind === 'return' ? { id: pending.id, notes: reason } : { id: pending.id },
       );
       setPending(null);
-      toast(okHeadline, okDetail, 'success');
+      const nextTitle = onDecided?.();
+      decided(okHeadline, nextTitle ? `${okDetail}. ${t('timesheets:approvalQueue.nextItem', 'Next: {{title}}', { title: nextTitle })}` : okDetail);
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
       setDecisionError(detail ? joinSentences(headline, detail) : headline);
@@ -140,11 +151,14 @@ const ApprovalDecisionConfirm: React.FC<{
   onConfirm: (reason?: string) => void | Promise<void>;
 }> = ({ pending, loading, error, onCancel, onConfirm }) => {
   const { t } = useTranslation(['common', 'timesheets']);
+  const reasonCopy = useQueueReasonCopy('return', pending.name);
   if (pending.kind === 'return') {
     return (
       <ReasonDialog
         open
         kind="return"
+        actionsInlineOnMobile
+        {...reasonCopy}
         subject={t('timesheets:approvalQueue.returnSubject', "{{name}}'s timesheet", { name: pending.name })}
         loading={loading}
         error={error}
@@ -172,23 +186,35 @@ export interface TimesheetApprovalPreviewProps {
   sheet: TimesheetAwaitingApproval;
   surface?: 'panel' | 'inline';
   eligibleFromQueue?: boolean;
+  /** The approvals queue already shows the shared evidence header, so the preview skips its own. */
+  headerShown?: boolean;
+  onDecided?: () => string | void;
+  viewerId?: string;
+  onRetryEvidence: () => void;
 }
 
 export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> = ({
   sheet,
   surface = 'panel',
   eligibleFromQueue = false,
+  headerShown = false,
+  onDecided,
+  viewerId,
+  onRetryEvidence,
 }) => {
   const { t } = useTranslation(['common', 'timesheets']);
-  const decision = useApprovalDecision();
+  const evidenceMissing = !Array.isArray(sheet.entries);
+  const sourceBlocked = useDecisionEvidenceBlocked();
+  const decision = useApprovalDecision(onDecided, evidenceMissing || sourceBlocked);
   const { approve, reject } = decision;
   const may = usePermission();
   const isApprover = eligibleFromQueue || may('transition', 'approval');
   const actions = timesheetActions(sheet.status as TimesheetStatus, false, isApprover);
-  const total = sumHours(sheet);
+  const total = evidenceMissing ? null : sumHours(sheet);
   const name = sheet.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown');
-  const { days, rows } = buildGrid(sheet, t);
+  const { days, rows } = buildGrid(evidenceMissing ? { ...sheet, entries: [] } : sheet, t);
   const isInline = surface === 'inline';
+  const ownSheet = Boolean(viewerId && sheet.user_id === viewerId);
 
   // OE08R01-002 — the approve/return buttons are built once; the panel and inline wrappers
   // below place the SAME element, preserving each surface's styles.
@@ -200,6 +226,7 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
           size="sm"
           onClick={() => decision.request('return', sheet.id, name)}
           loading={reject.isPending}
+          disabled={ownSheet || evidenceMissing || sourceBlocked}
         >
           {t('timesheets:approvalQueue.return', 'Return')}
         </Button>
@@ -210,6 +237,7 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
           size="sm"
           onClick={() => decision.request('approve', sheet.id, name)}
           loading={approve.isPending}
+          disabled={ownSheet || evidenceMissing || sourceBlocked}
         >
           <Icon name="check" />
           {t('timesheets:approvalQueue.approve', 'Approve')}
@@ -222,32 +250,32 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
   return (
     <>
       <div className={isInline ? 'space-y-2.5' : 'flex h-full flex-col'}>
+        {ownSheet && <p role="status" className="text-control text-muted-foreground">{t('timesheets:approvalQueue.ownSheet', 'You submitted this timesheet. Another user must approve it.')}</p>}
+        {!headerShown && (
         <div className={isInline ? undefined : 'border-b border-border pb-4'}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-control text-muted-foreground">
                 <span>{bulkWeekLabel(sheet.week_start_date, t)}</span>
-                <span className="tabular font-medium text-foreground">{formatNumberExact(total)} {t('approvals.bulk.hoursUnit', 'h')}</span>
+                <span className="tabular font-medium text-foreground">{total === null ? '—' : formatNumberExact(total)} {total === null ? '' : t('approvals.bulk.hoursUnit', 'h')}</span>
                 <StatusPill record="timesheet" state={sheet.status} />
               </div>
               <h2 className="text-lg font-semibold tracking-[-0.01em]">{name}</h2>
             </div>
-            {!isInline && hasDecisionActions && (
-              <div className="flex flex-wrap items-center justify-end gap-2">{actionButtons}</div>
-            )}
           </div>
         </div>
+        )}
 
         <div className={isInline ? undefined : 'min-h-0 flex-1 overflow-y-auto pt-4'}>
-          {rows.length === 0 ? (
+          {evidenceMissing ? <ListState variant="error" title={t('timesheets:approvalQueue.evidenceFailure', 'Decision evidence could not be loaded.')} onRetry={onRetryEvidence} /> : rows.length === 0 ? (
             <p className="px-2 py-3 text-control text-muted-foreground">{t('timesheets:approvalQueue.noHours', 'No hours recorded for this week.')}</p>
           ) : (
             <WeekHoursTable days={days} rows={rows} />
           )}
         </div>
 
-        {isInline && hasDecisionActions && (
-          <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{actionButtons}</div>
+        {hasDecisionActions && (
+          <DecisionBar><div role="group" aria-label={t('timesheets:approvalQueue.decisionFor', 'Decision for {{name}}', { name })} className="flex w-full flex-wrap items-center justify-end gap-2">{evidenceMissing && <span className="text-control text-muted-foreground">{t('timesheets:approvalQueue.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}{actionButtons}</div></DecisionBar>
         )}
       </div>
 
@@ -271,7 +299,8 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
 export const ApprovalsQueue: React.FC = () => {
   const { t } = useTranslation(['common', 'timesheets']);
   const { data: queue, isPending, isError, refetch } = useTimesheetsAwaitingApproval();
-  const decision = useApprovalDecision();
+  const sourceUnavailable = isPending || isError || !Array.isArray(queue);
+  const decision = useApprovalDecision(undefined, sourceUnavailable, (id) => !queue?.some((sheet) => sheet.id === id && Array.isArray(sheet.entries)));
   const { approve, reject } = decision;
   const may = usePermission();
   const isApprover = may('transition', 'approval');
@@ -285,9 +314,17 @@ export const ApprovalsQueue: React.FC = () => {
       return next;
     });
 
-  const sheets = useMemo(() => queue ?? [], [queue]);
+  const sheets = useMemo(() => sourceUnavailable ? [] : queue ?? [], [queue, sourceUnavailable]);
   const bulk = useTimesheetBulkApprove(sheets);
   const { selecting, selected, approvableIds } = bulk;
+  // CF-AP-4 starts once per visit: the queue shows with at least one waiting sheet.
+  const apStarted = useRef(false);
+  const hasWaitingSheet = sheets.length > 0;
+  useEffect(() => {
+    if (!hasWaitingSheet || apStarted.current) return;
+    apStarted.current = true;
+    safeTrack(() => trackJobStarted('CF-AP-4'));
+  }, [hasWaitingSheet]);
 
   if (isPending) {
     return (
@@ -299,7 +336,7 @@ export const ApprovalsQueue: React.FC = () => {
     return (
       <ListState
         variant="error"
-        title={t('timesheets:approvalQueue.loadError', "Couldn't load the approval queue")}
+        title={t('timesheets:approvalQueue.loadError', 'The approval queue could not be loaded.')}
         sub={t('timesheets:approvalQueue.loadErrorSub', 'Something went wrong fetching timesheets awaiting your approval.')}
         onRetry={() => refetch()}
       />
@@ -330,7 +367,8 @@ export const ApprovalsQueue: React.FC = () => {
       ) : (
         <div>
           {sheets.map((sheet) => {
-            const total = sumHours(sheet);
+            const evidenceMissing = !Array.isArray(sheet.entries);
+            const total = evidenceMissing ? null : sumHours(sheet);
             const actions = timesheetActions(sheet.status as TimesheetStatus, false, isApprover);
             const name = sheet.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown');
             const isExpanded = expanded.has(sheet.id);
@@ -340,7 +378,7 @@ export const ApprovalsQueue: React.FC = () => {
               <div key={sheet.id} data-week-start={sheet.week_start_date}>
                 <ApprovalRow
                   name={name}
-                  subtitle={<span>{bulkWeekLabel(sheet.week_start_date, t)} · <span className="tabular">{formatNumberExact(total)}</span> {t('approvals.bulk.hoursUnit', 'h')}</span>}
+                  subtitle={<span>{bulkWeekLabel(sheet.week_start_date, t)} · <span className="tabular">{total === null ? '—' : formatNumberExact(total)}</span> {total === null ? '' : t('approvals.bulk.hoursUnit', 'h')}</span>}
                   onActivate={() => toggleExpanded(sheet.id)}
                   status={<StatusPill record="timesheet" state={sheet.status} />}
                   disclosure={
@@ -361,10 +399,11 @@ export const ApprovalsQueue: React.FC = () => {
                     </Button>
                   }
                 >
-                  {selecting && canSelect && (
+                  {canSelect && (
                     <Checkbox
                       checked={selected.has(sheet.id)}
                       onChange={() => bulk.toggleSelected(sheet.id)}
+                      disabled={bulk.running}
                       label={t('approvals.bulk.rowSelect', "Select {{owner}}'s {{week}}", { owner: name, week: bulkWeekLabel(sheet.week_start_date, t) })}
                     />
                   )}
@@ -374,6 +413,7 @@ export const ApprovalsQueue: React.FC = () => {
                       size="sm"
                       onClick={() => decision.request('return', sheet.id, name)}
                       loading={reject.isPending}
+                      disabled={evidenceMissing}
                     >
                       {t('timesheets:approvalQueue.return', 'Return')}
                     </Button>
@@ -384,6 +424,7 @@ export const ApprovalsQueue: React.FC = () => {
                       size="sm"
                       onClick={() => decision.request('approve', sheet.id, name)}
                       loading={approve.isPending}
+                      disabled={evidenceMissing}
                     >
                       <Icon name="check" />
                       {t('timesheets:approvalQueue.approve', 'Approve')}
@@ -393,7 +434,7 @@ export const ApprovalsQueue: React.FC = () => {
 
                 {isExpanded && (
                   <InlinePreviewPanel compact id={panelId}>
-                    <TimesheetApprovalPreview sheet={sheet} surface="inline" />
+                    <TimesheetApprovalPreview sheet={sheet} surface="inline" onRetryEvidence={() => void refetch()} />
                   </InlinePreviewPanel>
                 )}
               </div>

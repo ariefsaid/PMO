@@ -1,13 +1,15 @@
-import React, { useMemo, useRef, useState } from 'react';
+import { isNoReplyError } from '@/src/lib/classifyMutationError';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { safeTrack, trackJobDone, trackJobStarted, type JobId } from '@/src/lib/analytics';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { formatNumberExact } from '@/src/lib/format';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
-import { FormActions } from '@/src/components/blocks/form/FormActions';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
-import { PageHeader } from '@/src/components/templates/PageHeader';
+import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
-import { Combobox, NumberField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Combobox, NumberField, TextArea } from '@/src/components/blocks/fields';
 import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import type { IssueLineRow } from '@/src/lib/db/stockDocuments';
 import { StockReturnSourcePicker } from './StockReturnSourcePicker';
@@ -35,7 +37,8 @@ import {
   useIssuableWorkItems, useProjectIssueLinesByIds, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockUnits, useStockWarehouses,
 } from '@/src/hooks/useStock';
 import { parseRefusal } from '@/src/lib/refusals';
-import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
+import { AppError } from '@/src/lib/appError';
+import { isPositiveDecimal, isWholeQuantity, quantityText, readQuantity, parseUnitCost, typedQuantityText } from '@/src/lib/stockFormat';
 import type { StockDocumentInput, StockDocumentKind, StockLineInput } from '@/src/lib/db/stockDocuments';
 import StockCount from './StockCount';
 import { DateField } from '@/src/components/blocks/fields';
@@ -45,6 +48,12 @@ import { AttributionRefusedError, NO_ATTRIBUTION, type CostAttribution } from '@
 
 const KINDS = ['receive', 'transfer', 'issue', 'return'] as const;
 type MovementKind = (typeof KINDS)[number];
+/** Jobs of docs/jtbd.md §6 that each movement kind starts when its form opens and finishes when it posts. */
+const MOVEMENT_JOBS: Partial<Record<string, JobId[]>> = {
+  issue: ['ENG-7', 'STO-2', 'CF-SK-2'],
+  transfer: ['STO-3', 'CF-SK-2'],
+  receive: ['CF-SK-1'],
+};
 const isMovement = (k: string | undefined): k is MovementKind => (KINDS as readonly string[]).includes(k ?? '');
 
 interface LineState { key: number; itemId: string | null; quantity: string; unitCost: string; boqItemId: string; sourceLineId: string; quality: QualityValue }
@@ -72,7 +81,8 @@ const WorkItemSelect: React.FC<{ projectId: string; value: string; onChange: (v:
   );
 };
 
-const StockMovementForm: React.FC = () => {
+/** `aboveLines` is a receive-only setting row shown inside the form, above the Lines section. */
+const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLines }) => {
   const { t } = useTranslation('stock');
   const attributionError = useAttributionErrorText();
   const { kind: kindParam } = useParams<{ kind: string }>();
@@ -95,9 +105,15 @@ const StockMovementForm: React.FC = () => {
   // Only a receipt prices its lines (a zero-cost tag fixes the cost), and only an issue or a return picks a project.
   const kindNow = isMovement(kindParam) ? kindParam : null;
   const tags = useStockTags(true, kindNow === 'receive');
+  // The unit cost shows its thousands separators while it is not being edited; the typed text itself is never changed.
+  const [editingCost, setEditingCost] = useState<number | null>(null);
+  // Left alone, the field shows the number the posting will use: the same parser reads it. Unreadable text stays as typed.
+  const shownUnitCost = (text: string) => { const posted = parseUnitCost(text); return posted ? formatNumberExact(Number(posted)) : text; };
   const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
 
   const requestId = useRef<string>(crypto.randomUUID()); // stable across retries of one submit (FR-STK-015)
+  const submitting = useRef(false);
+  const failedSnapshot = useRef<string | null>(null);
   const nextKey = useRef(2);
   const [warehouseId, setWarehouseId] = useState('');
   const [toWarehouseId, setToWarehouseId] = useState('');
@@ -114,6 +130,10 @@ const StockMovementForm: React.FC = () => {
   const initialSnapshot = useRef(JSON.stringify({ warehouseId, toWarehouseId, projectId: params.get('project') ?? '', occurredOn, note, lines: [] }));
 
   const kind = kindNow;
+  useEffect(() => {
+    const ids = kind ? MOVEMENT_JOBS[kind] : undefined;
+    if (ids) safeTrack(() => trackJobStarted(...ids));
+  }, [kind]);
   const snapshot = JSON.stringify({ warehouseId, toWarehouseId, projectId, occurredOn, note, lines: lines.filter((l) => l.itemId || l.quantity || l.unitCost || l.boqItemId || l.sourceLineId).map(({ itemId, quantity, unitCost, boqItemId, sourceLineId, quality }) => ({ itemId, quantity, unitCost, boqItemId, sourceLineId, quality })) });
   const dirty = !saved && snapshot !== initialSnapshot.current;
   const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: (leave, stay) => setPendingLeave({ leave, stay }) });
@@ -154,6 +174,40 @@ const StockMovementForm: React.FC = () => {
   const offersAttribution = needsProject || kind === 'transfer';
   const heading = t(`kinds.${kind}`);
 
+  // E07: one docked bottom bar from the first paint for a receipt. The reason names the next
+  // missing step, in this order, and disables the primary only on EMPTY required fields — a
+  // format error never disables it, so a press still shows the inline field errors.
+  const receiveMissingStep = (): string | undefined => {
+    for (const l of lines) {
+      if (!l.itemId) return t('form.receiveBar.pickItem');
+      if (l.quantity.trim() === '') return t('form.receiveBar.enterQuantity');
+      if (!clientTag(l) && l.unitCost.trim() === '') return t('form.receiveBar.enterUnitCost');
+    }
+    return undefined;
+  };
+  const receiveReason = kind !== 'receive' || create.isPending
+    ? undefined
+    : viewOnly ? t('form.viewOnly')
+      : !warehouseId ? t('form.receiveBar.pickWarehouse')
+        : !canSubmit ? t('form.receiveBar.notKeeper')
+          : linesPending ? t('form.receiveBar.linesLoading')
+            : linesError ? t('form.receiveBar.linesFailed')
+              : receiveMissingStep();
+  const movementReason = viewOnly ? t('form.viewOnly')
+    : !warehouseId ? t('form.receiveBar.pickWarehouse')
+      : !canSubmit ? t('form.receiveBar.notKeeper')
+        : kind === 'transfer' && !toWarehouseId ? t('form.bar.pickDestinationWarehouse')
+          : needsProject && !projectId ? t('form.bar.pickProject')
+            : linesPending ? t('form.receiveBar.linesLoading')
+              : linesError ? t('form.receiveBar.linesFailed')
+                : lines.map((line) => kind === 'return' && !line.sourceLineId ? t('form.bar.pickIssueLine')
+                  : kind !== 'return' && !line.itemId ? t('form.receiveBar.pickItem')
+                    : kind === 'issue' && !line.boqItemId ? t('form.bar.pickWorkItem')
+                      : !line.quantity.trim() ? t('form.receiveBar.enterQuantity') : undefined).find(Boolean);
+  const receiveSubmitLabel = kind !== 'receive'
+    ? undefined
+    : receiveReason ? t('form.receiveBar.disabled') : t('form.receiveBar.submit', { count: lines.length });
+
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   function validate(): { input: StockDocumentInput | null; errors: Record<string, string> } {
     const e: Record<string, string> = {};
@@ -161,15 +215,16 @@ const StockMovementForm: React.FC = () => {
     if (kind === 'transfer' && (!toWarehouseId || toWarehouseId === warehouseId)) e.toWarehouse = t('form.errors.toWarehouse');
     if (needsProject && !projectId) e.project = t('form.errors.project');
     const out: StockLineInput[] = lines.map((l) => {
-      const q = normalizeDecimal(l.quantity);
+      const q = readQuantity(l.quantity);
       if (kind === 'return') { if (!l.sourceLineId) e[`source${l.key}`] = t('form.errors.source'); else if (staleSource(l.sourceLineId)) e[`source${l.key}`] = t('form.sourceStale', 'This issue line is no longer available to return. Choose another.'); }
       else if (!l.itemId) e[`item${l.key}`] = t('form.errors.item');
       if (!isPositiveDecimal(q)) e[`qty${l.key}`] = t('form.errors.quantity');
       else if (wholeOnlyItem(l) && !isWholeQuantity(q)) e[`qty${l.key}`] = t('errors.STK_FRACTION');
       if (kind === 'issue' && !l.boqItemId) e[`boq${l.key}`] = t('form.errors.workItem');
-      const cost = clientTag(l) ? '0' : normalizeDecimal(l.unitCost);
+      const parsedCost = clientTag(l) ? '0' : parseUnitCost(l.unitCost);
+      const cost = parsedCost ?? '';
       if (kind === 'receive' && !/^\d+(\.\d{1,4})?$/.test(cost)) e[`cost${l.key}`] = t('form.errors.unitCost');
-      const problem = needsCheck(l) && isPositiveDecimal(q) ? qualityProblem(q, l.quality) : null;
+      const problem = needsCheck(l) && isPositiveDecimal(q) ? qualityProblem(l.quantity, l.quality) : null;   // the typed text: it is read once, inside
       if (problem) e[`quality${l.key}`] = problem;
       return {
         itemId: l.itemId ?? '', quantity: q,
@@ -206,25 +261,29 @@ const StockMovementForm: React.FC = () => {
   function askToPost() {
     const { input, errors } = validate();
     setFieldErrors(errors);
-    if (input) setConfirming(true);
+    if (input) setConfirming(true); else focusFirstInvalid();
   }
   const placeName = (id: string) => { const w = (warehouses.data ?? []).find((x) => x.id === id); return w ? `${w.code} - ${w.name}` : ''; };
   const summary = lines.map((l) => {
     const item = l.itemId ? itemById.get(l.itemId) : undefined;
-    const check = needsCheck(l) ? ` (${t('quality.summary', { passed: normalizeDecimal(l.quality.passed), rejected: normalizeDecimal(l.quality.rejected) })})` : '';
-    return `${item ? `${item.code} - ${item.name}` : ''}: ${normalizeDecimal(l.quantity)} ${unitCodeOfLine(l)}${check}`.trim();
+    const check = needsCheck(l) ? ` (${t('quality.summary', { passed: typedQuantityText(l.quality.passed), rejected: typedQuantityText(l.quality.rejected) })})` : '';
+    return `${item ? `${item.code} - ${item.name}` : ''}: ${typedQuantityText(l.quantity)} ${unitCodeOfLine(l)}${check}`.trim();
   });
 
   async function submit(post = true) {
+    if (submitting.current) return;
     const { input, errors } = validate();
     setFieldErrors(errors);
-    if (!input) return;
+    if (!input) { focusFirstInvalid(); return; }
+    submitting.current = true;
     setSubmitError(null);
     try {
       const id = await create.mutateAsync({ input, post, clientRequestId: requestId.current, ...(offersAttribution ? { attribution } : {}) });
       requestId.current = crypto.randomUUID(); // a success mints the next submit's id; a failure keeps it for the retry
       toast(post ? t('form.posted') : t('form.draftSaved'), heading, 'success');
       setSaved(true);
+      const doneIds = post && kind ? MOVEMENT_JOBS[kind] : undefined;
+      if (doneIds) safeTrack(() => trackJobDone(...doneIds));
       navigate(`/stock/documents/${id}`);
     } catch (err) {
       // The Draft was saved and the post did not go through: open it (its page says where it stands) rather than create it again.
@@ -238,35 +297,69 @@ const StockMovementForm: React.FC = () => {
         navigate(`/stock/documents/${err.recordId}`);
         return;
       }
+      failedSnapshot.current = snapshot;
       setSubmitError(err);
       const s = parseRefusal(err);
       if (s?.code === 'STK_INSUFFICIENT') {
         const hit = lines.find((l) => { const c = l.itemId ? itemById.get(l.itemId)?.code : undefined; return c && s.text.includes(`${c} `); }) ?? lines[0];
         setFieldErrors({ [`qty${hit.key}`]: errorText(err) });
       }
+    } finally {
+      submitting.current = false;
     }
   }
 
   // A chosen line the server no longer lists as eligible (returned in full, cancelled, another project) blocks the save and says why.
   const staleSource = (id: string) => Boolean(id) && chosenSources.isSuccess && !chosenSources.isFetching && !chosenSources.isPlaceholderData && !(chosenSources.data ?? []).some((r) => r.id === id);
+  const receiptConnectionLost = kind === 'receive' && (isNoReplyError(submitError)
+    || (submitError instanceof Error && /^connection lost$/i.test(submitError.message)));
+  // A receipt that failed with no named reason: say it was not saved, that the input stays, and where the fault probably is.
+  const receiveUnnamedFailure = kind === 'receive' && Boolean(submitError) && !receiptConnectionLost && !parseRefusal(submitError)
+    && !(submitError instanceof AppError && submitError.code);
   const insufficient = parseRefusal(submitError)?.code === 'STK_INSUFFICIENT';
 
   return (
     <div>
-      <PageHeader title={heading} />
       <div className="max-w-5xl">
 
-      {headerPending && <ListState variant="loading" rows={4} framed frameTestId="stock-header-region" />}
+      {(headerPending || headerError || usable.length === 0) && <div data-testid="stock-form-card" className="rounded-card border border-border bg-surface-canvas"><div className="p-4 sm:p-6">
+      {headerPending && <ListState variant="loading" rows={4} frameTestId="stock-header-region" />}
       {!headerPending && headerError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={retryHeader} />}
       {!headerPending && !headerError && usable.length === 0 && (
         <ListState variant="empty" icon="folder" title={t('form.noWarehouse.title')} sub={t('form.noWarehouse.sub')} />
       )}
+      </div><FormBar
+        placement="card"
+        submitLabel={kind === 'receive' ? t('form.receiveBar.disabled') : t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')}
+        onCancel={() => guardLeave(() => navigate('/stock/documents'))} onSubmit={() => {}} disabled
+        reason={viewOnly ? t('form.viewOnly') : headerPending ? t('form.bar.loadDetails') : headerError ? t('form.bar.retryDetails') : t('form.noWarehouse.sub')}
+      /></div>}
       {!headerPending && !headerError && usable.length > 0 && (
-        <form data-testid="stock-movement-form" onSubmit={(e) => { e.preventDefault(); if (linesSettled) askToPost(); }} noValidate className="space-y-4">
+        <form
+          data-testid="stock-movement-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (kind === 'receive') { if (canSubmit && linesSettled && !create.isPending && !receiveReason) askToPost(); }
+            else if (canSubmit && linesSettled && !create.isPending && !movementReason) askToPost();
+          }}
+          noValidate
+          className={kind === 'receive' ? 'max-sm:[&_button]:min-h-11' : undefined}
+        >
+          <div data-testid="stock-form-card" className="rounded-card border border-border bg-surface-canvas">
+          <div className="space-y-6 p-4 sm:p-6">
+      <FormCardTitle>{heading}</FormCardTitle>
           {viewOnly && <p className="text-sm text-muted-foreground">{t('form.viewOnly')}</p>}
+          {!insufficient && <FormErrorStrip
+            action={kind === 'receive' && submitError ? <Button type="button" variant="outline" disabled={create.isPending || Boolean(receiveReason)} onClick={() => {
+              if (!canSubmit || !linesSettled || receiveReason) return;
+              // Only the original details have already been confirmed.
+              if (failedSnapshot.current !== snapshot) askToPost();
+              else void submit();
+            }}>{t('actions.retry')}</Button> : undefined}
+          >{submitError ? (receiveUnnamedFailure ? <><strong className="font-semibold">{t('form.receiveBar.notSaved')}</strong>{' '}{`${t('form.receiveBar.inputKept')} ${t('form.receiveBar.cause')}`}</> : `${receiptConnectionLost ? t('form.receiveBar.connectionLost') : errorText(submitError)}${kind === 'receive' ? ` ${t('form.receiveBar.inputKept')}` : ''}`) : null}</FormErrorStrip>}
           <div data-testid="stock-movement-header">
           <FormSection legend={t('form.sections.where')}>
-            <FormGrid>
+            <FormGrid className={kind === 'receive' || (kind === 'issue' && !needsProject) ? 'sm:max-w-[40%] sm:grid-cols-[minmax(0,1fr)]!' : undefined}>
               <WarehouseField
                 label={kind === 'transfer' ? t('form.fromWarehouse') : t('form.warehouse')}
                 required
@@ -307,19 +400,20 @@ const StockMovementForm: React.FC = () => {
           </FormSection>
           </div>
 
+          {kind === 'receive' && aboveLines && <div data-testid="stock-receive-above-lines">{aboveLines}</div>}
           <FormSection legend={t('form.sections.lines')}>
             <div data-testid="stock-lines-region">
-            {linesPending && <StockLinesLoading reserve={MOVEMENT_LINES_RESERVE[kind] ?? MOVEMENT_LINES_RESERVE.receive} />}
-            {!linesPending && linesError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={retryLines} />}
+            {linesPending && <StockLinesLoading reserve={MOVEMENT_LINES_RESERVE[kind] ?? MOVEMENT_LINES_RESERVE.receive} section={t('form.sections.linesName')} />}
+            {!linesPending && linesError && <ListState variant="error" section={t('form.sections.linesName')} title={t('form.sections.linesFailed')} retryLabel={t('actions.retry')} onRetry={retryLines} />}
             {linesSettled && <div className="space-y-4">
               {lines.map((l, idx) => {
                 const n = lines.length > 1 ? ` ${idx + 1}` : '';
                 const src = pickedSources[l.sourceLineId] ?? (chosenSources.data ?? []).find((r) => r.id === l.sourceLineId);
                 return (
-                  <FormLine key={l.key} surface="card">
-                    <FormGrid>
+                  <FormLine key={l.key} surface="card" className="relative">
+                    <FormGrid className="grid-cols-2 gap-x-3 sm:gap-x-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]!">
                       {kind === 'return' ? (
-                        <StockReturnSourcePicker
+                        <div className="col-span-full"><StockReturnSourcePicker
                           key={projectId}
                           label={`${t('form.cite')}${n}`}
                           projectId={projectId}
@@ -328,21 +422,23 @@ const StockMovementForm: React.FC = () => {
                           stale={staleSource(l.sourceLineId)}
                           onChange={(v, s) => { setPickedSources((m) => ({ ...m, [v]: s })); setLine(l.key, { sourceLineId: v, itemId: s.item_id }); if (!warehouseId) setWarehouseId(s.document.warehouse_id); if (s.document.work_order_id && !attribution.workOrderId) setAttribution({ ...attribution, workOrderId: s.document.work_order_id }); }}
                           error={fieldErrors[`source${l.key}`]}
-                        />
+                        /></div>
                       ) : (
-                        <ItemPicker label={`${t('form.item')}${n}`} required value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })} error={fieldErrors[`item${l.key}`]} />
+                        <div className="col-span-full"><ItemPicker label={`${t('form.item')}${n}`} required value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })} error={fieldErrors[`item${l.key}`]} /></div>
                       )}
                       {kind === 'issue' && (
-                        <WorkItemSelect projectId={projectId} value={l.boqItemId} onChange={(v) => setLine(l.key, { boqItemId: v })} label={`${t('form.workItem')}${n}`} error={fieldErrors[`boq${l.key}`]} />
+                        <div className="col-span-full"><WorkItemSelect projectId={projectId} value={l.boqItemId} onChange={(v) => setLine(l.key, { boqItemId: v })} label={`${t('form.workItem')}${n}`} error={fieldErrors[`boq${l.key}`]} /></div>
                       )}
-                      <TextField
-                        label={`${t('form.quantity')}${n}`}
+                      <NumberField
+                        suffix={unitCodeOfLine(l) ? stockUnitCode(unitCodeOfLine(l), t) : t('form.unitPlaceholder')}
+                        label={<>{t('form.quantity')}{n && <span className="sr-only">{n}</span>}</>}
                         required
                         inputMode="decimal"
                         autoComplete="off"
                         value={l.quantity}
                         onChange={(v) => setLine(l.key, { quantity: v })}
-                        helper={kind === 'return' && src ? t('form.issuedHelper', { qty: src.quantity, unit: stockUnitCode(src.item?.unit.code ?? '', t) }) : unitCodeOfLine(l) ? t('form.qtyUnitHelp', 'Enter the quantity in {{unit}}.', { unit: stockUnitCode(unitCodeOfLine(l), t) }) : undefined}
+                        hideHelper={!(kind === 'return' && src)}
+                        helper={kind === 'return' && src ? t('form.issuedHelper', { qty: quantityText(src.quantity), unit: stockUnitCode(src.item?.unit.code ?? '', t) }) : unitCodeOfLine(l) ? t('form.qtyUnitHelp', 'Enter the quantity in {{unit}}.', { unit: stockUnitCode(unitCodeOfLine(l), t) }) : undefined}
                         error={fieldErrors[`qty${l.key}`]}
                       />
                       {kind === 'receive' && clientTag(l) && (
@@ -355,12 +451,15 @@ const StockMovementForm: React.FC = () => {
                       )}
                       {kind === 'receive' && !clientTag(l) && (
                         <NumberField
-                          label={`${canSeeCost ? t('form.unitCost') : t('form.unitCostBlind')}${n}`}
+                          label={<>{t('form.unitCost')}{n && <span className="sr-only">{n}</span>}</>}
+                          helper={!canSeeCost ? t('form.unitCostBlindHelper') : undefined}
                           required
                           prefix={currency}
                           inputMode="decimal"
                           autoComplete="off"
-                          value={l.unitCost}
+                          value={editingCost === l.key ? l.unitCost : shownUnitCost(l.unitCost)}
+                          onFocus={() => setEditingCost(l.key)}
+                          onBlur={() => setEditingCost(null)}
                           onChange={(v) => setLine(l.key, { unitCost: v })}
                           error={fieldErrors[`cost${l.key}`]}
                         />
@@ -372,7 +471,8 @@ const StockMovementForm: React.FC = () => {
                       </div>
                     )}
                     {lines.length > 1 && (
-                      <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                      <Button type="button" variant="ghost" size="sm" className="absolute end-2 top-1.5 max-sm:min-h-11" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                        <Icon name="trash" />
                         {t('form.removeLine')}
                       </Button>
                     )}
@@ -388,23 +488,28 @@ const StockMovementForm: React.FC = () => {
           </FormSection>
 
           <FormSection legend={t('form.sections.details')}>
-            <div className="max-w-[260px]">
+            <FormGrid className="sm:grid-cols-[minmax(0,260px)_minmax(0,24rem)]!">
               <DateField label={t('form.occurredOn')} value={occurredOn} onChange={setOccurredOn} helper={t('form.occurredOnHelp')} max={today ?? undefined} />
-            </div>
-            <div className="mt-3">
               <TextArea label={t('form.note')} value={note} onChange={setNote} rows={2} />
-            </div>
+            </FormGrid>
           </FormSection>
 
-          {!insufficient && <FormErrorStrip>{submitError ? errorText(submitError) : null}</FormErrorStrip>}
 
-          {canSubmit ? (
-            <MobileActionBar dock="medium">
-              <FormActions submitLabel={t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/documents'))} loading={create.isPending} disabled={!linesSettled} extraActions={kind === 'transfer' ? <Button variant="outline" disabled={!linesSettled || create.isPending} onClick={() => void submit(false)}>{t('form.saveDraft')}</Button> : undefined} />
-            </MobileActionBar>
+          </div>
+          {kind === 'receive' ? (
+            <FormBar
+              placement="card"
+              submitLabel={receiveSubmitLabel ?? t('form.receiveBar.disabled')}
+              cancelLabel={t('actions.cancel')}
+              reason={receiveReason}
+              disabled={Boolean(receiveReason)}
+              loading={create.isPending}
+              onCancel={() => guardLeave(() => navigate('/stock/documents'))}
+            />
           ) : (
-            <p className="text-sm text-muted-foreground">{warehouseId ? t('form.notKeeper') : t('form.pickWarehouse')}</p>
+            <FormBar placement="card" submitLabel={canSubmit && linesSettled && !movementReason ? t(`form.submitCount.${kind}`, { count: lines.length }) : t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/documents'))} loading={create.isPending} disabled={!canSubmit || !linesSettled || Boolean(movementReason)} reason={movementReason} extraActions={kind === 'transfer' && canSubmit ? <Button type="button" variant="outline" disabled={!linesSettled || create.isPending} onClick={() => void submit(false)}>{t('form.saveDraft')}</Button> : undefined} />
           )}
+          </div>
         </form>
       )}
       <ConfirmDialog
@@ -427,9 +532,9 @@ const StockMovementForm: React.FC = () => {
 };
 
 /** /stock/new/:kind - adjustment and count have their own Draft-first form (#1512 S4). */
-const StockNewDocument: React.FC = () => {
+const StockNewDocument: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLines }) => {
   const { kind } = useParams<{ kind: string }>();
-  return kind === 'adjustment' || kind === 'count' ? <StockCount /> : <StockMovementForm />;
+  return kind === 'adjustment' || kind === 'count' ? <StockCount /> : <StockMovementForm aboveLines={aboveLines} />;
 };
 
 export default StockNewDocument;

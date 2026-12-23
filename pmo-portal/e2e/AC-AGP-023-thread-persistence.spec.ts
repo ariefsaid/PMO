@@ -232,9 +232,9 @@ test.describe('AC-AGP-023: converse, reload, transcript restored, second user ca
     // -- 4. Second user cannot see it ---------------------------------------------------
     // Close the panel first - it is a fixed-position overlay (z-[40]) that intercepts
     // pointer events over the app header, including the Sign out button.
-    // The panel rebuild moved Close into the header's Options menu.
+    // Use the menu action even when the header also has a close button.
     await panelAfterReload.getByRole('button', { name: 'Options' }).click();
-    await panelAfterReload.getByRole('button', { name: 'Close assistant' }).click();
+    await panelAfterReload.getByRole('group', { name: 'Assistant options' }).getByRole('button', { name: 'Close assistant' }).click();
     await expect(panelAfterReload).not.toBeVisible({ timeout: 5_000 });
 
     await page.getByRole('button', { name: /account menu/i }).click();

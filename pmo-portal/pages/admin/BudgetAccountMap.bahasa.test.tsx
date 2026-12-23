@@ -110,7 +110,7 @@ describe('Budget account map in Bahasa (#693 F-1)', () => {
   it('#693: the load-error state is Bahasa', async () => {
     listMock.mockRejectedValue(new Error('boom'));
     renderPage();
-    expect(await screen.findByText('Gagal memuat peta akun')).toBeInTheDocument();
+    expect(await screen.findByText('Peta akun tidak dapat dimuat.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Coba lagi' })).toBeInTheDocument();
   });
 

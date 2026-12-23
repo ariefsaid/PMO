@@ -1,6 +1,8 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -9,8 +11,10 @@ import { QCR_PAGE_SIZE } from '@/src/lib/db/quantityChanges';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { listCountText } from '@/src/lib/ui/listCount';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
 import { ExportButton } from '@/src/components/export';
@@ -22,11 +26,11 @@ import { useStoredOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
-import { useOverContract, useQuantityChangeApproverRoles, useQuantityChangeLimit, useQuantityChangeMutations, useQuantityChangeRequests } from '@/src/hooks/useQuantityChanges';
+import { useOverContract, useQuantityChangeApproverRoles, useQuantityChangeMutations, useQuantityChangeRequests } from '@/src/hooks/useQuantityChanges';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { ORG_SETTINGS } from '@/src/lib/orgSettingsCatalogue';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import type { OverContractRow } from '@/src/lib/db/quantityChanges';
+import type { OverContractRow, QcrListRow } from '@/src/lib/db/quantityChanges';
 import type { RequestStatus } from '@/src/lib/quantityChangeRules';
 import {
   QCR_STATUSES, quantityChangeColumns, quantityChangeFilterDefs, quantityChangeGroupOf,
@@ -35,7 +39,8 @@ import {
 import { RaiseQuantityChangeDialog } from './RaiseQuantityChangeDialog';
 
 import { DataTable } from '@/src/components/templates/table';
-import { normalizeDecimal } from '@/src/lib/stockFormat';
+import { readQuantity } from '@/src/lib/stockFormat';
+import { usePageSize } from '@/src/hooks/usePageSize';
 /**
  * `/quantity-changes` (#2578) on the assembled list block (#3278, #3284 phase B): the block draws the header,
  * the view pills, the chips, the Group control, the Columns chooser, the Export & import menu and "Showing n
@@ -51,6 +56,7 @@ const QuantityChanges: React.FC = () => {
   const status = (QCR_STATUSES as string[]).includes(params.get('status') ?? '') ? (params.get('status') as RequestStatus) : undefined;
   const projectId = params.get('project') ?? '';
   const page = Math.max(0, Number(params.get('page') ?? '0') || 0);
+  const [pageSize, setPageSize] = usePageSize(QCR_PAGE_SIZE);
   const [raiseOpen, setRaiseOpen] = useState(false);
   const [forecastFor, setForecastFor] = useState<OverContractRow | null>(null);
   const [groupMode, setGroupMode] = useState('none');
@@ -63,7 +69,7 @@ const QuantityChanges: React.FC = () => {
     const pm = (projects.data ?? []).find((p) => p.id === projectId)?.project_manager_id ?? null;
     return can('request', 'quantityChange', { realRole, currentUserId: userId, record: { project_manager_id: pm } });
   })();
-  const filter = useMemo(() => ({ ...(status ? { status } : {}), ...(projectId ? { projectId } : {}) }), [status, projectId]);
+  const filter = useMemo(() => ({ ...(status ? { status } : {}), ...(projectId ? { projectId } : {}), ...(pageSize === QCR_PAGE_SIZE ? {} : { pageSize }) }), [status, projectId, pageSize]);
   const list = useQuantityChangeRequests(filter, page);
   const over = useOverContract(projectId || undefined, true);
   // The list's one description (columns, view pills, chip fields, group options) lives in one module so the
@@ -81,9 +87,13 @@ const QuantityChanges: React.FC = () => {
   return (
     <ListPage
       title={t('quantityChanges:title', 'Quantity change requests')}
-      count={list.data && !list.data.hasMore ? page * QCR_PAGE_SIZE + list.data.rows.length : undefined}
+      headerSecondaryActions={mayLimit ? <Link data-testid="qcr-limit-link" to="/administration/quantity-limit" className={buttonClasses('outline')}>{t('limit.title', 'Request limit')}</Link> : undefined}
+      count={list.data && !list.data.hasMore ? page * pageSize + list.data.rows.length : undefined}
+      toolbarCount={list.data && !list.data.hasMore && !list.isPending && !list.isError
+        ? listCountText(t, { shown: page * pageSize + list.data.rows.length, total: page * pageSize + list.data.rows.length, noun: t('quantityChanges:list.countNoun', { count: page * pageSize + list.data.rows.length, defaultValue_one: 'request', defaultValue_other: 'requests' }) })
+        : undefined}
       countLine={list.data?.hasMore ? t('quantityChanges:list.loadedCount', { count: list.data.rows.length, defaultValue: '{{count}} requests loaded, more available' }) : undefined}
-      primaryAction={mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}>{t('quantityChanges:newRequest', 'New request')}</Button> : null}
+      primaryAction={mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}><Icon name="plus" />{t('quantityChanges:newRequest', 'New request')}</Button> : null}
       // The read is one page with `hasMore`: there is no export-everything read yet (exception 2).
       exportImport={{
         content: <ExportButton rows={list.data?.rows ?? []} columns={columns} entity={t('quantityChanges:title', 'Quantity change requests')} />,
@@ -93,7 +103,7 @@ const QuantityChanges: React.FC = () => {
         value: status ?? '',
         onChange: (next) => setParam('status', next || null),
         ariaLabel: t('quantityChanges:list.status', 'Status'),
-        semantics: 'toggle',
+        semantics: 'menu',
       }}
       filterBuilder={(
         <ListFilterChips
@@ -115,13 +125,13 @@ const QuantityChanges: React.FC = () => {
       mobileCountTestId="qcr-mobile-count"
     >
       <div className="space-y-6">
-      <RecordSection title={t('quantityChanges:over.title', 'Over contract')} data-testid="qcr-over">
+      <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('quantityChanges:over.title', 'Over contract')} data-testid="qcr-over">
         {!projectId ? (
           <p className="text-muted-foreground">{t('quantityChanges:over.pickProject', 'Choose a project to see its contract lines')}</p>
         ) : over.isPending ? (
           <ListState variant="loading" rows={3} />
         ) : over.isError ? (
-          <ListState variant="error" title={t('quantityChanges:over.error', "Couldn't load contract lines")} onRetry={() => void over.refetch()} />
+          <ListState variant="error" title={t('quantityChanges:over.error', 'Contract lines could not be loaded.')} onRetry={() => void over.refetch()} />
         ) : over.data.length === 0 ? (
           <p className="text-muted-foreground">{t('quantityChanges:over.none', 'No contract line is over its contract quantity')}</p>
         ) : (
@@ -194,13 +204,23 @@ const QuantityChanges: React.FC = () => {
         )}
       </RecordSection>
 
-      <RecordSection title={t('quantityChanges:list.title', 'Requests')} data-testid="qcr-requests">
+      <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('quantityChanges:list.title', 'Requests')} data-testid="qcr-requests">
         {list.isPending ? (
           <ListState variant="loading" rows={4} />
         ) : list.isError ? (
-          <ListState variant="error" title={t('quantityChanges:list.error', "Couldn't load requests")} onRetry={() => void list.refetch()} />
+          <ListState variant="error" title={t('quantityChanges:list.error', 'Requests could not be loaded.')} onRetry={() => void list.refetch()} />
         ) : list.data.rows.length === 0 ? (
-          <p className="text-muted-foreground">{t('quantityChanges:list.empty', 'No quantity change requests yet')}</p>
+          <DataTable
+            tableId="quantity-change-list-empty"
+            embedded
+            rows={[]}
+            rowKey={(r: QcrListRow) => r.id}
+            columns={columns}
+            state="empty"
+            recordName={t('quantityChanges:list.recordName', 'requests')}
+            emptyTitle={t('quantityChanges:list.empty', 'No quantity change requests yet')}
+            filteredEmpty={status || projectId ? { onClearFilters: () => { const next = new URLSearchParams(params); next.delete('status'); next.delete('project'); next.delete('page'); setParams(next); } } : undefined}
+          />
         ) : (
           <>
             <div data-testid="qcr-list">
@@ -217,50 +237,22 @@ const QuantityChanges: React.FC = () => {
                 groupBy={groupMode === 'none' ? undefined : (r) => quantityChangeGroupOf(groupMode, r, t) ?? ''}
               />
             </div>
-            <WindowPaginationFooter page={page + 1} pageSize={QCR_PAGE_SIZE} shown={list.data.rows.length}
-              hasMore={list.data.hasMore} onPageChange={(next) => setParam('page', String(next - 1))} />
+            <WindowPaginationFooter page={page + 1} pageSize={pageSize} shown={list.data.rows.length}
+              hasMore={list.data.hasMore} onPageChange={(next) => setParam('page', String(next - 1))} onPageSizeChange={setPageSize} />
           </>
         )}
       </RecordSection>
 
-      {mayLimit && <LimitSection />}
-      {mayLimit && <ApproverRolesSection />}
+      {mayLimit && (
+        <details data-testid="qcr-approver-disclosure" className="group border-t">
+          <summary className="cursor-pointer px-3 py-2.5 text-control font-medium">{t('approvers.disclosure', 'Reviewer settings')}</summary>
+          <ApproverRolesSection />
+        </details>
+      )}
       {raiseOpen && <RaiseQuantityChangeDialog presetProjectId={projectId || undefined} onClose={() => setRaiseOpen(false)} onCreated={(id) => navigate(`/quantity-changes/${id}`)} />}
       {forecastFor && <ForecastDialog row={forecastFor} onClose={() => setForecastFor(null)} />}
       </div>
     </ListPage>
-  );
-};
-
-/** FR-QCR-021: the Admin sets the per-work-order limit; empty means none. The write is an Admin-only column grant. */
-const LimitSection: React.FC = () => {
-  const { t } = useTranslation('quantityChanges');
-  const { toast } = useToast();
-  const query = useQuantityChangeLimit();
-  const { setLimit } = useQuantityChangeMutations();
-  const [draft, setDraft] = useState<string | null>(null);
-  const value = draft ?? (query.data === null || query.data === undefined ? '' : String(query.data));
-  const invalid = value.trim() !== '' && !/^[1-9]\d{0,5}$/.test(value.trim());
-  const save = async () => {
-    if (invalid) return;
-    try {
-      await setLimit.mutateAsync(value.trim() === '' ? null : Number(value.trim()));
-      setDraft(null);
-      toast(t('limit.saved', 'Limit saved'), '', 'success');
-    } catch (err) {
-      const { headline, detail } = classifyMutationError(err);
-      toast(headline, detail, 'warning');
-    }
-  };
-  return (
-    <RecordSection title={t('limit.title', 'Request limit')} data-testid="qcr-limit">
-      <div className="flex flex-wrap items-end gap-3">
-        <TextField label={t('limit.label', 'Limit per work order')} inputMode="numeric" value={value} onChange={setDraft}
-          helper={t('limit.help', 'The most quantity change requests one work order may raise. Leave empty for no limit.')}
-          error={invalid ? t('limit.invalid', 'A whole number of 1 or more') : undefined} />
-        <Button variant="primary" onClick={() => void save()} loading={setLimit.isPending} disabled={invalid || draft === null}>{t('limit.save', 'Save limit')}</Button>
-      </div>
-    </RecordSection>
   );
 };
 
@@ -287,7 +279,7 @@ const ApproverRolesSection: React.FC = () => {
     }
   };
   return (
-    <RecordSection title={t('approvers.title', 'Who may review requests')} data-testid="qcr-approver-roles">
+    <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('approvers.title', 'Who may review requests')} data-testid="qcr-approver-roles">
       <p className="mb-3 text-foreground">{t('approvers.help', 'Admin, Executive and Finance can always approve or return a request. Tick other roles that may too. Whoever raised, edited or submitted a request still cannot approve it.')}</p>
       {builtInRoles.data === false && (
         <p className="mb-3 text-foreground">
@@ -298,7 +290,7 @@ const ApproverRolesSection: React.FC = () => {
         </p>
       )}
       {query.isError ? (
-        <ListState variant="error" title={t('approvers.error', "Couldn't load the reviewer roles")} onRetry={() => void query.refetch()} />
+        <ListState variant="error" title={t('approvers.error', 'The reviewer roles could not be loaded.')} onRetry={() => void query.refetch()} />
       ) : query.data === undefined ? (
         <ListState variant="loading" rows={2} />
       ) : (
@@ -327,11 +319,11 @@ const ForecastDialog: React.FC<{ row: OverContractRow; onClose: () => void }> = 
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   // A decimal-comma locale types "1050,5"; the RPC takes the point form.
-  const typed = normalizeDecimal(quantity);
+  const typed = readQuantity(quantity);
   const valid = /^\d+(\.\d{1,3})?$/.test(typed) && Number(typed) > 0;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!valid) return;
+    if (!valid) { focusFirstInvalid(); return; } // the message is at the field; nothing is sent
     try {
       await recordForecast.mutateAsync({ boqItemId: row.boq_item_id, quantity: typed, note: note.trim() || null });
       toast(t('over.forecastSaved', 'Forecast recorded'), `${row.item_code}`, 'success');
@@ -343,7 +335,7 @@ const ForecastDialog: React.FC<{ row: OverContractRow; onClose: () => void }> = 
   };
   return (
     <EntityFormModal open title={t('over.forecastTitle', 'Forecast quantity at completion')} submitLabel={t('over.forecastSave', 'Save forecast')}
-      onSubmit={(e) => void submit(e)} onClose={onClose} submitDisabled={!valid} loading={recordForecast.isPending} submitError={error ? { headline: error } : null}>
+      onSubmit={(e) => void submit(e)} onClose={onClose} submitDisabled={quantity.trim() === ''} loading={recordForecast.isPending} submitError={error ? { headline: error } : null}>
       <p className="text-foreground">{row.item_code} · {row.description}</p>
       <TextField label={t('over.forecastLabel', { defaultValue: 'Expected final quantity ({{unit}})', unit: row.unit })} inputMode="decimal" value={quantity} onChange={setQuantity}
         error={quantity.trim() !== '' && !valid ? t('over.forecastInvalid', 'Enter a quantity above 0, up to 3 decimals.') : undefined} />

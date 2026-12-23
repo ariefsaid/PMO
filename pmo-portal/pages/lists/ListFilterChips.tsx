@@ -54,6 +54,15 @@ function listFilterFields(defs: readonly ListFilterDef[], t: TFunction): FilterF
     return {
       id: def.key, label: def.label, type: 'select',
       options: def.options ?? [],
+      // Leave room for the chip menu. The filter button keeps its full accessible name.
+      renderValue: ({ options, value, labels }) => {
+        const option = options[0];
+        const label = option?.label ?? (value || labels.selectPlaceholder);
+        return <span className="flex min-w-0 items-center gap-1.5">
+          {option?.icon}
+          <span title={label} className="max-w-36 truncate">{label}</span>
+        </span>;
+      },
       operators: [{ value: 'is', label: t('projects:filterBuilder.is', 'is'), arity: 'one' }],
     };
   });

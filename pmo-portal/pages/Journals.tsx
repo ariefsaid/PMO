@@ -62,6 +62,7 @@ const JournalsPage: React.FC = () => {
   const kindFilter = chipFilters.kind ?? '';
   const statusFilter = chipFilters.status ?? '';
   const originFilter = chipFilters.origin ?? '';
+  const filtering = Boolean(search.trim() || kindFilter || statusFilter || originFilter);
   const rows = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
     return all.filter((r) => {
@@ -154,6 +155,9 @@ const JournalsPage: React.FC = () => {
     <ListPage
       title={t('journals:list.title', 'Journals')}
       count={data ? sortedRows.length : undefined} total={data ? all.length : undefined}
+      countLine={data ? (sortedRows.length === all.length
+        ? t('journals:list.listCount', { count: all.length, defaultValue_one: '{{count}} journal', defaultValue_other: '{{count}} journals' })
+        : t('journals:list.listCountFiltered', { matching: sortedRows.length, total: all.length, count: all.length, defaultValue_one: '{{matching}} of {{total}} journal', defaultValue_other: '{{matching}} of {{total}} journals' })) : undefined}
       primaryAction={canCreate ? <CanWrite entity="journal" action="create">
         <Button variant="primary" onClick={() => setForm({})}>
           <Icon name="plus" />
@@ -161,7 +165,7 @@ const JournalsPage: React.FC = () => {
         </Button>
       </CanWrite> : undefined}
       filterBuilder={<div className="flex min-w-0 flex-wrap items-end gap-3">
-        <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2">
+        <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-[9.5rem_9.5rem]">
           <DateField label={t('journals:list.from', 'From')} value={range.from} max={range.to}
             onChange={(v) => { if (v) setRange((r) => ({ ...r, from: v })); }} />
           <DateField label={t('journals:list.to', 'To')} value={range.to} min={range.from}
@@ -205,7 +209,7 @@ const JournalsPage: React.FC = () => {
       </GateNotice>}
       {isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!isPending && (isError || !data) && (
-        <ListState variant="error" title={t('journals:list.error', "Couldn't load journals")}
+        <ListState variant="error" title={t('journals:list.error', 'Journals could not be loaded.')}
           sub={t('journals:list.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void refetch()} />
       )}
       {!isPending && !isError && data && (
@@ -220,9 +224,11 @@ const JournalsPage: React.FC = () => {
           }}
           rowLabel={(r) => t('journals:list.rowLabel', 'Open {{memo}}', { memo: r.memo ?? r.ledger_name ?? '' })}
           state={rows.length === 0 ? 'empty' : undefined}
-          emptyTitle={search.trim() ? t('journals:list.noMatch', 'No journals match this search') : t('journals:list.empty', 'No journals in these dates')}
+          recordName={t('journals:list.recordName', 'journals')}
+          filteredEmpty={filtering && all.length > 0 ? { onClearFilters: () => { setSearch(''); setChipFilters({}); } } : undefined}
+          emptyTitle={t('journals:list.empty', 'No journals in these dates')}
           emptySub={t('journals:list.emptySub', 'Journals appear here for the selected dates.')}
-          emptyAction={canCreate && !search.trim() ? { label: t('journals:actions.new', 'New journal'), onClick: () => setForm({}) } : undefined}
+          emptyAction={canCreate ? { label: t('journals:actions.new', 'New journal'), onClick: () => setForm({}) } : undefined}
           emptyActionVariant="outline"
           tableId="journals-table" />
       )}

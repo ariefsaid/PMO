@@ -5,6 +5,8 @@ import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import en from '../../../../public/locales/en/common.json';
 import id from '../../../../public/locales/id/common.json';
+import enWeek from '../../../../public/locales/en/timesheets.json';
+import idWeek from '../../../../public/locales/id/timesheets.json';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { TimesheetGrid, type TimesheetDay } from '../TimesheetGrid';
 
@@ -35,7 +37,7 @@ async function renderGrid(locale: 'en' | 'id') {
   mockMobileViewport();
   setActiveLocale({ locale, numberLocale: locale === 'id' ? 'id-ID' : 'en-US', timezone: 'UTC' });
   const i18n = i18next.createInstance();
-  await i18n.init({ lng: locale, fallbackLng: false, resources: { en: { translation: en }, id: { translation: id } } });
+  await i18n.init({ lng: locale, fallbackLng: false, resources: { en: { translation: en, timesheets: enWeek }, id: { translation: id, timesheets: idWeek } } });
   const localizedDays = locale === 'id'
     ? days
     : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((label, index) => ({
@@ -61,16 +63,16 @@ describe('TimesheetGrid localized operational copy', () => {
   it('AC-UXS-006-part: shows Bahasa labels and accessible names for the entered week', async () => {
     await renderGrid('id');
     expect(screen.getByText('Total minggu')).toBeInTheDocument();
-    expect(screen.getByText('Total baris')).toBeInTheDocument();
+    expect(screen.getByText('Minggu ini 8 jam')).toBeInTheDocument();
     expect(screen.getByLabelText('Jam North Annex, Sen')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tambahkan catatan untuk North Annex' })).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('Hanya 0–24 jam');
+    expect(screen.getByRole('alert')).toHaveTextContent('0-24 saja');
   });
 
   it('keeps the same grid copy in English', async () => {
     await renderGrid('en');
     expect(screen.getByText('Week total')).toBeInTheDocument();
-    expect(screen.getByText('Row total')).toBeInTheDocument();
+    expect(screen.getByText('This week 8 hours')).toBeInTheDocument();
     expect(screen.getByLabelText('North Annex, Mon hours')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add note to North Annex' })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('0–24 only');

@@ -5,6 +5,7 @@ import { DataTable, type Column, type SortState } from '@/src/components/templat
 import type { ProjectPortfolioRow } from '@/src/lib/projectPortfolio';
 import { sortPortfolioRows } from '@/src/lib/projectPortfolio';
 import { formatTableMoney } from '@/src/lib/format';
+import { Card, CardHead } from '@/src/components/blocks/Card';
 
 export const ProjectPortfolioTable: React.FC<{
   rows: ProjectPortfolioRow[];
@@ -31,25 +32,31 @@ export const ProjectPortfolioTable: React.FC<{
 
   return (
     <section aria-labelledby="project-portfolio-title" data-testid="project-portfolio-table">
-      <h2 id="project-portfolio-title" className="mb-2 text-[16px] font-semibold">{t('home.portfolioTitle', 'Project portfolio')}</h2>
-      <DataTable
-        rows={sorted}
-        columns={columns}
-        rowKey={(row) => row.id}
-        onActivate={(row) => navigate(`/projects/${row.id}`)}
-        rowHref={(row) => `/projects/${row.id}`}
-        rowLabel={(row) => t('home.openProject', 'Open {{name}}', { name: row.name })}
-        accessibleName={t('home.portfolioTitle', 'Project portfolio')}
-        sort={sort}
-        onSort={setSortBy}
-        state={pending ? 'loading' : error ? 'error' : sorted.length === 0 ? 'empty' : undefined}
-        onRetry={retry}
-        emptyTitle={t('home.portfolioEmpty', 'No active delivery projects')}
-        errorTitle={t('home.portfolioError', "Couldn't load the project portfolio")}
-        className="overflow-hidden rounded-md border border-border"
-        tableId="dashboard-project-portfolio"
-        cardBelow={520}
-      />
+      <Card>
+        <CardHead level={2} id="project-portfolio-title">{t('home.portfolioTitle', 'Project portfolio')}</CardHead>
+        {/* The table takes the card's own inset, so its first column starts under the heading. */}
+        <div className="relative [--table-cell-inset:var(--panel-inset)]">
+          <DataTable
+            rows={sorted}
+            columns={columns}
+            rowKey={(row) => row.id}
+            onActivate={(row) => navigate(`/projects/${row.id}`)}
+            rowHref={(row) => `/projects/${row.id}`}
+            rowLabel={(row) => t('home.openProject', 'Open {{name}}', { name: row.name })}
+            accessibleName={t('home.portfolioTitle', 'Project portfolio')}
+            sort={sort}
+            onSort={setSortBy}
+            state={pending ? 'loading' : error ? 'error' : sorted.length === 0 ? 'empty' : undefined}
+            onRetry={retry}
+            emptyTitle={t('home.portfolioEmpty', 'No active delivery projects')}
+            errorTitle={t('home.portfolioError', 'The project portfolio could not be loaded.')}
+            tableId="dashboard-project-portfolio"
+            embedded
+          />
+          {/* A phone shows the table scrolling sideways: a fade at the right edge says there is more. */}
+          <span aria-hidden data-testid="portfolio-scroll-cue" className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent sm:hidden" />
+        </div>
+      </Card>
     </section>
   );
 };

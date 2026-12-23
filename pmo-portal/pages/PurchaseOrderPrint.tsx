@@ -65,7 +65,7 @@ const PurchaseOrderPrintPage: React.FC = () => {
     return (
       <ListState
         variant="error"
-        title={t('purchaseOrderPrint.error', "Couldn't load this purchase order")}
+        title={t('purchaseOrderPrint.error', 'This purchase order could not be loaded.')}
         onRetry={() => void procurementQuery.refetch()}
       />
     );
@@ -118,7 +118,7 @@ const PurchaseOrderPrintPage: React.FC = () => {
       value: procurement.code,
     },
     {
-      label: t('purchaseOrderPrint.vendor', 'Supplier / Vendor'),
+      label: t('purchaseOrderPrint.vendor', 'Supplier'),
       value: procurement.vendor?.name ?? '—',
     },
     {

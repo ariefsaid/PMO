@@ -68,6 +68,7 @@ import { wrap } from './repositoryErrors';
 import type { AppSupabaseClient } from '@/src/lib/supabase/clientType';
 import { dispatchCreate } from './repositoryDispatch';
 import type { ProcurementFileRepository, ProcurementListOptions, ProcurementRepository } from './contracts/procurement';
+import { getPurchaseScopedPage, readRemainingPurchasePages } from '@/src/lib/db/purchaseScopedPage';
 
 /**
  * ECA-4 (FR-ECA-030, OQ-ECA-1 "finish in PMO only"): once procurement is employed, a receipt, bill or payment goes to
@@ -96,13 +97,15 @@ async function viaErp<T>(procurementId: string, send: () => Promise<T>, native: 
   }
 }
 
-export const sessionProcurementReads = { list: (client: AppSupabaseClient, opts: ProcurementListOptions) => wrap(() => listProcurements(opts, client)), headline: (client: AppSupabaseClient) => wrap(() => getProcurementHeadline(client)) };
+export const sessionProcurementReads = { list: (client: AppSupabaseClient, opts: ProcurementListOptions) => wrap(() => listProcurements(opts, client)), headline: (client: AppSupabaseClient, signal?: AbortSignal) => wrap(() => getProcurementHeadline(client, signal)), scopedPage: (client: AppSupabaseClient, signal?: AbortSignal) => wrap(() => getPurchaseScopedPage({}, client, signal)) };
 
 export const procurementRepository: ProcurementRepository = {
+  scopedPage: (input, signal) => wrap(() => signal ? getPurchaseScopedPage(input, undefined, signal) : getPurchaseScopedPage(input)),
+  scopedRemainder: (first, filters, signal) => wrap(() => signal ? readRemainingPurchasePages(first, filters, undefined, signal) : readRemainingPurchasePages(first, filters)),
   itemValuesEditable: (id) => wrap(() => procurementItemValuesEditable(id)),
   // Options are forwarded only when supplied, so a bare call keeps its exact zero-arg DAL shape.
   list: ((opts?: ProcurementListOptions) => wrap(() => (opts ? listProcurements(opts) : listProcurements()))) as ProcurementRepository['list'],
-  listByProject: (projectId) => wrap(() => listProcurementsByProject(projectId)),
+  listByProject: (projectId, signal) => wrap(() => signal ? listProcurementsByProject(projectId, signal) : listProcurementsByProject(projectId)),
   getProjectCommittedSpend: (projectId) => wrap(() => getProjectCommittedSpend(projectId)),
   getProjectReservedSpend: (projectId) => wrap(() => getProjectReservedSpend(projectId)),
   getSupplierPayablesTotals: (today) => wrap(() => getSupplierPayablesTotals(today)),
@@ -111,7 +114,7 @@ export const procurementRepository: ProcurementRepository = {
   getNeededBy: (id) => wrap(() => getProcurementNeededBy(id)),
   setNeededBy: (id, neededBy, lines) => wrap(() => setProcurementNeededBy(id, neededBy, lines)),
   captureVendorInvoice: (input) => wrap(() => captureVendorInvoice(input)),
-  listByVendor: (vendorId) => wrap(() => listProcurementsByVendor(vendorId)),
+  listByVendor: (vendorId, signal) => wrap(() => signal ? listProcurementsByVendor(vendorId, signal) : listProcurementsByVendor(vendorId)),
   get: (id, opts) =>
     wrap(async () => {
       if (opts?.lean) return getProcurementDetail(id, { lean: true });

@@ -138,9 +138,18 @@ describe('IncidentDetail', () => {
     renderPage();
     const details = screen.getByRole('region', { name: 'Incident detail' });
     const description = screen.getByRole('region', { name: 'Description' });
-    expect(details).toHaveTextContent('Regional Site B');
+    expect(details).toHaveTextContent('Near Miss');
+    expect(within(screen.getByTestId('record-header')).getByText('Regional Site B')).toBeVisible();
     expect(description).toHaveTextContent('Trip hazard near the scaffold');
   });
+  it('keeps edit and root cause in the action menu beside the transition', async () => {
+    renderPage('Admin');
+    expect(screen.getByTestId('incident-advance')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Record the root cause' })).toBeInTheDocument();
+  });
+
   it('places the permitted next action in the record header', async () => {
     renderPage('Admin');
     const action = within(screen.getByTestId('record-header')).getByTestId('incident-advance');
@@ -195,10 +204,9 @@ describe('IncidentDetail', () => {
     expect(bar.className).toContain('max-[1100px]:flex');
   });
 
-  it('uses the top bar for navigation on a loaded record', () => {
+  it('keeps the way back as a link on a phone, with the breadcrumb for a wide screen', () => {
     renderPage();
-    expect(screen.queryByRole('button', { name: /back to incidents/i })).not.toBeInTheDocument();
-    expect(screen.getByTestId('mobile-back-bar')).not.toBeVisible();
+    expect(within(screen.getByTestId('mobile-back-bar')).getByRole('button', { name: /back to incidents/i })).toBeInTheDocument();
   });
 
   it('AC-INC-003: a manager can advance the workflow (Open → Investigating) from the detail page', async () => {
@@ -219,7 +227,8 @@ describe('IncidentDetail', () => {
 
   it('AC-INC-004: a manager can open the edit modal from the header and save an update', async () => {
     renderPage('Admin');
-    await userEvent.click(screen.getByRole('button', { name: /^edit$/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /^edit$/i }));
     const dialog = await screen.findByRole('dialog', { name: /edit incident/i });
     // The form is pre-filled; change the type then save.
     const typeField = within(dialog).getByLabelText(/^type/i);
@@ -450,5 +459,50 @@ describe('#3546 IncidentDetail work order lookup states', () => {
     renderPage('Admin');
     expect(screen.getByText('Work order unavailable')).toBeInTheDocument();
     expect(screen.queryByText('Loading work order…')).not.toBeInTheDocument();
+  });
+});
+
+describe('IncidentDetail record header', () => {
+  it('holds an open issue with its person in charge and says the next step', () => {
+    assigneeState.data = [{ value: 'u-boss', label: 'Pak Budi' }];
+    detailState.data = { ...incident, assignee_id: 'u-boss' };
+    renderPage('Admin');
+    expect(within(screen.getByTestId('record-header')).getByTestId('record-holder-line')).toHaveTextContent('Held by Pak Budi. Next: the person in charge starts looking into it.');
+  });
+
+  it('uses the recorded action as the next step', () => {
+    assigneeState.data = [{ value: 'u-boss', label: 'Pak Budi' }];
+    detailState.data = { ...incident, assignee_id: 'u-boss', status: 'Investigating', action: 'fence the area' };
+    renderPage('Admin');
+    expect(within(screen.getByTestId('record-header')).getByTestId('record-holder-line')).toHaveTextContent('Held by Pak Budi. Next: fence the area.');
+  });
+
+  it('says nobody is in charge yet and who can close the issue when the role cannot act', () => {
+    detailState.data = { ...incident, assignee_id: null };
+    renderPage('Engineer');
+    expect(within(screen.getByTestId('record-header')).getByTestId('record-holder-line')).toHaveTextContent(/Nobody is in charge yet\. Next: the person in charge starts looking into it\. Only .*Admin.* can do this\./);
+  });
+
+  it('says nobody holds a closed issue', () => {
+    detailState.data = { ...incident, status: 'Closed', closed_at: '2026-03-20T00:00:00Z' };
+    renderPage('Admin');
+    expect(within(screen.getByTestId('record-header')).getByTestId('record-holder-line')).toHaveTextContent('Held by no one. No next step.');
+  });
+
+  it('shows project, location, person in charge and fix-by date as key facts', () => {
+    assigneeState.data = [{ value: 'u-boss', label: 'Pak Budi' }];
+    projectOptions.data = [{ value: 'p1', label: 'Tower A' }];
+    detailState.data = { ...incident, assignee_id: 'u-boss', project_id: 'p1', due_at: '2026-03-30T00:00:00Z' };
+    renderPage('Admin');
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByText('Regional Site B')).toBeVisible();
+    expect(within(header).getByRole('link', { name: 'Open Tower A' })).toHaveAttribute('href', '/projects/p1');
+    expect(within(header).getByText('Pak Budi', { selector: 'div' })).toBeVisible();
+    expect(within(header).getByText('Fix by')).toBeVisible();
+  });
+
+  it('draws no hidden-figure line: an issue carries no figure that a role can hide', () => {
+    renderPage('Engineer');
+    expect(within(screen.getByTestId('record-header')).queryByTestId('record-header-hidden-line')).toBeNull();
   });
 });

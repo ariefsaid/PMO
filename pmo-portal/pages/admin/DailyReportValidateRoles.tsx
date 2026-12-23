@@ -1,3 +1,4 @@
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useId, useMemo, useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
@@ -44,20 +45,31 @@ const DailyReportValidateRoles: React.FC = () => {
 
 
   const saved = useMemo(() => [...(query.data ?? [])].sort(), [query.data]);
-  const selected = useMemo(() => draft ?? saved, [draft, saved]);
+  const selected = useMemo(() => isAdmin && builtInOn ? (draft ?? saved) : saved, [draft, saved, isAdmin, builtInOn]);
   const dirty = draft !== null && [...selected].sort().join(',') !== saved.join(',');
-  const disabled = !isAdmin || !builtInOn || save.isPending;
+  const busy = useSettingsSaveBusy();
+  const disabled = busy || !isAdmin || !builtInOn || save.isPending;
 
   const onSave = async () => {
+    if (!isAdmin || !builtInOn || !query.isSuccess || remoteDraft.remoteChanged) return;
     setError(null);
     try {
       await save.mutateAsync(selected);
       remoteDraft.acceptSaved(JSON.stringify([...selected].sort()));
-      toast(t('admin.dsrValidateRoles.saved', 'Site report validator roles saved'), undefined, 'success');
+      if (!shared) toast(t('admin.dsrValidateRoles.saved', 'Site report validator roles saved'), undefined, 'success');
     } catch (err) {
       setError(refusal(err));
+      if (shared) throw err;
     }
   };
+
+  const shared: boolean = useSettingsSaveEntry({
+    dirty: remoteDraft.dirty,
+    invalid: !isAdmin || !builtInOn || !query.isSuccess || remoteDraft.remoteChanged,
+    busy: save.isPending,
+    reset: () => { remoteDraft.reload(); setError(null); },
+    save: onSave,
+  });
 
   return (
     <section
@@ -77,17 +89,20 @@ const DailyReportValidateRoles: React.FC = () => {
         )}
       </p></div>
       <div className="min-w-0 space-y-3">
+        {shared && remoteDraft.dirty && (!isAdmin || !builtInOn) && (
+          <p role="status">{t('admin.dsrValidateRoles.draftHeld', 'Your validator role draft is kept. Reset it or resume editing when you can change roles again.')}</p>
+        )}
         {query.isError ? (
           <ListState
             variant="error"
-            title={t('admin.dsrValidateRoles.loadError', "Couldn't load site report validator roles")}
+            title={t('admin.dsrValidateRoles.loadError', 'Site report validator roles could not be loaded.')}
             onRetry={() => void query.refetch()}
           />
         ) : query.isPending ? (
           <ListState variant="loading" rows={2} />
         ) : (
           <>
-            {remoteDraft.remoteChanged && <div role="status"><p>{t('common:uxs11.downPaymentRemoteChanged', 'The saved item changed. Your edit is kept; reload the saved value to discard it.')}</p><Button variant="outline" size="sm" onClick={remoteDraft.reload}>{t('common:uxs11.reloadSaved', 'Reload saved values')}</Button></div>}
+            {remoteDraft.remoteChanged && <div role="status"><p>{t('common:uxs11.downPaymentRemoteChanged', 'The saved item changed. Your edit is kept; reload the saved value to discard it.')}</p><Button variant="outline" size="sm" disabled={busy} onClick={remoteDraft.reload}>{t('common:uxs11.reloadSaved', 'Reload saved values')}</Button></div>}
             <RoleChecklist
               legend={t('admin.dsrValidateRoles.legend', 'Job roles that validate daily site reports')}
               hideLegend
@@ -112,13 +127,13 @@ const DailyReportValidateRoles: React.FC = () => {
                   'Turn on built-in roles in Administration > People to assign this capability.',
                 )}
               </p>
-            ) : (
+            ) : shared ? null : (
               <div className="flex items-center gap-3 pt-1">
                 <Button
                   variant="primary"
                   onClick={() => void onSave()}
                   loading={save.isPending}
-                  disabled={!dirty || save.isPending}
+                  disabled={!dirty || save.isPending || remoteDraft.remoteChanged || !query.isSuccess}
                 >
                   {t('admin.dsrValidateRoles.save', 'Save')}
                 </Button>

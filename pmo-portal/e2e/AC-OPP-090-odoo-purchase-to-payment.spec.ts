@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { bindCall, type OdooCall } from '../src/lib/adapterSeam/odoo/client';
 import { discoverCapabilities, type CapabilitySnapshot } from '../src/lib/adapterSeam/odoo/discovery';
-import { requireServiceRoleKey } from './helpers';
+import { requireServiceRoleKey, openPurchaseMenu } from './helpers';
 import { inDays } from './support/jobJourney';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
@@ -292,7 +292,7 @@ async function signIn(page: Page, email: string): Promise<void> {
 }
 
 async function openCapture(page: Page, label: string): Promise<void> {
-  await page.getByRole('button', { name: 'Record another document' }).click();
+  await openPurchaseMenu(page);
   await page.getByRole('menu').getByRole('menuitem', { name: label, exact: true }).click();
 }
 

@@ -207,13 +207,13 @@ describe('company home — executive (one question: is the company OK, what wait
     expect(waits.getByRole('link', { name: /1\s*task due today/ })).toHaveAttribute('href', '/my-tasks');
   });
 
-  it('AC-DASH-1403-01: reads the position figures under the header, then Waits on you, then Projects off track, then Sales', async () => {
+  it('AC-DASH-1403-01: reads Waits on you, Projects off track, position figures and Sales in order', async () => {
     await renderPage();
     const follows = (a: HTMLElement, b: HTMLElement) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     const [waits, offTrack, sales] = ['Waits on you', 'Projects off track', 'Sales'].map((name) => screen.getByRole('heading', { name }));
-    expect(follows(figures(), waits)).toBe(true);
     expect(follows(waits, offTrack)).toBe(true);
-    expect(follows(offTrack, sales)).toBe(true);
+    expect(follows(offTrack, figures())).toBe(true);
+    expect(follows(figures(), sales)).toBe(true);
   });
 
 
@@ -345,9 +345,9 @@ describe('company home — executive (one question: is the company OK, what wait
     setToday('owed-clients', { value: null, amounts: null });
     await renderPage();
     expect(within(figures()).queryByText('Owed by clients')).not.toBeInTheDocument();
-    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('1 figure hidden · Why');
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent(/1 figure hidden: Owed by clients\. Some client invoice balances are not synced · Set up/);
     await openHiddenReasons();
-    expect(await screen.findByText('some client invoice balances are not synced')).toBeInTheDocument();
+    expect(await screen.findByText(/some client invoice balances are not synced/i)).toBeInTheDocument();
     const setup = screen.getByRole('link', { name: 'Set up' });
     expect(setup).toHaveAttribute('href', '/administration/accounting');
     await userEvent.click(setup);
@@ -437,7 +437,7 @@ describe('company home — executive (one question: is the company OK, what wait
   it('AC-DASH-1403-07: a failed waits query leaves the rest usable and Retry refetches waits', async () => {
     needsState.isError = true;
     await renderPage();
-    expect(screen.getByText("Couldn't load what waits on you")).toBeInTheDocument();
+    expect(screen.getByText("Waits on you could not be loaded.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(needsState.refetch).toHaveBeenCalledOnce();
     expect(screen.getByRole('heading', { name: 'Projects off track' })).toBeInTheDocument();
@@ -460,7 +460,7 @@ describe('company home — executive (one question: is the company OK, what wait
     await renderBahasaPage();
     expect(screen.getByRole('heading', { name: 'Dasbor' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Menunggu Anda' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Proyek menyimpang' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Proyek di luar jalur' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Penjualan' })).toBeInTheDocument();
   });
 });
@@ -569,7 +569,7 @@ describe('company home — finance (one question: what must I collect, pay and i
     const figures = screen.getByRole('region', { name: 'Company figures' });
     expect(within(figures).queryByText('Collected', { exact: true })).not.toBeInTheDocument();
     await openHiddenReasons();
-    expect(await screen.findByText('incoming payments are not synced')).toBeInTheDocument();
+    expect(await screen.findByText(/incoming payments are not synced/i)).toBeInTheDocument();
   });
 
   it('a recorded zero is still drawn once client balances are known', async () => {
@@ -615,7 +615,7 @@ describe('company home — finance (one question: what must I collect, pay and i
     // Unknown spending on every row: no card, and the page's one hidden line names it.
     expect(screen.queryByRole('heading', { name: 'Budget review' })).not.toBeInTheDocument();
     await openHiddenReasons();
-    expect(await screen.findByText('project spending is not recorded')).toBeInTheDocument();
+    expect(await screen.findByText(/project spending is not recorded/i)).toBeInTheDocument();
     unmount();
     budgetReviewState.data = [budget('x', { status: 'Leads' }), ...['1', '2', '3', '4', '5', '6'].map((id) => budget(id))];
     await renderPage();
@@ -691,7 +691,7 @@ describe('company home — routing, states and loading', () => {
     figureState.result = { ...figureState.result, todayError: true, todayRetry: retry, figureStatus: (id: string) => ({ pending: false, error: id === 'contract-on-hand', retry }) };
     await renderPage();
     const failed = screen.getByTestId('figure-error-contract-on-hand');
-    expect(failed).toHaveTextContent("Couldn't load");
+    expect(failed).toHaveTextContent('Could not be loaded');
     fireEvent.click(within(failed).getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalled();
   });
@@ -699,8 +699,8 @@ describe('company home — routing, states and loading', () => {
   it('AC-UXA-003: Bahasa error states read in Bahasa, never the English fallback', async () => {
     needsState.isError = true;
     await renderBahasaPage();
-    expect(screen.queryByText("Couldn't load what waits on you")).not.toBeInTheDocument();
-    expect(screen.getByText('Daftar yang menunggu Anda tidak dapat dimuat')).toBeInTheDocument();
+    expect(screen.queryByText("Waits on you could not be loaded.")).not.toBeInTheDocument();
+    expect(screen.getByText('Menunggu Anda tidak dapat dimuat.')).toBeInTheDocument();
   });
 });
 
@@ -814,8 +814,13 @@ describe('company home — Overview layout (the default: one page, charts carry 
 
   it('executive: waits, off-track, figures and Sales on the page, billing figures in their own row, no Analysis section', async () => {
     await renderPage();
-    // R2-HOME3 composition: figures band · Project health | Finances · Waits on you | Sales.
-    for (const name of ['Waits on you', 'Project health', 'Finances', 'Sales']) expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+    const waits = screen.getByTestId('waits-on-you');
+    expect(waits).toHaveTextContent('Nothing waits on you.');
+    const health = screen.getByRole('heading', { name: 'Project health' });
+    // Approved layout (21 Dec 2026): the figure cards, then Project health beside Waits on you (a phone moves waits first).
+    expect(figures().compareDocumentPosition(health) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(health.compareDocumentPosition(waits) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const name of ['Finances', 'Sales']) expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     expect(within(figures()).getByText('Left to bill')).toBeInTheDocument();
     expect(tile('Left to bill')).toHaveTextContent('$250K');
     expect(within(figures()).getByText('Contract on hand')).toBeInTheDocument();
@@ -892,7 +897,7 @@ describe('company home — Overview layout (the default: one page, charts carry 
     expect(within(purchasing).getByRole('link', { name: 'Receive: 0' })).toHaveAttribute('href', '/procurement?stage=receive');
     expect(screen.queryByRole('heading', { name: /Invoiced/ })).not.toBeInTheDocument();
     await openHiddenReasons();
-    expect(await screen.findByText('fewer than three months have invoiced or collected amounts')).toBeInTheDocument();
+    expect(await screen.findByText(/fewer than three months have invoiced or collected amounts/i)).toBeInTheDocument();
   });
 
   it('draws every month of the period, invoiced next to collected once receipts are recorded', async () => {
@@ -920,7 +925,7 @@ describe('company home — Overview layout (the default: one page, charts carry 
     // Win and loss by client sits inside the Sales card, under the win rate.
     expect(sales).toContainElement(winLoss);
     await openHiddenReasons();
-    expect(await screen.findByText('no loss reason is recorded')).toBeInTheDocument();
+    expect(await screen.findByText(/no loss reason is recorded/i)).toBeInTheDocument();
   });
 
   it('why deals were lost: a recorded reason is a bar with its count, under the client rows heading', async () => {
@@ -930,11 +935,14 @@ describe('company home — Overview layout (the default: one page, charts carry 
     expect(screen.getByRole('img', { name: /^Why deals were lost\. .*: 4$/ })).toBeInTheDocument();
   });
 
-  it('finance: client overdue beside waits, receivables by age, and an unknown balance counted, not drawn', async () => {
+  it('finance: client overdue after waits, receivables by age, and an unknown balance counted, not drawn', async () => {
     state.role = 'Finance';
     financePositionState.position = { receivablesAgeing: { USD: { notDue: 100_000, noDueDate: 25_000, d1_30: 50_000, d31_60: 0, d61_90: 0, over90: 25_000 } }, receivablesNoDueDateCounts: { USD: 1 }, payablesAgeing: {}, overdue: [], receivablesUnknownCount: 2 } as never;
     await renderPage();
-    for (const name of ['Waits on you', 'Client overdue', 'Ready to pay']) expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+    const waits = screen.getByTestId('waits-on-you');
+    expect(waits).toHaveTextContent('Nothing waits on you.');
+    expect(waits.compareDocumentPosition(screen.getByRole('heading', { name: 'Client overdue' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const name of ['Client overdue', 'Ready to pay']) expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     const rows = tableCells('Owed by clients, by age');
     expect(rows).toHaveLength(6);
     expect(rows[0]).toContain('$1K');

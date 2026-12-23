@@ -15,6 +15,7 @@ import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { SelectionActionBar } from '@/src/components/blocks/SelectionActionBar';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { ICON_TONE } from '@/src/components/blocks/figures/iconTone';
@@ -25,7 +26,7 @@ import { ExportButton, useExport } from '@/src/components/export';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { safeTrack, trackPurchaseApproved } from '@/src/lib/analytics';
+import { safeTrack, trackJobDone, trackJobStarted, trackPurchaseApproved } from '@/src/lib/analytics';
 import { useAuth } from '@/src/auth/useAuth';
 import { useProject } from '@/src/hooks/useProjects';
 import { useProcurements, useProjectProcurements } from '@/src/hooks/useProcurements';
@@ -73,6 +74,7 @@ import { useBudgetPosition } from '@/src/hooks/useProjectPosition';
 import { matchesSearch } from '@/src/lib/procurementSearch';
 import { hideColumnsThatDoNotFit } from './hideColumnsThatDoNotFit';
 
+import { usePageSize } from '@/src/hooks/usePageSize';
 import {
   DataTable,
   MenuButton,
@@ -88,6 +90,11 @@ import {
  */
 export interface ProcurementBlockProps {
   projectId?: string;
+  /** A host that already owns the scoped list can share its rows and ordering right. */
+  providedRows?: ProcurementWithRefs[];
+  providedMayOrder?: boolean;
+  /** The first page can render while whole-set summaries and paging are still loading. */
+  partialTotal?: number;
   /** Narrows the rows after the role scope (the route's "Needs you" tab). */
   rowFilter?: (row: ProcurementWithRefs) => boolean;
   /** Overrides the default newest-created order for route-owned work queues. */
@@ -305,14 +312,15 @@ const purchaseSubtitle = (row: ProcurementWithRefs, projectShown: boolean): Reac
   return parts.length ? <>{parts.map((part, index) => <React.Fragment key={part.text}>{index > 0 && ' · '}<span className={part.number ? 'record-id' : undefined}>{part.text}</span></React.Fragment>)}</> : undefined;
 };
 
-export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra }) {
+export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, providedRows, providedMayOrder, partialTotal, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra }) {
   const summaryTarget = React.useContext(ListSummaryTargetContext);
   const { t } = useTranslation('procurement');
   // The state main action reuses the record page's labels, which live in the common catalogue.
   const { t: tCommon } = useTranslation();
   const { currentUser, role } = useAuth();
   // roles-that-decide FR-RTD-009: the database gate says whether this person orders by built-in role.
-  const mayOrderByRole = useMayOrderPurchases();
+  const legacyMayOrder = useMayOrderPurchases(providedRows === undefined);
+  const mayOrderByRole = providedRows === undefined ? legacyMayOrder : providedMayOrder === true;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { openRecord } = useListReturn({ list: 'procurement' });
@@ -323,11 +331,11 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const { exportXlsx, busy: exportBusy } = useExport();
   // A project's own list is not narrowed by the Project Manager scope, so its two reads are not made there.
   const builtInRoleKey = useBuiltInRoleKey();
-  const listScope = useProcurementListScope(!projectId && listsOwnProjectsOnly(realRole, builtInRoleKey));
-  const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !projectId && listScope.ready });
+  const listScope = useProcurementListScope(providedRows === undefined && !projectId && listsOwnProjectsOnly(realRole, builtInRoleKey));
+  const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: providedRows === undefined && !projectId && listScope.ready });
   const projectQuery = useProjectProcurements(projectId);
   const procurementQuery = projectId ? projectQuery : companyQuery;
-  const { data, isPending, isError, refetch } = procurementQuery;
+  const { data, isPending, isError, refetch } = providedRows === undefined ? procurementQuery : { data: providedRows, isPending: false, isError: false, refetch: procurementQuery.refetch };
   React.useEffect(() => {
     onCountChange?.(isPending || isError || data == null ? null : data.length);
   }, [data, isError, isPending, onCountChange]);
@@ -346,10 +354,12 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const canDecideRow = useCallback((row: ProcurementWithRefs) => canApprove &&
     pendingProcurementApprovals([row], currentUser?.id, role === 'Admin').length > 0,
   [canApprove, currentUser?.id, role]);
-  const erp = useErpPurchases(projectId, { enabled: canSeeMoney });
+  const embeddedDocuments = useMemo(() => providedRows?.every(row => Array.isArray(row.linkedPurchaseDocuments))
+    ? providedRows.flatMap(row => row.linkedPurchaseDocuments ?? []) : undefined, [providedRows]);
+  const erp = useErpPurchases(projectId, { enabled: canSeeMoney && embeddedDocuments === undefined });
   // #2101: one grouping pass per ERP data change, then one derivation per row — read by cells,
   // export accessors, the value/age comparators and the stage totals instead of 17 rescans.
-  const erpDocuments = erp.data;
+  const erpDocuments = embeddedDocuments ?? erp.data;
   const erpByProcurement = useMemo(() => groupErpDocumentsByProcurement(erpDocuments), [erpDocuments]);
   const derivations = useMemo(() => {
     const byId = new Map<string, ProcurementRowDerivation>();
@@ -401,6 +411,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     ),
     onSuccess: (_data, { to }) => {
       if (to === 'Approved') safeTrack(() => trackPurchaseApproved(realRole ?? 'unknown'));
+      if (to === 'Approved' || to === 'Rejected') safeTrack(() => { trackJobDone('PM-2'); trackJobDone('CF-AP-6'); });
+      if (to === 'Rejected') safeTrack(() => trackJobDone('PM-3'));
+      if (to === 'Ordered') safeTrack(() => trackJobDone('PUR-3'));
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['procurements'] });
@@ -475,7 +488,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   // The company list is numbered pages of 50 over the whole set (screen rule 11): the page lives in the address
   // (`?page=`, replaced like `stage` and `open`, absent on page 1). Search, sort, select-all and the stage band
   // still read the whole set. Any other filter or sort change starts again at page 1.
-  const pageCount = Math.max(1, Math.ceil(filteredRows.length / COMPANY_LIST_PAGE_SIZE));
+  const [pageSize, setPageSize] = usePageSize(COMPANY_LIST_PAGE_SIZE);
+  const pageCount = Math.max(1, Math.ceil((partialTotal ?? filteredRows.length) / pageSize));
   const requestedPage = Math.floor(Number(searchParams.get('page'))) || 1;
   const page = Math.min(Math.max(1, requestedPage), pageCount);
   const setPage = useCallback((next: number) => {
@@ -493,8 +507,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     lastViewKey.current = viewKey;
     if (searchParams.has('page')) setPage(1);
   }, [viewKey, searchParams, setPage]);
-  const paged = filteredRows.length > COMPANY_LIST_PAGE_SIZE;
-  const pageRows = useMemo(() => filteredRows.slice((page - 1) * COMPANY_LIST_PAGE_SIZE, page * COMPANY_LIST_PAGE_SIZE), [filteredRows, page]);
+  const paged = (partialTotal ?? filteredRows.length) > pageSize;
+  const pageRows = useMemo(() => filteredRows.slice((page - 1) * pageSize, page * pageSize), [filteredRows, page, pageSize]);
 
   const selectedRows = rows.filter((row) => selectedIds.has(row.id));
   const visibleIds = filteredRows.map((row) => row.id);
@@ -732,8 +746,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         kind: 'text' as const,
         // Below 1280 the amount and status keep their room; project and requester move into the purchase cell.
         colClassName: 'hidden xl:table-cell',
-        size: 230,
-        minSize: 150,
+        size: 190,
+        minSize: 130,
         sortKey: 'project',
         // The budget category belongs to the project's budget, so it rides under the project name.
         cell: (row: ProcurementWithRefs) => (
@@ -761,8 +775,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         header: t('procurement.raisedBy', 'Raised by'),
         kind: 'text' as const,
         colClassName: 'hidden xl:table-cell',
-        size: 160,
-        minSize: 124,
+        size: 210,
+        minSize: 168,
         sortKey: 'owner',
         cell: (row: ProcurementWithRefs) => <OwnerCell name={row.requested_by?.full_name} empty={t('projectDetail.procurement.unassigned', 'Unassigned')} detail={TERMINAL_STATUSES.includes(row.status) ? undefined : ageText(derivationFor(row).age)} detailClassName={waitingLong(row, derivationFor(row).age) ? 'font-medium text-hl-badge-warning-ink' : undefined} />,
         exportValue: (row: ProcurementWithRefs) => row.requested_by?.full_name ?? '',
@@ -988,13 +1002,13 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   return (
     <div className="space-y-4">
       {!maySeePrices && data && <WithheldPrice />}
-      {summaryTarget ? createPortal(stageBand, summaryTarget) : stageBand}
+      {partialTotal === undefined && (summaryTarget ? createPortal(stageBand, summaryTarget) : stageBand)}
       <div ref={listRef} className="min-w-0">
       <ProcurementList
         label={heading}
         rows={pageRows}
-        total={filteredRows.length}
-        pagination={{ page, pageSize: COMPANY_LIST_PAGE_SIZE, onPageChange: setPage }}
+        total={partialTotal ?? filteredRows.length}
+        pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
         columns={columns}
         embedded={false}
         bareEmpty={!hasUnfilteredRows}
@@ -1040,36 +1054,31 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         selectedKey={selected?.id}
         selection={{ selectedIds, onChange: onSelectionChange, rowLabel: (row) => t('projectDetail.procurement.selection.selectRow', 'Select {{name}}', { name: row.title }) }}
         sort={sort}
-        onSort={onSort}
+        onSort={partialTotal === undefined ? onSort : undefined}
+        onSortChange={partialTotal === undefined ? setSort : undefined}
         tableId={projectId ? 'project-procurement' : 'company-procurement'}
         state={isPending ? 'loading' : isError ? 'error' : filteredRows.length === 0 ? 'empty' : undefined}
-        emptyTitle={hasUnfilteredRows
-          ? t('projectDetail.procurement.emptyFiltered.title', 'No procurement matches these filters.')
-          : projectId
-            // N7: an engineer only ever sees the procurements they raised, so an empty project says exactly that.
-            ? (role === 'Engineer'
-              ? t('projectDetail.procurement.empty.engineerTitle', "You haven't raised a procurement on this project.")
-              : t('projectDetail.procurement.empty.title', 'No procurement on this project yet.'))
-            : t('procurement.empty.title', 'No procurement yet.')}
-        emptySub={hasUnfilteredRows
-          ? t('projectDetail.procurement.emptyFiltered.sub', 'Adjust the search or filters and try again.')
-          : projectId && hasVisibleErpPurchases
-            ? t('uxs19.projectEmptyScope', 'Purchases recorded in ERPNext appear below.')
-            // The company list says what it leaves out, so an empty list is not read as "no purchases at all".
-            : !projectId ? t('procurement.empty.scopeNote', 'Purchases recorded only in the accounting system are not listed here.') : undefined}
-        emptyAction={hasUnfilteredRows ? { label: t('projectDetail.procurement.emptyFiltered.clear', 'Clear filters'), onClick: () => {
+        recordName={t('recordPlural', 'procurements')}
+        filteredEmpty={hasUnfilteredRows ? { onClearFilters: () => {
           setSearch(''); setCategoryFilter(''); setOwnerFilter(''); setSelectedStage(null); onClearFilters?.();
         } } : undefined}
-        errorTitle={projectId ? t('projectDetail.procurement.error.title', "Couldn't load procurement") : t('procurement.error.title', "Couldn't load procurement")}
+        emptyTitle={projectId
+          // N7: an engineer only ever sees the procurements they raised, so an empty project says exactly that.
+          ? (role === 'Engineer'
+            ? t('projectDetail.procurement.empty.engineerTitle', "You haven't raised a procurement on this project.")
+            : t('projectDetail.procurement.empty.title', 'No procurement on this project yet.'))
+          : t('procurement.empty.title', 'No procurement yet.')}
+        emptySub={projectId && hasVisibleErpPurchases
+          ? t('uxs19.projectEmptyScope', 'Purchases recorded in ERPNext appear below.')
+          // The company list says what it leaves out, so an empty list is not read as "no purchases at all".
+          : !projectId ? t('procurement.empty.scopeNote', 'Purchases recorded only in the accounting system are not listed here.') : undefined}
+        errorTitle={projectId ? t('projectDetail.procurement.error.title', 'Procurement could not be loaded.') : t('procurement.error.title', 'Procurement could not be loaded.')}
         errorSub={globalErrorSub}
         onRetry={() => { void refetch(); }}
       >
         {(selectedRows.length > 0 || !filtersOutside) && <div className="flex min-h-[58px] flex-wrap items-center gap-2 border-b border-border px-3 py-2.5 sm:px-4">
           {selectedRows.length > 0 ? (
-            <>
-              <span aria-live="polite" className="mr-1 text-sm font-semibold text-foreground">
-                {t('projectDetail.procurement.selection.count', '{{count}} selected', { count: selectedRows.length })}
-              </span>
+            <SelectionActionBar label={t('projectDetail.procurement.selection.count', '{{count}} selected', { count: selectedRows.length })} summary={t('projectDetail.procurement.selection.count', '{{count}} selected', { count: selectedRows.length })}>
               <Button variant="ghost" size="sm" onClick={toggleVisibleSelection}>
                 {allVisibleSelected
                   ? t('projectDetail.procurement.selection.clearVisible', 'Clear visible')
@@ -1094,7 +1103,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
               <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>
                 {t('projectDetail.procurement.selection.clear', 'Clear selection')}
               </Button>
-            </>
+            </SelectionActionBar>
           ) : (
             <>
               {/* The host page that owns its filters (the purchases list) shows them above every view; a project tab keeps its own here. */}
@@ -1115,7 +1124,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                 total={paged ? undefined : rows.length}
               />
               {canCreate && showCreate && (
-                <Button size="sm" onClick={() => navigate(projectId ? `/procurement/new?project=${encodeURIComponent(projectId)}` : '/procurement/new')}>
+                <Button size="sm" onClick={() => { if (projectId) safeTrack(() => trackJobStarted('ENG-3', 'ENG-4')); navigate(projectId ? `/procurement/new?project=${encodeURIComponent(projectId)}` : '/procurement/new'); }}>
                   <Icon name="plus" />{t('projectDetail.procurement.newRequest', 'New procurement')}
                 </Button>
               )}

@@ -122,6 +122,12 @@ describe('the Finance page shows the one waiting list', () => {
   it('JOB-WAIT-2 says nothing is waiting when the list is empty, and never a count while the list is incomplete', async () => {
     renderHub();
     expect(await screen.findByText('Nothing is waiting for your decision.')).toBeInTheDocument();
+    // Nothing waits: one calm line with a check icon and the inbox link, no frame and no tint.
+    const calm = screen.getByTestId('finance-hub-waiting');
+    expect(calm.tagName).toBe('P');
+    expect(calm.querySelector('svg')).not.toBeNull();
+    expect(within(calm).getByRole('link', { name: 'All approvals' })).toHaveAttribute('href', '/approvals');
+    expect(calm.className).not.toContain('bg-waiting-surface');
     cleanup();
     w.list = { ...w.list, count: undefined, isPending: true };
     renderHub();
@@ -132,7 +138,7 @@ describe('the Finance page shows the one waiting list', () => {
   it('a failed list says so with a retry, not "nothing waiting"', async () => {
     w.list = { ...w.list, count: undefined, isError: true };
     renderHub();
-    expect(await screen.findByText("Couldn't load what is waiting for you")).toBeInTheDocument();
+    expect(await screen.findByText('Waiting for your decision could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('Nothing is waiting for your decision.')).not.toBeInTheDocument();
   });
 });

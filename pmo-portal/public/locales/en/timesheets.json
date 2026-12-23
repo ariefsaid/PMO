@@ -1,8 +1,37 @@
 {
+  "saveToast": {
+    "none": "Nothing to save",
+    "noneDetail": "No changes since the last save",
+    "saved": "Timesheet saved",
+    "count_one": "{{count}} change saved",
+    "count_other": "{{count}} changes saved"
+  },
+  "dailyTotal": "Daily total (hours)",
+  "totalColumn": "Total (hours)",
+  "projectColumn": "Work order and project",
+  "noDiscipline": "No discipline",
+  "editShort": "Edit",
+  "retrySave": "Retry save",
+  "deleteRowLabel": "Delete",
+  "deleteColumn": "Delete row",
+  "rowWeekTotal": "This week {{hours}} hours",
+  "weekRowCount_other": "Week {{week}} · {{count}} rows",
+  "weekRowCount_one": "Week {{week}} · {{count}} row",
+  "dayStrip": "Select a day",
+  "hoursUnit": "hours",
+  "spkRequired": "Choose a work order. This project uses work orders.",
+  "chooseWorkOrder": "Choose a work order",
+  "spkUnavailable": "Load work orders before saving this week.",
+  "duplicateRows": "Choose a different work order or discipline for each row.",
   "weekProjectCount": "{{count}} projects",
   "weekProjectCount_one": "{{count}} project",
   "submitWeek": "Submit week",
   "approvalQueue": {
+    "evidenceFailure": "Decision evidence could not be loaded.",
+    "evidenceNotLoaded": "Evidence has not loaded.",
+    "nextItem": "Next: {{title}}",
+    "decisionFor": "Decision for {{name}}",
+    "ownSheet": "You submitted this timesheet. Another user must approve it.",
     "navLink": "Timesheet approvals",
     "navLinkAwaiting": "Timesheet approvals · {{n}} awaiting",
     "unknownProject": "Unknown Project",
@@ -17,7 +46,7 @@
     "approveDescription": "This approves {{name}}'s submitted week. You can't approve your own timesheet — separation of duties is enforced.",
     "returnDescription": "This sends {{name}}'s week back for changes. They'll need to correct and resubmit it.",
     "returnConfirm": "Return timesheet",
-    "loadError": "Couldn't load the approval queue",
+    "loadError": "The approval queue could not be loaded.",
     "loadErrorSub": "Something went wrong fetching timesheets awaiting your approval.",
     "heading": "Team approvals queue",
     "bulkFailedLabel": "These weeks could not be approved",
@@ -47,10 +76,13 @@
   },
   "picker": {
     "loading": "Loading projects…",
-    "error": "Could not load projects.",
-    "retry": "Retry projects"
+    "error": "Projects could not be loaded.",
+    "retry": "Retry projects",
+    "errorCause": "The connection or the server has a problem.",
+    "loadFirst": "Load the projects first to add a row."
   },
   "copyLastWeek": {
+    "buttonWithCount": "Copy last week ({{count}})",
     "button": "Copy last week",
     "reasonNotDraft": "This week is no longer a draft",
     "reasonEmpty": "Nothing to copy — no time was logged last week",
@@ -59,12 +91,17 @@
     "toastDetail": "Review the copied hours, then save the week."
   },
   "footer": {
-    "fixHoursToSubmit": "Fix the hours marked in red to submit"
+    "fixHoursToSubmit": "Fix the hours marked in red first",
+    "addHoursToSubmit": "Add a row and enter hours to submit",
+    "chooseSpkFirst_one": "Choose a work order for {{count}} row first",
+    "chooseSpkFirst_other": "Choose a work order for {{count}} rows first"
   },
   "saveState": {
+    "stale": "This week changed elsewhere. Reload the page, then review your changes.",
     "saving": "Saving…",
+    "savingShort": "Saving",
     "invalid": "Fix the hours marked in red to save",
-    "failed": "Save failed. Your hours are kept: try again."
+    "failed": "Save failed. Your hours are kept."
   },
   "submitConfirm": {
     "descriptionTo": "This sends {{hours}} hours for {{week}} to {{name}} for approval. You can't edit the week again until it's returned."
@@ -86,11 +123,11 @@
     "allProjects": "All projects",
     "allPeople": "All people",
     "unnamedPerson": "Unnamed person",
-    "clearFilters": "Clear filters",
-    "errorTitle": "Couldn't load timesheets",
+    "clearFilters": "Clear all filters",
+    "errorTitle": "Timesheets could not be loaded.",
     "errorSub": "Check your connection and try again.",
     "empty": "No timesheets recorded yet",
-    "filteredEmpty": "No timesheets match these filters",
+    "filteredEmpty": "No timesheets match these filters.",
     "unknownPerson": "Team member",
     "hoursTotal": "{{hours}} h",
     "showEntriesFor": "Show entries for {{name}}",
@@ -102,7 +139,7 @@
     "projects": "Projects",
     "hours": "Hours",
     "status": "Status",
-    "projectsError": "Couldn't load projects"
+    "projectsError": "Projects could not be loaded."
   },
   "weekHours": {
     "project": "Project",
@@ -111,5 +148,16 @@
     "weekTotal": "Week total",
     "noHours": "No hours"
   },
-  "hoursTotal": "{{formatted}} hours"
+  "hoursTotal": "{{formatted}} hours",
+  "addRow": "Add row",
+  "editAttribution": "Edit work order and discipline",
+  "cancelRow": "Cancel",
+  "doneEditing": "Done",
+  "submitHoursWeek": "Submit {{hours}} hours for week {{week}}",
+  "submitWeekNamed": "Submit week {{week}}",
+  "identityProjectLevel": "Project level",
+  "identityMissingWorkOrder": "No work order selected",
+  "identityNoDiscipline": "No discipline",
+  "newRow": "New row",
+  "addRowConfirm": "Add this row"
 }

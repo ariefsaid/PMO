@@ -41,7 +41,7 @@ test('JOB-PU12 receiving 10 of a flagged item as 8 passed and 2 rejected puts 8 
 
     // 2. The item needs a quality check: the receipt does not post until the storekeeper says how many passed and how many were rejected.
     await expect(page.getByLabel(/^Passed/)).toBeVisible();
-    await page.getByRole('button', { name: 'Post receipt' }).click();
+    await page.getByRole('button', { name: 'Receive 1 item' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('Enter a number, zero or more (3 decimals at most).').first()).toBeVisible();
 
@@ -49,7 +49,7 @@ test('JOB-PU12 receiving 10 of a flagged item as 8 passed and 2 rejected puts 8 
     await page.getByLabel(/^Passed/).fill('8');
     await page.getByLabel(/^Rejected/).fill('2');
     await page.getByLabel(/Why is some rejected/).fill('Cracked in transit');
-    await page.getByRole('button', { name: 'Post receipt' }).click();
+    await page.getByRole('button', { name: 'Receive 1 item' }).click();
     await page.getByRole('dialog', { name: 'Post this receipt?' }).getByRole('button', { name: 'Post', exact: true }).click();
     await expect(page).toHaveURL(/\/stock\/documents\/[0-9a-f-]{36}$/, { timeout: 20_000 });
     docId = page.url().match(/\/stock\/documents\/([0-9a-f-]{36})$/)?.[1] ?? '';

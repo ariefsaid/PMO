@@ -22,6 +22,8 @@ const money = (v: number, c: string) => formatCurrency(v, c, { precision: 'minor
 const h = vi.hoisted(() => ({
   claim: null as unknown,
   route: null as unknown,
+  routeError: false,
+  retryRoute: vi.fn(),
   lines: null as unknown[] | null,
   outstanding: null as number | null,
   outstandingState: 'ready' as 'ready' | 'loading' | 'error',
@@ -42,7 +44,7 @@ const h = vi.hoisted(() => ({
 vi.mock('@/src/hooks/useExpenseClaims', () => ({
   useExpenseClaim: () => ({ data: h.claim && { ...(h.claim as Record<string, unknown>), float: h.floats.find((f) => f.id === (h.claim as Record<string, unknown>).imprest_float_id) ?? null }, isPending: false, isError: false, refetch: vi.fn() }),
   useExpenseClaimLines: () => (h.lines ? { data: h.lines, isPending: false, isError: false, isSuccess: true } : { data: [], isPending: false, isError: false }),
-  useExpenseClaimRoute: () => ({ data: h.route }),
+  useExpenseClaimRoute: () => ({ data: h.route, isError: h.routeError, refetch: h.retryRoute }),
   useExpenseAdvanceOutstanding: () => ({ data: h.outstanding, isPending: h.outstandingState === 'loading', isError: h.outstandingState === 'error' }),
   useOwnExpenseAdvances: () => { h.choiceReads += 1; return { data: { rows: h.agingRows, truncated: false }, isPending: false, isError: false, refetch: vi.fn() }; },
   useExpenseClaimMutations: () => h.m,
@@ -88,6 +90,8 @@ const as = (userId: string, role: string) => { h.userId = userId; h.realRole = r
 
 beforeEach(() => {
   h.route = null;
+  h.routeError = false;
+  h.retryRoute.mockClear();
   h.lines = null;
   h.outstanding = null;
   h.outstandingState = 'ready';
@@ -169,7 +173,9 @@ describe('ExpenseClaimDetail', () => {
     h.claim = base;
     as('eng', 'Engineer');
     renderAt();
-    expect(await screen.findByRole('button', { name: 'Create follow-up task' })).toBeInTheDocument();
+    // One primary and one menu: the follow-up action sits in the menu.
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Create follow-up task' })).toBeInTheDocument();
   });
 
   it('AC-RSN-005 shows rejection details on a returned claim', () => {
@@ -240,6 +246,15 @@ describe('ExpenseClaimDetail', () => {
     renderAt();
     expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add line' })).toBeInTheDocument();
+  });
+
+  it.each(['Admin', 'Executive', 'Finance', 'Project Manager'])('E06-REQ-13 the detail view of a %s\'s own submitted claim has no Approve or Reject', (role) => {
+    h.claim = { ...base, status: 'Submitted', claimant_id: 'me', submitted_at: '2026-11-01T10:00:00Z' };
+    h.route = { claimId: 'c1', route: 'project', reason: 'within_budget', approvers: [{ id: 'me', fullName: 'Me' }], requestAmount: 300, lineBudget: 500, lineUsed: 0 };
+    as('me', role);
+    renderAt();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
   });
 
   it('AC-EXP-061 a PM the route does not name sees who decides and no Approve', () => {
@@ -359,7 +374,8 @@ describe('ExpenseClaimDetail', () => {
     h.route = { claimId: 'c1', route: 'project', reason: 'within_budget', approvers: [{ id: 'pma', fullName: 'Ayu Approver' }], requestAmount: 300, lineBudget: 500, lineUsed: 0 };
     as('pma', 'Project Manager');
     renderAt();
-    await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Reject' }));
     const dialog = screen.getByRole('alertdialog');
     expect(dialog).toHaveTextContent('Reject EXP-2610060001');
     expect(dialog).toHaveTextContent('Site visit');
@@ -609,7 +625,8 @@ describe('floor: claim record controls', () => {
     as('pma', 'Project Manager');
     renderAt();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Reject' }));
     const dialog = screen.getByRole('alertdialog');
     const reason = within(dialog).getByLabelText(/Reason for rejecting/);
     expect(within(dialog).getByRole('button', { name: 'Reject' })).toBeDisabled();
@@ -764,7 +781,8 @@ describe('AC-UXS-011 Bahasa confirmations restate identity and amount', () => {
 
     h.claim = submitted; h.route = route;
     view = renderAtId();
-    await userEvent.click(screen.getByRole('button', { name: 'Tolak' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tindakan lainnya' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Tolak' }));
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Tolak EXP-2610060001');
     view.unmount();
 
@@ -835,5 +853,113 @@ describe('#3566 Back from a claim followed out of the approvals queue', () => {
     );
     await userEvent.setup().click(screen.getByRole('button', { name: /expenses/i }));
     expect(screen.getByText('expense list')).toBeInTheDocument();
+  });
+});
+
+it('places the approver decision in the primary slot and Reject in the record menu', async () => {
+  h.claim = { ...base, status: 'Submitted' };
+  h.route = { claimId: 'c1', route: 'project', reason: 'within_budget', approvers: [{ id: 'pma', fullName: 'Ayu Approver' }], requestAmount: 300, lineBudget: 500, lineUsed: 0 };
+  as('pma', 'Project Manager');
+  renderAt();
+  const header = within(screen.getByTestId('record-header'));
+  expect(header.getByRole('button', { name: 'Approve' })).toBeVisible();
+  expect(header.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
+  await userEvent.click(header.getByRole('button', { name: 'More actions' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Reject' }));
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('Reason for rejecting');
+});
+
+it('places the return reason before the rejected claim identity', () => {
+  h.claim = { ...base, status: 'Rejected', rejection_notes: 'Add receipt', rejected_at: '2026-11-01T10:00:00Z' };
+  as('eng', 'Engineer');
+  renderAt();
+  const header = screen.getByTestId('record-header');
+  const reason = within(header).getByText('Add receipt');
+  const title = within(header).getByRole('heading', { name: 'Site visit' });
+  expect(reason.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it('offers a retry when the expense approval route cannot load', async () => {
+  h.claim = { ...base, status: 'Submitted' };
+  h.routeError = true;
+  as('eng', 'Engineer');
+  renderAt();
+  expect(screen.getByText('Could not load who holds this record.')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(h.retryRoute).toHaveBeenCalledOnce();
+});
+
+it('docks approval and keeps rejection reachable in the phone menu', async () => {
+  const previous = window.matchMedia;
+  window.matchMedia = ((media: string) => ({ media, matches: false, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() })) as typeof window.matchMedia;
+  try {
+    h.claim = { ...base, status: 'Submitted' };
+    h.route = { claimId: 'c1', route: 'project', reason: 'within_budget', approvers: [{ id: 'pma', fullName: 'Ayu Approver' }], requestAmount: 300, lineBudget: 500, lineUsed: 0 };
+    as('pma', 'Project Manager');
+    renderAt();
+    expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Approve' })).toBeVisible();
+    await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Reject' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Reason for rejecting');
+  } finally { window.matchMedia = previous; }
+});
+
+describe('ExpenseClaimDetail record header (held line, key facts, hidden figures)', () => {
+  const line = () => within(screen.getByTestId('record-header')).getByTestId('expense-status-line');
+  it('shows the claimant as the holder of a draft and the key facts', () => {
+    h.claim = { ...base, status: 'Draft' };
+    as('eng', 'Engineer');
+    renderAt();
+    expect(line()).toHaveTextContent('Held by Budi Field. Next: send it for approval. 0 lines so far.');
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByTestId('expense-amount')).toHaveTextContent(money(300, 'IDR'));
+    expect(within(header).getByText('EXP-2610060001')).toBeVisible();
+  });
+  it('shows the approvers as holders of a submitted claim and who can act when the viewer cannot', () => {
+    h.claim = { ...base, status: 'Submitted', submitted_at: '2026-11-01T10:00:00Z' };
+    h.route = { route: 'named', approvers: [{ fullName: 'Sari Lead', userId: 'u2', role: 'Project Manager' }], isException: false };
+    as('eng', 'Engineer');
+    renderAt();
+    expect(line()).toHaveTextContent('Held by Sari Lead. Next: decide it.');
+    expect(line()).toHaveTextContent('Only Sari Lead can do this.');
+  });
+  it('says nobody holds a cancelled claim', () => {
+    h.claim = { ...base, status: 'Cancelled' };
+    as('eng', 'Engineer');
+    renderAt();
+    expect(line()).toHaveTextContent('Held by no one. No next step.');
+  });
+  it('has no hidden figure: the amount shows for every role and no hidden-figure line appears', () => {
+    h.claim = { ...base, status: 'Submitted', submitted_at: '2026-11-01T10:00:00Z' };
+    as('fin', 'Finance');
+    renderAt();
+    expect(screen.getByTestId('expense-amount')).toBeVisible();
+    expect(screen.queryByTestId('record-header-hidden-line')).toBeNull();
+  });
+});
+
+describe('ExpenseClaimDetail record header, second pass', () => {
+  it('holds an approved claim with Finance or Admin and names the next step, and says who can act to a viewer who cannot pay', () => {
+    h.claim = { ...base, status: 'Approved', approved_at: '2026-11-02T10:00:00Z' };
+    as('eng', 'Engineer');
+    renderAt();
+    const line = within(screen.getByTestId('record-header')).getByTestId('expense-status-line');
+    expect(line).toHaveTextContent('Held by Finance or Admin. Next: mark it paid.');
+    expect(line).toHaveTextContent('Only Finance or Admin can do this.');
+  });
+  it('holds an approved site cash claim with the float custodian', () => {
+    h.claim = { ...base, status: 'Approved', imprest_float_id: 'f1' };
+    as('eng', 'Engineer');
+    renderAt();
+    expect(within(screen.getByTestId('record-header')).getByTestId('expense-status-line')).toHaveTextContent('Held by the custodian of the site float. Next: mark it paid.');
+  });
+  it('shows the project and claimant as facts beside the amount and joins the meta line with a dot', () => {
+    h.claim = { ...base, status: 'Draft' };
+    as('eng', 'Engineer');
+    renderAt();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getByText('Project').parentElement).toHaveTextContent('Overhead');
+    expect(header.getByText('Claimant').parentElement).toHaveTextContent('Budi Field');
+    expect(header.getAllByText('·').length).toBeGreaterThan(0);
   });
 });

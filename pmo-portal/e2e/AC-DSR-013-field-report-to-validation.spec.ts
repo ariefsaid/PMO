@@ -99,7 +99,8 @@ test('AC-DSR-013 / FR-WAIT-006 a phone-entered field report reaches the QS queue
   const photo = await admin!.from('dsr_photos').insert({ org_id: ORG_ID, report_id: reportId, kind: 'paper_form', file_path: `${ORG_ID}/${reportId}/00000000-0000-4000-8000-000000000013/form.jpg` });
   if (photo.error) throw new Error(`AC-DSR-013 photo row: ${photo.error.message}`);
   // A report without its photo is not sent. The page learns of the photo the way it does after a real upload: a save reads the report again.
-  await page.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByRole('button', { name: 'Report actions' }).click();
+  await page.getByRole('menuitem', { name: 'Save draft' }).click();
   await expect(page.getByTestId('dsr-author-needs-photo')).toHaveCount(0, { timeout: 15_000 });
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted', { timeout: 15_000 });
@@ -111,7 +112,7 @@ test('AC-DSR-013 / FR-WAIT-006 a phone-entered field report reaches the QS queue
   // quantity surveyor join Finance/Admin beside the project's own manager. The goal stands: the requester is told
   // exactly who waits, from the server-computed route.
   await expect(page.getByTestId('dsr-waiting-for')).toHaveText(
-    `Waiting for ${seededPmName}, Project Manager or Finance or Admin or Project Control Manager or Quantity Surveyor`,
+    `Waiting for ${seededPmName}, Project Manager or Finance or Admin or Project Control Manager or Quantity Surveyor. Next: validate the report.`,
     { timeout: 15_000 },
   );
 

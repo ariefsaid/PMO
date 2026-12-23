@@ -42,7 +42,7 @@ describe('CrewRoster failures name the failed read and retry only that read', ()
     h.roster = read({ isError: true, data: undefined });
     h.day = read({ data: [] });
     render(<CrewRoster today={DATE} workOrders={[wo('a', true)]} />);
-    expect(screen.getByText("Couldn't load the crew roster")).toBeTruthy();
+    expect(screen.getByText('The crew roster could not be loaded.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(h.roster.refetch).toHaveBeenCalledTimes(1);
     expect(h.day.refetch).not.toHaveBeenCalled();
@@ -52,7 +52,7 @@ describe('CrewRoster failures name the failed read and retry only that read', ()
     h.roster = read({ data: okRoster });
     h.day = read({ isError: true, data: undefined });
     render(<CrewRoster today={DATE} workOrders={[wo('a', true)]} />);
-    expect(screen.getByText("Couldn't load today's attendance")).toBeTruthy();
+    expect(screen.getByText("Today's attendance could not be loaded.")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(h.day.refetch).toHaveBeenCalledTimes(1);
     expect(h.roster.refetch).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ describe('CrewRoster failures name the failed read and retry only that read', ()
     h.roster = read({ isError: true, data: undefined });
     h.day = read({ isError: true, data: undefined });
     render(<CrewRoster today={DATE} workOrders={[wo('a', true)]} />);
-    expect(screen.getByText("Couldn't load the crew roster or today's attendance")).toBeTruthy();
+    expect(screen.getByText("The crew roster or today's attendance could not be loaded.")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(h.roster.refetch).toHaveBeenCalledTimes(1);
     expect(h.day.refetch).toHaveBeenCalledTimes(1);
@@ -78,7 +78,7 @@ describe('CrewRoster failures name the failed read and retry only that read', ()
     expect(rosterRefetch).toHaveBeenCalledTimes(1);
     h.roster = read({ isError: true, isFetching: true, data: undefined, refetch: rosterRefetch });
     rerender(<CrewRoster today={DATE} workOrders={[wo('a', true)]} />);
-    expect(screen.getByRole('button', { name: /updating/i })).toBe(retry);
+    expect(screen.getByRole('button', { name: /trying again/i })).toBe(retry);
     fireEvent.click(retry);
     expect(rosterRefetch).toHaveBeenCalledTimes(1);
     expect(h.day.refetch).not.toHaveBeenCalled();

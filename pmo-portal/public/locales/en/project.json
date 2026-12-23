@@ -50,9 +50,9 @@
   },
   "projectDetail": {
     "cascade": {
-      "error": "Couldn't load the contract",
+      "error": "The contract could not be loaded.",
       "title": "Contract",
-      "contract": "Contract value · sum of contract lines",
+      "contract": "Contract value",
       "source": {
         "contract": "Source: priced contract lines (quantity × rate), excluding tax.",
         "contractFallback": "Source: the project billing summary, excluding tax.",
@@ -86,7 +86,7 @@
       "signedContractExclusive": "Signed contract · excluding tax",
       "signedContractBasisUnknown": "Signed contract · tax basis unknown",
       "paid": "Paid",
-      "orderBillingError": "Couldn't load the billable amount.",
+      "orderBillingError": "The billable amount could not be loaded.",
       "orderBillingLoading": "Can invoice is loading.",
       "orderBillingIncomplete": "Can invoice is unavailable until the order value is complete.",
       "openDraftOrder": "Open draft order",
@@ -110,7 +110,7 @@
       "overdue": "Overdue",
       "notOrdered": "Not yet ordered",
       "downPaymentSummary": "Down payment {{billed}} · recovered {{recovered}}",
-      "invoiceError": "Couldn't load invoice figures.",
+      "invoiceError": "Invoice figures could not be loaded.",
       "invoiceLoading": "Invoice figures are loading.",
       "partialPaymentNote": "Paid and unpaid amounts will appear once the accounting system reports an invoice balance.",
       "colItem": "Item",
@@ -202,7 +202,7 @@
           "remaining": "Left to claim",
           "quantity": "Contract"
         },
-        "error": "Couldn’t load the bill of quantities",
+        "error": "The bill of quantities could not be loaded.",
         "emptySub": "Add the contract's priced lines to assess progress and bill by quantity.",
         "edit": "Edit",
         "title": "Bill of quantities",
@@ -283,7 +283,7 @@
           "confirm": "Create ERP invoice",
           "title": "Raise this claim's invoice?"
         },
-        "error": "Couldn’t load the billing claims",
+        "error": "The billing claims could not be loaded.",
         "raise": "Raise invoice",
         "notRaised": "Not raised",
         "withdraw": "Withdraw",
@@ -304,7 +304,7 @@
         "notSubmitted": "Claims raised, not yet submitted",
         "remaining": "Contract not yet billed",
         "exclTax": "excl. tax",
-        "error": "Couldn't load billing",
+        "error": "Billing could not be loaded.",
         "dpHeld": "Down payment held",
         "title": "Billing summary",
         "gap": "Work done, not yet billed",
@@ -363,7 +363,7 @@
       "areaRates": {
         "title": "Rates by area",
         "hint": "A daily report on a work order in an area is priced at that area's rate. An area with no rate uses the line's rate.",
-        "loadError": "Couldn't load the area rates.",
+        "loadError": "The area rates could not be loaded.",
         "rate": "Rate for {{name}}",
         "save": "Save",
         "saved": "Area rate saved",
@@ -391,8 +391,8 @@
         "titleEdit": "Edit bill of quantities line"
       },
       "evidence": {
-        "documentsError": "Couldn't load evidence documents",
-        "claimError": "Couldn't load the claim",
+        "documentsError": "Evidence documents could not be loaded.",
+        "claimError": "The claim could not be loaded.",
         "save": "Attach",
         "none": "No issued or approved document with a file on this project.",
         "title": "Attach billing evidence",
@@ -599,6 +599,7 @@
       "releases": {
         "title": "Retention releases",
         "loading": "Loading releases…",
+        "amountInvalid": "Enter an amount in your number format, with at most 2 decimals.",
         "loadError": "Releases could not be loaded.",
         "empty": "No releases scheduled.",
         "due": "Due {{date}}",
@@ -646,6 +647,8 @@
       "saveProbability": "Save",
       "getProbabilitySaved": "Opportunity estimate updated",
       "probabilityFailed": "Couldn't save this probability. Check your access and retry.",
+      "probabilityRange": "Enter a whole number from 0 to 100.",
+      "milestonePositionWhole": "Position must be a whole number.",
       "nextStage": {
         "quotation": "Quotation",
         "preQualification": "Pre-Qualification",
@@ -661,7 +664,10 @@
         "won": "Won",
         "lost": "Lost"
       },
-      "moreActions": "More actions"
+      "moreActions": "More actions",
+      "valueEmpty": "Not entered",
+      "enterEstimate": "Enter estimate",
+      "editValue": "Edit value"
     },
     "activity": {
       "notesTitle": "Notes and activity",
@@ -674,7 +680,7 @@
       "count": "{{count}} comments"
     },
     "myTasks": {
-      "error": "Couldn't load your tasks",
+      "error": "Your tasks could not be loaded.",
       "title": "My open tasks",
       "countTooltip": "Open tasks assigned to you on this project.",
       "openCount_one": "{{count}} open task",
@@ -734,9 +740,10 @@
       "approveTooltip": "Counts project procurements that are waiting for your approval."
     },
     "money": {
+      "itemsBelow": "Contract items add up to {{amount}} so far. The shares above use the approved contract value.",
+      "itemsExceed": "Contract items add up to {{amount}}. The shares above use that total.",
       "positionTitle": "Money position",
       "details": "Details",
-      "error": "Couldn't load the money position",
       "contract": "Contract",
       "contractSourceBoq": "Sum of contract quantities multiplied by unit rates from the project BoQ.",
       "contractSourceRecord": "Approved contract value from the project record.",
@@ -751,7 +758,7 @@
       "paidSource": "Invoice amount including tax, less accounting outstanding balance; this is settlement, not receipt cash.",
       "marginSource": "Billed-work revenue less complete recorded spending in the same currency.",
       "noBoq": "Ordered and delivered values are not tracked until the project has a BoQ.",
-      "invoiceError": "Couldn't load invoice settlement.",
+      "invoiceError": "Invoice settlement could not be loaded.",
       "cashUnavailable": "Receipt-backed cash is not available yet.",
       "matchPayments": "Match payments",
       "grossMargin": "Gross margin",
@@ -783,6 +790,11 @@
       "invoicedAndPaid": "Invoiced and paid"
     },
     "cost": {
+      "total": "Total",
+      "totalUse": "The project uses {{percent}}% of budget",
+      "over": "{{amount}} over",
+      "left": "{{amount}} left",
+      "colVariance": "Difference",
       "colCategory": "Category",
       "colBudget": "Budget",
       "colSpentOfBudget": "Spent of budget",
@@ -794,7 +806,6 @@
       "estimated": "Estimated budget {{amount}}",
       "title": "Budget",
       "openBudgetArea": "Open budget",
-      "error": "Couldn't load the budget",
       "noBudget": "No active budget yet, so spending can’t be compared.",
       "percentUsed": "{{percent}}% used",
       "spentOnly": "Spent {{spent}}",
@@ -855,7 +866,6 @@
       "title": "Billing milestones",
       "count": "{{count}} billing milestones",
       "openSpks": "Open SPKs",
-      "error": "Couldn't load the billing milestones",
       "empty": "No work orders yet.",
       "openContract": "Open contract & billing",
       "notIssued": "Not issued yet",
@@ -889,7 +899,6 @@
       "emptyPipeline": "Phases are planned once the deal is won.",
       "doneManaging": "Done",
       "manage": "Update phases",
-      "error": "Couldn't load the phase timeline",
       "tasksError": "Couldn't load task counts. Phase progress is shown without them.",
       "tasksPending": "Counting phase tasks…",
       "empty": "No phases yet. Add phases to track delivery progress.",
@@ -907,6 +916,7 @@
     },
     "facts": {
       "noDates": "Dates not set",
+      "datesLabel": "Dates",
       "ariaLabel": "Project facts",
       "projectManager": "Project manager: {{name}}",
       "progressTooltip": "Weighted average of phase completion using each phase weight; source: project phase plan. Phase progress is not billable quantity.",
@@ -917,6 +927,8 @@
       "updated": "Updated {{when}}"
     },
     "header": {
+      "changeValueShort": "Change value",
+      "holderRole": "project manager",
       "toast": {
         "linkCopied": "Project link copied",
         "linkCopyFailed": "Could not copy project link"
@@ -940,7 +952,12 @@
         "leave": "Leave",
         "keepEditing": "Keep editing",
         "stay": "Stay"
-      }
+      },
+      "changeEstimatedValue": "Edit estimated value",
+      "estimatedValue": "Estimated value",
+      "estimatedValueUpdated": "Estimated value updated",
+      "saveEstimate": "Save estimate",
+      "estimateTaxHint": "State the tax treatment and the tax amount for this estimate. Enter 0 if there is no tax."
     },
     "rail": {
       "contractDate": "Contract date"
@@ -949,7 +966,9 @@
       "contract": "Contract",
       "activity": "Activity",
       "materials": "Materials",
-      "issues": "Issues"
+      "issues": "Issues",
+      "pickerTitle": "Project sections",
+      "position": "{{index}} of {{total}}"
     },
     "action": {
       "chasePayment": "Chase payment",
@@ -1012,7 +1031,7 @@
       "versionA": "Version A",
       "versionB": "Version B",
       "comparisonTable": "Version comparison",
-      "projectLoadError": "Couldn't load this project",
+      "projectLoadError": "This project could not be loaded.",
       "projectLoadErrorSub": "Project details could not be checked for the budget. Try again.",
       "activePushYear": "active push",
       "adjustInDraft": "Adjust in a draft",
@@ -1029,7 +1048,7 @@
       "etcValidation": "Enter a non-negative amount with up to 2 decimal places.",
       "export": "Export",
       "fiscalYear": "Fiscal year",
-      "fiscalYearsError": "Fiscal years could not be loaded",
+      "fiscalYearsError": "Fiscal years could not be loaded.",
       "forecast": "Forecast",
       "forecastActualsAsOf": "Source: ERP ledger through the recorded as-of date.",
       "forecastActualsSource": "ERP ledger through {{date}}. Commitments are project-wide because their source does not assign a fiscal year; they are shown separately and are not included in the fiscal-year final-cost formula.",
@@ -1037,7 +1056,7 @@
       "forecastBudgetSource": "Source: the active budget version, phased to this fiscal year.",
       "forecastCommitmentScope": "Committed amounts are project-wide; the current source does not assign them to a fiscal year. They are shown separately and are not included in the fiscal-year forecast final.",
       "forecastCommitmentSummary": "Committed amounts are project-wide and not assigned to a fiscal year.",
-      "forecastError": "Forecast could not be loaded",
+      "forecastError": "Forecast could not be loaded.",
       "forecastFinal": "Forecast final",
       "forecastFinalFormula": "Calculated as ERP spending to date plus cost to finish.",
       "forecastIncompleteCategories": "Incomplete categories: {{categories}}",
@@ -1211,6 +1230,13 @@
     "tasks": {
       "selectTask": "Select task {{name}}",
       "unnamedPerson": "Unnamed person",
+      "holder": {
+        "nextStart": "start the task.",
+        "nextFinish": "finish the task.",
+        "nextBlocked": "clear the blocker.",
+        "nextAssign": "assign the task.",
+        "nobody": "Nobody is assigned yet."
+      },
       "form": {
         "inactive": "Inactive",
         "noAssignees": "No assignable people are available. Add or activate a user in Administration.",
@@ -1279,9 +1305,9 @@
       },
       "search": "Search tasks",
       "searchPlaceholder": "Search tasks…",
-      "filteredEmptyTitle": "No tasks match these filters",
+      "filteredEmptyTitle": "No tasks match these filters.",
       "filteredEmptySub": "Try another status, assignee, or search term.",
-      "clearFilters": "Clear filters",
+      "clearFilters": "Clear all filters",
       "board": {
         "countTooltip": "Count of current filtered project tasks in this status. Source: the current task list and filters.",
         "countHelp": "Explain status count"
@@ -1315,7 +1341,7 @@
       "statusMix": "Tasks by status",
       "statusMixOther": "Other",
       "taskGroups": {
-        "loadFailed": "Could not load task groups",
+        "loadFailed": "Task groups could not be loaded.",
         "title": "Task groups",
         "count_one": "{{count}} group",
         "count_other": "{{count}} groups",
@@ -1383,7 +1409,9 @@
       },
       "action": {
         "addSubtask": "Add subtask",
-        "move": "Move…"
+        "move": "Move…",
+        "moveDown": "Move down",
+        "moveUp": "Move up"
       },
       "toast": {
         "moved": "Task moved"
@@ -1501,7 +1529,7 @@
       "addSkipped": "Add skipped stage",
       "save": "Save date",
       "salesHistory": "Sales history",
-      "loadError": "Stage history could not load",
+      "loadError": "Stage history could not be loaded.",
       "stage": "Stage",
       "notAfter": "Pick a date on or before {{max}}",
       "currentDate": "Currently {{date}}",
@@ -1546,7 +1574,7 @@
       "cleared": "Pin removed",
       "saved": "Pin saved",
       "step": "Step {{n}}: {{label}}",
-      "loadFailed": "Approval steps could not be loaded",
+      "loadFailed": "Approval steps could not be loaded.",
       "stuck": "{{name}} can no longer decide this step. Anyone with the role can until you choose someone else.",
       "retry": "Retry"
     },
@@ -1662,7 +1690,7 @@
     "nextRates": "Next rate history",
     "title": "Rate catalogue",
     "loading": "Loading rates…",
-    "loadError": "Could not load rates",
+    "loadError": "Rates could not be loaded.",
     "retry": "Retry",
     "newVariant": "New location",
     "addVariant": "Add location",

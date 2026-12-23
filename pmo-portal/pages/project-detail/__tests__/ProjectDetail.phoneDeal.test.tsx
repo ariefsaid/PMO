@@ -154,11 +154,6 @@ vi.mock('@/src/lib/db/projectTransitions', async (orig) => {
   return { ...actual, transitionProject: vi.fn().mockResolvedValue(undefined) };
 });
 
-vi.mock('@tanstack/react-query', async (orig) => {
-  const actual = await (orig() as Promise<Record<string, unknown>>);
-  return { ...actual, useQueryClient: () => ({ invalidateQueries: vi.fn(), getQueryData: vi.fn() }) };
-});
-
 const navigate = vi.fn();
 vi.mock('react-router', async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);

@@ -87,3 +87,39 @@ describe('AC-TX-008 role names screen', () => {
     expect((row.querySelector('input') as HTMLInputElement).disabled).toBe(true);
   });
 });
+
+it('stages reset and keeps a failed role-name edit for retry', async () => {
+  const { MemoryRouter } = await import('react-router');
+  permissions.write = true;
+  save.mockReset().mockRejectedValueOnce(new Error('Save refused')).mockResolvedValue(undefined);
+  reset.mockReset().mockResolvedValue(undefined);
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><ToastProvider><SettingsSaveProvider administration><SettingsSaveAction /><AdministrationRoleNames /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  const card = await screen.findByTestId('role-name-card-storekeeper');
+  const input = within(card).getAllByRole('textbox')[0];
+  await userEvent.click(within(card).getByRole('button', { name: 'Reset' }));
+  expect(reset).not.toHaveBeenCalled();
+  await userEvent.type(input, 'New name');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Some changes were not saved. Try again.')).toBeVisible();
+  expect(input).toHaveValue('New name');
+});
+
+it('marks a staged role name and clears the mark on the section Reset without writing', async () => {
+  const { MemoryRouter } = await import('react-router');
+  permissions.write = true;
+  save.mockReset().mockResolvedValue(undefined);
+  reset.mockReset().mockResolvedValue(undefined);
+  vi.mocked(listOrgRoleNames).mockResolvedValue({ en: { storekeeper: 'Yard Lead' } });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><ToastProvider><SettingsSaveProvider administration><SettingsSaveAction /><AdministrationRoleNames /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  const row = await screen.findByTestId('role-name-row-storekeeper-en');
+  const input = within(row).getByRole('textbox', { name: 'Name' });
+  await waitFor(() => expect(input).toHaveValue('Yard Lead'));
+  await userEvent.clear(input);
+  await userEvent.type(input, 'Yard Chief');
+  expect(within(row).getByText('Changed')).toBeVisible();
+  expect(save).not.toHaveBeenCalled();
+  await userEvent.click(within(screen.getByTestId('form-footer')).getByRole('button', { name: 'Reset' }));
+  expect(within(row).queryByText('Changed')).not.toBeInTheDocument();
+  expect(input).toHaveValue('Yard Lead');
+  expect(save).not.toHaveBeenCalled();
+});

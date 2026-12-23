@@ -1,8 +1,8 @@
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { SettingsContentFrame } from '@/src/components/templates/SettingsContentFrame';
+import { SettingsSaveContext } from '@/src/components/admin/settingsSaveContext';
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
-import React, { Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { Suspense, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { AuthContext } from '@/src/auth/AuthContext';
@@ -17,8 +17,8 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { SelectField } from '@/src/components/blocks/fields';
 import type { TFunction } from 'i18next';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
-import { SETTINGS_GROUPS, settingsGroupLabel } from './admin/settingsGroups';
-import { ORG_SETTING_GROUPS } from '@/src/lib/orgSettingsCatalogue';
+import { SETTINGS_GROUPS, settingsGroupForHash, settingsGroupLabel, type SettingsGroupId } from './admin/settingsGroups';
+import { ORG_SETTING_GROUPS, ORG_SETTINGS } from '@/src/lib/orgSettingsCatalogue';
 import { orgSettingGroupLabels } from '@/src/lib/orgSettingsText';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { AccountingHelp } from './admin/AccountingHelp';
@@ -26,22 +26,54 @@ import { buildSectionLabels, type AdministrationSection } from './admin/sectionL
 import { SECTION_PANELS } from './admin/panels';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useDeferredRoutePreload } from '@/src/components/shell/useDeferredRoutePreload';
-import { ADMINISTRATION_SECTIONS, administrationNavigationSections, canEnterAdministrationSection, type AdministrationNavGroup } from '@/src/components/shell/navRegistry';
+import { ADMINISTRATION_SECTIONS, administrationNavigationSections, canEnterAdministrationSection } from '@/src/components/shell/navRegistry';
 
 export type { AdministrationSection } from './admin/sectionLabels';
 
-/** The groups are shown in this order; section membership lives in the registry. */
-type NavGroup = Exclude<AdministrationNavGroup, 'platform'>;
-const NAV_GROUPS: readonly NavGroup[] = ['access', 'setup', 'connections', 'plan'];
-
+/** Group the existing destinations without changing their section gates. */
+type NavGroup = 'access' | 'finance' | 'purchasing' | 'stock' | 'projects' | 'equipment' | 'general' | 'connections' | 'plan';
+const NAV_GROUPS: readonly NavGroup[] = ['access', 'finance', 'purchasing', 'stock', 'projects', 'equipment', 'general', 'connections', 'plan'];
 const navGroupLabel = (t: TFunction, id: NavGroup): string => {
   switch (id) {
     case 'access': return t('administration:adminShell.navGroups.access', 'People and access');
-    case 'setup': return t('administration:adminShell.navGroups.setup', 'Setup');
+    case 'finance': return t('administration:adminShell.navGroups.finance', 'Finance');
+    case 'purchasing': return t('administration:adminShell.navGroups.purchasing', 'Purchasing');
+    case 'stock': return t('administration:adminShell.navGroups.stock', 'Stock');
+    case 'projects': return t('administration:adminShell.navGroups.projects', 'Projects and sites');
+    case 'equipment': return t('administration:adminShell.navGroups.equipment', 'Equipment');
+    case 'general': return t('administration:adminShell.navGroups.general', 'General');
     case 'connections': return t('administration:adminShell.navGroups.connections', 'Connections');
     case 'plan': return t('administration:adminShell.navGroups.plan', 'Plan');
   }
 };
+
+/** Billing and crew tools stay on their work pages so their existing editors keep access. */
+const workLinks = (t: TFunction): { key: string; group: NavGroup; path: string; label: string }[] => [
+  { key: 'work:crewTools', group: 'access', path: ORG_SETTINGS.crewTools.route, label: t('administration:adminShell.workLinks.crewTools', 'Crew tool reports') },
+  { key: 'work:billingPlan', group: 'finance', path: ORG_SETTINGS.billingPlan.route, label: t('administration:adminShell.workLinks.billingPlan', 'Billing target and steps') },
+  { key: 'work:billingSteps', group: 'finance', path: ORG_SETTINGS.billingSteps.route, label: t('administration:adminShell.workLinks.billingSteps', 'Billing steps') },
+];
+
+/**
+ * The menu in the approved order. A section is its own item. An accounting group is a flat item that opens that part of the
+ * accounting page, so the old addresses still work. A work link goes to its work page.
+ */
+type AccountingGroup = Extract<SettingsGroupId, `accounting-${string}`>;
+const NAV_LAYOUT: Record<NavGroup, readonly string[]> = {
+  access: ['users', 'people', 'document-types', 'leave-phone', 'site-clearance', 'work:crewTools'],
+  finance: ['accounting-tax', 'accounting-approvals', 'accounting-posting', 'setup-workflows', 'work:billingPlan', 'work:billingSteps', 'exchange-rates', 'cost-attribution'],
+  purchasing: ['purchase-types', 'material-requests', 'stock-receiving', 'accounting-orders'],
+  stock: ['stock-transfers'],
+  projects: ['projects', 'quantity-limit', 'task-templates'],
+  equipment: ['equipment-plan', 'equipment-targets'],
+  general: ['modules', 'terminology', 'document-categories'],
+  connections: ['integrations', 'email-notifications', 'scheduled-reports'],
+  plan: ['plan', 'credits'],
+};
+/** The board draws one entry per job. These links stay in the menu as indented links under their parent, so no destination is lost. */
+const NESTED_UNDER: Record<string, string> = { 'work:billingSteps': 'work:billingPlan', 'accounting-posting': 'accounting-approvals' };
+const isAccountingGroup = (key: string): key is AccountingGroup => key.startsWith('accounting-');
+const accountingHref = (group: AccountingGroup) => group === SETTINGS_GROUPS.accounting![0] ? '/administration/accounting' : `/administration/accounting#${group}`;
 
 function administrationSectionForPath(pathname: string): AdministrationSection | undefined {
   const prefix = '/administration/';
@@ -76,19 +108,33 @@ export const AdministrationNavigation: React.FC<{
   /** The All settings page (#2746) is its own route, listed after the sections for an org Admin. */
   showAllSettings?: boolean;
   showAllSettingsLink?: boolean;
-}> = ({ section, sections, isOperator, label, showAllSettings }) => {
+  showWorkLinks?: boolean;
+}> = ({ section, sections, isOperator, label, showAllSettings, showWorkLinks = false }) => {
   const { t } = useTranslation();
   const preloadOnIntent = useDeferredRoutePreload(preloadSection, useAfterFirstData());
   const listed = sections;
+  const external = showWorkLinks ? workLinks(t) : [];
   const operatorListed = isOperator ? ADMINISTRATION_SECTIONS.filter((entry) => entry.audience === 'operator').map((entry) => entry.id) : section && section !== 'all-settings' && isOperatorSection(section) ? [section] : [];
   // Below the side-navigation width (768px) every section sits in one picker.
   const narrow = !useIsDesktop();
   const navRef = useRef<HTMLElement>(null);
+  const { hash } = useLocation();
   useEffect(() => {
     const nav = navRef.current; const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
     if (nav && active) nav.scrollTop = Math.max(0, active.offsetTop - nav.clientHeight / 2);
-  }, [section, narrow]);
+  }, [section, narrow, hash]);
   const navigate = useNavigate();
+  const saveContext = useContext(SettingsSaveContext);
+  const selectedGroup = section === 'accounting' || section === 'projects' ? settingsGroupForHash(section, hash) : undefined;
+  const selectedValue = section === 'accounting' && selectedGroup ? accountingHref(selectedGroup as AccountingGroup) : selectedGroup ? `/administration/${section}#${selectedGroup}` : section ?? '';
+  // One ordered list feeds the side menu and the phone picker, so both offer the same items.
+  type MenuItem = { key: string; group: NavGroup; label: string; to: string; current: boolean; section?: AdministrationSection; preload?: AdministrationSection };
+  const menu: MenuItem[] = NAV_GROUPS.flatMap((group) => NAV_LAYOUT[group].flatMap((key): MenuItem[] => {
+    if (isAccountingGroup(key)) return listed.includes('accounting') ? [{ key, group, label: settingsGroupLabel(t, key), to: accountingHref(key), current: section === 'accounting' && selectedGroup === key, preload: 'accounting' }] : [];
+    if (key.startsWith('work:')) { const link = external.find((entry) => entry.key === key); return link ? [{ key, group, label: link.label, to: link.path, current: false }] : []; }
+    const id = key as AdministrationSection;
+    return listed.includes(id) ? [{ key, group, label: label(id), to: `/administration/${id}`, current: section === id && (id !== 'projects' || !selectedGroup || !hash), section: id, preload: id }] : [];
+  }));
   const ariaLabel = t('admin.nav.ariaLabel', 'Administration sections');
 
   if (narrow) {
@@ -99,11 +145,13 @@ export const AdministrationNavigation: React.FC<{
           label={ariaLabel}
           hideLabel
           aria-label={ariaLabel}
-          value={section ?? ''}
-          onChange={(value) => { if (value.startsWith('#')) document.getElementById(value.slice(1))?.scrollIntoView(); else navigate(`/administration/${value}`); }}
+          value={selectedValue}
+          onChange={(value) => { if (value.startsWith('#')) document.getElementById(value.slice(1))?.scrollIntoView(); else (saveContext?.guard ?? ((leave: () => void) => leave()))(() => navigate(value.startsWith('/') ? value : `/administration/${value}`)); }}
           placeholder={ariaLabel}
           options={[
-            ...[...new Set([...listed, ...operatorListed, ...(section && section !== 'all-settings' ? [section] : [])])].map((id) => ({ value: id, label: label(id) })),
+            ...menu.map((entry) => ({ value: entry.section ?? entry.to, label: entry.label })),
+            ...[...new Set([...operatorListed, ...(section && section !== 'all-settings' && section !== 'accounting' && !listed.includes(section) ? [section] : [])])].map((id) => ({ value: id, label: label(id) })),
+            ...(listed.includes('projects') ? SETTINGS_GROUPS.projects!.map((group) => ({ value: `/administration/projects#${group}`, label: settingsGroupLabel(t, group) })) : []),
             ...(showAllSettings ? [{ value: 'all-settings', label: t('allSettings.title', 'All settings') }] : []),
             ...(section === 'all-settings' ? ORG_SETTING_GROUPS.map((group) => ({ value: `#all-settings-${group}`, label: orgSettingGroupLabels(t)[group] })) : []),
           ]}
@@ -115,30 +163,40 @@ export const AdministrationNavigation: React.FC<{
 
   // Wider screens: one list down the side, grouped by the job each section serves; the open section lists its own
   // setting groups under it, so a setting is found by what it does without scrolling a long page (#1126).
-  const groups = NAV_GROUPS
-    .map((id) => ({ id, items: ADMINISTRATION_SECTIONS.filter((entry) => entry.group === id && listed.includes(entry.id)).map((entry) => entry.id) }))
-    .filter((g) => g.items.length > 0);
-  const subGroups = !section || section === 'all-settings' ? [] : SETTINGS_GROUPS[section] ?? [];
+  const groups = NAV_GROUPS.map((id) => ({ id, items: menu.filter((entry) => entry.group === id) })).filter((g) => g.items.length > 0);
   const groupHeading = 'px-3 pb-1 text-control font-medium text-muted-foreground';
-  const item = (id: AdministrationSection) => (
-    <li key={id}>
+  const childrenOf = (entry: MenuItem) => menu.filter((other) => NESTED_UNDER[other.key] === entry.key);
+  const item = (entry: MenuItem): React.ReactNode => (
+    <li key={entry.key}>
       <Link
-        to={`/administration/${id}`}
-        aria-current={section === id ? 'page' : undefined}
-        className={sideLinkClass(section === id)}
+        to={entry.to}
+        aria-current={entry.current ? 'page' : undefined}
+        className={sideLinkClass(entry.current || entry.section === section)}
         // Speculation starts only after first content and an idle frame.
-        onPointerOver={() => preloadOnIntent(id)}
-        onFocus={() => preloadOnIntent(id)}
+        onPointerOver={() => entry.preload && preloadOnIntent(entry.preload)}
+        onFocus={() => entry.preload && preloadOnIntent(entry.preload)}
       >
-        {label(id)}
+        {entry.label}
       </Link>
-      {section === id && subGroups.length > 0 && (
+      {childrenOf(entry).length > 0 && (
+        <ul className="mb-1 ml-3 mt-0.5 space-y-0.5 border-l border-border pl-2">
+          {childrenOf(entry).map((child) => (
+            <li key={child.key}>
+              <Link to={child.to} aria-current={child.current ? 'page' : undefined} onPointerOver={() => child.preload && preloadOnIntent(child.preload)} onFocus={() => child.preload && preloadOnIntent(child.preload)}
+                className="touch-target flex min-h-8 min-w-0 items-center rounded-md px-2 text-control text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                {child.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {entry.section && (SETTINGS_GROUPS[entry.section]?.length ?? 0) > 0 && (
         <ul className="mb-1 mt-0.5 space-y-0.5 border-l border-border pl-2 ml-3">
-          {subGroups.map((g) => (
+          {SETTINGS_GROUPS[entry.section]!.map((g) => (
             <li key={g}>
-              <a href={`#${g}`} className="flex min-h-8 items-center rounded-md px-2 text-control text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+              <Link to={`/administration/${entry.section}#${g}`} aria-current={section === entry.section && !!hash && selectedGroup === g ? 'page' : undefined} className="touch-target flex min-h-8 min-w-0 items-center rounded-md px-2 text-control text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                 {settingsGroupLabel(t, g)}
-              </a>
+              </Link>
             </li>
           ))}
         </ul>
@@ -151,7 +209,7 @@ export const AdministrationNavigation: React.FC<{
       {groups.map((g) => (
         <div key={g.id} className="mt-5 first:mt-0">
           <p className={groupHeading}>{navGroupLabel(t, g.id)}</p>
-          <ul className="space-y-0.5">{g.items.map(item)}</ul>
+          <ul className="space-y-0.5">{g.items.filter((entry) => !NESTED_UNDER[entry.key] || !menu.some((other) => other.key === NESTED_UNDER[entry.key])).map(item)}</ul>
         </div>
       ))}
       {showAllSettings && (
@@ -164,7 +222,7 @@ export const AdministrationNavigation: React.FC<{
       {operatorListed.length > 0 && (
         <div className="mt-5">
           <p className={groupHeading}>{t('admin.nav.platform', 'Platform')}</p>
-          <ul className="space-y-0.5">{operatorListed.map(item)}</ul>
+          <ul className="space-y-0.5">{operatorListed.map((id) => item({ key: id, group: 'general', label: label(id), to: `/administration/${id}`, current: section === id, section: id, preload: id }))}</ul>
         </div>
       )}
     </nav>
@@ -176,30 +234,25 @@ const sideLinkClass = (active: boolean) =>
   cn(
     'touch-target flex min-h-8 min-w-0 items-center rounded-md px-3 py-1 text-control leading-tight transition-colors',
     'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
-    active ? 'bg-secondary font-semibold text-nav-active-text' : 'text-foreground hover:bg-accent hover:text-accent-foreground',
+    active ? 'bg-card font-semibold text-nav-active-text ring-1 ring-border' : 'text-foreground hover:bg-accent hover:text-accent-foreground',
   );
 
 /** The frame every Administration section shares: the side navigation beside the section's content (#1126). */
 const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.ReactNode; framedContent?: boolean; headerFromChild?: boolean }> = ({ nav, children, framedContent = false, headerFromChild = false }) => {
   const { t } = useTranslation();
-  const section = administrationSectionForPath(useLocation().pathname);
-  const title = section ? buildSectionLabels(t)[section] : undefined;
+  const { pathname, hash } = useLocation();
+  const section = administrationSectionForPath(pathname);
+  const title = section === 'accounting' || section === 'projects' ? settingsGroupLabel(t, settingsGroupForHash(section, hash)) : section ? buildSectionLabels(t)[section] : undefined;
   const contentRef = useRef<HTMLDivElement>(null);
-  const [footer, setFooter] = useState<HTMLElement | null>(null);
+  // The browser tab names the open page, as the menu item and the page title do.
   useEffect(() => {
-    const root = contentRef.current;
-    if (!root) return;
-    const findFooter = () => {
-      const footers = root.querySelectorAll<HTMLElement>('[data-settings-section] > [data-slot="settings-footer"]');
-      setFooter(footers.item(footers.length - 1));
-    };
-    findFooter();
-    const observer = new MutationObserver(findFooter);
-    observer.observe(root, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [section]);
+    if (!title) return;
+    const previous = document.title;
+    document.title = `${title} · PMO Portal`;
+    return () => { document.title = previous; };
+  }, [title]);
   const save = <SettingsSaveAction />;
-  const content = <div className="min-w-0">{!headerFromChild && <AdministrationHeader section={section} title={title} />}<SettingsContentFrame ref={contentRef} framed={framedContent}>{children}{footer ? createPortal(save, footer) : <div className="flex justify-end">{save}</div>}</SettingsContentFrame></div>;
+  const content = <div className="min-w-0">{!headerFromChild && <AdministrationHeader section={section} title={title} />}<SettingsContentFrame ref={contentRef} framed={framedContent}>{children}{save}</SettingsContentFrame></div>;
   return !nav ? content : <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6">{nav}{content}</div>;
 };
 
@@ -222,7 +275,7 @@ export const AdministrationAllSettingsFrame: React.FC<{ children: React.ReactNod
     canManageScheduledReports: may('manage', 'scheduledReport', { record: { viewOnly, pcm_scheduled_reports_enabled: pcmScheduledReportsEnabled } }),
   };
   const labels = buildSectionLabels(t);
-  return <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6"><AdministrationNavigation section={section} sections={administrationNavigationSections(access)} isOperator={isOperator} label={(id) => labels[id]} showAllSettings={access.isAdminViewer} /><div className="min-w-0">{children}</div></div>;
+  return <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6"><AdministrationNavigation section={section} sections={administrationNavigationSections(access)} isOperator={isOperator} label={(id) => labels[id]} showAllSettings={access.isAdminViewer} showWorkLinks={access.isAdminViewer} /><div className="min-w-0">{children}</div></div>;
 };
 
 const OperatorMembershipPending: React.FC = () => {
@@ -250,10 +303,22 @@ const DeepLinkTarget: React.FC = () => {
   const { pathname, hash } = useLocation();
   useLayoutEffect(() => {
     if (!hash) return;
-    const target = document.getElementById(decodeURIComponent(hash.slice(1)));
-    if (!target) return;
-    target.focus({ preventScroll: true });
-    target.scrollIntoView?.({ block: 'start' });
+    let id: string;
+    try { id = decodeURIComponent(hash.slice(1)); } catch { return; }
+    const focusTarget = () => {
+      const target = document.getElementById(id);
+      if (!target || target.closest('[hidden]')) return false;
+      target.focus({ preventScroll: true });
+      // A link to a whole settings group shows the page from its title; a link to one setting shows that setting.
+      const title = target.hasAttribute('data-settings-group') ? document.querySelector('h1') : null;
+      if (title) title.scrollIntoView?.({ block: 'center' }); else target.scrollIntoView?.({ block: 'start' });
+      return true;
+    };
+    if (focusTarget()) return;
+    // A lazy panel may add its target after the route has rendered.
+    const observer = new MutationObserver(() => { if (focusTarget()) observer.disconnect(); });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    return () => observer.disconnect();
   }, [pathname, hash]);
   return null;
 };
@@ -313,6 +378,10 @@ const Administration: React.FC = () => {
   const sectionLabels = buildSectionLabels(t);
   const label = (id: AdministrationSection) => sectionLabels[id];
 
+  if (hash === '#email-notifications-title' && pathname === '/administration/integrations') {
+    return <Navigate to="/administration/email-notifications#email-notifications-title" replace />;
+  }
+
   if (hash === '#org-project-number-pattern' && pathname === '/administration/accounting') {
     return <Navigate to="/administration/projects#org-project-number-pattern" replace />;
   }
@@ -325,7 +394,7 @@ const Administration: React.FC = () => {
   }
 
   return (
-    <SettingsSaveProvider key={section}><div className="min-w-0">
+    <SettingsSaveProvider key={section} administration sectionName={section === 'accounting' || section === 'projects' ? settingsGroupLabel(t, settingsGroupForHash(section, hash)) : label(section)}><div className="min-w-0">
       {operatorMembership.isPending && needsOperatorCheck ? (
         <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings showAllSettingsLink />}><OperatorMembershipPending /></AdministrationFrame>
       ) : operatorMembership.isError && needsOperatorCheck ? (
@@ -372,7 +441,7 @@ const Administration: React.FC = () => {
           </LockedNotice>
         </AdministrationFrame>
       ) : (
-        <AdministrationFrame headerFromChild={section === 'users'} nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings={isAdminViewer} />}>
+        <AdministrationFrame headerFromChild={section === 'users'} nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings={isAdminViewer} showWorkLinks={isAdminViewer} />}>
           <SectionPanel
             section={section}
             label={label}

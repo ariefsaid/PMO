@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { ApprovalItems } from './ApprovalItems';
 import type { ApprovalPopulationEntry } from '@/src/lib/selectors/approvals';
@@ -14,28 +14,25 @@ const renderItems = (entries: ApprovalPopulationEntry[], limit?: number) =>
 
 afterEach(() => vi.useRealTimers());
 
-describe('ApprovalItems longest wait (#3568)', () => {
-  it('names the longest-waiting decision over every entry, even one past the rows shown', () => {
+describe('ApprovalItems rows (#3568)', () => {
+  it('has no separate longest-wait line: the first row already says how long it waits', () => {
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
-    renderItems([claim('a', 'Newest claim', '2026-12-15T00:00:00Z'), claim('b', 'Taxi claim', '2026-12-06T00:00:00Z'), claim('c', 'Oldest claim', '2026-11-30T00:00:00Z')], 1);
-    const line = screen.getByTestId('approval-longest');
-    expect(within(line).queryByRole('link')).toBeNull();      // the row below is the link; the line only names it
-    expect(line).toHaveTextContent('Longest waiting: Oldest claim, waiting 16 days');
-    expect(screen.queryByText('waiting time unknown')).toBeNull();
+    renderItems([claim('a', 'Newest claim', '2026-12-15T00:00:00Z'), claim('c', 'Oldest claim', '2026-11-30T00:00:00Z')], 1);
+    expect(screen.queryByTestId('approval-longest')).toBeNull();
+    expect(screen.queryByText(/Longest waiting/)).toBeNull();
   });
 
-  it('counts an entry without a date apart and says its wait is unknown, never as the longest', () => {
+  it('counts an entry without a date apart and says its wait is unknown', () => {
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
     renderItems([claim('u', 'Undated claim', ''), claim('d', 'Dated claim', '2026-12-14T00:00:00Z')]);
-    const line = screen.getByTestId('approval-longest');
-    expect(line).toHaveTextContent('Longest waiting: Dated claim, waiting 2 days');
-    expect(line).toHaveTextContent('1 entry has no date, so its wait is unknown');
+    expect(screen.getByTestId('approval-undated')).toHaveTextContent('1 entry has no date, so its wait is unknown');
     expect(screen.getByText('waiting time unknown', { exact: false })).toBeInTheDocument();
   });
 
-  it('shows no longest-wait line for a single entry', () => {
+  it('with more entries than rows the last line says how many more are in Approvals', () => {
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
-    renderItems([claim('a', 'Only claim', '2026-12-10T00:00:00Z')]);
-    expect(screen.queryByTestId('approval-longest')).toBeNull();
+    renderItems([claim('a', 'A', '2026-12-15T00:00:00Z'), claim('b', 'B', '2026-12-14T00:00:00Z'), claim('c', 'C', '2026-12-13T00:00:00Z')], 1);
+    expect(screen.getByTestId('approval-items-more')).toHaveTextContent('Showing 1 of 3');
+    expect(screen.getByTestId('approval-items-more')).toHaveTextContent('2 more in Approvals');
   });
 });

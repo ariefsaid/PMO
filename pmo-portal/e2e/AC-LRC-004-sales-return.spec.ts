@@ -1,6 +1,7 @@
 // @e2e-isolation: read-only — only navigates/asserts filter+search+return state; no DB write.
 import { test, expect, type Page } from '@playwright/test';
 import { login } from './helpers';
+import { returnTo } from './support/returnTo';
 
 /**
  * AC-LRC-004 (list-working-set-return, #682): a narrowed Sales Pipeline, opened project record,
@@ -60,10 +61,7 @@ test(
     await expect(page.getByTestId('record-header')).toContainText('Riverside Plastics 2.1 MW Carport PV');
 
     // ── Pre-win wayfinding returns to Sales. Projects remains reachable from the rail. ───────
-    await page
-      .getByRole('navigation', { name: /breadcrumb/i })
-      .getByRole('link', { name: /^sales pipeline$/i })
-      .click();
+    await returnTo(page, 'Sales pipeline');
     // `view` may be present: a bare list visit keeps the view the person chose this session (#703); the narrowing is not carried.
     await expect(page).toHaveURL((u) => u.pathname === '/sales' && !u.searchParams.has('status') && !u.searchParams.has('q'), { timeout: 10_000 });
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Projects', exact: true }).click();

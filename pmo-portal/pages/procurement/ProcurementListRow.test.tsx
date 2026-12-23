@@ -89,7 +89,7 @@ describe('AC-S19-002: procurement daily row', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /show preview for/i }));
-    expect(screen.getByText("Couldn't load procurement details")).toBeInTheDocument();
+    expect(screen.getByText('Procurement details could not be loaded.')).toBeInTheDocument();
   });
 
   it('S05: the expanded preview hands the budget panel the project\'s tender stage', async () => {

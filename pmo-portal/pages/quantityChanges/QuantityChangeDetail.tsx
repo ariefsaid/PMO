@@ -3,8 +3,10 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
-import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
+import type { MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
+import { metaLine } from '@/src/lib/ui/metaLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
@@ -16,7 +18,6 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
-import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
@@ -27,6 +28,7 @@ import {
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { formatCurrency, formatDay } from '@/src/lib/format';
+import { quantityText, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
 import { lineValueCents, validateRequestedQuantity, versionValueChanges } from '@/src/lib/quantityChangeRules';
 import { formatExactCents, sumDecimal } from '@/src/lib/exactDecimal';
@@ -69,7 +71,7 @@ const QuantityChangeDetail: React.FC = () => {
   const goBack = () => navigate('/quantity-changes');
   const back = <div className="hidden max-[920px]:block"><BackBar label={backLabel} onBack={goBack} /></div>;
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
-  if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', "Couldn't load this request")} onRetry={() => void query.refetch()} /></>);
+  if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', 'This request could not be loaded.')} onRetry={() => void query.refetch()} /></>);
   if (!query.data) return (<>{back}<ListState variant="empty" icon="reports" title={t('detail.notFound', 'Request not found')} /></>);
   return <RequestRecord detail={query.data} backLabel={backLabel} onBack={goBack} />;
 };
@@ -77,7 +79,6 @@ const QuantityChangeDetail: React.FC = () => {
 const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: () => void }> = ({ detail, backLabel, onBack }) => {
   const { t } = useTranslation(['quantityChanges', 'status', 'waitingList']);
   const { toast } = useToast();
-  const narrow = useIsNarrow();
   const userId = useAuth().currentUser?.id ?? null;
   const { realRole } = useEffectiveRole();
   const { request, workOrder, lines, events, files, names } = detail;
@@ -102,6 +103,22 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
   const waitingLine = status === 'pending_approval'
     ? waitingForText({ names: [], role: waitingRoleLabel('roleFinanceExecAdmin', t) }, t)
     : null;
+
+  // The held line: the author holds a draft or a returned request, the approvers hold a pending one and the client holds a sent one.
+  // The data names no holder once it is approved and not yet sent, so that state shows no line.
+  let holderProps: RecordHolderLineProps | null = null;
+  if (status === 'draft' || status === 'returned') {
+    holderProps = names.author
+      ? { holder: names.author, next: status === 'draft' ? t('holder.nextSubmit', 'submit it for approval.') : t('holder.nextResubmit', 'edit it and submit it again.') }
+      : { unavailable: t('holder.authorUnavailable', 'The author is not available to show.') };
+  } else if (status === 'pending_approval') {
+    const approvers = waitingRoleLabel('roleFinanceExecAdmin', t);
+    holderProps = { holder: approvers, next: t('holder.nextDecide', 'approve it or return it.'), whoCanAct: mayApproveRole && approval.data?.can_approve ? null : approvers };
+  } else if (status === 'sent_to_client') {
+    holderProps = { holder: t('holder.client', 'the client'), next: t('holder.nextRespond', 'accept or decline it.') };
+  } else if (status === 'client_accepted' || status === 'client_declined' || status === 'withdrawn') {
+    holderProps = {};
+  }
 
   const [dialog, setDialog] = useState<Dialog>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -130,18 +147,18 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
       const ok = await run(() => m.updateDraft.mutateAsync({ id: request.id, lines: null }), t('toast.saved', 'Saved'));
       if (!ok) return;
     }
-    setEdits(Object.fromEntries(lines.map((l) => [l.id, { quantity: String(l.requested_quantity), reason: l.reason }])));
+    setEdits(Object.fromEntries(lines.map((l) => [l.id, { quantity: unitCostFieldText(String(l.requested_quantity)), reason: l.reason }])));
     setEditing(true);
   };
   const editErrors = lines.map((l) => {
     const d = edits[l.id];
-    return d ? validateRequestedQuantity(d.quantity, l.base_quantity, l.trigger_figure) : null;
+    return d ? validateRequestedQuantity(readQuantity(d.quantity), l.base_quantity, l.trigger_figure) : null;
   });
   const saveEdit = async () => {
     if (editErrors.some(Boolean) || lines.some((l) => !(edits[l.id]?.reason ?? '').trim())) return;
     const ok = await run(() => m.updateDraft.mutateAsync({
       id: request.id,
-      lines: lines.map((l) => ({ boqItemId: l.boq_item_id, requestedQuantity: edits[l.id].quantity.trim(), reason: edits[l.id].reason.trim() })),
+      lines: lines.map((l) => ({ boqItemId: l.boq_item_id, requestedQuantity: readQuantity(edits[l.id].quantity), reason: edits[l.id].reason.trim() })),
     }), t('toast.saved', 'Saved'));
     if (ok) setEditing(false);
   };
@@ -176,6 +193,21 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
     ...(mayWithdraw && !editing ? [{ key: 'withdraw', label: t('actions.withdraw', 'Withdraw'), variant: 'outline' as const, onSelect: () => { setDialogError(null); setDialog('withdraw'); } }] : []),
   ];
 
+  const primaryDecision = ['submit', 'approve', 'sent', 'accepted', 'save', 'edit', 'declined', 'return', 'withdraw']
+    .map((key) => decisionActions.find((action) => action.key === key)).find(Boolean);
+  const menuItems = decisionActions.filter((action) => action !== primaryDecision).map((action) => ({
+    key: action.key, label: action.label, onSelect: action.onSelect, disabled: action.disabled,
+  }));
+  const decisionNotice = status === 'returned' ? (
+    <DecisionNotice tone="returned" data-testid="qcr-returned"
+      title={<>{t('detail.returned', 'Returned')}{request.returned_at ? ` · ${formatDay(request.returned_at)}` : ''}</>}
+      reason={request.return_reason} />
+  ) : status === 'withdrawn' ? (
+    <DecisionNotice tone="withdrawn" data-testid="qcr-withdrawn"
+      title={<>{t('detail.withdrawn', 'Withdrawn')}{request.withdrawn_from ? ` · ${t('detail.withdrawnFrom', { defaultValue: 'Withdrawn from {{status}}', status: t(`status:quantityChange.${request.withdrawn_from}`) })}` : ''}</>}
+      reason={request.withdraw_reason} />
+  ) : undefined;
+
   return (
     <div className="max-sm:pb-[var(--mobile-action-bar-height,0px)]">
       <RecordShell
@@ -190,35 +222,24 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
         panelInset actionsOnTitleRow clampNameOnMobile
         name={workOrder?.label ?? t('detail.title', 'Quantity change request')}
         status={<span data-testid="qcr-status" data-status={status}><StatusPill record="quantityChange" state={status} /></span>}
-        meta={
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>{formatDay(request.created_at)}</span>
-            {project && <Link to={`/projects/${project.id}`} className="text-primary-text hover:underline">{project.name}</Link>}
-            {workOrder && <Link to={`/work-orders/${workOrder.id}`} className="text-primary-text hover:underline">{t('detail.workOrder', 'Work order')}</Link>}
-            {names.author && <span>{t('detail.authoredBy', { defaultValue: 'Raised by {{name}}', name: names.author })}</span>}
-          </span>
-        }
+        meta={metaLine([
+          <span>{formatDay(request.created_at)}</span>,
+          project && <Link to={`/projects/${project.id}`} className="text-primary-text hover:underline">{project.name}</Link>,
+          workOrder && <Link to={`/work-orders/${workOrder.id}`} className="text-primary-text hover:underline">{t('detail.workOrder', 'Work order')}</Link>,
+          names.author && <span>{t('detail.authoredBy', { defaultValue: 'Raised by {{name}}', name: names.author })}</span>,
+        ])}
         stats={[{ label: t('lines.value', 'Value change'), value: <span data-testid="qcr-total-change">{money(totalChange)}</span> }]}
-        actions={narrow ? undefined : (
-          <div className="flex flex-wrap gap-2">
-            {decisionActions.map((a) => <Button key={a.key} variant={a.variant ?? 'primary'} onClick={a.onSelect} loading={a.loading} disabled={a.disabled}><Icon name={decisionIcon(a.key)} />{a.label}</Button>)}
-          </div>
-        )}
+        leading={decisionNotice}
+        holder={holderProps ? <RecordHolderLine testId="qcr-holder" {...holderProps} /> : undefined}
+        dockPrimaryOnMobile mobilePrimaryHidden={dialog !== null}
+        primaryAction={primaryDecision && <Button variant={primaryDecision.variant ?? 'primary'} onClick={primaryDecision.onSelect} loading={primaryDecision.loading} disabled={primaryDecision.disabled}><Icon name={decisionIcon(primaryDecision.key)} />{primaryDecision.label}</Button>}
+        menuItems={menuItems}
+        menuLabel={t('actions.label', 'Request actions')}
       >
         {request.note && <p className="text-foreground">{request.note}</p>}
       </RecordHeader>}
       >
       <RecordStack>
-        {status === 'returned' && (
-          <DecisionNotice tone="returned" data-testid="qcr-returned"
-            title={<>{t('detail.returned', 'Returned')}{request.returned_at ? ` · ${formatDay(request.returned_at)}` : ''}</>}
-            reason={request.return_reason} />
-        )}
-        {status === 'withdrawn' && (
-          <DecisionNotice tone="withdrawn" data-testid="qcr-withdrawn"
-            title={<>{t('detail.withdrawn', 'Withdrawn')}{request.withdrawn_from ? ` · ${t('detail.withdrawnFrom', { defaultValue: 'Withdrawn from {{status}}', status: t(`status:quantityChange.${request.withdrawn_from}`) })}` : ''}</>}
-            reason={request.withdraw_reason} />
-        )}
         {status === 'client_declined' && <p className="text-foreground" data-testid="qcr-declined">{t('detail.declinedNote', 'The client declined. No quantity changed.')}</p>}
         {status === 'client_accepted' && <p className="text-foreground" data-testid="qcr-accepted">{t('detail.acceptedNote', 'The client accepted. The contract quantities and allocations below now hold the new figures.')}</p>}
 
@@ -238,21 +259,21 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
                 <li key={l.id} className="space-y-2" data-testid="qcr-line">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="font-medium text-foreground">{l.item_code} · {l.description}</span>
-                    <span className="tabular-nums text-foreground" data-testid="qcr-line-change">{money(valueChange(l, editing && draft ? draft.quantity || l.requested_quantity : l.requested_quantity) ?? '0.00')}</span>
+                    <span className="tabular-nums text-foreground" data-testid="qcr-line-change">{money(valueChange(l, editing && draft ? draft.quantity ? readQuantity(draft.quantity) : l.requested_quantity : l.requested_quantity) ?? '0.00')}</span>
                   </div>
                   <p className="text-muted-foreground">
-                    {t('lines.trigger', 'Trigger')}: {t(`over.kind.${l.trigger_kind}`)} {l.trigger_figure} · {t('lines.contract', 'Contract quantity')} {l.base_quantity} {l.unit}
+                    {t('lines.trigger', 'Trigger')}: {t(`over.kind.${l.trigger_kind}`)} {quantityText(l.trigger_figure)} · {t('lines.contract', 'Contract quantity')} {quantityText(l.base_quantity)} {l.unit}
                   </p>
                   {editing && draft ? (
                     <div className="grid gap-2 sm:grid-cols-2">
                       <TextField label={t('raise.requested', { defaultValue: 'Requested total quantity ({{unit}})', unit: l.unit })} inputMode="decimal" value={draft.quantity}
-                        error={editErrors[i] ? errorWords(editErrors[i]!, { contract: l.base_quantity, figure: l.trigger_figure }) : undefined}
+                        error={editErrors[i] ? errorWords(editErrors[i]!, { contract: quantityText(l.base_quantity), figure: quantityText(l.trigger_figure) }) : undefined}
                         onChange={(v) => setEdits((p) => ({ ...p, [l.id]: { ...p[l.id], quantity: v } }))} />
                       <TextArea label={t('lines.reason', 'Reason')} value={draft.reason} maxLength={500} onChange={(v) => setEdits((p) => ({ ...p, [l.id]: { ...p[l.id], reason: v } }))} />
                     </div>
                   ) : (
                     <>
-                      <p className="tabular-nums text-foreground">{t('lines.requested', 'Requested')} {l.requested_quantity} {l.unit}</p>
+                      <p className="tabular-nums text-foreground">{t('lines.requested', 'Requested')} {quantityText(l.requested_quantity)} {l.unit}</p>
                       <p className="text-foreground">{l.reason}</p>
                     </>
                   )}
@@ -311,7 +332,6 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
       </RecordStack>
       </RecordShell>
 
-      {narrow && decisionActions.length > 0 && <MobileDecisionBar actions={decisionActions} label={t('actions.label', 'Request actions')} />}
 
       <ReasonDialog open={dialog === 'return'} kind="return" subject={t('dialog.returnSubject', 'request')} maxLength={500}
         loading={m.returnRequest.isPending} error={dialogError} onCancel={() => setDialog(null)}
@@ -344,7 +364,7 @@ const VersionHistory: React.FC<{ line: QcrLine; currency: string }> = ({ line, c
           {rows.map((v) => (
             <li key={v.version_no} className="flex flex-wrap gap-x-3 text-foreground">
               <span>{t('lines.version', { defaultValue: 'Version {{n}}', n: v.version_no })}</span>
-              <span className="tabular-nums">{v.quantity} {line.unit}</span>
+              <span className="tabular-nums">{quantityText(v.quantity)} {line.unit}</span>
               <span className="text-muted-foreground">{t(`lines.source.${v.source}`)}</span>
               <span className="tabular-nums">{money(v.value)}</span>
               {v.change !== null && <span className="tabular-nums" data-testid="qcr-version-change">{money(v.change)}</span>}

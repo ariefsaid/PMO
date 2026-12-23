@@ -32,7 +32,7 @@ const LeaveRequestsPage: React.FC = () => {
   const waiting = rows.filter((r) => r.can_decide);
   const mine = rows.filter((r) => !r.can_decide);
   const settingsLink = isAdmin
-    ? <Link className={buttonClasses('outline')} to="/leave?view=settings"><Icon name="admin" />{t('crews:leave.settings', 'Leave settings')}</Link> : null;
+    ? <Link className={buttonClasses('outline')} to="/leave?view=settings"><Icon name="admin" />{t('crews:leave.settings', 'Set up in Administration')}</Link> : null;
   return (
     <ListPage forceFrame title={t('crews:leave.title', 'Leave')}
       countLine={enabled && !requests.isPending && !requests.isError ? t('crews:leave.countLine', { count: rows.length, defaultValue: '{{count}} leave requests' }) : undefined}
@@ -47,7 +47,7 @@ const LeaveRequestsPage: React.FC = () => {
         <ListState variant="empty" icon="cal" title={t('crews:leave.off', 'Leave requests are turned off for your organisation. An Admin can turn them on under Modules.')} />
       )}
       {enabled && requests.isError && (
-        <ListState variant="error" title={t('crews:leave.loadError', "Couldn't load leave requests")} onRetry={() => void requests.refetch()} retryLabel={t('crews:retry', 'Retry')} />
+        <ListState variant="error" title={t('crews:leave.loadError', 'Leave requests could not be loaded.')} onRetry={() => void requests.refetch()} retryLabel={t('crews:retry', 'Retry')} />
       )}
       {enabled && requests.isPending && <ListState variant="loading" shape="table" rows={4} />}
       {enabled && !requests.isPending && !requests.isError && (

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import i18next from 'i18next';
 import idFinanceHub from '../../public/locales/id/financeHub.json';
 import { MemoryRouter } from 'react-router';
@@ -19,9 +19,9 @@ vi.mock('@/src/hooks/useManagementPack', () => ({
   useRecordProjectProgress: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('@/src/hooks/useProjectsDelivery', () => ({ useProjectsDelivery: () => ({ data: {} }) }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [{ id: 'p1', name: 'Alpha', pm: { full_name: 'Test Manager' } }] }) }));
+vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => { throw new Error('useProjects must not be called'); } }));
 vi.mock('@/src/hooks/useRevenue', () => ({
-  useRevenuePerProject: () => ({ data: [], isPending: false, isError: false }),
+  useRevenuePerProject: () => { throw new Error('useRevenuePerProject must not be called'); },
   useSalesInvoices: () => ({ data: [], isPending: false, isError: false }),
 }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrencyState: () => ({ currency: 'IDR', isResolved: true, isError: false }) }));
@@ -38,10 +38,11 @@ const facts: ManagementPackFacts = {
   from: '2026-03-01', to: '2026-04-01', timezone: 'Asia/Jakarta', org_currency: 'IDR', undated_invoice_count: 0,
   projects: [{
     id: 'p1', name: 'Alpha', pmo_project_number: null, code: null, status: 'Ongoing Project', on_hand: true, currency: 'IDR',
-    contract_net: 1_000_000, start_date: null, end_date: null, project_manager_id: 'u-pm', client_name: null,
+    contract_net: 1_000_000, start_date: null, end_date: null, project_manager_id: 'u-pm', project_manager_name: 'Test Manager', client_name: null,
   }],
   invoiced: [{ project_id: 'p1', currency: 'IDR', month: '2026-03-01', net: 200_000, invoice_count: 1 }],
   invoiced_before: [],
+  invoice_counts: [{ project_id: 'p1', currency: 'IDR', invoice_count: 1 }],
   progress: [{ project_id: 'p1', month: '2026-03-01', pct_complete: 60, entered_at: '2026-03-31T10:00:00Z', entered_by_name: 'Fin' }],
 };
 
@@ -67,7 +68,7 @@ describe('#2203 Left to bill reads one derivation in the report tile, rows and h
     expect(screen.queryByText(/with no value/)).not.toBeInTheDocument();
   });
 
-  it('AC-LTB-002: an invoice awaiting reconciliation leaves the tile hidden, the row explained and home unknown', () => {
+  it('AC-LTB-002: an invoice awaiting reconciliation keeps the tile as an unknown dash, the row explained and home unknown', () => {
     h.pack = buildManagementPack({
       ...facts,
       invoiced: [...facts.invoiced, { project_id: 'p1', currency: 'USD', month: '2026-03-01', net: 10, invoice_count: 1 }],
@@ -75,7 +76,10 @@ describe('#2203 Left to bill reads one derivation in the report tile, rows and h
     const pack = h.pack as Pack;
     renderPage();
     const figures = screen.getByRole('region', { name: 'Report figures' });
-    expect(within(figures).queryByText('Left to bill')).not.toBeInTheDocument();
+    const tile = within(figures).getByTestId('pack-figure-leftToBill');
+    expect(tile).toHaveTextContent('—');
+    expect(tile).toHaveTextContent('Unknown');
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('1 figure unknown: Left to bill.');
     expect(within(alphaRow()).getByTestId('pack-cell-leftToBill')).toHaveTextContent(/^—/);
     expect(selectLeftToBillTotals(pack, 'IDR')).toEqual([{ currency: 'IDR', amount: null, noValueCount: 0 }]);
     expect(selectLeftToBillByProject(pack, 'IDR')).toEqual([]);
@@ -146,3 +150,113 @@ describe('#2203 Left to bill reads one derivation in the report tile, rows and h
     expect(screen.getAllByText('1 kontrak tanpa nilai, tidak termasuk total').length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('figure states on Reports: names, basis captions and real zeros', () => {
+  const tileOf = (key: string) => within(screen.getByRole('region', { name: 'Report figures' })).getByTestId(`pack-figure-${key}`);
+  const progress = (pct: number): ManagementPackFacts['progress'] => [{ project_id: 'p1', month: '2026-03-01', pct_complete: pct, entered_at: '2026-03-31T10:00:00Z', entered_by_name: 'Fin' }];
+
+  it('earned ahead of billing keeps the name "Done, not yet billed" with a basis caption', () => {
+    renderPage();
+    expect(tileOf('earnedNotInvoiced')).toHaveTextContent('Done, not yet billed');
+    expect(tileOf('earnedNotInvoiced')).toHaveTextContent('Recognised less invoiced');
+    expect(tileOf('earnedToDate')).toHaveTextContent('Recognised revenue');
+    expect(tileOf('earnedToDate')).not.toHaveTextContent('Earned to date');
+    expect(tileOf('earnedToDate')).toHaveTextContent(/By progress, /);
+  });
+
+  it('billing ahead of earned revenue is named "Billed ahead" and shows the positive amount', () => {
+    h.pack = buildManagementPack({ ...facts, progress: progress(10) });
+    renderPage();
+    const tile = tileOf('earnedNotInvoiced');
+    expect(tile).toHaveTextContent('Billed ahead');
+    expect(tile).not.toHaveTextContent('Done, not yet billed');
+    expect(tile).toHaveTextContent('Invoiced exceeds recognised revenue');
+    expect(tile).toHaveTextContent(/100,000/);
+    expect(tile.textContent).not.toMatch(/[-−]\s?(Rp|IDR)?\s?100/);
+  });
+
+  it('a recorded 0% progress is a real zero: Recognised revenue reads 0 with its progress basis, never a dash', () => {
+    h.pack = buildManagementPack({ ...facts, progress: progress(0) });
+    renderPage();
+    const tile = tileOf('earnedToDate');
+    expect(tile).toHaveTextContent(/IDR 0/);
+    expect(tile).not.toHaveTextContent('—');
+    expect(tile).toHaveTextContent(/By progress 0%, /);
+  });
+
+  it('every tile carries a caption and the opening figure that is zero says why', () => {
+    renderPage();
+    for (const key of ['earnedNotInvoiced', 'earnedToDate', 'billedWorkInPeriod', 'invoicedToDate', 'openingBilledWork', 'leftToBill']) {
+      expect(tileOf(key).querySelector('[data-kpi-footer]')?.textContent?.trim()).toBeTruthy();
+    }
+    expect(tileOf('openingBilledWork')).toHaveTextContent(/No invoices before /);
+  });
+
+  it('names the tile in Indonesian', async () => {
+    await act(async () => { await i18next.changeLanguage('id'); });
+    h.pack = buildManagementPack({ ...facts, progress: progress(10) });
+    renderPage();
+    const idTile = (key: string) => within(screen.getByRole('region', { name: 'Angka laporan' })).getByTestId(`pack-figure-${key}`);
+    expect(idTile('earnedNotInvoiced')).toHaveTextContent('Ditagih di muka');
+    expect(idTile('earnedToDate')).toHaveTextContent('Pendapatan diakui');
+  });
+
+  it('every real zero says why in its own caption', () => {
+    h.pack = buildManagementPack({ ...facts, invoiced: [], progress: progress(0) });
+    renderPage();
+    expect(tileOf('earnedNotInvoiced')).toHaveTextContent('Recognised equals invoiced');
+    expect(tileOf('earnedToDate')).toHaveTextContent(/By progress 0%, /);
+    expect(tileOf('billedWorkInPeriod')).toHaveTextContent('No invoices in period');
+    expect(tileOf('invoicedToDate')).toHaveTextContent('No invoices yet');
+    expect(tileOf('openingBilledWork')).toHaveTextContent('No invoices before ');
+  });
+
+  it('the zero captions are in Indonesian and stay within 6 words', async () => {
+    await act(async () => { await i18next.changeLanguage('id'); });
+    h.pack = buildManagementPack({ ...facts, invoiced: [], progress: progress(0) });
+    renderPage();
+    const region = within(screen.getByRole('region', { name: 'Angka laporan' }));
+    for (const [key, text] of [['earnedNotInvoiced', 'Diakui sama dengan ditagih'], ['earnedToDate', 'Menurut progres 0%,'], ['billedWorkInPeriod', 'Tidak ada invoice dalam periode'], ['invoicedToDate', 'Belum ada invoice']] as const) {
+      expect(region.getByTestId(`pack-figure-${key}`)).toHaveTextContent(text);
+      expect(text.split(/\s+/).length).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it('"Contract fully invoiced" shows only for a held contract with a value that is fully invoiced', () => {
+    h.pack = buildManagementPack({ ...facts, invoiced: [{ project_id: 'p1', currency: 'IDR', month: '2026-03-01', net: 1_000_000, invoice_count: 1 }] });
+    renderPage();
+    expect(tileOf('leftToBill')).toHaveTextContent('Contract fully invoiced');
+    cleanup();
+    // A zero with no held contract value does not claim it.
+    h.pack = buildManagementPack({
+      ...facts,
+      projects: [{ ...facts.projects[0]!, on_hand: false }],
+    });
+    renderPage();
+    expect(tileOf('leftToBill')).not.toHaveTextContent('Contract fully invoiced');
+    expect(tileOf('leftToBill')).toHaveTextContent('Contract less invoiced');
+  });
+
+  it('a shown tile with an invoice that has no amount is a caveat on the page line, not a hidden figure', () => {
+    h.pack = buildManagementPack({
+      ...facts,
+      unpriced: [{ currency: 'EUR', month: '2026-03-01', invoice_count: 1 }],
+    } as ManagementPackFacts);
+    renderPage();
+    expect(tileOf('billedWorkInPeriod')).not.toHaveTextContent('—');
+    const line = screen.getByTestId('figures-hidden');
+    expect(line).toHaveTextContent('Invoiced in period');
+    expect(line).toHaveTextContent('an invoice with no amount yet is not included');
+    expect(line.textContent).not.toMatch(/hidden|disembunyikan/i);
+    expect(within(line).getByRole('link', { name: 'Review invoices' })).toHaveAttribute('href', '/finance/receivables');
+  });
+
+  it('undated invoices read as a caveat without a count of hidden figures', () => {
+    h.pack = buildManagementPack({ ...facts, undated_invoice_count: 2 });
+    renderPage();
+    const line = screen.getByTestId('figures-hidden');
+    expect(line).toHaveTextContent('2 undated invoices are not included');
+    expect(line.textContent).not.toMatch(/hidden/i);
+  });
+});
+

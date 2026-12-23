@@ -23,9 +23,9 @@ test.afterEach(async () => {
   projectId = '';
 });
 
-/** A view pill: the block renders one as a tab or a pressed button, and either reads the same. */
+/** A view pill: the block renders one as a tab or a pressed button, and All also carries its count. */
 const control = (page: Page, name: string) =>
-  page.getByRole('tab', { name, exact: true }).or(page.getByRole('button', { name, exact: true })).first();
+  page.getByRole('tab', { name: new RegExp(`^${name}( \\d+)?$`) }).or(page.getByRole('button', { name: new RegExp(`^${name}( \\d+)?$`) })).first();
 
 test('JOB-3278 a project manager narrows one project’s SPK list to the drafts and opens the draft', async ({ page }) => {
   const sfx = uniq();

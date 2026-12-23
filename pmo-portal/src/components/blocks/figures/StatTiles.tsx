@@ -1,5 +1,10 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn } from './cn';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { loadingCopy } from '@/src/lib/i18n/loading';
 import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
 import { Figure } from './Figure';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';
@@ -35,6 +40,14 @@ export interface StatTile {
   /** A list band's coloured icon chip, the same one the receivables tiles draw. */
   iconName?: IconName;
   iconTone?: Tone;
+  /** Still loading: the tile keeps its label and shows a skeleton where the value goes. */
+  loading?: boolean;
+  /** The read failed: the tile keeps its label and shows "Could not be loaded" with Retry in place of the value and caption. */
+  error?: boolean;
+  onRetry?: () => void;
+  retrying?: boolean;
+  /** An unknown figure stays on its tile as "—" with the caption "Unknown". The page's one line still names it and its fix. */
+  keepWhenUnknown?: boolean;
   /** A bar under the figure: `share` is 0 to 100, null draws an empty track; `line` says what the bar measures. */
   bar?: { share: number | null; line?: React.ReactNode };
 }
@@ -60,6 +73,8 @@ export interface StatTilesProps {
   wideFigures?: boolean;
   /** Labels on one line and figures on one line across each row, with equal row gaps (see the tile classes). */
   alignRows?: boolean;
+  /** The caption sits beside the figure where it fits, so the tile stays two lines high. */
+  captionBeside?: boolean;
   /** Use table-sized figures for a breakdown inside a decision panel. */
   figureTier?: 'tile' | 'table';
   /** Classes for the strip's frame: how the strip sits in ITS parent (a grid span, a margin). `className` styles the grid. */
@@ -113,9 +128,32 @@ const CONTAINER_SPAN_RESET: Record<number, string> = {
  */
 const WIDE_FIGURE_UNITS = 9.25;
 const isWideFigure = (tile: StatTile, units = WIDE_FIGURE_UNITS) =>
-  tile.unavailableReason == null
+  !tile.loading && !tile.error && tile.unavailableReason == null
   && typeof tile.value === 'string'
   && tile.value.length - 0.5 * (tile.value.match(/[.,\s]/g)?.length ?? 0) > units;
+
+/** A failed figure: the failure in words and Retry, never a number. */
+const StatFailure: React.FC<{ onRetry?: () => void; retrying?: boolean }> = ({ onRetry, retrying = false }) => {
+  const { t, ready, i18n } = useTranslation(undefined, { useSuspense: false });
+  const copy = loadingCopy(ready ? i18n.language : undefined);
+  return (
+    <div role={retrying ? 'status' : 'alert'} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <span className="flex items-center gap-2 text-control text-foreground"><Icon name="alert" aria-hidden className="size-5 shrink-0 text-destructive" />{copy.valueFailed}</span>
+      {onRetry && (
+        <Button variant="outline" size="sm" aria-disabled={retrying || undefined} onClick={retrying ? undefined : onRetry} className="max-sm:min-h-11 pointer-coarse:min-h-11">
+          <Icon name="refresh" aria-hidden className={cn('size-4', retrying && 'animate-spin')} />
+          {retrying ? copy.retrying : (ready ? t('ui.listState.retry', 'Retry') : 'Retry')}
+        </Button>
+      )}
+    </div>
+  );
+};
+
+/** What a tile's value slot and caption show: a value, a real zero, a kept unknown "—", a skeleton or a failure. */
+const isLoading = (tile: StatTile) => tile.loading === true && !tile.error;
+const isFailed = (tile: StatTile) => tile.error === true;
+const isUnknownTile = (tile: StatTile) => !isLoading(tile) && !isFailed(tile) && (tile.unavailableReason != null || tile.value == null);
+const isKept = (tile: StatTile) => isUnknownTile(tile) && tile.keepWhenUnknown === true;
 
 /**
  * Hairline-gap strip of stat tiles (the 1px `border` shows through as separators).
@@ -141,18 +179,31 @@ export const StatTiles: React.FC<StatTilesProps> = ({
   className,
   wideFigures = false,
   alignRows = false,
+  captionBeside = false,
   figureTier = 'tile',
   frameClassName,
 }) => {
-  const isUnknown = (tile: StatTile) => tile.unavailableReason != null || tile.value == null;
-  const unknownTiles = allTiles.filter(isUnknown);
-  const inScope = useFigureReport(unknownTiles.map<HiddenFigure>((tile) => ({
+  const { t: tr } = useTranslation();
+  const unknownCaption = tr('status:figures.unknownCaption', 'Unknown');
+  // A kept unknown tile stays drawn as "—" and still names itself, its reason and its fix in the page's one line.
+  const reported = allTiles.filter((tile) => isUnknownTile(tile) && (!isKept(tile) || tile.unavailableReason));
+  const inScope = useFigureReport(reported.map<HiddenFigure>((tile) => ({
     label: typeof tile.label === 'string' ? tile.label : '',
     reason: tile.unavailableReason ?? '',
     ...(tile.hiddenLink ? { link: tile.hiddenLink } : {}),
+    ...(isKept(tile) ? { unknown: true } : {}),
   })));
-  // Inside a scope an unknown tile is not drawn at all (the page's one line reports it).
-  const tiles = inScope ? allTiles.filter((tile) => !isUnknown(tile)) : allTiles;
+  // Inside a scope an unknown tile is not drawn at all (the page's one line reports it), unless it is kept as "—".
+  const tiles = inScope ? allTiles.filter((tile) => !isUnknownTile(tile) || isKept(tile)) : allTiles;
+  // The value slot and caption of one tile, whatever state it is in.
+  const valueSlot = (t: StatTile, tone: string) => {
+    if (isLoading(t)) return <Skeleton data-testid="stat-skeleton" className="h-7 w-2/3" />;
+    if (isFailed(t)) return <StatFailure onRetry={t.onRetry} retrying={t.retrying} />;
+    if (isKept(t)) return <Figure tier={figureTier} className={tone}>—</Figure>;
+    return <Figure tier={figureTier} className={tone}><FigureContent value={t.value} exactValue={t.exactValue} unavailableReason={t.unavailableReason} unavailableShort={t.unavailableShort} /></Figure>;
+  };
+  // A failed or loading tile shows no caption: it could carry a fact about a read that did not finish.
+  const captionOf = (t: StatTile) => isLoading(t) || isFailed(t) ? null : isKept(t) ? unknownCaption : t.sub;
   if (tiles.length === 0) return null;
   const wide3 = wideFigures && columns === 3;
   const smColsClass = wide3 ? WIDE_FIGURES_3_COLS : CONTAINER_COLS_CLASS[columns] ?? '';
@@ -169,10 +220,10 @@ export const StatTiles: React.FC<StatTilesProps> = ({
                 {t.icon && <span aria-hidden className={cn('grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[t.highlight ?? 'neutral'])}>{t.icon}</span>}
                 <span className="min-w-0 break-words text-control font-medium text-foreground">{t.label}</span>
               </div>
-              <div data-testid={t.valueTestId} className={cn(FIGURE_LINE_CLASS, t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground')}>
-                <Figure tier={figureTier} className={t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground'}><FigureContent value={t.value} exactValue={t.exactValue} unavailableReason={t.unavailableReason} unavailableShort={t.unavailableShort} /></Figure>
+              <div data-testid={t.valueTestId} className={cn(isFailed(t) ? 'min-w-0' : FIGURE_LINE_CLASS, t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground')}>
+                {valueSlot(t, t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground')}
               </div>
-              {t.sub && <div className="break-words text-label text-muted-foreground">{t.sub}</div>}
+              {captionOf(t) && <div className="break-words text-label text-muted-foreground">{captionOf(t)}</div>}
               {t.bar && (
                 <div className="mt-auto flex flex-col gap-1">
                   <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-hl-bar-track">
@@ -231,6 +282,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
               // a wide figure's row span ends at @md (two tiles fit abreast), before any N-col layout starts, so it
               // never spans 2 of 3 columns beside a gap; the odd last tile keeps the N-col reset
               rowSpan[i] && cn('col-span-2', isLastOdd ? spanReset : '@md:col-span-1'),
+              captionBeside && 'flex flex-wrap items-baseline gap-x-2 py-2.5 [&>:first-child]:basis-full',
               alignRows && 'row-span-3 grid grid-rows-subgrid content-start gap-y-0',
             )}
           >
@@ -238,7 +290,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
             <div
               data-testid={t.valueTestId}
               className={cn(
-                FIGURE_LINE_CLASS,
+                isFailed(t) ? 'min-w-0' : FIGURE_LINE_CLASS,
                 !t.tone && 'text-foreground',
                 // AC-RAM-004 (#688): raw text-success failed color-contrast in dark theme —
                 // the same class of gap the 'neg' tone below was already fixed for. text-success-text
@@ -249,9 +301,9 @@ export const StatTiles: React.FC<StatTilesProps> = ({
                 t.tone === 'neg' && 'text-destructive-text',
               )}
             >
-              <Figure tier={figureTier} className={t.tone === 'pos' ? 'text-success-text' : t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground'}><FigureContent value={t.value} exactValue={t.exactValue} unavailableReason={t.unavailableReason} unavailableShort={t.unavailableShort} /></Figure>
+              {valueSlot(t, t.tone === 'pos' ? 'text-success-text' : t.tone === 'neg' ? 'text-destructive-text' : 'text-foreground')}
             </div>
-            {t.sub && <div className="mt-0.5 break-words text-label text-muted-foreground">{t.sub}</div>}
+            {captionOf(t) && <div className="mt-0.5 break-words text-label text-muted-foreground">{captionOf(t)}</div>}
           </div>
         );
       })}

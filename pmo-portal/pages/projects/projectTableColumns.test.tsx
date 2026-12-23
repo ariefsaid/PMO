@@ -56,15 +56,19 @@ describe('Projects list columns', () => {
     expect(paged.actualHiddenReason).toBe(previous.actualHiddenReason);
     expect(paged.absenceNote).toBe(previous.absenceNote);
   });
-  it('keeps every separator with the clause after it, so a line never ends on "·"', () => {
+  it('puts the client on one line and the codes on the next, each line clamped, with the separator before the second code', () => {
     const projectColumn = columnsFor([project]).tableColumns.find((column) => column.key === 'project')!;
     render(<MemoryRouter>{projectColumn.secondaryCell!(project)}</MemoryRouter>);
-    expect(screen.getByTitle('PRJ-26-0002').textContent).toMatch(/^·\u00a0PMO Project Number: PRJ-26-0002$/u);
-    expect(screen.getByTitle('S01-001').textContent).toMatch(/^·\u00a0S01-001$/u);
-    expect(screen.getByText(/Harbour Authority/u).textContent).toMatch(/^·\u00a0Harbour Authority$/u);
+    const number = screen.getByTitle('PRJ-26-0002');
+    const code = screen.getByTitle('S01-001');
+    expect(number.parentElement).toBe(code.parentElement);
+    expect(number.parentElement).toHaveClass('line-clamp-1');
+    expect(number.parentElement?.textContent).toMatch(/^PMO Project Number: PRJ-26-0002 ·\u00a0S01-001$/u);
+    const clientLine = screen.getByText(/Harbour Authority/u).closest('.line-clamp-1')!;
+    expect(clientLine).not.toBe(number.parentElement);
   });
 
-  it('AC-CELL-FIT-001 renders the PMO number and a long code as separate pieces, so the line wraps between them inside the cell', () => {
+  it('AC-CELL-FIT-001 renders the PMO number and a long code as separate pieces, so a code is never cut in the middle', () => {
     const entry = { ...project, pmo_project_number: 'PRJ-26-0033-EXTENDED-REFERENCE', code: 'CLIENTREFERENCE20261217VERYLONGCODE' } as ProjectWithRefs;
     const projectColumn = columnsFor([entry]).tableColumns.find((column) => column.key === 'project')!;
     render(<MemoryRouter>{projectColumn.secondaryCell!(entry)}</MemoryRouter>);
@@ -73,8 +77,7 @@ describe('Projects list columns', () => {
     expect(number).not.toBe(code);
     expect(number.contains(code) || code.contains(number)).toBe(false);
     for (const piece of [number, code]) {
-      expect(piece).toHaveClass('max-w-full', 'truncate');
-      expect(piece.parentElement).not.toHaveClass('shrink-0');
+      expect(piece.parentElement).toHaveClass('line-clamp-1');
     }
     expect(screen.getByText('PMO Project Number:')).toHaveClass('sr-only');
     expect(number).toHaveTextContent(entry.pmo_project_number!);
@@ -89,11 +92,29 @@ describe('Projects list columns', () => {
     expect(tableColumns.reduce((sum, column) => sum + Math.max(column.size ?? 0, column.key === 'project' ? 200 : 0), 0)).toBeLessThanOrEqual(1068);
   });
 
-  it('names the shared tax basis on the Contract header for screen readers and in the export', () => {
-    const { tableColumns, exportColumns } = columnsFor([project]);
-    render(<>{tableColumns.find((column) => column.key === 'contract')!.header}</>);
-    expect(document.body.textContent?.replace(/\s+/gu, ' ')).toContain('Contract (excl. PPN)');
+  it('says the shared tax basis once in a note, keeps the Contract heading short, and names the basis in the export', () => {
+    // With the basis in the heading, the Indonesian heading took 235 px and pushed the last column off a 1440 screen.
+    const { tableColumns, exportColumns, contractBasisNote } = columnsFor([project]);
+    expect(tableColumns.find((column) => column.key === 'contract')!.header).toBe('Contract');
+    expect(contractBasisNote).toBe('Contract excl. PPN');
     expect(exportColumns.find((column) => column.key === 'contract')?.header).toBe('Contract (excl. PPN)');
+  });
+
+  it('gives no shared basis note when contracts differ or when the reader sees no money', () => {
+    const inclusive = { ...project, id: 'project-inclusive', tax_treatment: 'inclusive' } as ProjectWithRefs;
+    const mixed = columnsFor([project, inclusive]);
+    expect(mixed.contractBasisNote).toBeNull();
+    // A phone card names its own basis only when no note above the list does.
+    const card = render(<MemoryRouter>{mixed.mobileCardDetails(project)}</MemoryRouter>);
+    expect(card.getByText(/excl\. (PPN|tax)/i)).toBeInTheDocument();
+    card.unmount();
+    render(<MemoryRouter>{columnsFor([project]).mobileCardDetails(project)}</MemoryRouter>);
+    expect(screen.queryByText(/excl\. (PPN|tax)/i)).not.toBeInTheDocument();
+    expect(projectTableColumns({
+      filtered: [project], deliverySummary: {}, deliveryPending: false, deliveryError: false,
+      projectMoney: {}, moneyPending: false, moneyError: false, canViewMoney: false,
+      viewerId: null, isAtRiskActual: () => false, onOpen: vi.fn(), t,
+    }).contractBasisNote).toBeNull();
   });
 
   it('AC-2077 project name is a real record link while plain click preserves the existing list-return action', () => {

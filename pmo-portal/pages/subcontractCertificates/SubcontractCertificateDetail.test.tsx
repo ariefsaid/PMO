@@ -122,6 +122,56 @@ describe('subcontract certificate screen', () => {
     expect(h.m.setBackcharge!.mutateAsync).toHaveBeenCalledWith({ certificateId: 'c-1', backchargeId: 'bc-140', include: true });
   });
 
+  it.each([
+    ['id', 'id-ID', '85.000', 85000], ['id', 'id-ID', '85.000,50', 85000.5],
+    ['en', 'en-US', '85,000.50', 85000.5], ['en', 'en-US', '85,000', 85000],
+  ])('records a backcharge typed in %s (%s) as "%s" for %d', async (lng, numberLocale, typed, amount) => {
+    h.view = make('draft');
+    h.backchargeRead.mockReturnValue({ data: [] });
+    h.m.recordBackcharge!.mutateAsync.mockReset().mockResolvedValue('bc-new');
+    h.m.setBackcharge!.mutateAsync.mockReset().mockResolvedValue(undefined);
+    setActiveLocale({ locale: lng, numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      renderPage(lng as 'en' | 'id');
+      await userEvent.click(await screen.findByRole('button', { name: lng === 'id' ? 'Catat potongan' : 'Record a backcharge' }));
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.type(within(dialog).getByLabelText(/^(Amount|Jumlah)/), typed);
+      await userEvent.click(within(dialog).getByRole('button', { name: lng === 'id' ? 'Catat dan masukkan' : 'Record and include' }));
+      expect(h.m.recordBackcharge!.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ amount }));
+    } finally { resetActiveLocale(); }
+  });
+
+  it.each([['en', 'en-US', '1e5'], ['en', 'en-US', '0x10'], ['id', 'id-ID', '85,000.50']])('shows a message at the backcharge amount for "%s"-language "%s" typed as "%s"', async (lng, numberLocale, typed) => {
+    h.view = make('draft');
+    h.backchargeRead.mockReturnValue({ data: [] });
+    setActiveLocale({ locale: lng, numberLocale, timezone: 'Asia/Jakarta' });
+    try {
+      renderPage(lng as 'en' | 'id');
+      await userEvent.click(await screen.findByRole('button', { name: lng === 'id' ? 'Catat potongan' : 'Record a backcharge' }));
+      const dialog = await screen.findByRole('dialog');
+      const field = within(dialog).getByLabelText(/^(Amount|Jumlah)/);
+      await userEvent.type(field, typed);
+      await userEvent.tab();
+      expect(field).toHaveAccessibleDescription(lng === 'id' ? /Masukkan jumlah/ : /Enter an amount/);
+    } finally { resetActiveLocale(); }
+  });
+
+  it.each([['id', 'id-ID', '85,000.50'], ['id', 'id-ID', '85.5'], ['en', 'en-US', '85.000,50']])(
+    'does not allow a backcharge typed in %s (%s) as "%s"', async (lng, numberLocale, typed) => {
+      h.view = make('draft');
+      h.backchargeRead.mockReturnValue({ data: [] });
+      h.m.recordBackcharge!.mutateAsync.mockReset();
+      setActiveLocale({ locale: lng, numberLocale, timezone: 'Asia/Jakarta' });
+      try {
+        renderPage(lng as 'en' | 'id');
+        await userEvent.click(await screen.findByRole('button', { name: lng === 'id' ? 'Catat potongan' : 'Record a backcharge' }));
+        const dialog = await screen.findByRole('dialog');
+        await userEvent.type(within(dialog).getByLabelText(/^(Amount|Jumlah)/), typed);
+        expect(within(dialog).getByRole('button', { name: lng === 'id' ? 'Catat dan masukkan' : 'Record and include' })).toBeDisabled();
+        expect(h.m.recordBackcharge!.mutateAsync).not.toHaveBeenCalled();
+      } finally { resetActiveLocale(); }
+    });
+
   it('keeps two backcharges with the same description apart by id', async () => {
     h.view = make('draft');
     h.backchargeRead.mockReturnValue({ data: [bc('bc-a', 5), bc('bc-b', 5)] });
@@ -140,6 +190,12 @@ describe('subcontract certificate screen', () => {
     expect(await screen.findByText("Couldn't load backcharges.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();
+  });
+
+  it('places the return reason before the certificate title', () => {
+    h.view = make('returned', { returned_reason: 'Revise this' });
+    renderPage();
+    expect(screen.getByText('Revise this').compareDocumentPosition(screen.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('renders inside the record template', () => {
@@ -172,24 +228,27 @@ describe('subcontract certificate screen', () => {
     expect(screen.getByRole('menuitem', { name: 'Prepare acceptance' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Cancel certificate' })).toBeInTheDocument();
   });
-  it('AC-SPC-006 submitted: the preparer cannot approve and is told why; a different Finance user can approve or return', () => {
+  it('AC-SPC-006 submitted: the preparer cannot approve and is told why; a different Finance user can approve or return', async () => {
     h.view = make('submitted', { submitted_by: 'u-prep' });
     const first = renderPage();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
     expect(screen.getByText(/needs a different approver/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
     first.unmount();
     h.userId = 'u-other';
     renderPage();
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More certificate actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Return' })).toBeInTheDocument();
   });
-  it('AC-SPC-006 OD-SPC-9: an Executive is an approver (approve and return), never of what they submitted, and cannot bill', () => {
+  it('AC-SPC-006 OD-SPC-9: an Executive is an approver (approve and return), never of what they submitted, and cannot bill', async () => {
     h.view = make('submitted', { submitted_by: 'u-prep' });
     h.realRole = 'Executive';
     h.userId = 'u-exec';
     renderPage();
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More certificate actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Return' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create bill' })).not.toBeInTheDocument();
   });
   it('AC-SPC-019 approved: Finance may create the bill; the bill dialog states the payable', async () => {
@@ -250,7 +309,7 @@ describe('subcontract certificate screen', () => {
   it('AC-SPC-019 error: a failed read shows an error state with retry, never totals', () => {
     h.isError = true;
     renderPage();
-    expect(screen.getByText("Couldn't load this certificate")).toBeInTheDocument();
+    expect(screen.getByText('This certificate could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByTestId('spc-gross')).not.toBeInTheDocument();
   });
   it('AC-SPC-017 a role without the permission sees no actions (an Engineer cannot read it at all; Executive sees it read-only)', () => {
@@ -279,27 +338,45 @@ describe('subcontract certificate screen', () => {
     it('submitted certificate shows truthful role-only Finance, Executive, or Admin (using roleFinanceExecAdmin) in EN and ID', () => {
       h.view = make('submitted', { submitted_by: 'u-prep' });
       const first = renderPage('en');
-      expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Waiting for Finance, Executive, or Admin');
+      expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Held by Finance, Executive, or Admin. Next: approve it or return it.');
       first.unmount();
 
       renderPage('id');
-      expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Menunggu Keuangan, Eksekutif, atau Admin');
+      expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Keuangan, Eksekutif, atau Admin');
     });
 
-    it('non-waiting states do not show waiting-for line in RecordHeader', () => {
-      for (const st of ['draft', 'approved', 'returned', 'billed', 'cancelled'] as const) {
+    it('shows no held line where the data names no holder, and says no one holds a billed or cancelled certificate', () => {
+      for (const st of ['draft', 'approved', 'returned'] as const) {
         h.view = make(st);
         const { unmount } = renderPage();
         expect(screen.queryByTestId('spc-waiting-for')).toBeNull();
         unmount();
       }
+      for (const st of ['billed', 'cancelled'] as const) {
+        h.view = make(st);
+        const { unmount } = renderPage();
+        expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Held by no one. No next step.');
+        unmount();
+      }
+    });
+
+    it('says who can act when the viewer cannot approve, and shows the three key facts with no hidden-figure line', () => {
+      h.view = make('submitted', { submitted_by: 'u-prep' });
+      h.realRole = 'Engineer';
+      renderPage('en');
+      expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Only Finance, Executive, or Admin can do this.');
+      const header = within(screen.getByTestId('record-header'));
+      expect(header.getByTestId('spc-gross')).toBeVisible();
+      expect(header.getByTestId('spc-backcharge')).toBeVisible();
+      expect(header.getByTestId('spc-net')).toBeVisible();
+      expect(header.queryByTestId('record-header-hidden-line')).toBeNull();
     });
 
     it('preparer SoD block is preserved alongside who-next line', () => {
       h.view = make('submitted', { submitted_by: 'u-prep' });
       h.userId = 'u-prep';
       renderPage('en');
-      expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Waiting for Finance, Executive, or Admin');
+      expect(screen.getByTestId('spc-waiting-for')).toHaveTextContent('Held by Finance, Executive, or Admin. Next: approve it or return it.');
       expect(screen.getByText(/needs a different approver/)).toBeInTheDocument();
     });
   });

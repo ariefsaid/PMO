@@ -40,6 +40,9 @@ export function useRouteFirstData(): void {
     flush: () => void;
     cancelled: boolean;
   } | null>(null);
+  // Reads still running when the previous page was left (E01-REQ-11). They belong to that page, so
+  // the next open counts them in `reads_left_over` only, never in its own reads or its settle.
+  const leftOver = useRef<{ pathname: string; hashes: Set<string> } | null>(null);
 
   useEffect(() => {
     const prior = pendingAbandon.current;
@@ -59,11 +62,18 @@ export function useRouteFirstData(): void {
     const tracker = new OpenReadTracker();
     let done = false;
     let sawFetch = false;
+    let quiet = false;
+    // Content time (E01-REQ-10): when the page's visible first-content marker first shows `ready`.
+    let contentAt: number | undefined;
+    const checkContent = () => {
+      if (contentAt === undefined && contentState() === 'ready') contentAt = performance.now();
+    };
     const send = (extra: { timed_out?: true; abandoned?: true } = {}, at = performance.now()) => {
       if (done) return;
       done = true;
       navigations.current += 1;
       unsubscribe();
+      markers.disconnect();
       clearTimeout(idle);
       clearTimeout(cap);
       safeTrack(() => analyticsClient.startLoad());
@@ -73,6 +83,7 @@ export function useRouteFirstData(): void {
         route,
         ...context,
         duration_ms: Math.round(at - start),
+        ...(contentAt !== undefined ? { content_ms: Math.round(contentAt - start) } : {}),
         temperature,
         ...extra,
         // Ambient context of THIS open — a background tab or a 3G phone explains a slow open.
@@ -81,6 +92,7 @@ export function useRouteFirstData(): void {
         since_boot_ms: Math.round(at),
         reads_started: reads.reads_started,
         reads_in_flight: reads.reads_in_flight,
+        reads_left_over: carriedCount,
         ...(reads.slowest_read_ms > 0 ? { slowest_read_ms: reads.slowest_read_ms } : {}),
         // Empty lists are omitted: a fast open stays small.
         ...(reads.slow_reads ? { slow_reads: reads.slow_reads } : {}),
@@ -94,7 +106,16 @@ export function useRouteFirstData(): void {
     // (FR-MC-009 / TM-6).
     const cache = queryClient.getQueryCache();
     const inFlight = new Set<string>();
+    const prev = leftOver.current;
+    leftOver.current = null;
+    const carried = prev && prev.pathname !== pathname ? prev.hashes : new Set<string>();
+    let carriedCount = 0;
     for (const query of cache.getAll()) {
+      if (carried.has(query.queryHash)) {
+        if (query.state.fetchStatus !== 'idle') carriedCount += 1;
+        else carried.delete(query.queryHash);
+        continue;
+      }
       if (query.state.fetchStatus !== 'idle') {
         inFlight.add(query.queryHash);
         safeTrack(() => tracker.seed(query.queryHash, observed(query), start));
@@ -103,9 +124,32 @@ export function useRouteFirstData(): void {
     const settle = (idleElapsed = false) => {
       if (done) return;
       if (inFlight.size > 0) { sawFetch = true; return; }
-      if (sawFetch || idleElapsed) send();
+      if (!(sawFetch || idleElapsed || quiet)) return;
+      quiet = true;
+      // ponytail: a marked page waits for its marker to show; the 15 s cap bounds a marker that never does.
+      if (contentAt === undefined && contentState() === 'pending') return;
+      send();
     };
+    const markers = new MutationObserver((changes) => {
+      // Ignore unrelated class and style churn while waiting for a responsive layout to appear.
+      if (!changes.some(({ type, target, attributeName }) =>
+        type === 'childList' || attributeName === 'data-first-content' ||
+        (target instanceof Element && (target.matches('[data-first-content]') || target.querySelector('[data-first-content]')))
+      )) return;
+      checkContent();
+      settle();
+    });
+    markers.observe(document.body, {
+      subtree: true, childList: true, attributes: true,
+      attributeFilter: ['data-first-content', 'hidden', 'inert', 'aria-hidden', 'class', 'style'],
+    });
+    checkContent();
     const unsubscribe = cache.subscribe((event) => {
+      if (carried.has(event.query.queryHash)) {
+        // A left-over read finishing frees its key: a later fetch of it is this page's own read.
+        if (event.type === 'removed' || event.query.state.fetchStatus === 'idle') carried.delete(event.query.queryHash);
+        return;
+      }
       if (event.type === 'removed') {
         inFlight.delete(event.query.queryHash);
         safeTrack(() => tracker.removed(event.query.queryHash, performance.now()));
@@ -120,6 +164,11 @@ export function useRouteFirstData(): void {
     const cap = setTimeout(() => { if (!done) send({ timed_out: true }); }, CAP_MS);
     return () => {
       unsubscribe();
+      markers.disconnect();
+      leftOver.current = {
+        pathname,
+        hashes: new Set(cache.getAll().filter((q) => q.state.fetchStatus !== 'idle').map((q) => q.queryHash)),
+      };
       clearTimeout(idle);
       clearTimeout(cap);
       if (!done) {
@@ -138,6 +187,28 @@ export function useRouteFirstData(): void {
       }
     };
   }, [pathname, queryClient]);
+}
+
+function markerVisible(el: Element): boolean {
+  if (el.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+  if (typeof el.checkVisibility === 'function') return el.checkVisibility({ visibilityProperty: true });
+  // Older engines lack checkVisibility. An ancestor with display:none suppresses the entire subtree.
+  if (getComputedStyle(el).visibility !== 'visible') return false;
+  for (let node: Element | null = el; node; node = node.parentElement) {
+    if (getComputedStyle(node).display === 'none') return false;
+  }
+  return true;
+}
+
+/**
+ * The page's visible first-content markers: `ready` once any shows its result (`ready`, or an error the
+ * person can act on), `pending` while all still load, `none` on an unmarked page.
+ */
+function contentState(): 'ready' | 'pending' | 'none' {
+  const markers = Array.from(document.querySelectorAll('[data-first-content]'))
+    .filter(markerVisible);
+  if (markers.some((el) => el.getAttribute('data-first-content') !== 'pending')) return 'ready';
+  return markers.length > 0 ? 'pending' : 'none';
 }
 
 /** The narrow slice of a cache entry the tracker reads (never the data, only the state). */

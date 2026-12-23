@@ -9,6 +9,8 @@ import React from 'react';
 import i18next from 'i18next';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AppError } from '@/src/lib/appError';
+import { addBuilderFilter } from '../__tests__/projectFilterBuilder.helpers';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { buildExportRows } from '@/src/lib/export';
 import type { StockLedgerRow } from '@/src/lib/db/stockReports';
 import stockEn from '@/public/locales/en/stock.json';
@@ -279,7 +281,7 @@ describe('StockLedger (FR-STK-041, AC-STK-032)', () => {
     unmount();
     reports.ledgerPage.mockRejectedValueOnce(new AppError('boom'));
     renderPage();
-    expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
     reports.ledgerPage.mockReset().mockResolvedValue({ rows: [entry(2)], nextBeforeSeq: null });
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await findActorNames()).not.toHaveLength(0);
@@ -406,7 +408,7 @@ describe('FR-STK-041 floor: every control on the trace still works', () => {
     renderPage();
     await screen.findByText('ISS-9');
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(await screen.findByText("Couldn't load more entries")).toBeInTheDocument();
+    expect(await screen.findByText('More entries could not be loaded.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('ISS-8')).toBeInTheDocument();
     expect(reports.ledgerPage.mock.calls[2][0]).toMatchObject({ beforeSeq: 9 });
@@ -424,11 +426,11 @@ describe('#3546 ledger views: lookups, search and partial traces', () => {
   it('a failed item lookup leaves the loaded entries visible, says so, and retries only that read', async () => {
     master.listItems.mockRejectedValueOnce(new AppError('boom'));
     renderPage();
-    expect(await screen.findByText("Couldn't load the item and warehouse choices")).toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load stock")).not.toBeInTheDocument();
+    expect(await screen.findByText('The item and warehouse choices could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText('Stock could not be loaded.')).not.toBeInTheDocument();
     expect(screen.getByText('ISS-2')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await vi.waitFor(() => expect(screen.queryByText("Couldn't load the item and warehouse choices")).not.toBeInTheDocument());
+    await vi.waitFor(() => expect(screen.queryByText('The item and warehouse choices could not be loaded.')).not.toBeInTheDocument());
     expect(master.listItems).toHaveBeenCalledTimes(2);
     expect(master.listWarehouses).toHaveBeenCalledTimes(1);
     expect(reports.ledgerPage).toHaveBeenCalledTimes(1);
@@ -466,7 +468,7 @@ it('does not report zero or offer a second load action if the older page fails d
   await screen.findByText('ISS-9');
   await userEvent.type(screen.getByRole('searchbox'), 'ZZZ');
   await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
-  await screen.findByText("Couldn't load more entries");
+  await screen.findByText('More entries could not be loaded.');
   expect(lastSearch.count).toBeUndefined();
   expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -485,4 +487,31 @@ it('keeps a failed lookup recoverable even on an empty ledger', async () => {
   await vi.waitFor(() => expect(master.listWarehouses).toHaveBeenCalledTimes(2));
   expect(master.listItems).toHaveBeenCalledTimes(1);
   expect(reports.ledgerPage).toHaveBeenCalledTimes(1);
+});
+
+describe('StockLedger E13 STO-6 and CF-SK-4 job events (partly)', () => {
+  beforeEach(() => resetJobTap());
+
+  it('starts both ids once at the opening, and finishes at the first item filter', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await findActorNames();
+    expect(jobTap()).toEqual(['started:STO-6', 'started:CF-SK-4']);
+    await addBuilderFilter(user, 'Item', { value: /CEM/ });
+    expect(jobTap()).toEqual(['started:STO-6', 'started:CF-SK-4', 'done:STO-6', 'done:CF-SK-4']);
+  });
+
+  it('an item already in the URL is not a use of the filter', async () => {
+    renderPage('/stock/ledger?item=i1');
+    await findActorNames();
+    expect(jobTap()).toEqual(['started:STO-6', 'started:CF-SK-4']);
+  });
+
+  it('a filter change while an item is already set (a warehouse) is not the first item filter', async () => {
+    const user = userEvent.setup();
+    renderPage('/stock/ledger?item=i1');
+    await findActorNames();
+    await addBuilderFilter(user, 'Warehouse', { value: /SITE-A/ });
+    expect(jobTap()).toEqual(['started:STO-6', 'started:CF-SK-4']);
+  });
 });

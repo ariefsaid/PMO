@@ -3,6 +3,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import { formatDay } from '@/src/lib/format';
+import { quantityText } from '@/src/lib/stockFormat';
 import { usePriorRequests } from '@/src/hooks/useMaterialRequests';
 
 interface Props {
@@ -39,13 +40,13 @@ export const PriorRequestsList: React.FC<Props & { open: boolean }> = ({ workOrd
   return (
     <InsetSection as="div" variant="surface" compact radius="compact" role="region" aria-label={t('form.priorTitle', 'Earlier requests for this item')} className="text-control text-foreground" data-testid="mrq-prior-list">
       {list.isPending ? <p>…</p>
-        : list.isError ? <p>{t('form.priorError', "Couldn't load the earlier requests")}</p>
+        : list.isError ? <p>{t('form.priorError', 'The earlier requests could not be loaded.')}</p>
           : (
             <ul className="space-y-1">
               {(list.data ?? []).map((r) => (
-                <li key={r.requestId}>{t('form.priorRow', { defaultValue: '{{number}} · {{status}} · {{quantity}} · needed {{date}}', number: r.number, status: statusLabel('materialRequest', r.status, tStatus), quantity: r.quantity, date: formatDay(r.neededBy) })}</li>
+                <li key={r.requestId}>{t('form.priorRow', { defaultValue: '{{number}} · {{status}} · {{quantity}} · needed {{date}}', number: r.number, status: statusLabel('materialRequest', r.status, tStatus), quantity: quantityText(r.quantity), date: formatDay(r.neededBy) })}</li>
               ))}
-              {sent > 0 && <li>{t('form.priorSent', { defaultValue: 'Stock already sent to this work order: {{quantity}}', quantity: sent })}</li>}
+              {sent > 0 && <li>{t('form.priorSent', { defaultValue: 'Stock already sent to this work order: {{quantity}}', quantity: quantityText(sent) })}</li>}
               {(list.data ?? []).length === 0 && sent === 0 && <li>{t('form.priorNone', 'No earlier request for this item')}</li>}
             </ul>
           )}

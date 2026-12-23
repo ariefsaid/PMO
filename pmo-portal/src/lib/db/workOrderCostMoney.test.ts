@@ -20,6 +20,15 @@ describe('work order money reads', () => {
     const links = await listWorkOrderCostLinks([line('vendor_bill', 'bill')]);
     expect(links['vendor_bill:bill']).toBe('/procurement/purchase-1/timeline#cost-bill');
   });
+  it('resolves only visible equipment usage identities to their asset record', async () => {
+    fetchRows.mockResolvedValue({ data: [{ id: 'a', asset_id: 'asset-a' }], error: null });
+    const result = await listWorkOrderCostLinks([line('equipment_usage', 'a'), line('equipment_usage', 'hidden')]);
+    expect(result).toEqual({ 'equipment_usage:a': '/equipment/assets/asset-a' });
+  });
+  it('keeps optional equipment identities unavailable when the source read is refused', async () => {
+    fetchRows.mockResolvedValue({ data: null, error: { code: '42501', message: 'refused' } });
+    expect(await listWorkOrderCostLinks([line('equipment_usage', 'a')])).toEqual({});
+  });
   it('marks a partially unreadable source restricted rather than showing partial totals', async () => {
     fetchRows.mockResolvedValue({ data: [{ id: 'bill1', amount: 10, currency: 'USD' }], error: null });
     const result = await listWorkOrderCostMoney([line('vendor_bill', 'bill1'), line('vendor_bill', 'bill2')]);

@@ -37,6 +37,8 @@ test('JOB-W3 a named stand-in approves the engineer step and the history shows w
     // 1. The stand-in signs in and finds the request in Material requests → Waiting for me.
     await standIn.signIn(page);
     await page.goto('/material-requests');
+    await expect(page.getByText(/Bulk decisions are unavailable|Keputusan massal tidak tersedia/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Approve selected|Setujui yang dipilih/i })).toHaveCount(0);
     await page.getByRole('tab', { name: /Waiting for me/ }).click();
     const row = page.getByRole('row').filter({ hasText: number }).filter({ hasText: 'Engineer check' });
     await expect(row).toBeVisible({ timeout: 20_000 });

@@ -55,10 +55,10 @@
   },
   "references": {
     "loadingProjects": "Loading projects…",
-    "projectsError": "Couldn't load projects.",
+    "projectsError": "Projects could not be loaded.",
     "retryProjects": "Retry projects",
     "loadingSuppliers": "Loading suppliers…",
-    "suppliersError": "Couldn't load suppliers.",
+    "suppliersError": "Suppliers could not be loaded.",
     "retrySuppliers": "Retry suppliers",
     "noProjects": "No projects available. You can continue without a project or ask an administrator to add one.",
     "noSuppliers": "No suppliers available. A supplier is optional; ask an administrator to add one if needed."
@@ -74,7 +74,11 @@
   "actions": {
     "cancel": "Cancel"
   },
-  "currencyError": "Couldn't load your organisation's currency.",
+  "bar": {
+    "enterTitle": "Enter a title first",
+    "enterRentalPeriod": "Enter the rental period first"
+  },
+  "currencyError": "Your organisation's currency could not be loaded.",
   "currencyLoading": "Loading organisation currency…",
   "backToProject": "project",
   "backToStock": "Stock",

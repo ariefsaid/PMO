@@ -11,7 +11,7 @@ const h = vi.hoisted(() => {
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
 
-import { applyTaskTemplate, archiveTaskTemplate, getTaskTemplate, listTaskTemplates, saveTaskTemplate, searchTaskTemplatePickerOptions, searchTemplateRecords, templateProblem, type TaskTemplateInput } from './taskTemplates';
+import { saveTaskTemplateIfUnchanged, archiveTaskTemplateIfUnchanged, applyTaskTemplate, archiveTaskTemplate, getTaskTemplate, listTaskTemplates, saveTaskTemplate, searchTaskTemplatePickerOptions, searchTemplateRecords, templateProblem, type TaskTemplateInput } from './taskTemplates';
 import type { supabase } from '@/src/lib/supabase/client';
 
 beforeEach(() => { h.calls.length = 0; h.rpc.mockClear(); h.result.value = { data: [], error: null }; });
@@ -62,6 +62,18 @@ describe('task templates data layer (#3194)', () => {
     expect(h.rpc).toHaveBeenLastCalledWith('apply_task_template', { p_template: 't', p_record: 'wo' });
     h.result.value = { data: null, error: { message: 'TTPL_APPLIED: WO-1: M', code: '23505' } };
     await expect(applyTaskTemplate('t', 'wo')).rejects.toMatchObject({ code: '23505', message: 'TTPL_APPLIED: WO-1: M' });
+  });
+
+  it('sends the original detail to protected changes and preserves conflicts', async () => {
+    const before = { ...input, id: 'original-id', archivedAt: null };
+    h.result.value = { data: 'original-id', error: null };
+    await saveTaskTemplateIfUnchanged(before, { ...input, name: 'Changed' });
+    expect(h.rpc).toHaveBeenCalledWith('set_task_template_if_unchanged', expect.objectContaining({ p_before: before, p_payload: expect.objectContaining({ name: 'Changed' }) }));
+    await archiveTaskTemplateIfUnchanged(before);
+    expect(h.rpc).toHaveBeenLastCalledWith('archive_task_template_if_unchanged', { p_before: before });
+    h.result.value = { data: null, error: { message: 'TTPL_CONFLICT: the template has changed', code: '40001' } };
+    await expect(saveTaskTemplateIfUnchanged(before, input)).rejects.toMatchObject({ code: '40001' });
+    await expect(archiveTaskTemplateIfUnchanged(before)).rejects.toMatchObject({ code: '40001' });
   });
 
   it('names the line of a subtask of a subtask, a self or cyclic dependency', () => {

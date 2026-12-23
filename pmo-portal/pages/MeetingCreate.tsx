@@ -1,11 +1,11 @@
 import { personOption } from '@/src/lib/personLabel';
-import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { PageHeader } from '@/src/components/templates/PageHeader';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
-import { FormFooter, FormGrid } from '@/src/components/blocks/form';
+import { FormBar, FormGrid } from '@/src/components/blocks/form';
+import { FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { Combobox, DateField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -24,6 +24,7 @@ import { useEntityForm } from '@/src/components/blocks/form';
 import type { NoteBlock } from '@/src/lib/meetingNotes';
 import type { MinutesEditorHandle } from '@/src/components/meetings/MinutesEditor';
 import { MinutesEditor } from '@/src/components/meetings/minutesEditorChunk';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 
 interface Values { title: string; occurredAt: string; location: string; projectId: string }
 const makeValidate = (t: TFunction) => (values: Values): Partial<Record<keyof Values, string>> => {
@@ -81,6 +82,8 @@ const MeetingCreate: React.FC = () => {
     return profiles.filter((profile) => profile.id !== selfId && !picked.has(profile.id))
       .map((profile) => personOption(profile));
   }, [loadProfiles, pickedKey, selfId]);
+  // PM-10 start: the new meeting page mounts.
+  useEffect(() => { safeTrack(() => trackJobStarted('PM-10')); }, []);
   const onSave = (event: React.FormEvent) => {
     event.preventDefault();
     void form.handleSubmit(async (values) => {
@@ -95,6 +98,7 @@ const MeetingCreate: React.FC = () => {
           });
           meetingId = meeting.id;
           setSavedMeetingId(meetingId);
+          safeTrack(() => trackJobDone('PM-10'));
         } catch (error) {
           notifyError(error, tCreate('createFailed', 'Meeting could not be created.'));
           return;
@@ -139,10 +143,16 @@ const MeetingCreate: React.FC = () => {
 
   if (!may('create', 'meeting')) return <ListState variant="empty" title={tCreate('denied', 'You do not have permission to create meetings.')} />;
 
-  return <form onSubmit={onSave} className="mx-auto w-full max-w-[880px] pb-16">
+  const submitBusy = form.isSubmitting || create.isPending;
+  const barReason = !title.value.trim()
+    ? tCreate('bar.enterTitle', 'Enter a meeting title first')
+    : undefined;
+
+  return <form onSubmit={onSave} className="mx-auto w-full max-w-[880px]">
     {/* The in-content Back action also guards an unsaved draft on phone. */}
     <BackBar label={t('meetingDetail.backToMeetings', 'Meetings')} phoneOnly onBack={() => guardLeave(() => returnToList())} />
-    <PageHeader title={t('meetings.form.newTitle', 'New meeting')} />
+    <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
+      <FormCardTitle>{t('meetings.form.newTitle', 'New meeting')}</FormCardTitle>
     <section className="mb-4" aria-label={t('meetingDetail.form.sections.details', 'Details')}>
       <FormGrid className="grid-cols-2 sm:grid-cols-4">
         <TextField id={title.id} label={t('meetings.form.title.label', 'Title')} required placeholder={t('meetings.form.title.placeholder', 'e.g. Weekly site coordination')} value={title.value} onChange={title.onChange} onBlur={title.onBlur} error={title.error} fullWidth disabled={Boolean(savedMeetingId) || form.isSubmitting} />
@@ -202,7 +212,16 @@ const MeetingCreate: React.FC = () => {
     </section>
     <section className="mb-4"><h2 className="mb-3 text-group font-semibold">{t('meetingDetail.minutes.title', 'Minutes')}</h2><Suspense fallback={<ListState variant="loading" rows={3} className="h-28 overflow-hidden" />}><MinutesEditor ref={editorRef} initialBlocks={[]} editable={!form.isSubmitting} tasksExternal onReady={onEditorReady} onChange={(blocks) => { setMinutes(blocks); setMinutesPending(true); }} onRequestAction={() => undefined} /></Suspense></section>
     {saveError && <p role="alert" className="mb-4 text-sm text-destructive-text">{tCreate('partialSaveFailed', 'Meeting saved, but some details were not saved. Save again to retry.')}</p>}
-    <FormFooter submitLabel={tCreate('save', 'Save meeting')} cancelLabel={tCreate('cancel', 'Cancel')} onCancel={() => guardLeave(() => returnToList())} disabled={form.isSubmitting || create.isPending} loading={form.isSubmitting} />
+    </div>
+    <FormBar placement="card"
+      submitLabel={tCreate('save', 'Save meeting')}
+      cancelLabel={tCreate('cancel', 'Cancel')}
+      onCancel={() => guardLeave(() => returnToList())}
+      disabled={submitBusy || Boolean(barReason)}
+      loading={submitBusy}
+      reason={submitBusy ? undefined : barReason}
+    />
+    </div>
     <UnsavedChangesDialog open={pendingLeave !== null} onDiscard={() => { const leave = pendingLeave; setPendingLeave(null); leave?.(); }} onKeepEditing={() => setPendingLeave(null)} />
   </form>;
 };

@@ -7,6 +7,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { KPITile } from '@/src/components/blocks/figures';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { ReceivablesTiles } from '@/pages/finance/receivables/ReceivablesLayout';
 import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { figureCols, moneyTileProps } from '@/src/components/finance/moneyTile';
@@ -94,6 +95,7 @@ export default function ReceivablesPage() {
   const pagePosition = useReceivablesPagePosition();
   const { position, today, invoices, payments } = pagePosition;
   const { receivablesPending, receivablesError, cashPending, cashError } = pagePosition;
+  const isDesktop = useIsDesktop();
   const view: ReceivablesView = pathname.endsWith('/payments') || (pathname === '/finance/receivables' && searchParams.get('view') === 'payments') ? 'payments' : 'invoices';
   const canCreateInvoice = may('create', 'salesInvoice');
   const canCreatePayment = may('create', 'incomingPayment');
@@ -166,30 +168,33 @@ export default function ReceivablesPage() {
     <ListPage
       forceFrame
       embeddedExportToHeader
+      headerActionBesideOnPhone={false}
       title={t('finance:receivables.title', 'Receivables')}
       countLine={(view === 'invoices' ? pagePosition.invoiceCount : pagePosition.paymentCount) == null ? undefined
         : view === 'invoices' ? t('finance:receivables.invoiceCount', { count: pagePosition.invoiceCount, defaultValue: '{{count}} invoices' })
           : t('finance:receivables.paymentCount', { count: pagePosition.paymentCount, defaultValue: '{{count}} payments received' })}
       sectionNavigation={<SectionNavigation ariaLabel={t('finance:area.viewInvoicesOrPayments', 'Receivables list')} items={[
-        { to: viewHref('invoices'), active: view === 'invoices', label: pagePosition.invoiceCount === null ? t('finance:area.invoicesList', 'Invoices') : `${t('finance:area.invoicesList', 'Invoices')} · ${pagePosition.invoiceCount}` },
-        { to: viewHref('payments'), active: view === 'payments', label: pagePosition.paymentCount === null ? t('finance:area.paymentsList', 'Payments received') : `${t('finance:area.paymentsList', 'Payments received')} · ${pagePosition.paymentCount}` },
+        { to: viewHref('invoices'), active: view === 'invoices', label: t('finance:area.invoicesList', 'Invoices'), count: pagePosition.invoiceCount },
+        { to: viewHref('payments'), active: view === 'payments', label: t('finance:area.paymentsList', 'Payments received'), count: pagePosition.paymentCount },
       ]} />}
       help={<p>{t('finance:receivables.helpAges', 'Client balances by age count days past due, tax included. Overdue shows known balances only; invoices with an unknown balance are listed, not added.')}</p>}
       helpSubject={t('finance:receivables.title', 'Receivables')}
-      primaryAction={<div className="flex flex-wrap items-center gap-2">
-        <BillingBoardLink />
-        <BillingPlanLink />
+      primaryAction={<div className="flex flex-wrap items-center gap-2 max-md:contents">
+        {isDesktop && <BillingBoardLink />}
+        {isDesktop && <BillingPlanLink />}
         {canCreateInvoice && <div data-testid="receivables-header-new-invoice"><Button type="button" variant={view === 'invoices' ? 'primary' : 'outline'} onClick={openNewInvoice}><Icon name="plus" />{t('finance:area.newInvoice', 'New invoice')}</Button></div>}
         {canCreatePayment && <div data-testid="receivables-header-receive-payment"><Button type="button" variant={view === 'payments' ? 'primary' : 'outline'} onClick={openNewPayment}><Icon name="plus" />{t('financeCopy.receivePayment', 'Receive payment')}</Button></div>}
+        {!isDesktop && <BillingBoardLink />}
+        {!isDesktop && <BillingPlanLink />}
       </div>}
     >
       <div className="flex min-w-0 flex-col">
       <div className="order-2 empty:hidden"><FigureHiddenLine /></div>
 
-      <div className="order-4 min-w-0">
+      <div className="order-4 min-w-0 max-md:order-6">
         <ReceivablesTiles label={t('finance:receivables.figures', 'Receivables figures')} columns={figureCols((owedTile || receivablesPending || receivablesError ? 1 : 0) + (overdueTile || receivablesPending || receivablesError ? 1 : 0) + 2)}>
           <KPITile
-            icon="dollar" tone="blue" label={t('finance:receivables.owed', 'Owed to you')} caption={t('financeHub:hub.taxIncluded', 'tax included')}
+            icon="dollar" tone="blue" label={t('finance:receivables.owed', 'Client balance')} caption={t('financeHub:hub.taxIncluded', 'tax included')}
             value={owedTile?.value ?? null} exactValue={owedTile?.exactValue} loading={receivablesPending} error={receivablesError}
             unavailableReason={owedTile || receivablesPending || receivablesError ? undefined : unknownReason(owedUnknown)} hiddenLink={seeInvoices}
             help={t('finance:receivables.owedHelp', 'Known outstanding balances on submitted and unpaid client invoices, including tax.')}
@@ -218,7 +223,7 @@ export default function ReceivablesPage() {
         <div className="px-3 py-3">
         {cashError && <ListState
           variant="error"
-          title={t('finance:area.attentionLoadError', "Couldn't load finance activity")}
+          title={t('finance:area.attentionLoadError', 'Finance activity could not be loaded.')}
           onRetry={pagePosition.retryCash}
           testId="receivables-cash-load-error"
           className="mb-5"
@@ -229,7 +234,7 @@ export default function ReceivablesPage() {
         </section>}
         {receivablesError && <ListState
           variant="error"
-          title={t('finance:area.attentionLoadError', "Couldn't load finance activity")}
+          title={t('finance:area.attentionLoadError', 'Finance activity could not be loaded.')}
           onRetry={pagePosition.retryReceivables}
           testId="receivables-position-load-error"
           className="mb-5"

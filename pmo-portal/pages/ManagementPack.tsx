@@ -18,8 +18,6 @@ import { useFinanceAccess } from '@/src/components/finance/useFinanceAccess';
 import { useAuth } from '@/src/auth/useAuth';
 import { useManagementPack } from '@/src/hooks/useManagementPack';
 import { useProjectsDelivery } from '@/src/hooks/useProjectsDelivery';
-import { useProjects } from '@/src/hooks/useProjects';
-import { useRevenuePerProject } from '@/src/hooks/useRevenue';
 import { useExport } from '@/src/components/export/useExport';
 import { BoardPackAction } from '@/src/components/reports/BoardPackAction';
 import ManagementPackEarned from '@/pages/ManagementPackEarned';
@@ -101,7 +99,7 @@ const ActionCell: React.FC<ActionCellProps> = React.memo(({
   return <MenuButton ariaLabel={ariaLabel} items={items} />;
 });
 
-type InvoiceCountStatus = 'error' | 'loading' | 'success';
+type InvoiceCountStatus = 'error' | 'success';
 
 function getInvoiceCountExportValue(
   status: InvoiceCountStatus,
@@ -136,27 +134,11 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   const [search, setSearch] = useState('');
   // Delivery feeds only the Record progress modal: read it for the project being recorded, when it opens.
   const { data: delivery } = useProjectsDelivery(progressFor?.projectId ? [progressFor.projectId] : []);
-  const { data: projects } = useProjects();
-  const {
-    data: revenueRows,
-    isPending: invoiceCountsPending,
-    isError: invoiceCountsError,
-    refetch: refetchInvoiceCounts,
-  } = useRevenuePerProject();
-  const invoiceCountStatus: InvoiceCountStatus = invoiceCountsError
-    ? 'error'
-    : invoiceCountsPending || revenueRows === undefined
-      ? 'loading'
-      : 'success';
-  const projectById = useMemo(() => new Map((projects ?? []).map((project) => [project.id, project])), [projects]);
-  const invoiceCounts = useMemo(
-    () => (invoiceCountStatus === 'success' && revenueRows
-      ? new Map(revenueRows.map((row) => [`${row.project_id ?? ''}|${row.currency}`, row.invoice_count]))
-      : new Map<string, number>()),
-    [invoiceCountStatus, revenueRows],
-  );
+  // 3019: the pack carries the manager names and the invoice counts, so the page reads no other list.
+  const invoiceCountStatus: InvoiceCountStatus = pack?.invoiceCounts === undefined ? 'error' : 'success';
+  const invoiceCounts = useMemo(() => pack?.invoiceCounts ?? new Map<string, number>(), [pack?.invoiceCounts]);
+  const refetchInvoiceCounts = refetch;
   const invoiceCountsUnavailableLabel = t('financeHub:managementPack.invoiceCountsUnavailable', 'Unavailable');
-  const invoiceCountsLoadingLabel = t('financeHub:managementPack.invoiceCountsLoading', 'Loading invoice counts');
   const retryInvoiceCountsLabel = t('financeHub:managementPack.retryInvoiceCounts', 'Retry invoice counts');
 
   const state: 'loading' | 'error' | 'empty' | undefined = isError
@@ -271,8 +253,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   }, [leftToBillUnknown, t, last]);
 
   const filteredRows = (pack?.rows ?? []).filter((row) => {
-    const project = row.projectId ? projectById.get(row.projectId) : undefined;
-    const pmName = project?.pm?.full_name ?? '';
+    const pmName = row.projectManagerName ?? '';
     const haystack = [row.projectName, row.projectNumber, row.clientName, pmName, row.currency].filter(Boolean).join(' ').toLocaleLowerCase();
     return haystack.includes(search.trim().toLocaleLowerCase());
   });
@@ -302,7 +283,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           <StatusPill variant="neutral">{t('managementPack.unassigned', 'Unassigned')}</StatusPill>
         ) : (
           <span className="flex items-center gap-2">
-            {row.projectManagerId && <Avatar name={projectById.get(row.projectId ?? '')?.pm?.full_name ?? t('financeHub:managementPack.projectManager', 'Project manager')} size="xs" />}
+            {row.projectManagerId && <Avatar name={row.projectManagerName ?? t('financeHub:managementPack.projectManager', 'Project manager')} size="xs" />}
             <span>{row.projectName}</span>
           </span>
         ),
@@ -350,7 +331,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     },
     ...(['recognisedToDate', 'invoicedToDate', 'unbilled', 'leftToBill'] as Measure[]).map((k): Column<PackRow> => ({
       key: k,
-      header: k === 'recognisedToDate' ? t('financeHub:managementPack.col.earned', 'Earned') : k === 'invoicedToDate' ? t('managementPack.col.invoiced', 'Invoiced') : label[k],
+      header: k === 'recognisedToDate' ? t('financeHub:managementPack.col.earned', 'Recognised revenue') : k === 'invoicedToDate' ? t('managementPack.col.invoiced', 'Invoiced') : label[k],
       kind: 'money', align: 'num', size: 120, minSize: 120, cell: measureCell(k),
     })),
     {
@@ -363,8 +344,6 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
         <span data-testid="pack-cell-invoices" className="tabular">
           {invoiceCountStatus === 'error' ? (
             invoiceCountsUnavailableLabel
-          ) : invoiceCountStatus === 'loading' ? (
-            <span aria-label={invoiceCountsLoadingLabel}>—</span>
           ) : (
             invoiceCountFor(row)
           )}
@@ -391,14 +370,12 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     },
   ], [
     t,
-    projectById,
     anyProgress,
     packTo,
     label,
     measureCell,
     invoiceCountStatus,
     invoiceCountsUnavailableLabel,
-    invoiceCountsLoadingLabel,
     invoiceCountFor,
     canRecord,
     onExportRow,
@@ -429,8 +406,6 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
         invoiceCount:
           invoiceCountStatus === 'error' ? (
             invoiceCountsUnavailableLabel
-          ) : invoiceCountStatus === 'loading' ? (
-            <span aria-label={invoiceCountsLoadingLabel}>—</span>
           ) : (
             filteredRows.reduce((total, row) => total + invoiceCountFor(row), 0)
           ),
@@ -482,32 +457,58 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   const selectedPeriod = selectBilledWorkInPeriod(pack, pack?.from.slice(0, 7) ?? null, pack?.to.slice(0, 7) ?? null);
   const cumulativeBilledWork = selectBilledWorkCumulative(pack, pack?.to.slice(0, 7) ?? null);
   const openingBilledWork = selectBilledWorkOpening(pack, pack?.from.slice(0, 7) ?? null);
+  const recognisedRevenueLabel = t('financeHub:managementPack.figures.earnedToDate', 'Recognised revenue');
+  // The basis of recognised revenue, read from the rows already in the pack: a recorded 0% is a real zero on a progress basis.
+  const recognisedBases = new Set((pack?.rows ?? []).flatMap((row) => row.kind === 'contract' && row.currency === homeCurrency && row.months.length > 0 ? [row.months[row.months.length - 1]!.basis] : []));
+  const recognisedBasisCaption = !pack ? '' : recognisedBases.size > 1
+    ? t('financeHub:managementPack.figures.basisMixed', 'Progress or invoiced basis')
+    : recognisedBases.has('progress')
+      ? t('financeHub:managementPack.figures.basisProgress', 'By progress, {{month}}', { month: monthLabel(pack.to) })
+      : recognisedBases.has('earned')
+        ? t('financeHub:managementPack.figures.basisEarned', 'By earned value, {{month}}', { month: monthLabel(pack.to) })
+        : t('financeHub:managementPack.figures.basisInvoiced', 'Follows invoiced amount');
+  const heldContractValue = (pack?.rows ?? []).reduce((sum, row) => sum + (row.holdsContract && !row.contractValueMissing && row.currency === homeCurrency ? row.contractNet ?? 0 : 0), 0);
+  // A real zero says why: the basis that produced it.
+  const recognisedZeroCaption = !pack ? '' : recognisedBases.size > 1
+    ? t('financeHub:managementPack.figures.zeroMixed', 'Nothing recognised yet')
+    : recognisedBases.has('progress')
+      ? t('financeHub:managementPack.figures.zeroProgress', 'By progress 0%, {{month}}', { month: monthLabel(pack.to) })
+      : recognisedBases.has('earned')
+        ? t('financeHub:managementPack.figures.zeroEarned', 'Earned value 0')
+        : t('financeHub:managementPack.figures.invoicedToDateZeroCaption', 'No invoices yet');
   const figureSpecs: Array<{
     key: string;
     label: string;
     help: string;
     amount?: (month: PackTotalsMonth) => number | null;
     reading?: readonly BilledWorkTotal[];
-    caption?: (month: PackTotalsMonth, currency: string) => string;
+    /** One basis caption of 6 words or fewer. `zero` is a real zero: the caption then says why it is zero. */
+    caption?: (month: PackTotalsMonth, currency: string, zero: boolean) => string;
   }> = [
+    {
+      key: 'earnedToDate',
+      label: recognisedRevenueLabel,
+      help: t('financeHub:managementPack.figures.earnedToDateHelp', 'Cumulative recognised revenue through the as-at month. The caption names the basis.'),
+      amount: (month) => month.recognisedToDate,
+      caption: (_month, _currency, zero) => zero ? recognisedZeroCaption : recognisedBasisCaption,
+    },
     {
       key: 'earnedNotInvoiced',
       label: t('financeHub:managementPack.figures.doneNotYetBilled', 'Done, not yet billed'),
       help: t('financeHub:managementPack.figures.doneNotYetBilledHelp', 'Earned to date minus invoiced to date, using the report’s revenue recognition basis.'),
       amount: (month) => month.unbilled,
-    },
-    {
-      key: 'earnedToDate',
-      label: t('financeHub:managementPack.figures.earnedToDate', 'Earned to date'),
-      help: t('financeHub:managementPack.figures.earnedToDateHelp', 'Cumulative recognized revenue through the as-at month; the caption shows this month’s change.'),
-      amount: (month) => month.recognisedToDate,
-      caption: (month, currency) => t('financeHub:managementPack.figures.thisMonthDelta', 'This month {{amount}}', { amount: formatTableMoney(Math.round(fromCents(month.recognised)), currency) ?? '—' }),
+      caption: (_month, _currency, zero) => zero
+        ? t('financeHub:managementPack.figures.doneNotYetBilledZeroCaption', 'Recognised equals invoiced')
+        : t('financeHub:managementPack.figures.doneNotYetBilledCaption', 'Recognised less invoiced'),
     },
     {
       key: 'billedWorkInPeriod',
       label: t('financeHub:managementPack.figures.billedWorkInPeriod', 'Invoiced in period'),
       help: t('financeHub:managementPack.figures.billedWorkInPeriodHelp', 'Invoice value dated inside the selected months, before tax.'),
       reading: selectedPeriod,
+      caption: (_month, _currency, zero) => !pack ? '' : zero
+        ? t('financeHub:managementPack.figures.billedWorkInPeriodZeroCaption', 'No invoices in period')
+        : t('financeHub:managementPack.figures.billedWorkInPeriodCaption', 'Invoices {{from}} – {{to}}', { from: monthLabel(pack.from), to: monthLabel(pack.to) }),
     },
     {
       key: 'invoicedToDate',
@@ -515,12 +516,20 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       help: t('financeHub:managementPack.figures.invoicedToDateHelp', 'Cumulative invoice value from all history through the as-at month, before tax. The table lists the invoice count per project.'),
       amount: (month) => month.invoicedToDate,
       reading: cumulativeBilledWork,
+      caption: (_month, _currency, zero) => !pack ? '' : zero
+        ? t('financeHub:managementPack.figures.invoicedToDateZeroCaption', 'No invoices yet')
+        : t('financeHub:managementPack.figures.invoicedToDateCaption', 'All history to {{month}}', { month: monthLabel(pack.to) }),
     },
     {
       key: 'openingBilledWork',
       label: t('financeHub:managementPack.figures.openingBilledWork', 'Opening invoiced'),
       help: t('financeHub:managementPack.figures.openingBilledWorkHelp', 'Invoice value from all history before the first selected month, before tax.'),
       reading: openingBilledWork,
+      caption: (_month, _currency, zero) => pack
+        ? zero
+          ? t('financeHub:managementPack.figures.openingZeroCaption', 'No invoices before {{month}}', { month: monthLabel(pack.from) })
+          : t('financeHub:managementPack.figures.openingCaption', 'Invoices before {{month}}', { month: monthLabel(pack.from) })
+        : '',
     },
     {
       key: 'leftToBill',
@@ -528,9 +537,13 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       help: t('financeHub:managementPack.figures.leftToBillHelp', 'Signed contract value minus invoiced to date; unavailable if a foreign-currency invoice needs reconciliation.'),
       amount: (month) => month.leftToBill,
       // Counted over the currencies the tile shows (an unknown currency is not on it).
-      caption: () => {
+      caption: (_month, _currency, zero) => {
         const count = latestTotals.reduce((sum, { month }) => sum + (month.leftToBill === null ? 0 : month.leftToBillNoValue), 0);
-        return count > 0 ? noValueNote(count) : '';
+        if (count > 0) return noValueNote(count);
+        // "Fully invoiced" only when a held contract has a value; a zero with no contract value says nothing of the kind.
+        return zero && heldContractValue > 0
+          ? t('financeHub:managementPack.figures.leftToBillZeroCaption', 'Contract fully invoiced')
+          : t('financeHub:managementPack.figures.leftToBillCaption', 'Contract less invoiced');
       },
     },
   ];
@@ -548,7 +561,11 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       if (cents === null) { if (currency === homeCurrency) return null; continue; }
       byCurrency[currency] = Math.round(cents);
     }
-    return Object.keys(byCurrency).length > 0 ? moneyTileProps(byCurrency, homeCurrency) : null;
+    if (Object.keys(byCurrency).length === 0) return null;
+    // Billed ahead (every shown currency negative): the figure is named for what it is and shows the positive amount.
+    const billedAhead = spec.key === 'earnedNotInvoiced' && Object.values(byCurrency).every((cents) => cents < 0);
+    const shown = billedAhead ? Object.fromEntries(Object.entries(byCurrency).map(([currency, cents]) => [currency, -cents])) : byCurrency;
+    return { ...moneyTileProps(shown, homeCurrency), billedAhead, zero: Object.values(byCurrency).every((cents) => cents === 0) };
   };
   /** A billed-work reading with a currency whose invoice has no amount yet. */
   const unpricedSpec = (spec: (typeof figureSpecs)[number]) => spec.reading?.some((row) => row.amount === null) ?? false;
@@ -558,28 +575,32 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   const showFigures = Boolean(pack) && !isError && latestTotals.length > 0;
   const leftToBillFigure = figureSpecs.find((spec) => spec.key === 'leftToBill');
   const leftToBillFigureHidden = leftToBillFigure ? tileFor(leftToBillFigure) === null : false;
-  const leftToBillReason = t('financeHub:managementPack.leftToBillUnknownNote', 'Left to bill excludes unreconciled foreign-currency invoices; their amounts are unknown.');
   const reviewInvoices = { to: '/finance/receivables', label: t('financeHub:managementPack.reviewInvoices', 'Review invoices') };
   const figureReasons: HiddenFigure[] = [
-    ...(!anyProgress && pack?.rows.some((row) => row.kind === 'contract')
-      ? [{ label: t('financeHub:managementPack.figures.earnedToDate', 'Earned to date'), reason: t('financeHub:managementPack.noProgressNote', 'Without progress assessments, earned revenue follows invoiced revenue.') }]
-      : []),
     ...(leftToBillUnknownSomewhere && !leftToBillFigureHidden
-      ? [{ label: t('financeHub:managementPack.figures.leftToBill', 'Left to bill'), reason: leftToBillReason, link: reviewInvoices }]
+      ? [{ label: t('financeHub:managementPack.figures.leftToBill', 'Left to bill'), reason: t('financeHub:managementPack.figures.leftToBillCaveat', 'unreconciled foreign-currency invoices are not included'), link: reviewInvoices, caveat: true }]
       : []),
     // A shown billed figure that leaves out a currency whose invoice has no amount yet; a hidden one reports itself.
     ...figureSpecs.filter((spec) => unpricedSpec(spec) && tileFor(spec) !== null)
-      .map((spec) => ({ label: spec.label, reason: unpricedReason, link: reviewInvoices })),
+      .map((spec) => ({ label: spec.label, reason: t('financeHub:managementPack.figures.unpricedCaveat', 'an invoice with no amount yet is not included'), link: reviewInvoices, caveat: true })),
     ...(pack && pack.undatedInvoiceCount > 0
-      ? [{ label: t('finance:receivables.invoiceDate', 'Invoice date'), reason: t('managementPack.undated', '{{count}} undated invoices are excluded', { count: pack.undatedInvoiceCount }) }]
+      ? [{ label: '', reason: t('managementPack.undated', '{{count}} undated invoices are not included', { count: pack.undatedInvoiceCount }), caveat: true }]
       : []),
   ];
 
   if (!canViewFinance) return <FinanceAccessDenied surface="reports" />;
 
+  const billedAheadLabel = t('financeHub:managementPack.figures.billedAhead', 'Billed ahead');
+  const billedAheadHelp = t('financeHub:managementPack.figures.billedAheadHelp', 'Invoiced to date minus recognised revenue. Billing is ahead of the revenue recognised.');
+  const billedAheadCaption = t('financeHub:managementPack.figures.billedAheadCaption', 'Invoiced exceeds recognised revenue');
   const reportFigures = isPending && !pack ? (
         <KPIRow dashboardCount={figureSpecs.length} aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="min-[900px]:grid-flow-row min-[900px]:grid-cols-3 min-[900px]:auto-cols-auto">
           {figureSpecs.map((spec) => <KPITile key={spec.key} loading tone="blue" icon="grid" label={spec.label} value="" />)}
+        </KPIRow>
+      ) : isError && !invalidRange ? (
+        // A failed read keeps the six figures in place, each with the failure and Retry, so the page keeps its shape.
+        <KPIRow dashboardCount={figureSpecs.length} aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="min-[900px]:grid-flow-row min-[900px]:grid-cols-3 min-[900px]:auto-cols-auto">
+          {figureSpecs.map((spec) => <KPITile key={spec.key} testId={`pack-figure-${spec.key}`} error onRetry={() => { void refetch(); }} tone="blue" icon="grid" label={spec.label} value={null} />)}
         </KPIRow>
       ) : showFigures && homeMonth && (
         <KPIRow dashboardCount={figureSpecs.length} aria-label={t('financeHub:managementPack.figures.title', 'Report figures')} className="min-[900px]:grid-flow-row min-[900px]:grid-cols-3 min-[900px]:auto-cols-auto">
@@ -591,13 +612,15 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
                 testId={`pack-figure-${spec.key}`}
                 icon="grid"
                 tone="blue"
-                label={spec.label}
-                help={spec.help}
+                keepWhenUnknown
+                label={tile?.billedAhead ? billedAheadLabel : spec.label}
+                helpLabel={tile?.billedAhead ? billedAheadLabel : spec.label}
+                help={tile?.billedAhead ? billedAheadHelp : spec.help}
                 value={tile?.value ?? null}
                 exactValue={tile?.exactValue}
-                caption={spec.caption && tile ? spec.caption(homeMonth, homeCurrency) : undefined}
+                caption={tile ? tile.billedAhead ? billedAheadCaption : spec.caption?.(homeMonth, homeCurrency, tile.zero) : undefined}
                 captionWrap
-                unavailableReason={tile ? undefined : spec.key === 'leftToBill' ? leftToBillReason : unpricedSpec(spec) ? unpricedReason : t('financeHub:managementPack.figures.unknownReason', 'a foreign-currency invoice needs reconciliation')}
+                unavailableReason={tile ? undefined : spec.key === 'leftToBill' ? leftToBillCellReason : unpricedSpec(spec) ? unpricedReason : t('financeHub:managementPack.figures.unknownReason', 'a foreign-currency invoice needs reconciliation')}
                 hiddenLink={spec.key === 'leftToBill' || unpricedSpec(spec) ? reviewInvoices : { to: '/finance/receivables', label: t('financeHub:managementPack.figures.reconcile', 'Open invoices') }}
               />
             );
@@ -609,7 +632,6 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     <FigureScope>
     <ListPage
       dashboard={!embedded}
-      dashboardFiguresAfterOnPhone
       forceFrame={!embedded}
       summary={!embedded ? reportFigures : undefined}
       title={embedded
@@ -617,7 +639,9 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
         : t('finance:area.reports', 'Reports')}
       help={<p>{t('managementPack.description', 'Planned, recognised and invoiced revenue per project and month. All figures exclude tax.')}</p>}
       count={pack ? filteredRows.length : undefined}
-      headerSubtitle={<>{pack && <span>{monthLabel(pack.from)} – {monthLabel(pack.to)}</span>}<FigureHiddenLine compact /></>}
+      countLine={pack ? t('financeHub:managementPack.projectCount', { count: new Set(filteredRows.map((row) => row.projectId ?? row.key)).size, defaultValue_one: '{{count}} project', defaultValue_other: '{{count}} projects' }) : undefined}
+      headerSubtitle={<>{pack && <span>{monthLabel(pack.from)} – {monthLabel(pack.to)}</span>}{pack && <span>{t('finance:managementPack.exclTax', 'excl. tax')}</span>}<FigureHiddenLine named /></>}
+      headerKeepsAction
       total={pack ? pack.rows.length : undefined}
       headingLevel={embedded ? 2 : 1}
       primaryAction={!embedded ? <BoardPackAction onExport={onExport} disabled={!pack || busy} /> : undefined}
@@ -628,11 +652,11 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       <div data-testid="management-pack-table-card" className="order-1 min-w-0 md:order-2">
       <Toolbar data-testid="management-pack-table-toolbar" className="items-end gap-3">
         <div className="grid grid-cols-2 gap-3 w-full sm:w-auto">
-          <DateField compact id="pack-from" label={t("managementPack.from", "From")} value={(params.get("from") ?? pack?.from.slice(0, 7) ?? "") + "-01"} onChange={(v) => setMonth("from", v.slice(0, 7))} />
-          <DateField compact id="pack-as-at" label={t("managementPack.asAt", "As at")} value={(params.get("to") ?? pack?.to.slice(0, 7) ?? "") + "-01"} onChange={(v) => setMonth("to", v.slice(0, 7))} />
+          <DateField id="pack-from" label={t("managementPack.from", "From")} value={(params.get("from") ?? pack?.from.slice(0, 7)) ? (params.get("from") ?? pack?.from.slice(0, 7)) + "-01" : ""} onChange={(v) => setMonth("from", v.slice(0, 7))} />
+          <DateField id="pack-as-at" label={t("managementPack.asAt", "As at")} value={(params.get("to") ?? pack?.to.slice(0, 7)) ? (params.get("to") ?? pack?.to.slice(0, 7)) + "-01" : ""} onChange={(v) => setMonth("to", v.slice(0, 7))} />
         </div>
         <TextField id="pack-search" type="search" label={t('financeHub:managementPack.search', 'Search projects')} value={search} onChange={setSearch} />
-        {pack && state === undefined && <ViewToggle semantics="toggle" variant="segmented" ariaLabel={t('finance:area.reportView', 'Report view')}
+        {pack && state === undefined && <ViewToggle wrap semantics="toggle" variant="segmented" ariaLabel={t('finance:area.reportView', 'Report view')}
           value={monthlyTotalsExpanded ? 'both' : 'projects'} onChange={(value) => setMonthlyTotalsExpanded(value === 'both')}
           options={[
             { value: 'projects', label: t('finance:area.projectsOnly', 'Projects only') },
@@ -648,15 +672,14 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           <StatusNotice tone="error" role="alert" aria-live="assertive" className="flex-row items-center gap-3">
             <Icon name="alert" className="size-5 shrink-0 text-destructive" />
             <div className="flex-1">
-              <div className="text-control font-semibold text-destructive-text">{t('managementPack.errorTitle', "Couldn't load Reports")}</div>
+              <div className="text-control font-semibold text-destructive-text">{t('managementPack.errorTitle', 'Reports could not be loaded.')}</div>
               <div className="mt-px text-control text-muted-foreground">{t('managementPack.invalidRange', 'Choose a start month on or before the as-at month, at most 24 months apart.')}</div>
             </div>
           </StatusNotice>
         ) : (
           <ListState
             variant="error"
-            title={t('managementPack.errorTitle', "Couldn't load Reports")}
-            sub={t('managementPack.errorSub', 'The request failed. Check your connection and try again.')}
+            section={t('finance:area.reports', 'Reports')}
             onRetry={() => { void refetch(); }}
             retryLabel={t('managementPack.retry', 'Retry')}
           />
@@ -675,15 +698,14 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
         <div className="flex flex-col">
           {/* Keep the comparison and trend after the project rows at every width. */}
           {(earnedBars.length > 1 || trendCurrencies.length > 0) && (
-            <div className="order-last mt-6 grid min-w-0 gap-6 lg:grid-cols-2">
+            <div className="order-last mt-6 grid min-w-0 gap-6 px-4 pb-4 lg:grid-cols-2">
               <EarnedAgainstContract rows={earnedBars} />
               {trendCurrencies.map((tot) => <EarnedInvoicedTrend key={tot.currency} currency={tot.currency} months={tot.months.map((m) => ({ month: m.month, earnedToDate: m.recognisedToDate, invoicedToDate: m.invoicedToDate }))} />)}
             </div>
           )}
           {/* N6: group spacing between the filter panel and the table it introduces. */}
-          <h2 className="mb-2 mt-4 text-[16px] font-semibold">
+          <h2 className="mb-2 mt-4 px-4 text-[16px] font-semibold">
             {t('managementPack.projectsAsAt', 'Projects as at {{month}}', { month: monthLabel(pack.to) })}
-            <span className="ml-2 text-control font-normal text-muted-foreground">{t('finance:managementPack.exclTax', 'excl. tax')}</span>
           </h2>
           {invoiceCountStatus === 'error' && (
             <StatusNotice tone="error"

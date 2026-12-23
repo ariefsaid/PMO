@@ -7,11 +7,12 @@
   },
   "actions": {
     "cancelClaim": "Cancel claim",
-    "clearFilters": "Clear filters",
-    "submitNeedsLine": "Add a line first"
+    "clearFilters": "Clear all filters",
+    "submitNeedsLine": "Add a line first",
+    "requestAdvance": "Request advance"
   },
   "list": {
-    "filteredEmptyTitle": "No expenses match these filters",
+    "filteredEmptyTitle": "No expenses match these filters.",
     "search": {
       "label": "Search expenses",
       "placeholder": "Search expenses…"
@@ -45,7 +46,17 @@
     "submit": "Submit claim",
     "submitting": "Submitting…",
     "submitFailed": "Saved as a draft, not submitted",
-    "removeLine": "Remove line {{number}}"
+    "removeLine": "Remove line {{number}}",
+    "advanceTitle": "Request a cash advance",
+    "bar": {
+      "advancesLoading": "Waiting for your advances to load.",
+      "advancesFailed": "Advances didn't load. Retry above.",
+      "title": "Enter a title first.",
+      "date": "Choose a date on every line.",
+      "type": "Choose a type on every line.",
+      "description": "Enter a description on every line.",
+      "amount": "Enter an amount on every line."
+    }
   },
   "postings": {
     "recordedBeforeConnection": "Recorded before the ERP connection"
@@ -67,15 +78,22 @@
   "accountMap": {
     "projectDirectCost": "Project direct cost"
   },
+  "holder": {
+    "nextDraft_one": "send it for approval. {{count}} line so far.",
+    "nextDraft_other": "send it for approval. {{count}} lines so far.",
+    "nextDraftAdvance": "send it for approval.",
+    "nextReturned": "edit it and send it again.",
+    "claimantUnavailable": "The claimant is not available to show.",
+    "nextDecide": "decide it. Waiting since {{date}}, lines locked.",
+    "approverUnavailable": "The approver is not available to show.",
+    "floatCustodian": "the custodian of the site float",
+    "nextPay": "mark it paid.",
+    "paid": "Paid {{date}}. No next step."
+  },
   "detail": {
+    "project": "Project",
+    "claimant": "Claimant",
     "statusLine": {
-      "draft_one": "Not sent yet · {{count}} line",
-      "draft_other": "Not sent yet · {{count}} lines",
-      "draftAdvance": "Not sent yet",
-      "with": "With {{names}} since {{date}} · lines locked",
-      "waiting": "Waiting for approval since {{date}} · lines locked",
-      "approved": "Approved {{date}} · waiting for payment",
-      "paid": "Paid {{date}}",
       "joiner": " or "
     },
     "activity": "Activity",
@@ -92,6 +110,11 @@
     "removeShort": "Remove"
   },
   "approvals": {
+    "nextItem": "Next: {{title}}",
+    "openClaim": "Open claim",
     "reviewDecision": "Review and decide"
+  },
+  "kind": {
+    "advance": "Cash advance"
   }
 }

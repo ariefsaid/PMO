@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
@@ -30,6 +31,11 @@ const { upload } = vi.hoisted(() => ({ upload: vi.fn() }));
 vi.mock('@/src/lib/repositories/stockSiteWork', () => ({ stockSiteWorkRepository: { files: { upload } } }));
 
 import StockCount from './StockCount';
+import { __resetJobsForTests } from '@/src/lib/analytics/jobs';
+
+type Tap = { event: string; properties: Record<string, unknown> };
+const tapWin = window as unknown as { __pmoAnalyticsTap?: Tap[] };
+const jobTap = () => (tapWin.__pmoAnalyticsTap ?? []).filter((e) => e.event.startsWith('user_job_')).map((e) => `${e.event}:${e.properties.job_id}`);
 
 const unit = { id: 'u1', code: 'bag', name: 'Bag', whole_only: true, archived_at: null };
 const metre = { id: 'u2', code: 'm', name: 'Metre', whole_only: false, archived_at: null };
@@ -93,12 +99,78 @@ beforeEach(() => {
 });
 
 describe('StockCount', () => {
+  it('keeps posting enabled for a nonempty invalid count and validates it inline', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), 'abc');
+    const post = screen.getByRole('button', { name: /^Post count/ });
+    expect(post).toBeEnabled();
+    expect(screen.queryByText(/Another person must post this/)).not.toBeInTheDocument();
+    await userEvent.click(post);
+    expect(await screen.findByText('Enter the counted quantity (0 or more, up to 3 decimals).')).toBeInTheDocument();
+    expect(documents.create).not.toHaveBeenCalled();
+  });
+  it('disables posting with a linked reason while keeping draft available', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    const bar = screen.getByTestId('form-bar');
+    const post = within(bar).getByRole('button', { name: /^Post count/ });
+    expect(post).toBeDisabled();
+    expect(post).toHaveAccessibleDescription(screen.getByTestId('form-bar-reason').textContent ?? '');
+    expect(within(bar).getByRole('button', { name: 'Save draft' })).toBeEnabled();
+  });
+  it('shows disabled posting with view-as guidance', async () => {
+    renderAt('/stock/new/count', 'Admin', 'Engineer');
+    await screen.findByLabelText(/^Warehouse/);
+    const bar = screen.getByTestId('form-bar');
+    expect(within(bar).getByRole('button', { name: /^Post count/ })).toBeDisabled();
+    expect(within(bar).getByTestId('form-bar-reason')).toHaveTextContent(/view/i);
+    fireEvent.submit(screen.getByTestId('stock-count-form'));
+    expect(documents.create).not.toHaveBeenCalled();
+    expect(documents.post).not.toHaveBeenCalled();
+  });
+  it('points to retry when the stock balance fails to load', async () => {
+    reports.onHand.mockRejectedValue(new Error('offline'));
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await waitFor(() => expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Retry loading the details'));
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+  });
+  it('names a missing unit cost for newly found stock', async () => {
+    renderAt('/stock/new/count', 'Project Manager');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cem', /CEM - Cement 50kg/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '5');
+    await userEvent.type(screen.getByLabelText(/^Reason/), 'Found stock');
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Enter unit cost first');
+  });
+  it('keeps an actionable bar when no warehouse is available', async () => {
+    master.listKeepers.mockResolvedValue([]);
+    renderAt('/stock/new/count');
+    await waitFor(() => expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Ask an administrator'));
+  });
+  it('names the next missing count field in the bar', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Choose an item first');
+  });
+  it('keeps draft and post actions in the shared bar', async () => {
+    renderAt('/stock/new/count', 'Project Manager');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '100');
+    const bar = await screen.findByTestId('form-bar');
+    expect(within(bar).getByRole('button', { name: /save draft/i })).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: /^post/i })).toBeInTheDocument();
+  });
+
   it('C1: tells a keeper who owns a colleague draft before they try to save it', async () => {
     documents.get.mockResolvedValue(draft({ created_by: 'author-2', author: { full_name: 'Alex' } }));
     renderAt('/stock/documents/d1/edit', 'Project Manager');
 
     expect(await screen.findByText('This draft was created by Alex. Only its author can save changes.')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Save draft' })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
   });
 
   it('JOB-1122-11 a new count says before saving that a Project Manager posts any difference, not the keeper', async () => {
@@ -168,13 +240,40 @@ describe('StockCount', () => {
     expect(screen.getAllByLabelText(/^Counted/)[0]).toHaveValue('');
   });
 
+  it.each([['id-ID', '1.000,5', '1000.5'], ['id-ID', '1,5', '1.5'], ['en-US', '1,000.5', '1000.5']])('%s: a counted quantity typed "%s" is saved as %s', async (numberLocale, typed, posted) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), typed);
+    await userEvent.type(screen.getByLabelText(/^Reason/), 'recount');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
+    expect(documents.create.mock.calls[0][0].lines[0].countedQuantity).toBe(posted);
+  });
+
+  it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: a counted quantity typed in the other convention ("%s") is refused beside the field', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Enter the counted quantity (0 or more, up to 3 decimals).')).toBeInTheDocument();
+    expect(documents.create).not.toHaveBeenCalled();
+  });
+
   it('FR-STK-062 the author sees "Another person must post this" and no Post button when there is a variance', async () => {
     renderAt('/stock/new/count');
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '92');
     expect(await screen.findByText(/Another person must post this/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Post count' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Post count/ })).toBeDisabled();
+    fireEvent.submit(screen.getByTestId('stock-count-form'));
+    expect(documents.create).not.toHaveBeenCalled();
     await userEvent.type(screen.getByLabelText(/^Reason/), 'two rolls damaged');
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
@@ -205,7 +304,7 @@ describe('StockCount', () => {
     await userEvent.type(screen.getByLabelText(/^Client form number/), ' JC-117 ');
     const file = new File(['x'], 'joint-count.pdf', { type: 'application/pdf' });
     await userEvent.upload(screen.getByLabelText(/^Signed copy/), file);
-    await userEvent.click(await screen.findByRole('button', { name: 'Post count' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Post count/ }));
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
     expect(documents.create.mock.calls[0][0]).toMatchObject({ externalRef: 'JC-117' });
     await waitFor(() => expect(upload).toHaveBeenCalledWith('org-1', 'doc-1', file, null));
@@ -222,7 +321,7 @@ describe('StockCount', () => {
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '100');
-    await userEvent.click(await screen.findByRole('button', { name: 'Post count' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Post count/ }));
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
     expect(documents.create.mock.calls[0][1]).toMatchObject({ post: true });
   });
@@ -285,6 +384,57 @@ describe('StockCount', () => {
     expect(cost.parentElement).not.toHaveTextContent('IDR');
   });
 
+  it.each([['id-ID', '70,000'], ['en-US', '70.000']])('an untouched count draft with the stored counted quantity 70.000 opens in %s as "%s" and saves the same number', async (numberLocale, shown) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'UTC' });
+    onTestFinished(() => resetActiveLocale());
+    documents.get.mockResolvedValue(draft({ reason: 'recount', lines: [{ ...draft().lines[0], counted_quantity: '70.000' }] }));
+    renderAt('/stock/documents/d1/edit', 'Project Manager');
+    expect(await screen.findByLabelText(/^Counted/)).toHaveValue(shown);
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(documents.saveDraft).toHaveBeenCalled());
+    expect(documents.saveDraft.mock.calls[0][1].lines).toEqual([{ itemId: 'i2', countedQuantity: '70' }]);
+  });
+  it.each([['id-ID', '70,500'], ['en-US', '70.500']])('an untouched adjust draft with the stored quantity 70.500 opens in %s as "%s" and saves the same number', async (numberLocale, shown) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'UTC' });
+    onTestFinished(() => resetActiveLocale());
+    documents.get.mockResolvedValue(draft({ number: 'ADJ-1', kind: 'adjustment', reason: 'found', lines: [{ ...draft().lines[0], quantity: '70.500', counted_quantity: null, direction: 'out' }] }));
+    renderAt('/stock/documents/d1/edit', 'Project Manager');
+    expect(await screen.findByDisplayValue(shown)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(documents.saveDraft).toHaveBeenCalled());
+    expect(documents.saveDraft.mock.calls[0][1].lines).toEqual([{ itemId: 'i2', quantity: '70.5', direction: 'out' }]);
+  });
+
+  const adjInDraft = () => draft({ number: 'ADJ-1', kind: 'adjustment', reason: 'found',
+    lines: [{ ...draft().lines[0], quantity: '10', counted_quantity: null, direction: 'in' }] });
+  it.each([['id-ID', '70,0000'], ['en-US', '70.0000']])('an untouched adjust-in draft with a stored unit cost opens in %s as "%s" and saves with that same cost', async (numberLocale, shown) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'UTC' });
+    try {
+      documents.get.mockResolvedValue(adjInDraft());
+      documents.costs.mockResolvedValue([{ lineId: 'l1', hasCost: true, unitCost: '70.0000' }]);
+      renderAt('/stock/documents/d1/edit', 'Project Manager');
+      expect(await screen.findByDisplayValue(shown)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      await waitFor(() => expect(documents.saveDraft).toHaveBeenCalled());
+      expect(documents.saveDraft.mock.calls[0][1].lines).toEqual([{ itemId: 'i2', quantity: '10', direction: 'in', unitCost: '70' }]);
+    } finally { resetActiveLocale(); }
+  });
+
+  it.each([['id-ID', '1250,1250'], ['en-US', '1250.1250']])('an untouched count draft with stored cost 1250.1250 opens in %s as "%s" and saves the same value, so nothing is lost on a later post', async (numberLocale, shown) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'UTC' });
+    try {
+      reports.onHand.mockResolvedValue([]); // nothing on hand: the count line carries a cost
+      documents.get.mockResolvedValue(draft({ reason: 'recount' }));
+      documents.costs.mockResolvedValue([{ lineId: 'l1', hasCost: true, unitCost: '1250.1250' }]);
+      renderAt('/stock/documents/d1/edit', 'Project Manager');
+      expect(await screen.findByDisplayValue(shown)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      await waitFor(() => expect(documents.saveDraft).toHaveBeenCalled());
+      expect(documents.saveDraft.mock.calls[0][1].lines).toEqual([{ itemId: 'i2', countedQuantity: '92', unitCost: '1250.125' }]);
+      expect(Number(documents.saveDraft.mock.calls[0][1].lines[0].unitCost)).toBe(Number('1250.1250'));
+    } finally { resetActiveLocale(); }
+  });
+
   it('a Draft can be saved, reopened and edited, then posted (save first, then post)', async () => {
     renderAt('/stock/documents/d1/edit');
     const counted = await screen.findByLabelText(/^Counted/);
@@ -292,15 +442,13 @@ describe('StockCount', () => {
     expect(await screen.findByRole('combobox', { name: /^Item/ })).toHaveTextContent('CAB - Cable 4mm'); // the reopened line names its item
     await userEvent.clear(counted);
     await userEvent.type(counted, '100');
-    await userEvent.click(await screen.findByRole('button', { name: 'Post count' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Post count/ }));
     await waitFor(() => expect(documents.post).toHaveBeenCalledWith('d1', 2));   // the revision the save just made
     expect(documents.saveDraft).toHaveBeenCalledWith('d1', { kind: 'count', warehouseId: 'w1', lines: [{ itemId: 'i2', countedQuantity: '100' }] });
     expect(documents.saveDraft.mock.invocationCallOrder[0]).toBeLessThan(documents.post.mock.invocationCallOrder[0]);
     expect(await screen.findByText('document page')).toBeInTheDocument();
   });
 
-  const adjInDraft = () => draft({ number: 'ADJ-1', kind: 'adjustment', reason: 'found',
-    lines: [{ ...draft().lines[0], quantity: '10', counted_quantity: null, direction: 'in' }] });
   it('FR-STK-024 a reopened adjust-in with a cost on file says so and keeps it (the save sends no cost, the server keeps the stored one)', async () => {
     documents.get.mockResolvedValue(adjInDraft());
     documents.costs.mockResolvedValue([{ lineId: 'l1', hasCost: true }]);             // below rank 20: the cost itself is not sent
@@ -345,7 +493,7 @@ describe('StockCount', () => {
     master.listKeepers.mockResolvedValue([]);
     renderAt('/stock/new/count');
     expect(await screen.findByText('You keep no warehouse')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Post count/ })).toBeDisabled();
   });
 
   it('AC-STK-032 error shows a retry, never a fabricated zero', async () => {
@@ -353,7 +501,7 @@ describe('StockCount', () => {
     renderAt('/stock/new/count');
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
-    expect(await screen.findByText("Couldn't load the quantities on hand")).toBeInTheDocument();
+    expect(await screen.findByText('The quantities on hand could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByTestId('system-1')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByTestId('system-1')).toHaveTextContent('100');
@@ -423,7 +571,8 @@ describe('StockCount', () => {
 
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '92');
-    await userEvent.type(screen.getByLabelText(/^Reason/), 'joint count shortage');
+    await userEvent.click(screen.getByLabelText(/^Reason/));
+    await userEvent.paste('joint count shortage');
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
     expect(documents.create.mock.calls[0][0]).toEqual({
@@ -444,5 +593,44 @@ describe('StockCount', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(documents.saveDraft).toHaveBeenCalledTimes(1));
     expect(documents.saveDraft.mock.calls[0][1]).toMatchObject({ kind: 'count', warehouseId: 'w1', workOrderId: null });
+  });
+});
+
+describe('E13 STO-4 and CF-SK-6 job events', () => {
+  beforeEach(() => { __resetJobsForTests(); tapWin.__pmoAnalyticsTap = []; });
+
+  it('starts when a count opens and finishes when the post resolves', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    expect(jobTap()).toEqual(['user_job_started:STO-4', 'user_job_started:CF-SK-6']);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '100');
+    await userEvent.click(await screen.findByRole('button', { name: /^Post count/ }));
+    await waitFor(() => expect(jobTap()).toEqual(['user_job_started:STO-4', 'user_job_started:CF-SK-6', 'user_job_done:STO-4', 'user_job_done:CF-SK-6']));
+  });
+
+  it('sends no done when the save rejects', async () => {
+    documents.create.mockRejectedValue(new Error('refused'));
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '100');
+    await userEvent.click(await screen.findByRole('button', { name: /^Post count/ }));
+    await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
+    expect(jobTap()).toEqual(['user_job_started:STO-4', 'user_job_started:CF-SK-6']);
+  });
+
+  it('an adjustment starts nothing', async () => {
+    renderAt('/stock/new/adjustment', 'Project Manager');
+    await screen.findByLabelText(/^Warehouse/);
+    expect(jobTap()).toEqual([]);
+  });
+  it('the ready count primary names its result and the number of items', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    expect(within(screen.getByTestId('form-bar')).getByRole('button', { name: 'Post count' })).toBeDisabled();
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '100');
+    expect(within(screen.getByTestId('form-bar')).getByRole('button', { name: 'Post count of 1 item' })).toBeEnabled();
   });
 });

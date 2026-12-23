@@ -1,5 +1,6 @@
 import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import React, { useMemo, useState } from 'react';
+import { listCountText } from '@/src/lib/ui/listCount';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -216,6 +217,9 @@ const Meetings: React.FC = () => {
       count={count}
       countLine={countLine}
       total={(search || (projectFilter && projectFilter !== 'All')) ? unfiltered.total : total}
+      toolbarCount={count !== undefined && !unfiltered.isPlaceholderData && !unfiltered.isPartial && !unfiltered.isError && unfiltered.total !== undefined
+        ? listCountText(t, { shown: count, total: unfiltered.total, noun: tMeetings('countNoun', { count: unfiltered.total, defaultValue_one: 'meeting', defaultValue_other: 'meetings' }) })
+        : undefined}
       primaryAction={
         state !== 'loading' && state !== 'empty' && canCreate && (
           <Button variant="primary" onClick={() => openRecord('/meetings/new')} data-list-return-focus="meetings:new">
@@ -231,6 +235,7 @@ const Meetings: React.FC = () => {
           : undefined
       }
       searchConfig={{
+        wide: true,
         value: searchInput,
         onChange: setSearch,
         placeholder: t('meetings.search.placeholder', 'Search notes and titles…'),
@@ -262,7 +267,7 @@ const Meetings: React.FC = () => {
         label: tMeetings('group.label', 'Group by'),
         value: groupMode,
         onChange: (next) => setGroupMode(next),
-        options: meetingGroupOptions(t),
+        options: meetingGroupOptions(tMeetings),
       }}
       columnsConfig={columnVisibility.columnsConfig}
       mobileToolbarTestId="meetings-mobile-toolbar"
@@ -270,7 +275,7 @@ const Meetings: React.FC = () => {
       mobileCountTestId="meetings-mobile-count"
     >
       {projectReadFailed && (
-        <ListState quiet variant="error" title={tMeetings('filters.loadError', "Couldn't load the project filter")}
+        <ListState quiet variant="error" title={tMeetings('filters.loadError', 'The project filter could not be loaded.')}
           retrying={retryingProjects} onRetry={() => void projectQuery.refetch()} />
       )}
       {(state === 'loading' || (state === undefined && awaitingRows)) && (
@@ -280,7 +285,7 @@ const Meetings: React.FC = () => {
       {state === 'error' && (
         <ListState
           variant="error"
-          title={t('meetings.states.errorTitle', "Couldn't load meetings")}
+          title={t('meetings.states.errorTitle', 'Meetings could not be loaded.')}
           sub={t('meetings.states.errorSub', 'The request failed. Check your connection and try again.')}
           onRetry={() => refetch()}
         />
@@ -322,12 +327,11 @@ const Meetings: React.FC = () => {
           total={total}
           hasMore={Boolean(hasNextPage) && !isPlaceholderData}
           isLoadingMore={isFetchingNextPage}
-          loadMoreError={isFetchNextPageError ? { title: tMeetings('list.loadMoreFailed', "Couldn't load more meetings") } : undefined}
+          loadMoreError={isFetchNextPageError ? { title: tMeetings('list.loadMoreFailed', 'More meetings could not be loaded.') } : undefined}
           onLoadMore={() => void fetchNextPage()}
           state={rows.length === 0 ? 'empty' : undefined}
-          emptyTitle={t('meetings.table.emptyTitle', 'No meetings match')}
-          emptyActionVariant="outline"
-            emptyAction={{ label: t('meetings.table.clearFilters', 'Clear filters'), onClick: clear }}
+          recordName={tMeetings('list.recordName', 'meetings')}
+          filteredEmpty={{ onClearFilters: clear }}
           tableId="meetings"
         />
       )}

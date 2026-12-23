@@ -265,7 +265,7 @@ describe('recovering the waiting list when request details are missing (#3546)',
     h.waiting = requests;
     h.headers.mockReturnValue({ data: [details], isFetching: true, refetch: retry });
     renderPage();
-    const updating = screen.getByRole('button', { name: 'Updating…' });
+    const updating = screen.getByRole('button', { name: 'Trying again…' });
     expect(updating.closest('[role=status]')).toBeInTheDocument();
     expect(updating).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(updating);
@@ -278,4 +278,9 @@ describe('recovering the waiting list when request details are missing (#3546)',
     expect(screen.getByText('No waiting requests match this search')).toBeInTheDocument();
     expect(screen.queryByText(/Some request details are unavailable/)).toBeNull();
   });
+});
+
+it('draws no bulk decision line on a list whose rows cannot be selected', () => {
+  renderPage();
+  expect(screen.queryByText('Bulk decisions are unavailable. Review each item separately.')).not.toBeInTheDocument();
 });

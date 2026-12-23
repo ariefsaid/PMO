@@ -14,7 +14,7 @@
     "file": "Photo file",
     "flag": "Checkpoint late today",
     "flagLink": "See crews",
-    "loadError": "Couldn't load the checkpoints",
+    "loadError": "The checkpoints could not be loaded.",
     "next": "Next",
     "note": "Note (optional)",
     "photoNeeded": "A photo is needed",
@@ -68,9 +68,18 @@
     "truncated": "Showing the first 200 crews, lowest share on time first.",
     "workOrder": "Work order"
   },
+  "holder": {
+    "authorRole": "author",
+    "author": "the author",
+    "nextSend": "send the report.",
+    "nextFix": "fix the report and send it again.",
+    "nextValidate": "validate the report.",
+    "project": "Project",
+    "hiddenFix": "Ask an administrator for access"
+  },
   "detail": {
     "correction": "Correction: {{reason}}",
-    "error": "Couldn't load this report",
+    "error": "This report could not be loaded.",
     "needsPhoto": "A photo of the paper form is needed to validate",
     "nobodyCanValidate": "Nobody active can validate this report right now.",
     "notFound": "Report not found",
@@ -152,7 +161,7 @@
     "emptyPage": "No reports on this page",
     "firstPage": "First page",
     "empty": "No site reports yet",
-    "error": "Couldn't load reports",
+    "error": "Reports could not be loaded.",
     "next": "Next",
     "pages": "Pages",
     "previous": "Previous",
@@ -166,7 +175,12 @@
     "waitingDays_one": "{{count}} day",
     "waitingDays_other": "{{count}} days",
     "crewLabel": "Crew {{name}}",
-    "personLabel": "Person {{name}}"
+    "personLabel": "Person {{name}}",
+    "groupBy": "Group by",
+    "groupNone": "Group: None",
+    "groupCrew": "Group: Crew",
+    "groupStatus": "Group: Status",
+    "groupWorkOrder": "Group: Work order"
   },
   "lost": {
     "archived": "Archived",
@@ -191,7 +205,7 @@
     "noPerson": "No person",
     "loadingProjects": "Loading projects…",
     "unavailable": "Unavailable",
-    "projectsError": "Couldn't load projects.",
+    "projectsError": "Projects could not be loaded.",
     "noProjects": "No projects available",
     "loadingWorkOrders": "Loading work orders…",
     "searchWorkOrders": "Search work orders",
@@ -200,13 +214,14 @@
     "workOrderUnavailable": "Work order unavailable",
     "workOrderNoun": "work order",
     "workOrdersError": "Couldn't load work orders.",
+    "dateFuture": "The work date cannot be in the future.",
     "noWorkOrders": "No open work orders",
     "loadingPeople": "Loading people…",
-    "peopleError": "Couldn't load people.",
+    "peopleError": "People could not be loaded.",
     "retryPeople": "Retry",
     "startOver": "Start over",
     "loadingCrew": "Loading crew…",
-    "crewsError": "Couldn't load crews."
+    "crewsError": "Crews could not be loaded."
   },
   "newReport": "New report",
   "note": {
@@ -295,7 +310,7 @@
     "moreItems": "Show more contract items",
     "loadingItem": "Loading contract item…",
     "itemUnavailable": "Contract item unavailable",
-    "savedItemsError": "Couldn't load saved contract items.",
+    "savedItemsError": "Saved contract items could not be loaded.",
     "itemNoun": "contract item",
     "pickItem": "Choose an item",
     "quantity": "Quantity",
@@ -347,6 +362,30 @@
       "failed": "Refused",
       "pending": "Pending"
     },
+    "preview": {
+      "checking": "Checking stock before validation…",
+      "unavailable": "Stock could not be checked. You can still validate the report. Check Stock afterward to confirm any deductions.",
+      "allReady": "No stock issues found in this preview. Quantities can change before validation.",
+      "fix": {
+        "noLocation": "Set the site location on the work order.",
+        "noWorkItem": "Link this material to a contract item (BOQ line) on the report, or add that line to the work order.",
+        "notStocked": "Mark the stock item as consumable in stock settings if it should be issued.",
+        "projectNotOngoing": "Set the project to Ongoing and keep it un-archived.",
+        "short": "Receive or transfer at least {{n}} {{unit}} to {{location}}."
+      },
+      "independence": "Report validation and stock deduction are separate. You can still validate this report. Check Stock afterward to confirm any deductions.",
+      "reason": {
+        "noLocation": "no site location on the work order",
+        "noWorkItem": "no linked BOQ line (contract item) for this material",
+        "notStocked": "not tracked in stock because the item is not marked consumable",
+        "projectNotOngoing": "the project is not Ongoing or is archived",
+        "short": "short by {{n}} at {{location}}"
+      },
+      "validationNote_one": "{{count}} material line will not post a stock issue. You can still validate this report. See Stock for details.",
+      "validationNote_other": "{{count}} material lines will not post a stock issue. You can still validate this report. See Stock for details.",
+      "warning_one": "{{count}} material line will not post a stock issue when this report is validated",
+      "warning_other": "{{count}} material lines will not post a stock issue when this report is validated"
+    },
     "setLocation": "Set the site location on the work order"
   },
   "title": "Site reports",
@@ -385,7 +424,7 @@
   "woSection": {
     "title": "Site reports",
     "empty": "No site reports on this work order yet.",
-    "error": "Couldn't load the site reports",
+    "error": "The site reports could not be loaded.",
     "more": "All site reports",
     "open": "Open reports",
     "filter.status": "Filter by status",
@@ -393,15 +432,17 @@
     "col.who": "Crew or person",
     "col.author": "Author",
     "col.status": "Status",
-    "group.label": "Group by",
-    "group.none": "Group: None",
-    "group.status": "Group: Status",
+    "group": {
+      "label": "Group by",
+      "none": "Group: None",
+      "status": "Group: Status"
+    },
     "search.placeholder": "Search site reports…",
     "search.ariaLabel": "Search site reports",
     "openRow": "Open the report of {{day}}",
-    "noMatchTitle": "No site reports match these filters",
+    "noMatchTitle": "No site reports match these filters.",
     "noMatchSub": "Try a different status or clear the search.",
-    "clearFilters": "Clear filters"
+    "clearFilters": "Clear all filters"
   },
   "conflict": {
     "toastTitle": "Not saved: the report changed",

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
@@ -57,11 +57,13 @@ vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ export
 
 import IncomingPayments from './IncomingPayments';
 
-const mount = (entry = '/incoming-payments') => render(
+const LocationProbe = () => <output data-testid="location-probe">{useLocation().search}</output>;
+const mount = (entry = '/incoming-payments', embedded = false) => render(
   <ImpersonationProvider realRole="Finance">
     <MemoryRouter initialEntries={[entry]}>
       <ToastProvider>
-        <IncomingPayments />
+        <LocationProbe />
+        <IncomingPayments embedded={embedded} />
       </ToastProvider>
     </MemoryRouter>
   </ImpersonationProvider>,
@@ -93,6 +95,42 @@ beforeEach(() => {
 });
 
 describe('a Finance Officer runs the payments-received list', () => {
+  it('filters payments, pages forward and back, and opens a payment', async () => {
+    h.payments.data = Array.from({ length: 51 }, (_, i) => receipt({ id: `ip-${i}`, pmo_number: `RCV-JOURNEY-${String(i).padStart(2, '0')}`, customer_name: 'Journey client' }));
+    mount('/incoming-payments', true);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Search incoming payments'), 'Journey');
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('button', { name: 'Open RCV-JOURNEY-50' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    await user.click(screen.getByRole('button', { name: 'Open RCV-JOURNEY-00' }));
+    expect(screen.getByTestId('location-probe')).toHaveTextContent('open=ip-0');
+  });
+  it('shows matching and total payments in the toolbar', async () => {
+    mount();
+    await userEvent.type(screen.getByLabelText('Search incoming payments'), 'acme');
+    await waitFor(() => expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2'));
+  });
+  it('embedded in Receivables: the status tabs sit on their own row and the count is in the footer', async () => {
+    mount('/finance/receivables?view=payments', true);
+    expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('tab', { name: 'Received' }).closest('.basis-full')).not.toBeNull();
+    expect(screen.queryByTestId('list-page-count')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Rows per page' })).toBeInTheDocument();
+  });
+  it('on a phone the payment card shows the payment code, then the invoice number, both muted and small', async () => {
+    vi.stubGlobal('matchMedia', vi.fn((media: string) => ({ matches: false, media, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    mount('/finance/receivables?view=payments', true);
+    const code = (await screen.findAllByTestId('payment-card-code'))[0];
+    const invoice = screen.getAllByTestId('payment-card-invoice')[0];
+    for (const line of [code, invoice]) {
+      expect(line.className).toContain('text-xs');
+      expect(line.className).toContain('text-muted-foreground');
+      expect(line.className).toContain('font-normal');
+      expect(line.className).not.toMatch(/font-(semi)?bold/);
+    }
+    expect(code).toHaveTextContent('RCV-2610070001');
+  });
   it('finds a receipt and shows only the paid ones', async () => {
     mount();
     expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);

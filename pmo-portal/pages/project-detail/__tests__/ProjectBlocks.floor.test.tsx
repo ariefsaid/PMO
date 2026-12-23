@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   orgDay: '2026-10-27',
   orgCurrency: 'IDR',
   versions: [] as unknown[],
+  versionsError: false,
+  versionsRefetch: vi.fn(),
   finances: null as unknown,
   financeRefetch: vi.fn(),
   invoices: [] as unknown[],
@@ -37,7 +39,7 @@ vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ effectiveRole: state.role, realRole: state.role }),
 }));
 vi.mock('@/src/hooks/useBudget', () => ({
-  useBudgetVersions: () => ({ data: state.versions, isPending: false, isError: false, refetch: vi.fn() }),
+  useBudgetVersions: () => ({ data: state.versions, isPending: false, isError: state.versionsError, refetch: state.versionsRefetch }),
 }));
 vi.mock('@/src/hooks/useProjectFinances', () => ({
   useProjectFinances: () => ({ data: state.finances, isPending: false, isError: false, refetch: state.financeRefetch }),
@@ -88,6 +90,7 @@ beforeEach(() => {
   state.role = 'Project Manager';
   state.orgDay = '2026-10-27';
   state.versions = [];
+  state.versionsError = false;
   state.invoices = [];
   state.invoicesPending = false;
   state.invoicesError = false;
@@ -104,11 +107,10 @@ beforeEach(() => {
 afterEach(() => resetActiveLocale());
 
 describe('ProjectBlocks floor', () => {
-  it('shows the contract as a lead tile instead of a table-sized panel value', async () => {
-    state.boqItems = [{ id: 'boq-1', quantity: 10, rate: 100 }];
+  it('shows each client figure as a tile', async () => {
     renderWithQueryClient(<MemoryRouter><MoneyBlock project={project} /></MemoryRouter>);
-    const amount = await screen.findByTestId('contract-value-amount');
-    expect(amount.querySelector('[data-figure-tier]')).toHaveAttribute('data-figure-tier', 'tile');
+    const tile = await screen.findByTestId('money-figure-invoiced');
+    expect(tile.querySelector('[data-figure-tier]')).toHaveAttribute('data-figure-tier', 'tile');
   });
 
   it('floor: Match payments opens Receivables on the payments view', async () => {

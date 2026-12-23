@@ -94,7 +94,7 @@ export const FloatAmountSection: React.FC<{ floatId: string; custodianId: string
     >
       {changes.isPending && <div className="px-[var(--panel-inset)] pb-[var(--panel-inset)]"><ListState variant="loading" rows={2} /></div>}
       {!changes.isPending && (changes.isError || !changes.data) && (
-        <div className="px-[var(--panel-inset)] pb-[var(--panel-inset)]"><ListState variant="error" title={t('imprest:amount.error', "Couldn't load the limit changes")} onRetry={() => void changes.refetch()} /></div>
+        <div className="px-[var(--panel-inset)] pb-[var(--panel-inset)]"><ListState variant="error" title={t('imprest:amount.error', 'The limit changes could not be loaded.')} onRetry={() => void changes.refetch()} /></div>
       )}
       {!changes.isPending && !changes.isError && changes.data && (open || history.length > 0) && (
         <div className="text-sm">

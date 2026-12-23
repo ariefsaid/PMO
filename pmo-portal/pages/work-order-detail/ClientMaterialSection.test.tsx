@@ -183,6 +183,37 @@ beforeEach(async () => {
 });
 
 describe('ClientMaterialSection', () => {
+  it('opens client material by category and item to its dated source activity', async () => {
+    h.query = ok({ ...HAND, events: [ev('reserved', '99', { lineId: null, clientReference: 'Unassigned' }), ...HAND.events] });
+    renderIt();
+    const category = screen.getByRole('button', { name: 'Client material activity' });
+    expect(category).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(category);
+    const item = screen.getByRole('button', { name: /Cement.*BAG/ });
+    expect(item).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(item);
+    const breakdown = screen.getByTestId('client-material-breakdown');
+    expect(within(breakdown).queryByText(/Unassigned/)).not.toBeInTheDocument();
+    expect(within(breakdown).getByText(/Collected 50/)).toHaveTextContent('DN-1');
+    expect(within(breakdown).getByText(/Collected 50/)).toHaveTextContent('20 Nov');
+    expect(screen.getByRole('button', { name: 'Record reservation' })).toBeVisible();
+  });
+
+  it('keeps item units separate and exposes activity beyond the first four lines', async () => {
+    h.query = ok({ ...HAND, lines: [LINE, { ...LINE, id: 'l2', unit: 'KG', requestedQuantity: '40', takeoffQuantity: '40' }], events: [...HAND.events, ev('reserved', '1'), ev('reserved', '2')] });
+    renderIt();
+    const category = within(screen.getByTestId('client-material-breakdown')).getByRole('row', { name: /Client material activity/ });
+    expect(category).toHaveTextContent('50 BAG');
+    expect(category).toHaveTextContent('0 KG');
+    await userEvent.click(screen.getByRole('button', { name: 'Client material activity' }));
+    const breakdown = within(screen.getByTestId('client-material-breakdown'));
+    expect(breakdown.getByRole('button', { name: /Cement.*KG/ })).toBeVisible();
+    await userEvent.click(breakdown.getByRole('button', { name: /Cement.*BAG/ }));
+    expect(breakdown.queryByText(/Collected 50/)).toBeNull();
+    await userEvent.click(breakdown.getByRole('button', { name: 'Show all activity' }));
+    expect(breakdown.getByText(/Collected 50/)).toBeVisible();
+  });
+
   it('lets the call-off author schedule a pickup for a storekeeper', async () => {
     h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
     h.searchStorekeepers.mockImplementation(async ({ query }: { query: string }) =>
@@ -575,7 +606,7 @@ describe('requisition form choices (#3546)', () => {
     h.tags = tags; h.units = units;
     h.items = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
     const dialog = await openNew();
-    expect(within(dialog).getByText("Couldn't load the item groups")).toBeTruthy();
+    expect(within(dialog).getByText('The item groups could not be loaded.')).toBeTruthy();
     expect(within(dialog).queryByText(/\(\)/)).toBeNull();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
     expect(tags.refetch).toHaveBeenCalledTimes(1);
@@ -597,7 +628,7 @@ describe('requisition form choices (#3546)', () => {
     h.items = items; h.tags = tags;
     const dialog = await openNew();
     await userEvent.type(within(dialog).getByLabelText(/Take-off quantity/), '7');
-    expect(within(dialog).getByText("Couldn't load the items")).toBeTruthy();
+    expect(within(dialog).getByText('The items could not be loaded.')).toBeTruthy();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
     expect(items.refetch).toHaveBeenCalledTimes(1);
     expect(tags.refetch).not.toHaveBeenCalled();
@@ -624,7 +655,7 @@ describe('requisition form choices (#3546)', () => {
     draft();
     const units = failed(); h.units = units;
     const dialog = await openNew();
-    expect(within(dialog).getByText("Couldn't load the unit names")).toBeTruthy();
+    expect(within(dialog).getByText('The unit names could not be loaded.')).toBeTruthy();
     expect(within(dialog).getByRole('combobox', { name: /Item/ })).toBeVisible();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
     expect(units.refetch).toHaveBeenCalledTimes(1);

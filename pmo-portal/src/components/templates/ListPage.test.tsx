@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -188,5 +188,173 @@ describe('ListPage template', () => {
     expect(slot).toHaveClass('[&>p]:px-3');
     expect(slot).toContainElement(screen.getByText('Explanation'));
     expect(screen.getByRole('table').parentElement).toBe(slot);
+  });
+
+  describe('searchConfig.inHeader', () => {
+    it('draws the search on the title row on a wide screen and not in the toolbar', () => {
+      renderPage({ searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders', inHeader: true } });
+      const header = screen.getByTestId('list-page-header');
+      expect(within(header).getByRole('searchbox', { name: 'Search orders' })).toBeInTheDocument();
+      expect(screen.getAllByRole('searchbox')).toHaveLength(1);
+      expect(screen.queryByTestId('list-page-toolbar-row')).toBeNull();
+    });
+
+    it('keeps the search in the narrow toolbar, and other lists keep it in the toolbar', () => {
+      renderPage({ searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' } });
+      expect(within(screen.getByTestId('list-page-toolbar-row')).getByRole('searchbox')).toBeInTheDocument();
+      const old = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+      try {
+        renderPage({ searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search narrow', inHeader: true } });
+        expect(within(screen.getByTestId('list-page-mobile-toolbar')).getByRole('searchbox', { name: 'Search narrow' })).toBeInTheDocument();
+      } finally { window.matchMedia = old; }
+    });
+  });
+
+  describe('toolbarCount', () => {
+    const chrome = {
+      searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' },
+      count: 16,
+      countLine: '16 orders, 3 need approval',
+      showing: { shown: 3, total: 16 },
+    };
+
+    it('keeps a long two-filter builder scrollable and its controls accessible in the desktop toolbar', async () => {
+      const remove = vi.fn();
+      const longProject = 'A project with a deliberately long name that must remain available';
+      renderPage({
+        ...chrome,
+        toolbarCount: '3 of 16 orders',
+        activeFilterCount: 2,
+        filterBuilder: <div data-slot="filters"><button type="button">Status: Issued</button><button type="button" onClick={remove}>{longProject}</button></div>,
+        groupConfig: { label: 'Group by', value: 'none', onChange: () => {}, options: [{ value: 'none', label: 'None' }] },
+      });
+      const row = screen.getByTestId('list-page-toolbar-row');
+      const project = within(row).getByRole('button', { name: longProject });
+      expect(project.parentElement?.parentElement).toHaveClass('min-w-0', 'overflow-x-auto');
+      expect(within(row).getByRole('searchbox', { name: 'Search orders' })).toBeInTheDocument();
+      expect(within(row).getByRole('combobox', { name: 'Group by' })).toBeInTheDocument();
+      expect(within(row).getByTestId('list-page-count')).toHaveTextContent('3 of 16 orders');
+      await userEvent.click(project);
+      expect(remove).toHaveBeenCalledOnce();
+    });
+
+    it('places the count at the right end of the desktop toolbar row, replacing the header and footer count lines', () => {
+      renderPage({ ...chrome, toolbarCount: '3 of 16 orders' });
+      const row = screen.getByTestId('list-page-toolbar-row');
+      expect(within(row).getByTestId('list-page-count')).toHaveTextContent('3 of 16 orders');
+      // The header count line and the footer count line no longer repeat it.
+      expect(screen.queryByText('16 orders, 3 need approval')).toBeNull();
+      expect(screen.queryByText('Showing 3 of 16')).toBeNull();
+      expect(screen.getAllByTestId('list-page-count')).toHaveLength(1);
+    });
+
+    it('keeps the count on the narrow toolbar, right-aligned', () => {
+      const old = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+      try {
+        renderPage({ ...chrome, toolbarCount: '3 of 16 orders' });
+        const toolbar = screen.getByTestId('list-page-mobile-toolbar');
+        expect(within(toolbar).getByTestId('list-page-count')).toHaveTextContent('3 of 16 orders');
+        expect(screen.getAllByTestId('list-page-count')).toHaveLength(1);
+      } finally { window.matchMedia = old; }
+    });
+
+    it('keeps the header count line when no toolbar count is supplied', () => {
+      renderPage(chrome);
+      expect(within(screen.getByTestId('list-page-toolbar-row')).queryByTestId('list-page-count')).toBeNull();
+      expect(screen.getByTestId('list-page-count')).toHaveTextContent('16 orders, 3 need approval');
+    });
+  });
+  describe('the picture\'s one toolbar row and phone list', () => {
+    const phoneOn = () => vi.stubGlobal('matchMedia', vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('keeps the group select as narrow as its label, not as wide as its longest option', () => {
+      renderPage({ groupConfig: { label: 'Group by', value: 'none', onChange: () => {}, options: [{ value: 'none', label: 'None' }, { value: 'next', label: 'Group by: Next step in the flow' }] } });
+      expect(screen.getByRole('combobox', { name: 'Group by' }).parentElement).toHaveClass('max-w-80');
+    });
+
+    it('draws search, views menu, filters, group, columns, layout and count in one row', () => {
+      renderPage({
+        searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' },
+        viewsConfig: { semantics: 'menu', ariaLabel: 'Views', value: 'all', onChange: () => {}, options: [{ value: 'all', label: 'All', count: 7 }, { value: 'late', label: 'Late', count: 2 }] },
+        filterBuilder: <button type="button">Add filter</button>,
+        groupConfig: { label: 'Group by', value: 'none', onChange: () => {}, options: [{ value: 'none', label: 'None' }] },
+        layouts: { ariaLabel: 'Layout', value: 'table', onChange: () => {}, options: [{ value: 'table', label: 'Table' }, { value: 'cards', label: 'Cards' }] },
+        toolbarCount: '7 projects',
+      });
+      const row = screen.getByTestId('list-page-toolbar-row');
+      expect(row.parentElement?.children).toHaveLength(1);
+      expect(within(row).getByRole('combobox', { name: 'Views' })).toBeInTheDocument();
+      // Every view and its count stays reachable from the one menu.
+      expect(within(row).getByRole('option', { name: 'Late 2' })).toBeInTheDocument();
+      expect(within(row).getByTestId('list-page-count')).toHaveTextContent('7 projects');
+    });
+
+    it('draws three or more icon layouts as icons that keep their names, so the row does not wrap', () => {
+      renderPage({ layouts: { ariaLabel: 'Layout', value: 'table', onChange: () => {}, options: [
+        { value: 'table', label: 'Table', icon: 'table' }, { value: 'cards', label: 'Cards', icon: 'cards' }, { value: 'board', label: 'Board', icon: 'cal' },
+      ] }, toolbarCount: '7 projects' });
+      expect(screen.getByRole('tab', { name: 'Cards' })).toBeInTheDocument();
+      expect(screen.getByText('Cards')).toHaveClass('sr-only');
+    });
+
+    it('draws two icon layouts as icons when the page asks for icon only', () => {
+      renderPage({ layouts: { ariaLabel: 'Layout', value: 'table', iconOnly: true, onChange: () => {}, options: [
+        { value: 'table', label: 'Table', icon: 'table' }, { value: 'board', label: 'Board', icon: 'cal' },
+      ] }, toolbarCount: '7 projects' });
+      expect(screen.getByText('Board')).toHaveClass('sr-only');
+    });
+
+    it('lets a page set the width of the group select', () => {
+      renderPage({
+        groupConfig: { label: 'Group by', value: 'none', onChange: () => {}, className: 'w-[190px]', options: [{ value: 'none', label: 'None' }, { value: 'next', label: 'Group by: Next step' }] },
+        toolbarCount: '24 purchases',
+      });
+      expect(screen.getByLabelText('Group by').parentElement).toHaveClass('w-[190px]');
+    });
+
+    it('shows the short count in the toolbar and the longer count in the footer', () => {
+      renderPage({
+        groupConfig: { label: 'Group by', value: 'next', onChange: () => {}, options: [{ value: 'none', label: 'None' }, { value: 'next', label: 'Group by: Next step' }] },
+        toolbarCount: '24 purchases', footerCount: '24 purchases, 3 need approval',
+      });
+      expect(screen.getByTestId('list-page-count')).toHaveTextContent('24 purchases');
+      expect(screen.getByTestId('list-page-footer-count')).toHaveTextContent('24 purchases, 3 need approval');
+    });
+
+    it('puts the layout switch on the title row, not the toolbar, when the page asks for it', () => {
+      renderPage({ layoutsInHeader: true, searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search' }, layouts: { ariaLabel: 'Layout', value: 'table', onChange: () => {}, options: [
+        { value: 'table', label: 'Table', icon: 'table' }, { value: 'cards', label: 'Cards', icon: 'cards' }, { value: 'board', label: 'Board', icon: 'cal' },
+      ] } });
+      expect(within(screen.getByTestId('list-page-header')).getByRole('tab', { name: 'Cards' })).toBeInTheDocument();
+      expect(within(screen.getByTestId('list-page-toolbar-row')).queryByRole('tab', { name: 'Cards' })).toBeNull();
+    });
+
+    it('right-aligns the count on a phone list that has its own controls', () => {
+      phoneOn();
+      renderPage({ toolbarCount: '16 orders', phoneListControls: <button type="button">Sort</button>, searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' } });
+      expect(screen.getByTestId('list-page-count')).toHaveClass('w-full', 'text-end');
+    });
+
+    it('keeps the primary action beside the title on a phone', () => {
+      phoneOn();
+      renderPage({ primaryAction: <button type="button">New order</button>, searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' } });
+      expect(screen.getByTestId('list-page-header')).toHaveClass('flex-nowrap');
+    });
+
+    it('keeps a figure caption on one line', () => {
+      renderPage({ summary: { oneLineCaptions: true, exceptions: [{ key: 'a', label: 'Order value', value: 'Rp 1,92 M', sub: 'of 16 orders' }] } });
+      expect(screen.getByText('of 16 orders')).toHaveClass('whitespace-nowrap');
+    });
+
+    it('draws the figure strip after a phone list as one line per figure, label left and value right', () => {
+      phoneOn();
+      renderPage({ phoneSummaryAfterList: true, summary: { exceptions: [{ key: 'a', label: 'Late', value: 5, sub: 'of 16' }, { key: 'b', label: 'Billed', value: 'Rp 687 jt', sub: 'of 16' }] } });
+      const band = screen.getByTestId('list-figure-band');
+      expect(band).toHaveAttribute('data-phone-rows', 'true');
+      expect(band.textContent).toContain('Late');
+    });
   });
 });

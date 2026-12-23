@@ -103,14 +103,14 @@ describe('subcontractCertificates DAL', () => {
     const page = await searchSubcontractPos({ query: ' 50%_"x ', offset: 25 });
 
     // the title match is read first (PostgREST cannot OR an embedded column), then joined to the number match by id
-    expect(h.calls.from).toEqual(['purchase_orders', 'procurements']);
+    expect(h.calls.from).toEqual(['procurements', 'purchase_orders']);
     expect(h.calls.ilike).toEqual([['title', '%50\\%\\_"x%']]);
-    expect(h.calls.select[0]).toBe(
-      'id, po_number, work_order_id, currency, procurements!purchase_orders_procurement_id_fkey!inner(title, project_id, vendor_id, is_subcontract)'
+    expect(h.calls.select[1]).toBe(
+      'created_at, id, po_number, work_order_id, currency, procurements!purchase_orders_procurement_id_fkey!inner(title, project_id, vendor_id, is_subcontract)'
     );
     expect(h.calls.eq).toContainEqual(['procurements.is_subcontract', true]);
     expect(h.calls.or).toEqual(['po_number.ilike."%50\\\\%\\\\_\\"x%",procurement_id.in.(proc-9)']);
-    expect(h.calls.order).toEqual([['created_at', { ascending: false }], ['id', { ascending: true }]]);
+    expect(h.calls.order).toEqual([['id', { ascending: true }], ['created_at', { ascending: false }], ['id', { ascending: true }]]);
     expect(h.calls.range).toEqual([[25, 25 + SUBCONTRACT_PO_SEARCH_PAGE_SIZE]]);
     expect(page.rows).toHaveLength(SUBCONTRACT_PO_SEARCH_PAGE_SIZE);
     expect(page.hasMore).toBe(true);
@@ -136,8 +136,8 @@ describe('subcontractCertificates DAL', () => {
     h.result.queue.push({ data: [], error: null });
     h.result.queue.push({ data: [], error: null });
     await searchSubcontractPos({ query: 'PO', offset: 0 });
-    expect(h.calls.from).toEqual(['purchase_orders_masked', 'procurements_masked']);
-    expect(h.calls.select[0]).toContain('procurements:procurements_masked!purchase_orders_procurement_id_fkey!inner');
+    expect(h.calls.from).toEqual(['procurements_masked', 'purchase_orders_masked']);
+    expect(h.calls.select[1]).toContain('procurements:procurements_masked!purchase_orders_procurement_id_fkey!inner');
 
     h.result.queue.push({ data: null, error: { message: 'read failed', code: '42501' } });
     await expect(searchSubcontractPos({ query: 'PO', offset: 0 })).rejects.toMatchObject({ code: '42501' });
@@ -186,6 +186,14 @@ describe('certificate lifecycle calls (#2584)', () => {
     expect(one.hasMore).toBe(false);
     expect(one.rows).toEqual([{ id: 'c1' }]);
     expect(h.calls.eq.filter((entry) => (entry as unknown[])[0] === 'status')).toHaveLength(1); // no status filter when unfiltered
+  });
+
+  it('listCertificates reads the chosen rows-per-page and its sentinel row', async () => {
+    h.result.queue.push({ data: Array.from({ length: 26 }, (_, i) => ({ id: `c${i}` })), error: null });
+    const page = await listCertificates({ offset: 25, pageSize: 25 });
+    expect(h.calls.range).toContainEqual([25, 50]);
+    expect(page.rows).toHaveLength(25);
+    expect(page.hasMore).toBe(true);
   });
 
   it('getCertificateView asks the view RPC for the certificate', async () => {
@@ -321,5 +329,70 @@ describe('the rate card (#2584 FR-SPC-001/003)', () => {
     expect(h.calls.rpc.at(-1)).toEqual(['set_subcontractor_rate', {
       p_vendor: 'v1', p_boq_item: 'b1', p_unit: 'm3', p_rate: 12.5, p_currency: 'IDR', p_effective_from: '2026-03-01',
     }]);
+  });
+});
+
+describe('large subcontract certificate picker scopes', () => {
+  const projects = Array.from({ length: 309 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
+  const order = (n: number) => ({
+    id: String(n).padStart(4, '0'), created_at: '2026-12-01T12:00:00.000Z',
+    procurements: { project_id: projects[n % 5 * 64], is_subcontract: true },
+  });
+  it('keeps every project scoped and merges interleaved orders before applying the global offset', async () => {
+    for (let i = 0; i < 5; i++) {
+      h.result.queue.push({ data: Array.from({ length: 11 }, (_, j) => order(5 * j + i)), error: null });
+    }
+    const page = await searchSubcontractPos({ query: '', projectIds: projects, offset: 25 });
+    const filters = h.calls.in as [string, string[]][];
+    expect(filters.flatMap(([, ids]) => ids)).toEqual(projects);
+    expect(filters.every(([field, ids]) => field === 'procurements.project_id' && ids.length <= 64)).toBe(true);
+    expect(page.rows.map((r) => r.po_id)).toEqual(Array.from({ length: 25 }, (_, i) => order(25 + i).id));
+    expect(page.hasMore).toBe(true);
+  });
+  it('bounds title and project filters together and removes duplicate number matches', async () => {
+    setHidePricesActive(true);
+    h.result.queue.push({ data: projects.slice(0, 100).map((id) => ({ id })), error: null });
+    h.result.queue.push({ data: [order(0), order(2)], error: null }, { data: [order(0), order(1)], error: null });
+    const page = await searchSubcontractPos({ query: 'PO', projectIds: projects.slice(0, 64), offset: 0 });
+    expect(h.calls.or.every((filter) => String(filter).length < 3000)).toBe(true);
+    expect(h.calls.from.every((table) => table.endsWith('_masked'))).toBe(true);
+    expect(page.rows.map((row) => row.po_id)).toEqual(['0000', '0001', '0002']);
+    expect(page.hasMore).toBe(false);
+  });
+  it('uses database instant order across pages, including microseconds and UTC offsets', async () => {
+    const rows = Array.from({ length: 26 }, (_, i) => ({ ...order(i * 5), created_at: '2026-12-01T12:00:00.1+00:00' }));
+    rows.push({ ...order(130), created_at: '2026-12-01T12:00:00+00:00' });
+    const other = [
+      { ...order(11), created_at: '2026-12-01T12:00:00.000999Z' },
+      { ...order(1), created_at: '2026-12-01T19:00:00.000001+07:00' },
+      { ...order(6), created_at: '2026-12-01T12:00:00.000001Z' },
+    ];
+    const ids: string[] = [];
+    for (const offset of [0, 25]) {
+      h.result.queue.push({ data: rows.slice(0, offset + 26), error: null }, { data: other, error: null });
+      const page = await searchSubcontractPos({ query: '', projectIds: projects.slice(0, 65), offset });
+      ids.push(...page.rows.map((r) => r.po_id));
+    }
+    expect(ids).toEqual([...rows.slice(0, 26), ...other, rows[26]].map((r) => r.id));
+  });
+  it('keeps later title-only matches in scope after 200 earlier matches with prices hidden', async () => {
+    setHidePricesActive(true);
+    const scope = projects.slice(0, 65);
+    h.result.queue.push({ data: projects.slice(0, 200).map((id) => ({ id })), error: null },
+      { data: [{ id: projects[201] }], error: null });
+    for (let i = 0; i < 4; i++) h.result.queue.push({ data: [], error: null });
+    h.result.queue.push({ data: [order(1)], error: null });
+    const page = await searchSubcontractPos({ query: 'steel', projectIds: scope, offset: 0 });
+    expect(page.rows.map((r) => r.po_id)).toEqual(['0001']);
+    expect(h.calls.from.every((table) => table.endsWith('_masked'))).toBe(true);
+    expect((h.calls.in as [string, string[]][]).filter(([field]) => field === 'project_id')).toEqual([
+      ['project_id', scope.slice(0, 64)], ['project_id', scope.slice(64)],
+    ]);
+    expect(h.calls.in).toContainEqual(['procurements.project_id', scope.slice(64)]);
+    expect(h.calls.or.at(-1)).toContain(projects[201]);
+  });
+  it('surfaces a later project read failure instead of showing incomplete options', async () => {
+    h.result.queue.push({ data: [order(0)], error: null }, { data: null, error: { code: '42501', message: 'read failed' } });
+    await expect(searchSubcontractPos({ query: '', projectIds: projects, offset: 0 })).rejects.toMatchObject({ code: '42501' });
   });
 });

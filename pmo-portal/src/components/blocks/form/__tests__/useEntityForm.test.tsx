@@ -11,6 +11,12 @@ vi.mock('@/src/lib/analytics', async importOriginal => ({
   trackFormValidationFailed: analytics.trackFormValidationFailed,
 } satisfies Analytics));
 
+// E13-REQ-10: one wired job row bound to a known form surface (the real registry is not touched).
+vi.mock('@/src/lib/analytics/jobs/registry', () => {
+  const JOBS = { 'ENG-1': { status: 'wired', start: 'form opened', done: 'form saved', form: 'company-form' } };
+  return { JOBS, isJobId: (id: string) => id in JOBS };
+});
+
 import { useEntityForm } from '../useEntityForm';
 
 // ---------------------------------------------------------------------------
@@ -376,5 +382,34 @@ describe('useEntityForm unsaved-work mark (#3027)', () => {
     expect(hasUnsavedWork()).toBe(true);
     unmount();
     expect(hasUnsavedWork()).toBe(false);
+  });
+});
+
+describe('E13-REQ-10: a form boundary starts and finishes a bound job', () => {
+  type Tap = { event: string; properties: Record<string, unknown> };
+  const tapOf = () => (window as unknown as { __pmoAnalyticsTap: Tap[] }).__pmoAnalyticsTap;
+  const jobEvents = () => tapOf().filter((e) => e.event.startsWith('user_job_'));
+
+  beforeEach(() => {
+    (window as unknown as { __pmoAnalyticsTap: Tap[] }).__pmoAnalyticsTap = [];
+  });
+
+  it('sends user_job_started with form_outcome started, and user_job_done with form_outcome completed', async () => {
+    const { trackFormStarted } = await import('@/src/lib/analytics');
+    const { __resetJobsForTests } = await import('@/src/lib/analytics/jobs');
+    __resetJobsForTests();
+    trackFormStarted('company-form', 'companies');
+    expect(tapOf().map((e) => e.event)).toEqual(['form_outcome', 'user_job_started']);
+    expect(jobEvents()[0].properties).toEqual({ job_id: 'ENG-1' });
+
+    const { result } = renderHook(() =>
+      useEntityForm({ initialValues: init, validate, idPrefix: 'company-form', module: 'companies' }),
+    );
+    act(() => result.current.setValue('name', 'Harborside'));
+    await act(async () => {
+      await result.current.handleSubmit(async () => 'completed' as const);
+    });
+    expect(tapOf().map((e) => e.event)).toEqual(['form_outcome', 'user_job_started', 'form_outcome', 'user_job_done']);
+    expect(Object.keys(jobEvents()[1].properties).sort()).toEqual(['duration_ms', 'job_id']);
   });
 });

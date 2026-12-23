@@ -68,7 +68,8 @@ test('JOB-M3 the director approves the over-budget request from Approvals; the w
 
   await overRow.click();
   const preview = page.getByTestId('approvals-preview-region');
-  await preview.getByRole('button', { name: /^approve$/i }).click();
+  await expect(preview.getByRole('heading', { name: over, exact: true })).toBeVisible();
+  await page.getByTestId('decision-bar').getByRole('group', { name: `Decision for ${over}`, exact: true }).getByRole('button', { name: /^approve$/i }).click();
   await page.getByRole('dialog').getByRole('button', { name: /^approve$/i }).click();
   await expect(queue.locator('button[aria-pressed]').filter({ hasText: over })).toHaveCount(0, { timeout: 20_000 });
 

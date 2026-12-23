@@ -36,6 +36,7 @@ function makeI18n(lng: 'en' | 'id') {
 /** #1522 site report record page: what each role is offered, and what the day shows (AC-DSR-004/005/008/011/013). */
 const h = vi.hoisted(() => ({
   detail: null as unknown,
+  names: undefined as unknown as Array<{ id: string; full_name: string }> | undefined,
   observeDetailCache: false,
   revenue: [] as unknown[], revenuePending: false, revenueError: false, retryRevenue: vi.fn(),
   equipment: [] as unknown[],
@@ -49,6 +50,8 @@ const h = vi.hoisted(() => ({
   pmName: 'Rina Wati' as string | null,
   noItems: false,
   stockOn: false,
+  stockFacts: null as unknown,
+  stockError: false,
   searchItems: vi.fn(),
   getItems: vi.fn(),
   allItemsRead: vi.fn(),
@@ -123,12 +126,14 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: {
   getContractItems: (workOrderId: string, ids: readonly string[]) => h.getItems(workOrderId, ids),
 } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1', built_in_role: h.builtInRoleKey } }) }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => ({ data: h.names }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.realRole }) }));
 
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.qsRevenue }) }));
 vi.mock('@/src/hooks/useDsrStockIssue', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useDsrStockIssue')>(),
-  useDsrStockSettings: () => ({ data: { enabled: h.stockOn } }),
+  useDsrStockSettings: () => ({ data: { enabled: h.stockOn, items: 'all' } }),
+  useDsrStockPreviewFacts: (_input: unknown, enabled: boolean) => ({ isError: enabled && h.stockError, data: enabled ? h.stockFacts : undefined }),
 }));
 
 import SiteReportDetail from './SiteReportDetail';
@@ -170,6 +175,11 @@ const renderPage = (lng: 'en' | 'id' = 'en') => render(
   </I18nextProvider>,
 );
 
+const chooseReportAction = async (label: string) => {
+  await userEvent.click(screen.getByRole('button', { name: 'Report actions' }));
+  await userEvent.click(screen.getByRole('menuitem', { name: label }));
+};
+
 beforeEach(() => {
   h.observeDetailCache = false;
   h.revenuePending = false; h.revenueError = false; h.builtInRoleKey = null; h.supervisedWos = []; h.qsRevenue = true;
@@ -183,6 +193,8 @@ beforeEach(() => {
   h.getReport.mockReset();
   h.allItemsRead.mockClear();
   h.stockOn = false;
+  h.stockFacts = null;
+  h.stockError = false;
   h.searchItems.mockReset().mockImplementation(async ({ query }: { query: string }) => ({
     rows: h.noItems ? [] : ITEMS.filter((item) => `${item.item_code} ${item.description}`.toLowerCase().includes(query.toLowerCase())),
     hasMore: false,
@@ -193,6 +205,16 @@ beforeEach(() => {
 });
 
 describe('site report record — walk fixes', () => {
+  it('leads with the returned reason and puts draft save in the actions menu', async () => {
+    h.detail = make('returned', { returned_reason: 'Please revise' });
+    renderPage();
+    const reason = screen.getByTestId('dsr-returned');
+    expect(reason.compareDocumentPosition(screen.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Report actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Save draft' })).toBeInTheDocument();
+  });
+
   it('skips section choices for an empty read-only report and keeps them for an empty editable draft', () => {
     h.detail = { ...make('validated'), progress: [] };
     const view = renderPage();
@@ -223,18 +245,19 @@ describe('site report record — walk fixes', () => {
     h.detail = make('submitted');
     h.m.withdraw.mutateAsync.mockResolvedValue(undefined);
     const first = renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
+    await chooseReportAction('Withdraw');
     expect(h.m.withdraw.mutateAsync).toHaveBeenCalledWith('r1');
     first.unmount();
     h.userId = 'fin'; h.realRole = 'Finance';
     renderPage();
-    expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Report actions' }));
+    expect(screen.queryByRole('menuitem', { name: 'Withdraw' })).toBeNull();
   });
 
   it('JOB-DSR-WITHDRAW: a validated report cannot be withdrawn', () => {
     h.detail = make('validated');
     renderPage();
-    expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Report actions' })).toBeNull();
   });
 
   it('JOB-DSR-SCOPE: a work order with no items says so and names the project manager', async () => {
@@ -272,7 +295,7 @@ describe('site report record — walk fixes', () => {
     expect(picker).toHaveTextContent('V-26 · Late valve');
     expect(progress.getByRole('textbox', { name: 'Quantity (ea)' })).toHaveValue('10');
     expect(progress.getByLabelText('Section')).toHaveValue('section-a');
-    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(h.m.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
       expectedRevision: detail.report.updated_at,
       progress: [expect.objectContaining({ workOrderLineId: 'late-line', quantity: '10', sectionId: 'section-a' })],
@@ -287,7 +310,7 @@ describe('site report record — walk fixes', () => {
     renderPage();
     const progress = within(screen.getByTestId('dsr-progress'));
     const picker = progress.getByRole('combobox', { name: 'Contract item' });
-    const failure = await screen.findByText("Couldn't load saved contract items.", { selector: '[role="alert"]' }, { timeout: 10_000 });
+    const failure = await screen.findByText('Saved contract items could not be loaded.', { selector: '[role="alert"]' }, { timeout: 10_000 });
     expect(picker).toHaveTextContent('Contract item unavailable');
     const note = screen.getByRole('textbox', { name: /^Note$/ });
     await userEvent.type(note, 'Checked on site');
@@ -312,7 +335,7 @@ describe('site report record — walk fixes', () => {
     expect(h.getItems).toHaveBeenCalledWith('w1', ['saved-line']);
     await userEvent.click(within(picker.closest('li')!).getByRole('button', { name: 'Clear contract item' }));
     expect(picker).toHaveTextContent('Not named');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(h.m.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
       consumables: [{ stockItemId: 'si1', quantity: '1' }],
     }));
@@ -331,7 +354,7 @@ describe('site report record — walk fixes', () => {
     await user.click(material);
     expect(screen.getByRole('combobox', { name: /Stock item/ })).toHaveTextContent('Steel pipe');
     h.m.save.mutateAsync.mockResolvedValue('r1');
-    await userEvent.click(screen.getByRole('button', { name: /Save/ }));
+    await chooseReportAction('Save draft');
     expect(h.m.save.mutateAsync).toHaveBeenCalled();
     expect(JSON.stringify(h.m.save.mutateAsync.mock.calls[0])).toContain('si2');
   });
@@ -349,11 +372,12 @@ describe('site report record — walk fixes', () => {
 });
 
 describe('site report record', () => {
-  it('AC-DSR-013 the field author can save and submit a draft, sees no Validate and no money', () => {
+  it('AC-DSR-013 the field author can save and submit a draft, sees no Validate and no money', async () => {
     h.detail = make('draft');
     renderPage();
     expect(screen.getByRole('button', { name: 'Submit' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save draft' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Report actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Save draft' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull();
     expect(screen.queryByTestId('dsr-total')).toBeNull();
     expect(screen.queryAllByTestId('dsr-line-amount')).toHaveLength(0);
@@ -438,6 +462,106 @@ describe('site report record', () => {
     expect(within(block).getByText('2 days')).toBeInTheDocument();
   });
 
+  it('shows an incomplete check for an unreadable stock item instead of calling it untracked', () => {
+    h.stockOn = true;
+    h.userId = 'fin'; h.realRole = 'Finance';
+    h.detail = {
+      ...make('submitted'),
+      consumables: [{ id: 'c1', position: 1, stock_item_id: 'si1', quantity: 5, unit: 'pc', work_order_line_id: null }],
+    };
+    h.stockFacts = {
+      project: { status: 'Ongoing Project', archived_at: null },
+      siteLocation: null, workOrderLines: [], items: [], onHand: [],
+    };
+    renderPage();
+    expect(screen.getByText(/Stock could not be checked/)).toBeVisible();
+    expect(screen.queryByTestId('dsr-stock-preview-line')).toBeNull();
+  });
+
+  it('warns the validator when stock checks fail without blocking independent validation', () => {
+    h.stockOn = true;
+    h.stockError = true;
+    h.userId = 'fin'; h.realRole = 'Finance';
+    h.detail = {
+      ...make('submitted'),
+      consumables: [{ id: 'c1', position: 1, stock_item_id: 'si1', quantity: 5, unit: 'pc', work_order_line_id: null }],
+    };
+    renderPage();
+    expect(screen.getByText(/Stock could not be checked/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Validate' })).toBeEnabled();
+    expect(screen.queryByTestId('dsr-stock-preview-ready')).toBeNull();
+  });
+
+  it('shows material lines that will not post a stock issue in the Stock panel before validation, without blocking Validate', () => {
+    h.stockOn = true;
+    h.userId = 'fin'; h.realRole = 'Finance';
+    h.detail = {
+      ...make('submitted'),
+      progress: [],
+      consumables: [{ id: 'c1', position: 1, stock_item_id: 'si1', quantity: 5, unit: 'pc', work_order_line_id: null }],
+    };
+    h.stockFacts = {
+      project: { status: 'Ongoing Project', archived_at: null },
+      siteLocation: { id: 'wh1', name: 'Site one', archivedAt: null },
+      workOrderLines: [{ id: 'l1', boqItemId: 'b1' }, { id: 'l2', boqItemId: 'b2' }],
+      items: [{ id: 'si1', code: 'ROD', name: 'Welding rod', consumable: true }],
+      onHand: [{ itemId: 'si1', qtyOnHand: '10' }],
+    };
+    renderPage();
+    const stock = screen.getByTestId('dsr-stock');
+    expect(stock.textContent).toContain('no linked BOQ line (contract item)');
+    expect(stock.textContent).toContain('Link this material to a contract item (BOQ line)');
+    expect(stock.textContent).toContain('Report validation and stock deduction are separate');
+    expect(screen.getByTestId('dsr-stock-preview-note').textContent).toContain('1 material line will not post a stock issue');
+    expect(screen.getByTestId('dsr-stock-preview-note').textContent).toContain('You can still validate this report');
+    expect(screen.getByRole('button', { name: 'Validate' })).toBeEnabled();
+    expect(h.m.validate.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('names a project that is not Ongoing as the prerequisite to fix before validation', () => {
+    h.stockOn = true;
+    h.userId = 'sup'; h.builtInRoleKey = 'site_supervisor';
+    h.supervisedWos = ['w1'];
+    h.detail = {
+      ...make('submitted'),
+      progress: [{ id: 'pl1', position: 1, work_order_line_id: 'l1', sub_stage: null, quantity: 10, unit: 'm' }],
+      consumables: [{ id: 'c1', position: 1, stock_item_id: 'si1', quantity: 5, unit: 'pc', work_order_line_id: null }],
+    };
+    h.stockFacts = {
+      project: { status: 'On Hold', archived_at: null },
+      siteLocation: { id: 'wh1', name: 'Site one', archivedAt: null },
+      workOrderLines: [{ id: 'l1', boqItemId: 'b1' }],
+      items: [{ id: 'si1', code: 'ROD', name: 'Welding rod', consumable: true }],
+      onHand: [{ itemId: 'si1', qtyOnHand: '10' }],
+    };
+    const { unmount } = renderPage();
+    expect(screen.getByTestId('dsr-stock').textContent).toContain('the project is not Ongoing or is archived');
+    expect(screen.getByTestId('dsr-stock').textContent).toContain('Set the project to Ongoing');
+    expect(screen.getByRole('button', { name: 'Validate' })).toBeEnabled();
+    unmount();
+    h.supervisedWos = ['w2'];
+    renderPage();
+    expect(screen.queryByTestId('dsr-stock-preview-note')).toBeNull();
+    expect(screen.queryByTestId('dsr-stock')).toBeNull();
+  });
+
+  it('does not show the pre-validation stock preview on a draft', () => {
+    h.stockOn = true;
+    h.detail = {
+      ...make('draft'),
+      consumables: [{ id: 'c1', position: 1, stock_item_id: 'si1', quantity: 5, unit: 'pc', work_order_line_id: null }],
+    };
+    h.stockFacts = {
+      project: { status: 'Ongoing Project', archived_at: null },
+      siteLocation: { id: 'wh1', name: 'Site one', archivedAt: null },
+      workOrderLines: [{ id: 'l1', boqItemId: 'b1' }],
+      items: [{ id: 'si1', code: 'ROD', name: 'Welding rod', consumable: true }],
+      onHand: [{ itemId: 'si1', qtyOnHand: '10' }],
+    };
+    renderPage();
+    expect(screen.queryByTestId('dsr-stock')).toBeNull();
+  });
+
   it('AC-DSR-005 a validator validates through the RPC', async () => {
     h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance';
     h.m.validate.mutateAsync.mockResolvedValue(undefined);
@@ -473,7 +597,7 @@ describe('site report record', () => {
     const qty = screen.getAllByLabelText(/Quantity/)[0];
     await userEvent.clear(qty);
     await userEvent.type(qty, '0');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(h.m.save.mutateAsync).not.toHaveBeenCalled();
     expect(screen.getByText('More than 0, up to 3 decimals')).toBeInTheDocument();
   });
@@ -498,7 +622,7 @@ describe('site report record', () => {
   it('a validated report offers Correct to a validator, not to its field author', () => {
     h.detail = make('validated', { validated_by: 'fin', validated_at: '2026-03-11T09:00:00Z' });
     renderPage();
-    expect(screen.queryByRole('button', { name: 'Correct' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Report actions' })).toBeNull();
   });
 
   describe('who-next waiting line (FR-WAIT-006; server route over dsr_may_validate)', () => {
@@ -612,12 +736,12 @@ describe('site report record', () => {
       expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     });
 
-    it('non-waiting states show no line and ask for no route (the read is bound to Submitted)', () => {
+    it('non-waiting states make no waiting claim and ask for no route (the read is bound to Submitted)', () => {
       for (const st of ['draft', 'validated', 'returned'] as const) {
         h.detail = make(st);
         h.routeIdCalls = [];
         const { unmount } = renderPage();
-        expect(screen.queryByTestId('dsr-waiting-for')).toBeNull();
+        expect(screen.getByTestId('dsr-waiting-for')).not.toHaveTextContent('Waiting for');
         expect(h.routeIdCalls.length).toBeGreaterThan(0);
         expect(h.routeIdCalls.every((id) => id === null)).toBe(true);
         unmount();
@@ -673,7 +797,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.detail = make('draft');
     renderPage();
     await editQuantity('0');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(h.m.save.mutateAsync).not.toHaveBeenCalled();
     expect(screen.getAllByText('Check the marked fields').length).toBeGreaterThan(0);
     expect(document.activeElement).toBe(screen.getAllByLabelText(/Quantity/)[0]);
@@ -686,7 +810,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValueOnce(make('draft')).mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T11:00:00Z' }));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(await screen.findByTestId('dsr-save-failed')).toHaveTextContent('Not saved. Your changes are kept on this device.');
     expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('12');
     await userEvent.click(within(screen.getByTestId('dsr-save-failed')).getByRole('button', { name: 'Try again' }));
@@ -809,7 +933,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValue(withQuantity('draft', 99, { updated_at: '2026-03-10T11:00:00Z' }));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     const box = await screen.findByTestId('dsr-conflict');
     expect(box).toHaveTextContent('Different in the saved version: progress');
     expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('12');
@@ -819,7 +943,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T12:00:00Z' }));
     await userEvent.click(within(box).getByTestId('dsr-conflict-keep'));
     expect(screen.queryByTestId('dsr-conflict')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     await waitFor(() => expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(2));
     expect(h.m.save.mutateAsync.mock.calls[1][0]).toMatchObject({ expectedRevision: '2026-03-10T11:00:00Z' });
   });
@@ -831,7 +955,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValue(withQuantity('draft', 99, { updated_at: '2026-03-10T11:00:00Z' }));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     await userEvent.click(await screen.findByTestId('dsr-conflict-theirs'));
     expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).toBeNull();
     expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:other-report')).toBe('keep');
@@ -843,7 +967,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T11:00:00Z' }));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     await waitFor(() => expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).toBeNull());
     expect(screen.queryByTestId('dsr-save-failed')).toBeNull();
     expect(screen.queryByTestId('dsr-conflict')).toBeNull();
@@ -855,7 +979,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValue(withQuantity('submitted', 99, { updated_at: '2026-03-10T11:00:00Z' }));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(await screen.findByTestId('dsr-save-failed')).toBeInTheDocument();
     expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).not.toBeNull();
   });
@@ -880,9 +1004,8 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T11:00:00Z' }));
     renderPage();
     await editQuantity('12');
-    const save = screen.getByRole('button', { name: 'Save draft' });
-    await userEvent.click(save);
-    await userEvent.click(save);
+    await chooseReportAction('Save draft');
+    await chooseReportAction('Save draft');
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
     release('r1');
     await waitFor(() => expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).toBeNull());
@@ -897,19 +1020,19 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockRejectedValue(new TypeError('Failed to fetch'));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(await screen.findByTestId('dsr-save-failed')).toHaveTextContent('could not check the report');
     expect(window.localStorage.getItem(KEY)).not.toBeNull();
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
     // The read still fails: the next Save makes no write at all.
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     await waitFor(() => expect(h.getReport.mock.calls.length).toBeGreaterThan(1));
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
     expect(window.localStorage.getItem(KEY)).not.toBeNull();
     // The read works and shows exactly what was sent: confirmed saved, draft cleared, still one write.
     h.getReport.mockReset();
     h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T11:00:00Z' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     await waitFor(() => expect(window.localStorage.getItem(KEY)).toBeNull());
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
   });
@@ -920,10 +1043,10 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     await screen.findByTestId('dsr-save-failed');
     h.getReport.mockResolvedValue(withQuantity('draft', 99, { updated_at: '2026-03-10T11:00:00Z' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(await screen.findByTestId('dsr-conflict')).toHaveTextContent('progress');
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
     expect(window.localStorage.getItem(KEY)).not.toBeNull();
@@ -931,7 +1054,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     // Keeping mine writes once, from the revision just read.
     await userEvent.click(screen.getByTestId('dsr-conflict-keep'));
     h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T12:00:00Z' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     await waitFor(() => expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(2));
     expect(h.m.save.mutateAsync.mock.calls[1][0]).toMatchObject({ expectedRevision: '2026-03-10T11:00:00Z' });
   });
@@ -942,7 +1065,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockRejectedValue(new TypeError('Failed to fetch'));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(await screen.findByTestId('dsr-save-failed')).toBeInTheDocument();
     expect(h.m.save.mutateAsync).not.toHaveBeenCalled();
   });
@@ -954,7 +1077,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.m.save.mutateAsync.mockResolvedValue('r1');
     h.getReport.mockRejectedValue(new TypeError('Failed to fetch'));
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(await screen.findByTestId('dsr-save-failed')).toBeInTheDocument();
     expect(h.m.save.mutateAsync).not.toHaveBeenCalled();
     expect(window.localStorage.getItem(KEY)).not.toBeNull();
@@ -966,9 +1089,78 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValue(withQuantity('draft', 77, { updated_at: '2026-03-10T11:30:00Z' }));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(await screen.findByTestId('dsr-conflict')).toBeInTheDocument();
     expect(window.localStorage.getItem(KEY)).not.toBeNull();
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SiteReportDetail record header', () => {
+  const holder = () => within(screen.getByTestId('record-header')).getByTestId('dsr-waiting-for');
+
+  it('names the author when the org name list has them', () => {
+    h.names = [{ id: 'eng', full_name: 'Ayu Lestari' }];
+    h.detail = make('draft');
+    renderPage();
+    expect(holder()).toHaveTextContent('Held by Ayu Lestari (author). Next: send the report.');
+    h.names = undefined;
+  });
+
+  it('holds a draft with its author and says the next step', () => {
+    h.detail = make('draft');
+    renderPage();
+    expect(holder()).toHaveTextContent('Held by the author. Next: send the report.');
+  });
+
+  it('holds a returned report with its author and says to fix and resend it', () => {
+    h.detail = make('returned', { returned_reason: 'Wrong date' });
+    renderPage();
+    expect(holder()).toHaveTextContent('Held by the author. Next: fix the report and send it again.');
+  });
+
+  it('keeps the waiting route wording on a submitted report inside the held line', () => {
+    h.detail = make('submitted');
+    h.route = { routeKind: 'finance_admin', approvers: [] };
+    renderPage();
+    expect(holder()).toHaveTextContent('Waiting for Finance or Admin. Next: validate the report.');
+  });
+
+  it('says nobody holds a validated report', () => {
+    h.detail = make('validated');
+    renderPage();
+    expect(holder()).toHaveTextContent('Held by no one. No next step.');
+  });
+
+  it('shows the project and date as key facts of the header', () => {
+    h.detail = make('draft');
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByText('Project')).toBeVisible();
+    expect(within(header).getByRole('link', { name: 'Pipeline' })).toHaveAttribute('href', '/projects/p1');
+  });
+
+  it('keeps day revenue as loading or failed in its place, never as a number', () => {
+    h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance'; h.revenuePending = true;
+    const first = renderPage();
+    const fact = within(screen.getByTestId('record-header')).getByText('Day revenue').parentElement!;
+    expect(within(fact).getByRole('status')).toHaveTextContent('Loading');
+    first.unmount();
+    h.revenuePending = false; h.revenueError = true;
+    renderPage();
+    const failed = within(screen.getByTestId('record-header')).getByText('Day revenue').parentElement!;
+    expect(within(failed).getByText('Could not load')).toBeVisible();
+  });
+
+  it('names the hidden day revenue once, with the fix, for a role that cannot see it', () => {
+    h.detail = make('draft');
+    renderPage();
+    expect(within(screen.getByTestId('record-header')).getByTestId('record-header-hidden-line')).toHaveTextContent('figures hidden for your role: Day revenue, Validated to date · Ask an administrator for access');
+  });
+
+  it('draws no hidden-figure line for a role that sees the revenue', () => {
+    h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance';
+    renderPage();
+    expect(within(screen.getByTestId('record-header')).queryByTestId('record-header-hidden-line')).toBeNull();
   });
 });

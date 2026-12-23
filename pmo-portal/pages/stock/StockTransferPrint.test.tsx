@@ -12,7 +12,7 @@ import { orgTermsPlugin } from '@/src/lib/i18n';
 const h = vi.hoisted(() => ({ error: false, retry: vi.fn(), enabled: true, blocks: ['Dispatched by', 'Received by'] }));
 vi.mock('@/src/hooks/useMaterialRequests', () => ({ useDeliveryNoteSettings: () => ({ isPending: false, data: { enabled: h.enabled, signatureBlocks: h.blocks } }) }));
 vi.mock('@/src/hooks/useOrgName', () => ({ useOrgName: () => 'Acme' }));
-vi.mock('@/src/hooks/useStockTransfers', () => ({ useStockTransfer: () => ({ isPending: false, isError: false, data: { id: 't1', number: 'TST-1', fromWarehouseId: 'w1', toWarehouseId: 'w2', note: null, sentAt: '2026-11-20T08:00:00Z', lines: [{ id: 'l1', lineNo: 1, itemId: 'i1', qtySent: '10' }] }, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useStockTransfers', () => ({ useStockTransfer: () => ({ isPending: false, isError: false, data: { id: 't1', number: 'TST-1', fromWarehouseId: 'w1', toWarehouseId: 'w2', note: null, referenceLabel: 'SK-014 · Pipe move order', sentAt: '2026-11-20T08:00:00Z', lines: [{ id: 'l1', lineNo: 1, itemId: 'i1', qtySent: '10' }] }, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockItems: () => ({ isError: h.error, refetch: h.retry, data: [{ id: 'i1', code: 'PIPE', name: 'Pipe', unit_id: 'u1' }] }), useStockUnits: () => ({ isError: h.error, refetch: h.retry, data: [{ id: 'u1', code: 'm' }] }),
   useStockWarehouses: () => ({ isError: h.error, refetch: h.retry, data: [{ id: 'w1', code: 'CEN', name: 'Central store' }, { id: 'w2', code: 'S1', name: 'Site one' }] }),
@@ -32,6 +32,7 @@ describe('StockTransferPrint (#1122 item 7)', () => {
     expect(screen.getAllByText('TST-1').length).toBeGreaterThan(0);
     expect(screen.getByText('PIPE')).toBeInTheDocument();
     expect(screen.getByText('CEN · Central store')).toBeInTheDocument();
+    expect(screen.getByText('SK-014 · Pipe move order')).toBeInTheDocument();
     expect(screen.getByText('Received by')).toBeInTheDocument();
   });
   it('AC-TR-010 shows a renamed term in the title and a renamed role on the signature line', () => {

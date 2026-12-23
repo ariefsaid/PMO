@@ -1,4 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -10,12 +12,13 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 const h = vi.hoisted(() => ({
   canManage: true,
   loaded: true,
+  failed: false,
   target: 75 as number | null,
   mutateAsync: vi.fn(),
 }));
 
 vi.mock('@/src/hooks/useAttendanceRate', () => ({
-  useAttendanceTarget: () => ({ data: h.target, isSuccess: h.loaded, isError: false, refetch: vi.fn() }),
+  useAttendanceTarget: () => ({ data: h.failed ? undefined : h.target, isSuccess: h.loaded && !h.failed, isError: h.failed, refetch: vi.fn() }),
   useSetAttendanceTarget: () => ({ mutateAsync: h.mutateAsync, isPending: false }),
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canManage }));
@@ -26,6 +29,7 @@ const renderPanel = () => render(<ToastProvider><OrgAttendanceTarget /></ToastPr
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.failed = false;
   h.canManage = true;
   h.loaded = true;
   h.target = 75;
@@ -84,6 +88,38 @@ describe('attendance target setting (#2706)', () => {
     expect(screen.getByText(message)).toBeInTheDocument();
   });
 
+  describe('in the viewer number convention', () => {
+    afterEach(() => resetActiveLocale());
+    it.each([['id-ID', '92,25', 92.25], ['en-US', '92.25', 92.25]])('%s: the target typed "%s" is saved as %s', async (numberLocale, typed, saved) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+      const user = userEvent.setup();
+      renderPanel();
+      const field = screen.getByLabelText('Target rate (%)');
+      await user.clear(field);
+      await user.type(field, typed);
+      await user.click(screen.getByRole('button', { name: 'Save target' }));
+      expect(h.mutateAsync).toHaveBeenCalledWith(saved);
+    });
+    it.each([['id-ID', '92.25'], ['en-US', '92,25']])('%s: the target typed in the other convention ("%s") is refused without writing', async (numberLocale, typed) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+      const user = userEvent.setup();
+      renderPanel();
+      const field = screen.getByLabelText('Target rate (%)');
+      await user.clear(field);
+      await user.type(field, typed);
+      await user.click(screen.getByRole('button', { name: 'Save target' }));
+      expect(h.mutateAsync).not.toHaveBeenCalled();
+      expect(screen.getByText('The target runs from 0 to 100.')).toBeInTheDocument();
+    });
+    it.each([['id-ID', '92,5'], ['en-US', '92.5']])('%s: a stored target of 92.5 is shown as "%s", a figure the field reads back as 92.5', async (numberLocale, shown) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+      h.target = 92.5;
+      renderPanel();
+      expect(screen.getByLabelText('Target rate (%)')).toHaveValue(shown);
+      expect(screen.queryByText('The target runs from 0 to 100.')).toBeNull();
+    });
+  });
+
   it('AC-ATR-009 an Admin sees the saved target and saves a new one', async () => {
     const user = userEvent.setup();
     renderPanel();
@@ -125,5 +161,77 @@ describe('attendance target setting (#2706)', () => {
     h.canManage = false;
     renderPanel();
     expect(screen.queryByText('Attendance target')).toBeNull();
+  });
+});
+
+describe('shared attendance target drafts', () => {
+  const panel = () => <ToastProvider><SettingsSaveProvider><OrgAttendanceTarget /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>;
+
+  it('stages turning off, resets, and keeps the draft until a successful retry', async () => {
+    const user = userEvent.setup();
+    render(panel());
+    const field = screen.getByLabelText('Target rate (%)');
+    expect(screen.queryByRole('button', { name: 'Save target' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Turn off' }));
+    expect(field).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(field).toHaveValue('75');
+    await user.click(screen.getByRole('button', { name: 'Turn off' }));
+    await user.type(field, '{Enter}');
+    expect(h.mutateAsync).not.toHaveBeenCalled();
+    h.mutateAsync.mockRejectedValueOnce(new Error('Target write failed'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Target write failed')).toBeInTheDocument();
+    expect(field).toHaveValue('');
+    h.mutateAsync.mockImplementationOnce(async () => { h.target = null; });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.mutateAsync).toHaveBeenCalledTimes(2);
+    expect(h.mutateAsync).toHaveBeenLastCalledWith(null);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('keeps Turn off registered for reset during a failed refresh', async () => {
+    const user = userEvent.setup();
+    const view = render(panel());
+    await user.click(screen.getByRole('button', { name: 'Turn off' }));
+    h.failed = true;
+    view.rerender(panel());
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    h.failed = false;
+    view.rerender(panel());
+    expect(screen.getByLabelText('Target rate (%)')).toHaveValue('75');
+    expect(h.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('blocks invalid drafts and waits for the loaded target before saving', async () => {
+    const user = userEvent.setup();
+    h.loaded = false;
+    const view = render(panel());
+    const field = screen.getByLabelText('Target rate (%)');
+    await user.clear(field);
+    await user.type(field, '92.255');
+    expect(screen.getByText('Give the target at most two decimals.')).toBeVisible();
+    await user.keyboard('{Backspace}');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    h.loaded = true;
+    view.rerender(panel());
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.mutateAsync).toHaveBeenCalledWith(92.25);
+  });
+
+  it('marks a staged attendance target and clears the mark on Reset without writing', async () => {
+    h.canManage = true; h.target = 75; h.mutateAsync.mockReset();
+    render(<ToastProvider><SettingsSaveProvider><OrgAttendanceTarget /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>);
+    const field = screen.getByLabelText('Target rate (%)');
+    await userEvent.clear(field);
+    await userEvent.type(field, '90');
+    expect(screen.getByText('Changed')).toBeVisible();
+    expect(h.mutateAsync).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+    expect(field).toHaveValue('75');
+    expect(h.mutateAsync).not.toHaveBeenCalled();
   });
 });

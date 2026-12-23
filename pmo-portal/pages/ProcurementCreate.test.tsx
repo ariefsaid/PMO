@@ -145,7 +145,7 @@ describe('AC-PROC1 one-page request creation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add line item' }));
     expect(screen.getAllByText('Unknown')).toHaveLength(4);
     expect(screen.queryByText(/\$200/)).not.toBeInTheDocument();
-    expect(screen.getByText("Couldn't load your organisation's currency.")).toBeVisible();
+    expect(screen.getByText("Your organisation's currency could not be loaded.")).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(mocks.orgFxContext.refetch).toHaveBeenCalledTimes(1);
     fireEvent.change(screen.getByLabelText(/title/i), { target: { value: 'Steel request' } });
@@ -309,14 +309,19 @@ describe('AC-PROC1 one-page request creation', () => {
     expect(mocks.createAtomic).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps Save in the form footer while Change type sits beside the page title', () => {
+  it('keeps Save in the shared FormBar while Change type sits beside the page title', () => {
     renderCreate();
+    const bar = screen.getByTestId('form-bar');
     const saves = screen.getAllByRole('button', { name: 'Save draft' });
     expect(saves).toHaveLength(1);
     expect(saves[0]).toHaveAttribute('type', 'submit');
-    const footer = screen.getByTestId('form-footer');
-    expect(footer).toContainElement(saves[0]);
-    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(bar).toContainElement(saves[0]);
+    expect(saves[0]).toBeDisabled();
+    expect(within(bar).getByTestId('form-bar-reason')).toHaveTextContent('Enter a title first');
+    expect(saves[0]).toHaveAccessibleDescription('Enter a title first');
+    const cancel = within(bar).getByRole('button', { name: 'Cancel' });
+    expect(cancel).toBeEnabled();
+    expect(cancel.className).toContain('hover:bg-muted');
     // DOM order: Cancel precedes the primary, so the primary is first from the right.
     expect(cancel.compareDocumentPosition(saves[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const header = screen.getByRole('heading', { name: /new procurement/i }).closest('header');
@@ -324,6 +329,10 @@ describe('AC-PROC1 one-page request creation', () => {
     expect(within(header as HTMLElement).getAllByRole('button')).toHaveLength(1);
     expect(within(header as HTMLElement).getByRole('button', { name: 'Change type' })).toBeVisible();
     expect(within(header as HTMLElement).queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/title/i), { target: { value: 'Office supplies' } });
+    expect(saves[0]).toBeEnabled();
+    expect(screen.queryByTestId('form-bar-reason')).not.toBeInTheDocument();
   });
 
   it('retries an uncertain save with the same header and line IDs', async () => {
@@ -413,8 +422,8 @@ describe('AC-PROC1 one-page request creation', () => {
       expect(within(estimate).getByText('—')).toBeVisible();
       expect(within(estimate).queryByText('Description')).not.toBeInTheDocument();
       expect(within(estimate).queryByText('Line total')).not.toBeInTheDocument();
-      const footer = screen.getByTestId('form-footer');
-      expect(estimate.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const bar = screen.getByTestId('form-bar');
+      expect(estimate.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalWidth });
       Object.defineProperty(window, 'matchMedia', { configurable: true, value: originalMatchMedia });
@@ -606,9 +615,14 @@ describe('AC-PROC1 one-page request creation', () => {
     expect(mocks.navigate).toHaveBeenLastCalledWith('/procurement');
   });
 
-  it('AC-PROC1-004 required title error is inline and blocks creation', () => {
+  it('AC-PROC1-004 disables Save with a missing-title reason when empty and validates inline on submit', () => {
     renderCreate();
-    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    const bar = screen.getByTestId('form-bar');
+    const save = within(bar).getByRole('button', { name: 'Save draft' });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription('Enter a title first');
+
+    fireEvent.submit(save.closest('form')!);
     expect(screen.getByText('A procurement title is required.')).toBeVisible();
     expect(mocks.createRequest).not.toHaveBeenCalled();
   });
@@ -797,6 +811,9 @@ describe('AC-PROC1 one-page request creation', () => {
     fireEvent.change(screen.getByLabelText(/title/i), { target: { value: 'Office supplies' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(mocks.createAtomic).toHaveBeenCalled());
+    const bar = screen.getByTestId('form-bar');
+    expect(within(bar).getByTestId('button-spinner')).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Cancel' })).toBeDisabled();
     expect(screen.getByRole('button', { name: /add line item/i })).toBeDisabled();
     resolveSave({ id: 'new-id' });
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/procurement/new-id', { replace: true }));

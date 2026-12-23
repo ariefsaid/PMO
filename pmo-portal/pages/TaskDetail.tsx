@@ -93,7 +93,7 @@ const TaskDetail: React.FC = () => {
 
   const backLabel = returnPath?.startsWith('/my-tasks')
     ? tCommon('nav.myTasks', 'My tasks')
-    : tTasks('detail.backToTasks', 'Back to tasks');
+    : tTasks('detail.backToTasks', 'tasks');
 
   const goBack = () => {
     if (returnPath) {
@@ -160,7 +160,7 @@ const TaskDetail: React.FC = () => {
         <BackBar label={backLabel} phoneOnly onBack={goBack} />
         <ListState
           variant="error"
-          title={tTasks('detail.loadFailed', "We couldn't load this task.")}
+          title={tTasks('detail.loadFailed', 'This task could not be loaded.')}
           titleAsPageHeading
           onRetry={() => void taskQuery.refetch()}
         />

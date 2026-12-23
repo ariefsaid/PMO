@@ -19,7 +19,7 @@
     "sendFailedBody": "Jurnal sudah disetujui. Pengiriman ke buku besar gagal; kirim lagi."
   },
   "detail": {
-    "error": "Jurnal ini tidak dapat dimuat",
+    "error": "Jurnal ini tidak dapat dimuat.",
     "ledgerDate": "Tanggal di buku besar",
     "ledgerRef": "Referensi buku besar",
     "noLines": "Belum ada baris",
@@ -70,14 +70,19 @@
     "taxDeposit": "Setoran pajak"
   },
   "list": {
+    "listCount_one": "{{count}} jurnal",
+    "listCount_other": "{{count}} jurnal",
+    "listCountFiltered_one": "{{matching}} dari {{total}} jurnal",
+    "listCountFiltered_other": "{{matching}} dari {{total}} jurnal",
+
     "origin": "Sumber",
     "emptySub": "Jurnal untuk tanggal yang dipilih akan muncul di sini.",
     "searchPlaceholder": "Cari jurnal…",
     "searchAria": "Cari jurnal",
-    "noMatch": "Tidak ada jurnal yang cocok dengan pencarian ini",
+    "recordName": "jurnal",
     "date": "Tanggal",
     "empty": "Tidak ada jurnal pada tanggal ini",
-    "error": "Jurnal tidak dapat dimuat",
+    "error": "Jurnal tidak dapat dimuat.",
     "errorSub": "Permintaan gagal. Periksa koneksi Anda lalu coba lagi.",
     "from": "Dari",
     "memo": "Keterangan",
@@ -87,6 +92,7 @@
     "title": "Jurnal",
     "export": "Ekspor",
     "period": "Periode",
+    "groupBy": "Kelompokkan menurut",
     "groupNone": "Tidak ada",
     "other": "Lainnya",
     "to": "Sampai",

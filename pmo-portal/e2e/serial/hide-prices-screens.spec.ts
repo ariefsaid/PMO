@@ -100,6 +100,8 @@ test('Admin hides purchase and stock prices from a requester while a procurement
     await adminPage.goto('/administration/accounting#org-hide-prices');
     const card = adminPage.locator('#org-hide-prices');
     await card.getByRole('button', { name: 'Hide prices from requesters', exact: true }).click();
+    await adminPage.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect(adminPage.getByRole('button', { name: 'Reset', exact: true })).toHaveCount(0);
     await expect(card.getByRole('button', { name: 'Show prices to requesters again' })).toBeVisible();
 
     await pinLocale(requesterPage, () => requesterLocale);
@@ -117,7 +119,7 @@ test('Admin hides purchase and stock prices from a requester while a procurement
         const itemDescriptionLabel = locale === 'id' ? 'Deskripsi item baru' : 'New item description';
         const itemDescription = requesterPage.getByLabel(itemDescriptionLabel);
         await expect(itemDescription).toBeVisible();
-        await expect(requesterPage.getByRole('alert').filter({ hasText: /load this order|memuat tanggal kebutuhan/i })).not.toBeVisible({ timeout: 20_000 });
+        await expect(requesterPage.getByRole('alert').filter({ hasText: /could not be loaded|tidak dapat dimuat/i })).not.toBeVisible({ timeout: 20_000 });
         if (width === 390) await itemDescription.scrollIntoViewIfNeeded();
         if (locale === 'en') {
           const orderDate = requesterPage.getByLabel('Order needed by');
@@ -148,7 +150,10 @@ test('Admin hides purchase and stock prices from a requester while a procurement
 
         await requesterPage.goto(receiptUrl);
         await expect(requesterPage.getByText(item.code, { exact: true }).first()).toBeVisible({ timeout: 20_000 });
-        await expect(requesterPage.getByText(translatedReason, { exact: true })).toHaveCount(1, { timeout: 20_000 });
+        // The record header names the hidden figure and who can give access.
+        const hiddenLine = requesterPage.getByTestId('record-header-hidden-line');
+        await expect(hiddenLine).toBeVisible({ timeout: 20_000 });
+        await expect(hiddenLine).toHaveText(locale === 'id' ? /^1 angka disembunyikan untuk peran Anda: Nilai · Minta akses kepada administrator$/ : /^1 figure hidden for your role: Value · Ask an administrator for access$/);
         await expect(requesterPage.getByText(stockPrice)).toHaveCount(0);
         await capture(requesterPage, 'stock-receipt', locale);
       }

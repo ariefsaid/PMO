@@ -1,10 +1,12 @@
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
@@ -15,6 +17,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { HandoverCapture } from '@/src/components/stock/HandoverCapture';
@@ -29,11 +32,11 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useDeliveryNoteSettings } from '@/src/hooks/useMaterialRequests';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { useProofStatus, useStockTransfer, useTransferConfirmations, useTransferRefresh, useTransferSettings } from '@/src/hooks/useStockTransfers';
-import { useOperationalWaitingRoute, operationalWaitingForText } from '@/src/hooks/useOperationalWaitingRoute';
+import { useOperationalWaitingRoute } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { formatDecisionDateTime } from '@/src/lib/format';
 import { TRANSFER_VARIANT, openShortfalls } from './transferStatus';
-import { formatQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, parseQuantity, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { SHORT_REASONS } from '@/src/lib/stockShortReasons';
 import { stockTransfersRepository as repo, type HandoverStage, type ProofRule, type QualityResult, type ShortReasonCode, type ShortResolution, type StockTransfer, type StockTransferLine } from '@/src/lib/repositories/stockTransfers';
@@ -78,6 +81,8 @@ const StockTransferDetail: React.FC = () => {
   const supervisedSites = useMySupervisedSites();
   const may = usePermission();
   const [counts, setCounts] = useState<Record<string, Count>>({});
+  // STO-3 and CF-SK-2 in a two-step transfer: the receiver's first count starts the job, the receipt finishes it.
+  const jobStarted = useRef(false);
   const [handover, setHandover] = useState<HandoverValue>(emptyHandover());
   const [withHandover, setWithHandover] = useState(false);
   const [late, setLate] = useState<HandoverValue>(emptyHandover());
@@ -111,8 +116,11 @@ const StockTransferDetail: React.FC = () => {
   const myCount = siteCounts.find((c) => c.countedBy === me?.id);
   const siteLine = (l: StockTransferLine) => siteCounts.at(-1)?.lines.find((x) => x.lineId === l.id);
   const countOf = (l: StockTransferLine): Count => counts[l.id]
-    ?? { counted: siteLine(l)?.counted ?? l.qtySent, accepted: siteLine(l)?.accepted ?? l.qtySent, reason: '', quality: '' };
-  const setCount = (l: StockTransferLine, patch: Partial<Count>) => setCounts((c) => ({ ...c, [l.id]: { ...countOf(l), ...patch } }));
+    ?? { counted: unitCostFieldText(String(siteLine(l)?.counted ?? l.qtySent)), accepted: unitCostFieldText(String(siteLine(l)?.accepted ?? l.qtySent)), reason: '', quality: '' };
+  const setCount = (l: StockTransferLine, patch: Partial<Count>) => {
+    if (!countOnly && !jobStarted.current) { jobStarted.current = true; safeTrack(() => trackJobStarted('STO-3', 'CF-SK-2')); }
+    setCounts((c) => ({ ...c, [l.id]: { ...countOf(l), ...patch } }));
+  };
   const rules = new Set<ProofRule>(transfer.lines.map((l) => { const tag = tagById.get(itemById.get(l.itemId)?.tag_id ?? ''); return l.proofRule ?? (tag ? ruleOf(tag as never) : 'none'); }).filter((r) => r !== 'none'));
   const needsProof = rules.size > 0;
   const blocking = needsProof && settings.data?.proofTiming !== 'may_follow';
@@ -132,7 +140,6 @@ const StockTransferDetail: React.FC = () => {
   const waitingOthers = waitingRoute.data
     ? { approvers: waitingRoute.data.approvers.filter((p) => p.id !== transfer.toUserId), routeKind: waitingRoute.data.routeKind }
     : undefined;
-  const waitingText = operationalWaitingForText(waitingOthers, t, { roleLabel, empty: 'none' });
   // An error is surfaced whenever the read failed: the summary names only the addressed person, so the extra people
   // are unknown until the read succeeds.
   const waitingFailed = waitingRoute.isError;
@@ -142,16 +149,27 @@ const StockTransferDetail: React.FC = () => {
     try { await fn(); await refresh(); toast(done, '', 'success'); setReason(''); setReasonCode(''); setWithHandover(false); setHandover(emptyHandover()); setLate(emptyHandover()); return true; }
     catch (err) { setError(errorText(err)); return false; } finally { setBusy(false); }
   };
-  const receive = () => run(async () => {
+  const receive = async () => {
+    // A receiver who confirms the default counts never called setCount, so the start is sent here.
+    if (!countOnly && !jobStarted.current) { jobStarted.current = true; safeTrack(() => trackJobStarted('STO-3', 'CF-SK-2')); }
+    const ok = await receiveRun();
+    // A site supervisor's count-only record is not the receipt, so it sends no done.
+    if (ok && !countOnly) safeTrack(() => trackJobDone('STO-3', 'CF-SK-2'));
+    return ok;
+  };
+  const receiveRun = () => run(async () => {
     const confirmation = withHandover ? await buildConfirmation(me!.org_id, transfer.id, handover, 'receive') : null;
-    await repo.receive(transfer.id, transfer.lines.map((l) => { const c = countOf(l); return { lineId: l.id, counted: normalizeDecimal(c.counted), accepted: normalizeDecimal(c.accepted), rejectReason: c.reason, qualityResult: c.quality === '' ? null : c.quality }; }), confirmation);
+    await repo.receive(transfer.id, transfer.lines.map((l) => { const c = countOf(l); return { lineId: l.id, counted: readQuantity(c.counted), accepted: readQuantity(c.accepted), rejectReason: c.reason, qualityResult: c.quality === '' ? null : c.quality }; }), confirmation);
   }, countOnly ? t('transfers.countRecordedToast') : t('transfers.receivedToast'));
   const lateStage: HandoverStage = transfer.status === 'Sent' ? 'send' : 'receive';
   const addProof = () => run(async () => {
     const stage = lateStage;
     await repo.recordHandover(transfer.id, { ...(await buildConfirmation(me!.org_id, transfer.id, late, stage)), stage });
   }, t('transfers.proofAddedToast'));
-  const valid = transfer.lines.every((l) => { const c = countOf(l); return c.counted !== '' && c.accepted !== '' && (!(l.needsQualityCheck ?? flagged(itemById.get(l.itemId))) || c.quality !== ''); });
+  // Text that is not a quantity in the viewer's number convention blocks the receipt and is named at its field.
+  const readable = (v: string) => { const p = parseQuantity(v); return p !== null && p !== ''; };
+  const refused = (v: string) => v.trim() !== '' && parseQuantity(v) === null ? t('form.errors.quantity') : undefined;
+  const valid = transfer.lines.every((l) => { const c = countOf(l); return readable(c.counted) && readable(c.accepted) && (!(l.needsQualityCheck ?? flagged(itemById.get(l.itemId))) || c.quality !== ''); });
   const canSubmit = valid && !busy && (countOnly || ((!withHandover || isHandoverComplete(handover, photosRequired)) && (!blocking || (withHandover && isHandoverComplete(handover, photosRequired)))));
 
   const unitOf = (l: StockTransferLine) => unitCode.get(itemById.get(l.itemId)?.unit_id ?? '') ?? '';
@@ -159,8 +177,8 @@ const StockTransferDetail: React.FC = () => {
     ? <span className="text-muted-foreground">—</span>
     : <span className="whitespace-nowrap tabular-nums">{formatQuantity(v, loc)}{unitOf(l) && <span className="text-muted-foreground"> {unitOf(l)}</span>}</span>;
   const receiving = transfer.status === 'Sent' && !viewOnly && canCount && !(countOnly && myCount);
-  const rejectedOf = (c: Count) => Number(normalizeDecimal(c.counted) || 0) - Number(normalizeDecimal(c.accepted) || 0);
-  const shortOf = (l: StockTransferLine, c: Count) => Number(l.qtySent) - Number(normalizeDecimal(c.counted) || 0);
+  const rejectedOf = (c: Count) => Number(readQuantity(c.counted) || 0) - Number(readQuantity(c.accepted) || 0);
+  const shortOf = (l: StockTransferLine, c: Count) => Number(l.qtySent) - Number(readQuantity(c.counted) || 0);
   const flaggedLine = (l: StockTransferLine) => l.needsQualityCheck ?? flagged(itemById.get(l.itemId));
   const unitSlot = (l: StockTransferLine) => <span className="w-8 shrink-0 text-left text-control text-muted-foreground">{unitOf(l)}</span>;
   const lineColumn: Column<StockTransferLine> = { key: 'item', header: t('form.item'), rowHeader: true, cell: (l) => <span className="break-words font-medium text-foreground">{item(l)}</span> };
@@ -168,10 +186,10 @@ const StockTransferDetail: React.FC = () => {
   // Receiving: one row per line, the two counts as inputs on one right edge; the unit sits after each input.
   const receiveColumns: Column<StockTransferLine>[] = [lineColumn, sentColumn,
     { key: 'counted', header: t('transfers.counted'), align: 'num', keepWhenBlank: true, size: 168, cell: (l) => { const c = countOf(l); return <span className="inline-flex flex-nowrap items-center justify-end gap-2 align-middle">
-      <TextField id={`counted-${l.id}`} hideLabel label={t('transfers.counted')} inputMode="decimal" value={c.counted} onChange={(v) => setCount(l, { counted: v, accepted: c.accepted === c.counted ? v : c.accepted })} required wrapperClassName="w-24" className="text-right tabular-nums" />
+      <TextField id={`counted-${l.id}`} hideLabel label={t('transfers.counted')} inputMode="decimal" value={c.counted} error={refused(c.counted)} onChange={(v) => setCount(l, { counted: v, accepted: c.accepted === c.counted ? v : c.accepted })} required wrapperClassName="w-24" className="text-right tabular-nums" />
       {unitSlot(l)}</span>; } },
     { key: 'accepted', header: t('transfers.accepted'), align: 'num', keepWhenBlank: true, size: 168, cell: (l) => { const c = countOf(l); return <span className="inline-flex flex-nowrap items-center justify-end gap-2 align-middle">
-      <TextField id={`accepted-${l.id}`} hideLabel label={t('transfers.accepted')} inputMode="decimal" value={c.accepted} onChange={(v) => setCount(l, { accepted: v })} required wrapperClassName="w-24" className="text-right tabular-nums" />
+      <TextField id={`accepted-${l.id}`} hideLabel label={t('transfers.accepted')} inputMode="decimal" value={c.accepted} error={refused(c.accepted)} onChange={(v) => setCount(l, { accepted: v })} required wrapperClassName="w-24" className="text-right tabular-nums" />
       {unitSlot(l)}</span>; } },
   ];
   // On record: sent, counted, accepted and rejected each in their own column; the reason and the shortfall's outcome as text.
@@ -189,22 +207,27 @@ const StockTransferDetail: React.FC = () => {
   ];
   const checks = receiving ? transfer.lines.filter((l) => rejectedOf(countOf(l)) > 0 || flaggedLine(l) || shortOf(l, countOf(l)) > 0) : [];
   const recallItems = transfer.status === 'Sent' && !viewOnly && (mine || isAdmin) ? [{ key: 'recall', label: t('transfers.recallAction'), danger: true, onSelect: () => { setError(''); setRecalling(true); } }] : [];
-  const facts = (
-    <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-      <span className="text-foreground">{wh(transfer.fromWarehouseId)} → {wh(transfer.toWarehouseId)}</span>
-      <span>{t('transfers.sentBy', { name: person(transfer.sentBy), at: formatDecisionDateTime(new Date(transfer.sentAt)) })}</span>
-      {transfer.toUserId && <span>{t('transfers.addressedTo', { name: person(transfer.toUserId) })}</span>}
-      {transfer.status === 'Sent' && waitingFailed && (
-        <span data-testid="transfer-waiting">
-          <button type="button" onClick={() => void waitingRoute.refetch()} className="font-medium text-primary-text hover:underline">{t('actions.retry')}</button>
-        </span>
-      )}
-      {transfer.status === 'Sent' && waitingText && <span data-testid="transfer-waiting">{waitingText}</span>}
-      {transfer.receivedAt && <span>{t('transfers.receivedBy', { name: person(transfer.receivedBy), at: formatDecisionDateTime(new Date(transfer.receivedAt)) })}</span>}
-      {transfer.cancelReason && <span className="text-foreground">{t('transfers.recalled', { reason: transfer.cancelReason })}</span>}
-      {proofRow && <span className="font-medium text-foreground">{proofRow.proofStatus === 'complete' ? t('proof.complete') : t('proof.outstandingMissing', { missing: proofRow.missing?.split(',').map((m) => t(`proof.rule.${m}`)).join(', ') })}</span>}
-      {transfer.note && <span>{t('form.note')}: {transfer.note}</span>}
-    </span>
+  // Held line: a Sent transfer is held by its addressed receiver and the keepers the database names for the receipt.
+  const heldNames = [...new Set([person(transfer.toUserId), ...(waitingOthers?.approvers ?? []).map((p) => p.name.trim())].filter(Boolean))];
+  const heldRoles = [...new Set((waitingOthers?.approvers ?? []).map((p) => (p.role ? roleLabel(p.role) : '')).filter(Boolean))];
+  const separator = t('transfers.holder.or', ' or ');
+  let holderProps: RecordHolderLineProps = {};
+  if (transfer.status === 'Sent') {
+    holderProps = waitingFailed ? { state: 'failed', onRetry: () => void waitingRoute.refetch() }
+      : waitingRoute.isPending ? { state: 'loading' }
+        : { holder: heldNames.length ? [heldNames.join(separator), heldRoles.join(separator)].filter(Boolean).join(', ') : undefined, next: t('transfers.holder.nextReceive', 'receive and count the delivery.') };
+  } else if (transfer.status === 'Received' && openShort.length > 0) {
+    holderProps = { next: t('transfers.holder.nextShortfall', 'settle the shortfall.') };
+  }
+  const notes = (
+    <>
+      {transfer.receivedAt && <p>{t('transfers.receivedBy', { name: person(transfer.receivedBy), at: formatDecisionDateTime(new Date(transfer.receivedAt)) })}</p>}
+      {proofRow && <p className="font-medium text-foreground">{proofRow.proofStatus === 'complete' ? t('proof.complete') : t('proof.outstandingMissing', { missing: proofRow.missing?.split(',').map((m) => t(`proof.rule.${m}`)).join(', ') })}</p>}
+      {transfer.referenceLabel && <p>{t('transfers.reference.detail')}: {transfer.referenceDocument
+        ? <Link className="font-medium text-primary-text hover:underline" to={`/projects/${transfer.referenceDocument.projectId}/documents?open=${transfer.referenceDocument.id}`}>{transfer.referenceLabel}</Link>
+        : transfer.referenceLabel}</p>}
+      {transfer.note && <p>{t('form.note')}: {transfer.note}</p>}
+    </>
   );
 
   return (
@@ -216,12 +239,25 @@ const StockTransferDetail: React.FC = () => {
         <RecordHeader
           panelInset
           clampNameOnMobile
-          name={`${t('transfers.detailTitle')} ${transfer.number}`}
+          name={t('transfers.detailTitle')}
           status={<StatusPill variant={TRANSFER_VARIANT[transfer.status]}>{t(`transfers.status.${transfer.status}`)}</StatusPill>}
-          meta={facts}
-          actions={deliveryNotes.data?.enabled ? <Link to={`/stock/transfers/${transfer.id}/print`} className={buttonClasses('outline')}><Icon name="doc" />{t('transfers.print.action')}</Link> : undefined}
-          menuItems={recallItems}
-        />
+          meta={transfer.number}
+          leading={transfer.cancelReason ? <StatusNotice tone="warning" role="status">{t('transfers.recalled', { reason: transfer.cancelReason })}</StatusNotice> : undefined}
+          holder={<RecordHolderLine testId="transfer-waiting" {...holderProps} />}
+          stats={[
+            { label: t('form.fromWarehouse'), value: wh(transfer.fromWarehouseId) },
+            { label: t('form.toWarehouse'), value: wh(transfer.toWarehouseId) },
+            { label: t('transfers.sentFact'), value: t('transfers.sentBy', { name: person(transfer.sentBy), at: formatDecisionDateTime(new Date(transfer.sentAt)) }) },
+            ...(transfer.toUserId ? [{ label: t('transfers.addressedFact'), value: t('transfers.addressedTo', { name: person(transfer.toUserId) }) }] : []),
+          ]}
+          showAllStats
+          dockPrimaryOnMobile mobilePrimaryHidden={recalling}
+          primaryAction={!receiving && deliveryNotes.data?.enabled ? <Link to={`/stock/transfers/${transfer.id}/print`} className={buttonClasses('primary')}><Icon name="doc" />{t('transfers.print.action')}</Link> : undefined}
+          menuItems={[
+            ...(receiving && deliveryNotes.data?.enabled ? [{ key: 'print', label: t('transfers.print.action'), onSelect: () => navigate(`/stock/transfers/${transfer.id}/print`) }] : []),
+            ...recallItems,
+          ]}
+        >{notes}</RecordHeader>
       </section>}
       items={[{ value: 'transfer', label: t('transfers.summary') }]}
       value="transfer"

@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { openingFocusDone } from '@/test/openingFocus';
 import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import userEvent from '@testing-library/user-event';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 /** AC-SRC-007: a foreman's new report defaults to the crew they lead; any crew or none can be chosen (docs/specs/site-report-crew-link.spec.md). */
@@ -89,6 +91,19 @@ describe('NewSiteReportDialog crew', () => {
     expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveTextContent('No crew');
   });
 
+  it('a work date after today keeps Start report on; a press shows the message at the field, focuses it and saves nothing', async () => {
+    const { user } = await open();
+    await openingFocusDone();
+    const date = screen.getByLabelText(/Work date/);
+    fireEvent.change(date, { target: { value: '2099-01-01' } });
+    const start = screen.getByRole('button', { name: 'Start report' });
+    expect(start).toBeEnabled();
+    await user.click(start);
+    expect(h.save).not.toHaveBeenCalled();
+    expect(screen.getAllByText('The work date cannot be in the future.').length).toBeGreaterThan(0);
+    await waitFor(() => expect(date).toHaveFocus());
+  });
+
   it('AC-SRC-008 a new report can name a person when no crew applies', async () => {
     const { user } = await open();
     await clearField(user, /Clear crew/i);
@@ -118,7 +133,7 @@ describe('NewSiteReportDialog crew read states', () => {
     const user = userEvent.setup();
     view();
     expect(screen.getByRole('combobox', { name: /Crew/ })).toBeInTheDocument();
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load crews.");
+    expect(await screen.findByRole('alert')).toHaveTextContent('Crews could not be loaded.');
     await user.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('combobox', { name: /Crew/ }));
@@ -358,5 +373,14 @@ describe('NewSiteReportDialog interruption (#3570)', () => {
     await waitFor(() => expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveTextContent('WO-1 · Pipe run'));
     expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveTextContent('No crew');
     await waitFor(() => expect(screen.getByRole('combobox', { name: /Person/ })).toHaveTextContent('Roster person'));
+  });
+});
+
+describe('E13 CF-FC-1 start at the new report dialog', () => {
+  beforeEach(() => resetJobTap());
+
+  it('starts once when the dialog opens, and the dialog itself sends no done (the report form does)', async () => {
+    render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
+    expect(jobTap()).toEqual(['started:CF-FC-1']);
   });
 });

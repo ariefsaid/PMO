@@ -1,9 +1,10 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import ProjectSections from '../ProjectSections';
+import { PROJECT_TAB_CHUNKS } from '../lazyProjectChunks';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 
 const state = vi.hoisted(() => ({
@@ -58,7 +59,6 @@ vi.mock('@/src/hooks/useProjectPosition', () => ({
 }));
 vi.mock('../ProjectAttention', () => ({ ProjectAttention: () => <section aria-label="Project attention" /> }));
 vi.mock('../ProjectActivity', () => ({
-  ActivityFooter: () => null,
   MyOpenTasks: () => null,
   ProjectActivity: () => null,
   ProjectSideActivity: () => null,
@@ -85,6 +85,11 @@ const project = {
   id: 'p1', name: 'Alpha', code: 'A-1', status: 'Ongoing Project', currency: 'USD',
   contract_value: 10_000, project_manager_id: 'u-pm', client_id: null, tax_treatment: 'exclusive',
 } as unknown as ProjectWithRefs;
+
+// Load the contract modules before measuring viewport mounting. The billing data can still suspend.
+beforeAll(async () => {
+  await Promise.all(PROJECT_TAB_CHUNKS.contract?.map((chunk) => chunk.preload()) ?? []);
+});
 
 beforeEach(() => {
   state.billingPending = false;

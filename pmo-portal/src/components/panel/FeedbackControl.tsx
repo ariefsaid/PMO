@@ -28,12 +28,14 @@ interface FeedbackControlProps {
   /** The run this response belongs to; joins the rating to its AI trace (FR-PHO-005). */
   runId: string;
   onRate: (eventId: string, rating: 'up' | 'down', reason?: DownvoteReason) => void;
+  text?: string;
+  onRetry?: () => void;
 }
 
 const thumbButtonClasses =
-  'rounded-md px-1.5 py-0.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  'grid size-7 place-items-center rounded-badge text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-export const FeedbackControl: React.FC<FeedbackControlProps> = ({ eventId, runId, onRate }) => {
+export const FeedbackControl: React.FC<FeedbackControlProps> = ({ eventId, runId, onRate, text = '', onRetry }) => {
   const { t } = useTranslation('assistantPanel');
   const [rating, setRating] = useState<'up' | 'down' | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -59,9 +61,17 @@ export const FeedbackControl: React.FC<FeedbackControlProps> = ({ eventId, runId
     safeTrack(() => askWhatWentWrong(runId, `[data-feedback-event="${anchorId}"]`));
   };
 
+  const handleCopy = () => {
+    if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(text).catch(() => {});
+  };
+
   return (
     <div className="mt-1 flex flex-col gap-1" data-feedback-event={anchorId}>
-      <div className="-ml-1.5 flex items-center gap-1">
+      <div className="flex items-center gap-1">
+        <button type="button" onClick={handleCopy} aria-label={t('copy', 'Copy')} title={t('copy', 'Copy')} className={thumbButtonClasses}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>
+        </button>
+        {onRetry && <button type="button" onClick={onRetry} aria-label={t('retry', 'Retry')} title={t('retry', 'Retry')} className={thumbButtonClasses}><svg aria-hidden="true" viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>}
         <button
           type="button"
           onClick={handleUp}
@@ -69,7 +79,7 @@ export const FeedbackControl: React.FC<FeedbackControlProps> = ({ eventId, runId
           aria-pressed={rating === 'up'}
           className={thumbButtonClasses}
         >
-          {t('good', 'Good')}
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" /></svg>
         </button>
         <button
           type="button"
@@ -78,7 +88,7 @@ export const FeedbackControl: React.FC<FeedbackControlProps> = ({ eventId, runId
           aria-pressed={rating === 'down'}
           className={thumbButtonClasses}
         >
-          {t('bad', 'Bad')}
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M17 14V2M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" /></svg>
         </button>
       </div>
 
@@ -89,7 +99,7 @@ export const FeedbackControl: React.FC<FeedbackControlProps> = ({ eventId, runId
               key={r.value}
               type="button"
               onClick={() => handleReason(r.value)}
-              className="rounded-md border border-border px-2 py-0.5 text-sm text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-md border border-border px-2 py-0.5 text-panel text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t(`feedback.${r.value}`, r.label)}
             </button>

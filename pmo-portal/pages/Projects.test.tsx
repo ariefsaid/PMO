@@ -23,6 +23,7 @@ import type { CanonicalBudgetReading, ProjectMoneyRead } from '@/src/lib/db/proj
 import { formatExactMoney } from '@/src/lib/format';
 import { getNumberLocale, resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { BahasaProvider } from '@/test/bahasa';
+import { pickView, expectView, expectViewOffered, viewMenu } from '@/src/test/pickView';
 
 // The transfer actions and the board are lazily loaded parts; load them before the tests so the first open is not cold (#3524).
 await Promise.all([import('./projects/ProjectsTransferActions'), import('../components/ProjectKanbanBoard')]);
@@ -92,6 +93,7 @@ const canonicalPosition = (overrides: Partial<CanonicalBudgetReading> = {}): Can
 // FR-L10N-020: this component reads useOrgCurrency for its ACROSS-record aggregates. Pinned here
 // rather than left to a real query. ⚑ At LINE-START on purpose — inserted inside a neighbouring
 // vi.mock call it parses as a syntax error and hides every real error beneath it.
+vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 // #758: the end-customer filter + form list ALL the org's companies via useCompanies().
 const { companiesState } = vi.hoisted(() => ({
@@ -270,10 +272,10 @@ describe('Projects index — IA-3 (real data)', () => {
       // PL-A: identifiers share ONE muted secondary line (no per-row references disclosure); the label stays for AT.
       // AC-CELL-FIT-001: each identifier is its own piece, so the line can wrap between them.
       const number = screen.getByTitle('PMO-26-0042');
-      expect(within(number).getByText('PMO-26-0042')).toHaveClass('record-id');
+      expect(number).toHaveClass('record-id');
       expect(screen.getByTitle('CLIENT-77')).toHaveTextContent(/CLIENT-77$/);
       expect(screen.queryByText('More project references')).not.toBeInTheDocument();
-      expect(within(number).getByText('PMO Project Number:')).toHaveClass('sr-only');
+      expect(screen.getByText('PMO Project Number:')).toHaveClass('sr-only');
     } finally {
       projectsState.data = prev;
     }
@@ -316,8 +318,9 @@ describe('Projects index — IA-3 (real data)', () => {
     }] as unknown as ProjectWithRefs[];
     try {
       renderPage();
-      // One basis across the visible rows is said once, in the column header, not under every figure.
-      expect(screen.getByRole('columnheader', { name: 'Contract (excl. PPN)' })).toBeInTheDocument();
+      // One basis across the visible rows is said once, in the note above the table, not under every figure.
+      expect(screen.getByRole('columnheader', { name: 'Contract' })).toBeInTheDocument();
+      expect(screen.getByText(/Contract excl\. PPN$/)).toBeInTheDocument();
       expect(screen.queryByTestId('tax-basis')).not.toBeInTheDocument();
       const detail = screen.getByText('excl. tax 11% · DPP 1/1');
       expect(detail).toHaveAttribute('data-testid', 'contract-tax-label-p1');
@@ -364,17 +367,16 @@ describe('Projects index — IA-3 (real data)', () => {
   // All / My Projects / Ongoing / Completed.
   it('AC-IXD-PROJ-001a: the status SegFilter does NOT offer a "Leads" tab (leads live in the Pipeline)', () => {
     renderPage();
-    const statusTabs = screen.getByRole('tablist', { name: /status filter/i });
-    expect(within(statusTabs).queryByRole('tab', { name: /^Leads$/ })).toBeNull();
-    expect(within(statusTabs).getByRole('tab', { name: /^All$/ })).toBeInTheDocument();
-    expect(within(statusTabs).getByRole('tab', { name: /^My Projects$/ })).toBeInTheDocument();
-    expect(within(statusTabs).getByRole('tab', { name: /^Ongoing$/ })).toBeInTheDocument();
-    expect(within(statusTabs).getByRole('tab', { name: /^Completed$/ })).toBeInTheDocument();
+    expect(within(viewMenu(/status filter/i)).queryByRole('option', { name: /^Leads/ })).toBeNull();
+    expectViewOffered(/status filter/i, 'All');
+    expectViewOffered(/status filter/i, 'My Projects');
+    expectViewOffered(/status filter/i, 'Ongoing');
+    expectViewOffered(/status filter/i, 'Completed');
   });
 
   it('filters to Ongoing via the status SegFilter (AC-403)', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('tab', { name: /^Ongoing$/ }));
+    await pickView(/status filter/i, 'Ongoing');
     // Ongoing = Won/Ongoing/On-Hold delivery work; the pre-win deals are excluded.
     expect(screen.getByText('Innovate Corp HQ Fit-Out')).toBeInTheDocument();
     expect(screen.queryByText('Regional Services Program')).not.toBeInTheDocument();
@@ -404,7 +406,7 @@ describe('Projects index — IA-3 (real data)', () => {
 
   it('"My Projects" uses the real profile id (AC-402)', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('tab', { name: /My Projects/ }));
+    await pickView(/status filter/i, 'My Projects');
     expect(screen.getByText('Innovate Corp HQ Fit-Out')).toBeInTheDocument(); // u-alice manages all
   });
 });
@@ -451,7 +453,7 @@ describe('Projects index states', () => {
     await userEvent.type(screen.getByPlaceholderText(/Search projects/i), 'zzzz-no-match');
     expect(screen.getByText(/No projects match/i)).toBeInTheDocument();
     // the LIVE "Clear filters" action is kept (it actually does something).
-    expect(screen.getByRole('button', { name: /Clear filters/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Clear all filters/i })).toBeInTheDocument();
   });
 });
 
@@ -714,7 +716,7 @@ describe('Projects table — compact layout (#1)', () => {
     renderPage('Admin');
     expect(screen.getByRole('button', { name: /^Add filter$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Export and import/ })).toBeInTheDocument();
-    expect(screen.getByRole('tablist', { name: /status filter/i })).toBeVisible();
+    expect(viewMenu(/status filter/i)).toBeVisible();
     expect(screen.getByRole('tablist', { name: /projects view/i })).toBeVisible();
     expect(screen.getByPlaceholderText(/Search projects/i)).toBeVisible();
   });
@@ -1097,7 +1099,7 @@ describe('Projects table — Actual uses the canonical collection money read (AC
     expect(utilization).toBeInTheDocument();
     const row = utilization.closest('tr')!;
     // One status mark per row: the lifecycle pill names the risk.
-    expect(within(row).getAllByText(/· at risk$/i)).toHaveLength(1);
+    expect(within(row).getAllByText(/^at risk$/i)).toHaveLength(1);
     expect(utilization.querySelector('[data-testid="progress-fill"]')).toHaveClass('bg-destructive');
   });
 
@@ -1171,11 +1173,7 @@ describe('Projects list working set — AC-LRC-001/002', () => {
     // search text, so it is the row that must render as a card under this combined URL state.
     renderAt('/projects?filter=Ongoing&q=Innovate&view=cards');
     // The URL-driven filter segment is selected.
-    const statusTabs = screen.getByRole('tablist', { name: /status filter/i });
-    expect(within(statusTabs).getByRole('tab', { name: /^Ongoing$/ })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expectView(/status filter/i, 'Ongoing');
     // The URL-driven search is present in the search box.
     expect(screen.getByPlaceholderText(/Search projects/i)).toHaveValue('Innovate');
     // The URL-driven view renders card carriers.
@@ -1183,13 +1181,13 @@ describe('Projects list working set — AC-LRC-001/002', () => {
     // Re-rendering from the same URL (a refresh / copied link) reproduces the same controls.
     cleanup();
     renderAt('/projects?filter=Ongoing&q=Innovate&view=cards');
-    expect(within(screen.getByRole('tablist', { name: /status filter/i })).getByRole('tab', { name: /^Ongoing$/ })).toHaveAttribute('aria-selected', 'true');
+    expectView(/status filter/i, 'Ongoing');
   });
 
   it('AC-LRC-001: a control change writes ONE replace of the list URL (no history entry per click)', async () => {
     renderAt('/projects');
     const probe = screen.getByTestId('location-probe');
-    await userEvent.click(screen.getByRole('tab', { name: /^Ongoing$/ }));
+    await pickView(/status filter/i, 'Ongoing');
     expect(probe.dataset.search).toBe('?filter=Ongoing');
     // View change persists AND writes the URL in one event (kanban renders, the status filter
     // set moments earlier survives untouched — it is not a keystroke this event should drop).
@@ -1210,22 +1208,17 @@ describe('Projects list working set — AC-LRC-001/002', () => {
 
   it('AC-LRC-002: a dashboard ?filter= drill link keeps its intended subset selected on later control changes', async () => {
     renderAt('/projects?filter=my+projects', 'Engineer');
-    const statusTabs = screen.getByRole('tablist', { name: /status filter/i });
     // The dashboard drill lands on "My Projects" for an Engineer, and it stays the effective
     // filter (an inch-scrollable source) even after an unrelated URL edit is written.
-    expect(within(statusTabs).getByRole('tab', { name: /My Projects/i })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expectView(/status filter/i, 'My Projects');
   });
 
   it('filter round-trips through the URL (R2-c2b)', async () => {
     renderAt('/projects?filter=Ongoing');
-    const statusTabs = screen.getByRole('tablist', { name: /status filter/i });
-    expect(within(statusTabs).getByRole('tab', { name: /^Ongoing$/ })).toHaveAttribute('aria-selected', 'true');
+    expectView(/status filter/i, 'Ongoing');
 
     const probe = screen.getByTestId('location-probe');
-    await userEvent.click(within(statusTabs).getByRole('tab', { name: /^Completed$/ }));
+    await pickView(/status filter/i, 'Completed');
     await waitFor(() => expect(probe.dataset.search).toBe('?filter=Completed'));
   });
 });
@@ -1279,7 +1272,7 @@ describe('#758 — End customer column + filter on the Projects list (AC-EC-003)
     renderPage();
     expect(screen.queryByRole('button', { name: /optional columns|hide empty columns/i })).not.toBeInTheDocument();
     await userEvent.type(screen.getByRole('searchbox', { name: /search projects/i }), 'no matching project');
-    expect(screen.getByText('No projects match these filters')).toBeInTheDocument();
+    expect(screen.getByText('No projects match these filters.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /optional columns|hide empty columns/i })).not.toBeInTheDocument();
   });
 
@@ -1364,7 +1357,7 @@ describe('Projects — which project is off track, and how far (#design-1115)', 
     renderPage();
     const rows = document.querySelectorAll('tbody tr');
     expect(rows[0]).toHaveTextContent('Northwind ERP Rollout');
-    expect(within(rows[0] as HTMLElement).getByText(/· at risk$/i)).toBeInTheDocument();
+    expect(within(rows[0] as HTMLElement).getByText(/^at risk$/i)).toBeInTheDocument();
   });
 
   it('the finding line counts the off-track projects and its clause filters the list to them', async () => {

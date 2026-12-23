@@ -60,6 +60,9 @@ vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: currentUserId, org_id: 'org-1' }, role: realRole }),
 }));
 
+const reorder = vi.hoisted(() => vi.fn());
+vi.mock('@/src/hooks/useReorderTasks', () => ({ useReorderTasks: () => ({ mutateAsync: reorder, isPending: false }) }));
+
 import TasksTab from '../tabs/TasksTab';
 import { clearOwnershipCache, setTaskOwnership, setProjectBindings } from '@/src/lib/adapterSeam/ownershipCache';
 
@@ -177,7 +180,7 @@ describe('TasksTab — Move offers no parent that would make a cycle (AC-SUB-UI-
     listState.data = [{ ...t('p', 'Order task'), work_order_id: 'wo' }];
     renderTab('/projects/p1/tasks?wo=none');
     expect(screen.queryByText('Order task')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
     expect(screen.getByText('Order task')).toBeInTheDocument();
   });
   it('#2996: moving a branch is one call that carries the whole patch', async () => {
@@ -313,5 +316,34 @@ describe('TasksTab — subtasks are typed in the task form and saved with it (#2
     // Price and cost visibility unchanged: the outline carries no amount for any role.
     const table = screen.getByRole('table', { name: 'Project tasks' });
     expect(table.textContent).not.toMatch(/IDR|USD|Rp\s?\d|\$\s?\d/);
+  });
+});
+
+describe('TasksTab — manual task order (QA PMO-009)', () => {
+  const openMenu = async (index: number) => {
+    await userEvent.click(screen.getAllByRole('button', { name: 'Row actions' })[index]);
+    return { up: screen.queryByRole('menuitem', { name: 'Move up' }), down: screen.queryByRole('menuitem', { name: 'Move down' }) };
+  };
+  beforeEach(() => { reorder.mockReset().mockResolvedValue(3); listState.data = [t('a', 'First'), t('bb', 'Second'), t('ccc', 'Third')]; });
+
+  it.each(['list', 'board'])('a manager moves a task one step in the %s', async (view) => {
+    renderTab(`/projects/p1/tasks?view=${view}`);
+    await userEvent.click((await openMenu(2)).up!);
+    expect(reorder).toHaveBeenCalledWith(['a', 'ccc', 'bb']);
+  });
+
+  it('the first task cannot go up', async () => {
+    renderTab();
+    const { up, down } = await openMenu(0);
+    expect(up).toHaveAttribute('aria-disabled', 'true');
+    expect(down).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('an Engineer, whom the database would refuse, is not offered a move', async () => {
+    realRole = 'Engineer';
+    currentUserId = 'pm-1';
+    renderTab('/projects/p1/tasks?scope=all');
+    const { up, down } = await openMenu(0);
+    expect([up, down]).toEqual([null, null]);
   });
 });

@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import React, { useContext, useCallback, useMemo, useRef, useState } from 'react';
 import { CrewChoice } from '@/src/components/crews/CrewChoice';
 import { AuthContext } from '@/src/auth/AuthContext';
@@ -92,6 +93,7 @@ const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[]
   const retryable = (q: Lookup) => (q.isError ? q : undefined);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (form.values.to && form.values.from && form.values.to < form.values.from) { focusFirstInvalid(); return; } // the date field says so; nothing is sent
     setSubmitError(null);
     void form.handleSubmit(async (v) => {
       try {
@@ -105,14 +107,14 @@ const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[]
   };
   return (
     <EntityFormModal open title={t('crews:loans.lendTitle', 'Lend a worker to another crew')} submitLabel={t('crews:loans.lend', 'Lend worker')}
-      onSubmit={submit} onClose={onClose} loading={form.isSubmitting} dirty={form.isDirty} submitDisabled={!form.isComplete || hostNeverScheduled}
+      onSubmit={submit} onClose={onClose} loading={form.isSubmitting} appValidates dirty={form.isDirty} submitDisabled={!form.isComplete || hostNeverScheduled}
       submitError={submitError}>
       <FormGrid>
         <CrewChoice label={t('crews:loans.homeCrew', 'Home crew')} required value={form.values.home}
           onChange={(v) => { form.setValue('home', v); form.setValue('worker', ''); if (form.values.host === v) form.setValue('host', ''); }}
           crews={live} placeholder={t('crews:loans.chooseCrew', 'Choose a crew')} id="crew-loan-home-crew" />
         {crews.isLoading && <LookupNote testId="loan-crews-status" tone="status" text={t('crews:loans.crewsLoading', 'Loading crews…')} focusId="crew-loan-home-crew" />}
-        {crews.isError && <LookupNote testId="loan-crews-status" tone="alert" text={t('crews:loans.crewsError', "Crews couldn't be loaded.")} retry={crews} focusId="crew-loan-home-crew" />}
+        {crews.isError && <LookupNote testId="loan-crews-status" tone="alert" text={t('crews:loans.crewsError', 'Crews could not be loaded.')} retry={crews} focusId="crew-loan-home-crew" />}
         {!crews.isLoading && !crews.isError && crews.data && live.length === 0 && (
           <LookupNote testId="loan-crews-status" tone="status" text={t('crews:loans.crewsNone', 'No crews to choose from')} focusId="crew-loan-home-crew" />)}
         <Combobox searchSurface="person-picker" module="crews" label={t('crews:person', 'Person')} required
@@ -123,8 +125,8 @@ const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[]
           placeholder={t('crews:loans.choosePerson', 'Choose a person')}
           noun={t('crews:personNoun', 'person')} nounPlural={t('crews:personNounPlural', 'people')} />
         {form.values.home && members.isLoading && <LookupNote testId="loan-people-status" tone="status" text={t('crews:loans.membersLoading', 'Loading people…')} focusId="crew-loan-person" />}
-        {form.values.home && members.isError && <LookupNote testId="loan-people-status" tone="alert" text={t('crews:loans.membersError', "People in this crew couldn't be loaded.")} retry={members} focusId="crew-loan-person" />}
-        {form.values.home && !members.isError && workers.isError && <LookupNote testId="loan-people-status" tone="alert" text={t('crews:loans.namesError', "Names couldn't be loaded.")} retry={retryable(workers)} focusId="crew-loan-person" />}
+        {form.values.home && members.isError && <LookupNote testId="loan-people-status" tone="alert" text={t('crews:loans.membersError', 'People in this crew could not be loaded.')} retry={members} focusId="crew-loan-person" />}
+        {form.values.home && !members.isError && workers.isError && <LookupNote testId="loan-people-status" tone="alert" text={t('crews:loans.namesError', 'Names could not be loaded.')} retry={retryable(workers)} focusId="crew-loan-person" />}
         {form.values.home && !members.isLoading && !members.isError && members.data && people.length === 0 && (
           <LookupNote testId="loan-people-status" tone="status" text={t('crews:loans.membersNone', 'No one is on this crew right now')} focusId="crew-loan-person" />)}
         <CrewChoice label={t('crews:loans.hostCrew', 'Host crew')} required value={form.values.host} onChange={(v) => form.setValue('host', v)}
@@ -205,7 +207,7 @@ export const CrewLoans: React.FC = () => {
         )}
         {problem && <p role="alert" className="px-4 pb-3 text-sm text-destructive-text">{problem}</p>}
         {loans.isPending ? <CardPad><ListState variant="loading" shape="table" rows={3} /></CardPad> : loans.isError ? (
-          <CardPad><ListState variant="error" title={t('crews:loans.error', "Couldn't load crew loans")} onRetry={() => void loans.refetch()}
+          <CardPad><ListState variant="error" title={t('crews:loans.error', 'Crew loans could not be loaded.')} onRetry={() => void loans.refetch()}
             retryLabel={t('crews:retry', 'Retry')} /></CardPad>
         ) : (
           <DataTable<CrewLoanRow> embedded rows={loans.data ?? []} columns={columns} rowKey={(l) => l.id} tableId="crew-loans-table"

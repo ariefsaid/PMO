@@ -17,7 +17,7 @@ export const CandidateRecords: React.FC<{ projectId: string }> = ({ projectId })
   const { t } = useTranslation('workOrders');
   const query = useOrgQuery(['workOrderCandidateRecords', projectId], () => repositories.workOrder.listCandidateRecords(projectId));
   const title = t('candidateRecords.title', 'Earlier candidate work orders');
-  if (query.isError) return <RecordSection title={title}><ListState variant="error" title={t('candidateRecords.error', "Couldn't load the earlier candidates")} onRetry={() => void query.refetch()} /></RecordSection>;
+  if (query.isError) return <RecordSection title={title}><ListState variant="error" title={t('candidateRecords.error', 'The earlier candidates could not be loaded.')} onRetry={() => void query.refetch()} /></RecordSection>;
   if (!query.data || query.data.length === 0) return null;
   const statusText: Record<CandidateRecordStatus, string> = {
     assessing: t('candidateRecords.status.assessing', 'Not decided'),

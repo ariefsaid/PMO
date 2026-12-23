@@ -266,10 +266,11 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     renderPage('/finance/receivables', true);
 
     const expected = [
-      ['DRAFT-APPROVE', 'Draft · to approve'],
-      ['DRAFT-OWN', 'Draft · needs a second approver'],
+      // A draft's pill names the state; who must act is a muted line under it.
+      ['DRAFT-APPROVE', 'Draft'],
+      ['DRAFT-OWN', 'Draft'],
       ['UNPAID', 'Unpaid'],
-      // The desktop list shows late days as a short badge beside the status pill (its full phrase is read out).
+      // E12-REQ-01..05 (picture): a late invoice keeps its own state name and adds a separate red age pill.
       ['PARTIAL', 'Partly paid'],
       ['OVERDUE', 'Unpaid'],
       ['SETTLED', 'Paid'],
@@ -283,12 +284,16 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
       // status surface (owner ban 2026-10-29: pills are text-only, no dot).
       const pill = within(row).getByText(label).closest('[data-slot="badge"]');
       expect(pill).not.toBeNull();
-      expect(row.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
+      const late = number === 'PARTIAL' || number === 'OVERDUE';
+      expect(row.querySelectorAll('[data-slot="badge"]')).toHaveLength(late ? 2 : 1);
     }
+    expect(within(rowFor('DRAFT-APPROVE')).getByTestId('draft-note')).toHaveTextContent('To approve');
+    expect(within(rowFor('DRAFT-OWN')).getByTestId('draft-note')).toHaveTextContent('Needs a second approver');
     const partlyPaid = rowFor('PARTIAL');
-    // One age text, once: the late badge carries it, nothing else in the row repeats it.
+    // One age text, once: its own red pill carries it, nothing else in the row repeats it.
     expect(partlyPaid.textContent?.match(/12 days overdue/g)).toHaveLength(1);
-    expect(within(partlyPaid).getByText('12d late')).toBeInTheDocument();
+    expect(within(partlyPaid).getByText('12 days overdue').closest('[data-slot="badge"]')?.className).toContain('text-hl-badge-danger-ink');
+    expect(within(partlyPaid).queryByText('12d late')).toBeNull();
     expect(rowFor('OVERDUE').textContent?.match(/104 days overdue/g)).toHaveLength(1);
   });
 
@@ -321,7 +326,9 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     expect(card).toHaveTextContent('INV-MOBILE');
     expect(card).toHaveTextContent('Partly paid');
     expect(card).toHaveTextContent('30 Oct');
-    expect(card).toHaveTextContent(/of/);
+    // Amount, total and balance are three label and value lines.
+    expect(card).toHaveTextContent(/Total due\s*IDR 1,110,000/);
+    expect(card).toHaveTextContent(/Outstanding\s*IDR 500,000/);
     expect(card.querySelector('dl')).toBeNull();
   });
 
@@ -378,7 +385,7 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
 
     expect(screen.queryByText('Loading invoice evidence…')).not.toBeInTheDocument();
-    expect(screen.getByText("Couldn't load the invoice lines from the accounting system.")).toBeInTheDocument();
+    expect(screen.getByText("Invoice lines could not be loaded.")).toBeInTheDocument();
   });
 
   it('AC-1405 gives an unreceived unpaid record exactly one primary action', () => {
@@ -545,7 +552,7 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     h.route = route;
     renderPage('/sales-invoices?status=All&q=INV');
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/sales-invoices?q=INV'));
-    expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^All\s*\d*$/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('AC-991-002 PMO mode keeps a valid status query selected and filters the list', () => {
@@ -567,7 +574,7 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     ];
     renderPage('/sales-invoices?status=Submitted&q=INV&preserve=yes');
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/sales-invoices?q=INV&preserve=yes'));
-    expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^All\s*\d*$/ })).toHaveAttribute('aria-selected', 'true');
     expect(rowFor('INV-PMO-UNPAID')).toBeInTheDocument();
     expect(rowFor('INV-PMO-PAID')).toBeInTheDocument();
   });
@@ -769,7 +776,7 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getAllByRole('button', { name: /Invoice Baru|New Invoice/i })[0]);
-    await pick(user, 'Pelanggan', 'Acme Energy');
+    await pick(user, 'Klien', 'Acme Energy');
     await pick(user, 'Proyek', 'Alpha Platform');
     await user.type(screen.getByLabelText('Kode item'), 'SVC-7');
     await user.type(screen.getByLabelText('Deskripsi'), 'Inspeksi panel');

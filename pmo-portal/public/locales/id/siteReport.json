@@ -14,7 +14,7 @@
     "file": "Berkas foto",
     "flag": "Titik pemeriksaan terlambat hari ini",
     "flagLink": "Lihat regu",
-    "loadError": "Titik pemeriksaan tidak dapat dimuat",
+    "loadError": "Titik pemeriksaan tidak dapat dimuat.",
     "next": "Berikutnya",
     "note": "Catatan (opsional)",
     "photoNeeded": "Foto wajib",
@@ -68,9 +68,18 @@
     "truncated": "Menampilkan 200 regu pertama, persentase tepat waktu terendah lebih dulu.",
     "workOrder": "$t(common:terms.clientWorkOrder)"
   },
+  "holder": {
+    "authorRole": "penulis",
+    "author": "penulis",
+    "nextSend": "mengirim laporan.",
+    "nextFix": "memperbaiki laporan lalu mengirimnya lagi.",
+    "nextValidate": "memvalidasi laporan.",
+    "project": "Proyek",
+    "hiddenFix": "Minta akses kepada administrator"
+  },
   "detail": {
     "correction": "Koreksi: {{reason}}",
-    "error": "Laporan ini tidak dapat dimuat",
+    "error": "Laporan ini tidak dapat dimuat.",
     "needsPhoto": "Foto formulir kertas diperlukan untuk validasi",
     "nobodyCanValidate": "Saat ini tidak ada anggota aktif yang dapat memvalidasi laporan ini.",
     "notFound": "Laporan tidak ditemukan",
@@ -146,13 +155,13 @@
   "list": {
     "loadedCount": "{{count}} laporan dimuat, masih ada lainnya",
     "allStatuses": "Semua status",
-    "allReports": "Semua laporan",
+    "allReports": "Semua",
     "noMatches": "Tidak ada laporan yang sesuai dengan filter ini",
     "showAll": "Tampilkan semua laporan",
     "emptyPage": "Tidak ada laporan di halaman ini",
     "firstPage": "Halaman pertama",
     "empty": "Belum ada laporan lapangan",
-    "error": "Laporan tidak dapat dimuat",
+    "error": "Laporan tidak dapat dimuat.",
     "next": "Berikutnya",
     "pages": "Halaman",
     "previous": "Sebelumnya",
@@ -166,7 +175,12 @@
     "waitingDays_one": "{{count}} hari",
     "waitingDays_other": "{{count}} hari",
     "crewLabel": "Regu {{name}}",
-    "personLabel": "Orang {{name}}"
+    "personLabel": "Orang {{name}}",
+    "groupBy": "Kelompokkan menurut",
+    "groupNone": "Kelompokkan menurut: Tidak ada",
+    "groupCrew": "Kelompokkan menurut: Kru",
+    "groupStatus": "Kelompokkan menurut: Status",
+    "groupWorkOrder": "Kelompokkan menurut: Perintah kerja"
   },
   "lost": {
     "archived": "Diarsipkan",
@@ -200,13 +214,14 @@
     "workOrderUnavailable": "Perintah kerja tidak tersedia",
     "workOrderNoun": "perintah kerja",
     "workOrdersError": "$t(common:terms.clientWorkOrder) tidak dapat dimuat.",
+    "dateFuture": "Tanggal kerja tidak boleh di masa depan.",
     "noWorkOrders": "Tidak ada $t(common:terms.clientWorkOrder) terbuka",
     "loadingPeople": "Memuat daftar orang…",
     "peopleError": "Daftar orang tidak dapat dimuat.",
     "retryPeople": "Coba lagi",
     "startOver": "Mulai dari awal",
     "loadingCrew": "Memuat regu…",
-    "crewsError": "Tidak bisa memuat regu."
+    "crewsError": "Regu tidak dapat dimuat."
   },
   "newReport": "Laporan baru",
   "note": {
@@ -295,7 +310,7 @@
     "moreItems": "Tampilkan lebih banyak item kontrak",
     "loadingItem": "Memuat item kontrak…",
     "itemUnavailable": "Item kontrak tidak tersedia",
-    "savedItemsError": "Gagal memuat item kontrak yang tersimpan.",
+    "savedItemsError": "Item kontrak yang tersimpan tidak dapat dimuat.",
     "itemNoun": "item kontrak",
     "pickItem": "Pilih item",
     "quantity": "Jumlah",
@@ -347,6 +362,30 @@
       "failed": "Ditolak",
       "pending": "Menunggu"
     },
+    "preview": {
+      "checking": "Memeriksa stok sebelum validasi…",
+      "unavailable": "Stok tidak dapat diperiksa. Anda tetap dapat memvalidasi laporan. Periksa pengurangan stok setelah validasi.",
+      "allReady": "Tidak ada kendala stok yang terdeteksi. Jumlah stok dapat berubah sebelum validasi.",
+      "fix": {
+        "noLocation": "Atur lokasi lapangan di perintah kerja.",
+        "noWorkItem": "Tautkan material ini ke butir kontrak (baris BOQ) di laporan, atau tambahkan baris itu di perintah kerja.",
+        "notStocked": "Tandai barang stok sebagai bahan habis pakai di pengaturan stok jika memang harus dikeluarkan.",
+        "projectNotOngoing": "Ubah status proyek menjadi Berjalan (Ongoing) dan pastikan tidak diarsipkan.",
+        "short": "Terima atau transfer setidaknya {{n}} {{unit}} ke {{location}}."
+      },
+      "independence": "Validasi laporan dan pengurangan stok adalah dua hal terpisah. Anda tetap dapat memvalidasi laporan ini. Periksa pengurangan stok setelah validasi.",
+      "reason": {
+        "noLocation": "$t(common:terms.clientWorkOrder) ini belum punya lokasi lapangan",
+        "noWorkItem": "belum ada baris BOQ (butir kontrak) yang ditautkan untuk material ini",
+        "notStocked": "tidak dilacak di stok karena barang belum ditandai bahan habis pakai",
+        "projectNotOngoing": "proyek tidak berstatus Berjalan (Ongoing) atau sudah diarsipkan",
+        "short": "kurang {{n}} di {{location}}"
+      },
+      "validationNote_one": "{{count}} baris material tidak akan membuat pengeluaran stok. Anda tetap dapat memvalidasi laporan ini. Lihat rincian di Stok.",
+      "validationNote_other": "{{count}} baris material tidak akan membuat pengeluaran stok. Anda tetap dapat memvalidasi laporan ini. Lihat rincian di Stok.",
+      "warning_one": "{{count}} baris material tidak akan dikeluarkan dari stok saat laporan ini divalidasi",
+      "warning_other": "{{count}} baris material tidak akan dikeluarkan dari stok saat laporan ini divalidasi"
+    },
     "setLocation": "Atur lokasi lapangan di perintah kerja"
   },
   "title": "Laporan lapangan",
@@ -385,7 +424,7 @@
   "woSection": {
     "title": "Laporan lapangan",
     "empty": "Belum ada laporan lapangan pada perintah kerja ini.",
-    "error": "Laporan lapangan tidak dapat dimuat",
+    "error": "Laporan lapangan tidak dapat dimuat.",
     "more": "Semua laporan lapangan",
     "open": "Buka laporan",
     "filter.status": "Filter menurut status",
@@ -393,15 +432,17 @@
     "col.who": "Regu atau orang",
     "col.author": "Penulis",
     "col.status": "Status",
-    "group.label": "Kelompokkan menurut",
-    "group.none": "Kelompok: Tidak ada",
-    "group.status": "Kelompok: Status",
+    "group": {
+      "label": "Kelompokkan menurut",
+      "none": "Kelompokkan menurut: Tidak ada",
+      "status": "Kelompokkan menurut: Status"
+    },
     "search.placeholder": "Cari laporan lapangan…",
     "search.ariaLabel": "Cari laporan lapangan",
     "openRow": "Buka laporan tanggal {{day}}",
-    "noMatchTitle": "Tidak ada laporan lapangan yang cocok dengan filter ini",
+    "noMatchTitle": "Tidak ada laporan lapangan yang cocok dengan filter ini.",
     "noMatchSub": "Coba status lain atau kosongkan pencarian.",
-    "clearFilters": "Kosongkan filter"
+    "clearFilters": "Hapus semua filter"
   },
   "conflict": {
     "toastTitle": "Tidak tersimpan: laporan berubah",

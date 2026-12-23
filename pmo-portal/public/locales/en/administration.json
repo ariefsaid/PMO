@@ -1,4 +1,32 @@
 {
+  "urlInvalid": "Enter a full web address, for example https://example.com.",
+  "purchaseDraftHeld": "Unsaved changes are held until this setting is available again, or you reset them.",
+  "printSettingsConflict": "Purchase order print settings changed. Reset to review the latest values.",
+  "listChange": {
+    "archive": "Archive",
+    "restore": "Restore",
+    "rename": "Rename {{name}} to",
+    "add": "Add",
+    "undo": "Undo",
+    "stale": "This row changed. Undo your edit and check the latest value.",
+    "apply": "Apply name",
+    "cancel": "Cancel"
+  },
+  "accountSettingChanged": "The setting or your access changed. Check the latest value before saving again.",
+  "accountSettingChangedRecovery": "The setting or your access changed. Your edits are kept; reload the saved values to discard them.",
+  "expenseMappingRefresh": "Refresh the page and review the account before trying again.",
+  "expenseMappingUnknown": "Could not confirm the change. Retry to check the original request.",
+  "expenseMappingChanged": "This account changed. Check the latest mapping before trying again.",
+  "accountMappingProposalStale": "This proposal is no longer current. Undo it and review the latest suggestions.",
+  "accountMappingVendorTaxAccessChanged": "Your draft is kept. You need Admin access to continue, or use Reset to discard it.",
+  "budgetMapAccessChanged": "Your draft is kept. You need Admin access to continue.",
+  "ruleAccessChanged": "Your draft is kept. You need Finance or Admin access to continue.",
+  "applyCostRule": "Apply rule",
+  "applyExpenseAccount": "Apply account",
+  "labourVerifyFailed": "Could not verify this change. Retry loading the settings before saving.",
+  "labourIntervalOverlap": "These changes overlap. Undo one change, save the other, then reopen and enter it again.",
+  "labourConflict": "Undo the archive or the new rate or assignment for that class.",
+  "applyLabourChange": "Apply change",
   "allSettings": {
     "readOnly": "View only. Open a setting to see who can change it."
   },
@@ -9,7 +37,7 @@
     "section": "Microsoft 365"
   },
   "orgSwitch": {
-    "loadError": "Couldn't load this setting",
+    "loadError": "This setting could not be loaded.",
     "adminOnly": "Only an Admin can change this."
   },
   "onlyActiveAdmin": "The only active Admin cannot be disabled",
@@ -199,7 +227,7 @@
       "asOf": "As of {{when}}",
       "showInactive": "Show inactive and deleted",
       "empty": "Nothing here yet",
-      "error": "This list could not be loaded",
+      "error": "This list could not be loaded.",
       "pager": "Pages",
       "range": "{{from}}–{{to}} of {{total}}",
       "prev": "Previous page",
@@ -231,7 +259,7 @@
       "attentionHint": "No longer active in Odoo. Choose another.",
       "acceptAll": "Accept all",
       "saved": "Saved.",
-      "loadFailed": "The suggested settings could not be loaded",
+      "loadFailed": "The suggested settings could not be loaded.",
       "retry": "Retry"
     },
     "warehouse": {
@@ -251,7 +279,7 @@
       "planProposed": "Proposed: {{name}}",
       "planUseNamed": "Use {{name}}",
       "planNone": "Odoo has no analytic plan yet. Add one in Odoo, then check again.",
-      "planLoadFailed": "The analytic plans could not be loaded",
+      "planLoadFailed": "The analytic plans could not be loaded.",
       "censusFailed": "Projects could not be checked yet. Press Check again."
     },
     "send": {
@@ -277,7 +305,7 @@
       "morePlans": "Show more analytic plans",
       "moreAccounts": "Show more cost accounts",
       "title": "Odoo cost account",
-      "loadFailed": "The Odoo link could not be loaded",
+      "loadFailed": "The Odoo link could not be loaded.",
       "retry": "Retry",
       "archived": "The cost account was archived in Odoo.",
       "tombstoned": "The cost account was deleted in Odoo.",
@@ -623,9 +651,9 @@
     "undoFailed": "Nothing was changed. The pair may already be undone; the list has been reloaded.",
     "loadFailed": {
       "lifecycle": "Could not load ERP invoice status. Review the pairs below.",
-      "propose": "Could not load the matching invoices.",
-      "unpaired": "Could not load the invoices still counted as PMO invoices.",
-      "accepted": "Could not load the invoices that already count once."
+      "propose": "The matching invoices could not be loaded.",
+      "unpaired": "The invoices still counted as PMO invoices could not be loaded.",
+      "accepted": "The invoices that already count once could not be loaded."
     },
     "retry": "Retry"
   },
@@ -637,7 +665,6 @@
     },
     "modules": {
       "title": "Modules",
-      "intro": "Each module switches a group of features on or off for everyone in your organisation. Turning a module off hides its screens and settings. Nothing is deleted, and turning it back on brings everything back.",
       "peopleCrews": {
         "label": "People and crews",
         "helper": "Built-in roles, the clearance checklist for site access, leave requests and crew loans."
@@ -722,7 +749,7 @@
       },
       "managerForm": {
         "choicesLoading": "Loading people…",
-        "choicesError": "Couldn't load the people list.",
+        "choicesError": "The people list could not be loaded.",
         "choicesRetry": "Retry",
         "awaitingChoices": "Wait for the people list to load before saving a manager.",
         "currentUnavailable": "Current manager (name unavailable)"
@@ -783,6 +810,11 @@
       }
     },
     "spendApprovers": {
+      "duplicate": "This person is already listed for this scope.",
+      "pendingAdd": "Add on save",
+      "pendingRemove": "Remove on save",
+      "overhead": "Overhead",
+      "undo": "Undo",
       "form": {
         "personNoun": "person",
         "personNounPlural": "people",
@@ -805,7 +837,7 @@
     "siteCheckpoints": {
       "title": "Day checkpoints",
       "helper": "The checkpoints of a working day, with the time each is due. The field controller records each with a photo; a late one reminds the reporter and flags the work order. With no checkpoints, nothing is created or reminded.",
-      "loadError": "Couldn't load the checkpoints",
+      "loadError": "The checkpoints could not be loaded.",
       "empty": "No checkpoints yet. Nothing is created or reminded until you add one.",
       "name": "Name",
       "time": "Due time",
@@ -841,7 +873,7 @@
       "archive": "Archive",
       "restore": "Restore",
       "archived": "Archived",
-      "loadError": "Couldn't load the issue types",
+      "loadError": "The issue types could not be loaded.",
       "saved": "Issue types saved",
       "duplicate": "That type is already in the list"
     },
@@ -860,13 +892,13 @@
       "restore": "Restore",
       "archived": "Archived",
       "empty": "Nothing listed yet",
-      "loadError": "Couldn't load the list",
+      "loadError": "The list could not be loaded.",
       "saved": "List saved",
       "duplicate": "That name is already in the list"
     },
     "hidePrices": {
       "title": "Hide prices from requesters",
-      "loadError": "Couldn't load the hide prices setting",
+      "loadError": "The hide prices setting could not be loaded.",
       "saved": "Hide prices setting saved",
       "helper": "Hide unit prices and amounts from people who only request items: field and officer roles outside purchasing and finance, and Engineers without a built-in role. Quantities and statuses stay visible. Everyone else sees prices as before.",
       "on": "On",
@@ -877,7 +909,7 @@
     },
     "claimOverCap": {
       "title": "Claims over the claimable quantity",
-      "loadError": "Couldn't load the claim quantity setting",
+      "loadError": "The claim quantity setting could not be loaded.",
       "saved": "Claim quantity setting saved",
       "helper": "A claim line is measured against the quantity still claimable on its work order line: the surveyed quantity when there is one, otherwise the accepted (BAST) quantity, otherwise the ordered quantity, less what live claims already took. Warn only lets the claim through with a warning on the form. Refuse stops the claim until the quantity is lowered or the next acceptance is confirmed.",
       "warn": "Warn only",
@@ -893,13 +925,13 @@
       "helper": "PMO places each payment in a fiscal year by its date, and the Budget tab shows spending per year. Changing the month re-sorts every past payment.",
       "save": "Save fiscal year",
       "saved": "Fiscal year saved",
-      "loadError": "Couldn't load the fiscal year",
+      "loadError": "The fiscal year could not be loaded.",
       "accountingSystem": "Your accounting system sets the fiscal year."
     },
     "attendanceTarget": {
       "helper": "The attendance rate each crew is measured against, as a percentage. Leave it empty to keep the attendance-rate view off.",
       "label": "Target rate (%)",
-      "loadError": "Couldn't load the target",
+      "loadError": "The target could not be loaded.",
       "off": "Off: the attendance-rate view is not offered.",
       "on": "Crews are measured against this target.",
       "precision": "Give the target at most two decimals.",
@@ -910,10 +942,11 @@
       "turnOff": "Turn off"
     },
     "dsrValidateRoles": {
+      "draftHeld": "Your validator role draft is kept. Reset it or resume editing when you can change roles again.",
       "title": "Validate daily site reports",
       "intro": "Admin, Finance, and a project's own Project Manager can always validate another person's daily site report. Choose job roles whose active holders may also validate reports across your organisation.",
       "legend": "Job roles that validate daily site reports",
-      "loadError": "Couldn't load site report validator roles",
+      "loadError": "Site report validator roles could not be loaded.",
       "adminOnly": "Only an Admin can change this.",
       "viewOnly": "Exit view-as mode to change this setting.",
       "turnOn": "Turn on built-in roles in Administration > People to assign this capability.",
@@ -929,7 +962,7 @@
       "deciderHelper": "Leave empty to use today's approvers (Admin, Executive, Project Manager). Nobody decides hours they recorded.",
       "save": "Save",
       "saved": "Time record roles saved",
-      "loadError": "Couldn't load the time record roles",
+      "loadError": "The time record roles could not be loaded.",
       "adminOnly": "Only an Admin can change this."
     },
     "stageNames": {
@@ -947,7 +980,7 @@
       "saved": "Stage names saved",
       "tooLong": "Use 40 characters or fewer",
       "duplicate": "Another stage already has this name",
-      "loadError": "Couldn't load the stages",
+      "loadError": "The stages could not be loaded.",
       "stage": "Stage",
       "inputEn": "{{stage}}, English name",
       "inputId": "{{stage}}, Bahasa Indonesia name"
@@ -972,7 +1005,7 @@
     "readOnly": "Read only"
   },
   "usage": {
-    "errorTitle": "Couldn't load usage",
+    "errorTitle": "Usage could not be loaded.",
     "errorSub": "The request failed. Check your connection and try again.",
     "emptyTitle": "No usage yet",
     "emptySub": "Agent usage appears here once your workspace starts using the assistant.",
@@ -999,7 +1032,6 @@
     "noPromptTokens": "Cache hit-rate needs recorded prompt tokens.",
     "noCompletionTokens": "Reasoning share needs recorded completion tokens.",
     "noRunStats": "Cost per run and latency need recorded run statistics.",
-    "errorTitle": "Couldn't load agent cost metrics",
     "emptyTitle": "No agent cost data yet",
     "emptySub": "Agent cost telemetry appears here once your workspace starts using the assistant.",
     "cacheHit": "Cache hit-rate",
@@ -1016,10 +1048,10 @@
   },
   "projectIntegrations": {
     "link": "Link to {{tier}}",
-    "listsFailed": "Failed to load lists",
+    "listsFailed": "Lists could not be loaded.",
     "unreachable": "Couldn't reach ClickUp. Check the connection, then retry.",
     "bindingsFailed": "Failed to load",
-    "bindingsFailedDetail": "Failed to load project bindings",
+    "bindingsFailedDetail": "Project bindings could not be loaded.",
     "unlinkTitle": "Unlink from {{tier}}?",
     "unlinkBody": "Synced tasks are retained; syncing stops. You can relink later with the same or different settings.",
     "unlink": "Unlink from {{tier}}"
@@ -1046,7 +1078,9 @@
     "codeAuto": "Assigned if left blank",
     "jobTitle": "Job title",
     "user": "App user (optional)",
-    "userUnavailable": "User name unavailable", "nameLoading": "Loading name…", "userPlaceholder": "Not an app user",
+    "userUnavailable": "User name unavailable",
+    "nameLoading": "Loading name…",
+    "userPlaceholder": "Not an app user",
     "userSearch": "Search users",
     "actions": "Actions",
     "editLabel": "Edit {{name}}",
@@ -1054,7 +1088,7 @@
     "add": "Add person",
     "importDocuments": "Import documents",
     "importPeople": "Import people",
-    "error": "Couldn't load people",
+    "error": "People could not be loaded.",
     "errorSub": "The request failed. Check your connection and try again.",
     "retry": "Retry",
     "empty": "No people yet. Add the first person to record their documents.",
@@ -1170,7 +1204,15 @@
     "saveShort": "Save",
     "moreActions": "More actions for {{name}}",
     "listLabel": "Document categories",
-    "hiddenFromShort": "Hidden from"
+    "hiddenFromShort": "Hidden from",
+    "nameRequired": "Enter a category name",
+    "pendingBadge": "New",
+    "removeDraft": "Remove",
+    "removeDraftLabel": "Remove new category {{name}}",
+    "pendingArchiveBadge": "Pending archive",
+    "pendingRestoreBadge": "Pending restore",
+    "undoArchive": "Undo archive",
+    "undoRestore": "Undo restore"
   },
   "documentTypes": {
     "countLine": "{{count}} document types",
@@ -1204,11 +1246,11 @@
     "archived": "Document type archived",
     "errName": "Enter the document type name",
     "dupName": "A document type with that name already exists",
-    "error": "Couldn't load document types",
+    "error": "Document types could not be loaded.",
     "errorSub": "The request failed. Check your connection and try again.",
     "retry": "Retry",
     "empty": "No document types yet. Add one so documents can be recorded for people and equipment.",
-    "daysLoadError": "Couldn't load the warning days",
+    "daysLoadError": "The warning days could not be loaded.",
     "adminOnly": "Only an Admin can change this.",
     "daysInvalid": "Enter 1 to 5 whole numbers of days, from 1 to 365, separated by commas.",
     "daysLabel": "Warn this many days before expiry",
@@ -1219,7 +1261,7 @@
   "labourCost": {
     "title": "Labour cost",
     "intro": "Turn approved timesheet hours into cost in money on each work order, at a cost rate you set for a person or a role. This is cost only, not pay.",
-    "loadError": "Couldn't load labour cost settings",
+    "loadError": "Labour cost settings could not be loaded.",
     "switch": "Cost approved hours in money",
     "switchRow": "Labour cost in money",
     "adminOnly": "Only an Admin or Finance can change labour cost settings.",
@@ -1253,6 +1295,7 @@
     "archiveRate": "Archive rate",
     "save": "Save",
     "renameTitle": "Rename class",
+    "classCodeInvalid": "Use lower case letters, digits and _, up to 40 characters.",
     "classCode": "Code (lower case letters, digits, _)",
     "className": "Name",
     "saveRate": "Save rate",
@@ -1299,6 +1342,7 @@
       "amount": "Enter an amount above 0 with at most 2 decimals.",
       "multiplier": "Use a number from 1 to 5.",
       "dayHours": "Use 1 to 24 hours.",
+      "dates": "The end date cannot be before the start date.",
       "monthHours": "Use 1 to 744 hours."
     },
     "unnamedPerson": "Unnamed person",
@@ -1317,7 +1361,7 @@
     "savedDetail": "The panels follow the new settings.",
     "invalid": "Lower limit must be between 0 and 1, and the upper limit above 1.",
     "adminOnly": "Only an Admin can change this.",
-    "loadError": "Couldn't load the performance settings",
+    "loadError": "The performance settings could not be loaded.",
     "on": "On",
     "off": "Off"
   },
@@ -1351,6 +1395,7 @@
   },
   "clearance": {
     "items": {
+      "draftHeld": "Your checklist draft is kept. Reset it or resume editing when access returns.",
       "errName": "Enter the item name",
       "saved": "Item saved",
       "dupName": "An item with that name already exists",
@@ -1364,8 +1409,9 @@
       "errTarget": "Use a whole number of days from 1 to 365, or leave it blank.",
       "required": "Required to be cleared",
       "heading": "Checklist items",
+      "manage": "Set the checklist items",
       "add": "Add item",
-      "loadError": "Couldn’t load the checklist items",
+      "loadError": "The checklist items could not be loaded.",
       "emptyTitle": "No checklist items yet",
       "emptySub": "List what a person needs before going to site. An Admin adds each item once; every person then gets the same checklist.",
       "requiredTag": "Required",
@@ -1384,7 +1430,7 @@
     "cancel": "Cancel",
     "people": {
       "heading": "Who is cleared",
-      "loadError": "Couldn’t load the people",
+      "loadError": "The people could not be loaded.",
       "emptyTitle": "No people in the register",
       "emptySub": "Add people under People first; then their checklist appears here.",
       "progress": "{{done}} of {{total}} required",
@@ -1393,7 +1439,7 @@
     "cleared": "Cleared",
     "notCleared": "Not cleared",
     "setting": {
-      "loadError": "Couldn’t load this setting"
+      "loadError": "This setting could not be loaded."
     },
     "off": {
       "title": "The clearance checklist is not turned on",
@@ -1408,7 +1454,7 @@
       "expiresOn": "Expires on (optional)",
       "note": "Note (optional)",
       "noteHelp": "Keep it short. Do not record medical detail here.",
-      "loadError": "Couldn’t load this checklist",
+      "loadError": "This checklist could not be loaded.",
       "notFound": "This person was not found",
       "notFoundSub": "They may have been archived, or you may not have access.",
       "heading": "Cleared-for-site checklist",
@@ -1467,17 +1513,31 @@
     "date": "Effective date",
     "save": "Save",
     "saved": "Stock costing saved",
-    "loadError": "Couldn't load stock costing",
+    "loadError": "Stock costing could not be loaded.",
     "migration": "Migrate existing stock costs before enabling this setting.",
     "erp": "This setting is available for organisations using PMO-paid costs."
   },
   "documentTypesNav": "Document types",
+  "stockTransfers": {
+    "title": "Stock transfers and reservations"
+  },
+  "stockReceiving": {
+    "title": "Order-based receiving",
+    "readOnly": "Only an Admin can change this."
+  },
   "adminShell": {
+    "settingsCard": "Settings",
     "navGroups": {
       "access": "People and access",
       "setup": "Setup",
       "connections": "Connections",
-      "plan": "Plan"
+      "plan": "Plan",
+      "finance": "Finance",
+      "purchasing": "Purchasing",
+      "stock": "Stock",
+      "projects": "Projects and sites",
+      "equipment": "Equipment",
+      "general": "General"
     },
     "settingsGroups": {
       "numberingDescription": "Set project numbers and lists.",
@@ -1485,14 +1545,24 @@
       "workOrdersDescription": "Manage work order settings.",
       "issuesDescription": "Manage issue types and reporting.",
       "accountingTax": "Tax and fiscal year",
-      "accountingApprovals": "Approvals and checks",
-      "accountingOrders": "Purchase orders",
+      "accountingApprovals": "Spend approvals",
+      "accountingOrders": "Purchasing rules",
       "accountingPosting": "Costs and account mapping",
       "projectsNumbering": "Numbering and project lists",
       "projectsSite": "Daily site reports",
       "projectsWorkOrders": "Work orders",
       "projectsIssues": "Issues",
       "peopleSettings": "Settings"
+    },
+    "workLinks": {
+      "crewTools": "Crew tool reports",
+      "billingPlan": "Billing target and steps",
+      "billingSteps": "Billing steps",
+      "purchaseTypes": "Purchase types",
+      "materialRequests": "Material requests",
+      "stockTransfers": "Stock transfers and reservations",
+      "equipmentPlan": "Monthly equipment plan",
+      "equipmentTargets": "Equipment targets"
     }
   },
   "roleChecklist": {
@@ -1512,5 +1582,53 @@
     "partialFailed": "Not all libraries could be loaded. Showing the ones loaded so far.",
     "partialCut": "The list is incomplete. Showing the libraries loaded so far."
   },
-  "taskTemplatesNav": "Task templates"
+  "taskTemplatesNav": "Task templates",
+  "pageSave": {
+    "listConflict": "This entry changed or was removed. Reset the draft and review the current list.",
+    "listUnavailable": "This change cannot be saved while the list or permission is unavailable.",
+    "pendingArchive": "Will be archived",
+    "count_one": "<strong>{{count}} unsaved change</strong>",
+    "count_other": "<strong>{{count}} unsaved changes</strong>",
+    "saved": "Changes saved",
+    "failed": "Some changes were not saved. Try again.",
+    "reset": "Reset",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "changed": "Changed",
+    "draftHeld": "Your unsaved change is kept. Reset it or resume editing when access returns.",
+    "remoteChanged": "The saved setting changed. Your edit is kept; reset to load the saved value.",
+    "confirmTitle": "Leave this page?",
+    "confirmBody_one": "{{count}} unsaved change will be lost.",
+    "confirmBody": "{{count}} unsaved changes will be lost.",
+    "rowFailed": "This setting was not saved. Try again.",
+    "discard": "Discard changes",
+    "stay": "Stay on this page"
+  },
+  "equipmentTargets": {
+    "loadError": "Equipment targets could not be loaded.",
+    "readOnly": "Only an Admin, an Equipment Manager or a Project Manager can change these targets."
+  },
+  "setupWorkflows": {
+    "admins": "Admin to ask: {{names}}.",
+    "title": "Work order import and opening balances",
+    "settings": "Settings",
+    "label": "Work order import and opening balances",
+    "loadError": "{{section}} could not be loaded.",
+    "loadErrorSub": "Check the connection or the server.",
+    "on": "On",
+    "off": "Off"
+  },
+  "peopleSite": {
+    "quantityLimit": "Quantity change limit",
+    "leavePhone": "Leave and phone check-in",
+    "clearance": "Site clearance"
+  },
+  "expenseMappingForbiddenDirect": "Your access to change expense accounts was refused. Check your access with an Admin.",
+  "expenseMappingForbidden": "Your access to change expense accounts was refused. Check your access with an Admin; the original request may still need confirmation.",
+  "expenseMappingFeatureOffDirect": "Expense posting is off. Check Integrations.",
+  "expenseMappingFeatureOff": "Expense posting is off. Check Integrations; the original request may still need confirmation.",
+  "expenseMappingConfigUnknown": "Expense posting isn't ready. Check the ERPNext connection in Integrations; the original request may still need confirmation.",
+  "expenseMappingChangedUnknown": "The saved account has changed and the original request is still unconfirmed. Retry to check it, or Undo your edit and review the latest value. Refreshing the page discards the pending request.",
+  "expenseMappingRefreshUnknown": "The request was refused and the original change is still unconfirmed. Check the saved account before refreshing; refreshing discards the pending request.",
+  "expenseMappingRefusedUnknown": "The status check was refused, so the original request is still unconfirmed. Check your access and try again; your edit is kept."
 }

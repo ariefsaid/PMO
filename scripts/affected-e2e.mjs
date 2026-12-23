@@ -39,7 +39,9 @@ function imports(file) {
   return resolved;
 }
 function appRoutes() {
-  const file = path.join(app, 'App.tsx'), ast = source(file), moduleByName = new Map();
+  // #3617 moved the route table out of App.tsx into appRoutes.tsx; App.tsx stays the shell that mounts it.
+  const shell = path.join(app, 'App.tsx'), publicPages = path.join(app, 'publicPages.ts');
+  const file = path.join(app, 'appRoutes.tsx'), ast = source(file), moduleByName = new Map();
   // #3392 moved the lazy route pages into routePreload.ts; read their names there too, and keep that
   // file out of `shared`, or every route would depend on every page.
   const preload = path.join(app, 'routePreload.ts');
@@ -64,7 +66,8 @@ function appRoutes() {
     const elem = props.get('element'); if (elem) walk(elem, n => { if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) { const tag = n.tagName.getText(ast).split('.')[0]; if (moduleByName.has(tag)) roots.add(moduleByName.get(tag)); } });
     routes.push({ path: routePath.text, roots: [...roots] });
   }
-  return { file, routes, shared: imports(file).filter(p => !p.includes(`${path.sep}pages${path.sep}`) && p !== preload) };
+  const outside = new Set([preload, file, shell, publicPages]);
+  return { file, shell, routes, shared: [...new Set([...imports(file), ...imports(shell)])].filter(p => !p.includes(`${path.sep}pages${path.sep}`) && !outside.has(p)) };
 }
 function closure(start) {
   const seen = new Set(), todo = [...start];
@@ -196,7 +199,7 @@ function appSources() {
     const abs = path.join(dir, name); sourceCache.set(abs, fs.readFileSync(abs, 'utf8'));
   } };
   for (const dir of ['pages', 'src', 'components', 'hooks']) add(path.join(app, dir));
-  sourceCache.set(path.join(app, 'App.tsx'), fs.readFileSync(path.join(app, 'App.tsx'), 'utf8'));
+  for (const file of ['App.tsx', 'appRoutes.tsx']) sourceCache.set(path.join(app, file), fs.readFileSync(path.join(app, file), 'utf8'));
   return sourceCache;
 }
 // Real-git resolver: old text from the merge-base with `base`, new text from the working tree.
@@ -230,7 +233,7 @@ export function select(changed, routeData, allSpecs, localeFiles = localeSourceF
       continue;
     }
     // The app shell itself (App.tsx) mounts every route.
-    if (routeData.file && abs === routeData.file) { routeDeps.forEach((_, i) => routeHits.add(i)); continue; }
+    if ((routeData.file && abs === routeData.file) || (routeData.shell && abs === routeData.shell)) { routeDeps.forEach((_, i) => routeHits.add(i)); continue; }
     routeDeps.forEach((route, i) => { if (route.deps.has(abs)) routeHits.add(i); });
   }
   const paths = [...routeHits].map(i => routeDeps[i].path);

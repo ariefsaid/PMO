@@ -4,12 +4,12 @@ import { useAuth } from '@/src/auth/useAuth';
 import { EXPIRY_WINDOW_DAYS } from '@/src/lib/db/documentExpiry';
 
 /** The expiry list (#2527) over the repository seam; the key carries org_id (tenant scope). */
-export function useExpiringDocuments(days: number = EXPIRY_WINDOW_DAYS) {
+export function useExpiringDocuments(days: number = EXPIRY_WINDOW_DAYS, enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
     queryKey: ['document-expiry', orgId, days],
     queryFn: () => repositories.documentExpiry.listExpiring(days),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
   });
 }
 

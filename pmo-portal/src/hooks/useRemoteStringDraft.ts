@@ -10,6 +10,8 @@ export interface UseRemoteStringDraftOptions {
 export interface UseRemoteStringDraftResult {
   /** Unsaved local edit; '' when unset. */
   draft: string;
+  /** Original saved value for a conditional write; undefined until hydrated. */
+  baseline: string | null | undefined;
   setDraft: (value: string) => void;
   /** The draft differs from the last known saved value. */
   dirty: boolean;
@@ -30,6 +32,7 @@ export interface UseRemoteStringDraftResult {
 export function useRemoteStringDraft({ remote, isSuccess }: UseRemoteStringDraftOptions): UseRemoteStringDraftResult {
   const [draft, setDraft] = useState('');
   const [remoteChanged, setRemoteChanged] = useState(false);
+  const [baseline, setBaseline] = useState<string | null | undefined>(undefined);
   const savedBaseline = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
@@ -37,6 +40,7 @@ export function useRemoteStringDraft({ remote, isSuccess }: UseRemoteStringDraft
     const saved = remote ?? null;
     if (savedBaseline.current === undefined) {
       savedBaseline.current = saved;
+      setBaseline(saved);
       setDraft(saved ?? '');
       return;
     }
@@ -47,26 +51,30 @@ export function useRemoteStringDraft({ remote, isSuccess }: UseRemoteStringDraft
       return;
     }
     savedBaseline.current = saved;
+    setBaseline(saved);
     setDraft(saved ?? '');
     setRemoteChanged(false);
   }, [draft, remote, isSuccess]);
 
   const acceptSaved = useCallback((value: string | null) => {
     savedBaseline.current = value;
+    setBaseline(value);
     setRemoteChanged(false);
   }, []);
 
   const reload = useCallback(() => {
     const saved = remote ?? null;
     savedBaseline.current = saved;
+    setBaseline(saved);
     setDraft(saved ?? '');
     setRemoteChanged(false);
   }, [remote]);
 
   return {
     draft,
+    baseline,
     setDraft,
-    dirty: draft !== (savedBaseline.current ?? ''),
+    dirty: draft !== (baseline ?? ''),
     remoteChanged,
     acceptSaved,
     reload,

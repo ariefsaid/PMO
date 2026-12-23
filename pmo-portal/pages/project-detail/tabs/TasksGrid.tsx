@@ -15,11 +15,13 @@ import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { ButtonGroup, ButtonGroupText } from '@/src/components/shadcn/button-group';
 import { Button } from '@/src/components/shadcn/button';
 import { Input } from '@/src/components/shadcn/input';
+import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel,
   DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/src/components/shadcn/dropdown-menu';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import type { TaskStatus } from '@/src/lib/db/tasks';
 import type { GroupMode, TaskScope, ViewMode } from './taskViewModel';
@@ -67,6 +69,14 @@ const TasksGrid: React.FC<TasksGridProps> = ({
 }) => {
   const { t } = useTranslation('project');
   const { t: tStatus } = useTranslation('status');
+  // Phone (approved list page): the search, then one row of controls, so the first task shows on the first screen.
+  const phone = !useIsDesktop(640);
+  const views: Array<{ value: ViewMode; label: string }> = [
+    { value: 'list', label: t('projectDetail.tasks.view.list', 'List') },
+    { value: 'board', label: t('projectDetail.tasks.view.board', 'Board') },
+    { value: 'timeline', label: t('projectDetail.tasks.view.timeline', 'Timeline') },
+    { value: 'calendar', label: t('projectDetail.tasks.view.calendar', 'Calendar') },
+  ];
   const countsReady = !loading && total !== undefined;
   const allCount = TASK_SUMMARY_STATUSES.reduce((sum, s) => sum + (statusCounts[s] ?? 0), 0);
 
@@ -85,7 +95,7 @@ const TasksGrid: React.FC<TasksGridProps> = ({
       </div>
       <TableFrame topSeam className="min-w-0">
         <div className="overflow-x-auto border-b px-3">
-          <ViewToggle showZeroCounts value={status} onChange={onStatus} ariaLabel={t('projectDetail.tasks.statusTabs', 'Tasks by status')}
+          <ViewToggle semantics="toggle" showZeroCounts value={status} onChange={onStatus} ariaLabel={t('projectDetail.tasks.statusTabs', 'Tasks by status')}
             options={[
               { value: 'all', label: t('projectDetail.tasks.scopeTab.all', 'All tasks'), count: !countsReady ? undefined : allCount },
               ...TASK_SUMMARY_STATUSES.map((s) => ({ value: s, label: statusLabel('task', s, tStatus), count: !countsReady ? undefined : statusCounts[s] ?? 0, testId: `tasks-tile-${s.toLowerCase().replace(/\s+/g, '-')}` })),
@@ -94,8 +104,8 @@ const TasksGrid: React.FC<TasksGridProps> = ({
         <div className="border-b px-3 py-2.5">
           {bulkBar ?? <div data-testid="tasks-toolbar-row" className="flex flex-wrap items-center gap-2">
             <ButtonGroup className="max-sm:w-full">
-              <ButtonGroupText className="bg-background">{t('projectDetail.tasks.column.task', 'Task')}</ButtonGroupText>
-              <ButtonGroupText className="bg-background font-normal text-muted-foreground">{t('projectDetail.tasks.searchContains', 'contains')}</ButtonGroupText>
+              {!phone && <ButtonGroupText className="bg-background">{t('projectDetail.tasks.column.task', 'Task')}</ButtonGroupText>}
+              {!phone && <ButtonGroupText className="bg-background font-normal text-muted-foreground">{t('projectDetail.tasks.searchContains', 'contains')}</ButtonGroupText>}
               <Input
                 type="search"
                 aria-label={t('projectDetail.tasks.search', 'Search tasks')}
@@ -105,21 +115,33 @@ const TasksGrid: React.FC<TasksGridProps> = ({
                 className="w-44 max-sm:w-auto"
               />
             </ButtonGroup>
-            <ButtonGroup aria-label={t('projectDetail.tasks.scopeAriaLabel', 'Task scope')}>
+            {phone ? <NativeSelect className="order-1 min-w-24 flex-1" aria-label={t('projectDetail.tasks.scopeAriaLabel', 'Task scope')} value={scope} onChange={(e) => onScope(e.target.value as TaskScope)}>
+              <NativeSelectOption value="mine">{t('projectDetail.tasks.scope.mine', 'Mine')}</NativeSelectOption>
+              <NativeSelectOption value="all">{t('projectDetail.tasks.scope.all', 'All')}</NativeSelectOption>
+            </NativeSelect> : <ButtonGroup aria-label={t('projectDetail.tasks.scopeAriaLabel', 'Task scope')}>
               <Button variant="outline" aria-pressed={scope === 'mine'} onClick={() => onScope('mine')} className="aria-pressed:bg-muted">
                 <UserIcon aria-hidden />{t('projectDetail.tasks.scope.mine', 'Mine')}
               </Button>
               <Button variant="outline" aria-pressed={scope === 'all'} onClick={() => onScope('all')} className="aria-pressed:bg-muted">
                 <UsersIcon aria-hidden />{t('projectDetail.tasks.scope.all', 'All')}
               </Button>
-            </ButtonGroup>
+            </ButtonGroup>}
             {filters}
-            <div className="ms-auto flex items-center gap-2 max-sm:w-full max-sm:overflow-x-auto">
+            <div className={phone ? 'order-2' : 'ms-auto flex items-center gap-2'}>
               <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="outline" />}>
-                  <Settings2Icon aria-hidden />{t('projectDetail.tasks.settings', 'Settings')}
+                <DropdownMenuTrigger render={<Button variant="outline" size={phone ? 'icon' : 'default'} />} aria-label={t('projectDetail.tasks.settings', 'Settings')}>
+                  <Settings2Icon aria-hidden />{!phone && t('projectDetail.tasks.settings', 'Settings')}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-auto min-w-52">
+                  {phone && <>
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>{t('projectDetail.tasks.viewAriaLabel', 'Task view')}</DropdownMenuLabel>
+                      <DropdownMenuRadioGroup value={view} onValueChange={(v) => onView(v as ViewMode)}>
+                        {views.map((v) => <DropdownMenuRadioItem key={v.value} value={v.value}>{v.label}</DropdownMenuRadioItem>)}
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator />
+                  </>}
                   {onGroupMode && <>
                     <DropdownMenuGroup>
                       <DropdownMenuLabel>{t('projectDetail.tasks.groupBy.label', 'Group by')}</DropdownMenuLabel>
@@ -138,21 +160,15 @@ const TasksGrid: React.FC<TasksGridProps> = ({
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <ViewToggle semantics="toggle" variant="segmented" value={view} onChange={onView} ariaLabel={t('projectDetail.tasks.viewAriaLabel', 'Task view')}
-                options={[
-                  { value: 'list', label: t('projectDetail.tasks.view.list', 'List') },
-                  { value: 'board', label: t('projectDetail.tasks.view.board', 'Board') },
-                  { value: 'timeline', label: t('projectDetail.tasks.view.timeline', 'Timeline') },
-                  { value: 'calendar', label: t('projectDetail.tasks.view.calendar', 'Calendar') },
-                ]} />
+              {!phone && <ViewToggle semantics="toggle" variant="segmented" value={view} onChange={onView} ariaLabel={t('projectDetail.tasks.viewAriaLabel', 'Task view')} options={views} />}
             </div>
           </div>}
         </div>
         {countsReady && shown === 0 && total > 0 && <div className="flex flex-col items-center gap-2 border-b px-3 py-8 text-center">
           <SearchXIcon aria-hidden className="size-5 text-muted-foreground" />
-          <p className="text-sm font-medium">{t('projectDetail.tasks.filteredEmptyTitle', 'No tasks match these filters')}</p>
+          <p className="text-sm font-medium">{t('projectDetail.tasks.filteredEmptyTitle', 'No tasks match these filters.')}</p>
           <p className="text-sm text-muted-foreground">{t('projectDetail.tasks.filteredEmptySub', 'Try another status, assignee, or search term.')}</p>
-          <Button variant="outline" size="sm" onClick={onClearFilters}>{t('projectDetail.tasks.clearFilters', 'Clear filters')}</Button>
+          <Button variant="outline" size="sm" onClick={onClearFilters}>{t('projectDetail.tasks.clearFilters', 'Clear all filters')}</Button>
         </div>}
         {children}
         {countsReady && <div className="border-t px-3 py-2 text-xs text-muted-foreground">

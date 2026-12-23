@@ -182,16 +182,16 @@ export const LinePlanPanel: React.FC<LinePlanPanelProps> = ({ procurementId, ite
   ) : null;
 
   const footLines: React.ReactNode[] = [];
-  if (hasProject && orders.isError) footLines.push(<p key="wo-error" role="alert" className="flex flex-wrap items-center gap-3 text-control text-destructive-text">{t('lineWorkOrders.loadError', 'Could not load this project’s work orders.')}<Button variant="outline" size="sm" onClick={() => void orders.refetch()}>{t('common.retry', 'Retry')}</Button></p>);
+  if (hasProject && orders.isError) footLines.push(<p key="wo-error" role="alert" className="flex flex-wrap items-center gap-3 text-control text-destructive-text">{t('lineWorkOrders.loadError', 'This project’s work orders could not be loaded.')}<Button variant="outline" size="sm" onClick={() => void orders.refetch()}>{t('common.retry', 'Retry')}</Button></p>);
   if (workOrdersReady && !showWorkOrders) footLines.push(<p key="wo-none" data-testid="line-work-orders-empty" className="text-control text-muted-foreground">{t('linePlan.noWorkOrders', 'No work orders on this project yet, so lines take none. A project manager adds them on the project’s Work orders tab.')}</p>);
   if (showCategory && categoryEditable && categoryOptions.length === 1) footLines.push(<p key="no-cats" data-testid="line-planning-no-categories" className="text-control text-muted-foreground">{t('linePlanning.noCategoriesHere', 'No categories yet. An Admin adds them under Line planning in Accounting setup.')}</p>);
 
   const settingState = settingPending || headerPending
     ? <ListState variant="loading" rows={1} />
     : settingFailed
-      ? <ListState variant="error" quiet title={t('orderNeededBy.loadError', "Couldn't load this setting")} onRetry={() => void required.refetch()} />
+      ? <ListState variant="error" quiet title={t('orderNeededBy.loadError', 'This setting could not be loaded.')} onRetry={() => void required.refetch()} />
       : headerFailed
-        ? <ListState variant="error" quiet title={t('orderNeededBy.valueLoadError', "Couldn't load this order's needed-by date")} onRetry={() => void header.refetch()} />
+        ? <ListState variant="error" quiet title={t('orderNeededBy.valueLoadError', 'This order’s needed-by date could not be loaded.')} onRetry={() => void header.refetch()} />
         : null;
 
   const hasColumns = showCategory || showNeededBy || showWorkOrders;

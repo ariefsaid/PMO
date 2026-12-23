@@ -73,6 +73,8 @@ type CardHeadProps = Omit<React.HTMLAttributes<HTMLHeadingElement>, 'aria-level'
    * `className` styles the header row (wrapper); `ref`/`id`/`tabIndex`/aria props go to the heading.
    */
   actions?: React.ReactNode;
+  /** A short title: it takes only its own width, so short actions stay on its line on a phone. */
+  shortTitle?: boolean;
 };
 
 export const CardHead = React.forwardRef<HTMLHeadingElement, CardHeadProps>(({
@@ -81,6 +83,7 @@ export const CardHead = React.forwardRef<HTMLHeadingElement, CardHeadProps>(({
   className,
   children,
   actions,
+  shortTitle,
   ...rest
 }, ref) => {
   const Heading = `h${level}` as const;
@@ -91,7 +94,7 @@ export const CardHead = React.forwardRef<HTMLHeadingElement, CardHeadProps>(({
       // flex-wrap: on a phone the actions take their own row instead of squeezing the title onto two lines.
       className={cn('flex items-start flex-wrap gap-2 px-4 py-4 [&+*]:pt-0', className)}
     >
-      <div className="min-w-0 flex-1 basis-40">
+      <div className={cn('min-w-0 flex-1', shortTitle ? 'basis-auto' : 'basis-40')}>
         <Heading
           ref={ref}
           className="flex min-w-0 items-center gap-2 text-section font-semibold text-foreground"
@@ -102,7 +105,7 @@ export const CardHead = React.forwardRef<HTMLHeadingElement, CardHeadProps>(({
         {subline != null && <p className="mt-0.5 text-xs font-normal text-muted-foreground">{subline}</p>}
       </div>
       {actions != null && actions !== false && (
-        <div className="ml-auto flex shrink-0 items-center gap-1.5">{actions}</div>
+        <div className="ml-auto flex min-w-0 max-w-full shrink-0 items-center gap-1.5">{actions}</div>
       )}
     </div>
   );

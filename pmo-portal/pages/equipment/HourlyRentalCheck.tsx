@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
@@ -12,7 +13,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { normalizeLocalizedDecimal, formatExactMoney } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
-export default function HourlyRentalCheck({ assetId, from, to }: { assetId: string; from: string; to: string }) {
+export default function HourlyRentalCheck({ assetId, from, to, onChecked }: { assetId: string; from: string; to: string; onChecked?: () => void }) {
   const { t } = useTranslation('equipment');
   const [contracted, setContracted] = useState('');
   const [invoice, setInvoice] = useState('');
@@ -37,6 +38,8 @@ export default function HourlyRentalCheck({ assetId, from, to }: { assetId: stri
       }
       setResult(await repositories.equipmentAvailability.hourlyRentalCheck({ assetId, from, to, contractedHours, invoiceHours,
         broken: days as { date: string; hours: string }[], state, invoiceId: invoiceId || undefined, note }));
+      safeTrack(() => trackJobDone('CF-EQ-3'));
+      onChecked?.();
       if (state) await refreshChecks();
     } catch (error) { setProblem(classifyMutationError(error).headline); }
     finally { setBusy(false); }

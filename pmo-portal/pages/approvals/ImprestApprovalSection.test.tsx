@@ -56,6 +56,6 @@ describe('FR-IMP-073 site cash approvals', () => {
   it('FR-IMP-073 a failed read shows an error, never a false empty inbox', () => {
     h.q = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
     renderIt();
-    expect(screen.getByText("Couldn't load site cash awaiting you")).toBeInTheDocument();
+    expect(screen.getByText('Site cash awaiting you could not be loaded.')).toBeInTheDocument();
   });
 });

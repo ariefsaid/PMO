@@ -57,14 +57,16 @@ test('JOB-H7 approving a day for a person on a daily rate raises the work order 
 
     // Timesheets → Approvals: approve the day.
     await page.goto('/approvals?scope=timesheets');
-    const item = page.getByRole('region', { name: 'Approvals queue' }).getByRole('button').filter({ hasText: `${run}-w` }).filter({ hasText: `${run} piling` });
+    const item = page.getByRole('region', { name: 'Approvals queue' }).getByRole('button').filter({ hasText: `${run}-w` });
     await expect(item).toBeVisible({ timeout: 30_000 });
     // The week shows its hours, with no cost figure beside them.
-    await expect(item).toContainText(/8 hours$/);
+    await expect(item).toContainText('8 hours');
     await expect(item).not.toContainText(dayRateText);
     await item.click();
+    // The preview names the project the hours belong to.
+    await expect(page.getByRole('region', { name: 'Approval preview' })).toContainText(`${run} piling`);
     await expect(page.getByRole('region', { name: 'Approval preview' })).not.toContainText(dayRateText);
-    await page.getByRole('region', { name: 'Approval preview' }).getByRole('button', { name: /^approve$/i }).click();
+    await page.getByTestId('decision-bar').getByRole('button', { name: /^approve$/i }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: /^approve$/i }).click();
     await expect(dialog).not.toBeVisible({ timeout: 20_000 });

@@ -8,6 +8,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ToolChips } from './ToolChips';
+import { BahasaProvider } from '@/test/bahasa';
 
 describe('ToolChips', () => {
   it('AC-AP-013 groups calls under a collapsed count and exposes translated verb/object rows', async () => {
@@ -49,6 +50,18 @@ describe('ToolChips', () => {
     expect(within(row).getByText('Reading')).toBeInTheDocument();
     expect(within(row).getByText('records')).toBeInTheDocument();
     expect(within(row).getByText('3 rows')).toBeInTheDocument();
+  });
+
+  it('translates legacy entity labels and replaces underscores in unknown labels', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<BahasaProvider><ToolChips payloads={[{ entity: 'whats_overdue' }]} /></BahasaProvider>);
+    await user.click(screen.getByText('1 panggilan alat'));
+    expect(screen.getByText('pekerjaan terlambat')).toBeInTheDocument();
+
+    rerender(<BahasaProvider><ToolChips payloads={[{ entity: 'custom_tool_name' }]} /></BahasaProvider>);
+    await user.click(screen.getByText('1 panggilan alat'));
+    expect(screen.getByText('custom tool name')).toBeInTheDocument();
+    expect(screen.queryByText(/custom_tool_name/)).not.toBeInTheDocument();
   });
 
   it('shows the first four calls and groups the remaining calls under +N more', async () => {

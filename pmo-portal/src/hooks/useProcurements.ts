@@ -26,9 +26,9 @@ export function useProcurements(opts?: { withRefs?: boolean; withSharedDetails?:
   const requested = opts?.status === 'Requested';
   // Payables: the lean rows of vendor-invoiced purchases only, the one status a payable can have.
   const leanInvoiced = lean && opts?.status === 'Vendor Invoiced';
-  const ownRead = () => repositories.procurement.list(opts?.homeReadyToPay ? { homeReadyToPay: true } : requested ? { status: 'Requested' } : leanInvoiced ? { lean: true, status: 'Vendor Invoiced' } : lean ? { lean: true } : withSharedDetails
+  const ownRead = (context?: { signal?: AbortSignal }) => repositories.procurement.list({ signal: context?.signal, ...(opts?.homeReadyToPay ? { homeReadyToPay: true } : requested ? { status: 'Requested' } : leanInvoiced ? { lean: true, status: 'Vendor Invoiced' } : lean ? { lean: true } : withSharedDetails
     ? { withRefs: true, withSharedDetails: true, ...(opts?.scopeUserId ? { scope: { userId: opts.scopeUserId } } : {}) }
-    : withRefs ? { withRefs: true } : undefined);
+    : withRefs ? { withRefs: true } : {}) });
   // N7: on the Approvals page the Requested queue comes from the one shared inbox read.
   const inboxRead = useInboxQueryFn(ownRead, requestedProcurementsOf);
   return useQuery<ProcurementWithRefs[]>({
@@ -47,7 +47,7 @@ export function useProjectProcurements(projectId: string | null | undefined) {
   const orgId = currentUser?.org_id;
   return useQuery<ProcurementWithRefs[]>({
     queryKey: ['procurements', orgId, 'by-project', projectId],
-    queryFn: () => repositories.procurement.listByProject(projectId as string),
+    queryFn: ({ signal }) => repositories.procurement.listByProject(projectId as string, signal),
     enabled: Boolean(orgId && projectId),
   });
 }
@@ -83,6 +83,7 @@ export function useProjectCommittedSpend(projectId: string | null | undefined, i
   return {
     ...query, data: query.data?.amount, otherCurrencies: query.data?.otherCurrencies ?? NO_OTHER_CURRENCIES,
     commitmentSource, ledgerBasis, ownershipPending: ownership.isPending, ownershipError: ownership.isError,
+    ledgerPending: includeOwnership && ledger.isPending, ledgerError: includeOwnership && ledger.isError,
   };
 }
 

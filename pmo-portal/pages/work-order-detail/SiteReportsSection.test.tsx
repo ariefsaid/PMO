@@ -15,6 +15,7 @@ describe('SiteReportsSection', () => {
   it('AC-SRC-006 lists this work order\'s reports with their crew and links to each', () => {
     h.q = { data: { rows: [{ id: 'r1', work_date: '2026-03-10', crew_name: 'Pipe crew', author_name: 'Field One', status: 'draft' }, { id: 'r2', work_date: '2026-03-09', crew_name: null, author_name: null, status: 'validated' }] }, isPending: false, isError: false, refetch: vi.fn() };
     renderIt();
+    expect(screen.getByText('Bulk decisions are unavailable. Review each item separately.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open reports' })).toHaveAttribute('href', '/site-reports');
     expect(h.calls.at(-1)).toEqual({ workOrderId: 'w1' });
     expect(screen.getByText('Crew Pipe crew')).toBeInTheDocument();

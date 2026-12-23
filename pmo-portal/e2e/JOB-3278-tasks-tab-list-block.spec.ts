@@ -29,7 +29,7 @@ test.afterEach(async () => {
 
 /** A view pill or a layout switch entry: the block renders one as a tab or a pressed button, and either reads the same. */
 const control = (page: Page, name: string) =>
-  page.getByRole('tab', { name, exact: true }).or(page.getByRole('button', { name, exact: true })).first();
+  page.getByRole('tab', { name: new RegExp(`^${name}( \\d+)?$`) }).or(page.getByRole('button', { name: new RegExp(`^${name}( \\d+)?$`) })).first();
 
 /** Add a filter chip and choose one of its values — the map's "+ Add filter chips" (rule 2). */
 async function addFilterChip(page: Page, chip: RegExp, value: string) {

@@ -10,6 +10,7 @@ import { invoiceNumber } from '@/src/lib/revenue/nativeInvoice';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import type { useSalesInvoiceActions } from './useSalesInvoiceActions';
 import { DateField } from '@/src/components/blocks/fields';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 
 export function SalesInvoiceDialogs({ actions, submitFallback }: { actions: ReturnType<typeof useSalesInvoiceActions>; submitFallback: (invoice: SalesInvoiceRow) => string }) {
   const { t } = useTranslation();
@@ -81,7 +82,7 @@ const ReceivedDateModal: React.FC<{
       submitLabel={t('financeCopy.save', 'Save')}
       onSubmit={(e) => {
         e.preventDefault();
-        if (tooEarly) return;
+        if (tooEarly) { focusFirstInvalid(); return; } // the message is at the field; nothing is saved
         void onSave(value || null).catch((err: unknown) => {
           const { headline, detail } = classifyMutationError(err, nativeRevenueHeadlines(t));
           setSaveError({ headline, detail });
@@ -89,8 +90,8 @@ const ReceivedDateModal: React.FC<{
       }}
       onClose={onClose}
       loading={loading}
+      appValidates
       dirty={value !== (invoice.received_date ?? '')}
-      submitDisabled={tooEarly}
       submitError={saveError}
     >
       <DateField

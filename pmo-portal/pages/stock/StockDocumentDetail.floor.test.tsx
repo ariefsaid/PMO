@@ -108,7 +108,7 @@ describe('stock document record floor controls', () => {
     expect(await screen.findByRole('heading', { name: 'Document not found' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /back to documents/i })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: /stock/i })).not.toBeInTheDocument();
-    expect(screen.queryByText(/couldn.t load/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/couldn.t load|could not be loaded/i)).not.toBeInTheDocument();
   });
   it('floor: Ledger section navigation opens the stock ledger', async () => {
     renderPage();
@@ -135,7 +135,7 @@ describe('stock document record floor controls', () => {
   it('floor: stock entries Retry recovers entries and keeps the document record', async () => {
     reports.ledgerAll.mockRejectedValueOnce(new AppError('boom'));
     renderPage();
-    expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
     reports.ledgerAll.mockResolvedValue([{
       seq: 1, id: 'e1', documentId: 'd1', documentNumber: 'CNT-1', documentStatus: 'Posted', kind: 'count', postedAt: 't', occurredOn: '2026-10-30', postedBy: 'me', actorName: 'Eka', itemId: 'i2', itemCode: 'CAB', itemName: 'Cable 4mm', unitCode: 'm', warehouseId: 'w1', warehouseCode: 'SITE-A', projectId: null, projectName: null, boqItemId: null, boqItemCode: null, qtyDelta: '2', qtyAfter: '92',
     }]);
@@ -160,7 +160,7 @@ describe('stock document record floor controls', () => {
   it('floor: page Retry recovers the document after a failed read', async () => {
     documents.get.mockRejectedValueOnce(new AppError('boom'));
     renderPage();
-    expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
     documents.get.mockResolvedValue(countDraft());
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('CNT-1')).toBeInTheDocument();

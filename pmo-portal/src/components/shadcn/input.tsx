@@ -4,7 +4,7 @@ import { cn } from "@/src/components/shadcn/cn"
 
 /** The shared control shell: height, border, text and disabled look for every text control. */
 export const formControlShell =
-  'h-auto min-h-[var(--control-height)] w-full rounded-md border border-border hover:enabled:border-input bg-card px-3 py-1 text-control text-foreground ' +
+  'h-auto min-h-11 sm:min-h-[var(--control-height)] w-full rounded-md border border-border hover:enabled:border-input bg-card px-3 py-1 text-base sm:text-control text-foreground ' +
   '[@media(pointer:coarse)]:min-h-11 ' +
   'placeholder:text-muted-foreground disabled:bg-secondary disabled:text-muted-foreground ' +
   'disabled:cursor-not-allowed';

@@ -186,3 +186,43 @@ describe('NumberField: fires onChange', () => {
     expect(parseMoneyInputAtScale(input.value, 2)).toBe(234.5);
   });
 });
+
+
+describe('quantity suffix and phone shell', () => {
+  it('shows a read-only unit beside the input and reserves space for it', () => {
+    const { rerender } = render(<NumberField label="Quantity" value="12" onChange={() => {}} suffix="satuan" />);
+    const input = screen.getByLabelText('Quantity');
+    expect(screen.getByText('satuan')).toBeInTheDocument();
+    expect(input).toHaveAccessibleDescription('satuan');
+    rerender(<NumberField label="Quantity" value="12" onChange={() => {}} suffix="kg" />);
+    expect(screen.getByText('kg')).toBeInTheDocument();
+    expect(input).toHaveValue('12');
+    expect(input.parentElement).toHaveClass('flex');
+    expect(input).toHaveClass('min-w-0');
+    expect(screen.getByText('kg')).not.toHaveClass('absolute');
+    rerender(<NumberField label="Quantity" value="12" onChange={() => {}} suffix="E2E-UMETRES-SQUARED" />);
+    expect(input).toHaveAccessibleDescription('E2E-UMETRES-SQUARED');
+    expect(screen.getByText('E2E-UMETRES-SQUARED')).toHaveClass('break-all');
+  });
+
+  it('uses 44px and 16px at phone widths with desktop sizing restored', () => {
+    render(<NumberField label="Quantity" value="" onChange={() => {}} />);
+    const input = screen.getByLabelText('Quantity');
+    expect(input.className).toContain('min-h-11');
+    expect(input.className).toContain('text-base');
+    expect(input.className).toContain('sm:min-h-[var(--control-height)]');
+    expect(input.className).toContain('sm:text-control');
+  });
+  it('hides the helper from view but keeps it as the accessible description', () => {
+    render(<NumberField label="Quantity" value="" onChange={() => {}} helper="Enter the quantity in bag." hideHelper />);
+    const input = screen.getByLabelText('Quantity');
+    expect(input).toHaveAccessibleDescription('Enter the quantity in bag.');
+    expect(screen.getByText('Enter the quantity in bag.')).toHaveClass('sr-only');
+  });
+  it('with a unit inside the field, the focus ring surrounds the whole box and not the input alone', () => {
+    render(<NumberField label="Quantity" value="" onChange={() => {}} suffix="kg" />);
+    const input = screen.getByLabelText('Quantity');
+    expect(input.className).toContain('focus-visible:outline-none');
+    expect(input.parentElement?.className).toContain('focus-within:ring-2');
+  });
+});

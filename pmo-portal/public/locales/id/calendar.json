@@ -27,7 +27,7 @@
     "milestone": "Fase"
   },
   "error": {
-    "title": "Kalender tidak dapat dimuat",
+    "title": "Kalender tidak dapat dimuat.",
     "sub": "Periksa koneksi Anda lalu coba lagi."
   },
   "phasesUnavailable": "Fase tidak dapat dimuat, sehingga kalender ini tidak menampilkannya. Tugas tetap ditampilkan.",

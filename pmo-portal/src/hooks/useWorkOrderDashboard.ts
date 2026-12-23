@@ -104,6 +104,7 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     disciplines: projectTable.data?.disciplines ?? [],
     isPending: projectTable.isPending,
     isError: projectTable.isError,
+    error: projectTable.error,
     refetch: projectTable.refetch,
     figuresPending: projectTable.isPending,
     exceptionPending: projectTable.isPending,
@@ -112,6 +113,7 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     costError: projectTable.isError || projectTable.data?.costError === true,
     disciplinePending: projectTable.isPending,
     disciplineError: projectTable.isError,
+    progressError: projectTable.isError,
     figuresError: projectTable.isError || projectTable.data?.costError === true,
     retryFigures: projectTable.refetch,
     canBilling,
@@ -122,6 +124,7 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     rows,
     isPending: orders.isPending,
     isError: orders.isError,
+    error: orders.error,
     refetch: () => { void orders.refetch(); },
     /** Figures still arriving: their cells read as loading rather than blank. */
     figuresPending: lines.isPending || items.isPending || acceptances.isPending || (canBilling && billing.isPending) || (costsEligible && costRead.isPending),
@@ -129,8 +132,10 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     costPending: costsEligible && costRead.isPending,
     exceptionError: steps.isError || closeout.isError,
     costError: costsEligible && costRead.isError,
+    billingError: canBilling && billing.isError,
     disciplinePending: allProgress.isPending || disciplines.isPending,
     disciplineError: allProgress.isError || disciplines.isError,
+    progressError: allProgress.isError,
     figuresError: lines.isError || items.isError || acceptances.isError || (canBilling && billing.isError) || steps.isError || closeout.isError || (readCosts && costRead.isError),
     retryFigures: () => {
       for (const q of [lines, items, acceptances, billing, steps, closeout]) void q.refetch();

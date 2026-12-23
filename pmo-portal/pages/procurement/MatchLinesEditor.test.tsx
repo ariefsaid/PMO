@@ -93,7 +93,7 @@ describe('MatchLinesEditor (AC-TWM-023)', () => {
   it('shows a load error with a retry, and nothing to send, when the order lines cannot be read', async () => {
     h.items.mockRejectedValue(new Error('boom'));
     renderIt('receipt');
-    expect(await screen.findByText("Couldn't load the order lines")).toBeInTheDocument();
+    expect(await screen.findByText('The order lines could not be loaded.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save lines' })).toBeDisabled();
   });
 });

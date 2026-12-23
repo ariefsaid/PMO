@@ -5,6 +5,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { login, pickComboboxOption, exactly } from './helpers';
 import { addBuilderFilter, builderFilter } from './support/filter-builder';
+import { returnTo } from './support/returnTo';
 
 /**
  * AC-LRC-008 (list-working-set-return, #683): a narrowed Meetings list, opened record, and a
@@ -45,8 +46,8 @@ async function createMeeting(page: Page, title: string): Promise<string> {
   await expect(page).toHaveURL(/\/meetings\/new$/);
   await page.getByLabel(/^Title\s*\*?$/i).fill(title);
   await pickComboboxOption(page, page, /^Project$/i, exactly(PROJECT_NAME), PROJECT_NAME);
-  // ux/1110 renamed the create-page submit from "Save meeting" to "Save" (public/locales/en/meetingCreate.json).
-  await page.getByRole('button', { name: /^save$/i }).click();
+  // The create-page submit names its result: "Save meeting" (public/locales/en/meetingCreate.json).
+  await page.getByRole('button', { name: 'Save meeting', exact: true }).click();
   await expect(page).toHaveURL(/\/meetings\/[0-9a-f-]+$/i, { timeout: 15_000 });
   return page.url().split('/meetings/')[1];
 }
@@ -93,6 +94,7 @@ test('AC-LRC-008: narrowing Meetings, opening a record, and returning (mobile Ba
     await expect(page.getByText(titleA)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(titleB)).toBeVisible();
     await expect(page.getByText('Meridian PV — weekly site coordination')).toBeVisible();
+    await expect(page.getByTestId('list-page-count')).toHaveText(/^\d+ (of \d+ )?meetings$/);
 
     const main = page.locator('.main-scroll');
     await expect(main).toBeVisible();
@@ -109,10 +111,7 @@ test('AC-LRC-008: narrowing Meetings, opening a record, and returning (mobile Ba
     await expect(page.getByTestId('record-header')).toContainText(titleB);
 
     // ── Desktop parent breadcrumb return ──────────────────────────────────────────────────────
-    await page
-      .getByRole('navigation', { name: /breadcrumb/i })
-      .getByRole('link', { name: /^meetings$/i })
-      .click();
+    await returnTo(page, 'Meetings');
     await expect(page).toHaveURL(/[?&]project=[0-9a-f-]+/i, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=coordination(&|$)/);
     await waitReady(page);
@@ -136,7 +135,7 @@ test('AC-LRC-008: narrowing Meetings, opening a record, and returning (mobile Ba
     // chunk brings its own stylesheet. That stylesheet once re-emitted `.hidden` after the app's
     // responsive utilities and hid this bar on phones (#864 CI), so Back is asserted after it loads.
     await expect(page.getByRole('textbox', { name: 'Meeting minutes' })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole('navigation', { name: /breadcrumb/i }).getByRole('link', { name: /^meetings$/i }).click();
+    await returnTo(page, 'Meetings');
     await expect(page).toHaveURL(/[?&]project=[0-9a-f-]+/i, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=coordination(&|$)/);
     await waitReady(page);

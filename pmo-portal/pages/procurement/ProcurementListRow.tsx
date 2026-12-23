@@ -116,7 +116,7 @@ const ExpandedPanel: React.FC<{
       ) : detail.isError ? (
         <ListState
           variant="error"
-          title="Couldn't load procurement details"
+          title={t('procurement:preview.loadErrorTitle', 'Procurement details could not be loaded.')}
           sub={t('procurement.preview.loadErrorSub', 'Something went wrong fetching the preview.')}
           onRetry={() => detail.refetch()}
         />
@@ -252,13 +252,13 @@ export const ProcurementListRowBase: React.FC<ProcurementListRowBaseProps> = ({ 
             to={`/procurement/${row.id}`}
             data-list-return-focus={`procurement:${row.id}`}
             onClick={onLinkClick}
-            className="block line-clamp-2 break-words font-semibold text-sm text-foreground hover:underline rounded"
+            className="block line-clamp-1 break-words font-semibold text-sm text-foreground hover:underline rounded"
             title={row.title}
           >
             {row.title}
           </Link>
           {(row.code || row.pr_number || (maySeePrices ? row.vendor?.name : undefined)) && (
-            <div className="break-words text-sm text-muted-foreground">
+            <div className="line-clamp-1 break-words text-sm text-muted-foreground">
               {(row.code || row.pr_number) && <span className="record-id">{row.code || row.pr_number}</span>}{(row.code || row.pr_number) && (maySeePrices ? row.vendor?.name : undefined) && ' · '}{(maySeePrices ? row.vendor?.name : undefined)}
             </div>
           )}
@@ -268,7 +268,7 @@ export const ProcurementListRowBase: React.FC<ProcurementListRowBaseProps> = ({ 
         <dl className="contents">
           <div className={`${spanOf('project', maySeePrices)} min-w-0 break-words`}>
             <dt className="font-semibold md:sr-only">{t('procurement.columns.project', 'Project')}</dt>
-            <dd><ProjectNameLink projectId={row.project_id} name={row.project ? projectDisplayName(row.project) : null} legalName={row.project?.name} className="block whitespace-normal break-words" /></dd>
+            <dd><ProjectNameLink projectId={row.project_id} name={row.project ? projectDisplayName(row.project) : null} legalName={row.project?.name} className="line-clamp-2 whitespace-normal break-words" /></dd>
           </div>
           <div className={`${spanOf('requester', maySeePrices)} min-w-0 break-words`}>
             <dt className="font-semibold md:sr-only">{t('procurement.columns.requester', 'Requester')}</dt>

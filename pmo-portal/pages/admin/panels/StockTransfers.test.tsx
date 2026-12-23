@@ -1,0 +1,20 @@
+import React from 'react';
+import { expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+const h = vi.hoisted(() => ({ allowed: true }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.allowed }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
+vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({ isOwnershipCacheSynced: () => true, routeDomainWrite: () => 'pmo', subscribeOwnershipCache: () => () => {} }));
+vi.mock('@/src/components/stock/TransferModeSettings', () => ({ TransferModeSettings: ({ deferred, readOnly }: { deferred: boolean; readOnly: boolean }) => <div>mode {String(deferred)} {String(readOnly)}</div> }));
+vi.mock('../../stock/StockTransferSettings', () => ({ StockTransferSettings: ({ deferred, readOnly }: { deferred: boolean; readOnly: boolean }) => <div>proof {String(deferred)} {String(readOnly)}</div> }));
+vi.mock('../../stock/WorkOrderIssueThresholdPanel', () => ({ WorkOrderIssueThresholdPanel: ({ deferred, readOnly }: { deferred: boolean; readOnly: boolean }) => <div>threshold {String(deferred)} {String(readOnly)}</div> }));
+vi.mock('./StockKeepers', () => ({ default: ({ readOnly }: { readOnly: boolean }) => <div>keepers {String(readOnly)}</div> }));
+import StockTransfers from './StockTransfers';
+it('uses deferred controls under the existing stock gates', () => { h.allowed = true; render(<StockTransfers />); expect(screen.getByText('mode true false')).toBeInTheDocument(); expect(screen.getByText('proof true false')).toBeInTheDocument(); expect(screen.getByText('threshold true false')).toBeInTheDocument(); expect(screen.getByText('keepers false')).toBeInTheDocument(); });
+it('keeps controls read-only when the existing gate denies edits', () => { h.allowed = false; render(<StockTransfers />); expect(screen.getByText('mode true true')).toBeInTheDocument(); expect(screen.getByText('keepers true')).toBeInTheDocument(); });
+it('draws one Settings card whose controls are ordinary rows of the card, with no box inside it, not under a repeat of the page title', () => {
+  h.allowed = true; render(<StockTransfers />);
+  expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Stock transfers and reservations' })).not.toBeInTheDocument();
+  expect(screen.getByText('mode true false').parentElement).toHaveAttribute('data-slot', 'settings-rows');
+});

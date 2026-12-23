@@ -104,7 +104,7 @@ test.describe('AC-911: a dedicated sheet is submitted by its owner, then approve
 
     // The seeded Draft sheet is for the current week. Submit appears once the timesheets query
     // and currentUser profile have both resolved.
-    const submitBtn = page.getByRole('button', { name: /submit week/i });
+    const submitBtn = page.getByRole('button', { name: /^submit (.* hours for )?week/i });
     await expect(submitBtn).toBeVisible({ timeout: 20_000 });
     await expect(submitBtn).toBeEnabled();
 
@@ -126,7 +126,7 @@ test.describe('AC-911: a dedicated sheet is submitted by its owner, then approve
     await expect(page.getByText('Submitted', { exact: true })).toBeVisible({ timeout: 15_000 });
 
     // Submit button should no longer be present (status is Submitted, not Draft).
-    await expect(page.getByRole('button', { name: /submit week/i })).not.toBeVisible({ timeout: 5_000 });
+    await expect(page.getByRole('button', { name: /^submit (.* hours for )?week/i })).not.toBeVisible({ timeout: 5_000 });
   });
 
   test('AC-911 line manager approves the submitted sheet and it leaves the approval queue', async ({ page }) => {
@@ -140,13 +140,12 @@ test.describe('AC-911: a dedicated sheet is submitted by its owner, then approve
     // Wait for loading skeleton to disappear.
     await expect(page.getByTestId('approvals-loading')).not.toBeVisible({ timeout: 15_000 });
 
-    // Grace's Submitted sheet should appear in Heidi's approval queue.
-    // Scope to the approval row section to avoid strict-mode issues with any dialog.
-    const queue = page.locator('section');
-    await expect(queue.getByText('Grace TSApprove').first()).toBeVisible({ timeout: 10_000 });
-
-    // Click Approve for Grace's row — stages a ConfirmDialog (no write yet).
-    await page.getByRole('button', { name: /^approve$/i }).first().click();
+    const entry = page.getByTestId('approvals-queue-list').getByText('Grace TSApprove', { exact: true });
+    await expect(entry).toBeVisible({ timeout: 10_000 });
+    await entry.click();
+    const preview = page.getByTestId('approvals-preview-region');
+    await expect(preview.getByText('Grace TSApprove', { exact: true })).toBeVisible();
+    await page.getByTestId('decision-bar').getByRole('button', { name: /^approve$/i }).click();
 
     // Confirm inside the dialog (confirmLabel="Approve" per ApprovalsQueue.tsx).
     const approveDialog = page.getByRole('dialog');
@@ -158,7 +157,11 @@ test.describe('AC-911: a dedicated sheet is submitted by its owner, then approve
     // Wait for the real approval mutation to close the dialog.
     await expect(approveDialog).not.toBeVisible({ timeout: 15_000 });
 
-    // After approval, Grace's row should leave the queue (no matching row in the section).
-    await expect(queue.getByText('Grace TSApprove').first()).not.toBeVisible({ timeout: 15_000 });
+    await expect(entry).not.toBeVisible({ timeout: 15_000 });
+    const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+    const { data, error } = await admin.from('timesheets').select('status, approved_by').eq('id', FIXTURE_ID).single();
+    expect(error).toBeNull();
+    expect(data?.status).toBe('Approved');
+    expect(data?.approved_by).toBe('00000000-0000-0000-0000-0000000000b2');
   });
 });

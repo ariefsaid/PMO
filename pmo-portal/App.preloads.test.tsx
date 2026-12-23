@@ -16,9 +16,10 @@ vi.mock('@/src/lib/lazyWithPreload', () => {
   return { lazyWithPreload: inert };
 });
 
-import { preloadForPath, subscribeToRoutePreloads } from './App';
-import { preloadsForPath, namespacesForPath } from './routePreload';
-import { ProjectSCurve } from './pages/project-detail/lazyProjectChunks';
+import { subscribeToRoutePreloads } from './App';
+import { preloadForPath } from './appRoutes';
+import { ProjectDetail, preloadsForPath, namespacesForPath } from './routePreload';
+import { BillingTab, BudgetTab, ContractCascade, OverviewContent, ProjectSCurve, TasksTab, WorkOrdersTab } from './pages/project-detail/lazyProjectChunks';
 import { QueryClient } from '@tanstack/react-query';
 
 it('preloads work in hand rather than treating its path as a project ID', () => {
@@ -48,7 +49,7 @@ it('starts overview reads from route navigation with resolved hook access', () =
   client.clear();
 });
 
-it.each(['activity', 'procurement', 'tasks', 'documents', 'budget', 'contract', 'orders'])(
+it.each(['activity', 'procurement', 'tasks', 'documents', 'budget', 'contract', 'billing', 'work-orders', 'orders'])(
   'S19: /projects/:id/%s starts shared header reads and only visible summaries',
   (tab) => {
     setHidePricesActive(false);
@@ -63,7 +64,8 @@ it.each(['activity', 'procurement', 'tasks', 'documents', 'budget', 'contract', 
       expect(prefetchHistory.mock.calls.map(([query]) => query.queryKey)).toContainEqual(['record-history', 'org', 'project', 'p1', true, null]);
       expect(keys).toHaveLength(0);
     } else {
-      expect(keys).toContainEqual(['project-budget-positions', 'org', 'p1']);
+      if (['contract', 'billing', 'work-orders'].includes(tab)) expect(keys).not.toContainEqual(['project-budget-positions', 'org', 'p1']);
+      else expect(keys).toContainEqual(['project-budget-positions', 'org', 'p1']);
       expect(keys.filter((key) => key[0] === 'project-overview-read')).toHaveLength(0);
     }
     client.clear();
@@ -79,7 +81,7 @@ it('#2972 keeps the chart out of navigation preloads', () => {
 });
 import { i18next } from '@/src/lib/i18n';
 import { queryClient } from '@/src/lib/queryClient';
-import { appRouteConfig } from './App';
+import { appRouteConfig } from './appRoutes';
 import fs from 'node:fs';
 import path from 'node:path';
 import { NAMESPACES } from '@/src/lib/i18n';
@@ -93,13 +95,20 @@ describe('#2097: route preload rules load the route namespace in parallel with i
     // labels (PhoneNavBar) come from `home`, so the dashboard's first paint needs that catalogue.
     ['/', ['dashboard', 'home', 'waitingList', 'commonPages', 'status', 'materialRequests', 'workOrders', 'myHome', 'lostReason', 'workInHand']],
     ['/procurement', ['procurement', 'procurementList', 'commonPages', 'ui', 'dashboard', 'home', 'status']],
-    ['/finance/receivables', ['finance', 'financeHub', 'commonPages']],
+    ['/finance/receivables', ['finance', 'financeHub', 'status', 'commonPages']],
     ['/administration/users', ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks']],  // #3194: the Task templates section
     ['/settings/profile', ['profilePreferences']],
     ['/stock/ledger', ['stock']],
   ])('%s preloads %j', (route, expected) => {
     expect(namespacesForPath(route)).toEqual(expected);
   });
+
+  it.each(['/finance/receivables/payments', '/finance/receivables/invoices', '/incoming-payments', '/sales-invoices'])(
+    '%s loads the same page and state labels as the receivables hub', route => {
+      expect(preloadsForPath(route)).toEqual(preloadsForPath('/finance/receivables'));
+      expect(namespacesForPath(route)).toEqual(namespacesForPath('/finance/receivables'));
+    },
+  );
 
   it('preloadForPath asks i18next for the route namespaces (they ride with the chunk)', () => {
     const loadNamespaces = vi.spyOn(i18next, 'loadNamespaces').mockResolvedValue({} as never);
@@ -189,14 +198,15 @@ describe('preloadsForPath (#1834 route-entry preload rules)', () => {
     expect(detail[1].preload).toBe(create[1].preload);
   });
 
-  it('project detail navigation loads the page chunk and the Overview chunk it opens on', () => {
-    expect(preloadsForPath('/projects/41000000-0000-0000-0000-000000000001')).toHaveLength(2);
+  it('project detail navigation starts Overview and Tasks together', () => {
+    expect(preloadsForPath('/projects/41000000-0000-0000-0000-000000000001')).toEqual([ProjectDetail, OverviewContent, TasksTab]);
   });
 
   it('a deep-linked lazy tab pulls the tab chunks in the same batch', () => {
-    expect(preloadsForPath('/projects/p1/budget')).toHaveLength(2);
+    expect(preloadsForPath('/projects/p1/budget')).toEqual([ProjectDetail, BudgetTab, TasksTab]);
+    expect(preloadsForPath('/projects/p1/tasks')).toEqual([ProjectDetail, TasksTab]);
     // Contract renders cascade + billing tools + work orders together.
-    expect(preloadsForPath('/projects/p1/contract')).toHaveLength(4);
+    expect(preloadsForPath('/projects/p1/contract')).toEqual([ProjectDetail, ContractCascade, BillingTab, WorkOrdersTab, TasksTab]);
   });
 
   it('literal routes beat params: /projects/new is the create page, not the detail bundle', () => {

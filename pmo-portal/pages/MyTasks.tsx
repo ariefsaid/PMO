@@ -1,10 +1,12 @@
 import { QueueSummary } from '@/src/components/blocks/AttentionRow';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import React from 'react';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
+import { usePageSize } from '@/src/hooks/usePageSize';
 import { LateText } from '@/src/components/blocks/LateText';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { SelectField } from '@/src/components/blocks/fields';
@@ -186,6 +188,7 @@ const MyTasks: React.FC = () => {
   const setQueue = (next: 'open' | 'overdue' | 'completed') => setParams({ queue: next === 'open' ? '' : next, page: '' });
   const search = searchParams.get('q') ?? '';
   const setSearch = (value: string) => setParams({ q: value, page: '' });
+  const [pageSize, setPageSize] = usePageSize(MY_TASKS_PAGE_SIZE);
   const page = parsePageParam(searchParams.get('page') ?? '');
   const setPage = (next: number, options?: { replace?: boolean }) => setSearchParams((current) => {
     const params = new URLSearchParams(current);
@@ -197,6 +200,8 @@ const MyTasks: React.FC = () => {
   const { data: tasks, isPending, isError } = taskRead;
   const retry = lookupRecovery(taskRead);
   const loaded = Boolean(tasks) && !isPending && !isError;
+  const hasTasks = loaded && (tasks?.length ?? 0) > 0;
+  React.useEffect(() => { if (hasTasks) safeTrack(() => trackJobStarted('ENG-11')); }, [hasTasks]);
   const { updateStatus } = useMyTaskMutations();
   const { toast } = useToast();
 
@@ -297,7 +302,7 @@ const MyTasks: React.FC = () => {
     .map((task) => [task.work_order_id!, task.work_order_name!] as const)).entries()]
     .map(([value, label]) => ({ value, label }));
   const hasActiveFilters = Boolean(search.trim() || dueBy || workOrderFilter !== 'all' || projectFilter !== 'all' || statusFilter !== 'all' || priorityFilter !== 'all' || queue !== 'open');
-  useClampPage(page, isPending || isError || !tasks ? undefined : visibleTasks.length, MY_TASKS_PAGE_SIZE, setPage);
+  useClampPage(page, isPending || isError || !tasks ? undefined : visibleTasks.length, pageSize, setPage);
   const orderedTasks = React.useMemo(() => [...visibleTasks].sort((a, b) => {
     const urgency = urgencyKey(a, today) - urgencyKey(b, today);
     if (urgency !== 0) return urgency;
@@ -306,8 +311,8 @@ const MyTasks: React.FC = () => {
     if (!b.end_date) return -1;
     return a.end_date.localeCompare(b.end_date);
   }), [visibleTasks, today]);
-  const pageStart = (page - 1) * MY_TASKS_PAGE_SIZE;
-  const pageRows = orderedTasks.slice(pageStart, pageStart + MY_TASKS_PAGE_SIZE);
+  const pageStart = (page - 1) * pageSize;
+  const pageRows = orderedTasks.slice(pageStart, pageStart + pageSize);
   // A deep-linked drawer may open a task outside this page; it still needs its source issue.
   const pageTaskIds = pageRows.map((task) => task.id);
   const sourceTaskIds = openTaskId && !pageTaskIds.includes(openTaskId) ? [...pageTaskIds, openTaskId] : pageTaskIds;
@@ -435,7 +440,7 @@ const MyTasks: React.FC = () => {
     {hasActiveFilters && <Button variant="ghost" size="sm" onClick={() => {
       setProjectFilter('all'); setStatusFilter('all'); setPriorityFilter('all');
       setParams({ wo: '', q: '', due: '', queue: '', page: '' });
-    }}>{tasksT('myTasks.clearFilters', 'Clear filters')}</Button>}
+    }}>{tasksT('myTasks.clearFilters', 'Clear all filters')}</Button>}
   </>;
   const summary = queue === 'open' && openTaskCount !== null && (tasks?.length ?? 0) > 0 ? (
     <QueueSummary tone="waiting" layout="inline" data-testid="my-tasks-waiting-summary">
@@ -486,14 +491,14 @@ const MyTasks: React.FC = () => {
       exportImport={{ label: t('ui:table.export', 'Export'), content: <ExportButton rows={visibleTasks} columns={exportColumns} entity={t('shell.nav.myTasks', 'My Tasks')} /> }}
     >
       {isPending && !retry.visible && <ListState variant="loading" shape="table" columns={5} rows={5} />}
-      {retry.visible && <ListState variant="error" title={t('myTasks.error.title', "Couldn't load your tasks")}
+      {retry.visible && <ListState variant="error" title={t('myTasks.error.title', 'Your tasks could not be loaded.')}
         sub={t('myTasks.error.sub', 'Something went wrong fetching your assigned tasks.')}
         retrying={retry.retrying} onRetry={retry.button.onClick} />}
       {!isPending && !isError && tasks && tasks.length === 0 && <ListState variant="empty" icon="check"
         title={t('myTasks.empty.title', 'No tasks assigned to you')}
         sub={t('myTasks.empty.sub', 'When tasks are assigned to you they will appear here across all your projects.')} />}
       {!isPending && !isError && tasks && tasks.length > 0 && visibleTasks.length === 0 && <div className="py-8 text-center" role="status">
-        <p className="text-sm text-muted-foreground">{search.trim() ? t('myTasks.noSearchResults', 'No tasks match your search')
+        <p className="text-sm text-muted-foreground">{search.trim() ? t('myTasks.noSearchResults', 'No tasks match these filters.')
           : queue === 'overdue' ? tasksT('myTasks.nothingOverdue', 'Nothing is overdue') : t('myTasks.noTasksInView', 'No tasks in this view')}</p>
       </div>}
       {!isPending && !isError && visibleTasks.length > 0 && <DataTable<MyTask>
@@ -510,7 +515,7 @@ const MyTasks: React.FC = () => {
         groupHeader={groupHeader}
         groupHeaderSpan
         total={visibleTasks.length}
-        pagination={{ page, pageSize: MY_TASKS_PAGE_SIZE, onPageChange: setPage }}
+        pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
       />}
       <TaskCommentsDrawer task={commentsTask} onClose={() => setCommentsTask(null)} />
       {openTaskId && (

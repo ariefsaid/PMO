@@ -1,6 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSeatReport } from '@/src/hooks/useMyHome';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingRow } from '@/src/components/blocks/SettingRow';
 
 /** Active seats split full and light (#2710). Read-only, counts only; renders nothing until the report reads. Price is the owner's. */
 export const SeatReport: React.FC = () => {
@@ -8,14 +10,12 @@ export const SeatReport: React.FC = () => {
   const report = useSeatReport(true);
   if (!report.data) return null;
   return (
-    <div className="mt-4 max-w-md space-y-1" data-testid="seat-report">
-      <h3 className="text-control font-semibold">{t('myHome:seats.title', 'Seats')}</h3>
-      <dl className="grid grid-cols-[1fr_auto] gap-x-4 text-control">
-        <dt>{t('myHome:seats.full', 'Full accounts')}</dt><dd>{report.data.full}</dd>
-        <dt>{t('myHome:seats.light', 'Light accounts (Foreman, Field user)')}</dt><dd>{report.data.light}</dd>
-        <dt className="font-semibold">{t('myHome:seats.total', 'Active seats')}</dt><dd className="font-semibold">{report.data.total}</dd>
-      </dl>
-      <p className="text-control text-muted-foreground">{t('myHome:seats.helper', 'A light account has one phone home screen. Price and seat counts are agreed with the owner.')}</p>
+    <div data-testid="seat-report">
+      <SettingsSection title={t('myHome:seats.title', 'Seats')} description={t('myHome:seats.helper', 'A light account has one phone home screen. Price and seat counts are agreed with the owner.')}>
+        <SettingRow label={t('myHome:seats.full', 'Full accounts')}><p className="min-h-6 text-control text-foreground">{report.data.full}</p></SettingRow>
+        <SettingRow label={t('myHome:seats.light', 'Light accounts (Foreman, Field user)')}><p className="min-h-6 text-control text-foreground">{report.data.light}</p></SettingRow>
+        <SettingRow label={<strong className="font-semibold">{t('myHome:seats.total', 'Active seats')}</strong>}><p className="min-h-6 text-control font-semibold text-foreground">{report.data.total}</p></SettingRow>
+      </SettingsSection>
     </div>
   );
 };

@@ -1,3 +1,5 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import React, { useState } from 'react';
 import { CrewChoice } from '@/src/components/crews/CrewChoice';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +37,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 /** Roster a crew on the work order for a date range (FR-CRW-006). */
 const RosterCrewModal: React.FC<{ workOrderId: string; from: string; onClose: () => void }> = ({ workOrderId, from, onClose }) => {
   const { t } = useTranslation('crews');
+  React.useEffect(() => { safeTrack(() => trackJobStarted('CF-HR-3')); }, []);
   const writeError = useCrewErrorText();
   const { toast } = useToast();
   const crews = useCrews();
@@ -54,10 +57,12 @@ const RosterCrewModal: React.FC<{ workOrderId: string; from: string; onClose: ()
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (end && end < start) { focusFirstInvalid(); return; } // the date field says so; nothing is sent
     setBusy(true);
     setSubmitError(null);
     try {
       await rosterReplacing.mutateAsync({ input: { work_order_id: workOrderId, crew_id: crewId, valid_from: start, valid_to: end || null }, endOpen: open !== null && endOld });
+      safeTrack(() => trackJobDone('CF-HR-3'));
       toast(t('crews:rostered', 'Crew rostered'), undefined, 'success');
       onClose();
     } catch (err) {
@@ -66,7 +71,7 @@ const RosterCrewModal: React.FC<{ workOrderId: string; from: string; onClose: ()
   };
   return (
     <EntityFormModal open title={t('crews:rosterTitle', 'Roster a crew')} submitLabel={t('crews:rosterCrew', 'Roster a crew')}
-      onSubmit={(e) => void submit(e)} onClose={onClose} loading={busy} dirty={Boolean(crewId)} submitDisabled={!crewId || !start}
+      onSubmit={(e) => void submit(e)} onClose={onClose} loading={busy} appValidates dirty={Boolean(crewId)} submitDisabled={!crewId || !start}
       submitError={submitError}>
       <FormGrid>
         <CrewChoice label={t('crews:crew', 'Crew')} required value={crewId} onChange={setCrewId} placeholder={t('crews:pickCrew', 'Choose a crew')}
@@ -232,7 +237,7 @@ export const WorkOrderRoster: React.FC = () => {
         <ReadState
           query={roster}
           loading={{ shape: 'table', rows: 3 }}
-          errorTitle={t('crews:rosterError', "Couldn't load the roster")}
+          errorTitle={t('crews:rosterError', 'The roster could not be loaded.')}
           retryLabel={t('crews:retry', 'Retry')}
           empty={(
             <div className="flex flex-wrap items-center gap-3">
@@ -258,7 +263,7 @@ export const WorkOrderRoster: React.FC = () => {
             query={placements}
             renderLoading={() => <CardPad><ListState variant="loading" shape="table" rows={2} /></CardPad>}
             wrapError={(node) => <CardPad>{node}</CardPad>}
-            errorTitle={t('crews:placementsError', "Couldn't load roster placements")}
+            errorTitle={t('crews:placementsError', 'Roster placements could not be loaded.')}
             retryLabel={t('crews:retry', 'Retry')}
             empty={(
               <DataTable<WorkOrderCrewRow> embedded rows={[]} columns={columns} rowKey={(p) => p.id} tableId="work-order-crews-empty-table"

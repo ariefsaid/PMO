@@ -4,6 +4,7 @@
 // saves; the stored payment carries the chosen bill's id and the typed amount, and the form no longer lists the paid bill after reload. No external bench is needed (native money path).
 // Not covered here: the disabled "check in Odoo first" bill only exists on an Odoo-owned organisation (needs the Odoo bed), so it is proven by the unit tests and the shared picker test only.
 // Command: cd pmo-portal && ../scripts/with-test-lock.sh npx playwright test --project=chromium e2e/JOB-3558-vendor-payment-through-bill-picker.spec.ts
+import { openPurchaseMenu } from './helpers';
 import { test, expect } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
@@ -39,7 +40,7 @@ test('JOB-3558 Finance pays the chosen supplier bill through the searchable bill
     await finance.signIn(page);
     await page.goto(`/procurement/${purchaseId}`);
     await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Vendor Invoiced', { timeout: 30_000 });
-    await page.getByRole('button', { name: 'Record another document' }).click();
+    await openPurchaseMenu(page);
     await page.getByRole('menuitem', { name: /payment/i }).click();
 
     // The bill is chosen from the searchable picker: search narrows to the one bill.

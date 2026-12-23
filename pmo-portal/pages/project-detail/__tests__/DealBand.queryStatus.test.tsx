@@ -166,7 +166,7 @@ describe('DealBand — PGB-017: query status and missing record state', () => {
     expect(tile('% Go').getByText('50%')).toBeInTheDocument();
     expect(tile('% Get').getByText('25%')).toBeInTheDocument();
     expect(screen.queryByText('Weighted')).not.toBeInTheDocument();
-    expect(screen.queryByText('Value')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^(Estimated value|Value)$/)).not.toBeInTheDocument();
     expect(screen.queryByText('$600,000')).not.toBeInTheDocument();
     expect(screen.queryByText('$1,200,000')).not.toBeInTheDocument();
   });

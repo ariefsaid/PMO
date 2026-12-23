@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, within, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,7 +14,13 @@ import { makeTestQueryClient } from '@/test/testQueryClient';
 
 const q = (data: unknown, over: Record<string, unknown> = {}) => ({ data, isPending: false, isError: false, refetch: vi.fn(), ...over });
 const issueWaiting = vi.hoisted(() => ({ data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn(), calls: [] as unknown[][] }));
-const siteDaySettings = vi.hoisted(() => ({ modules: [] as boolean[], dsr: [] as boolean[] }));
+// The category read answers with no organisation category, so the page keeps the source grouping. Null puts it back.
+const categoryRead = vi.hoisted(() => ({ over: null as Record<string, unknown> | null }));
+vi.mock('@/src/hooks/useWorkOrderCostCategoryMaps', async (original) => ({
+  ...(await original<typeof import('@/src/hooks/useWorkOrderCostCategoryMaps')>()),
+  useWorkOrderCategoryRollup: () => ({ data: { categories: [], uncategorised: null, unallocated: null, lines: [] }, isPending: false, isError: false, error: null, refetch: vi.fn(), ...categoryRead.over }),
+}));
+const siteDaySettings = vi.hoisted(() => ({ on: true, pending: false, modules: [] as boolean[], dsr: [] as boolean[] }));
 vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
   const actual = (await orig()) as Record<string, unknown>;
   return {
@@ -25,6 +31,10 @@ vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
     },
   };
 });
+const historyCalls = vi.hoisted(() => vi.fn());
+vi.mock('@/src/hooks/useRecordHistory', () => ({ useRecordHistory: (...args: unknown[]) => { historyCalls(...args); return { data: undefined, isError: false }; } }));
+const priceVisibility = vi.hoisted(() => ({ visible: true }));
+vi.mock('@/src/hooks/useHidePrices', () => ({ useMaySeePrices: () => priceVisibility.visible }));
 const viewerOpen = vi.hoisted(() => vi.fn());
 const delayedSurvey = vi.hoisted(() => ({ pending: false, wait: new Promise<void>(() => {}) }));
 const delayedCheckpoint = vi.hoisted(() => ({ pending: false, wait: new Promise<void>(() => {}) }));
@@ -37,7 +47,7 @@ vi.mock('./work-order-detail/SurveySection', () => ({ SurveySection: () => {
   return null;
 } }));
 vi.mock('@/src/components/documents/viewerContext', () => ({ useViewerOnDemand: () => ({ open: viewerOpen }) }));
-const h = vi.hoisted(() => ({ orgId: undefined as string | undefined, wo: null as unknown, alloc: null as unknown, boq: null as unknown, basts: null as unknown, billing: null as unknown,
+const h = vi.hoisted(() => ({ liveCost: false, showRealPerformance: false, performanceAllowed: true, viewerId: 'u-finance', role: 'Finance', orgId: undefined as string | undefined, wo: null as unknown, alloc: null as unknown, boq: null as unknown, basts: null as unknown, billing: null as unknown,
   docs: null as unknown, issues: null as unknown, tasks: null as unknown, issuesOn: true, claimDocs: null as unknown, lines: null as unknown, money: null as unknown, links: null as unknown, discs: null as unknown, labels: null as unknown, project: null as unknown, canBilling: true, stock: false, pva: { data: undefined, isPending: true, isError: false, refetch: () => undefined } as unknown,
   on: {} as Record<string, boolean>,
   reads: { alloc: [] as unknown[], boq: [] as unknown[], claimDocs: [] as unknown[], issues: [] as unknown[], tasks: [] as unknown[], steps: [] as unknown[], costLines: [] as unknown[], billedMonths: [] as unknown[], disciplines: [] as unknown[], acceptances: [] as unknown[] } }));
@@ -45,24 +55,38 @@ vi.mock('@/src/hooks/useWorkOrderRecord', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useWorkOrderRecord')>(), useWorkOrder: vi.fn(() => h.wo), useWorkOrderAllocations: vi.fn((id: string | undefined) => { h.reads.alloc.push(id); return h.alloc; }), useWorkOrderBoq: vi.fn((id: string | undefined) => { h.reads.boq.push(id); return h.boq; }), useWorkOrderClaimDocuments: (id: string | undefined, enabled = true) => { h.reads.claimDocs.push(id); h.on.claimDocs = enabled; return h.claimDocs; }, useWorkOrderIssues: (id: string | undefined, enabled: boolean) => { h.reads.issues.push([id, enabled]); return h.issues; }, useWorkOrderTaskCount: (id: string | undefined) => { h.reads.tasks.push(id); return h.tasks; } }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: (f: string) => f === 'stock' ? h.stock : f === 'incidents' ? h.issuesOn : false }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useWorkOrderAcceptancesFor: (project: string, id: string | undefined) => { h.reads.acceptances.push([project, id]); return h.basts; }, useWorkOrderAcceptanceMutations: () => ({ confirm: { isPending: false, mutateAsync: vi.fn().mockResolvedValue({ closingValue: null, dpHeld: 0 }) } }) }));
-vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-finance', org_id: h.orgId } }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.viewerId, role: h.role, org_id: h.orgId } }) }));
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: (_p: string, enabled = true) => { h.on.billing = enabled; return h.billing; }, useWorkOrderBilledMonths: (id: string | undefined, enabled: boolean) => { h.reads.billedMonths.push([id, enabled]); h.on.billedMonths = enabled; return { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; } }));
 vi.mock('@/src/hooks/useDocuments', () => ({ useWorkOrderDocuments: (_p: string, _w: string | undefined, _l: string[], enabled = true) => { h.on.docs = enabled; return h.docs; } }));
-vi.mock('@/src/hooks/useWorkOrderCosts', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/src/hooks/useWorkOrderCosts')>(),
-  useWorkOrderCostLines: vi.fn((id: string | null, enabled = true) => { h.reads.costLines.push(id); h.on.costLines = enabled; return h.lines; }), useWorkOrderCostMoney: () => h.money, useWorkOrderCostLinks: () => h.links, useCostDisciplines: (enabled: boolean = true) => { h.reads.disciplines.push(enabled); h.on.disciplines = enabled; return h.discs; }, useWorkOrderTimesheetLabels: () => h.labels,
-}));
+vi.mock('@/src/hooks/useWorkOrderCosts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/hooks/useWorkOrderCosts')>();
+  const actualCostHook = actual.useWorkOrderCostMoney;
+  return {
+  ...actual,
+  useWorkOrderCostLines: vi.fn((id: string | null, enabled = true) => { h.reads.costLines.push(id); h.on.costLines = enabled; return h.lines; }), useWorkOrderCostMoney: (...args: Parameters<typeof import('@/src/hooks/useWorkOrderCosts').useWorkOrderCostMoney>) => h.liveCost ? actualCostHook(...args) : h.money, useWorkOrderCostLinks: () => h.links, useCostDisciplines: (enabled: boolean = true) => { h.reads.disciplines.push(enabled); h.on.disciplines = enabled; return h.discs; }, useWorkOrderTimesheetLabels: () => h.labels,
+}; });
 vi.mock('@/src/hooks/useOrgSwitch', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useOrgSwitch')>(),
-  useModuleOn: (_module: string, enabled = true) => { siteDaySettings.modules.push(enabled); return true; },
+  useModuleOn: (module: string, enabled = true) => { siteDaySettings.modules.push(enabled); return module === 'moduleSiteDay' ? siteDaySettings.on : true; },
+  useStoredOrgSwitch: () => ({ isPending: siteDaySettings.pending, isFetching: siteDaySettings.pending }),
 }));
 vi.mock('@/src/hooks/useDsrStockIssue', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useDsrStockIssue')>(),
   useDsrStockSettings: (enabled = true) => { siteDaySettings.dsr.push(enabled); return { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; },
 }));
-vi.mock('@/src/hooks/useWorkOrderPlanVsActual', () => ({ useProjectPlanVsActual: (_p: string, enabled = true) => { h.on.pva = enabled; return h.pva; } }));
-vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canBilling }));
+vi.mock('@/src/hooks/useWorkOrderPlanVsActual', async (original) => {
+  const actual = await original<typeof import('@/src/hooks/useWorkOrderPlanVsActual')>();
+  return { ...actual, useProjectPlanVsActual: (...args: Parameters<typeof actual.useProjectPlanVsActual>) => { h.on.pva = args[1] ?? true; return h.liveCost ? actual.useProjectPlanVsActual(...args) : h.pva; } };
+});
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (_action: string, resource: string) => h.canBilling && (resource !== 'workOrderPerformance' || h.performanceAllowed) }));
+vi.mock('@/src/components/performance/PerformanceGate', async (original) => {
+  const actual = await original<typeof import('@/src/components/performance/PerformanceGate')>();
+  return { ...actual, PerformanceGate: ({ children }: { children: React.ReactNode }) => h.showRealPerformance ? <>{children}</> : <actual.PerformanceGate>{children}</actual.PerformanceGate> };
+});
+vi.mock('./work-order-detail/WorkOrderCheckpoints', () => ({ WorkOrderCheckpoints: () => null }));
+
 // #2578: the quantity-changes section has its own test (QuantityChangesSection.test.tsx); this file pins the existing sections.
+vi.mock('./project-detail/tabs/WorkOrderAheadBadge', () => ({ WorkOrderAheadBadge: ({ alertCount, href }: { alertCount: number; href: string }) => alertCount > 0 ? <a data-testid="ahead-link" href={href}>Ahead</a> : null }));
 vi.mock('./work-order-detail/QuantityChangesSection', () => ({ QuantityChangesSection: () => null }));
 vi.mock('./work-order-detail/WorkOrderChecksSection', () => ({ WorkOrderChecksSection: (p: { workOrderId: string }) => <div data-testid="wo-checks-stub">{p.workOrderId}</div> }));
 vi.mock('./work-order-detail/WorkOrderDecision', () => ({ useWorkOrderDecision: () => ({ primaryAction: undefined, menuItems: [], dialogs: null }) }));
@@ -118,7 +142,22 @@ vi.mock('./work-order-detail/WorkOrderDocumentActions', () => ({
   }),
 }));
 
+const providerMounts = vi.hoisted(() => ({ count: 0 }));
+vi.mock('./work-order-detail/PlanFiguresProvider', async (original) => {
+  const { PlanFiguresProvider } = await original<typeof import('./work-order-detail/PlanFiguresProvider')>();
+  const React = await import('react');
+  return { PlanFiguresProvider: ({ children }: { children: React.ReactNode }) => {
+    const [instance] = React.useState(() => ++providerMounts.count);
+    return <PlanFiguresProvider><div data-testid="figure-provider-instance" data-instance={instance}>{children}</div></PlanFiguresProvider>;
+  } };
+});
+
 import WorkOrderDetail from './WorkOrderDetail';
+
+const RouteSwitch: React.FC = () => {
+  const navigate = useNavigate();
+  return <button onClick={() => { h.wo = q({ ...WO, id: 'w2', wo_number: 'WO-2' }); navigate('/work-orders/w2/cost'); }}>Switch work order</button>;
+};
 
 const CurrentLocation: React.FC = () => {
   const { pathname, search, hash } = useLocation();
@@ -138,6 +177,7 @@ const WO = {
   counts: { openTasks: 0, openIssues: 0, materialAlerts: 0 },
 };
 const ln = (source: string, id: string, disciplineId: string | null) => ({ source, recordId: id, projectId: 'p1', workOrderId: 'w1', disciplineId, occurredOn: '2026-02-01', reference: id, quantity: null, quantityUnit: null });
+const bundleWire = (rows: unknown[], error: unknown = null) => ({ data: { costAmounts: { data: error ? null : rows, error }, idleCost: { data: [], error: null, skipped: false }, performance: { data: { enabled: false }, error: null, skipped: false } }, error: null });
 /** Opens the page at a full router entry (path, query, or legacy hash). */
 const waitForPanel = () => waitFor(() => expect(screen.queryAllByTestId(/^wo-(area|band)-loading$/)).toHaveLength(0), { timeout: 10_000 });
 const renderEntry = async (entry: string) => {
@@ -146,8 +186,8 @@ const renderEntry = async (entry: string) => {
     <ToastProvider>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
-          <Route path="/work-orders/:id/:area" element={<><WorkOrderDetail /><CurrentLocation /></>} />
-          <Route path="/work-orders/:id" element={<><WorkOrderDetail /><CurrentLocation /></>} />
+          <Route path="/work-orders/:id/:area" element={<><WorkOrderDetail /><CurrentLocation /><RouteSwitch /></>} />
+          <Route path="/work-orders/:id" element={<><WorkOrderDetail /><CurrentLocation /><RouteSwitch /></>} />
         </Routes>
       </MemoryRouter>
     </ToastProvider>
@@ -157,6 +197,13 @@ const renderEntry = async (entry: string) => {
   return view;
 };
 /** Opens the page, or one of its areas by its path segment (`/work-orders/w1/cost`). */
+const openLedgerFromFigures = async () => { await userEvent.click(await screen.findByRole('button', { name: 'Review cost records' }, { timeout: 10_000 })); };
+/** The cost ledger is not drawn under the breakdown: these tests open it at its records destination. */
+const renderLedger = async () => {
+  const view = await renderEntry('/work-orders/w1/cost?costRecords=1');
+  await waitFor(() => { const ledger = document.getElementById('work-order-cost-ledger'); expect(ledger?.textContent).toBeTruthy(); expect(ledger!.querySelector('[aria-busy="true"]')).toBeNull(); }, { timeout: 10_000 });
+  return view;
+};
 const renderPage = (area?: string) => renderEntry(`/work-orders/w1${area ? `/${area}` : ''}`);
 /** A person opens an area by its tab. */
 const openArea = async (name: RegExp) => {
@@ -166,10 +213,13 @@ const openArea = async (name: RegExp) => {
 };
 
 beforeEach(async () => {
+  h.liveCost = false; h.showRealPerformance = false; h.performanceAllowed = true; h.viewerId = 'u-finance'; h.role = 'Finance'; h.orgId = undefined;
   delayedSurvey.pending = false;
   delayedCheckpoint.pending = false;
   await i18n.changeLanguage('en');
   issueWaiting.data = undefined; issueWaiting.isPending = false; issueWaiting.isError = false; issueWaiting.refetch.mockReset(); issueWaiting.calls.length = 0;
+  priceVisibility.visible = true;
+  historyCalls.mockClear();
   h.canBilling = true;
   h.stock = false;
   h.pva = { data: undefined, isPending: true, isError: false, refetch: () => undefined };
@@ -188,12 +238,123 @@ beforeEach(async () => {
   h.labels = q({});
   h.discs = q([{ id: 'd1', code: 'MECH', name: 'Mechanical' }]);
   h.on = {};
+  siteDaySettings.on = true; siteDaySettings.pending = false;
   siteDaySettings.modules.length = 0;
   siteDaySettings.dsr.length = 0;
   for (const key of Object.keys(h.reads) as Array<keyof typeof h.reads>) h.reads[key].length = 0;
 });
 
 describe('WorkOrderDetail', () => {
+  it('shows the responsible engineer and the issued next step in the header', async () => {
+    h.wo = q({ ...WO, responsible_person_id: 'engineer-1', responsible_person: { full_name: 'Dewi Engineer' }, project: { ...WO.project, pm: { full_name: 'Maya Manager' } } });
+    await renderPage();
+    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Held by Dewi Engineer (site engineer). Next: complete close-out checks.');
+  });
+
+  it('falls back to the project manager only when no engineer is assigned', async () => {
+    h.wo = q({ ...WO, responsible_person_id: null, responsible_person: null, project: { ...WO.project, pm: { full_name: 'Maya Manager' } } });
+    await renderPage();
+    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Held by Maya Manager (project manager). Next: complete close-out checks.');
+  });
+
+  it('does not substitute the manager when the assigned engineer cannot be read', async () => {
+    h.wo = q({ ...WO, responsible_person_id: 'engineer-1', responsible_person: null, project: { ...WO.project, pm: { full_name: 'Maya Manager' } } });
+    await renderPage();
+    const line = within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder');
+    expect(line).toHaveTextContent('Assigned site engineer is not available to show');
+    expect(line).not.toHaveTextContent('Maya Manager');
+  });
+
+  it('explains when an issued order has neither engineer nor project manager', async () => {
+    h.wo = q({ ...WO, responsible_person_id: null, responsible_person: null, project: { ...WO.project, project_manager_id: null, pm: null } });
+    await renderPage();
+    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('No site engineer or project manager is assigned');
+  });
+
+  it('does not claim the project manager is unset when the project is unavailable', async () => {
+    h.wo = q({ ...WO, responsible_person_id: null, responsible_person: null, project: null });
+    await renderPage();
+    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Project manager is not available to show');
+  });
+
+  it('keeps the material alert link in the band below the header', async () => {
+    h.wo = q({ ...WO, counts: { ...WO.counts, materialAlerts: 2 } });
+    await renderPage();
+    const link = screen.getByTestId('ahead-link');
+    expect(screen.getByTestId('wo-record-band')).toContainElement(link);
+    expect(screen.getByTestId('record-header')).not.toContainElement(link);
+    expect(link).toHaveAttribute('href', '/projects/p1/orders?wo=w1');
+  });
+
+  it('opens and closes the work order history in one drawer', async () => {
+    // The drawer loads the history view on demand. Load that module first so the test measures the drawer, not a cold module transform.
+    await import('@/src/components/history/RecordHistory');
+    await renderPage();
+    expect(historyCalls).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'History' }));
+    expect(await screen.findByRole('dialog', { name: 'History' })).toBeVisible();
+    await waitFor(() => expect(historyCalls).toHaveBeenCalledWith(expect.objectContaining({ entityType: 'work_order', entityId: 'w1' })));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'History' })).not.toBeInTheDocument());
+  });
+
+  it('does not read cancellation history for a non-cancelled order', async () => {
+    await renderPage();
+    expect(historyCalls).not.toHaveBeenCalled();
+  });
+
+  it('shows the name and all four facts without a details toggle', async () => {
+    await renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByRole('heading', { name: 'Pump install' })).toBeVisible();
+    expect(within(header).getByText('WO-0007')).toBeVisible();
+    for (const label of ['Project', 'Client', 'Order value', 'Progress']) expect(within(header).getByText(label)).toBeVisible();
+    expect(within(header).getByTestId('wo-complete')).toHaveTextContent('50%');
+    expect(within(header).getByText('Weighted by contract line value')).toBeVisible();
+    expect(within(header).queryByTestId('record-header-details-toggle')).toBeNull();
+  });
+
+  it('explains a hidden order value without revealing it', async () => {
+    priceVisibility.visible = false;
+    await renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).queryByTestId('wo-order-value')).toBeNull();
+    expect(within(header).queryByText('Order value', { selector: 'div.text-xs' })).toBeNull();
+    expect(within(header).getByTestId('record-header-hidden-line')).toHaveTextContent('1 figure hidden for your role: Order value · Ask an administrator for access');
+  });
+
+  it('distinguishes loading, unknown and zero figures', async () => {
+    h.alloc = q(undefined, { isPending: true });
+    h.wo = q({ ...WO, order_value: null });
+    const view = await renderPage();
+    let header = screen.getByTestId('record-header');
+    expect(within(header).getByText('Not yet known')).toBeVisible();
+    expect(within(header).getByText('Loading…')).toBeInTheDocument();
+    view.unmount();
+    h.wo = q({ ...WO, order_value: 0 });
+    h.alloc = q([]); h.boq = q([]); h.basts = q([]);
+    await renderPage();
+    header = screen.getByTestId('record-header');
+    expect(within(header).getByText('No order value recorded')).toBeVisible();
+    expect(within(header).getByText('Not yet known')).toBeVisible();
+  });
+
+  it('shows 0% with its caption when contract lines are allocated and none is accepted yet', async () => {
+    h.basts = q([]);
+    await renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByTestId('wo-complete')).toHaveTextContent('0%');
+    expect(within(header).getByText('No progress accepted yet')).toBeVisible();
+  });
+
+  it('does not show stale progress when a source fails', async () => {
+    h.basts = q([], { isError: true });
+    await renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).queryByTestId('wo-complete')).toBeNull();
+    expect(within(header).getByText('Could not load')).toBeVisible();
+  });
+
   it('#3088 waits to read site-location settings until the section approaches the viewport', async () => {
     const callbacks: IntersectionObserverCallback[] = [];
     vi.stubGlobal('IntersectionObserver', class {
@@ -303,7 +464,7 @@ describe('WorkOrderDetail', () => {
     const acceptances = q(undefined, { isError: true });
     h.alloc = allocations; h.boq = boq; h.basts = acceptances;
     await renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: 'Retry' }));
     expect(allocations.refetch).toHaveBeenCalledTimes(1);
     expect(boq.refetch).not.toHaveBeenCalled();
     expect(acceptances.refetch).toHaveBeenCalledTimes(1);
@@ -427,6 +588,18 @@ describe('WorkOrderDetail', () => {
     expect(h.reads.disciplines).toEqual([false]);
   });
 
+  it('draws the header-shaped skeleton while the record loads, with a back link and no generic detail silhouette', async () => {
+    h.wo = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    await renderPage();
+    expect(screen.getByTestId('record-shell-skeleton')).toBeInTheDocument();
+    expect(document.querySelector('[data-skeleton-shape="detail"]')).toBeNull();
+  });
+
+  it('gives the project fact the whole row on a phone', async () => {
+    await renderPage();
+    expect(within(screen.getByTestId('record-header')).getByText('Project').parentElement).toHaveClass('max-sm:col-span-full');
+  });
+
   it('#3079 first load reads only what the first tab shows; the others wait for their tab', async () => {
     await renderPage();
     // Scope tab: the record, its lines and scope figures, the open counts on the tab strip. Nothing from the other tabs.
@@ -513,16 +686,20 @@ describe('WorkOrderDetail', () => {
     await renderPage();
     expect(screen.getByTestId('record-shell')).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'WO-0007' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pump install' })).toBeInTheDocument();
     expect(screen.getByTestId('wo-area-tabs')).toBeTruthy();
     expect(screen.getByTestId('wo-area-select')).toBeTruthy();
   });
-  it('#3490 keeps the page help control on the title row and out of the open area', async () => {
+  it('keeps the help control at the end of the tab row on the first tab too, defining the header facts', async () => {
+    await renderPage();
+    const help = await screen.findByRole('button', { name: /^About / });
+    expect(screen.getByTestId('wo-area-tabs')).toContainElement(help);
+  });
+  it('places the page help control beside the tab row', async () => {
     await renderPage('cost');
     const help = await screen.findByRole('button', { name: 'About Cost and plan' });
-    // The action zone is the end of the title row, inside the record header.
-    expect(screen.getByTestId('record-header-actions')).toContainElement(help);
-    expect(screen.getByTestId('record-header')).toContainElement(help);
+    expect(screen.getByTestId('wo-area-tabs')).toContainElement(help);
+    expect(screen.getByTestId('record-header')).not.toContainElement(help);
     expect(screen.getByTestId('wo-area-cost')).not.toContainElement(help);
   });
   it('#3490 keeps the safety strip after the section row and outside the open area', async () => {
@@ -533,8 +710,9 @@ describe('WorkOrderDetail', () => {
     expect(screen.getByTestId('wo-area-scope')).not.toContainElement(strip);
     // The section navigation follows the record header, with safety evidence below it.
     expect(tabs.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // The band closes with the standard section gap, so it never sits flush on the tab bar.
-    expect(screen.getByTestId('wo-record-band').className).toContain('mb-[var(--space-section)]');
+    // The band closes with the panel gap, and the open area adds no top padding of its own, so no empty band shows between them.
+    expect(screen.getByTestId('wo-record-band').className).toContain('mb-[var(--space-panel-gap)]');
+    expect(screen.getByTestId('wo-area-scope').className).not.toMatch(/\bpt-/);
   });
   it('#3282 places ResponsiblePersonSection in the Scope tab', async () => {
     await renderPage();
@@ -620,11 +798,25 @@ describe('WorkOrderDetail', () => {
     const stockLine = (recordId: string, reason: string) => ({ source: 'stock_document', recordId, projectId: 'p1', workOrderId: 'w1', disciplineId: null, occurredOn: null, reference: null, currency: null, amount: null, reason, quantity: null, quantityUnit: null, personId: null });
     h.pva = { isPending: false, isError: false, refetch: () => undefined,
       data: { workOrders: [], plans: [], split: null, rollup: rollupProject({ workOrders: [], lines: [], plans: [], split: null, restricted: false } as never), costLines: [stockLine('iss1', 'outside-basis'), stockLine('trf1', 'transfer'), stockLine('drf1', 'not-posted')] } };
-    await renderPage('cost');
+    await renderLedger();
     expect(screen.getByTestId('cost-line-iss1')).toHaveTextContent('Not part of project actuals');
     expect(screen.getByTestId('cost-line-trf1')).toHaveTextContent('Moved to site, still on hand');
     expect(screen.getByTestId('cost-line-drf1')).toHaveTextContent('Not posted or approved yet');
     expect(screen.queryByText('Not yet costed')).toBeNull();
+  });
+  it('passes a failed category read to the cost panel, with a retry of that read only', async () => {
+    const { rollupProject } = await import('@/src/lib/workOrderPlanVsActual');
+    const workOrders = [{ id: 'w1', woNumber: 'WO-0007', title: 'Pump install', status: 'Issued', currency: 'IDR', revenue: '1000.00', revenueComplete: true }];
+    h.pva = q({ workOrders, plans: [], split: null, rollup: rollupProject({ workOrders, lines: [], plans: [], split: null, restricted: false } as never) });
+    const refetch = vi.fn();
+    categoryRead.over = { data: undefined, isError: true, error: new Error('network'), refetch };
+    try {
+      await renderPage('cost');
+      const panel = within(screen.getByTestId('wo-page-pva'));
+      expect(panel.getByText('Cost by category could not be loaded.')).toBeInTheDocument();
+      await userEvent.click(panel.getByRole('button', { name: /retry/i }));
+      expect(refetch).toHaveBeenCalledTimes(1);
+    } finally { categoryRead.over = null; }
   });
   it('AC-WPVA-016 shows the plan-vs-actual panel for this work order, and hides it from a role that may not view plans', async () => {
     const { rollupProject } = await import('@/src/lib/workOrderPlanVsActual');
@@ -638,11 +830,16 @@ describe('WorkOrderDetail', () => {
     h.canBilling = false;
     await renderPage('cost');
     expect(screen.queryByTestId('wo-page-pva')).toBeNull();
+    // The page says once that cost and plan are hidden, and the cost records stay one link away.
+    expect(screen.getAllByRole('status').filter((el) => el.textContent?.includes('Cost and plan are hidden'))).toHaveLength(1);
+    expect(document.getElementById('work-order-cost-ledger')).toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: 'Open cost records' }));
+    expect(document.getElementById('work-order-cost-ledger')).not.toBeNull();
   });
   it('AC-WORP-001 shows number, title, status, project and order value', async () => {
     await renderPage();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('WO-0007');
-    expect(screen.getByText('Pump install')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Pump install');
+    expect(within(screen.getByTestId('record-header')).getByText('WO-0007')).toBeVisible();
     // The project is reachable from the record: its trail crumb and the header's project stat both link it.
     expect(screen.getAllByText('Plant A').map((el) => el.closest('a')?.getAttribute('href'))).toContain('/projects/p1');
     expect(screen.getByTestId('wo-order-value').textContent).toMatch(/1\.500\.000|1,500,000/);
@@ -667,8 +864,19 @@ describe('WorkOrderDetail', () => {
   it('AC-WOC-002 a cancelled work order stays readable with the reason it was cancelled', async () => {
     h.wo = q({ ...WO, status: 'Cancelled', cancel_reason: 'Client withdrew the order' });
     await renderPage();
-    expect(screen.getByTestId('wo-cancel-reason').textContent).toBe('Cancelled because: Client withdrew the order');
+    const header = screen.getByTestId('record-header');
+    expect(header.firstElementChild).toHaveTextContent('Client withdrew the order');
+    expect(header.firstElementChild).toHaveTextContent('Cancelled');
     expect(screen.getByText('Pump install')).toBeTruthy();
+  });
+  it('a cancelled order names a replacement as the next step only to a role that may create one', async () => {
+    h.wo = q({ ...WO, status: 'Cancelled', cancel_reason: 'Client withdrew the order' });
+    const view = await renderPage();
+    expect(screen.getByTestId('wo-issue-waiting')).toHaveTextContent('Held by no one. Next: create a replacement work order if the work continues.');
+    view.unmount();
+    h.canBilling = false;
+    await renderPage();
+    expect(screen.getByTestId('wo-issue-waiting')).toHaveTextContent('Held by no one. No next step.');
   });
   it('AC-WORP-001 a Draft shows "not yet numbered"', async () => {
     h.wo = q({ ...WO, wo_number: null, status: 'Draft' });
@@ -687,10 +895,10 @@ describe('WorkOrderDetail', () => {
   });
   it('#1126 the header says how far the work order has got, value-weighted over its contract lines', async () => {
     await renderPage();
-    expect(within(screen.getByTestId('record-header')).getByTestId('wo-complete').textContent).toBe('50%');
+    expect(within(screen.getByTestId('record-header')).getByTestId('wo-complete')).toHaveTextContent('50%');
   });
   it('AC-WORP-006 costs group by source and discipline with No discipline for the unlabelled record', async () => {
-    await renderPage('cost');
+    await renderLedger();
     const po = screen.getByTestId('cost-group-purchase_order');
     expect(po).toHaveTextContent('purchase_order');
     expect(screen.getByText('Mechanical')).toBeTruthy();
@@ -700,19 +908,19 @@ describe('WorkOrderDetail', () => {
   });
   it('links a purchase cost to its resolved source record', async () => {
     h.links = q({ 'purchase_order:po1': '/procurement/purchase-1/timeline#cost-po1' });
-    await renderPage('cost');
+    await renderLedger();
     expect(screen.getByRole('link', { name: 'po1' }).getAttribute('href')).toBe('/procurement/purchase-1/timeline#cost-po1');
   });
   it('does not link stock costs until the work-order cost build is ready', async () => {
     h.lines = q({ stock_document: [ln('stock_document', 'stock1', null)] });
-    await renderPage('cost');
+    await renderLedger();
     expect(screen.queryByRole('link', { name: 'stock1' })).toBeNull();
     expect(screen.getByText('Line amount not shown')).toBeTruthy();
   });
   it('M6 a costed stock issue and timesheet line show their amount, never "Not yet costed"', async () => {
     h.lines = q({ stock_document: [ln('stock_document', 'stock1', null)], timesheet_entry: [ln('timesheet_entry', 'hour1', null)] });
     h.money = q({ stock_document: { stock1: { amount: 1200, currency: 'USD' } }, timesheet_entry: { hour1: { amount: 495, currency: 'USD' } } });
-    await renderPage('cost');
+    await renderLedger();
     expect(within(screen.getByTestId('cost-line-stock1').closest('tr')!).getByText('$1,200')).toBeTruthy();
     expect(within(screen.getByTestId('cost-line-hour1').closest('tr')!).getByText('$495')).toBeTruthy();
     expect(screen.queryByText('Not yet costed')).toBeNull();
@@ -723,21 +931,21 @@ describe('WorkOrderDetail', () => {
     h.lines = q({ timesheet_entry: [{ ...ln('timesheet_entry', 'hour1', null), reference: null }], purchase_order: [ln('purchase_order', 'po1', 'd1')] });
     h.labels = q({ hour1: { person: 'Morgan Lee', weekStart: '2026-10-26' } });
     h.money = q({ purchase_order: { po1: { amount: 45000, currency: 'USD' } } });
-    await renderPage('cost');
+    await renderLedger();
     expect(screen.getByTestId('cost-line-hour1').textContent).toMatch(/Morgan Lee.*26 Oct/);
     expect(within(screen.getByTestId('cost-line-hour1')).queryByRole('link')).toBeNull();
     expect(screen.getByTestId('cost-total-purchase_order').textContent).toBe('$45,000');
   });
   it('uses a readable fallback when the timesheet identity is unavailable', async () => {
     h.lines = q({ timesheet_entry: [{ ...ln('timesheet_entry', 'hour1', null), reference: null }] });
-    await renderPage('cost');
+    await renderLedger();
     expect(screen.getByTestId('cost-line-hour1').textContent).toContain('Timesheet');
     expect(screen.getByTestId('cost-line-hour1').textContent).not.toContain('hour1');
   });
   it('names an approved no-login attendance day as attendance, never by its id, and does not call its amount unavailable', async () => {
     h.lines = q({ attendance_day: [{ ...ln('attendance_day', 'att1', null), reference: null, quantity: 8, quantityUnit: 'hours' }] });
     h.money = q({});
-    await renderPage('cost');
+    await renderLedger();
     const line = screen.getByTestId('cost-line-att1');
     expect(line.textContent).toContain('Attendance');
     expect(line.textContent).not.toContain('att1');
@@ -746,13 +954,13 @@ describe('WorkOrderDetail', () => {
   it('explains when costs have no available amount', async () => {
     h.lines = q({ timesheet_entry: [ln('timesheet_entry', 'hour1', null)] });
     h.money = q({});
-    await renderPage('cost');
+    await renderLedger();
     expect(screen.getByText('Line amount not shown')).toBeTruthy();
   });
   it('#1126 a cost record whose name is its code reads once, and its hours read in the reader\'s language', async () => {
     h.lines = q({ equipment_usage: [{ ...ln('equipment_usage', 'eq1', null), reference: 'CR-1 · CR-1', quantity: 7.5, quantityUnit: 'hours' }] });
     h.money = q({ equipment_usage: { eq1: { amount: 100, currency: 'IDR' } } });
-    await renderPage('cost');
+    await renderLedger();
     const line = screen.getByTestId('cost-line-eq1');
     expect(line.textContent).toContain('CR-1');
     expect(line.textContent).not.toContain('CR-1 · CR-1');
@@ -760,7 +968,7 @@ describe('WorkOrderDetail', () => {
   });
   it('AC-WORP-007 a caller who cannot read purchase money sees records with no total and a restricted note', async () => {
     h.money = q({ purchase_order: null });
-    await renderPage('cost');
+    await renderLedger();
     expect(screen.getByTestId('cost-restricted-purchase_order')).toBeTruthy();
     expect(screen.queryByTestId('cost-total-purchase_order')).toBeNull();
     expect(screen.getByTestId('cost-line-po1')).toBeTruthy();
@@ -799,7 +1007,7 @@ describe('WorkOrderDetail', () => {
     h.basts = q(undefined, { isError: true, refetch });
     await renderPage();
     expect(screen.queryByTestId('scope-pct-b1')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
+    await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
     await openArea(/Documents and safety/);
     expect(screen.queryByText('No visible documents are linked to this work order yet.')).toBeNull();
@@ -808,15 +1016,15 @@ describe('WorkOrderDetail', () => {
   it('reports and retries a failed cost money read instead of silently omitting totals', async () => {
     const refetch = vi.fn();
     h.money = q(undefined, { isError: true, refetch });
-    await renderPage('cost');
-    expect(screen.getByText("Couldn't load the costs")).toBeTruthy();
+    await renderLedger();
+    expect(screen.getByText('The costs could not be loaded.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
   });
   it('AC-WORP-009 one failing section shows its own error with retry; the rest render', async () => {
     const refetch = vi.fn();
     h.lines = q(undefined, { isError: true, refetch });
-    await renderPage('cost');
+    await renderLedger();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
     await openArea(/Site and scope/);
@@ -846,7 +1054,8 @@ describe('WorkOrderDetail', () => {
     await renderPage();
     expect(screen.getByText(/No contract lines are allocated/)).toBeTruthy();
     await openArea(/Cost and plan/);
-    expect(screen.getByText(/No costs are visible to you/)).toBeTruthy();
+    // The empty cost tab is one message from the breakdown, not a second empty ledger under it.
+    expect(screen.queryByText(/No costs are visible to you/)).toBeNull();
     await openArea(/^Billing/);
     expect(screen.getByText('No acceptances yet.')).toBeTruthy();
     await openArea(/Documents and safety/);
@@ -880,46 +1089,54 @@ describe('WorkOrderDetail', () => {
 
   // #1122 Waiting 3: a Draft work order names the people it is assigned to for the issue step, not a static role list.
   describe('who a Draft is assigned to (AC-WAIT-070/073)', () => {
-    it('reads the issue route only while the work order is a priced Draft with a recorded author', async () => {
-      await renderPage();
-      expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', false]);
-      h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
+    it('reads the route for drafts even when prices are hidden', async () => {
+      priceVisibility.visible = false;
+      h.wo = q({ ...WO, status: 'Draft', order_value: null, order_value_set_by: null });
       await renderPage();
       expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', true]);
-      h.wo = q({ ...WO, status: 'Draft', order_value: 0, order_value_set_by: 'u-price' });
-      await renderPage();
-      expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', false]);
-      h.wo = q({ ...WO, status: 'Draft', order_value_set_by: null });
-      await renderPage();
-      expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', false]);
     });
 
-    it('names the actual people and their actual roles', async () => {
+    it.each(['Project Manager', 'Engineer'])('shows the actual holders and next step to %s', async (role) => {
+      h.role = role;
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
       issueWaiting.data = {
         approvers: [{ id: 'u-fin', name: 'Ani Finance', role: 'Finance' }, { id: 'u-pm', name: 'Budi PM', role: 'Project Manager' }],
         routeKind: 'work_order_issue',
       };
       await renderPage();
-      expect(screen.getByTestId('wo-issue-waiting').textContent).toBe('Waiting for Ani Finance or Budi PM, Finance or Project Manager');
+      const header = screen.getByTestId('record-header');
+      expect(within(header).getByTestId('wo-issue-waiting')).toHaveTextContent('Held by Ani Finance or Budi PM, Finance or Project Manager. Next: issue work order.');
     });
 
-    it('says nothing rather than inventing a name when the database names nobody', async () => {
+    it('shows the next step without a person when the database names nobody', async () => {
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
       issueWaiting.data = { approvers: [], routeKind: 'work_order_issue' };
       await renderPage();
-      expect(screen.queryByTestId('wo-issue-waiting')).toBeNull();
+      const line = screen.getByTestId('wo-issue-waiting');
+      expect(line).toHaveTextContent('Next: issue work order.');
+      expect(line).not.toHaveTextContent('Held by');
+      expect(line).not.toHaveTextContent('Only');
+    });
+
+    it('shows the next step without a person when the route answer is empty', async () => {
+      h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
+      issueWaiting.data = undefined;
+      await renderPage();
+      const line = screen.getByTestId('wo-issue-waiting');
+      expect(line).toHaveTextContent('Next: issue work order.');
+      expect(line).not.toHaveTextContent('Held by');
     });
 
     it('offers a retry when the route could not be read, and adds nothing while it is pending', async () => {
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
       issueWaiting.isPending = true;
       const view = await renderPage();
-      expect(screen.queryByTestId('wo-issue-waiting')).toBeNull();
+      expect(within(screen.getByTestId('record-header')).getByRole('status', { name: 'Loading holder' })).toBeInTheDocument();
       view.unmount();
       issueWaiting.isPending = false; issueWaiting.isError = true;
       await renderPage();
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+      expect(within(screen.getByTestId('record-header')).getByText('Could not load who holds this record.')).toBeVisible();
+      await userEvent.setup().click(within(screen.getByTestId('record-header')).getByRole('button', { name: 'Retry' }));
       expect(issueWaiting.refetch).toHaveBeenCalled();
     });
   });
@@ -937,4 +1154,251 @@ describe('WorkOrderDetail', () => {
     expect(within(docs).queryByText('WO-0007 Pump install')).toBeNull();
     expect(within(docs).queryByText('Other work order doc')).toBeNull();
   });
+});
+
+it('hides the cost region while keeping its records at a linked destination', async () => {
+  priceVisibility.visible = false;
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'own-equipment', null)] });
+  h.money = q({ equipment_usage: null });
+  await renderPage('cost');
+  expect(screen.queryByTestId('cost-group-equipment_usage')).not.toBeInTheDocument();
+  expect(screen.getAllByRole('status').filter((el) => el.textContent?.includes('Cost and plan are hidden'))).toHaveLength(1);
+  await userEvent.click(screen.getByRole('link', { name: 'Open cost records' }));
+  expect(await screen.findByTestId('cost-group-equipment_usage')).toBeVisible();
+  expect(screen.getByTestId('cost-line-own-equipment')).toBeVisible();
+  expect(screen.getByTestId('cost-restricted-equipment_usage')).toBeVisible();
+});
+
+it('does not draw the cost ledger under the breakdown until a link opens it', async () => {
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'eq1', null)] });
+  await renderPage('cost');
+  expect(screen.queryByTestId('cost-group-equipment_usage')).toBeNull();
+  expect(document.getElementById('work-order-cost-ledger')).toBeNull();
+});
+
+it('clears the machine filter when navigating to another work order', async () => {
+  const { rollupProject } = await import('@/src/lib/workOrderPlanVsActual');
+  const workOrders = [{ id: 'w1', woNumber: 'WO-1', title: 'One', status: 'Issued', currency: 'IDR', revenue: '100.00', revenueComplete: true }];
+  const entry = { ...ln('equipment_usage', 'eq1', null), reference: 'EQ-1', currency: 'IDR', amount: '10.00', reason: 'counted', personId: null };
+  h.pva = q({ workOrders, plans: [], split: null, rollup: rollupProject({ workOrders, lines: [entry], plans: [], split: null, restricted: false } as never) });
+  h.lines = q({ equipment_usage: [entry] });
+  h.links = q({ 'equipment_usage:eq1': '/equipment/assets/a' });
+  await renderPage('cost');
+  await userEvent.click(within(await screen.findByTestId('wo-category-equipment', {}, { timeout: 10_000 })).getByRole('button'));
+  await userEvent.click(within(screen.getByTestId('wo-category-item-equipment-0')).getByRole('button'));
+  await userEvent.click(screen.getByRole('button', { name: /View 1 lines in cost ledger/i }));
+  expect(screen.getByTestId('cost-machine-filter')).toBeVisible();
+  const instance = screen.getByTestId('figure-provider-instance').getAttribute('data-instance');
+  await userEvent.click(within(screen.getByTestId('wo-category-equipment')).getByRole('button'));
+  expect(screen.getByTestId('cost-machine-filter')).toBeVisible();
+  expect(screen.getByTestId('figure-provider-instance')).toHaveAttribute('data-instance', instance);
+  await userEvent.click(screen.getByRole('button', { name: 'Switch work order' }));
+  expect(screen.queryByTestId('cost-machine-filter')).toBeNull();
+  expect(screen.getByTestId('figure-provider-instance')).not.toHaveAttribute('data-instance', instance);
+});
+
+it('shares the direct project cost request across prefetch and the opened cost tab, then refreshes on reopen', async () => {
+  const { supabase } = await import('@/src/lib/supabase/client');
+  const { workOrderFinanceRepository } = await import('@/src/lib/repositories/workOrderFinance');
+  h.liveCost = true; h.orgId = 'o1';
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'e1', null)] });
+  const row = { source: 'equipment_usage', record_id: 'e1', project_id: 'p1', work_order_id: 'w1', discipline_id: null,
+    occurred_on: null, reference: null, currency: 'IDR', amount: '12345.00', reason: 'counted', quantity: null, quantity_unit: null, person_id: null };
+  const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => Promise.resolve(bundleWire([row]))) as never);
+  const plan = vi.spyOn(workOrderFinanceRepository, 'projectPlanVsActual').mockImplementation(async (_project, _billing, readCost) => {
+    const lines = await readCost!();
+    return { workOrders: [], plans: [], split: null, costLines: lines, rollup: { restricted: true } } as never;
+  });
+  try {
+    await renderPage();
+    await userEvent.hover(screen.getByRole('tab', { name: /^Cost and plan/ }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    await openArea(/^Cost and plan/);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await openArea(/^Site and scope/);
+    await openArea(/^Cost and plan/);
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
+  } finally { plan.mockRestore(); rpc.mockRestore(); }
+});
+
+it('keeps a hidden-price role on one refused cost read and shows no amount', async () => {
+  const { supabase } = await import('@/src/lib/supabase/client');
+  h.liveCost = true; h.orgId = 'o1'; h.canBilling = false; priceVisibility.visible = false;
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'e1', null)] });
+  const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => Promise.resolve(bundleWire([], { code: '42501', message: 'not authorized' }))) as never);
+  try {
+    await renderEntry('/work-orders/w1/cost?costRecords=1');
+    await waitFor(() => expect(screen.getByTestId('cost-restricted-equipment_usage')).toBeVisible());
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith('work_order_cost_tab_bundle', { p_project_id: 'p1', p_include_idle: false, p_include_performance: false });
+    expect(screen.queryByText(/12,345/)).toBeNull();
+  } finally { rpc.mockRestore(); }
+});
+
+it('starts a fresh scoped read when the viewer, role or organisation changes', async () => {
+  const { supabase } = await import('@/src/lib/supabase/client');
+  const { workOrderFinanceRepository } = await import('@/src/lib/repositories/workOrderFinance');
+  h.liveCost = true; h.orgId = 'o1';
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'e1', null)] });
+  const row = { source: 'equipment_usage', record_id: 'e1', project_id: 'p1', work_order_id: 'w1', discipline_id: null,
+    occurred_on: null, reference: null, currency: 'IDR', amount: '12345.00', reason: 'counted', quantity: null, quantity_unit: null, person_id: null };
+  const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => Promise.resolve(bundleWire([row]))) as never);
+  const plan = vi.spyOn(workOrderFinanceRepository, 'projectPlanVsActual').mockImplementation(async (_p, _b, read) => ({ workOrders: [], plans: [], split: null, costLines: await read!(), rollup: { restricted: true } }) as never);
+  const client = makeTestQueryClient();
+  const tree = () => <QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={['/work-orders/w1/cost']}><Routes><Route path="/work-orders/:id/:area" element={<WorkOrderDetail />} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>;
+  try {
+    const view = render(tree());
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    h.viewerId = 'different'; view.rerender(tree());
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
+    h.role = 'Executive'; view.rerender(tree());
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(3));
+    h.orgId = 'o2'; view.rerender(tree());
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(4));
+    priceVisibility.visible = false; h.canBilling = false; view.rerender(tree());
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(5));
+    expect(screen.queryByTestId('cost-group-equipment_usage')).toBeNull();
+  } finally { plan.mockRestore(); rpc.mockRestore(); }
+});
+
+it('retries a failed shared cost request from the cost section', async () => {
+  const { supabase } = await import('@/src/lib/supabase/client');
+  h.liveCost = true; h.orgId = 'o1'; h.canBilling = false;
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'e1', null)] });
+  let calls = 0;
+  const row = { source: 'equipment_usage', record_id: 'e1', project_id: 'p1', work_order_id: 'w1', discipline_id: null,
+    occurred_on: null, reference: null, currency: 'IDR', amount: '12345.00', reason: 'counted', quantity: null, quantity_unit: null, person_id: null };
+  const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => Promise.resolve(++calls === 1 ? { data: null, error: { code: 'NETWORK_DOWN', message: 'offline' } } : bundleWire([row]))) as never);
+  try {
+    await renderLedger();
+    await screen.findByText('The costs could not be loaded.');
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    await waitFor(() => expect(screen.getByTestId('cost-group-equipment_usage')).toHaveTextContent('12,345'));
+    expect(rpc).toHaveBeenCalledTimes(2);
+  } finally { rpc.mockRestore(); }
+});
+
+it('refreshes the displayed record amount after the project plan query is invalidated', async () => {
+  const { supabase } = await import('@/src/lib/supabase/client');
+  const { workOrderFinanceRepository } = await import('@/src/lib/repositories/workOrderFinance');
+  h.liveCost = true; h.orgId = 'o1';
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'e1', null)] });
+  let amount = '12345.00';
+  const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => Promise.resolve(bundleWire([{ source: 'equipment_usage', record_id: 'e1', project_id: 'p1', work_order_id: 'w1', discipline_id: null, occurred_on: null, reference: null, currency: 'IDR', amount, reason: 'counted', quantity: null, quantity_unit: null, person_id: null }]))) as never);
+  const plan = vi.spyOn(workOrderFinanceRepository, 'projectPlanVsActual').mockImplementation(async (_p, _b, read) => ({ workOrders: [], plans: [], split: null, costLines: await read!(), rollup: { restricted: true } }) as never);
+  const client = makeTestQueryClient();
+  try {
+    render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={['/work-orders/w1/cost?costRecords=1']}><Routes><Route path="/work-orders/:id/:area" element={<WorkOrderDetail />} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
+    await waitFor(() => expect(screen.getByTestId('cost-group-equipment_usage')).toHaveTextContent('12,345'));
+    amount = '54321.00';
+    await act(async () => { await client.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', 'o1'] }); });
+    await waitFor(() => expect(screen.getByTestId('cost-group-equipment_usage')).toHaveTextContent('54,321'));
+    expect(rpc).toHaveBeenCalledTimes(2);
+  } finally { plan.mockRestore(); rpc.mockRestore(); }
+});
+
+it('opens the route with plan, idle and performance from one bundle and refreshes after idle invalidation', async () => {
+  const { supabase } = await import('@/src/lib/supabase/client');
+  const { AuthContext } = await import('@/src/auth/AuthContext');
+  const { workOrderFinanceRepository, assemble } = await import('@/src/lib/repositories/workOrderFinance');
+  h.liveCost = true; h.showRealPerformance = true; h.orgId = 'o1';
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'e1', null)] });
+  let amount = '12345.00';
+  let failIdle = false;
+  const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => Promise.resolve({ data: {
+    costAmounts: { data: [{ source: 'equipment_usage', record_id: 'e1', project_id: 'p1', work_order_id: 'w1', discipline_id: null, occurred_on: null, reference: null, currency: 'IDR', amount, reason: 'counted', quantity: null, quantity_unit: null, person_id: null }], error: null },
+    idleCost: failIdle ? { data: null, error: { code: 'XX001', message: 'idle failed', details: null }, skipped: false } : { data: [{ work_order_id: 'w1', reason_id: 'r1', reason_label: 'Weather', minutes: 60, hours: '1.00', hourly_cost: '100.00', amount, currency: 'IDR', reason: 'counted', people_amount: null, equipment_amount: null, headcount_hours: null }], error: null, skipped: false },
+    performance: { data: { enabled: true, as_of: '2026-01-01', bands: { low: '0.90', high: '1.10' }, rows: [{ work_order_id: 'w1', wo_number: 'WO-0007', title: 'Pump install', status: 'Issued', currency: 'IDR', as_of: '2026-01-01', start_date: null, end_date: null, bac: '1000.00', ev: '100.00', unrated_lines: 0, pv: '100.00', ac: amount, ac_status: 'complete', undated_cost_lines: 0 }], truncated: false, omitted: 0 }, error: null, skipped: false },
+  }, error: null })) as never);
+  const bundleCalls = () => (rpc as unknown as { mock: { calls: Array<[string, unknown]> } }).mock.calls.filter(([name]) => name === 'work_order_cost_tab_bundle');
+  const plan = vi.spyOn(workOrderFinanceRepository, 'projectPlanVsActual').mockImplementation(async (_p, _b, read) => assemble([{ id: 'w1', wo_number: 'WO-0007', title: 'Pump install', status: 'Issued', currency: 'IDR' }], [], await read!(), [], null, null));
+  const client = makeTestQueryClient();
+  try {
+    render(<QueryClientProvider client={client}><AuthContext.Provider value={{ currentUser: { id: 'u-finance', org_id: 'o1', role: 'Finance' } } as never}><ToastProvider><MemoryRouter initialEntries={['/work-orders/w1']}><Routes><Route path="/work-orders/:id/:area?" element={<WorkOrderDetail />} /></Routes></MemoryRouter></ToastProvider></AuthContext.Provider></QueryClientProvider>);
+    await userEvent.hover(screen.getByRole('tab', { name: /^Cost and plan/ }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    await openArea(/^Cost and plan/);
+    await waitFor(() => expect(screen.getByTestId('wo-page-pva-idle-r1')).toHaveTextContent('12,345'));
+    expect(screen.getByTestId('wo-page-performance-ac')).toHaveTextContent('12,345');
+    expect(bundleCalls()).toEqual([['work_order_cost_tab_bundle', { p_project_id: 'p1', p_include_idle: true, p_include_performance: true }]]);
+    amount = '54321.00';
+    await act(async () => { await client.invalidateQueries({ queryKey: ['idle-cost', 'o1'] }); });
+    await waitFor(() => expect(screen.getByTestId('wo-page-pva-idle-r1')).toHaveTextContent('54,321'));
+    await waitFor(() => expect(screen.getByTestId('wo-page-performance-ac')).toHaveTextContent('54,321'));
+    await waitFor(() => expect(screen.getByTestId('wo-page-pva-direct')).toHaveTextContent('54,321'));
+    expect(bundleCalls()).toHaveLength(2);
+    failIdle = true;
+    await act(async () => { await client.invalidateQueries({ queryKey: ['idle-cost', 'o1'] }); });
+    await waitFor(() => expect(client.getQueryCache().findAll({ queryKey: ['idle-cost', 'o1'] }).some((query) => query.state.status === 'error')).toBe(true));
+    expect(screen.getByTestId('wo-page-performance-ac')).toHaveTextContent('54,321');
+    await openLedgerFromFigures();
+    expect(screen.getByTestId('cost-group-equipment_usage')).toHaveTextContent('54,321');
+    failIdle = false;
+    await userEvent.click(screen.getByRole('button', { name: /^retry$/i }));
+    await waitFor(() => expect(screen.getByTestId('wo-page-pva-idle-r1')).toHaveTextContent('54,321'));
+    expect(bundleCalls()).toHaveLength(4);
+    client.setQueryData(['org-performance-settings', 'o1'], { enabled: true });
+    amount = '99999.00';
+    await act(async () => { await client.invalidateQueries({ queryKey: ['org-performance-settings', 'o1'] }); });
+    await waitFor(() => expect(screen.getByTestId('wo-page-performance-ac')).toHaveTextContent('99,999'));
+    await waitFor(() => expect(screen.getByTestId('wo-page-pva-direct')).toHaveTextContent('99,999'));
+    expect(bundleCalls()).toHaveLength(5);
+  } finally { plan.mockRestore(); rpc.mockRestore(); }
+});
+
+it.each(['role', 'module'])('does not request bundled performance when the %s gate is off', async (gate) => {
+  const { supabase } = await import('@/src/lib/supabase/client');
+  const { workOrderFinanceRepository } = await import('@/src/lib/repositories/workOrderFinance');
+  h.liveCost = true; h.orgId = 'o1';
+  h.performanceAllowed = gate !== 'role'; siteDaySettings.on = gate !== 'module';
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'e1', null)] });
+  const row = { source: 'equipment_usage', record_id: 'e1', project_id: 'p1', work_order_id: 'w1', discipline_id: null, occurred_on: null, reference: null, currency: 'IDR', amount: '12345.00', reason: 'counted', quantity: null, quantity_unit: null, person_id: null };
+  const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => Promise.resolve(bundleWire([row]))) as never);
+  const plan = vi.spyOn(workOrderFinanceRepository, 'projectPlanVsActual').mockImplementation(async (_p, _b, read) => ({ workOrders: [], plans: [], split: null, costLines: await read!(), rollup: { restricted: true } }) as never);
+  try {
+    await renderPage('cost');
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('work_order_cost_tab_bundle', { p_project_id: 'p1', p_include_idle: true, p_include_performance: false }));
+    expect(rpc).toHaveBeenCalledTimes(1);
+  } finally { plan.mockRestore(); rpc.mockRestore(); }
+});
+
+it('waits for an unresolved module gate before choosing bundle sections', async () => {
+  const { supabase } = await import('@/src/lib/supabase/client');
+  const { workOrderFinanceRepository } = await import('@/src/lib/repositories/workOrderFinance');
+  h.liveCost = true; h.orgId = 'o1'; siteDaySettings.pending = true;
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'e1', null)] });
+  const row = { source: 'equipment_usage', record_id: 'e1', project_id: 'p1', work_order_id: 'w1', discipline_id: null, occurred_on: null, reference: null, currency: 'IDR', amount: '12345.00', reason: 'counted', quantity: null, quantity_unit: null, person_id: null };
+  const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => Promise.resolve(bundleWire([row]))) as never);
+  const plan = vi.spyOn(workOrderFinanceRepository, 'projectPlanVsActual').mockImplementation(async (_p, _b, read) => ({ workOrders: [], plans: [], split: null, costLines: await read!(), rollup: { restricted: true } }) as never);
+  const client = makeTestQueryClient();
+  const tree = () => <QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={['/work-orders/w1/cost?costRecords=1']}><Routes><Route path="/work-orders/:id/:area" element={<WorkOrderDetail />} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>;
+  try {
+    const view = render(tree());
+    expect(rpc).not.toHaveBeenCalled();
+    siteDaySettings.pending = false; siteDaySettings.on = false; view.rerender(tree());
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('work_order_cost_tab_bundle', { p_project_id: 'p1', p_include_idle: true, p_include_performance: false }));
+    expect(rpc).toHaveBeenCalledTimes(1);
+  } finally { plan.mockRestore(); rpc.mockRestore(); }
+});
+
+it('prefetches the right bundle after the module gate settles during a hover', async () => {
+  const { supabase } = await import('@/src/lib/supabase/client');
+  const { workOrderFinanceRepository } = await import('@/src/lib/repositories/workOrderFinance');
+  h.liveCost = true; h.orgId = 'o1'; siteDaySettings.pending = true;
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'e1', null)] });
+  const row = { source: 'equipment_usage', record_id: 'e1', project_id: 'p1', work_order_id: 'w1', discipline_id: null, occurred_on: null, reference: null, currency: 'IDR', amount: '12345.00', reason: 'counted', quantity: null, quantity_unit: null, person_id: null };
+  const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => Promise.resolve(bundleWire([row]))) as never);
+  const plan = vi.spyOn(workOrderFinanceRepository, 'projectPlanVsActual').mockImplementation(async (_p, _b, read) => ({ workOrders: [], plans: [], split: null, costLines: await read!(), rollup: { restricted: true } }) as never);
+  const client = makeTestQueryClient();
+  const tree = () => <QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={['/work-orders/w1/documents']}><Routes><Route path="/work-orders/:id/:area?" element={<WorkOrderDetail />} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>;
+  try {
+    const view = render(tree());
+    await userEvent.hover(screen.getByRole('tab', { name: /^Cost and plan/ }));
+    expect(siteDaySettings.modules.at(-1)).toBe(true);
+    expect(rpc).not.toHaveBeenCalled();
+    siteDaySettings.pending = false; siteDaySettings.on = false; view.rerender(tree());
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('work_order_cost_tab_bundle', { p_project_id: 'p1', p_include_idle: true, p_include_performance: false }));
+    await openArea(/^Cost and plan/);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  } finally { plan.mockRestore(); rpc.mockRestore(); }
 });

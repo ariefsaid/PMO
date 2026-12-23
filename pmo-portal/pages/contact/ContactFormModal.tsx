@@ -1,4 +1,5 @@
 import { contactIdentityChanged } from '@/src/lib/crmOwnership';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import React, { useMemo, useState } from 'react';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormSection, FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
@@ -42,13 +43,16 @@ interface FormValues {
  * reach the active locale. The validation SHAPE is unchanged — same fields, same trigger, same keys.
  */
 const makeValidate =
-  (t: TFunction) =>
+  (t: TFunction, checkEmail: boolean) =>
   (v: FormValues): Partial<Record<keyof FormValues, string>> => {
     const errors: Partial<Record<keyof FormValues, string>> = {};
     if (!v.full_name.trim())
       errors.full_name = t('contacts.form.errors.nameRequired', 'Contact name is required.');
     if (!v.company_id)
       errors.company_id = t('contacts.form.errors.companyRequired', 'A company is required.');
+    // A wrong email format keeps the button on: the message is at the field and nothing is sent.
+    if (checkEmail && v.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim()))
+      errors.email = t('crm:contactEmailInvalid', 'Enter an email address like name@example.com.');
     return errors;
   };
 
@@ -96,7 +100,7 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
   const mirrorReadOnly = !ready || (isEdit && ownership === 'external');
   // Identity changes only when `t` does (i.e. on a language change), so `useEntityForm`'s
   // `runValidate` memo behaves exactly as it did with the old module-level function.
-  const validate = useMemo(() => makeValidate(t), [t]);
+  const validate = useMemo(() => makeValidate(t, !mirrorReadOnly), [t, mirrorReadOnly]);
   const locked = lockedCompanyId ?? null;
   const directoryBlocked = !locked && (companyOptionsState === 'pending' || companyOptionsState === 'error');
   const form = useEntityForm<FormValues>({
@@ -132,11 +136,14 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
   const errorSummary = [
     form.errors.full_name ? { fieldId: nameField.id, message: form.errors.full_name } : null,
     form.errors.company_id ? { fieldId: companyField.id, message: form.errors.company_id } : null,
+    form.errors.email ? { fieldId: emailField.id, message: form.errors.email } : null,
   ].filter(Boolean) as { fieldId: string; message: string }[];
   const identityChanged = mirrorReadOnly && contact !== null && contactIdentityChanged(form.values, contact);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    // A wrongly written email: the message is at the field, focus moves there and nothing is sent.
+    if (validate(form.values).email) { void form.handleSubmit(() => undefined); focusFirstInvalid(); return; }
     void form.handleSubmit(async (values) => {
       if (!ready || (mirrorReadOnly && contact && contactIdentityChanged(values, contact))
         || (!isEdit && !locked && !companyOptions.some((option) => option.value === values.company_id))) return;
@@ -179,6 +186,7 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
       onSubmit={handleSubmit}
       onClose={onClose}
       loading={form.isSubmitting}
+      appValidates
       dirty={form.isDirty}
       submitDisabled={!form.isComplete || !ready || identityChanged || directoryBlocked || (!isEdit && !locked && !companyOptions.some((option) => option.value === form.values.company_id))}
       errorSummary={errorSummary.length ? errorSummary : undefined}
@@ -263,6 +271,7 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
             value={emailField.value}
             onChange={emailField.onChange}
             onBlur={emailField.onBlur}
+            error={emailField.error}
             placeholder="name@example.com"
             // #2092: a contact is a THIRD PARTY — "email" would offer the signed-in user's own address.
             autoComplete="off"

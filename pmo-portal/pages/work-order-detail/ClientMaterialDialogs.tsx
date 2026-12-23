@@ -86,7 +86,7 @@ export const RequisitionFormDialog: React.FC<RequisitionFormProps> = ({ title, s
             <p role="status" className="text-control text-muted-foreground">{t('clientMaterial.form.choicesLoading', 'Loading the item choices')}</p>
           )}
           {choices?.failures.map((f) => (
-            <ListState key={f.key} variant="error" quiet title={f.key === 'tags' ? t('clientMaterial.form.tagsError', "Couldn't load the item groups") : f.key === 'items' ? t('clientMaterial.form.itemsError', "Couldn't load the items") : t('clientMaterial.form.unitsError', "Couldn't load the unit names")}
+            <ListState key={f.key} variant="error" quiet title={f.key === 'tags' ? t('clientMaterial.form.tagsError', 'The item groups could not be loaded.') : f.key === 'items' ? t('clientMaterial.form.itemsError', 'The items could not be loaded.') : t('clientMaterial.form.unitsError', 'The unit names could not be loaded.')}
               retryLabel={t('clientMaterial.form.choicesRetry', 'Try again')} onRetry={f.onRetry} retrying={f.retrying} />
           ))}
           {lines.map((l, i) => (
@@ -227,7 +227,7 @@ export const ReservationDialog: React.FC<LineDialogProps & {
       <FormGrid>
         <NumberField id="csr-rsv-quantity" label={t('clientMaterial.reserve.quantity', 'Quantity reserved')} value={quantity} localeAware required onChange={setQuantity} error={errors.quantity} />
         <TextField id="csr-rsv-reference" label={t('clientMaterial.reserve.reference', "Client's reference")} value={reference} required onChange={setReference} error={errors.reference} maxLength={200} />
-        <TextField id="csr-rsv-date" type="date" label={t('clientMaterial.reserve.date', 'Date reserved')} value={on} onChange={setOn}
+        <DateField id="csr-rsv-date" label={t('clientMaterial.reserve.date', 'Date reserved')} value={on} onChange={setOn}
           helper={t('clientMaterial.reserve.dateHelper', 'Leave blank for today.')} />
       </FormGrid>
       <TextArea id="csr-rsv-note" label={t('clientMaterial.reserve.note', 'Note')} value={note} onChange={setNote} maxLength={1000} rows={2} fullWidth />
@@ -325,7 +325,7 @@ export const PickupDialog: React.FC<LineDialogProps & {
         <NumberField id="csr-pick-quantity" label={t('clientMaterial.pickup.quantity', 'Quantity collected')} value={quantity} localeAware required onChange={setQuantity} error={errors.quantity} />
         <WarehouseField id="csr-pick-location" label={t('clientMaterial.pickup.location', 'Received at')} value={warehouseId} onChange={setWarehouseId} warehouses={locations}
           placeholder={t('clientMaterial.pickup.locationPlaceholder', 'Choose a location')} error={errors.warehouse} required />
-        <TextField id="csr-pick-date" type="date" label={t('clientMaterial.pickup.date', 'Date collected')} value={on} onChange={setOn}
+        <DateField id="csr-pick-date" label={t('clientMaterial.pickup.date', 'Date collected')} value={on} onChange={setOn}
           helper={t('clientMaterial.pickup.dateHelper', 'Leave blank for today.')} />
         <TextField id="csr-pick-collector" label={t('clientMaterial.pickup.collector', 'Collected by')} value={collector} onChange={setCollector} maxLength={200} />
         <TextField id="csr-pick-paper" label={t('clientMaterial.pickup.paper', 'Slip number')} value={paper} onChange={setPaper} maxLength={200} code />

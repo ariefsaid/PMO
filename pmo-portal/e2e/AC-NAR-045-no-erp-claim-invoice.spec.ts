@@ -127,18 +127,21 @@ test('AC-NAR-045 a no-ERP org bills a progress claim: claim, evidence, PMO invoi
   // A Draft bills no work yet.
   expect(await billedWork(page)).toBe('0');
 
-  // The claim's author cannot approve; a second person — an Admin — reads it on the Approvals queue and does.
+  // The claim's author cannot approve; a second person — an Admin — selects it from the unified Approvals queue and approves it.
   await signIn(page, 'admin@acme.test');
-  await page.goto('/approvals');
-  const queue = page.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice pelanggan yang menunggu Anda|Faktur pelanggan yang menunggu Anda') });
+  await page.goto(`/approvals?scope=invoice&q=${encodeURIComponent(`${tag} Client`)}`);
+  const queueRow = page.getByTestId('approvals-queue-region').getByRole('button').filter({ hasText: `${tag} Client` });
+  await expect(queueRow).toBeVisible({ timeout: 15_000 });
+  await queueRow.click();
+  const preview = page.getByTestId('approvals-preview-region');
+  const queue = preview.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice klien yang menunggu Anda|Faktur klien yang menunggu Anda') });
   const item = queue.getByRole('listitem').filter({ hasText: `${tag} Client` });
   await expect(item).toBeVisible({ timeout: 15_000 });
-  await item.getByRole('button', { name: new RegExp(`(?:Show invoice details for|Tampilkan detail faktur untuk|Tampilkan detail invoice untuk) ${tag} Client`, 'i') }).click();
   await expect(item.getByRole('list', { name: localized('Line items', 'Item faktur|Item invoice') })).toContainText('Route survey');
   await expect(item).toContainText(/(?:Total due|Total tagihan)\s*\S*\s?222[.,]000/i);
-  await item.getByRole('button', { name: localized('Approve', 'Setujui') }).click();
+  await page.getByTestId('decision-bar').getByRole('button', { name: localized('Approve', 'Setujui') }).click();
   await page.getByRole('button', { name: localized('Approve invoice', 'Setujui invoice|Setujui faktur') }).click();
-  await expect(item).toHaveCount(0, { timeout: 15_000 });
+  await expect(queueRow).toHaveCount(0, { timeout: 15_000 });
 
   // Billed work moves once, to the claim's 200,000.
   await signIn(page, 'finance@acme.test');
@@ -146,9 +149,9 @@ test('AC-NAR-045 a no-ERP org bills a progress claim: claim, evidence, PMO invoi
 
   // Finance records the payment in PMO; billed work does not move again.
   await page.goto('/finance/receivables?view=payments');
-  await page.getByRole('button', { name: localized('Receive payment', 'Terima pembayaran') }).click();
+  await page.getByRole('button', { name: localized('Receive payment', 'Catat pembayaran') }).click();
   const form = page.getByRole('dialog');
-  await pickComboboxOption(form, page, /^(?:Customer|Pelanggan)/, new RegExp(`${tag} Client`));
+  await pickComboboxOption(form, page, /^(?:Customer|Klien)/, new RegExp(`${tag} Client`));
   await pickComboboxOption(form, page, /^(?:Sales Invoice|Faktur Penjualan|Invoice Penjualan)/, /INV-\d{10}/);
   await form.getByLabel(localized('Amount settled', 'Jumlah yang dilunasi')).fill('222000');
   await form.getByLabel(localized('Cash received', 'Kas diterima')).fill('222000');

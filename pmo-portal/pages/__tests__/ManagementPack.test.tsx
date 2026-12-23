@@ -15,7 +15,6 @@ const h = vi.hoisted(() => ({
   userId: 'u-fin',
   query: { data: undefined as unknown, isPending: false, isError: false, error: null as unknown, refetch: vi.fn() },
   exportTable: vi.fn(),
-  revenueRows: [{ project_id: 'p1', currency: 'IDR', total_amount: 250, open_ar: 0, invoice_count: 2 }],
   orgCurrency: { currency: 'IDR', isResolved: true, isError: false },
   salesInvoices: [] as unknown[],
 }));
@@ -36,14 +35,9 @@ vi.mock('@/src/hooks/useManagementPack', () => ({
   useRecordProjectProgress: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('@/src/hooks/useProjectsDelivery', () => ({ useProjectsDelivery: () => ({ data: {} }) }));
-vi.mock('@/src/hooks/useProjects', () => ({
-  useProjects: () => ({ data: [
-    { id: 'p1', name: 'Alpha', pm: { full_name: 'Test Manager' } },
-    { id: 'p2', name: 'Beta', pm: { full_name: 'Other Manager' } },
-  ] }),
-}));
+vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => { throw new Error('useProjects must not be called'); } }));
 vi.mock('@/src/hooks/useRevenue', () => ({
-  useRevenuePerProject: () => ({ data: h.revenueRows, isPending: false, isError: false }),
+  useRevenuePerProject: () => { throw new Error('useRevenuePerProject must not be called'); },
   useSalesInvoices: () => ({ data: h.salesInvoices, isPending: false, isError: false }),
 }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({
@@ -65,6 +59,7 @@ const projectCell = (name: string) => screen.getAllByText(name).find((el) => !el
 const project = (id: string, name: string, pm: string) => ({
   id, name, pmo_project_number: null, code: null, status: 'Ongoing Project', on_hand: true, currency: 'IDR', contract_net: 1_000,
   start_date: null, end_date: null, project_manager_id: pm, client_name: null,
+  project_manager_name: id === 'p1' ? 'Test Manager' : 'Other Manager',
 });
 const earlierInvoice = (project_id: string | null, currency: string, net: number, invoice_count: number) =>
   ({ project_id, currency, net, invoice_count });
@@ -73,6 +68,7 @@ const facts: ManagementPackFacts = {
   projects: [project('p1', 'Alpha', 'u-pm'), project('p2', 'Beta', 'u-other')],
   invoiced: [{ project_id: 'p1', currency: 'IDR', month: '2026-04-01', net: 250, invoice_count: 1 }],
   invoiced_before: [], progress: [],
+  invoice_counts: [{ project_id: 'p1', currency: 'IDR', invoice_count: 2 }],
 };
 
 const renderPage = (embedded = false) =>
@@ -86,11 +82,28 @@ beforeEach(() => {
   h.query = { data: buildManagementPack(facts), isPending: false, isError: false, error: null, refetch: vi.fn() };
   h.exportTable.mockReset();
   h.orgCurrency = { currency: 'IDR', isResolved: true, isError: false };
-  h.revenueRows = [{ project_id: 'p1', currency: 'IDR', total_amount: 250, open_ar: 0, invoice_count: 2 }];
   h.salesInvoices = [];
 });
 
 afterEach(() => resetActiveLocale());
+
+describe('the Reports header and tile order match the approved picture', () => {
+  it('the subtitle counts projects, then the range, then the tax basis', () => {
+    renderPage();
+    const header = screen.getByTestId('list-page-header');
+    expect(header).toHaveTextContent(/2 projects/);
+    expect(header).not.toHaveTextContent(/[0-9]+ reports/i);
+    const text = header.textContent ?? '';
+    expect(text.indexOf('2 projects')).toBeLessThan(text.indexOf('Mar 2026'));
+    expect(text.indexOf('Mar 2026')).toBeLessThan(text.indexOf('excl. tax'));
+  });
+
+  it('Recognised revenue is the first tile and the Done not yet billed / Billed ahead tile the second', () => {
+    renderPage();
+    const keys = within(screen.getByRole('region', { name: 'Report figures' })).getAllByTestId(/^pack-figure-/).map((el) => el.getAttribute('data-testid'));
+    expect(keys.slice(0, 2)).toEqual(['pack-figure-earnedToDate', 'pack-figure-earnedNotInvoiced']);
+  });
+});
 
 describe('AC-MMP-012 who sees the pack and who records progress', () => {
   it('AC-MMP-015: mounts the Board pack action in the Finance Reports header', () => {
@@ -196,7 +209,7 @@ describe('AC-MMP-013 honest states', () => {
   it('AC-MMP-013: a failed load shows the error and no figures', () => {
     h.query = { data: undefined, isPending: false, isError: true, error: new Error('boom'), refetch: vi.fn() };
     renderPage();
-    expect(screen.getByText("Couldn't load Reports")).toBeInTheDocument();
+    expect(screen.getByText("Reports could not be loaded.")).toBeInTheDocument();
     expect(screen.queryAllByTestId(/^pack-cell-/)).toHaveLength(0);
     expect(screen.queryByText(/[^\d]0[.,]00\b/)).toBeNull();
   });
@@ -223,7 +236,7 @@ describe('AC-MMP-013 honest states', () => {
 describe('RF-035, RF-036, RF-038 and RF-039 report honesty', () => {
   it('AC-1405-REPORT-003 / S02: distinguishes selected-period, cumulative, and opening billed work', () => {
     renderPage();
-    for (const label of ['Done, not yet billed', 'Earned to date', 'Invoiced in period', 'Invoiced to date', 'Opening invoiced', 'Left to bill']) {
+    for (const label of ['Done, not yet billed', 'Recognised revenue', 'Invoiced in period', 'Invoiced to date', 'Opening invoiced', 'Left to bill']) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
     // One help control for the page; the four definitions sit inside it.
@@ -319,10 +332,9 @@ describe('RF-035, RF-036, RF-038 and RF-039 report honesty', () => {
     const row = within(projectCell('Alpha').closest('tr')!);
 
     // O11: with no progress on any project, the invoiced basis is said once, not repeated in a column.
-    const hiddenLine = screen.getByTestId('figures-hidden');
-    expect(hiddenLine).toHaveTextContent('Why');
-    await userEvent.click(within(hiddenLine).getByRole('button', { name: 'Why' }));
-    expect(await screen.findByText('Without progress assessments, earned revenue follows invoiced revenue.')).toBeInTheDocument();
+    // The tile is shown and its caption carries the basis: the page line never reports a shown figure.
+    expect(screen.getByTestId('pack-figure-earnedToDate')).toHaveTextContent('Follows invoiced amount');
+    expect(screen.queryByTestId('figures-hidden')).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Progress' })).not.toBeInTheDocument();
     expect(row.queryByText(/No entry for/)).not.toBeInTheDocument();
     expect(row.queryByRole('progressbar')).not.toBeInTheDocument();
@@ -406,13 +418,14 @@ describe('RF-035, RF-036, RF-038 and RF-039 report honesty', () => {
     const figures = screen.getByRole('region', { name: 'Report figures' });
     // C4: no "Unavailable" value anywhere; the unknown backlog tile is hidden and counted in the one page line.
     expect(screen.queryByText('Unavailable')).not.toBeInTheDocument();
-    expect(within(figures).queryByText('Left to bill')).not.toBeInTheDocument();
+    // The unknown backlog keeps its tile as "—" and the one page line names it, the reason and the fix link.
+    const tile = within(figures).getByTestId('pack-figure-leftToBill');
+    expect(tile).toHaveTextContent('Left to bill');
+    expect(tile).toHaveTextContent('—');
+    expect(tile).toHaveTextContent('Unknown');
     const hiddenLine = screen.getByTestId('figures-hidden');
-    expect(hiddenLine).toHaveTextContent('2 figures hidden');
-    await userEvent.click(within(hiddenLine).getByRole('button', { name: 'Why' }));
-    expect(await screen.findByText('Without progress assessments, earned revenue follows invoiced revenue.')).toBeInTheDocument();
-    expect(screen.getByText('Left to bill excludes unreconciled foreign-currency invoices; their amounts are unknown.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Review invoices' })).toHaveAttribute('href', '/finance/receivables');
+    expect(hiddenLine).toHaveTextContent('1 figure unknown: Left to bill. A foreign-currency invoice needs reconciliation before this amount can be known.');
+    expect(screen.getAllByRole('link', { name: 'Review invoices' })[0]).toHaveAttribute('href', '/finance/receivables');
   });
 
   it('T10: the project table closes with a per-currency total row inside its <tfoot>, never summing currencies', () => {
@@ -537,7 +550,8 @@ describe('Management pack design polish', () => {
     const refetch = vi.fn();
     h.query = { data: undefined, isPending: false, isError: true, error: new Error('network unavailable'), refetch };
     const transportView = renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    // Each failed figure and the section offer Retry; the section's is last.
+    await userEvent.click(screen.getAllByRole('button', { name: 'Retry' }).at(-1)!);
     expect(refetch).toHaveBeenCalledOnce();
     transportView.unmount();
 
@@ -612,7 +626,9 @@ describe('revenue by project goals carried over to the report', () => {
 
   it('AC-RF-040: the report states its tax basis — revenue figures exclude tax', () => {
     renderPage();
-    expect(screen.getByRole('heading', { name: /^Projects as at/ })).toHaveTextContent('excl. tax');
+    // The basis rides in the page subtitle once, not over the table: "2 projects · Mar 2026 – Apr 2026 · excl. tax".
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('excl. tax');
+    expect(screen.getByRole('heading', { name: /^Projects as at/ })).not.toHaveTextContent('excl. tax');
     fireEvent.click(screen.getByRole('button', { name: /About Reports/ }));
     expect(screen.getByText('Planned, recognised and invoiced revenue per project and month. All figures exclude tax.')).toBeInTheDocument();
   });
@@ -625,14 +641,8 @@ describe('SP-2 — Reports omits unpaid client balances', () => {
       ...facts,
       invoiced: [...facts.invoiced, { project_id: 'p1', currency: 'USD', month: '2026-04-01', net: 50, invoice_count: 1 }],
     });
-    h.revenueRows = [
-      // Partially paid: the IDR invoice is 275 incl. tax (250 net), 1,100 still owed across the project's IDR invoices.
-      { project_id: 'p1', currency: 'IDR', total_amount: 250, open_ar: 1_100, invoice_count: 2 },
-      { project_id: 'p1', currency: 'USD', total_amount: 50, open_ar: 55, invoice_count: 1 },
-      { project_id: 'p2', currency: 'IDR', total_amount: 0, open_ar: 0, invoice_count: 0 },
-    ];
   };
-  it('does not show an unpaid-balance column or total even when the revenue source includes open balances', () => {
+  it('does not show an unpaid-balance column or total even though invoices still carry open balances', () => {
     withForeignInvoice();
     renderPage();
     expect(screen.queryByRole('columnheader', { name: /Unpaid by client/i })).not.toBeInTheDocument();

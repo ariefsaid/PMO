@@ -1,5 +1,6 @@
-import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import React, { useEffect, useState } from 'react';
+import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePermission } from '@/src/auth/usePermission';
@@ -28,9 +29,16 @@ const RoleNameCard: React.FC<{ role: BuiltInRole; current?: Partial<Record<RoleN
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const canEdit = usePermission()('edit', 'user');
+  const administrationSave = useContext(SettingsSaveContext)?.administration ?? false;
   const qc = useQueryClient();
   const [names, setNames] = useState<Record<RoleNameLocale, string>>({ en: current?.en ?? '', id: current?.id ?? '' });
-  useEffect(() => setNames({ en: current?.en ?? '', id: current?.id ?? '' }), [current?.en, current?.id]);
+  const previous = useRef<Record<RoleNameLocale, string>>({ en: current?.en ?? '', id: current?.id ?? '' });
+  useEffect(() => {
+    const next = { en: current?.en ?? '', id: current?.id ?? '' };
+    const before = previous.current;
+    setNames((draft) => ({ en: !administrationSave || draft.en === before.en ? next.en : draft.en, id: !administrationSave || draft.id === before.id ? next.id : draft.id }));
+    previous.current = next;
+  }, [current?.en, current?.id, administrationSave]);
   const refresh = () => qc.invalidateQueries({ queryKey: ORG_ROLE_NAMES_KEY });
   const save = useMutation({
     mutationFn: async () => {
@@ -41,10 +49,10 @@ const RoleNameCard: React.FC<{ role: BuiltInRole; current?: Partial<Record<RoleN
       }
     },
     onSuccess: () => {
-      toast(t('administration:roleNames.saved', 'Role name saved'), undefined, 'success');
+      if (!administrationSave) toast(t('administration:roleNames.saved', 'Role name saved'), undefined, 'success');
     },
     onError: (e) => {
-      setNames({ en: current?.en ?? '', id: current?.id ?? '' });
+      if (!administrationSave) setNames({ en: current?.en ?? '', id: current?.id ?? '' });
       toast(classifyMutationError(e).headline, undefined, 'error');
     },
     onSettled: refresh,
@@ -82,6 +90,7 @@ const RoleNameCard: React.FC<{ role: BuiltInRole; current?: Partial<Record<RoleN
             <p className="mb-1 text-control font-medium xl:sr-only">{LOCALE_NAME[locale]}</p>
             <TextField label={t('administration:roleNames.name', 'Name')} hideLabel disabled={!canEdit || busy} value={names[locale]} placeholder={fallback} helper={!names[locale] ? `${t('administration:terminology.default', 'Default')}: ${fallback}` : undefined}
               maxLength={ROLE_NAME_MAX} onChange={(v) => setNames((n) => ({ ...n, [locale]: v }))} fullWidth />
+            <SettingsChangedMark changed={pageSave && names[locale] !== (current?.[locale] ?? '')} />
           </div>
         );
       })}
@@ -90,7 +99,7 @@ const RoleNameCard: React.FC<{ role: BuiltInRole; current?: Partial<Record<RoleN
           {!pageSave && <Button variant={dirty ? 'primary' : 'outline'} disabled={!dirty || invalid || busy} onClick={() => save.mutate()}>
             {t('administration:terminology.save', 'Save')}
           </Button>}
-          <Button variant="ghost" size="sm" disabled={!hasOverride || busy} onClick={() => reset.mutate()}>
+          <Button variant="ghost" size="sm" disabled={!hasOverride || busy} onClick={() => administrationSave ? setNames({ en: '', id: '' }) : reset.mutate()}>
             {t('administration:terminology.reset', 'Reset')}
           </Button>
         </div>

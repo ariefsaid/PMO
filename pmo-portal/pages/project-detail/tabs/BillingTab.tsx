@@ -54,6 +54,7 @@ import { repositories } from '@/src/lib/repositories';
 import type { PricingChoice } from '../RatePicker';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 /**
  * The project's Billing tab (#766). Three things on one page, kept visibly apart (DD-PBL-2):
  *   • the PM's ASSESSMENT of progress ("Record progress") — operational, never an invoice;
@@ -114,6 +115,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
 
   // `undefined` = closed · `null` = add a line · a row = edit it.
   const [boqFormFor, setBoqFormFor] = useState<BoqItemRow | null | undefined>(undefined);
+  useEffect(() => { if (boqFormFor !== undefined) safeTrack(() => trackJobStarted('CF-FIN-2')); }, [boqFormFor]);
   const [boqDetailFor, setBoqDetailFor] = useState<BoqItemRow | null>(null);
   const [claimDetailFor, setClaimDetailFor] = useState<ProgressClaimWithInvoice | null>(null);
   const [deleteFor, setDeleteFor] = useState<BoqItemRow | null>(null);
@@ -121,8 +123,12 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
   // #1512 S5: planned material per work item - Finance rank and above, or this project's own PM (PQ-7; RLS decides).
   const canSetAllowance = may('edit', 'materialAllowance', { currentUserId: currentUser?.id, record: { project_manager_id: projectManagerId, viewOnly: realRole !== effectiveRole } });
   const [claimFormOpen, setClaimFormOpen] = useState(false);
+  // PM-7 start: the new claim form opens.
+  useEffect(() => { if (claimFormOpen) safeTrack(() => trackJobStarted('PM-7')); }, [claimFormOpen]);
   const [termsOpen, setTermsOpen] = useState(false);
   const [assessOpen, setAssessOpen] = useState(false);
+  // PM-6 start: the Record progress form opens.
+  useEffect(() => { if (assessOpen) safeTrack(() => trackJobStarted('PM-6')); }, [assessOpen]);
   const [contractLinesOpen, setContractLinesOpen] = useState(false);
   const [catalogueOpen, setCatalogueOpen] = useState(false);
   const [catalogueImportOpen, setCatalogueImportOpen] = useState(false);
@@ -150,6 +156,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
   const [evidenceFor, setEvidenceFor] = useState<string | null>(null);
   // The idempotency key is minted when the confirm opens, so a retry of the same confirm reuses it (ADR-0058).
   const [raiseFor, setRaiseFor] = useState<{ claim: ProgressClaimWithInvoice; idempotencyKey: string } | null>(null);
+  useEffect(() => { if (raiseFor) safeTrack(() => trackJobStarted('AR-1', 'CF-FIN-3')); }, [raiseFor]);
   const [withdrawFor, setWithdrawFor] = useState<ProgressClaimWithInvoice | null>(null);
 
   // Contract tools initially show only buttons. Their supporting lists belong to the opened drawer.
@@ -247,6 +254,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
   const saveBoq = async (input: BoqItemInput, pricing?: PricingChoice) => {
     if (pricing) {
       await mutations.savePricedBoq.mutateAsync({ id: boqFormFor?.id ?? null, input, itemId: pricing.itemId, variantId: pricing.variantId, asOf: pricing.asOf });
+      safeTrack(() => trackJobDone('CF-FIN-2'));
     } else if (boqFormFor) await mutations.updateBoq.mutateAsync({ id: boqFormFor.id, input: boqFormFor.catalogue_item_id ? { ...input, clearCatalogue: true } : input });
     else await mutations.createBoq.mutateAsync(input);
     toast(t('projectDetail.billing.boq.toast.saved', 'Bill of quantities line saved'), input.itemCode, 'success');
@@ -280,6 +288,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
         await mutations.raiseInvoice.mutateAsync({ claimId: claim.id, customerId: clientId, intent: { id: claim.id, idempotencyKey } });
         toast(t('projectDetail.billing.claims.toast.raised', 'Invoice raised in the ERP'), undefined, 'success');
       }
+      safeTrack(() => trackJobDone('AR-1', 'CF-FIN-3'));
     } catch (err) {
       const errCode = (err as { code?: string } | null)?.code;
       // #3151: name the stages the invoice waits for, in the screen's language; the server's English sentence is never shown.
@@ -527,7 +536,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
           state={boq.isPending ? 'loading' : boq.isError ? 'error' : boqRows.length === 0 ? 'empty' : undefined}
           emptyTitle={t('projectDetail.billing.boq.empty', 'No bill of quantities yet')}
           emptySub={t('projectDetail.billing.boq.emptySub', "Add the contract's priced lines to assess progress and bill by quantity.")}
-          errorTitle={t('projectDetail.billing.boq.error', 'Couldn’t load the bill of quantities')}
+          errorTitle={t('projectDetail.billing.boq.error', 'The bill of quantities could not be loaded.')}
           errorSub={t('projectDetail.billing.boq.errorSub', 'Retry, or reopen the project.')}
           onRetry={() => boq.refetch()}
           rowLabel={(row) => t('projectDetail.billing.boq.openLine', 'Open {{item}} contract line', { item: `${row.item_code} — ${row.description}` })}
@@ -632,7 +641,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
           rowKey={(row) => row.id}
           state={claims.isPending ? 'loading' : claims.isError ? 'error' : claimRows.length === 0 ? 'empty' : undefined}
           emptyTitle={t('projectDetail.billing.claims.empty', 'No billing claims yet')}
-          errorTitle={t('projectDetail.billing.claims.error', 'Couldn’t load the billing claims')}
+          errorTitle={t('projectDetail.billing.claims.error', 'The billing claims could not be loaded.')}
           errorSub={t('projectDetail.billing.claims.errorSub', 'Retry, or reopen the project.')}
           onRetry={() => claims.refetch()}
           rowLabel={(claim) => t('projectDetail.billing.claims.openLabel', 'Open {{kind}} claim from {{date}}', {
@@ -818,7 +827,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
           {billing.isPending ? (
             <ListState variant="loading" rows={2} />
           ) : billing.isError || !summary ? (
-            <ListState variant="error" title={t('projectDetail.billing.summary.error', "Couldn't load billing")} onRetry={() => void billing.refetch()} />
+            <ListState variant="error" title={t('projectDetail.billing.summary.error', 'Billing could not be loaded.')} onRetry={() => void billing.refetch()} />
           ) : (
             <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <Figure testId="billing-contract" label={t('projectDetail.billing.summary.contract', 'Contract value')} value={money(summary.contractNet)} source={t('projectDetail.billing.source.contract', 'Source: net contract value from the project billing summary.')} />
@@ -904,8 +913,8 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
       {evidenceFor && (
         <ClaimEvidenceModal documents={documents.data ?? []}
           sourcePending={documents.isPending || claims.isPending}
-          sourceError={documents.isError ? t('projectDetail.billing.evidence.documentsError', "Couldn't load evidence documents")
-            : claims.isError || (!claims.isPending && !evidenceClaim) ? t('projectDetail.billing.evidence.claimError', "Couldn't load the claim") : null}
+          sourceError={documents.isError ? t('projectDetail.billing.evidence.documentsError', 'Evidence documents could not be loaded.')
+            : claims.isError || (!claims.isPending && !evidenceClaim) ? t('projectDetail.billing.evidence.claimError', 'The claim could not be loaded.') : null}
           onRetry={() => { if (documents.isError) void documents.refetch(); if (claims.isError || !evidenceClaim) void claims.refetch(); }}
           attachedDocumentIds={(evidenceClaim?.evidence ?? []).map((e) => e.document_id)}
           onClose={() => setEvidenceFor(null)} onAttach={attachEvidence} onError={fail} />

@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { BreakdownQuantity, ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
+import { usePriorRequests } from '@/src/hooks/useMaterialRequests';
+import { formatDay } from '@/src/lib/format';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
 import { Combobox, TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -18,7 +21,7 @@ import { useConsumablePlan, useConsumablePlanMutations, usePlanInputs } from '@/
 import { consumablePlanRefusal, type ConsumablePlanLine } from '@/src/lib/repositories/usageStandards';
 import { computeConsumablePlan, diffPlan, remainingQuantity } from '@/src/lib/consumablePlan';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { formatQuantity, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, isPositiveDecimal, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 interface Props {
@@ -31,6 +34,18 @@ interface Props {
 type SourceKey = 'standard' | 'adjusted' | 'allowance' | 'none';
 const qty = (v: string) => formatQuantity(v, getNumberLocale());
 const nonNegative = (v: string) => /^\d+(\.\d{1,3})?$/.test(v);
+
+const RequestDetails: React.FC<{ workOrderId: string; itemId: string; unit: string }> = ({ workOrderId, itemId, unit }) => {
+  const { t } = useTranslation('usageStandards');
+  const [all, setAll] = useState(false);
+  const query = usePriorRequests(workOrderId, itemId, null, true);
+  if (query.isPending) return <span role="status">{t('plan.activityLoading', 'Loading requests…')}</span>;
+  if (query.isError || !query.data) return <span role="status">{t('plan.activityUnavailable', 'Request details are unavailable.')}</span>;
+  return <div><p className="text-muted-foreground">{t('plan.activityCoverage', 'Visible requests are partial; the requested total also includes stock movements, and some requests may already be fulfilled.')}</p>
+    {query.data.length === 0 ? <p>{t('plan.activityEmpty', 'No visible requests.')}</p> : <ul>{(all ? query.data : query.data.slice(0, 4)).map((line, index) => <li key={`${line.requestId}:${index}`}>{t('plan.activityNeededBy', 'Needed by {{date}}', { date: formatDay(line.neededBy) })} · {line.number} · {t(`plan.activityStatus.${line.status}`, line.status)} · {qty(String(line.quantity))} {unit}</li>)}</ul>}
+    {query.data.length > 4 && !all && <button type="button" className="min-h-11 text-primary-text underline" onClick={() => setAll(true)}>{t('plan.activityShowAll', 'Show all requests')}</button>}
+  </div>;
+};
 
 /** Consumable plan (#2577, FR-CUS-005..010, 014): what the work order is expected to use, from the usage standards; adjustable with a reason. Requests are checked against it. */
 export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderStatus, project }) => {
@@ -67,7 +82,7 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
 
   if (plan.isPending) return <RecordSection title={title}><ListState variant="loading" rows={1} className="py-0" /></RecordSection>;
   if (plan.isError || !plan.data) {
-    return <RecordSection title={title}><ListState variant="error" title={t('plan.error', "Couldn't load the consumable plan")} onRetry={() => void plan.refetch()} /></RecordSection>;
+    return <RecordSection title={title}><ListState variant="error" title={t('plan.error', 'The consumable plan could not be loaded.')} onRetry={() => void plan.refetch()} /></RecordSection>;
   }
   const p = plan.data;
   const hasPlan = p.lines.length > 0 || p.generatedAt !== null;
@@ -172,6 +187,14 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
           </> : undefined))}
         {p.unplanned.map((u) => row(`u-${u.itemId}`, <>{u.itemCode} <span className="font-normal text-muted-foreground">{u.itemName}</span></>, u.plannedQty, u.priorQty, u.unitCode, u.source))}
       </ul>
+      {(p.lines.length > 0 || p.unplanned.length > 0) && <ExpandableBreakdown
+        title={t('plan.activity', 'Consumable request activity')} itemLabel={t('plan.col.item', 'Item')}
+        categoryQuantity={<BreakdownQuantity rows={[...p.lines, ...p.unplanned].map((line) => ({ unit: line.unitCode, value: line.priorQty }))} />}
+        quantityLabel={t('plan.col.requested', 'Requested')} showAllLabel={t('plan.activityShowAll', 'Show all requests')}
+        testId="consumable-breakdown" items={[...p.lines, ...p.unplanned].map((line) => ({
+          key: line.itemId, label: `${line.itemCode} · ${line.itemName} (${line.unitCode})`, quantity: `${qty(line.priorQty)} ${line.unitCode}`,
+          detail: may('view', 'materialRequest', ctx) ? <RequestDetails workOrderId={workOrderId} itemId={line.itemId} unit={line.unitCode} /> : t('plan.activityUnavailable', 'Request details are unavailable.'),
+        }))} />}
       {p.noStandard.length > 0 && (
         <div className="mt-4 border-t border-border pt-4" data-testid="consumable-no-standard">
           <h3 className="text-control font-medium">{t('plan.noStandardTitle', 'No standard for these contract lines')}</h3>
@@ -230,11 +253,11 @@ const AdjustForm: React.FC<{
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
   type V = { itemId: string; qty: string; reason: string };
   const form = useEntityForm<V>({
-    initialValues: { itemId: line?.itemId ?? '', qty: line ? normalizeDecimal(line.plannedQty).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') : '', reason: line?.adjustReason ?? '' },
+    initialValues: { itemId: line?.itemId ?? '', qty: line ? unitCostFieldText(line.plannedQty.trim().replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')) : '', reason: line?.adjustReason ?? '' },
     validate: (v) => {
       const e: Partial<Record<keyof V, string>> = {};
       if (!v.itemId) e.itemId = t('plan.form.itemRequired', 'Choose the item.');
-      if (!nonNegative(normalizeDecimal(v.qty)) || !(isPositiveDecimal(normalizeDecimal(v.qty)) || Number(normalizeDecimal(v.qty)) === 0)) e.qty = t('plan.form.qtyInvalid', 'Enter zero or more, up to 3 decimals.');
+      if (!nonNegative(readQuantity(v.qty)) || !(isPositiveDecimal(readQuantity(v.qty)) || Number(readQuantity(v.qty)) === 0)) e.qty = t('plan.form.qtyInvalid', 'Enter zero or more, up to 3 decimals.');
       if (!v.reason.trim()) e.reason = t('plan.form.reasonRequired', 'Give a reason (up to 500 characters).');
       else if (v.reason.trim().length > 500) e.reason = t('plan.form.reasonTooLong', 'Keep the reason under 500 characters.');
       return e;
@@ -248,7 +271,7 @@ const AdjustForm: React.FC<{
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     void form.handleSubmit(async (v) => {
-      try { await onSave({ itemId: v.itemId, adjustedQty: normalizeDecimal(v.qty), reason: v.reason.trim() }); }
+      try { await onSave({ itemId: v.itemId, adjustedQty: readQuantity(v.qty), reason: v.reason.trim() }); }
       catch (err) { setSaveError({ headline: t('plan.form.failed', 'Could not save the plan'), detail: refusal(err) }); }
     });
   };

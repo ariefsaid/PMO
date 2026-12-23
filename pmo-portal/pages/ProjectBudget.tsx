@@ -522,8 +522,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         {authoringRecoveryNotice}
         <ListState
           variant="error"
-          title={t('financeCopy.budgetLoadFailed', "Couldn't load budget")}
-          sub={t('financeCopy.somethingWentWrongFetchingTheBudgetData', 'Something went wrong fetching the budget data.')}
+          section={t('projectDetail.budget.title', 'Project budget')}
           onRetry={() => {
             if (authoringRecovery) void retryAuthoringRefresh();
             else {
@@ -709,7 +708,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   }, fxMatch?.rate ?? null);
   const hasForeign = [activeBudgetCurrency, totalSpentCurrency, project.currency].some((currency) => currency !== 'IDR');
   const rateReason = idrRate.status === 'none' ? tCommon('finance:fx.noRate', 'No exchange rate uploaded')
-    : idrRate.status === 'error' ? tCommon('fx.rateError', 'Could not load JISDOR rate.') : undefined;
+    : idrRate.status === 'error' ? tCommon('fx.rateError', 'JISDOR rate could not be loaded.') : undefined;
   const sourceNote = fxMatch ? fxRateSourceNote(fxMatch, tCommon) ?? undefined : undefined;
   /** `≈ IDR … (using IDR … rate)` under a card whose own figure is in USD; nothing for a rupiah figure or without a rate. */
   const equivalentCaption = (amount: number | null, currency: string): string | undefined => {
@@ -811,6 +810,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       caption: [spentExcludedNote, totalSpent === null ? spentUnknownCaption : equivalentCaption(totalSpent, totalSpentCurrency)].filter(Boolean).join(' · ') || undefined,
       captionNote: equivalentNote(totalSpent, totalSpentCurrency),
       captionLink: spendingSetupLink,
+      loading: position.actualsPending, error: position.actualsError, onRetry: () => { void position.refetchActuals(); },
       help: withDetail(actualSource, totalSpent === null),
       share: shareOfBudget(totalSpent),
       shareLine: usedPercentShown !== null && usedPercentShown > 100 && shareOfBudget(totalSpent) !== null

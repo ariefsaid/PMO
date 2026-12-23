@@ -25,6 +25,7 @@ import FxRateUpload from '@/src/components/fx/FxRateUpload';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
 import { WindowPaginationFooter } from '@/src/components/templates/table/PaginationFooter';
+import { usePageSize } from '@/src/hooks/usePageSize';
 interface FormTarget {
   row?: FxRateRow;
   draft?: FxRateInput;
@@ -52,8 +53,9 @@ const AdministrationExchangeRates: React.FC = () => {
     if (next.length) params.set('page', String(next.length + 1)); else params.delete('page');
     navigator.push({ pathname: location.pathname, search: params.toString() ? `?${params}` : '', hash: location.hash }, location.state);
   };
+  const [pageSize, setPageSize] = usePageSize(FX_RATE_PAGE_SIZE, { pageKey: ['fxCursor', 'page'] });
   const cursor = cursorStack.at(-1);
-  const rates = useFxRates(cursor);
+  const rates = useFxRates(cursor, ...(pageSize === FX_RATE_PAGE_SIZE ? [] : [pageSize] as const));
   // C13 (#1012, migration 0291): the rate trigger stamps `created_by` / `updated_by` / `updated_at`
   // on every row and the screen never rendered them, so "who set this rate" had no answer here.
   // The directory is a SECOND, independent read: if it fails the rates stay readable and the person
@@ -242,7 +244,7 @@ const AdministrationExchangeRates: React.FC = () => {
       {rates.data && !rates.isError && <AdministrationTitleAddon><span data-testid="list-page-count">{rates.data.total !== null
         ? t('administration:fxListCountLine', { count: rates.data.total, defaultValue: '{{count}} exchange rates' })
         : rates.data.nextCursor ? t('administration:fxListLoadedCount', { count: rates.data.rows.length, defaultValue: '{{count}} exchange rates loaded, more available' })
-          : t('administration:fxListCountLine', { count: cursorStack.length * FX_RATE_PAGE_SIZE + rates.data.rows.length, defaultValue: '{{count}} exchange rates' })}</span></AdministrationTitleAddon>}
+          : t('administration:fxListCountLine', { count: cursorStack.length * pageSize + rates.data.rows.length, defaultValue: '{{count}} exchange rates' })}</span></AdministrationTitleAddon>}
       <ListPage title={t('admin.nav.exchangeRates', 'Exchange rates')} headingLevel={2} hideHeader>
         {orgDay.isPending ? (
           <ListState variant="loading" rows={1} testId="fx-org-day-loading" />
@@ -259,7 +261,7 @@ const AdministrationExchangeRates: React.FC = () => {
         ) : rates.isError ? (
           <ListState
             variant="error"
-            title={t('fx.loadError', 'Could not load exchange rates')}
+            title={t('fx.loadError', 'Exchange rates could not be loaded.')}
             sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
             retryLabel={t('fx.retry', 'Retry')}
             onRetry={() => void rates.refetch()}
@@ -361,7 +363,7 @@ const AdministrationExchangeRates: React.FC = () => {
                 />
               </div>
             )}
-            <WindowPaginationFooter page={cursorStack.length + 1} pageSize={FX_RATE_PAGE_SIZE} shown={rates.data.rows.length}
+            <WindowPaginationFooter page={cursorStack.length + 1} pageSize={pageSize} onPageSizeChange={(size) => { setLocalCursors([]); setPageSize(size); }} shown={rates.data.rows.length}
               total={rates.data.total ?? undefined} hasMore={Boolean(rates.data.nextCursor)} sequential statusTestId="fx-rates-range"
               onPageChange={(next) => {
                 if (next <= cursorStack.length + 1) setCursorStack((stack) => stack.slice(0, next - 1));

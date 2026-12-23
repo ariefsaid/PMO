@@ -71,7 +71,7 @@ const MeetingSharing: React.FC<MeetingSharingProps> = ({
   const retryLabel = tMeetings('sharing.retry', 'Retry sharing');
 
   return (
-    <Card variant="bare" className="mb-4">
+    <Card variant="bare">
       <CardHead>{t('meetingDetail.share.title', 'Sharing')}</CardHead>
       <CardPad>
         <p className="mb-3 text-sm text-muted-foreground">

@@ -1,7 +1,11 @@
 import { projectsToolbar } from './projects/ProjectsToolbar';
 import { useProjectListModel } from './projects/useProjectListModel';
 import { projectTableColumns } from './projects/projectTableColumns';
+import { ProjectTreeToggle, ProjectTreeDetail } from './projects/ProjectTree';
+import { ProjectTreeContext, useProjectTree } from './projects/projectTreeState';
+import { LeadsInPipelineHint } from './projects/LeadsInPipelineHint';
 import { ProjectsFinding } from './projects/ProjectsFinding';
+import { useNavigate } from 'react-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FigureScope, FigureHiddenLine, useFigureReport } from '@/src/components/blocks/figures';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -10,6 +14,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { useListStateCopy } from '@/src/components/blocks/useListStateCopy';
 import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
@@ -55,13 +60,19 @@ const ProjectsHiddenFigures: React.FC<{ reason: string | null; setupLink?: { to:
  * Ongoing / Completed / at-risk (AC-IXD-DASH-W5-C2A: drill destination from dashboard KPIs).
  */
 
+// The table caches cells per row, so these stay the same functions and read the open state from context.
+const treeToggle = (project: ProjectWithRefs) => <ProjectTreeToggle project={project} />;
+const treeDetail = (project: ProjectWithRefs, card: boolean) => <ProjectTreeDetail project={project} card={card} />;
+
 type ProjectGroupBy = 'none' | 'status' | 'pm' | 'client';
 
 const Projects: React.FC = () => {
   const { t } = useTranslation();
+  const copy = useListStateCopy();
   const statusLabel = useProjectStatusLabel();
   const { effectiveRole, realRole } = useEffectiveRole();
   const may = usePermission();
+  const projectTree = useProjectTree();
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const prefetchProject = usePrefetchProject();
@@ -75,7 +86,7 @@ const Projects: React.FC = () => {
   const model = useProjectListModel(effectiveRole, currentUser, t, canViewMoney);
   const { isEngineer, tasksPending, tasksError, refetchTasks, data, isPending, isError, refetch,
     filter, view, calendarCursor, onCalendarCursorChange,
-    all, filtered, page, pageSize, setPage, availability, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
+    all, filtered, page, pageSize, setPageSize, setPage, availability, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
     isAtRiskActual, isOverBudget, lateDays, health, milestoneDates, datesPending, datesError, refetchDates, filtersActive, clearFilters } = model;
   const projectScopeRead = isEngineer && filter === 'My Projects';
   const riskScopeRead = filter === 'at-risk' && all.length > 0;
@@ -116,6 +127,7 @@ const Projects: React.FC = () => {
       byProjectId: new Map<string, boolean>(all.map((project) => [project.id, isAtRiskActual(project)] as const)),
     };
   }, [all, currentUser?.id, isAtRiskActual, moneyError, moneyPending]);
+  const navigate = useNavigate();
   const { openRecord } = useListReturn({ list: 'projects', contentReady: !isPending && !isError });
   const { updateHeader, archive } = useProjectMutations();
 
@@ -148,7 +160,7 @@ const Projects: React.FC = () => {
   // Mirrors Companies.tsx:141-147 pattern. Gated by the same can() checks the
   // detail-header uses (edit | archive project). ARCHIVE_ROLES = Admin·Exec.
   const rowMenu = (p: ProjectWithRefs): RowMenuItem[] => {
-    const items: RowMenuItem[] = [];
+    const items: RowMenuItem[] = [{ label: t('projects:actions.viewTasks', 'View tasks'), onClick: () => navigate(`/projects/${p.id}/tasks`) }];
     if (canEdit)
       items.push({ label: t('projects.actions.edit', 'Edit'), onClick: () => { setActionsRequested(true); setEditTarget(p); } });
     if (canArchive)
@@ -173,7 +185,7 @@ const Projects: React.FC = () => {
     }
   };
 
-  const { tableColumns, actualHiddenReason, absenceNote, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
+  const { tableColumns, actualHiddenReason, absenceNote, contractBasisNote, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
     filtered: displayFiltered, availability, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
     moneyError, canViewMoney, viewerId: currentUser?.id, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
   });
@@ -240,7 +252,7 @@ const Projects: React.FC = () => {
       >
         <ListState
           variant="error"
-          title={t('projects.states.errorTitle', "Couldn't load projects")}
+          title={t('projects.states.errorTitle', 'Projects could not be loaded.')}
           sub={t('projects.states.errorSub', 'Something went wrong fetching your projects.')}
           onRetry={() => refetch()}
         />
@@ -280,14 +292,13 @@ const Projects: React.FC = () => {
   const emptyState = {
     title: filter === 'at-risk'
       ? t('projects.empty.nothingAtRiskTitle', 'Nothing at risk')
-      : filtersActive ? t('projects.empty.noMatchTitle', 'No projects match these filters')
-        : t('projects.states.emptyTitle', 'No projects yet'),
+      : filtersActive ? copy.noMatch(t('projects:recordPlural', 'projects'))
+        : copy.empty(t('projects:recordPlural', 'projects')),
     sub: filter === 'at-risk'
       ? t('projects.empty.nothingAtRiskSub', "No confirmed budget-risk signal is showing. Missing spending or Active budget data can't be assessed.")
-      : filtersActive ? t('projects.empty.noMatchSub', 'Try a different status, customer, PM, or search term.')
-        : t('projects.states.emptySub', 'Projects you create or win will appear here.'),
+      : model.search.trim() ? <LeadsInPipelineHint /> : undefined,
     action: filter !== 'at-risk' && filtersActive
-      ? { label: t('projects.empty.clearFilters', 'Clear filters'), onClick: clearFilters } : undefined,
+      ? { label: copy.clearAll, onClick: clearFilters } : undefined,
   };
 
   const overBudgetProjects = canViewMoney ? all.filter(isOverBudget) : [];
@@ -298,12 +309,16 @@ const Projects: React.FC = () => {
   const toolbar = projectsToolbar({ model, prepareExport, t, canViewMoney, moreOpen, setMoreOpen });
 
   return (
+    <>
     <ListPage
       title={t('projects.title', 'Projects')}
       count={all.length}
       primaryAction={primaryAction}
       toolbarBreakpoint={1280}
       summaryFlush
+      toolbarCount={displayFiltered.length === all.length
+        ? t('projects:listCount', { count: all.length, defaultValue_one: '{{count}} project', defaultValue_other: '{{count}} projects' })
+        : t('projects:listCountFiltered', { matching: displayFiltered.length, total: all.length, count: all.length, defaultValue_one: '{{matching}} of {{total}} project', defaultValue_other: '{{matching}} of {{total}} projects' })}
       summary={<ProjectsFinding health={health} filter={filter} t={t} overBudgetAmount={overBudgetAmount} overBudgetExact={overBudgetExact}
         onFilter={(next) => model.setWorkingSet((ws) => ({ ...ws, filter: next }))} />}
       groupConfig={{
@@ -320,7 +335,7 @@ const Projects: React.FC = () => {
       }}
       columnsConfig={view === 'table' ? columnVisibility.columnsConfig : undefined}
       pagination={view === 'cards' && displayFiltered.length > 0 && !secondaryReadUnavailable
-        ? { page: currentPage, pageSize, onPageChange: setPage }
+        ? { page: currentPage, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }
         : undefined}
       paginationTotal={view === 'cards' ? displayFiltered.length : undefined}
       paginationShown={view === 'cards' ? pageRows.length : undefined}
@@ -341,13 +356,14 @@ const Projects: React.FC = () => {
             <FigureScope>
               <ProjectsHiddenFigures reason={actualHiddenReason} setupLink={canManageAccounting ? { to: '/administration/accounting#budget-account-map', label: t('projects:coverage.setUp', 'Set up') } : undefined} />
             </FigureScope>
-            {sharedManager && <p>{t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager })}</p>}
+            {(sharedManager || contractBasisNote) && (
+              <p>{[sharedManager && t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager }), contractBasisNote].filter(Boolean).join(' · ')}</p>
+            )}
           </>
         )}
-        after={<WorkInHandSummary testId="projects-work-in-hand" />}
       >
       {projectScopeRead && tasksError && (
-        <ListState variant="error" title={t('projectDetail.tasks.errorTitle', "Couldn't load tasks")} onRetry={() => void refetchTasks()} />
+        <ListState variant="error" title={t('projectDetail.tasks.errorTitle', 'Tasks could not be loaded.')} onRetry={() => void refetchTasks()} />
       )}
       {riskScopeRead && moneyError && (
         <ListState
@@ -386,10 +402,14 @@ const Projects: React.FC = () => {
         />
         </React.Suspense>
       ) : view === 'table' ? (
+          <ProjectTreeContext.Provider value={projectTree}>
           <DataTable<ProjectWithRefs>
+            rowExpander={treeToggle}
+            rowDetail={treeDetail}
+            openRowIds={projectTree.openIds}
             rows={tableShellLoading ? [] : pageRows}
             total={displayFiltered.length}
-            pagination={{ page: currentPage, pageSize, onPageChange: setPage }}
+            pagination={{ page: currentPage, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
             footerNote={absenceNote && displayFiltered.length > 0 ? <span data-testid="projects-absence-note">{absenceNote}</span> : undefined}
             columns={tableColumns}
             hiddenColumns={columnVisibility.hiddenColumns}
@@ -412,6 +432,7 @@ const Projects: React.FC = () => {
             emptySub={emptyState.sub}
             emptyAction={emptyState.action}
           />
+          </ProjectTreeContext.Provider>
       ) : displayFiltered.length === 0 && !secondaryReadUnavailable ? (
         <ListState
           variant="empty"
@@ -461,6 +482,9 @@ const Projects: React.FC = () => {
       /></React.Suspense>}
       </ListBody>
     </ListPage>
+    {/* Work in hand is its own card on the page background, not a panel inside the list card. */}
+    <WorkInHandSummary testId="projects-work-in-hand" className="mt-4" />
+    </>
   );
 };
 

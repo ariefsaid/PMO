@@ -114,7 +114,7 @@ describe('R2 — expense filters live in the URL', () => {
   it('keeps the true-empty copy and omits Clear filters when all filters use their defaults', () => {
     renderExpenses('/expenses');
     expect(screen.getByText('No expenses here yet')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear all filters' })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -123,8 +123,8 @@ describe('R2 — expense filters live in the URL', () => {
     ['category', 'Labor'],
   ])('shows the filtered-empty state when %s differs from its default', (key, value) => {
     renderExpenses(`/expenses?${key}=${value}`);
-    expect(screen.getByText('No expenses match these filters')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
+    expect(screen.getByText('No expenses match these filters.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear all filters' })).toBeInTheDocument();
     expect(screen.queryByText('No expenses here yet')).not.toBeInTheDocument();
   });
 
@@ -140,15 +140,15 @@ describe('R2 — expense filters live in the URL', () => {
     renderExpenses('/expenses?status=Submitted');
 
     expect(screen.getByRole('row', { name: /Site visit/ })).toBeInTheDocument();
-    expect(screen.queryByText('No expenses match these filters')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+    expect(screen.queryByText('No expenses match these filters.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear all filters' })).not.toBeInTheDocument();
   });
 
   it('Clear filters restores every default and preserves unrelated query parameters', async () => {
     const user = userEvent.setup();
     renderExpenses('/expenses?status=Submitted&kind=advance&category=Labor&source=report');
 
-    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await user.click(screen.getByRole('button', { name: 'Clear all filters' }));
 
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?source=report');
     expect(screen.getByRole('tab', { name: /All expenses/ })).toHaveAttribute('aria-selected', 'true');

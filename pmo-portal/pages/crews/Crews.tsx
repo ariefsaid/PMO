@@ -61,7 +61,7 @@ const CrewsPage: React.FC = () => {
       title={t('crews:title', 'Crews')}
       countLine={view === 'crews' && crewCount !== undefined ? t('crews:countLine', { count: crewCount, defaultValue: '{{count}} crews' }) : undefined}
       sectionNavigation={<Tabs kind="section" items={tabs} value={view} onChange={(v) => setFilter('view', v === 'crews' ? '' : v)}
-        ariaLabel={t('crews:tabsLabel', 'Crew views')} idBase="crews" className="mb-4" />}
+        ariaLabel={t('crews:tabsLabel', 'Crew views')} idBase="crews" className="mb-4 max-sm:[&>*]:px-2 max-sm:[&>*]:first:px-0" />}
       primaryAction={(
         <span className="flex flex-wrap justify-end gap-2">
           {view === 'crews' && <CrewImports />}
@@ -73,7 +73,7 @@ const CrewsPage: React.FC = () => {
       <div id={tabPanelId('crews', view)} role="tabpanel" aria-labelledby={tabId('crews', view)}>
         {rateWaiting && !targetRetry.visible && <ListState variant="loading" rows={4} />}
         {rateWaiting && targetRetry.visible && (
-          <ListState variant="error" title={t('crews:rate.error', "Couldn't load the attendance rate")} retryLabel={t('crews:retry', 'Retry')}
+          <ListState variant="error" title={t('crews:rate.error', 'The attendance rate could not be loaded.')} retryLabel={t('crews:retry', 'Retry')}
             retrying={targetRetry.retrying} onRetry={targetRetry.button.onClick} />
         )}
         {view === 'crews' && <CrewList onCount={setCrewCount} creating={creating} onCreate={() => setCreating(true)} onCloseCreate={() => setCreating(false)} />}

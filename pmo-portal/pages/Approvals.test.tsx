@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import type { TimesheetAwaitingApproval } from '@/src/lib/db/timesheetTransition';
@@ -136,7 +136,7 @@ vi.mock('@/src/hooks/useProcurementDetail', async (importOriginal) => {
 });
 vi.mock('./approvals/ProcurementApprovalRow', () => ({
   ProcurementApprovalPreview: ({ row, onOpenRecord }: { row: { id: string; title: string }; onOpenRecord?: (e: React.MouseEvent) => void }) => (
-    <><h2>{row.title}</h2><Link to={`/procurement/${row.id}`} data-return-open="open" onClick={onOpenRecord}>Open {row.title}</Link></>
+    <span data-testid="procurement-preview-stub" data-row={row.id} data-has-open={String(Boolean(onOpenRecord))} />
   ),
 }));
 
@@ -289,7 +289,7 @@ describe('Approvals page states', () => {
     correctionState.isError = true;
     renderPage('timesheets');
 
-    const previewTitle = screen.getByText("Couldn't load the selected queue");
+    const previewTitle = screen.getByText('The selected queue could not be loaded.');
     const previewError = previewTitle.closest('[role="alert"]');
     expect(previewError).not.toBeNull();
     await userEvent.click(within(previewError as HTMLElement).getByRole('button', { name: 'Retry' }));
@@ -322,7 +322,7 @@ describe('Approvals page states', () => {
     queryState.data = [];
     procState.data = [];
     renderPage();
-    expect(screen.getByText(/all caught up/i)).toBeInTheDocument();
+    expect(screen.getByText(/nothing is waiting on you/i)).toBeInTheDocument();
   });
 
   it('AC-NAR-002 (C-1) a customer invoice awaiting the viewer keeps the page out of "all caught up" and counts in the All tab', () => {
@@ -362,9 +362,9 @@ describe('Approvals page states', () => {
     const refetchMock = vi.fn();
     queryState.refetch = refetchMock;
     renderPage();
-    const retryBtn = screen.getAllByRole('button', { name: /retry/i });
-    expect(retryBtn.length).toBeGreaterThan(0);
-    fireEvent.click(retryBtn[retryBtn.length - 1]);
+    const retryBtn = within(screen.getByTestId('approvals-waiting-error')).getAllByRole('button', { name: /retry/i });
+    expect(retryBtn).toHaveLength(1);
+    fireEvent.click(retryBtn[0]);
     expect(refetchMock).toHaveBeenCalledOnce();
   });
 });
@@ -381,8 +381,8 @@ describe('Approvals page data', () => {
     renderPage();
     const preview = screen.getByRole('region', { name: /Approval preview/i });
     expect(within(preview).getByText('Dave Engineer')).toBeInTheDocument();
-    // Week of 2026-06-01 → "Week of 1 Jun" (formatted, TZ-safe).
-    expect(within(preview).getByText(/1 Jun/)).toBeInTheDocument();
+    // Week of 2026-06-01 → "Week of 1 Jun" (formatted, TZ-safe). The facts line also names the waiting-since day.
+    expect(within(preview).getAllByText(/1 Jun/).length).toBeGreaterThan(0);
   });
 
   it('renders summed hours per sheet', () => {
@@ -391,8 +391,8 @@ describe('Approvals page data', () => {
     queryState.data = submittedSheets;
     renderPage();
     const preview = screen.getByRole('region', { name: /Approval preview/i });
-    // 8 hours in entries, written in the viewer's number format with its unit (#2089)
-    expect(within(preview).getByText('8 h')).toBeInTheDocument();
+    // 8 hours in entries, written in the viewer's number format with its unit (#2089), as the amount fact of the evidence header
+    expect(within(within(preview).getByRole('list', { name: 'Decision facts' })).getByText('8 hours')).toBeInTheDocument();
   });
 
   it('FR-L10N-020: a procurement queue row renders its OWN currency, not USD', () => {
@@ -430,13 +430,9 @@ it('C9 the site-cash approval link opens its float record', async () => {
 // ---------------------------------------------------------------------------
 
 describe('Approvals desktop bulk actions (AC-912)', () => {
-  // S-18/UX-061 (journey step updated, deliberate UX change): the bulk trigger no longer reads the
-  // ambiguous "Select" — it names what it selects, and the toolbar that opens states the eligible
-  // count/scope (asserted in the UX-061 describe below). The selection goal-oracle is unchanged.
-  it('AC-912: Select items reveals labelled desktop checkboxes while preserving the selected preview', async () => {
+  it('AC-912: the queue shows labelled desktop checkboxes while preserving the selected preview', async () => {
     queryState.data = desktopSheets;
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /^select timesheets$/i }));
     expect(screen.getByRole('checkbox', { name: /Dave Engineer.*Week of 1 Jun/i })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Erin Analyst.*Week of 8 Jun/i })).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: /Approval preview/i })).getByText('Dave Engineer')).toBeInTheDocument();
@@ -446,7 +442,6 @@ describe('Approvals desktop bulk actions (AC-912)', () => {
     queryState.data = desktopSheets;
     approveMutation.mutateAsync = vi.fn(() => Promise.resolve());
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /^select timesheets$/i }));
     await userEvent.click(screen.getByRole('checkbox', { name: /Dave Engineer.*Week of 1 Jun/i }));
     await userEvent.click(screen.getByRole('checkbox', { name: /Erin Analyst.*Week of 8 Jun/i }));
     await userEvent.click(screen.getByRole('button', { name: /Approve 2/i }));
@@ -454,39 +449,36 @@ describe('Approvals desktop bulk actions (AC-912)', () => {
     await waitFor(() => expect(approveMutation.mutateAsync).toHaveBeenCalledTimes(2));
     expect(approveMutation.mutateAsync).toHaveBeenNthCalledWith(1, { id: 'ts-1', batch: true });
     expect(approveMutation.mutateAsync).toHaveBeenNthCalledWith(2, { id: 'ts-2', batch: true });
-    expect(await findToastAnnouncement('status', /2 approved/i)).toBeInTheDocument();
+    expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(/2 approved/i);
   });
 
-  it('AC-912: scope=all select-all selects only timesheets, never the procurement row', async () => {
+  it('AC-912: scope=all selects both eligible kinds', async () => {
     queryState.data = desktopSheets;
     procState.data = [{ id: 'pr-1', title: 'Structural steel', status: 'Requested', requested_by_id: 'someone', total_value: 1000, currency: 'EUR' }];
     renderPage('all');
-    await userEvent.click(screen.getByRole('button', { name: /^select timesheets$/i }));
-    expect(screen.getAllByRole('checkbox')).toHaveLength(4);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(5);
     expect(screen.getByRole('button', { name: /Structural steel/i })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all approvable weeks' }));
-    expect(screen.getByRole('button', { name: /Approve 3/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible items' }));
+    expect(screen.getByRole('checkbox', { name: /select structural steel/i })).toBeChecked();
+    expect(screen.getByRole('button', { name: /Approve 4 items/i })).toBeEnabled();
   });
 
-  it('AC-912: empty and procurement-only desktop queues hide Select items', () => {
+  it('AC-912: empty and procurement-only scopes have no timesheet selection', () => {
     queryState.data = [];
     renderPage();
-    expect(screen.queryByRole('button', { name: /^select timesheets$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /select Dave Engineer/i })).not.toBeInTheDocument();
 
     queryState.data = desktopSheets;
     procState.data = [{ id: 'pr-1', title: 'Structural steel', status: 'Requested', requested_by_id: 'someone', total_value: 1000, currency: 'EUR' }];
     renderPage('procurement');
-    expect(screen.queryByRole('button', { name: /^select timesheets$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /select Dave Engineer/i })).not.toBeInTheDocument();
   });
 
-  // ── S-18 / UX-061 — the bulk trigger names what it selects, and selection mode opens with the
-  // eligible count/scope stated, so the owner never clicks to find out what "Select" would do. ──
-  describe('S-18 UX-061: Select names its scope and selection mode states the eligible count', () => {
-    it('entering selection mode announces how many of the queued sheets can be bulk-approved', async () => {
+  describe('S-18 UX-061: the header shows eligibility before selection', () => {
+    it('the header shows how many of the queued sheets can be bulk-approved', async () => {
       queryState.data = desktopSheets; // 3 Submitted sheets, all approvable
       renderPage();
-      await userEvent.click(screen.getByRole('button', { name: /^select timesheets$/i }));
-      expect(screen.getByText(/all 3 timesheets in this queue can be approved together/i)).toBeInTheDocument();
+      expect(screen.getByText(/^3 eligible$/i)).toBeInTheDocument();
     });
 
     it('a sheet that is no longer approvable narrows the announced eligible count, and its checkbox never appears', async () => {
@@ -496,8 +488,7 @@ describe('Approvals desktop bulk actions (AC-912)', () => {
         { ...desktopSheets[1], status: 'Approved' },
       ];
       renderPage();
-      await userEvent.click(screen.getByRole('button', { name: /^select timesheets$/i }));
-      expect(screen.getByText(/1 of 2 timesheets in this queue can be approved together/i)).toBeInTheDocument();
+      expect(screen.getByText(/^1 eligible$/i)).toBeInTheDocument();
       expect(screen.getByRole('checkbox', { name: /Dave Engineer.*Week of 1 Jun/i })).toBeInTheDocument();
       expect(screen.queryByRole('checkbox', { name: /Erin Analyst/i })).not.toBeInTheDocument();
     });
@@ -513,10 +504,9 @@ describe('Approvals procurement bulk approval (AC-1578)', () => {
     ];
     renderPage('procurement');
 
-    await userEvent.click(screen.getByRole('button', { name: /select purchases/i }));
     const roof = screen.getByRole('checkbox', { name: /select roof package/i });
     const hvac = screen.getByRole('checkbox', { name: /select hvac package/i });
-    const selectAll = screen.getByRole('checkbox', { name: /select all purchase requests/i });
+    const selectAll = screen.getByRole('checkbox', { name: /select all eligible items/i });
     await userEvent.click(roof);
     expect(roof).toBeChecked();
     expect(hvac).not.toBeChecked();
@@ -528,7 +518,7 @@ describe('Approvals procurement bulk approval (AC-1578)', () => {
     await userEvent.click(selectAll);
     expect(roof).not.toBeChecked();
     expect(hvac).not.toBeChecked();
-    expect(screen.getByRole('button', { name: /approve 0/i })).toBeDisabled();
+    expect(screen.queryByRole('group', { name: 'Bulk approve' })).not.toBeInTheDocument();
   });
 
   it('AC-1578: approves every selected purchase and reports the all-success result', async () => {
@@ -538,14 +528,13 @@ describe('Approvals procurement bulk approval (AC-1578)', () => {
     ];
     renderPage('procurement');
 
-    await userEvent.click(screen.getByRole('button', { name: /select purchases/i }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /select all purchase requests/i }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /select all eligible items/i }));
     await userEvent.click(screen.getByRole('button', { name: /approve 1/i }));
     const dialog = screen.getByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: /approve 1/i }));
 
     await waitFor(() => expect(procurementTransition.mutateAsync).toHaveBeenCalledExactlyOnceWith({ id: 'pr-1', to: 'Approved' }));
-    expect(await findToastAnnouncement('status', /purchases approved/i)).toBeInTheDocument();
+    expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(/purchases approved/i);
   });
 
   it('AC-1578: selects purchase rows and reports per-row failures without cancelling successful approvals', async () => {
@@ -559,8 +548,7 @@ describe('Approvals procurement bulk approval (AC-1578)', () => {
     ));
     renderPage('procurement');
 
-    await userEvent.click(screen.getByRole('button', { name: /select purchases/i }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /select all purchase requests/i }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /select all eligible items/i }));
     await userEvent.click(screen.getByRole('button', { name: /approve 2/i }));
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('Roof package');
@@ -570,8 +558,10 @@ describe('Approvals procurement bulk approval (AC-1578)', () => {
     await waitFor(() => expect(procurementTransition.mutateAsync).toHaveBeenCalledTimes(2));
     expect(procurementTransition.mutateAsync).toHaveBeenNthCalledWith(1, { id: 'pr-1', to: 'Approved' });
     expect(procurementTransition.mutateAsync).toHaveBeenNthCalledWith(2, { id: 'pr-2', to: 'Approved' });
-    const toast = await findToastAnnouncement('alert', /1 approved, 1 failed/i);
-    expect(toast).toHaveTextContent('HVAC package');
+    const banner = await screen.findByTestId('decision-outcome');
+    expect(banner).toHaveAttribute('role', 'alert');
+    expect(banner).toHaveTextContent(/1 approved, 1 failed/i);
+    expect(banner).toHaveTextContent('HVAC package');
   });
 
   it('AC-1578: reports the purchase when every selected approval is refused', async () => {
@@ -582,14 +572,15 @@ describe('Approvals procurement bulk approval (AC-1578)', () => {
     procurementTransition.mutateAsync = vi.fn(() => Promise.reject(new Error('not authorized for this approval route')));
     renderPage('procurement');
 
-    await userEvent.click(screen.getByRole('button', { name: /select purchases/i }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /select all purchase requests/i }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /select all eligible items/i }));
     await userEvent.click(screen.getByRole('button', { name: /approve 1/i }));
     const dialog = screen.getByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: /approve 1/i }));
 
-    const toast = await findToastAnnouncement('alert', /1 failed/i);
-    expect(toast).toHaveTextContent('Roof package');
+    const banner = await screen.findByTestId('decision-outcome');
+    expect(banner).toHaveAttribute('role', 'alert');
+    expect(banner).toHaveTextContent(/1 failed/i);
+    expect(banner).toHaveTextContent('Roof package');
   });
 });
 
@@ -614,12 +605,10 @@ describe('S-18 UX-060: phone width renders the unified queue + preview grammar',
     expect(screen.queryByText(/team approvals queue/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/procurement awaiting you/i)).not.toBeInTheDocument();
 
-    // The same preview region as desktop. FN4: below the list on a phone it previews only what the person picked, so its
-    // decision buttons never belong to an item they did not choose.
-    const preview = screen.getByTestId('approvals-preview-region');
-    expect(within(preview).queryByRole('button', { name: /approve/i })).not.toBeInTheDocument();
-    expect(within(preview).getByText('Pick an item above to see it and decide.')).toBeInTheDocument();
+    expect(screen.queryByTestId('approvals-preview-region')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^approve$/i })).not.toBeInTheDocument();
     await userEvent.click(within(queue).getByRole('button', { name: /Structural steel/i }));
+    const preview = screen.getByTestId('approvals-preview-region');
     expect(within(preview).getByRole('heading', { name: /Structural steel/i })).toBeInTheDocument();
   });
 
@@ -631,16 +620,21 @@ describe('S-18 UX-060: phone width renders the unified queue + preview grammar',
     await userEvent.click(screen.getByRole('button', { name: /Dave Engineer/i }));
     const preview = screen.getByTestId('approvals-preview-region');
     expect(within(preview).getByText('Dave Engineer')).toBeInTheDocument();
-    expect(within(preview).getByRole('button', { name: /approve/i })).toBeInTheDocument();
-    expect(within(preview).getByRole('button', { name: /return/i })).toBeInTheDocument();
+    expect(within(screen.getByTestId('decision-bar')).getByRole('button', { name: /^approve$/i })).toBeInTheDocument();
+    expect(within(screen.getByTestId('decision-bar')).getByRole('button', { name: /^return$/i })).toBeInTheDocument();
   });
 
-  it('the shared bulk Select grammar works at phone width too', async () => {
+  it('shows the eligible count and supports selecting and clearing on a phone', async () => {
     queryState.data = desktopSheets;
     renderPage('timesheets', false);
-    await userEvent.click(screen.getByRole('button', { name: /^select timesheets$/i }));
-    expect(screen.getByRole('checkbox', { name: /Dave Engineer.*Week of 1 Jun/i })).toBeInTheDocument();
-    expect(screen.getByText(/all 3 timesheets in this queue can be approved together/i)).toBeInTheDocument();
+    const week = screen.getByRole('checkbox', { name: /Dave Engineer.*Week of 1 Jun/i });
+    expect(screen.getByText(/^3 eligible$/i)).toBeInTheDocument();
+    await userEvent.click(week);
+    expect(week).toBeChecked();
+    const bar = screen.getByRole('group', { name: 'Bulk approve' });
+    expect(within(bar).getByText(/1 selected/)).toBeVisible();
+    await userEvent.click(within(bar).getByRole('button', { name: 'Clear' }));
+    expect(week).not.toBeChecked();
   });
 });
 
@@ -650,7 +644,7 @@ describe('approval queue summary', () => {
     renderPage('timesheets');
 
     const waiting = screen.getByTestId('approvals-waiting-summary');
-    expect(within(waiting).getByRole('heading', { name: /waiting on your decision/i })).toBeInTheDocument();
+    expect(within(waiting).getByRole('heading', { name: /^\d+ waiting$/ })).toBeInTheDocument();
     expect(within(waiting).getByTestId('approvals-waiting-count')).toHaveTextContent(String(submittedSheets.length));
   });
 });
@@ -695,10 +689,10 @@ describe('Approvals page actions', () => {
     queryState.data = submittedSheets;
     renderPage();
 
-    const preview = screen.getByRole('region', { name: /Approval preview/i });
-    const approveBtn = within(preview).getByRole('button', { name: /approve/i });
+    expect(screen.getByRole('region', { name: /Approval preview/i })).toHaveTextContent('Dave Engineer');
+    const approveBtn = within(screen.getByTestId('decision-bar')).getByRole('button', { name: /^approve$/i });
     // "Return" is the IA-3 label for the reject transition (sends the week back).
-    const returnBtn = within(preview).getByRole('button', { name: /return/i });
+    const returnBtn = within(screen.getByTestId('decision-bar')).getByRole('button', { name: /^return$/i });
     expect(approveBtn).toBeInTheDocument();
     expect(returnBtn).toBeInTheDocument();
 
@@ -713,7 +707,8 @@ describe('Approvals page actions', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: /^Approve$/i }));
     expect(approveMutation.mutateAsync).toHaveBeenCalledTimes(1);
     expect(approveMutation.mutateAsync).toHaveBeenCalledWith({ id: 'ts-1' });
-    expect(await findToastAnnouncement('status', /.+/)).toBeInTheDocument();
+    // One decision, one message: inside the queue it is the in-page banner, not a toast.
+    expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(/approved/i);
   });
 
   it('T3: Return requires a reason and the reject mutation fires only on Confirm', async () => {
@@ -722,8 +717,8 @@ describe('Approvals page actions', () => {
     queryState.data = submittedSheets;
     renderPage();
 
-    const preview = screen.getByRole('region', { name: /Approval preview/i });
-    await userEvent.click(within(preview).getByRole('button', { name: /return/i }));
+    expect(screen.getByRole('region', { name: /Approval preview/i })).toHaveTextContent('Dave Engineer');
+    await userEvent.click(within(screen.getByTestId('decision-bar')).getByRole('button', { name: /^return$/i }));
     expect(rejectMutation.mutateAsync).not.toHaveBeenCalled();
     const dialog = screen.getByRole('dialog');
     const confirm = within(dialog).getByRole('button', { name: /^Return$/i });
@@ -1152,43 +1147,42 @@ describe('Approvals page — T18 supplementary read errors and scoped retry (AC-
   });
 });
 
-// AC-NBR-030 — each queue group renders from its own read (no whole-list gate on the slowest read).
+// AC-NBR-030 — settled queue rows remain available while another read is pending or failed (no whole-list gate on the slowest read).
 describe('AC-NBR-030 per-group loading', () => {
-  it('(P) invoices pending, procurement + timesheets settled: those groups answer, no caught-up', () => {
+  const settledProc = { id: 'pr-settled', title: 'Settled steel order', status: 'Requested', requested_by_id: 'someone', total_value: 1500, currency: 'USD', created_at: '2026-06-01T00:00:00Z' };
+
+  it('(P) invoices pending, procurement + timesheets settled: settled rows render, no caught-up', () => {
     authState.role = 'Admin';
     queryState.data = [];
-    procState.data = [];
+    procState.data = [settledProc];
     invoiceState.isPending = true;
     renderPage('all');
-    expect(screen.getByText('No procurement cases awaiting your decision')).toBeInTheDocument();
-    expect(screen.getByText('No timesheets awaiting your decision')).toBeInTheDocument();
+    expect(within(screen.getByTestId('approvals-queue-region')).getByRole('button', { name: /Settled steel order/i })).toBeInTheDocument();
     expect(screen.queryByTestId('approvals-caught-up')).toBeNull();
   });
 
-  it('(P) a pending timesheet read does not hold a settled procurement group', () => {
+  it('(P) a pending timesheet read does not hold settled procurement rows', () => {
     authState.role = 'Admin';
     queryState.data = undefined;
     queryState.isPending = true;
-    procState.data = [];
+    procState.data = [settledProc];
     renderPage('all');
-    expect(screen.getByText('No procurement cases awaiting your decision')).toBeInTheDocument();
-    const procurementGroup = screen.getByRole('heading', { name: 'Procurement cases' }).parentElement?.parentElement;
-    const timesheetGroup = screen.getByRole('heading', { name: /^Timesheets$/ }).parentElement?.parentElement;
-    expect(procurementGroup).not.toBeNull();
-    expect(within(procurementGroup as HTMLElement).queryByTestId('liststate-loading')).toBeNull();
-    expect(timesheetGroup).not.toBeNull();
-    expect(within(timesheetGroup as HTMLElement).getByTestId('liststate-loading')).toBeInTheDocument();
+    const queue = screen.getByTestId('approvals-queue-region');
+    expect(within(queue).getByRole('button', { name: /Settled steel order/i })).toBeInTheDocument();
+    expect(within(queue).getByTestId('liststate-loading')).toBeInTheDocument();
     expect(screen.queryByTestId('approvals-caught-up')).toBeNull();
   });
 
-  it('(F) a failed timesheet read leaves the settled procurement group available and reports its own failure', () => {
+  it('(F) a failed timesheet read leaves settled procurement rows available and reports its own failure', () => {
     authState.role = 'Admin';
     queryState.data = undefined;
     queryState.isError = true;
-    procState.data = [];
+    procState.data = [settledProc];
     renderPage('all');
-    expect(screen.getByText('No procurement cases awaiting your decision')).toBeInTheDocument();
-    expect(screen.getByText("Couldn't load timesheets")).toBeInTheDocument();
+    const queue = screen.getByTestId('approvals-queue-region');
+    expect(within(queue).getByRole('button', { name: /Settled steel order/i })).toBeInTheDocument();
+    expect(within(queue).getByText(/Couldn't load timesheets/)).toBeInTheDocument();
+    expect(within(queue).getByTestId('approvals-waiting-error')).toBeInTheDocument();
     expect(screen.queryByTestId('approvals-caught-up')).toBeNull();
   });
 });
@@ -1219,10 +1213,10 @@ describe('#3566 Back from an opened procurement restores the queue selection', (
     const user = userEvent.setup();
     mount();
     await user.click(screen.getByText('Item b'));
-    await user.click(await screen.findByRole('link', { name: 'Open Item b' }));
+    await user.click(await screen.findByRole('link', { name: 'Open procurement' }));
     await user.click(screen.getByText('record back'));
     await settle(); await settle();
-    expect(screen.getByRole('link', { name: 'Open Item b' })).toBe(document.activeElement);
+    expect(screen.getByRole('link', { name: 'Open procurement' })).toBe(document.activeElement);
   });
 
   it('an item that left the queue while away restores nothing', async () => {
@@ -1231,10 +1225,67 @@ describe('#3566 Back from an opened procurement restores the queue selection', (
     const user = userEvent.setup();
     mount();
     await user.click(screen.getByText('Item b'));
-    await user.click(await screen.findByRole('link', { name: 'Open Item b' }));
+    await user.click(await screen.findByRole('link', { name: 'Open procurement' }));
     procState.data = rows('a');
     await user.click(screen.getByText('record back'));
     await settle(); await settle();
-    expect(screen.getByRole('link', { name: 'Open Item a' })).not.toBe(document.activeElement);
+    expect(screen.queryByRole('link', { name: 'Open procurement' })).not.toBe(document.activeElement);
   });
+});
+
+describe('E13 PM-2 start on the Approvals page', () => {
+  type Tap = { event: string; properties: Record<string, unknown> };
+  const win = window as unknown as { __pmoAnalyticsTap?: Tap[] };
+  const jobEvents = () => (win.__pmoAnalyticsTap ?? []).filter((e) => e.event.startsWith('user_job_'));
+  beforeEach(async () => {
+    (await import('@/src/lib/analytics/jobs')).__resetJobsForTests();
+    win.__pmoAnalyticsTap = [];
+  });
+  afterEach(() => { delete win.__pmoAnalyticsTap; });
+
+  it('sends one start with job_id PM-2 once per visit when an item waits', async () => {
+    queryState.data = submittedSheets;
+    renderPage('timesheets');
+    // Story 13.3: CF-AP-6 (approver clears the queue) starts beside PM-2 on the same page.
+    await waitFor(() => expect(jobEvents()).toHaveLength(2));
+    expect(jobEvents()).toEqual([
+      { event: 'user_job_started', properties: { job_id: 'PM-2' } },
+      { event: 'user_job_started', properties: { job_id: 'CF-AP-6' } },
+    ]);
+  });
+
+  it('opens a fresh executive attempt for the next purchase without counting reselection twice', async () => {
+    const { trackJobDone } = await import('@/src/lib/analytics/jobs');
+    authState.role = 'Executive';
+    procState.data = ['Steel', 'Gravel'].map(title => ({ id: title, title, status: 'Requested', requested_by_id: 'someone', total_value: 1000, currency: 'EUR' }));
+    renderPage('procurement');
+    await userEvent.click(await screen.findByRole('button', { name: /Steel/i }));
+    trackJobDone('DIR-2');
+    await userEvent.click(screen.getByRole('button', { name: /Gravel/i }));
+    trackJobDone('DIR-2');
+    expect(jobEvents().filter(e => e.properties.job_id === 'DIR-2').map(e => e.event)).toEqual([
+      'user_job_started', 'user_job_done', 'user_job_started', 'user_job_done',
+    ]);
+  });
+
+  it('sends nothing when no item waits', () => {
+    queryState.data = [];
+    renderPage('timesheets');
+    expect(jobEvents()).toEqual([]);
+  });
+});
+
+it('starts an executive attempt and transfers it only through the selected record link', async () => {
+  const lifecycle = await import('@/src/lib/analytics/jobs/executiveDecision');
+  const start = vi.spyOn(lifecycle, 'beginExecutiveDecision');
+  const transfer = vi.spyOn(lifecycle, 'allowExecutiveDecisionDestination');
+  authState.role = 'Executive';
+  procState.data = [{ id: 'pr-1', title: 'Structural steel', status: 'Requested', requested_by_id: 'someone', total_value: 1000, currency: 'EUR' }];
+  renderPage('procurement');
+  await waitFor(() => expect(start).toHaveBeenCalledWith({ userId: 'u-mgr', orgId: 'org-1', role: 'Executive' }));
+  await userEvent.click(screen.getByRole('button', { name: /Structural steel/i }));
+  await userEvent.click(await screen.findByRole('link', { name: 'Open procurement' }));
+  expect(transfer).toHaveBeenCalledWith('/procurement/pr-1');
+  start.mockRestore();
+  transfer.mockRestore();
 });

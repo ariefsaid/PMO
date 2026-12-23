@@ -7,6 +7,7 @@
 import { test, expect } from '@playwright/test';
 import { signIn } from '../helpers';
 import { overrideProfile, localePatch } from '../support/profile-override';
+import { showFollowUp } from '../support/waitsOnYou';
 
 async function pinViewerLocale(page: import('@playwright/test').Page) {
   await overrideProfile(page, localePatch('en'));
@@ -27,19 +28,12 @@ test('AC-1117: dashboard shows dual-lens KPIs and Sales Pipeline renders weighte
   // contract-remaining measure stays distinct from billed-work margin.
   // #1403 owner ruling: active-contract tile removed; on-hand is the company figure
   const companyFigures = page.getByRole('region', { name: 'Company figures' });
-  // The shared figure tile names its link "Known margin on billed work" (label and sublabel are two lines), and the figure sits beside the head.
-  const tileOf = (name: string) => companyFigures.getByRole('link', { name, exact: true }).locator('xpath=ancestor::*[@data-kpi-tile][1]');
-  const billedMarginTile = tileOf('Known margin on billed work');
-  const contractOnHandTile = tileOf('Contract on hand · excl. tax');
-  const billedMarginAmount = billedMarginTile.locator('.tabular span[aria-hidden="true"]');
-  const contractOnHandAmount = contractOnHandTile.locator('.tabular span[aria-hidden="true"]');
-  await expect(billedMarginTile).toBeVisible();
-  await expect(contractOnHandTile).toBeVisible();
-  await expect(billedMarginAmount).toHaveText('$3.46M');
-  await expect(billedMarginAmount).toHaveAttribute('title', '$3,460,000');
-  await expect(contractOnHandAmount).toHaveText('$33.1M');
-  await expect(contractOnHandAmount).toHaveAttribute('title', '$33,050,000');
-
+  // The band holds the four position figures. Known margin is a secondary figure in the Project health header.
+  const billedMargin = page.getByTestId('health-known-margin');
+  await expect(billedMargin.getByRole('link', { name: /^Known margin on billed work/ })).toBeVisible();
+  await expect(billedMargin.getByTitle('$3,460,000', { exact: true })).toHaveText('$3.46M');
+  const contractOnHandTile = companyFigures.getByRole('link', { name: 'Contract on hand · excl. tax', exact: true }).locator('xpath=ancestor::*[@data-kpi-tile][1]');
+  await expect(contractOnHandTile).toContainText('$33,050,000');
 
   // ── Exec Dashboard: the Sales card — weighted pipeline, forecast margin, open stages as one funnel ────
   // pipeline_weighted_value = 800,000; the forecast margin is drawn only when it is computable.
@@ -90,14 +84,16 @@ test('AC-1461: overdue and supplier-payable rows drill to lists whose count equa
   const filteredInvoiceCount = async () => {
     const showing = page.getByText(/^Showing \d+ of \d+$/).first();
     if (await showing.count() > 0) return (await showing.textContent())?.match(/\d+/)?.[0] ?? '';
+    // A grouped list adds a heading row per group, so its footer count is the number of records.
+    const footer = page.getByText(/^Showing \d+ to \d+ of \d+$/).first();
+    if (await footer.count() > 0) return (await footer.textContent())?.match(/\d+$/)?.[0] ?? '';
     return String(await page.locator('tbody tr').count());
   };
   const rowCount = async (name: RegExp) => {
-    // The "Waits on you" card groups its entries in tabs: the client and supplier invoice rows are follow-up work.
+    // The "Waits on you" card shows its groups as two tabs: the client and supplier invoice rows are follow-up work.
     const waits = page.getByTestId('waits-on-you');
-    await waits.getByRole('tab', { name: /^Follow-up work/ }).click();
     const row = waits.getByRole('link', { name });
-    await expect(row).toBeVisible();
+    await showFollowUp(page, row);
     return { row, count: (await row.textContent())?.match(/^\s*(\d+)/)?.[1] ?? '' };
   };
 

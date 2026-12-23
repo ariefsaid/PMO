@@ -57,6 +57,9 @@ vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [] }), u
 vi.mock('@/src/hooks/useProcurementDetail', () => ({ useProcurementDetail: () => ({ data: null, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => ({ rows: [], hasBudget: false, isPending: false, actualsPending: false }) }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => procState, useProjectProcurements: () => procState }));
+vi.mock('@/src/hooks/useScopedPurchaseList', () => ({ useScopedPurchaseList: () => ({
+  ...procState, first: procState.isPending || procState.isError ? undefined : { rows: procState.data, total: procState.data.length, mayOrder: false, mayReadAllCases: false, totals: [] },
+}) }));
 // Project/vendor picker options are cached hooks; stub them so the index test
 // needs no QueryClient.
 vi.mock('@/src/hooks/useFkOptions', () => ({
@@ -329,7 +332,7 @@ describe('Procurement index — IA-3 (real data)', () => {
     renderPage();
     await userEvent.type(screen.getByLabelText(/Search procurement/i), 'zzz');
     expect(screen.queryByText('Workstations & AV')).not.toBeInTheDocument();
-    expect(screen.getByText(/No procurement matches these filters/i)).toBeInTheDocument();
+    expect(screen.getByText(/No procurements match these filters/i)).toBeInTheDocument();
   });
 
   // list-working-set-return (#683): the zero-match table state offers a Clear filters action
@@ -339,7 +342,7 @@ describe('Procurement index — IA-3 (real data)', () => {
     renderPage('/procurement?view=grouped');
     await userEvent.type(screen.getByLabelText(/Search procurements/i), 'zzz');
     expect(await screen.findByText(/No procurements match/i)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Clear filters/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Clear all filters/i }));
     expect(screen.getByRole('link', { name: 'Workstations & AV' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Crane hire — 6 weeks' })).toBeInTheDocument();
   });

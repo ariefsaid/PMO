@@ -51,7 +51,7 @@ const DisciplineProfit: React.FC<Props> = ({ projectId }) => {
         <CardHead level={2} className="text-base">{title}</CardHead>
         <CardPad className="pt-0">
           {failed
-            ? <ListState variant="error" title={t('profit.loadError', 'Couldn\'t load profit per discipline')} retryLabel={t('profit.retry', 'Try again')} onRetry={() => { void pva.refetch(); void revenue.refetch(); void disciplines.refetch(); }} />
+            ? <ListState variant="error" title={t('profit.loadError', 'Profit per discipline could not be loaded.')} retryLabel={t('profit.retry', 'Try again')} onRetry={() => { void pva.refetch(); void revenue.refetch(); void disciplines.refetch(); }} />
             : <ListState variant="loading" rows={3} />}
         </CardPad>
       </Card>

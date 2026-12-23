@@ -1,4 +1,5 @@
 import { expensePageQuery } from '@/src/lib/routeQueries/useExpenseClaims';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   repositories,
@@ -33,10 +34,10 @@ export function useExpenseClaims(filters: ExpenseClaimFilters = {}) {
  * "Showing 1 to 50 of 205". The previous page stays on screen while the next one loads. A failed count leaves `total`
  * unknown rather than claiming the loaded rows are all there are.
  */
-export function useExpenseClaimPages(filters: ExpenseClaimFilters = {}, page = 1) {
+export function useExpenseClaimPages(filters: ExpenseClaimFilters = {}, page = 1, pageSize?: number) {
   const orgId = useOrgId();
   const pages = useQuery({
-    ...expensePageQuery(orgId, filters, page),
+    ...expensePageQuery(orgId, filters, page, pageSize),
     placeholderData: keepPreviousData,
     enabled: Boolean(orgId),
   });
@@ -147,7 +148,12 @@ export function useExpenseClaimMutations() {
   const transition = useMutation({
     mutationFn: ({ id, to, notes, paymentReference }: TransitionArgs) =>
       repositories.expenseClaim.transition(id, to, { notes: notes ?? null, paymentReference: paymentReference ?? null }),
-    onSuccess: invalidate,
+    onSuccess: (_data, { to }) => {
+      invalidate();
+      if (to === 'Approved' || to === 'Rejected') safeTrack(() => trackJobDone('DIR-2'));
+      if (to === 'Paid') safeTrack(() => trackJobDone('AP-4', 'CF-FIN-5'));
+      if (to === 'Submitted') safeTrack(() => trackJobDone('ENG-8'));
+    },
   });
   const recordReturn = useMutation({
     mutationFn: ({ id, amount, reference }: ReturnArgs) => repositories.expenseClaim.recordReturn(id, amount, reference),

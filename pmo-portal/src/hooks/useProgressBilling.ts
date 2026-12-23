@@ -1,3 +1,4 @@
+import { projectBillingQuery } from '@/src/lib/projectRouteQueries';
 import { projectClaimsQuery } from '@/src/lib/routeQueries/useProgressBilling';
 export { projectClaimsQuery } from '@/src/lib/routeQueries/useProgressBilling';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -6,6 +7,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import type { BoqItemInput, ProgressAssessmentInput, ProgressClaimInput } from '@/src/lib/db/progressBilling';
 import type { CommandIntent } from '@/src/lib/repositories/types';
 import { useContractBatchPending } from './useContractBatch';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 /** Progress billing reads + writes for one project (#766). Keys carry org_id + project_id. */
 export function useBoqItems(projectId: string) {
@@ -22,7 +24,7 @@ export function useProjectClaims(projectId: string) {
 export function useProjectBilling(projectId: string) {
   const orgId = useAuth().currentUser?.org_id;
   const batchPending = useContractBatchPending(projectId);
-  return useQuery({ queryKey: ['project-billing', orgId, projectId], queryFn: () => repositories.progressBilling.summary(projectId), enabled: Boolean(orgId) && Boolean(projectId) && !batchPending });
+  return useQuery({ ...projectBillingQuery(orgId, projectId), enabled: Boolean(orgId) && Boolean(projectId) && !batchPending });
 }
 
 /**
@@ -60,9 +62,9 @@ export function useProgressBillingMutations(projectId: string) {
   const deleteBoq = useMutation({ mutationFn: (id: string) => repositories.progressBilling.deleteBoq(id), onSuccess: invalidateBoq });
   const recordAssessment = useMutation({
     mutationFn: (input: Omit<ProgressAssessmentInput, 'projectId'>) => repositories.progressBilling.recordAssessment({ ...input, projectId }),
-    onSuccess: () => { invalidate(); void qc.invalidateQueries({ queryKey: ['managementPack'] }); },
+    onSuccess: () => { invalidate(); void qc.invalidateQueries({ queryKey: ['managementPack'] }); safeTrack(() => trackJobDone('PM-6')); },
   });
-  const createClaim = useMutation({ mutationFn: (input: Omit<ProgressClaimInput, 'projectId'>) => repositories.progressBilling.createClaim({ ...input, projectId }), onSuccess: invalidateClaim });
+  const createClaim = useMutation({ mutationFn: (input: Omit<ProgressClaimInput, 'projectId'>) => repositories.progressBilling.createClaim({ ...input, projectId }), onSuccess: () => { invalidateClaim(); safeTrack(() => trackJobDone('PM-7')); } });
   const attachEvidence = useMutation({
     mutationFn: ({ claimId, documentId }: { claimId: string; documentId: string }) => repositories.progressBilling.attachEvidence(claimId, documentId),
     onSuccess: invalidate,

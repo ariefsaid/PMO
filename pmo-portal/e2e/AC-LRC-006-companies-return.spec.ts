@@ -1,6 +1,7 @@
 // @e2e-isolation: read-only — only navigates/asserts filter+search+scroll+return state; no DB write.
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { login } from './helpers';
+import { returnTo } from './support/returnTo';
 
 /**
  * AC-LRC-006 (list-working-set-return, #683): a narrowed Companies list, opened record, and a
@@ -71,10 +72,7 @@ test(
     await expect(page.getByTestId('record-header')).toContainText('CableCore Electrical');
 
     // ── Desktop parent breadcrumb return ──────────────────────────────────────────────────────
-    await page
-      .getByRole('navigation', { name: /breadcrumb/i })
-      .getByRole('link', { name: /^companies$/i })
-      .click();
+    await returnTo(page, 'Companies');
     await expect(page).toHaveURL(/[?&]type=Vendor/, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=r(&|$)/);
     await waitReady(page);
@@ -98,7 +96,7 @@ test(
     expect(mobileScrolledTop).toBeGreaterThan(0);
     await page.getByRole('link', OPEN_CABLECORE).click();
     await expect(page).toHaveURL(/\/companies\/[0-9a-f-]+$/i, { timeout: 15_000 });
-    await page.getByRole('navigation', { name: /breadcrumb/i }).getByRole('link', { name: /^companies$/i }).click();
+    await returnTo(page, 'Companies');
     await expect(page).toHaveURL(/[?&]type=Vendor/, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=r(&|$)/);
     await waitReady(page);

@@ -1,6 +1,8 @@
+import { MemoryRouter } from "react-router";
+import { SettingsSaveProvider, SettingsSaveAction } from "@/src/components/admin/SettingsSave";
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -166,4 +168,78 @@ it('preserves disabled printing when an Admin saves a signature block', async ()
   await userEvent.click(screen.getByRole('button', { name: /add block/i }));
   await userEvent.click(screen.getByRole('button', { name: /save changes/i }));
   expect(h.setSettings).toHaveBeenCalledWith(false, expect.any(Array), expect.any(Array));
+});
+
+it('protects unfinished and stale print edits and retries the shared save with printing off', async () => {
+  h.canManage = true;
+  h.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, enabled: false });
+  h.setSettings.mockReset().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+  const client = new QueryClient();
+  render(<MemoryRouter><QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider administration>
+    <PurchaseOrderSettingsSection /><SettingsSaveAction />
+  </SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  const input = await screen.findByLabelText(/new signature block/i);
+  expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  await userEvent.type(input, 'Checked');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await userEvent.type(input, '{Enter}');
+  expect(h.setSettings).not.toHaveBeenCalled();
+  client.setQueryData(['purchase-order-settings', 'org-test'], { ...DEFAULT_SETTINGS, enabled: false, authorisedCollectors: ['New'] });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(await screen.findByText('New')).toBeVisible();
+  await userEvent.type(input, 'Checked{Enter}');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.setSettings).toHaveBeenCalledWith(false, [...DEFAULT_SETTINGS.signatureBlocks, 'Checked'], ['New']));
+  expect(screen.getByText('Checked')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.setSettings).toHaveBeenCalledTimes(2));
+});
+
+it('blocks standalone printing changes after a conflicting refresh and offers reset', async () => {
+  h.canManage = true;
+  h.getSettings.mockResolvedValue(DEFAULT_SETTINGS);
+  h.setSettings.mockClear();
+  const client = new QueryClient();
+  render(<QueryClientProvider client={client}><ToastProvider><PurchaseOrderSettingsSection /></ToastProvider></QueryClientProvider>);
+  await userEvent.type(await screen.findByLabelText(/new signature block/i), 'Checked{Enter}');
+  client.setQueryData(['purchase-order-settings', 'org-test'], { ...DEFAULT_SETTINGS, authorisedCollectors: ['Latest'] });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+  expect(screen.getByText('Checked')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(await screen.findByText('Latest')).toBeVisible();
+  expect(screen.queryByText('Checked')).toBeNull();
+  expect(h.setSettings).not.toHaveBeenCalled();
+});
+
+it('shows saved print lists and holds drafts when permission is lost', async () => {
+  h.canManage = true; h.getSettings.mockResolvedValue(DEFAULT_SETTINGS);
+  const client = new QueryClient();
+  const tree = () => <MemoryRouter><QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider administration>
+    <PurchaseOrderSettingsSection /><SettingsSaveAction />
+  </SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>;
+  const view = render(tree());
+  await userEvent.type(await screen.findByLabelText(/new signature block/i), 'Draft block{Enter}');
+  h.canManage = false; view.rerender(tree());
+  expect(screen.getByText(/unsaved changes are held/i)).toBeVisible();
+  expect(screen.queryByText('Draft block')).not.toBeInTheDocument();
+  expect(screen.getByText('Prepared by')).toBeVisible();
+});
+
+it('marks a typed collector and staged list changes until Reset without writing', async () => {
+  h.canManage = true; h.getSettings.mockResolvedValue(DEFAULT_SETTINGS); h.setSettings.mockReset();
+  const client = new QueryClient();
+  render(<MemoryRouter><QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider administration>
+    <PurchaseOrderSettingsSection /><SettingsSaveAction />
+  </SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  const input = await screen.findByLabelText(/new authorised collector/i);
+  await userEvent.type(input, 'Dewi');
+  expect(screen.getByText('Changed')).toBeVisible();
+  await userEvent.type(input, '{Enter}');
+  await userEvent.click(within(screen.getAllByRole('list')[0]).getByRole('button', { name: /remove collector: Budi Santoso/i }));
+  expect(screen.getAllByText('Changed').length).toBeGreaterThan(0);
+  expect(h.setSettings).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+  expect(h.setSettings).not.toHaveBeenCalled();
 });

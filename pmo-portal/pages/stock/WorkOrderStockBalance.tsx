@@ -1,14 +1,18 @@
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
-import { useWorkOrderReturnSources, useWorkOrderStockBalance } from '@/src/hooks/useStockSiteWork';
+import { useWorkOrderMovements, useWorkOrderReturnSources, useWorkOrderStockBalance } from '@/src/hooks/useStockSiteWork';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid } from '@/src/components/blocks/form';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { ListState } from '@/src/components/blocks/ListState';
+import { BreakdownQuantity, ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
+import { formatDay } from '@/src/lib/format';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useWorkOrderClientMaterial } from '@/src/hooks/useClientRequisitions';
 import { rollupClientRequisitions, rollupEvents } from '@/src/lib/clientRequisitionRollup';
@@ -18,7 +22,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import type { WorkOrderStockRow } from '@/src/lib/db/stockSiteWork';
 import { useRowReturnState } from '@/src/hooks/useRowReturn';
-import { formatQuantity, formatStockValue, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, formatStockValue, isPositiveDecimal, readQuantity } from '@/src/lib/stockFormat';
 import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } from '@/src/lib/adapterSeam/ownershipCache';
 import { WorkOrderReservations } from '@/src/components/stock/WorkOrderReservations';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
@@ -54,7 +58,7 @@ const ReturnLeftoverForm: React.FC<{ workOrderId: string; rows: WorkOrderStockRo
     const next: Record<string, string> = {};
     const byWarehouse = new Map<string, ReturnPick[]>();
     for (const row of candidates) {
-      const quantity = normalizeDecimal(quantities[keyOf(row)] ?? '');
+      const quantity = readQuantity(quantities[keyOf(row)] ?? '');
       if (!quantity) continue;
       if (!isPositiveDecimal(quantity)) { next[keyOf(row)] = t('siteWork.balance.returnErrQuantity'); continue; }
       if (exceedsQuantity(quantity, available(row))) {
@@ -120,6 +124,28 @@ const ReturnLeftoverForm: React.FC<{ workOrderId: string; rows: WorkOrderStockRo
   );
 };
 
+/** Show each signed movement explicitly, so an increase and a decrease never read alike. */
+function formatSignedQuantity(value: string, locale: string): string {
+  const text = value.trim();
+  const unsigned = text.replace(/^[+-]/, '');
+  const formatted = formatQuantity(unsigned, locale);
+  if (text.startsWith('-')) return `-${formatted}`;
+  return /^0(?:\.0+)?$/.test(unsigned) ? formatted : `+${formatted}`;
+}
+
+const MovementDetails: React.FC<{ workOrderId: string; row: WorkOrderStockRow }> = ({ workOrderId, row }) => {
+  const { t } = useTranslation('stock');
+  const [all, setAll] = useState(false);
+  const query = useWorkOrderMovements(workOrderId, row.itemId, row.warehouseId);
+  if (query.isPending) return <span role="status">{t('siteWork.balance.loading')}</span>;
+  if (query.isError || !query.data) return <span role="status">{t('siteWork.balance.activityUnavailable')}</span>;
+  if (query.data.length === 0) return <span role="status">{t('siteWork.balance.activityEmpty')}</span>;
+  return <div><p className="text-muted-foreground">{t('siteWork.balance.activityCoverage')}</p>
+    <ul>{(all ? query.data : query.data.slice(0, 4)).map((line) => <li key={line.id}>{formatDay(line.occurredOn)} · {line.documentNumber} · {t(`siteWork.balance.movementKind.${line.kind}`, line.kind)} · {formatSignedQuantity(line.quantity, getNumberLocale())} {row.unitCode}</li>)}</ul>
+    {query.data.length > 4 && !all && <button type="button" className="min-h-11 text-primary-text underline" onClick={() => setAll(true)}>{t('siteWork.balance.showAllActivity')}</button>}
+  </div>;
+};
+
 /**
  * Stock held for one work order (#2523, FR-SSW-030/031). Ledger-derived by the database; an empty list is an empty state,
  * never a row of zeros. A tag's name (e.g. the org's word for client-supplied stock) comes from data. Value is shown only when the
@@ -130,6 +156,7 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
   const maySeePrices = useMaySeePrices();
   const q = useWorkOrderStockBalance({ workOrderId });
   const client = useWorkOrderClientMaterial(workOrderId);
+  const hold = useHeldFailure(q.isError || client.isError, q.isLoading || client.isPending, { identity: workOrderId });
   const ownership = useSyncExternalStore(subscribeOwnershipCache, () => isOwnershipCacheSynced() ? routeDomainWrite('inventory') : 'unknown');
   const woTransfers = useOrgSwitch('stockWoTransfers').data === true;
   // The move page's Cancel and Back step to this work order's entry, not to a fixed list.
@@ -170,16 +197,16 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
   const money = (r: WorkOrderStockRow, v: string | undefined) => v === undefined ? t('siteWork.balance.noValue')
     : r.zeroCost ? t('siteWork.balance.zeroCost') : <span className="whitespace-nowrap tabular-nums">{formatStockValue(v, currency, loc)}</span>;
   const columns: Column<WorkOrderStockRow>[] = [
-    { key: 'item', header: t('siteWork.balance.item'), kind: 'primary', size: 200, cell: (r) => r.itemName, secondaryCell: (r) => <><span>{r.unitCode}</span>{r.tagName && <span className="block">{r.tagName}</span>}</>, primaryTitle: (r) => r.itemName },
-    { key: 'location', header: t('siteWork.balance.location'), size: 112, cell: (r) => r.warehouseCode },
-    { key: 'received', header: t('siteWork.balance.received'), align: 'num', size: 112, cell: (r) => movement(r, r.receivedQty) },
-    { key: 'movedOut', header: t('siteWork.balance.movedOut'), align: 'num', size: 200, cell: (r) => movement(r, r.movedOutQty) },
-    { key: 'issued', header: t('siteWork.balance.issued'), align: 'num', size: 140, cell: (r) => movement(r, r.issuedQty) },
-    { key: 'clientOutstanding', header: t('siteWork.balance.clientOutstanding'), align: 'num', size: 160, cell: (r) => outstandingFor(r) },
-    { key: 'onSite', header: t('siteWork.balance.onSite'), align: 'num', size: 112, cell: (r) => <span className="font-semibold">{movement(r, r.onSiteQty)}</span> },
+    { key: 'item', header: t('siteWork.balance.item'), kind: 'primary', size: 240, cell: (r) => r.itemName, secondaryCell: (r) => <><span>{r.unitCode}</span>{r.tagName && <span className="block">{r.tagName}</span>}</>, primaryTitle: (r) => r.itemName },
+    { key: 'location', header: t('siteWork.balance.location'), size: 88, minSize: 72, cell: (r) => r.warehouseCode },
+    { key: 'received', header: t('siteWork.balance.received'), align: 'num', size: 88, minSize: 72, cell: (r) => movement(r, r.receivedQty) },
+    { key: 'movedOut', header: t('siteWork.balance.movedOut'), align: 'num', size: 120, minSize: 72, cell: (r) => movement(r, r.movedOutQty) },
+    { key: 'issued', header: t('siteWork.balance.issued'), align: 'num', size: 96, minSize: 72, cell: (r) => movement(r, r.issuedQty) },
+    { key: 'clientOutstanding', header: t('siteWork.balance.clientOutstanding'), align: 'num', size: 104, minSize: 72, cell: (r) => outstandingFor(r) },
+    { key: 'onSite', header: t('siteWork.balance.onSite'), align: 'num', size: 88, minSize: 72, cell: (r) => <span className="font-semibold">{movement(r, r.onSiteQty)}</span> },
     ...(showValue ? [
-      { key: 'issuedValue', header: t('siteWork.balance.issuedValue'), align: 'num' as const, size: 136, cell: (r: WorkOrderStockRow) => money(r, r.issuedValue) },
-      { key: 'value', header: t('siteWork.balance.value'), align: 'num' as const, size: 136, cell: (r: WorkOrderStockRow) => money(r, r.onSiteValue) },
+      { key: 'issuedValue', header: t('siteWork.balance.issuedValue'), align: 'num' as const, size: 104, minSize: 72, cell: (r: WorkOrderStockRow) => money(r, r.issuedValue) },
+      { key: 'value', header: t('siteWork.balance.value'), align: 'num' as const, size: 96, minSize: 72, cell: (r: WorkOrderStockRow) => money(r, r.onSiteValue) },
     ] : []),
   ];
   // Phone card: what and where on top, the on-site figure big, the other figures small underneath.
@@ -206,9 +233,10 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
         <p role="status" className="text-sm text-muted-foreground">{t('siteWork.balance.loading')}</p>
       ) : ownership === 'external' ? (
         <p role="status" className="text-sm text-muted-foreground">{t('siteWork.balance.connectedUnavailable')}</p>
-      ) : q.isError || client.isError ? (
-        <p role="alert" className="text-sm text-destructive">{t('siteWork.balance.error')}</p>
-      ) : q.isLoading || client.isPending ? (
+      ) : hold.failed ? (
+        <ListState variant="error" quiet section={t('siteWork.balance.title')} holdClass="min-h-24" retrying={hold.retrying || q.isFetching || client.isFetching}
+          onRetry={() => { if (q.isError) void q.refetch(); if (client.isError) void client.refetch(); }} />
+      ) : q.isLoading || (client.isPending && rows.length === 0) ? ( // E02-REQ-03: shown rows never wait on the requisitions read; their figures fill in when it ends
         <p role="status" className="text-sm text-muted-foreground">{t('siteWork.balance.loading')}</p>
       ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('siteWork.balance.empty')}</p>
@@ -217,6 +245,12 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
           accessibleName={t('siteWork.balance.title')} embedded cardValuesEnd cardBelow={900}
           mobileCardTitle={(r) => <PrimaryCell title={r.itemName} secondary={r.tagName ?? undefined} />} mobileCardDetails={cardDetails} />
       )}
+      {ownership === 'pmo' && !q.isLoading && !hold.failed && ledgerRows.length > 0 && <ExpandableBreakdown
+        title={t('siteWork.balance.activity')} itemLabel={t('siteWork.balance.item')} quantityLabel={t('siteWork.balance.onSite')}
+        categoryQuantity={<BreakdownQuantity rows={ledgerRows.map((row) => ({ unit: row.unitCode, value: row.onSiteQty }))} />}
+        showAllLabel={t('siteWork.balance.showAllActivity')} testId="wo-stock-breakdown"
+        items={ledgerRows.map((row) => ({ key: `${row.itemId}:${row.unitCode}:${row.warehouseId}`, label: `${row.itemName} · ${row.warehouseCode} (${row.unitCode})`,
+          quantity: qty(row.onSiteQty, row.unitCode), detail: may('view', 'stockDocument') ? <MovementDetails workOrderId={workOrderId} row={row} /> : t('siteWork.balance.activityUnavailable') }))} />}
       {canReturn && (
         <p className="px-[var(--table-cell-inset)]">
           <Button variant="outline" size="sm" onClick={() => setReturning(true)}>{t('siteWork.balance.returnAction')}</Button>

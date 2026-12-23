@@ -20,6 +20,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ onPick }) => {
   useAgentContextChange(); // re-render when the route or published entity changes
   const { t } = useTranslation('assistantPanel');
   const entityType = getContext().entity?.type;
+  const entityName = getContext().entity?.label;
   const examples = [
     t('examples.projectSchedule', EXAMPLE_QUESTIONS[0]),
     t('examples.openOpportunities', EXAMPLE_QUESTIONS[1]),
@@ -49,21 +50,19 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ onPick }) => {
   const chips = (entityType && translatedSuggestions[entityType]) || examples;
 
   return (
-    <div className="flex flex-col items-start gap-4 py-2">
-      <div>
-        <h2 className="text-base font-semibold text-foreground">{t('title', 'Ask your agent')}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t('visibility', 'I only see what you can see.')}
-        </p>
+    <div className="flex min-h-full flex-col justify-end gap-2 py-2 motion-safe:animate-[fade-up_180ms_ease-out] motion-reduce:animate-none">
+      <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
+        {entityType && <span className="rounded-badge bg-muted px-2 py-1 text-xs text-foreground">{entityName || t(`entities.${entityType}`, entityType)}</span>}
+        <span>{t('visibility', 'I only see what you can see.')}</span>
       </div>
 
-      <div className="w-full divide-y divide-border border-y border-border">
+      <div className="w-full">
         {chips.map((q) => (
           <button
             key={q}
             type="button"
             onClick={() => onPick(q)}
-            className="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left text-sm [text-wrap:pretty] text-foreground hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-10 w-full items-center justify-between gap-3 rounded-md border-b border-border py-2 text-left text-panel [text-wrap:pretty] text-foreground hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11"
           >
             {q}
             <span aria-hidden="true" className="shrink-0 text-muted-foreground">↵</span>
@@ -71,7 +70,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ onPick }) => {
         ))}
       </div>
 
-      <p className="text-sm text-muted-foreground">{t('capability', 'I can find and read your data, draft requests, and submit them after you confirm.')}</p>
+      <p className="text-xs text-muted-foreground">{t('capability', 'I can find and read your data, draft requests, and submit them after you confirm.')}</p>
     </div>
   );
 };

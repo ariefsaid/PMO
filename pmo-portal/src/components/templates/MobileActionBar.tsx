@@ -20,7 +20,7 @@ function publishMaxHeight(): void {
  */
 export const MobileActionBar: React.FC<React.HTMLAttributes<HTMLDivElement> & {
   /** Choose the breakpoint and presentation of the shared dock. */
-  dock?: 'medium' | 'small' | 'phone';
+  dock?: 'medium' | 'small' | 'phone' | 'form' | 'card';
 }> = ({
   dock,
   children,
@@ -37,12 +37,23 @@ export const MobileActionBar: React.FC<React.HTMLAttributes<HTMLDivElement> & {
       // Only a bar docked to the viewport occupies the bottom inset; one that flows with the page at a wider width does not.
       activeBarHeights.set(bar, getComputedStyle(bar).position === 'fixed' ? bar.getBoundingClientRect().height : 0);
       publishMaxHeight();
+      // The form bar is fixed to the window foot but spans only the content area: it stays clear of the sidebar and the assistant panel.
+      if (dock === 'form') {
+        const main = bar.closest('main');
+        if (main) {
+          const { left } = main.getBoundingClientRect();
+          bar.style.setProperty('--form-bar-left', `${left}px`);
+          bar.style.setProperty('--form-bar-right', `${Math.max(0, window.innerWidth - left - main.clientWidth)}px`);
+        }
+      }
     };
 
     update();
     if (typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(update);
       observer.observe(bar);
+      const main = dock === 'form' ? bar.closest('main') : null;
+      if (main) observer.observe(main);
       return () => {
         observer.disconnect();
         activeBarHeights.delete(bar);
@@ -57,7 +68,7 @@ export const MobileActionBar: React.FC<React.HTMLAttributes<HTMLDivElement> & {
       activeBarHeights.delete(bar);
       publishMaxHeight();
     };
-  }, []);
+  }, [dock]);
 
   return (
     <div
@@ -65,9 +76,13 @@ export const MobileActionBar: React.FC<React.HTMLAttributes<HTMLDivElement> & {
       ref={barRef}
       data-mobile-action-bar=""
       className={cn(
-        dock && 'fixed inset-x-0 bottom-[var(--phone-nav-height)] border-t border-border bg-card p-3',
+        dock && dock !== 'card' && 'fixed inset-x-0 bottom-[var(--phone-nav-height)] border-t border-border bg-card p-3',
+        // The foot of a form card: it follows the form and sticks to the screen foot (above the phone navigation) while the card is taller than the screen.
+        dock === 'card' && 'sticky bottom-[var(--phone-nav-height)] z-20 rounded-b-card border-t border-border bg-card p-3 sm:bottom-0',
         dock === 'medium' && 'z-20 md:static md:border-0 md:bg-transparent md:p-0',
         dock === 'small' && 'z-20 sm:static sm:z-auto sm:border-0 sm:bg-transparent sm:p-0',
+        // The form bar stays fixed to the window foot at every width, so a short form shows it in the first screen. From sm it spans the content area only.
+        dock === 'form' && 'z-20 sm:bottom-0 sm:left-[var(--form-bar-left,0px)] sm:right-[var(--form-bar-right,0px)] sm:border-t sm:p-3',
         dock === 'phone' && 'z-40 shadow-sm sm:hidden',
         className,
       )}

@@ -11,8 +11,8 @@ import { formatTileMoney } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { AttentionProject } from '@/src/lib/db/dashboard';
 import { CardLink } from './CardLink';
-import { BulletBar } from './ProjectHealthCard';
-import { bulletFor, overBudget, overdueTaskCount } from './homeHealth';
+import { overBudget } from './homeHealth';
+import { HealthBars, HealthFacts, HealthStatus } from './HealthParts';
 
 const money = (amount: number, currency: string) => formatTileMoney(amount, currency) ?? '';
 
@@ -28,8 +28,12 @@ export const ProjectHealthTable: React.FC<{
   total?: number;
   stateSlot?: React.ReactNode;
   budgetLinkOnOverBudget?: boolean;
+  /** The contract column; the director dashboard hides it where the table sits in two thirds of the page and is narrow. */
+  showContract?: boolean;
+  /** A secondary figure beside the title (the director's Known margin). */
+  headerFigure?: React.ReactNode;
   className?: string;
-}> = ({ rows, delivery, total, stateSlot, budgetLinkOnOverBudget = false, className }) => {
+}> = ({ rows, delivery, total, stateSlot, budgetLinkOnOverBudget = false, showContract = true, headerFigure, className }) => {
   const { t } = useTranslation('dashboard');
   const { t: ts } = useTranslation('status');
 
@@ -41,7 +45,7 @@ export const ProjectHealthTable: React.FC<{
       cell: ({ row }) => cell(row.original, row.index),
     });
     return [
-      column('project', t('home.colProject', 'Project'), 240, (row) => {
+      column('project', t('home.colProject', 'Project'), 140, (row) => {
         const name = projectDisplayName(row);
         const href = budgetLinkOnOverBudget && overBudget(row) ? `/projects/${row.id}/budget` : `/projects/${row.id}`;
         return (
@@ -51,57 +55,14 @@ export const ProjectHealthTable: React.FC<{
           </span>
         );
       }, true),
-      column('needs', t('home.healthColNeeds', 'Needs attention'), 230, (row, rowIndex) => {
-        const tasks = overdueTaskCount(row);
-        const wrong = [
-          tasks ? { key: 'tasks', red: true, text: t('home.mobileTasksOverdue', { count: tasks, defaultValue_one: '{{count}} task overdue', defaultValue_other: '{{count}} tasks overdue' }) } : null,
-          row.overdue_milestones > 0 ? { key: 'phases', red: true, text: t('home.mobilePhasesLate', { count: row.overdue_milestones, defaultValue_one: '{{count}} phase late', defaultValue_other: '{{count}} phases late' }) } : null,
-          row.overdue_invoices > 0 ? { key: 'invoices', red: true, text: t('home.mobileInvoicesOverdue', { count: row.overdue_invoices, defaultValue_one: '{{count}} invoice overdue', defaultValue_other: '{{count}} invoices overdue' }) } : null,
-          overBudget(row) ? { key: 'budget', red: true, text: t('home.overBudget', 'Over budget') } : null,
-          row.waiting_approvals > 0 ? { key: 'approvals', red: false, text: t('home.mobileAwaitingApproval', { count: row.waiting_approvals, defaultValue_one: '{{count}} awaiting approval', defaultValue_other: '{{count}} awaiting approval' }) } : null,
-        ].filter((fact): fact is { key: string; red: boolean; text: string } => fact !== null);
-        return (
-          <span data-testid="health-wrong" className="tabular">
-            {wrong.length === 0
-              ? <span className="text-muted-foreground">{t('home.nothingOverdue', 'Nothing overdue')}</span>
-              : wrong.map((fact, index) => (
-                <React.Fragment key={fact.key}>
-                  {index > 0 && ' '}
-                  <span className="whitespace-nowrap">
-                    {index > 0 && <span aria-hidden className="text-muted-foreground">·&nbsp;</span>}
-                    {/* Red marks the worst project only (the first row), as in the phone list. */}
-                    <span className={fact.red && rowIndex === 0 ? 'text-destructive-text' : 'text-foreground'}>{fact.text}</span>
-                  </span>
-                </React.Fragment>
-              ))}
-          </span>
-        );
-      }),
-      column('budget', t('home.healthColBudget', 'Budget and delivery'), 300, (row) => {
-        const deliveredPct = delivery?.[row.id] ?? null;
-        const bullet = bulletFor(row, deliveredPct);
-        const currency = row.budget_currency ?? row.currency;
-        const delivered = deliveredPct === null ? '' : ` · ${t('home.deliveredPct', '{{percent}}% delivered', { percent: Math.round(deliveredPct) })}`;
-        const words = !bullet
-          ? t('home.noActiveBudget', 'No active budget')
-          : bullet.spent === null
-            ? `${t('home.noSpendingRecorded', 'No spending recorded')} · ${t('home.budgetOf', '{{amount}} budget', { amount: money(row.budget as number, currency) })}`
-            : t('home.spentOfBudget', '{{spent}} spent of {{budget}} budget', { spent: money(row.spent as number, currency), budget: money(row.budget as number, currency) });
-        return (
-          <span className="grid gap-1.5">
-            <span className={bullet?.spent == null ? 'tabular text-muted-foreground' : 'tabular'}>{words}{bullet ? delivered : ''}</span>
-            <BulletBar bullet={bullet} />
-          </span>
-        );
-      }),
-      column('contract', t('home.healthColContract', 'Contract'), 110, (row) => (
+      column('needs', t('home.healthColNeeds', 'Needs attention'), 160, (row) => <HealthFacts row={row} />),
+      column('budget', t('home.healthColBudget', 'Budget and delivery'), 170, (row) => <HealthBars row={row} deliveredPct={delivery?.[row.id] ?? null} />),
+      ...(showContract ? [column('contract', t('home.healthColContract', 'Contract'), 80, (row) => (
         row.contract_value == null ? null : <span className="tabular">{money(row.contract_value, row.currency)}</span>
-      )),
-      column('status', t('home.colStatus', 'Status'), 200, (row) => {
-        return <StatusPill record="project" state={row.status} />;
-      }),
+      ))] : []),
+      column('status', t('home.colStatus', 'Status'), 130, (row) => <HealthStatus row={row} real={<StatusPill record="project" state={row.status} wrap className="min-w-0 max-w-full whitespace-normal" />} />),
     ];
-  }, [budgetLinkOnOverBudget, delivery, t, ts]);
+  }, [budgetLinkOnOverBudget, delivery, showContract, t, ts]);
 
   const table = useTable<DataGridFeatures, AttentionProject>({
     features: dataGridFeatures,
@@ -117,11 +78,12 @@ export const ProjectHealthTable: React.FC<{
     <Card data-testid="project-health" className={className ? `gap-0 pb-0 ${className}` : 'gap-0 pb-0'}>
       <CardHeader className="border-b border-border">
         <CardTitle><h2>{t('home.projectHealth', 'Project health')}</h2></CardTitle>
-        {!stateSlot && rows.length > 0 && (
+        {((!stateSlot && rows.length > 0) || headerFigure) && (
           <CardDescription className="tabular">
-            {total === undefined
+            {stateSlot || rows.length === 0 ? null : total === undefined
               ? t('home.healthCountBare', { count: rows.length, defaultValue_one: '{{count}} project, worst first', defaultValue_other: '{{count}} projects, worst first' })
               : t('home.healthCount', '{{count}} of {{total}} active projects, worst first', { count: rows.length, total })}
+            {headerFigure && <span className="block">{headerFigure}</span>}
           </CardDescription>
         )}
         <CardAction><CardLink to="/projects">{t('home.allProjectsBare', 'All projects')}</CardLink></CardAction>
@@ -132,7 +94,7 @@ export const ProjectHealthTable: React.FC<{
             <DataGrid
               table={table}
               recordCount={rows.length}
-              tableLayout={{ headerBackground: true, headerBorder: true, rowBorder: true, cellBorder: true, width: 'fixed' }}
+              tableLayout={{ headerBackground: false, headerBorder: true, rowBorder: true, cellBorder: false, width: 'fixed' }}
             >
               {/* The grid draws its lines in the current text colour unless told; they take the border colour here. */}
               <div className="w-full overflow-x-auto [&_*]:border-border"><DataGridTable /></div>

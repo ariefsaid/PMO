@@ -9,6 +9,7 @@ import { need, ok, ORG_ID, projectWithWorkOrders, runId, serviceClient, sqlAsOwn
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
 import { openWorkOrderArea } from './support/workOrderArea';
+import { openCostLedgerIfOffered } from './costLedger';
 
 test.setTimeout(180_000);
 
@@ -49,17 +50,21 @@ test('JOB-PC1 a project administrator logs a timesheet line, an equipment use an
     // 1. A timesheet line naming the work order.
     await page.goto('/timesheets');
     await expect(page.getByTestId('timesheets-loading')).not.toBeVisible({ timeout: 30_000 });
-    // The picker always reads as empty after a pick (it adds a row), so it is opened and chosen from directly.
+    // Open the row form and choose the project before confirming the row.
+    await page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' }).click();
     const projectPicker = page.getByRole('combobox', { name: 'Add a project' });
     await expect(projectPicker).toBeVisible({ timeout: 30_000 });
     await projectPicker.click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(`${run} project`);
     await page.getByRole('option', { name: exactly(`${run} project`) }).first().click();
-    const monday = page.getByRole('textbox', { name: new RegExp(`${run} project, Mon hours`, 'i') });
+    const addRow = page.locator('#timesheets-new-row');
+    await expect(addRow.getByRole('combobox', { name: 'Work order' })).toContainText(wo.number, { timeout: 20_000 });
+    await addRow.getByRole('button', { name: 'Add this row' }).click();
+    const monday = page.getByRole('textbox', { name: new RegExp(`${run} project.*${wo.number}.*Mon hours`, 'i') });
     await expect(monday).toBeVisible({ timeout: 15_000 });
     await monday.fill('4');
     // The project's only issued work order is already chosen on the row: the chip names it, nothing to pick.
-    await expect(page.getByTestId('timesheets-row-attribution').getByRole('combobox', { name: /^work order$/i })).toContainText(new RegExp(wo.number), { timeout: 20_000 });
+    await expect(page.getByTestId('timesheets-row-attribution')).toContainText(new RegExp(wo.number), { timeout: 20_000 });
     await page.getByRole('button', { name: /save draft/i }).first().click();
     await expect(page.getByTestId('timesheets-save-status')).toHaveText('All changes saved', { timeout: 20_000 });
 
@@ -93,7 +98,7 @@ test('JOB-PC1 a project administrator logs a timesheet line, an equipment use an
     await page.getByRole('option', { name: new RegExp(item.code) }).click();
     await page.getByLabel(/^Quantity/).fill('2');
     await pickComboboxOption(page, page, /^work order$/i, new RegExp(wo.number));
-    await page.getByRole('button', { name: /^post issue$/i }).click();
+    await page.getByRole('button', { name: 'Post issue of 1 item', exact: true }).click();
     await page.getByRole('dialog', { name: /post this issue/i }).getByRole('button', { name: /^post$/i }).click();
     await expect(page).toHaveURL(/\/stock\/documents\/[0-9a-f-]{36}$/, { timeout: 20_000 });
     // The stock issue's cost line carries the document it posted as its record id.
@@ -102,6 +107,8 @@ test('JOB-PC1 a project administrator logs a timesheet line, an equipment use an
     // 4. All three appear in that work order's actual cost.
     await page.goto(`/work-orders/${woId}`);
     await openWorkOrderArea(page, 'cost');
+    // This role may not see prices, so it opens the records with "Open cost records".
+    await openCostLedgerIfOffered(page);
     await expect(page.getByTestId('cost-group-timesheet_entry')).toBeVisible({ timeout: 30_000 });
     // Each cost record is one row, so each source's line is the row that names its record.
     const timesheetLine = page.locator('tr', { hasText: `${run}-pa` });

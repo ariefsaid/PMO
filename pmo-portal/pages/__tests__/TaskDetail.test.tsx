@@ -112,7 +112,7 @@ const mkTask = (over: Partial<TaskWithRefs> = {}): TaskWithRefs => ({
   tombstoned_at: null,
   created_by: 'pm-1',
   created_at: '2026-12-01T00:00:00Z',
-  source_updated_at: null,
+  sort_order: null, source_updated_at: null,
   proof_required: false,
   dependencies: [],
   ...over,
@@ -302,5 +302,52 @@ describe('/tasks/:id editor keeps the saved work order while its lookup runs (#3
   it('says the linked order is unavailable after a successful lookup that lacks it', async () => {
     const { picker } = await openPicker();
     expect(picker).toHaveTextContent('proof.workOrderUnavailableLink');
+  });
+});
+
+it('keeps the task primary in the phone bar and all three facts in the header', () => {
+  const previous = window.matchMedia;
+  window.matchMedia = ((media: string) => ({ media, matches: false, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() })) as typeof window.matchMedia;
+  try {
+    renderPage();
+    expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: /edit/i })).toBeVisible();
+    expect(within(screen.getByTestId('record-header')).getByText('High')).toBeVisible();
+  } finally { window.matchMedia = previous; }
+});
+
+describe('TaskDetail record header', () => {
+  const setTask = (over: Partial<TaskWithRefs>) => { h.taskQuery = { data: mkTask(over), isPending: false, isError: false, refetch: vi.fn() }; };
+  const holder = () => within(screen.getByTestId('record-header')).getByTestId('record-holder-line');
+
+  it('holds an open task with its assignee and says the next step', () => {
+    renderPage();
+    expect(holder()).toHaveTextContent('Held by Sari Dewi. Next: finish the task.');
+  });
+
+  it('says nobody is assigned yet and that the task needs an assignee', () => {
+    setTask({ status: 'To Do', assignee_id: null, assignee: null });
+    renderPage();
+    expect(holder()).toHaveTextContent('Nobody is assigned yet. Next: assign the task.');
+  });
+
+  it('names the blocker as the next step of a blocked task', () => {
+    setTask({ status: 'Blocked' });
+    renderPage();
+    expect(holder()).toHaveTextContent('Held by Sari Dewi. Next: clear the blocker.');
+  });
+
+  it('says nobody holds a done task', () => {
+    setTask({ status: 'Done' });
+    renderPage();
+    expect(holder()).toHaveTextContent('Held by no one. No next step.');
+  });
+
+  it('keeps the assignee, due date and priority as key facts, and draws no hidden-figure line', () => {
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getByText('Assignee')).toBeVisible();
+    expect(header.getByText('Due')).toBeVisible();
+    expect(header.getByText('Priority')).toBeVisible();
+    expect(header.queryByTestId('record-header-hidden-line')).toBeNull();
   });
 });

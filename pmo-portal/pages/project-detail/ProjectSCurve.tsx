@@ -103,7 +103,7 @@ const ProjectSCurve: React.FC<ProjectSCurveProps> = ({ projectId }) => {
           'projectDetail.scurve.emptySub',
           'Add target dates to your delivery phases to see the planned-vs-actual curve.',
         )}
-        errorTitle={t('projectDetail.scurve.errorTitle', "Couldn't load the progress curve")}
+        errorTitle={t('projectDetail.scurve.errorTitle', 'The progress curve could not be loaded.')}
         errorSub={t(
           'projectDetail.scurve.errorSub',
           'The request failed. Check your connection and try again.',
@@ -111,7 +111,7 @@ const ProjectSCurve: React.FC<ProjectSCurveProps> = ({ projectId }) => {
         onRetry={handleRetry}
       >
         <figure role="img" aria-label={summary} className="m-0">
-          <ResponsiveContainer width="100%" height={240}>
+          <ResponsiveContainer width="100%" height={200}>
             <LineChart data={model.points} margin={{ top: 4, right: 8, left: 0, bottom: 4 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} />
               <XAxis

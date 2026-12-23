@@ -10,6 +10,7 @@
   "ownershipChecking": "Memeriksa kepemilikan…",
   "ownershipError": "Kepemilikan tidak dapat dimuat. Coba lagi.",
   "retry": "Coba lagi",
+  "contactEmailInvalid": "Masukkan alamat email seperti nama@contoh.com.",
   "activitySave": "Simpan aktivitas",
   "chooseParty": "Pilih klien atau supplier untuk melanjutkan.",
   "ownershipChanged": "Kepemilikan berubah saat Anda mengedit. Tutup dan buka kembali formulir untuk melanjutkan.",
@@ -19,6 +20,8 @@
   "companyInUseToast": "{{name}} dirujuk oleh data lain sehingga tidak dapat dihapus. Arsipkan saja agar jejak audit tetap terjaga.",
   "companyInUseGate": "dirujuk oleh data lain sehingga tidak dapat dihapus. Arsipkan saja untuk menyembunyikannya dari data baru dan tetap menjaga jejak audit.",
   "companyRecord": {
+    "facts": { "contacts": "Kontak aktif", "projects": "Proyek" },
+    "details": "Detail perusahaan",
     "caption": "Perusahaan",
     "tabs": {
       "label": "Bagian perusahaan",
@@ -45,7 +48,7 @@
       },
       "openRow": "Buka",
       "emptySub": "Tambahkan orang-orang yang Anda hubungi di perusahaan ini.",
-      "error": "Kontak tidak dapat dimuat"
+      "error": "Kontak tidak dapat dimuat."
     },
     "projects": {
       "group": {
@@ -87,12 +90,12 @@
     }
   },
   "companies": {
-    "countSummary": "{{count}} perusahaan, {{clients}} klien, {{suppliers}} pemasok",
+    "countSummary": "{{count}} perusahaan, {{clients}} klien, {{suppliers}} supplier",
     "countSummaryDetailed": "{{count}} perusahaan, {{clients}}, {{suppliers}}, {{internal}}",
     "clientCount_one": "{{count}} klien",
     "clientCount_other": "{{count}} klien",
-    "supplierCount_one": "{{count}} pemasok",
-    "supplierCount_other": "{{count}} pemasok",
+    "supplierCount_one": "{{count}} supplier",
+    "supplierCount_other": "{{count}} supplier",
     "internalCount_one": "{{count}} internal",
     "internalCount_other": "{{count}} internal",
     "count_one": "{{count}} perusahaan",
@@ -106,8 +109,8 @@
       "supplyRisk": "Risiko pasokan"
     },
     "group": {
-      "label": "Kelompokkan",
-      "none": "Kelompokkan menurut: Tanpa",
+      "label": "Kelompokkan menurut",
+      "none": "Kelompokkan menurut: Tidak ada",
       "risk": "Kelompokkan menurut: Risiko pasokan",
       "type": "Kelompokkan menurut: Jenis"
     }
@@ -123,10 +126,10 @@
     },
     "group": {
       "company": "Kelompokkan menurut: Perusahaan",
-      "label": "Kelompokkan",
+      "label": "Kelompokkan menurut",
       "noCompany": "Tanpa perusahaan",
       "noTitle": "Tanpa jabatan",
-      "none": "Kelompokkan menurut: Tanpa",
+      "none": "Kelompokkan menurut: Tidak ada",
       "title": "Kelompokkan menurut: Jabatan"
     }
   },

@@ -41,6 +41,7 @@ vi.mock('@/src/hooks/useMyTasks', () => ({
 vi.mock('@/src/hooks/useTaskLinkedRecords', () => ({ useTaskLinkedRecords: () => ({ data: undefined }) }));
 
 import MyTasks from '../MyTasks';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 
 const renderMyTasks = () =>
   render(
@@ -254,7 +255,7 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
     const user = userEvent.setup();
     renderMyTasks();
     await user.type(screen.getByRole('searchbox', { name: 'Search your tasks' }), 'missing');
-    expect(screen.getByText('No tasks match your search')).toBeInTheDocument();
+    expect(screen.getByText('No tasks match these filters.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clear search' })).toBeInTheDocument();
   });
 
@@ -294,7 +295,7 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
       tasksState.data = [{ id: 'a', name: 'Alpha', status: 'To Do', project_id: 'p1', project_name: 'P', end_date: null }];
       renderMyTasks();
       return userEvent.setup().type(screen.getByRole('searchbox'), 'zzz').then(() => {
-        expect(screen.getByText(/no tasks match your search/i)).toBeInTheDocument();
+        expect(screen.getByText(/No tasks match these filters/i)).toBeInTheDocument();
       });
     });
 
@@ -314,14 +315,32 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
       view.rerender(
         <QueryClientProvider client={new QueryClient()}><ImpersonationProvider realRole="Engineer"><MemoryRouter><ToastProvider><MyTasks /></ToastProvider></MemoryRouter></ImpersonationProvider></QueryClientProvider>,
       );
-      const busy = screen.getByRole('button', { name: 'Updating…' });
+      const busy = screen.getByRole('button', { name: 'Trying again…' });
       expect(busy).toHaveFocus();
       expect(busy).toHaveAttribute('aria-disabled', 'true');
       expect(screen.getByRole('searchbox')).toHaveValue('pump');
       await user.click(busy);
       await user.keyboard('{Enter}');
       expect(tasksState.refetch).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole('button', { name: /updating/i })).toHaveFocus();
+      expect(screen.getByRole('button', { name: /trying again/i })).toHaveFocus();
     });
+  });
+});
+
+describe('E13 ENG-11 start when assigned tasks show', () => {
+  beforeEach(() => resetJobTap());
+
+  it('starts once when at least one task shows, and sends no done on viewing', () => {
+    tasksState.isPending = false;
+    tasksState.data = [{ id: 't1', name: 'Review design specs', status: 'To Do', assignee_id: 'u-self', project_id: 'p1', project_name: 'Northwind ERP', start_date: null, end_date: null }];
+    renderMyTasks();
+    expect(jobTap()).toEqual(['started:ENG-11']);
+  });
+
+  it('starts nothing for an empty list or a loading list', () => {
+    tasksState.isPending = false;
+    tasksState.data = [];
+    renderMyTasks();
+    expect(jobTap()).toEqual([]);
   });
 });

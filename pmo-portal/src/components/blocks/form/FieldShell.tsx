@@ -19,6 +19,8 @@ export interface FieldShellProps {
    * Tasks status `SelectField` inside a table cell. a11y is preserved.
    */
   hideLabel?: boolean;
+  /** Hide the helper line from view while it stays the field's accessible description (the unit already shows inside the field). */
+  hideHelper?: boolean;
   className?: string;
   /** Render-prop receives the wired control props. */
   children: (ctl: {
@@ -41,6 +43,7 @@ export const FieldShell: React.FC<FieldShellProps> = ({
   error,
   fullWidth,
   hideLabel,
+  hideHelper,
   className,
   children,
 }) => {
@@ -74,7 +77,7 @@ export const FieldShell: React.FC<FieldShellProps> = ({
         'aria-describedby': describedby,
       })}
       {helper && !error && (
-        <span id={helpId} className="text-control text-muted-foreground">
+        <span id={helpId} className={cn('text-control text-muted-foreground', hideHelper && 'sr-only')}>
           {helper}
         </span>
       )}

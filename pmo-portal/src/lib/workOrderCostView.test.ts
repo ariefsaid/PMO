@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { buildCostView, buildDailyCost, NO_DISCIPLINE } from './workOrderCostView';
+import { buildCategoryItems, buildCostView, buildDailyCost, NO_DISCIPLINE } from './workOrderCostView';
 import type { WorkOrderCostLine, CostSource } from '@/src/lib/db/workOrderCosts';
+import { UNCLASSIFIED_CATEGORY_ID, type CostAmountLine } from './workOrderPlanVsActual';
 
 const ln = (source: CostSource, id: string, disciplineId: string | null, q: number | null = null): WorkOrderCostLine => ({
   source, recordId: id, projectId: 'p', workOrderId: 'w', disciplineId, occurredOn: '2026-01-01', reference: id, quantity: q, quantityUnit: q == null ? null : 'h',
@@ -38,6 +39,48 @@ describe('AC-WORP-006 buildCostView', () => {
   it('a source with no money read in this version shows no total and is not flagged restricted', () => {
     const v = buildCostView([ln('timesheet_entry', 't', null, 2)], {});
     expect(v[0]).toMatchObject({ total: null, restricted: false });
+  });
+});
+
+describe('buildCategoryItems quantities', () => {
+  const line = (recordId: string, quantity: number | null, extra: Partial<CostAmountLine> = {}): CostAmountLine => ({
+    source: 'stock_document',
+    recordId,
+    projectId: 'p',
+    workOrderId: 'w',
+    disciplineId: null,
+    occurredOn: '2026-11-10',
+    reference: 'SD-1 · Steel pipe',
+    currency: 'IDR',
+    amount: '100.00',
+    reason: 'counted',
+    quantity,
+    quantityUnit: 'm',
+    personId: null,
+    ...extra,
+  });
+
+  it('keeps exact decimal quantities at three decimals instead of rounding to two', () => {
+    expect(buildCategoryItems('material', [line('a', 0.125)], 'IDR')[0].quantity).toBe(0.125);
+    expect(buildCategoryItems('material', [line('a', 1.005)], 'IDR')[0].quantity).toBe(1.005);
+    expect(buildCategoryItems('material', [line('a', 0.115), line('b', 0.01)], 'IDR')[0].quantity).toBe(0.125);
+  });
+
+  it('fails closed when any counted line lacks a quantity instead of summing the rest', () => {
+    expect(buildCategoryItems('material', [line('a', 2), line('b', null)], 'IDR')[0].quantity).toBeNull();
+    expect(buildCategoryItems('material', [line('a', 2), line('b', null, { reason: 'transfer' })], 'IDR')[0].quantity).toBe(2);
+  });
+
+  it('keeps unlike units separate and refuses an incomplete context-only total', () => {
+    const items = buildCategoryItems('material', [
+      line('a', 0.125, { quantityUnit: 'm' }),
+      line('b', 1.005, { quantityUnit: 'kg' }),
+    ], 'IDR');
+    expect(items.map((item) => [item.quantityUnit, item.quantity]).sort()).toEqual([['kg', 1.005], ['m', 0.125]]);
+    expect(buildCategoryItems('material', [
+      line('a', 2, { reason: 'transfer' }),
+      line('b', null, { reason: 'transfer' }),
+    ], 'IDR')[0].quantity).toBeNull();
   });
 });
 
@@ -81,5 +124,24 @@ describe('#1126 buildDailyCost: one source, grouped by each record\'s own day', 
   });
   it('no counted cost lines at all: nothing to show', () => {
     expect(buildDailyCost([], 'IDR')).toEqual({ days: {}, undated: null });
+  });
+});
+
+describe('buildCategoryItems configured categories', () => {
+  const line = (recordId: string, extra: Partial<CostAmountLine> = {}): CostAmountLine => ({
+    source: 'vendor_bill', recordId, projectId: 'p', workOrderId: 'w', disciplineId: null, occurredOn: '2026-11-10',
+    reference: recordId, currency: 'IDR', amount: '10.00', reason: 'counted', quantity: null, quantityUnit: null, personId: null, ...extra,
+  });
+  it('drills into every source associated with the organisation category, not just one source group', () => {
+    const lines = [
+      line('vb-1', { categoryId: 'cat-site', reference: 'INV-1' }),
+      line('eq-1', { source: 'equipment_usage', categoryId: 'cat-site', reference: 'EQ-1', quantity: 2, quantityUnit: 'days' }),
+      line('cl-1', { source: 'expense_claim', reference: 'CL-1' }),
+      line('st-1', { source: 'stock_document', categoryId: 'cat-stock', reference: 'SD-1' }),
+    ];
+    const ids = buildCategoryItems({ id: 'cat-site', name: 'Site works', plan: '10.00', actual: '20.00', kind: 'category' }, lines, 'IDR');
+    expect(ids.flatMap((item) => item.lines.map((l) => l.recordId)).sort()).toEqual(['eq-1', 'vb-1']);
+    const unclassified = buildCategoryItems({ id: UNCLASSIFIED_CATEGORY_ID, name: null, plan: null, actual: '10.00', kind: 'unclassified' }, lines, 'IDR');
+    expect(unclassified.flatMap((item) => item.lines.map((l) => l.recordId))).toEqual(['cl-1']);
   });
 });

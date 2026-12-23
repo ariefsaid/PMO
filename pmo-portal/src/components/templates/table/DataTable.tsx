@@ -4,7 +4,10 @@ import { PaginationFooter, type PaginationState } from './PaginationFooter';
 import { ListFooterContext } from './ListFooterContext';
 import { useTable, type ColumnDef, type RowSelectionState, type Updater } from '@tanstack/react-table';
 import { dataTableFeatures, type DataTableFeatures, type GridRow } from './dataTableFeatures';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { NativeSelect } from '@/src/components/shadcn/native-select';
+import { ListPhoneSortContext } from './ListPhoneSortContext';
 import { cn } from '@/src/lib/ui/cn';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
@@ -152,6 +155,14 @@ interface DataTablePropsBase<Row> {
   /** Compact mobile title and details for record cards that do not need a field-by-field definition list. */
   mobileCardTitle?: (row: Row) => React.ReactNode;
   mobileCardDetails?: (row: Row) => React.ReactNode;
+  /** `engine="grid"` and cards: a control before the first cell's content (cards: before the row menu) that opens
+   *  `rowDetail`. Cells and cards are cached per row, so it must read its open state from context, and be a stable function. */
+  rowExpander?: (row: Row) => React.ReactNode;
+  /** The full-width block under a row (in the card, under its text). On cards it renders for every row: return a
+   *  component that draws nothing while closed. */
+  rowDetail?: (row: Row, card: boolean) => React.ReactNode;
+  /** The `rowKey`s whose detail row the grid draws. */
+  openRowIds?: ReadonlySet<string>;
   /** Cards: render this column's cell as one bounded line at the card's foot instead of a mid-card
    *  dl row (#3403). For a cell whose tap must never be the card's centre (e.g. the work-order link),
    *  so the card's main tap area stays the record's own. */
@@ -186,13 +197,17 @@ interface DataTablePropsBase<Row> {
   hiddenColumns?: ReadonlySet<string>;
   /** Render a built-in column chooser strip above the table when used standalone without `ListPage`. */
   showColumnChooser?: boolean;
+  /** Drawn at the start of the standalone column chooser strip, so search and Columns share one toolbar row. */
+  toolbarStart?: React.ReactNode;
   emptyTitle?: string;
-  emptySub?: string;
+  emptySub?: React.ReactNode;
   emptyAction?: { label: string; onClick: () => void };
   /** Select outline when the page header already carries the create action. */
   emptyActionVariant?: ButtonVariant;
   /** Empty copy and clear action when current filters exclude every row. */
   filteredEmpty?: FilteredEmptyOptions;
+  /** The plural record name in lower case ("invoices"): the shared empty and no-match lines take it. */
+  recordName?: string;
   errorTitle?: string;
   errorSub?: string;
   /**
@@ -227,7 +242,7 @@ interface DataTablePropsBase<Row> {
   groupLabel?: (key: string) => React.ReactNode;
   /** Optional fixed group order; every listed key gets a heading row even when it has no rows. */
   groupOrder?: readonly string[];
-  /** Let the group heading cell span every data column instead of only the first. */
+  /** The group heading cell spans every data column. Pass false to keep it in the first. */
   groupHeaderSpan?: boolean;
   /** Aligned subtotal/total rows rendered in a semantic <tfoot>; values are keyed by column key. */
   totals?: Array<{ key: string; label: React.ReactNode; values?: Record<string, React.ReactNode> }>;
@@ -314,12 +329,14 @@ export function DataTable<Row>({
   defaultSort,
   hiddenColumns: controlledHiddenColumns,
   showColumnChooser = false,
+  toolbarStart,
   state,
   emptyTitle: emptyTitleProp,
   emptySub,
   emptyAction,
   emptyActionVariant,
   filteredEmpty,
+  recordName,
   errorTitle = 'Could not load',
   errorSub,
   onRetry,
@@ -333,6 +350,9 @@ export function DataTable<Row>({
   accessibleName,
   mobileCardTitle,
   mobileCardDetails,
+  rowExpander,
+  rowDetail,
+  openRowIds,
   cardValuesEnd,
   cardFootColumn,
   cardMenuCorner,
@@ -341,7 +361,7 @@ export function DataTable<Row>({
   groupHeader,
   groupLabel,
   groupOrder,
-  groupHeaderSpan = false,
+  groupHeaderSpan = true,
   totals,
   total,
   hasMore = false,
@@ -534,6 +554,29 @@ export function DataTable<Row>({
   const selectionLabel = (row: Row, primaryColumn?: Column<Row>) => selection?.rowLabel?.(row)
     ?? t('table.selectRow', 'Select {{row}}', { row: rowLabel?.(row)?.replace(/^Open\s+/i, '') ?? primaryColumn?.primaryTitle?.(row) ?? rowKey(row) });
 
+  // A list's phone toolbar row has a slot for the sort: cards carry no sort headers, so the table draws its sort there.
+  const phoneSortTarget = useContext(ListPhoneSortContext);
+  const phoneSortable = !isDesktop && phoneSortTarget && (!isControlledSort || onSortChange)
+    ? columns.filter((column) => !column.exportOnly && isColumnSortable(column, isControlledSort && !onSortChange, sortable)) : [];
+  const phoneSort = phoneSortable.length > 0 && phoneSortTarget ? createPortal(
+    <NativeSelect aria-label={t('ui:table.sort', 'Sort')} size="sm" className="w-full min-w-0 max-w-full font-medium [&>select]:min-h-11 [&>select]:pl-2.5 [&>select]:pr-7 [&>select]:text-ellipsis"
+      value={activeSort ? `${activeSort.key}:${activeSort.dir}` : ''}
+      onChange={(event) => {
+        const value = event.target.value;
+        if (!value) { setSortExact(undefined); return; }
+        const [key, dir] = value.split(':');
+        setSortExact({ key, dir: dir as 'asc' | 'desc' });
+      }}>
+      <option value="">{t('ui:table.sortDefault', 'Sort')}</option>
+      {phoneSortable.flatMap((column) => {
+        const key = column.sortKey ?? column.key;
+        const label = column.label ?? (typeof column.header === 'string' ? column.header : column.key);
+        return (['asc', 'desc'] as const).map((dir) => <option key={`${key}:${dir}`} value={`${key}:${dir}`}>{label} {dir === 'asc' ? '↑' : '↓'}</option>);
+      })}
+    </NativeSelect>,
+    phoneSortTarget,
+  ) : null;
+
   const listFooter = useContext(ListFooterContext);
   const tableHasFooter = Boolean((pagination && total !== undefined) || (!pagination && (hasMore || total !== undefined)));
   const registerTableFooter = listFooter?.registerTableFooter;
@@ -551,11 +594,13 @@ export function DataTable<Row>({
       {state === 'empty' && (
         <ListState
           variant="empty"
-          title={filteredEmpty?.message ?? emptyTitleProp ?? t('table.emptyDefault', 'Nothing here yet')}
+          title={filteredEmpty
+            ? filteredEmpty.message ?? (recordName ? t('ui:listState.noMatch', { record: recordName, defaultValue: 'No {{record}} match these filters.' }) : t('ui:listState.noMatchDefault', 'Nothing matches these filters.'))
+            : emptyTitleProp ?? (recordName ? t('ui:listState.empty', { record: recordName, defaultValue: 'No {{record}} yet.' }) : t('table.emptyDefault', 'Nothing here yet'))}
           sub={filteredEmpty ? undefined : emptySub}
           icon={filteredEmpty ? 'search' : undefined}
           action={filteredEmpty
-            ? { label: filteredEmpty.clearFiltersLabel, onClick: filteredEmpty.onClearFilters }
+            ? { label: filteredEmpty.clearFiltersLabel ?? t('ui:listState.clearAllFilters', 'Clear all filters'), onClick: filteredEmpty.onClearFilters }
             : emptyAction}
           actionVariant={filteredEmpty ? 'outline' : emptyActionVariant}
         />
@@ -577,8 +622,10 @@ export function DataTable<Row>({
       cardInset === 'none' && '[&_[data-dt-cards]>li]:px-0',
       className,
     )}>
-      {showColumnChooser && isDesktop && !state && (
-        <div className="flex justify-end border-b border-border bg-card px-[var(--table-cell-inset)] py-1.5 print:hidden">
+      {phoneSort}
+      {showColumnChooser && isDesktop && (!state || toolbarStart) && (
+        <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-[var(--table-cell-inset)] py-1.5 print:hidden">
+          {toolbarStart ?? <span />}
           <ColumnChooser {...internalVisibility.columnsConfig} />
         </div>
       )}
@@ -597,6 +644,9 @@ export function DataTable<Row>({
           rowHref={rowHref}
           rowTarget={rowTarget}
           rowMenu={rowMenu}
+          rowExpander={rowExpander}
+          rowDetail={rowDetail}
+          openRowIds={openRowIds}
           onRowMenuOpenChange={onRowMenuOpenChange}
           sort={activeSort}
           onSortChange={setSortExact}
@@ -672,6 +722,8 @@ export function DataTable<Row>({
           totals={totals}
           mobileCardTitle={mobileCardTitle}
           mobileCardDetails={mobileCardDetails}
+          rowExpander={rowExpander}
+          rowDetail={rowDetail}
           cardValuesEnd={cardValuesEnd}
           cardFootColumn={cardFootColumn}
           cardMenuCorner={cardMenuCorner}

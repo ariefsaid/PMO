@@ -45,7 +45,7 @@ describe('#2544 EquipmentCostingForm payloads', () => {
     const user = userEvent.setup({ advanceTimers: () => {} });
     const onClose = mount();
     await user.click(screen.getByRole('radio', { name: 'Hire rate' }));
-    await user.type(screen.getByLabelText(/Work rate per unit/), '150,5');
+    await user.type(screen.getByLabelText(/Work rate per unit/), '150.5');
     await user.type(screen.getByLabelText(/Standby rate per unit/), '60');
     await user.selectOptions(screen.getByLabelText('Rate per'), 'days');
     await user.click(screen.getByRole('button', { name: 'Save costing' }));
@@ -55,6 +55,61 @@ describe('#2544 EquipmentCostingForm payloads', () => {
     });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['id-ID', '85.000', '85.000,50', 85000, 85000.5], ['en-US', '85,000', '85,000.50', 85000, 85000.5],
+  ])('saves rates typed in %s as "%s" and "%s" as %d and %d', async (numberLocale, work, standby, workOut, standbyOut) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'UTC' });
+    try {
+      const user = userEvent.setup({ advanceTimers: () => {} });
+      mount();
+      await user.click(screen.getByRole('radio', { name: 'Hire rate' }));
+      await user.type(screen.getByLabelText(/Work rate per unit/), work);
+      await user.type(screen.getByLabelText(/Standby rate per unit/), standby);
+      await user.click(screen.getByRole('button', { name: 'Save costing' }));
+      expect(h.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ work_rate: workOut, standby_rate: standbyOut }));
+    } finally { resetActiveLocale(); }
+  });
+
+  it.each([
+    ['id-ID', 'work', '85,000.50'], ['id-ID', 'work', '85.5'], ['en-US', 'work', '85.000,50'], ['en-US', 'work', '85,5'],
+    ['id-ID', 'standby', '85.5'], ['en-US', 'standby', '85,5'], ['en-US', 'standby', 'abc'],
+  ])('in %s an unreadable %s rate typed as "%s" is not saved and shows a message at the field', async (numberLocale, which, typed) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'UTC' });
+    try {
+      const user = userEvent.setup({ advanceTimers: () => {} });
+      mount();
+      await user.click(screen.getByRole('radio', { name: 'Hire rate' }));
+      await user.type(screen.getByLabelText(/Work rate per unit/), which === 'work' ? typed : '100');
+      if (which === 'standby') await user.type(screen.getByLabelText(/Standby rate per unit/), typed);
+      await user.click(screen.getByRole('button', { name: 'Save costing' }));
+      const field = screen.getByLabelText(which === 'work' ? /Work rate per unit/ : /Standby rate per unit/);
+      expect(field).toHaveAccessibleDescription(/Enter a rate/);
+      expect(h.save.mutateAsync).not.toHaveBeenCalled();
+      expect(h.preview.mutateAsync).not.toHaveBeenCalled();
+    } finally { resetActiveLocale(); }
+  });
+
+  it('saves a blank standby rate as no standby rate', async () => {
+    const user = userEvent.setup({ advanceTimers: () => {} });
+    mount();
+    await user.click(screen.getByRole('radio', { name: 'Hire rate' }));
+    await user.type(screen.getByLabelText(/Work rate per unit/), '100');
+    await user.click(screen.getByRole('button', { name: 'Save costing' }));
+    expect(h.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ work_rate: 100, standby_rate: null }));
+  });
+
+  it.each([['id-ID', '85.000,5', '1.500,25', 85000.5, 1500.25], ['en-US', '85,000.5', '1,500.25', 85000.5, 1500.25]])(
+    'opens stored rates in %s as "%s" and saves them back as the same numbers', async (numberLocale, work, _standby, workOut) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'UTC' });
+      try {
+        const user = userEvent.setup({ advanceTimers: () => {} });
+        mount({ ...existing, work_rate: 85000.5, standby_rate: 1500.25 } as unknown as EquipmentCostingRow);
+        expect(screen.getByLabelText(/Work rate per unit/)).toHaveValue(work);
+        await user.click(screen.getByRole('button', { name: 'Save costing' }));
+        expect(h.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ work_rate: workOut, standby_rate: 1500.25 }));
+      } finally { resetActiveLocale(); }
+    });
 
   it('shows the organisation currency on the work rate and standby rate, and no guessed default while it loads', async () => {
     const user = userEvent.setup({ advanceTimers: () => {} });

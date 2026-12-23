@@ -132,7 +132,7 @@ const seed = [
 const LocationProbe = () => {
   const location = useLocation();
   const navigationType = useNavigationType();
-  return <output data-testid="location-probe">{`${location.search}|${navigationType}`}</output>;
+  return <output data-testid="location-probe">{`${location.search}|${navigationType}|${location.hash}`}</output>;
 };
 
 const renderTab = (role: Role = 'Project Manager', userId = 'pm-1', initialEntry = '/projects/p1/tasks', showLocation = false, onCountChange?: (count: number | null) => void) => {
@@ -373,7 +373,7 @@ describe('TasksTab — list (AC-TASK-001)', () => {
     listState.isError = true;
     listState.data = [];
     renderTab();
-    expect(screen.getByText(/couldn't load tasks/i)).toBeInTheDocument();
+    expect(screen.getByText(/Tasks could not be loaded/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(listState.refetch).toHaveBeenCalled();
   });
@@ -601,8 +601,8 @@ describe('TasksTab — Mine / All list scope', () => {
     // F6 moved the field onto the shared list-toolbar search (<input type="search">), whose
     // explicit role is searchbox; the behaviour this test pins (typing narrows the list) is unchanged.
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search tasks' }), 'no match');
-    expect(screen.getByText('No tasks match these filters')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('No tasks match these filters.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
     expect(screen.getByText('Survey the site')).toBeInTheDocument();
   });
 
@@ -756,4 +756,18 @@ describe('TasksTab — dependency add/remove (AC-TASK-004)', () => {
     );
     expect(mutations.addDependency.mutateAsync).not.toHaveBeenCalled();
   });
+});
+
+it('uses a status filter group rather than a nested tablist and keeps task view selection', async () => {
+  renderTab('Project Manager', 'pm-1', '/projects/p1/tasks?keep=here&view=list');
+  expect(screen.queryByRole('tablist', { name: 'Tasks by status' })).not.toBeInTheDocument();
+  expect(screen.getByRole('group', { name: 'Tasks by status' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /^Board$/i }));
+  expect(screen.getByRole('button', { name: /^Board$/i })).toHaveAttribute('aria-pressed', 'true');
+});
+
+it('preserves other query parameters and the hash when changing task views', async () => {
+  renderTab('Project Manager', 'pm-1', '/projects/p1/tasks?keep=here&view=list#notes', true);
+  await userEvent.click(screen.getByRole('button', { name: /^Board$/i }));
+  expect(screen.getByTestId('location-probe')).toHaveTextContent('?keep=here&view=board&scope=all|REPLACE|#notes');
 });

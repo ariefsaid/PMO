@@ -1,6 +1,7 @@
 {
   "title": "Notifikasi email",
   "intro": "Kirim email selain notifikasi di dalam aplikasi. Setiap kejadian nonaktif sampai Anda mengaktifkannya. Setiap orang dapat berhenti menerima email di profilnya.",
+  "heldChanges": "Perubahan Anda belum disimpan. Anda dapat mengatur ulang perubahan atau menyimpannya saat memiliki akses edit lagi.",
   "loading": "Memuat pengaturan email",
   "loadError": "Pengaturan email tidak dapat dimuat.",
   "retry": "Coba lagi",
@@ -38,6 +39,8 @@
     "off": "Notifikasi email nonaktif"
   },
   "scheduled": {
+    "unavailableDraft": "Laporan ini tidak dapat diubah lagi. Atur ulang draf untuk melanjutkan.",
+    "archivePending": "Akan diarsipkan saat Anda menyimpan perubahan.",
     "title": "Laporan terjadwal",
     "intro": "Kirim laporan lewat email ke orang atau peran sesuai jadwal. Waktu mengikuti zona waktu organisasi. Setiap orang hanya melihat angka yang diizinkan perannya.",
     "loadError": "Laporan terjadwal tidak dapat dimuat.",

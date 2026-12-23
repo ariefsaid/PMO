@@ -170,11 +170,11 @@ describe('Work in hand screen', () => {
     // the incomplete row carries no figure and is listed with its cause
     expect(screen.queryByTestId('wih-row-inc')).toBeNull();
     expect(within(screen.getByTestId('wih-incomplete-list')).getByText(/2 invoices in another currency/)).toBeInTheDocument();
-    await userEvent.click(within(line).getByRole('button', { name: /why/i }));
-    expect(await screen.findByText(/the list is cut at 500 contracts and 3,000 work orders/)).toBeInTheDocument();
-    expect(screen.getByText(/1 contract has no value set/)).toBeInTheDocument();
-    expect(screen.getByText(/1 row has invoices that cannot be totalled/)).toBeInTheDocument();
-    expect(screen.getByText(/3 invoices have no date and are not counted/)).toBeInTheDocument();
+    await userEvent.click(within(line).getByText('Why'));
+    expect(line).toHaveTextContent(/the list is cut at 500 contracts and 3,000 work orders/i);
+    expect(line).toHaveTextContent(/1 contract has no value set/);
+    expect(line).toHaveTextContent(/1 row has invoices that cannot be totalled/);
+    expect(line).toHaveTextContent(/3 invoices have no date and are not counted/);
   });
 
   it('never totals across currencies: each currency has its own group', () => {
@@ -196,7 +196,7 @@ describe('Work in hand screen', () => {
     state.error = true;
     state.facts = undefined;
     renderPage();
-    expect(screen.getByText("Couldn't load work in hand")).toBeInTheDocument();
+    expect(screen.getByText('Work in hand could not be loaded.')).toBeInTheDocument();
     const retry = screen.getByRole('button', { name: 'Try again' });
     expect(retry).toHaveClass('text-foreground');
 

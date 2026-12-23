@@ -45,6 +45,35 @@ export async function getLabourCostEnabled(): Promise<boolean> {
   return data?.enabled === true;
 }
 
+export type LabourChange =
+  | { kind: 'create'; code: string; name: string }
+  | { kind: 'switch'; before: boolean; enabled: boolean }
+  | { kind: 'rename'; before: LabourClass; name: string }
+  | { kind: 'archive'; before: LabourClass; archived: boolean };
+
+export async function applyLabourChangeIfCurrent(change: LabourChange): Promise<void> {
+  if (change.kind === 'create') {
+    const { error } = await supabase.rpc('create_labour_class_if_absent', {
+      p_code: change.code.trim(), p_name: change.name.trim(),
+    });
+    if (error) throw toAppError(error);
+    return;
+  }
+  if (change.kind === 'switch') {
+    const { error } = await supabase.rpc('set_labour_cost_enabled_if_current', {
+      p_expected: change.before, p_enabled: change.enabled,
+    });
+    if (error) throw toAppError(error);
+    return;
+  }
+  const { id, name, archivedAt } = change.before;
+  const observed = { p_id: id, p_expected_name: name, p_expected_archived_at: archivedAt };
+  const { error } = change.kind === 'rename'
+    ? await supabase.rpc('rename_labour_class_if_current', { ...observed, p_name: change.name.trim() })
+    : await supabase.rpc('set_labour_class_archived_if_current', { ...observed, p_archived: change.archived });
+  if (error) throw toAppError(error);
+}
+
 export async function setLabourCostEnabled(enabled: boolean): Promise<void> {
   const { error } = await supabase.rpc('save_labour_cost_settings', { p_enabled: enabled });
   if (error) throw toAppError(error);
@@ -91,11 +120,7 @@ export async function saveLabourRate(i: LabourRateInput): Promise<string> {
   const problem = validateRateInput(i);
   if (problem) throw new AppError(problem, 'validation');
   const { data, error } = await supabase.rpc('save_labour_cost_rate', {
-    p: {
-      subject_kind: i.subjectKind, person_id: i.subjectKind === 'person' ? i.personId : null, role_key: i.subjectKind === 'role' ? i.roleKey : null,
-      class_id: i.classId, basis: i.basis, amount: i.amount.trim(), overtime_multiplier: i.overtimeMultiplier, day_hours: i.dayHours,
-      month_hours: i.monthHours, effective_from: i.effectiveFrom, effective_to: i.effectiveTo || null,
-    },
+    p: rateValues(i),
   });
   if (error) throw toAppError(error);
   return String(data);
@@ -149,7 +174,7 @@ export async function saveLabourClassAssignment(i: LabourClassAssignmentInput): 
   const problem = validateAssignmentInput(i);
   if (problem) throw new AppError(problem, 'validation');
   const { data, error } = await supabase.rpc('save_labour_class_assignment', {
-    p: { worker_id: i.workerId, class_id: i.classId, effective_from: i.effectiveFrom, effective_to: i.effectiveTo || null },
+    p: assignmentValues(i),
   });
   if (error) throw toAppError(error);
   return String(data);
@@ -162,5 +187,71 @@ export async function endLabourClassAssignment(id: string, endDate: string): Pro
 
 export async function archiveLabourClassAssignment(id: string): Promise<void> {
   const { error } = await supabase.rpc('archive_labour_class_assignment', { p_id: id });
+  if (error) throw toAppError(error);
+}
+
+type IntervalAction<Row, Input> = { observed: Row[] } & (
+  | { action: 'save'; input: Input }
+  | { action: 'end'; row: Row; endDate: string }
+  | { action: 'archive'; row: Row }
+);
+export type LabourIntervalChange =
+  | ({ kind: 'rate' } & IntervalAction<LabourRate, LabourRateInput>)
+  | ({ kind: 'assignment' } & IntervalAction<LabourClassAssignment, LabourClassAssignmentInput>);
+
+function overlaps(row: LabourClassAssignmentInput | LabourRateInput, target: LabourClassAssignmentInput | LabourRateInput, end?: string) {
+  const until = target.effectiveTo && end && end > target.effectiveTo ? end : target.effectiveTo;
+  return (!until || row.effectiveFrom <= until) && (!row.effectiveTo || row.effectiveTo >= target.effectiveFrom);
+}
+
+function rateValues(i: LabourRateInput) {
+  return {
+    subject_kind: i.subjectKind, person_id: i.subjectKind === 'person' ? i.personId : null, role_key: i.subjectKind === 'role' ? i.roleKey : null,
+    class_id: i.classId, basis: i.basis, amount: i.amount.trim(), overtime_multiplier: i.overtimeMultiplier, day_hours: i.dayHours,
+    month_hours: i.monthHours, effective_from: i.effectiveFrom, effective_to: i.effectiveTo || null,
+  };
+}
+function assignmentValues(i: LabourClassAssignmentInput) {
+  return { worker_id: i.workerId, class_id: i.classId, effective_from: i.effectiveFrom, effective_to: i.effectiveTo || null };
+}
+const observedRate = (r: LabourRate) => ({ ...rateValues(r), id: r.id, person_id: r.personId, role_key: r.roleKey });
+const observedAssignment = (r: LabourClassAssignment) => ({ ...assignmentValues(r), id: r.id });
+
+/** Compare the interval set seen when the form opened. Never replace a stale observation with a later read. */
+export async function applyLabourInterval(change: LabourIntervalChange): Promise<void> {
+  const end = change.action === 'end' ? change.endDate : undefined;
+  if (change.kind === 'rate') {
+    const target = change.action === 'save' ? change.input : change.row;
+    const intervals = change.observed.filter(r => r.subjectKind === target.subjectKind &&
+      (target.subjectKind === 'person' ? r.personId === target.personId :
+        target.subjectKind === 'role' ? r.roleKey === target.roleKey : r.classId === target.classId) &&
+      overlaps(r, target, end)).map(observedRate);
+    if (change.action === 'save') {
+      const problem = validateRateInput(change.input);
+      if (problem) throw new AppError(problem, 'validation');
+      const { error } = await supabase.rpc('save_labour_rate_if_current', { p: rateValues(change.input), p_expected: intervals });
+      if (error) throw toAppError(error);
+      return;
+    }
+    const args = { p_expected: observedRate(change.row), p_expected_intervals: intervals };
+    const { error } = change.action === 'end'
+      ? await supabase.rpc('end_labour_rate_if_current', { ...args, p_end: change.endDate })
+      : await supabase.rpc('archive_labour_rate_if_current', args);
+    if (error) throw toAppError(error);
+    return;
+  }
+  const target = change.action === 'save' ? change.input : change.row;
+  const intervals = change.observed.filter(r => r.workerId === target.workerId && overlaps(r, target, end)).map(observedAssignment);
+  if (change.action === 'save') {
+    const problem = validateAssignmentInput(change.input);
+    if (problem) throw new AppError(problem, 'validation');
+    const { error } = await supabase.rpc('save_labour_assignment_if_current', { p: assignmentValues(change.input), p_expected: intervals });
+    if (error) throw toAppError(error);
+    return;
+  }
+  const args = { p_expected: observedAssignment(change.row), p_expected_intervals: intervals };
+  const { error } = change.action === 'end'
+    ? await supabase.rpc('end_labour_assignment_if_current', { ...args, p_end: change.endDate })
+    : await supabase.rpc('archive_labour_assignment_if_current', args);
   if (error) throw toAppError(error);
 }

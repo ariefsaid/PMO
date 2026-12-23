@@ -6,6 +6,7 @@ import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { ExportButton } from '@/src/components/export';
+import { ListPage } from '@/src/components/templates/ListPage';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { ErpLinkRow, ErpPurchaseRow } from '@/src/lib/repositories/erpPurchases';
@@ -26,6 +27,8 @@ export interface ErpOrphansSectionProps {
   projectNames?: ReadonlyMap<string, string>;
   /** Distinguishes the project-tab table from the org-wide one (saved column widths). */
   tableId?: string;
+  /** Place the org-wide export in the enclosing list header. */
+  embedExportInHeader?: boolean;
 }
 
 /** What a link call made and what it refused — shown above the list (FR-PFE-023, review 1). */
@@ -155,7 +158,7 @@ const OrphansTable = React.memo<{
 ));
 
 /** FR-PFE-041 — ERPNext documents not yet in a purchase: one "Link…" action per row, plus bulk link / new purchase. */
-export const ErpOrphansSection: React.FC<ErpOrphansSectionProps> = ({ rows, projectId, canLink, projectNames, tableId }) => {
+export const ErpOrphansSection: React.FC<ErpOrphansSectionProps> = ({ rows, projectId, canLink, projectNames, tableId, embedExportInHeader = false }) => {
   const { t } = useTranslation('finance');
   const navigate = useNavigate();
   // The mutation's `mutateAsync` is stable across renders; the mutation OBJECT is not, so take the
@@ -325,7 +328,13 @@ export const ErpOrphansSection: React.FC<ErpOrphansSectionProps> = ({ rows, proj
       { key: 'currency', header: t('erpPurchases.column.currency', 'Currency'), cell: () => null, exportValue: (r: ErpPurchaseRow) => r.currency ?? '' },
     ] : [column]), [columns, t]);
 
-  return (
+  const exportButton = projectId === undefined && projectNames ? <ExportButton
+    rows={rows}
+    columns={exportColumns}
+    entity={t('erpPurchases.exportEntity', 'ERP documents')}
+    label={t('erpPurchases.exportList', 'Export list')}
+  /> : null;
+  const content = (
     <div>
       {canLink && rows.length > 0 && (
         // Always mounted (review 10): selecting never shifts the list, and select-all works on phone cards too.
@@ -366,14 +375,7 @@ export const ErpOrphansSection: React.FC<ErpOrphansSectionProps> = ({ rows, proj
           )}
         </div>
       )}
-      {projectId === undefined && projectNames && <div className="mb-3 flex justify-end">
-        <ExportButton
-          rows={rows}
-          columns={exportColumns}
-          entity={t('erpPurchases.exportEntity', 'ERP documents')}
-          label={t('erpPurchases.exportList', 'Export list')}
-        />
-      </div>}
+      {!embedExportInHeader && exportButton && <div className="mb-3 flex justify-end">{exportButton}</div>}
       {outcome && <OutcomeNotice outcome={outcome} />}
       <SelectionStoreContext.Provider value={selectStore}>
         <OrphansTable
@@ -398,6 +400,9 @@ export const ErpOrphansSection: React.FC<ErpOrphansSectionProps> = ({ rows, proj
       )}
     </div>
   );
+  return embedExportInHeader && exportButton ? (
+    <ListPage hideHeader title="" exportImport={{ content: exportButton }}>{content}</ListPage>
+  ) : content;
 };
 
 /** Review 1: say what was made (with a way to open it) and what was not, in plain words. */

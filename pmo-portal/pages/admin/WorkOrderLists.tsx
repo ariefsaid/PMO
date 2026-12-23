@@ -1,3 +1,5 @@
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
+import { useSettingsListDrafts } from './useSettingsListDrafts';
 import { Table } from '@/src/components/shadcn/table';
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -50,11 +52,27 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
   const archive = useMutation({ mutationFn: (id: string) => workOrderListRepository.archive(kind, id), onSuccess: invalidate });
 
   const title = kind === 'area' ? t('workOrders:lists.areaTitle', 'Work order areas') : t('workOrders:lists.groupTitle', 'Work order groups');
-  const rows = (query.data ?? []).filter((row) => !row.archived_at);
-  const addButton = canCreate && <Button variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrders:lists.add', 'Add')}</Button>;
+  const persisted = (query.data ?? []).filter((row) => !row.archived_at);
+  const drafts = useSettingsListDrafts<WorkOrderListEntry, WorkOrderListInput>(persisted, {
+    canCreate, canEdit, canArchive, refusals,
+    loading: query.isError || !query.data, refreshing: query.isFetching, busy: save.isPending || archive.isPending,
+    conflict: t('administration:pageSave.listConflict', 'This entry changed or was removed. Reset the draft and review the current list.'),
+    unavailable: t('administration:pageSave.listUnavailable', 'This change cannot be saved while the list or permission is unavailable.'),
+    makeRow: (id, input) => ({ id, archived_at: null, ...input }),
+    write: save.mutateAsync,
+    archive: archive.mutateAsync,
+  });
+  const rows = drafts.rows;
+  const addButton = canCreate && <Button disabled={drafts.saving || query.isError || !query.data || query.isFetching} variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrders:lists.add', 'Add')}</Button>;
 
   const runArchive = async () => {
     if (!archiveFor) return;
+    if (!canArchive || query.isError || !query.data || query.isFetching || save.isPending || archive.isPending || drafts.saving) return;
+    if (drafts.deferred) {
+      drafts.archive(archiveFor);
+      setArchiveFor(null);
+      return;
+    }
     try {
       await archive.mutateAsync(archiveFor.id);
       toast(t('workOrders:lists.archived', 'Archived'), archiveFor.name, 'success');
@@ -71,9 +89,8 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
     </div>
     <div className="min-w-0 space-y-3">
     {rows.length > 0 && addButton}
-    {query.isError ? (
-      <ListState variant="error" title={t('workOrders:lists.loadError', "Couldn't load the list")} onRetry={() => void query.refetch()} />
-    ) : !query.data ? (
+    {query.isError && <ListState variant="error" title={t('workOrders:lists.loadError', 'The list could not be loaded.')} onRetry={() => void query.refetch()} />}
+    {!query.data && !drafts.changes.size ? (
       <ListState variant="loading" rows={2} />
     ) : rows.length === 0 ? (
       <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -86,18 +103,25 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
           <tr className="text-left text-muted-foreground">
             <th scope="col" className="py-2 pr-4 font-normal">{t('workOrders:lists.code', 'Code')}</th>
             <th scope="col" className="py-2 pr-4 font-normal">{t('workOrders:lists.name', 'Name')}</th>
-            {(canEdit || canArchive) && <th scope="col" className="py-2 font-normal"><span className="sr-only">{t('workOrders:lists.actions', 'Actions')}</span></th>}
+            {(canEdit || canArchive || drafts.changes.size > 0) && <th scope="col" className="py-2 font-normal"><span className="sr-only">{t('workOrders:lists.actions', 'Actions')}</span></th>}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className="border-t border-border">
-              <td className="py-2 pr-4 font-medium">{row.code}</td>
+              <td className="py-2 pr-4 font-medium">{row.code}
+                {drafts.changes.has(row.id) && <span className="block text-control text-muted-foreground">
+                  {drafts.changes.get(row.id)?.kind === 'archive' ? t('administration:pageSave.pendingArchive', 'Will be archived') : t('administration:pageSave.changed', 'Changed')}
+                </span>}
+                {drafts.conflict(row.id) && <span role="alert" className="block text-destructive-text">{t('administration:pageSave.listConflict', 'This entry changed or was removed. Reset the draft and review the current list.')}</span>}
+                {!drafts.conflict(row.id) && drafts.changes.get(row.id)?.error && <span role="alert" className="block text-destructive-text">{drafts.changes.get(row.id)?.error}</span>}
+              </td>
               <td className="py-2 pr-4">{row.name}{row.description ? <span className="block text-muted-foreground">{row.description}</span> : null}</td>
-              {(canEdit || canArchive) && <td className="py-2 text-right">
+              {(canEdit || canArchive || drafts.changes.size > 0) && <td className="py-2 text-right">
                 <div className="flex justify-end gap-1.5">
-                  {canEdit && <Button variant="ghost" size="sm" aria-label={t('workOrders:lists.editLabel', 'Edit {{name}}', { name: row.name })} onClick={() => setForm({ mode: 'edit', row })}>{t('workOrders:lists.edit', 'Edit')}</Button>}
-                  {canArchive && <Button variant="ghost" size="sm" aria-label={t('workOrders:lists.archiveLabel', 'Archive {{name}}', { name: row.name })} onClick={() => setArchiveFor(row)}>{t('workOrders:lists.archive', 'Archive')}</Button>}
+                  {drafts.changes.has(row.id) && <Button disabled={drafts.saving} variant="ghost" size="sm" onClick={() => drafts.remove(row.id)}>{t('administration:pageSave.reset', 'Reset')}</Button>}
+                  {canEdit && drafts.changes.get(row.id)?.kind !== 'archive' && <Button disabled={drafts.saving} variant="ghost"  size="sm" aria-label={t('workOrders:lists.editLabel', 'Edit {{name}}', { name: row.name })} onClick={() => setForm({ mode: 'edit', row })}>{t('workOrders:lists.edit', 'Edit')}</Button>}
+                  {canArchive && !drafts.changes.has(row.id) && <Button disabled={drafts.saving} variant="ghost"  size="sm" aria-label={t('workOrders:lists.archiveLabel', 'Archive {{name}}', { name: row.name })} onClick={() => setArchiveFor(row)}>{t('workOrders:lists.archive', 'Archive')}</Button>}
                 </div>
               </td>}
             </tr>
@@ -106,9 +130,17 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
       </Table>
     )}
     </div>
-    {form && <EntryForm kind={kind} target={form} pending={save.isPending} refusals={refusals}
+    {form && <EntryForm kind={kind} target={form} pending={save.isPending || drafts.saving} refusals={refusals}
       onClose={() => setForm(null)}
       onSave={async (input) => {
+        if ((form.mode === 'create' ? !canCreate : !canEdit) || query.isError || !query.data || query.isFetching || save.isPending || archive.isPending || drafts.saving) {
+          throw new Error(t('administration:pageSave.listUnavailable', 'This change cannot be saved while the list or permission is unavailable.'));
+        }
+        if (drafts.deferred) {
+          drafts.edit(form, input);
+          setForm(null);
+          return;
+        }
         await save.mutateAsync({ target: form, input });
         toast(t('workOrders:lists.saved', 'Saved'), input.name, 'success');
         setForm(null);
@@ -140,16 +172,18 @@ const EntryForm: React.FC<{
   const nameError = input.name.length > LIST_NAME_MAX ? t('workOrders:lists.tooLong', 'Use {{max}} characters or fewer.', { max: LIST_NAME_MAX }) : undefined;
   const descriptionError = (input.description ?? '').length > LIST_DESCRIPTION_MAX ? t('workOrders:lists.tooLong', 'Use {{max}} characters or fewer.', { max: LIST_DESCRIPTION_MAX }) : undefined;
   const unchanged = target.mode === 'edit' && input.code === target.row.code && input.name === target.row.name && (input.description ?? '') === (kind === 'area' ? (target.row.description ?? '') : '');
-  const invalid = !input.code || !input.name || Boolean(codeError || nameError || descriptionError) || unchanged;
+  const missing = !input.code || !input.name || unchanged;
+  const wrongFormat = Boolean(codeError || nameError || descriptionError); // shown at its field; the primary stays enabled and the press moves focus there
   return <EntityFormModal open
     title={target.mode === 'create' ? t('workOrders:lists.addTitle', 'Add an entry') : t('workOrders:lists.editTitle', 'Edit entry')}
     submitLabel={target.mode === 'create' ? t('workOrders:lists.add', 'Add') : t('workOrders:lists.save', 'Save')}
-    submitDisabled={invalid || pending} loading={pending}
+    submitDisabled={missing || pending} loading={pending}
     dirty={input.code !== initial.code || input.name !== initial.name || (input.description ?? '') !== (kind === 'area' ? initial.description : '')} submitError={submitError}
     onClose={onClose}
     onSubmit={(e) => {
       e.preventDefault();
-      if (invalid) return;
+      if (missing) return;
+      if (wrongFormat) { focusFirstInvalid(); return; }
       setSubmitError(null);
       onSave(input).catch((error: unknown) => setSubmitError(classifyMutationError(error, refusals)));
     }}>

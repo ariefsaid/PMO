@@ -9,6 +9,7 @@ import type { ListColumnsConfig } from './useColumnVisibility';
 
 export type ColumnChooserProps = Omit<ListColumnsConfig, 'hidden'> & {
   className?: string;
+  compact?: boolean;
 };
 
 /**
@@ -21,6 +22,7 @@ export const ColumnChooser: React.FC<ColumnChooserProps> = ({
   onChange,
   onReset,
   pending,
+  compact,
   className,
 }) => {
   const { t } = useTranslation('ui');
@@ -44,6 +46,7 @@ export const ColumnChooser: React.FC<ColumnChooserProps> = ({
             variant="outline"
             size="sm"
             data-testid="list-columns-button"
+            title={compact ? t('table.columns', 'Columns') : undefined}
             disabled={pending}
             aria-busy={pending ? 'true' : undefined}
             className={cn('shrink-0', className)}
@@ -51,15 +54,7 @@ export const ColumnChooser: React.FC<ColumnChooserProps> = ({
         }
       >
         <Icon name="cols" />
-        <span>{t('table.columns', 'Columns')}</span>
-        {hiddenCount > 0 && (
-          <span
-            data-testid="list-columns-hidden-count"
-            className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-secondary px-1 text-support font-semibold tabular text-muted-foreground"
-          >
-            {columns.length - hiddenCount}/{columns.length}
-          </span>
-        )}
+        <span className={compact ? 'sr-only' : undefined}>{t('table.columns', 'Columns')}</span>
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={4} collisionPadding={12} className="z-50">

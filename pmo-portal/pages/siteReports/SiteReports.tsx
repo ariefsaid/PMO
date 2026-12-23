@@ -25,6 +25,7 @@ import {
 import type { DsrListFilter, DsrStatus } from '@/src/lib/db/dailySiteReports';
 
 import { DataTable } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 /**
  * `/site-reports` (#1522) on the assembled list block (#3278, #3284 phase B): the block draws the header, the
  * view pills, the chips, the Group control, the Columns chooser, the Export & import menu and "Showing n of
@@ -43,6 +44,7 @@ const SiteReports: React.FC = () => {
   const crewId = params.get('crew') ?? '';
   const crews = useCrews();
   const page = Math.max(0, Number(params.get('page') ?? '0') || 0);
+  const [pageSize, setPageSize] = usePageSize(DSR_PAGE_SIZE);
   const [newOpen, setNewOpen] = useState(false);
   const [groupMode, setGroupMode] = useState('workOrder');
   const status = (SITE_REPORT_STATUSES as string[]).includes(params.get('status') ?? '')
@@ -52,7 +54,7 @@ const SiteReports: React.FC = () => {
   // A PM's own-project check happens per record; at list level the role decides whether the doorway shows.
   const asOwnPm = { realRole, builtInRoleKey, dailyReportValidateRoles, currentUserId: userId, record: { project_manager_id: userId } };
   const mayEnter = can('create', 'dailySiteReport', asOwnPm);
-  const filter = useMemo<DsrListFilter>(() => ({ ...(status ? { status } : {}), ...(crewId ? { crewId } : {}) }), [status, crewId]);
+  const filter = useMemo<DsrListFilter>(() => ({ ...(status ? { status } : {}), ...(crewId ? { crewId } : {}), ...(pageSize === DSR_PAGE_SIZE ? {} : { pageSize }) }), [status, crewId, pageSize]);
   const mayValidate = can('approve', 'dailySiteReport', { ...asOwnPm, record: { ...asOwnPm.record, author_id: null } });
   const list = useDailySiteReports(filter, page);
   const queueData = useDsrValidationQueue(mayValidate).data;
@@ -87,8 +89,8 @@ const SiteReports: React.FC = () => {
   const exportColumns = useMemo(() => siteReportColumns(t, stockFlags), [t, stockFlags]);
   const columnVisibility = useColumnVisibility('siteReports', columns, userId ?? undefined);
   const totalInView = counts ? (status ? counts[status] : SITE_REPORT_STATUSES.reduce((n, k) => n + counts[k], 0)) : undefined;
-  const exactTotal = reports?.hasMore && totalInView !== undefined && totalInView <= (page + 1) * DSR_PAGE_SIZE
-    ? undefined : totalInView ?? (reports && !reports.hasMore ? page * DSR_PAGE_SIZE + reports.rows.length : undefined);
+  const exactTotal = reports?.hasMore && totalInView !== undefined && totalInView <= (page + 1) * pageSize
+    ? undefined : totalInView ?? (reports && !reports.hasMore ? page * pageSize + reports.rows.length : undefined);
 
   return (
     <ListPage
@@ -111,7 +113,7 @@ const SiteReports: React.FC = () => {
         value: status ?? '',
         onChange: (next) => setParam('status', next || null),
         ariaLabel: t('list.status', 'Status'),
-        semantics: 'toggle',
+        semantics: 'menu',
       }}
       filterBuilder={crewOptions.length === 0 ? undefined : (
         <ListFilterChips
@@ -137,7 +139,7 @@ const SiteReports: React.FC = () => {
         {list.isPending ? (
           <ListState variant="loading" rows={4} />
         ) : list.isError ? (
-          <ListState variant="error" title={t('list.error', "Couldn't load reports")} onRetry={() => void list.refetch()} />
+          <ListState variant="error" title={t('list.error', 'Reports could not be loaded.')} onRetry={() => void list.refetch()} />
         ) : list.data.rows.length === 0 ? (
           page > 0 ? (
             <ListState variant="empty" icon="reports" title={t('list.emptyPage', 'No reports on this page')}
@@ -162,12 +164,15 @@ const SiteReports: React.FC = () => {
                 columns={columns}
                 hiddenColumns={columnVisibility.hiddenColumns}
                 groupBy={groupMode === 'none' ? undefined : (r) => siteReportGroupOf(groupMode, r, t) ?? ''}
+                groupLabel={groupMode === 'none' ? undefined : (key) => <span className="whitespace-normal break-words">
+                  {key}<span className="ml-2 font-normal text-muted-foreground">{list.data.rows.filter((r) => (siteReportGroupOf(groupMode, r, t) ?? '') === key).length}</span>
+                </span>}
               />
             </div>
           </>
         )}
-        {!list.isPending && !list.isError && list.data && <WindowPaginationFooter page={page + 1} pageSize={DSR_PAGE_SIZE} shown={list.data.rows.length}
-          total={exactTotal} hasMore={list.data.hasMore} onPageChange={(next) => setParam('page', String(next - 1))} />}
+        {!list.isPending && !list.isError && list.data && <WindowPaginationFooter page={page + 1} pageSize={pageSize} shown={list.data.rows.length}
+          total={exactTotal} hasMore={list.data.hasMore} onPageChange={(next) => setParam('page', String(next - 1))} onPageSizeChange={setPageSize} />}
       </section>
 
       {newOpen && <NewSiteReportDialog onClose={() => setNewOpen(false)} onCreated={(id) => navigate(`/site-reports/${id}`)} />}

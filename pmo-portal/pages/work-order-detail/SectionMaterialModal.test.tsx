@@ -1,5 +1,6 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
@@ -64,7 +65,7 @@ describe('SectionMaterialModal (FR-WOS-013)', () => {
     await mount();
     const list = screen.getByTestId('wos-allocations');
     expect(list.textContent).toContain('Cable');
-    expect(list.textContent).toContain('60.000 m');
+    expect(list.textContent).toContain('60 m');
     expect(list.textContent).not.toContain('Pipe');
     await userEvent.click(screen.getByRole('combobox', { name: 'Item' }));
     expect(await screen.findByRole('option', { name: /Pipe/ })).toHaveTextContent('PIP · m');
@@ -77,12 +78,42 @@ describe('SectionMaterialModal (FR-WOS-013)', () => {
     h.allocations = [{ id: 'a2', sectionId: 's2', itemId: 'i2', quantity: '30.000' }];
     await mount();
     await pickItem(/Pipe/);
-    expect(screen.getByText(/Work-order plan 100.000; planned on other sections 30.000; room 70.000/)).toBeTruthy();
+    expect(screen.getByText(/Work-order plan 100; planned on other sections 30; room 70/)).toBeTruthy();
     await userEvent.type(screen.getByLabelText('Planned quantity'), '40');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(h.set).toHaveBeenCalledWith({ sectionId: 's1', itemId: 'i2', quantity: '40' });
     expect(screen.getByRole('combobox', { name: 'Item' })).not.toHaveTextContent('Pipe');
     expect(screen.getByLabelText('Planned quantity')).toHaveValue('');
+  });
+
+  it('shows planned quantities in the person\'s number format, so 92 never reads as 92.000', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    h.allocations = [{ id: 'a1', sectionId: 's1', itemId: 'i1', quantity: '92.000' }];
+    await mount();
+    expect(screen.getByTestId('wos-allocations')).toHaveTextContent(/92 /);
+    expect(screen.getByTestId('wos-allocations')).not.toHaveTextContent('92.000');
+  });
+
+  it.each([['id-ID', '40,5', '40.5'], ['id-ID', '1.000', '1000'], ['en-US', '1,000.5', '1000.5']])('%s: a quantity typed "%s" is written as %s', async (numberLocale, typed, posted) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    await mount();
+    await pickItem(/Cable/);
+    await userEvent.type(screen.getByLabelText('Planned quantity'), typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(h.set).toHaveBeenCalledWith(expect.objectContaining({ quantity: posted }));
+  });
+
+  it.each([['id-ID', '40.5'], ['en-US', '40,5']])('%s: a quantity typed in the other convention ("%s") is refused beside the field', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    await mount();
+    await pickItem(/Cable/);
+    await userEvent.type(screen.getByLabelText('Planned quantity'), typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(h.set).not.toHaveBeenCalled();
+    expect(await screen.findByText('Enter a quantity above zero, with up to 3 decimals.')).toBeTruthy();
   });
 
   it('refuses a malformed or zero quantity before asking the database', async () => {
@@ -152,7 +183,7 @@ describe('SectionMaterialModal (FR-WOS-013)', () => {
     it('ignores Retry while the read is already fetching', async () => {
       h.alloc = { ...failed, fetchStatus: 'fetching' };
       await mount();
-      const retry = screen.getByRole('button', { name: 'Updating…' });
+      const retry = screen.getByRole('button', { name: 'Trying again…' });
       expect(retry).toHaveAttribute('aria-disabled', 'true');
       await userEvent.click(retry);
       expect(h.refetch.alloc).not.toHaveBeenCalled();
@@ -168,13 +199,13 @@ describe('SectionMaterialModal (FR-WOS-013)', () => {
       h.allocations = [{ id: 'a1', sectionId: 's1', itemId: 'i1', quantity: '60.000' }];
       h.items = { data: undefined, isPending: true, fetchStatus: 'fetching' };
       const { unmount } = await mount();
-      expect(screen.getByTestId('wos-allocations').textContent).toContain('60.000');
+      expect(screen.getByTestId('wos-allocations').textContent).toContain('60');
       expect(screen.getByTestId('wos-allocations').textContent).toContain('Loading item…');
       expect(screen.getByTestId('wos-allocations').textContent).not.toContain('—');
       unmount();
       h.items = {}; h.units = failed;
       await mount();
-      expect(screen.getByTestId('wos-allocations').textContent).toContain('60.000 unit unavailable');
+      expect(screen.getByTestId('wos-allocations').textContent).toContain('60 unit unavailable');
       await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(h.refetch.units).toHaveBeenCalledTimes(1);
       expect(h.refetch.alloc).not.toHaveBeenCalled();
@@ -214,7 +245,7 @@ it('keeps the quantity and names an unavailable item and unit after a successful
   await mount();
   const row = screen.getByTestId('wos-allocations');
   expect(row).toHaveTextContent('Item unavailable');
-  expect(row).toHaveTextContent('60.000 unit unavailable');
+  expect(row).toHaveTextContent('60 unit unavailable');
   expect(row).not.toHaveTextContent('no-longer-listed');
   expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
 });

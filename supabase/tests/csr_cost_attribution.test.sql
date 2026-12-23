@@ -78,7 +78,8 @@ select throws_ok($$ insert into stock_documents (org_id, number, kind, status, w
   'AC-CSR-021 an INSERT of a central receive naming a work order is refused');
 
 -- AC-CSR-020 re-point: a Draft receive naming a work order of P1, moved to a central warehouse by save_stock_draft.
-update stock_documents set work_order_id = '25850000-0000-0000-0000-000000000401' where id = '25850000-0000-0000-0000-000000000816';
+-- The draft's date is recent: save_stock_draft keeps it, and an Engineer cannot save a draft dated over 31 days back (STK_BACKDATE, 0413 stock_assert_dates). #3631
+update stock_documents set work_order_id = '25850000-0000-0000-0000-000000000401', occurred_on = current_date - 2 where id = '25850000-0000-0000-0000-000000000816';
 create or replace function pg_temp._as(p_uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
 $$;

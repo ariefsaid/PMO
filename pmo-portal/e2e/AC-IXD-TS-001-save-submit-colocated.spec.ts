@@ -35,11 +35,15 @@ const PROJECT_NAME = 'Acme Internal Platform';
 async function stepToEmptyWeek(page: Page, maxWeeks = 30): Promise<void> {
   for (let attempt = 0; attempt < maxWeeks; attempt++) {
     await expect(page.getByTestId('timesheets-loading')).not.toBeVisible({ timeout: 15_000 });
-    const addProject = page.getByLabel('Add a project');
-    const gridRow = page.locator('tbody tr').first();
+    const addProject = page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' });
+    // The grid body also holds the empty line and the "Add row" line, so count only real rows:
+    // each carries a row total. An empty editable week shows the empty line inside the grid.
+    const gridRow = page.locator('[data-testid^="tsgrid-row-total-"]').first();
+    const emptyLine = page.getByTestId('timesheets-empty');
     const addVisible = await addProject.isVisible().catch(() => false);
     const hasRows = await gridRow.isVisible().catch(() => false);
-    if (addVisible && !hasRows) return;
+    const emptyVisible = await emptyLine.isVisible().catch(() => false);
+    if (addVisible && emptyVisible && !hasRows) return;
     await page.getByRole('button', { name: /next week/i }).click();
     await page.waitForTimeout(400);
   }
@@ -49,7 +53,7 @@ async function stepToEmptyWeek(page: Page, maxWeeks = 30): Promise<void> {
 async function fillHourCell(page: Page, projectName: string, dayLabel: string, value: string): Promise<void> {
   const input = page.locator('tbody tr')
     .filter({ hasText: projectName })
-    .getByRole('textbox', { name: new RegExp(`${projectName}, ${dayLabel} hours`, 'i') });
+    .getByRole('textbox', { name: new RegExp(`${projectName}.*Project level.*No discipline.*${dayLabel} hours`, 'i') });
   await expect(input).toBeVisible({ timeout: 10_000 });
   await expect(input).toBeEnabled();
   await input.fill(value);
@@ -71,16 +75,20 @@ test('AC-IXD-TS-001 engineer saves (stays editable) then submits a week — Save
   const footer = page.getByTestId('timesheets-footer');
   await expect(footer).toBeVisible({ timeout: 10_000 });
   const saveBtn = footer.getByRole('button', { name: /^save draft$/i });
-  const submitBtn = footer.getByRole('button', { name: /submit week/i });
+  const submitBtn = footer.getByRole('button', { name: /^submit (.* hours for )?week/i });
   await expect(saveBtn).toBeVisible();
   await expect(submitBtn).toBeVisible();
   await expect(submitBtn).toBeDisabled();
-  await expect(footer.getByText(/enter hours to submit/i)).toBeVisible();
+  await expect(footer.getByText(/add a row and enter hours to submit/i)).toBeVisible();
 
   // ── Step 3: Enter hours on a project ────────────────────────────────────────
-  // An add-list keeps its placeholder after a pick, so pickComboboxOption would retry: pick once by hand.
+  // Open the row form, choose the project and confirm the new row.
+  await page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' }).click();
   await page.getByRole('combobox', { name: /^Add a project$/ }).click();
-  await page.getByRole('option', { name: /Acme Internal Platform/ }).click();
+  await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(PROJECT_NAME);
+  await page.getByRole('listbox').getByRole('option', { name: /Acme Internal Platform/ }).first().click();
+  await expect(page.getByRole('listbox')).toBeHidden();
+  await page.locator('#timesheets-new-row').getByRole('button', { name: 'Add this row' }).click();
   await expect(page.locator('tbody tr').filter({ hasText: PROJECT_NAME })).toBeVisible({ timeout: 5_000 });
   await fillHourCell(page, PROJECT_NAME, 'Mon', '8');
   await expect(page.getByTestId('tsgrid-grand-total')).toContainText('8');
@@ -94,7 +102,7 @@ test('AC-IXD-TS-001 engineer saves (stays editable) then submits a week — Save
   // is still an input; the weekly total reflects the persisted 8h; Draft pill shows.
   await expect(page.getByTestId('timesheets-save-status')).toHaveText('All changes saved', { timeout: 10_000 });
   await expect(page.locator('tbody tr').filter({ hasText: PROJECT_NAME })
-    .getByRole('textbox', { name: new RegExp(`${PROJECT_NAME}, Mon hours`, 'i') })).toBeVisible();
+    .getByRole('textbox', { name: new RegExp(`${PROJECT_NAME}.*Project level.*No discipline.*Mon hours`, 'i') })).toBeVisible();
   await expect(page.getByTestId('tsgrid-grand-total')).toContainText('8');
 
   // CW-6 (was AC-W3-N2): the approvals queue has ONE home at /approvals; Timesheets no longer
@@ -108,19 +116,17 @@ test('AC-IXD-TS-001 engineer saves (stays editable) then submits a week — Save
   await expect(submitBtn).toBeEnabled({ timeout: 10_000 });
   await submitBtn.click();
 
-  // Submit is a consequential state-lock — if the app confirms, click through it.
+  // Submit is a consequential state-lock and requires confirmation.
   const confirmDialog = page.getByRole('dialog');
-  const confirmVisible = await confirmDialog.waitFor({ state: 'visible', timeout: 2_000 }).then(() => true, () => false);
-  if (confirmVisible) {
-    await confirmDialog.getByRole('button', { name: /submit week/i }).click();
-    await expect(confirmDialog).not.toBeVisible({ timeout: 15_000 });
-  }
+  await expect(confirmDialog).toBeVisible();
+  await confirmDialog.getByRole('button', { name: /submit week/i }).click();
+  await expect(confirmDialog).not.toBeVisible({ timeout: 15_000 });
 
   // ── Step 6: Post-state — the week is read-only Submitted ─────────────────────
   await expect(page.getByText('Submitted', { exact: true })).toBeVisible({ timeout: 15_000 });
   // No editable hour inputs, no Add project, no Save, no Submit (read-only).
   await expect(page.locator('tbody input[type="text"]')).toHaveCount(0, { timeout: 10_000 });
-  await expect(page.getByLabel('Add a project')).not.toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId('timesheets-add-project-control')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^save draft$/i })).not.toBeVisible({ timeout: 5_000 });
-  await expect(page.getByRole('button', { name: /submit week/i })).not.toBeVisible({ timeout: 5_000 });
+  await expect(page.getByRole('button', { name: /^submit (.* hours for )?week/i })).not.toBeVisible({ timeout: 5_000 });
 });

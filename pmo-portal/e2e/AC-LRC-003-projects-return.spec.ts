@@ -1,6 +1,8 @@
 // @e2e-isolation: read-only — only navigates/asserts filter+search+scroll+return state; no DB write.
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { login } from './helpers';
+import { chooseStatus, expectStatus } from './support/statusFilter';
+import { returnTo } from './support/returnTo';
 
 /**
  * AC-LRC-003 (list-working-set-return, #682): a narrowed Projects list, opened record, and a
@@ -42,7 +44,7 @@ test(
     await waitReady(page);
 
     // ── Narrow: status=Ongoing, then a search ("Innovate") that removes Acme Internal Platform ─
-    await page.getByRole('tab', { name: /^Ongoing$/i }).click();
+    await chooseStatus(page, /^Ongoing$/i);
     await expect(page).toHaveURL(/[?&]filter=Ongoing/);
     await expect(page.getByText('Acme Internal Platform')).toBeVisible();
     await expect(page.getByText('Northwind ERP Rollout')).not.toBeVisible();
@@ -66,14 +68,11 @@ test(
     await expect(page.getByTestId('record-header')).toContainText('Innovate Corp HQ Fit-Out');
 
     // ── Desktop parent breadcrumb return ──────────────────────────────────────────────────────
-    await page
-      .getByRole('navigation', { name: /breadcrumb/i })
-      .getByRole('link', { name: /^projects$/i })
-      .click();
+    await returnTo(page, 'Projects');
     await expect(page).toHaveURL(/[?&]filter=Ongoing/, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=Innovate/);
     await waitReady(page);
-    await expect(page.getByRole('tab', { name: /^Ongoing$/i })).toHaveAttribute('aria-selected', 'true');
+    await expectStatus(page, /^Ongoing$/i);
     await expect(search).toHaveValue('Innovate');
     // The narrowed set came back: the current Projects presentation exposes each record as a card action.
     const projects = page.getByTestId('projects-table-container');
@@ -92,7 +91,7 @@ test(
     const mobileScrolledTop = await main.evaluate((el) => el.scrollTop);
     await page.getByTestId('projects-table-container').getByRole('link', { name: 'Innovate Corp HQ Fit-Out', exact: true }).click();
     await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+$/i, { timeout: 15_000 });
-    await page.getByRole('navigation', { name: /breadcrumb/i }).getByRole('link', { name: /^projects$/i }).click();
+    await returnTo(page, 'Projects');
     await expect(page).toHaveURL(/[?&]filter=Ongoing/, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=Innovate/);
     await waitReady(page);

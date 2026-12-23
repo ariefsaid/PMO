@@ -18,9 +18,13 @@ export interface ReasonDialogProps {
   label?: string;
   /** Override the default helper under the reason (who sees it). */
   helper?: string;
+  /** A hint inside the empty reason box. */
+  placeholder?: string;
   /** The evidence the decision rests on (who, what, how much), shown above the reason box. */
   context?: React.ReactNode;
   confirmLabel?: string;
+  /** Phone only: Cancel and the action sit side by side at the right. Off by default, so other pages keep the stacked sheet. */
+  actionsInlineOnMobile?: boolean;
   /** Confirm in flight: spinner, no close. */
   loading?: boolean;
   /** A failed write, shown under the reason box. */
@@ -43,8 +47,10 @@ export const ReasonDialog: React.FC<ReasonDialogProps> = ({
   title,
   label,
   helper,
+  placeholder,
   context,
   confirmLabel,
+  actionsInlineOnMobile = false,
   loading = false,
   error,
   onConfirm,
@@ -86,6 +92,7 @@ export const ReasonDialog: React.FC<ReasonDialogProps> = ({
       tone={kind === 'reject' ? 'destructive' : 'default'}
       title={title ?? words.title}
       confirmLabel={confirmLabel ?? words.confirm}
+      actionsInlineOnMobile={actionsInlineOnMobile}
       loading={loading}
       confirmDisabled={missing}
       initialFocus={() => wrapRef.current?.querySelector('textarea') ?? null}
@@ -104,6 +111,7 @@ export const ReasonDialog: React.FC<ReasonDialogProps> = ({
             id={fieldId}
             label={label ?? words.label}
             helper={helper ?? words.help}
+            placeholder={placeholder}
             required
             fullWidth
             rows={3}

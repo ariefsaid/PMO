@@ -92,7 +92,7 @@ const ProjectDrawdown: React.FC<ProjectDrawdownProps> = ({ projectId, className 
       ) : isError || !data ? (
         <ListState
           variant="error"
-          title={t('projectDetail.drawdown.error.title', "Couldn't load the drawdown")}
+          title={t('projectDetail.drawdown.error.title', 'The drawdown could not be loaded.')}
           sub={t(
             'projectDetail.drawdown.error.sub',
             'The committed total against this contract could not be read. Retry, or reopen the project.',

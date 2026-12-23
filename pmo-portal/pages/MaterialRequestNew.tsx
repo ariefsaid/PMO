@@ -1,11 +1,12 @@
+import { preventImplicitApproval } from '@/src/components/blocks/form/preventImplicitApproval';
 import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
 import { usePermission } from '@/src/auth/usePermission';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/src/auth/useAuth';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
-import { formatDay, formatInstantTime } from '@/src/lib/format';
+import { formatDay, formatInstantTime, normalizeTypedDecimal } from '@/src/lib/format';
 import { clearMaterialRequestDraft, loadMaterialRequestDraft, saveMaterialRequestDraft, watchSignOutForMaterialRequestDrafts } from './materialRequests/materialRequestDraftStore';
-import { trackFormOutcome, trackFormRetried, trackFormValidationFailed } from '@/src/lib/analytics';
+import { safeTrack, trackFormOutcome, trackFormRetried, trackFormValidationFailed, trackJobStarted } from '@/src/lib/analytics';
 import { PlanFigures } from './materialRequests/PlanFigures';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +15,10 @@ import { Combobox, DateField, SelectField, TextArea, TextField } from '@/src/com
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import { FormErrorStrip, FormLine } from '@/src/components/blocks/form';
+import { FormBar, FormErrorStrip, FormLine } from '@/src/components/blocks/form';
+import { FormCardTitle } from '@/src/components/blocks/form/FormBar';
+import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
+import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useOrgFxContext } from '@/src/hooks/useOrgFxContext';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -28,14 +32,14 @@ import { useMaterialRequestMinLead, useLinePlans, useMaterialRequest, useMateria
 import { useLiveSections, useSectionLinePlans } from '@/src/hooks/useWorkOrderSectionMaterials';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { draftLineErrors, hasNoPlan, linePlanStatus } from '@/src/lib/repositories/materialRequests';
-import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, parseQuantity, readQuantity, unitCostFieldText } from '@/src/lib/stockFormat';
 import { useRefusalText } from './materialRequests/useMaterialRequestText';
 import { UsageWarning } from './materialRequests/UsageWarning';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 
 interface FormLine { key: string; itemId: string; quantity: string; reason: string }
-/** A typed quantity (dot or decimal comma, 3 decimals at most) as the number to send; 0 when it is not a positive quantity. */
-const quantityOf = (raw: string): number => { const v = normalizeDecimal(raw); return isPositiveDecimal(v) ? Number(v) : 0; };
+/** A typed quantity read in the viewer's number convention (3 decimals at most) as the number to send; 0 when it is not a positive quantity. */
+const quantityOf = (raw: string): number => { const v = readQuantity(raw); return isPositiveDecimal(v) ? Number(v) : 0; };
 const newLine = (): FormLine => ({ key: crypto.randomUUID(), itemId: '', quantity: '', reason: '' });
 
 /**
@@ -79,6 +83,8 @@ const MaterialRequestNewPage: React.FC = () => {
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<FormLine[]>([newLine()]);
   const [seeded, setSeeded] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [blockedLeave, setBlockedLeave] = useState<(() => void) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const [clientRequestId] = useState(() => crypto.randomUUID());
@@ -88,8 +94,22 @@ const MaterialRequestNewPage: React.FC = () => {
   if (requestId && req && !seeded) {
     setSeeded(true);
     setProjectId(req.projectId); setWorkOrderId(req.workOrderId); setSectionId(req.sectionId ?? ''); setNeededBy(req.neededBy); setNote(req.note ?? ''); setToWarehouseId(req.toWarehouseId ?? '');
-    setLines(req.lines.map((l) => ({ key: l.id, itemId: l.itemId, quantity: String(l.quantity), reason: l.overPlanReason ?? '' })));
+    setLines(req.lines.map((l) => ({ key: l.id, itemId: l.itemId, quantity: unitCostFieldText(String(l.quantity)), reason: l.overPlanReason ?? '' })));
   }
+
+  const dirty = !saved && (requestId
+    ? Boolean(req && (
+      projectId !== req.projectId
+      || workOrderId !== req.workOrderId
+      || sectionId !== (req.sectionId ?? '')
+      || (pickedNeededBy ?? '') !== req.neededBy
+      || toWarehouseId !== (req.toWarehouseId ?? '')
+      || note !== (req.note ?? '')
+      || lines.length !== req.lines.length
+      || lines.some((l, i) => l.itemId !== req.lines[i]?.itemId || parseQuantity(l.quantity) !== String(req.lines[i]?.quantity ?? '') || l.reason !== (req.lines[i]?.overPlanReason ?? ''))
+    ))
+    : Boolean(projectId || workOrderId || sectionId || pickedNeededBy || toWarehouseId || note || lines.some((l) => l.itemId || l.quantity || l.reason)));
+  const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: (leave) => setBlockedLeave(() => leave) });
 
   // #3581: a NEW request survives an interruption. The kept copy is per organisation, user and sign-in (see the store), restored
   // once on arrival with a notice that says so, refreshed on every change and removed when the request is saved or the person starts over.
@@ -174,9 +194,10 @@ const MaterialRequestNewPage: React.FC = () => {
   }));
   // Checks the server also makes (MRQ_INVALID), caught here so the person sees which line and why.
   const extraErrors = lines.map((l, i): 'duplicateItem' | 'quantityDecimals' | 'wholeOnly' | undefined => {
-    const v = normalizeDecimal(l.quantity);
+    const v = readQuantity(l.quantity);
     if (l.itemId && lines.findIndex((x) => x.itemId === l.itemId) !== i) return 'duplicateItem';
-    if (/^\d+\.\d{4,}$/.test(v)) return 'quantityDecimals';
+    const wide = normalizeTypedDecimal(l.quantity.trim(), 12);
+    if (wide !== null && /^\d+\.\d{4,}$/.test(wide)) return 'quantityDecimals';
     const unitId = items?.find((x) => x.id === l.itemId)?.unit_id;
     if (isPositiveDecimal(v) && unitId && wholeByUnit.get(unitId) && !isWholeQuantity(v)) return 'wholeOnly';
     return undefined;
@@ -184,10 +205,13 @@ const MaterialRequestNewPage: React.FC = () => {
   // A failed or loading section read is missing information, not an unplanned request: hold the send, keep the draft.
   const sectionPlanMissing = Boolean(sectionId) && (sectionPlans.isPending || sectionPlans.isError);
   const complete = !sectionPlanMissing && warehousesReady && locations.length > 0 && extraErrors.every((e) => !e) && Boolean(workOrderId) && (locations.length === 1 || Boolean(destination)) && Boolean(neededBy) && lines.every((l) => l.itemId) && planReady && Object.keys(errors).length === 0;
+  const busy = m.saveDraft.isPending || m.submit.isPending;
+  const planFailed = plans.isError || (Boolean(sectionId) && sectionPlans.isError);
+  const planLoading = plans.isPending || (Boolean(sectionId) && sectionPlans.isPending);
 
-  // Why Send is unavailable, said beside the button (never a silent disabled state). Checked in the order the form is filled.
-  const sendBlocked = !warehousesReady || locations.length === 0 || (!complete && touched);
-  const sendReason = !sendBlocked ? null
+  // Why Send is unavailable, shown in FormBar (never a silent disabled state). Checked in the order the form is filled;
+  // format and conditional-reason errors stay enabled so pressing Send reveals them beside their field.
+  const barReason = busy ? undefined
     : !projectId ? t('form.blocked.project', 'Choose a project first.')
     : warehouseRead.isError ? t('form.blocked.locationsFailed', "Delivery locations didn't load. Retry above.")
     : !warehousesReady ? t('form.blocked.locationsLoading', 'Loading the delivery locations…')
@@ -196,13 +220,18 @@ const MaterialRequestNewPage: React.FC = () => {
     : locations.length > 1 && !destination ? t('form.blocked.destination', 'Choose where the material goes.')
     : !neededBy ? t('form.blocked.neededBy', 'Needed-by date is missing.')
     : lines.some((l) => !l.itemId) ? t('form.blocked.item', 'Choose an item on every line.')
-    : extraErrors.some(Boolean) || Object.keys(errors).length > 0 ? t('form.blocked.lines', 'Fix the items marked above.')
-    : !planReady || sectionPlanMissing ? t('form.blocked.plan', 'Waiting for the planned quantities to load.')
-    : t('form.blocked.generic', 'Complete the required fields.');
+    : lines.some((l) => !l.quantity.trim()) ? t('form.blocked.quantity', 'Enter a quantity on every line.')
+    : planFailed ? t('form.blocked.planFailed', "Planned quantities didn't load. Retry above.")
+    : planLoading ? t('form.blocked.plan', 'Waiting for the planned quantities to load.')
+    : undefined;
+
+  // CF-FC-4 starts when the form opens; the bound form surface finishes it at `completed`.
+  useEffect(() => { safeTrack(() => trackJobStarted('CF-FC-4')); }, []);
 
   const patch = (key: string, p: Partial<FormLine>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)));
 
   const save = async (submit: boolean) => {
+    if (busy) return;
     if (error) trackFormRetried('material-request-form', 'material-requests');
     setTouched(true); setError(null);
     if (!complete) { trackFormValidationFailed('material-request-form', 1, 'validation', 'material-requests'); return; }
@@ -218,10 +247,11 @@ const MaterialRequestNewPage: React.FC = () => {
       trackFormOutcome('material-request-form', 'material-requests', 'draft_saved');
       if (submit) {
         try { await m.submit.mutateAsync({ id, clientRequestId }); }
-        catch (err) { setError(refusal(err)); navigate(`/material-requests/${id}/edit`, { replace: true }); return; }
+        catch (err) { setSaved(true); setError(refusal(err)); navigate(`/material-requests/${id}/edit`, { replace: true }); return; }
         trackFormOutcome('material-request-form', 'material-requests', 'completed');
         toast(t('form.submitted', 'Request sent for approval'), undefined, 'success');
       } else toast(t('form.saved', 'Draft saved'), undefined, 'success');
+      setSaved(true);
       navigate(`/material-requests/${id}`);
     } catch (err) { setError(refusal(err)); }
   };
@@ -229,21 +259,23 @@ const MaterialRequestNewPage: React.FC = () => {
   if (requestId && existing.isPending) return <ListState variant="loading" rows={4} />;
   if (requestId && (existing.isError || !req)) return <ListState variant="error" title={t('detail.notFound', 'Request not found')} onRetry={() => void existing.refetch()} />;
 
-  const busy = m.saveDraft.isPending || m.submit.isPending;
+  const cancelTarget = requestId ? `/material-requests/${requestId}` : '/material-requests';
   return (
-    <div className="pb-8">
-      <h1 className="mb-4 text-xl font-semibold">{requestId ? t('form.editTitle', 'Edit request') : t('form.title', 'New material request')}</h1>
+    <div className="pb-24 sm:pb-8">
       {error && <FormErrorStrip>{error}</FormErrorStrip>}
       {restoredAt !== null && (
         <StatusNotice tone="neutral" foreground layout="row" role="status" className="mb-4 items-center justify-between" data-testid="mrq-restored">
           <span>{t('form.restored', 'Your unsaved request from {{time}} is back.', { time: `${formatDay(new Date(restoredAt))}, ${formatInstantTime(new Date(restoredAt).toISOString())}` })}</span>
-          <Button variant="ghost" size="sm" onClick={startOver}>{t('form.startOver', 'Start over')}</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={startOver}>{t('form.startOver', 'Start over')}</Button>
         </StatusNotice>
       )}
       {returnedReason && (
         <DecisionNotice tone="returned" data-testid="mrq-returned-reason" className="mb-4"
           title={t('form.returnedTitle', 'Sent back to you')} reason={<span className="break-words">{returnedReason}</span>} />
       )}
+      <form onKeyDown={preventImplicitApproval} onSubmit={(e) => { e.preventDefault(); if (!busy && !barReason) void save(true); }} noValidate>
+    <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
+      <FormCardTitle>{requestId ? t('form.editTitle', 'Edit request') : t('form.title', 'New material request')}</FormCardTitle>
       <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2 lg:items-start">
       <div className="min-w-0 space-y-4">
         <ProjectSearchField label={t('form.project', 'Project')} required inlineOnPhone value={projectId} selected={pickedProject}
@@ -273,7 +305,7 @@ const MaterialRequestNewPage: React.FC = () => {
             ]} />
         )}
         {projectId && warehouseRead.isPending && !warehouseRetry.visible && <ListState variant="loading" rows={1} />}
-        {projectId && warehouseRetry.visible && <ListState variant="error" title={t('form.warehousesError', "Couldn't load delivery locations")} onRetry={warehouseRetry.button.onClick} retrying={warehouseRetry.retrying} />}
+        {projectId && warehouseRetry.visible && <ListState variant="error" title={t('form.warehousesError', 'Delivery locations could not be loaded.')} onRetry={warehouseRetry.button.onClick} retrying={warehouseRetry.retrying} />}
         {projectId && warehousesReady && locations.length > 1 && (
           <WarehouseField label={t('form.destination', 'Deliver to')} required value={destination} onChange={setToWarehouseId} warehouses={locations}
             placeholder={t('form.chooseDestination', 'Choose a location')}
@@ -289,12 +321,12 @@ const MaterialRequestNewPage: React.FC = () => {
         <fieldset className="min-w-0 space-y-3">
           <legend className="mb-1 text-control font-semibold">{t('form.items', 'Items')}</legend>
           {itemIds.length > 0 && itemRead.isPending && !itemRetry.visible && <ListState variant="loading" rows={2} />}
-          {itemRetry.visible && <ListState variant="error" title={t('form.itemsError', "Couldn't load stock items")} onRetry={itemRetry.button.onClick} retrying={itemRetry.retrying} />}
+          {itemRetry.visible && <ListState variant="error" title={t('form.itemsError', 'Stock items could not be loaded.')} onRetry={itemRetry.button.onClick} retrying={itemRetry.retrying} />}
           {itemIds.length > 0 && unitRetry.visible && (
-            <ListState variant="error" title={t('form.unitsError', "Couldn't load units")} onRetry={unitRetry.button.onClick} retrying={unitRetry.retrying} />
+            <ListState variant="error" title={t('form.unitsError', 'Units could not be loaded.')} onRetry={unitRetry.button.onClick} retrying={unitRetry.retrying} />
           )}
           {workOrderId && itemIds.length > 0 && planRetry.visible && (
-            <ListState variant="error" title={t('form.plansError', "Couldn't load planned quantities")} onRetry={planRetry.button.onClick} retrying={planRetry.retrying} />
+            <ListState variant="error" title={t('form.plansError', 'Planned quantities could not be loaded.')} onRetry={planRetry.button.onClick} retrying={planRetry.retrying} />
           )}
           {showAllocation && (allocationRetry.visible ? (
             <div data-testid="mrq-section-plan-error">
@@ -342,22 +374,29 @@ const MaterialRequestNewPage: React.FC = () => {
                     value={l.reason} onChange={(v) => patch(l.key, { reason: v })}
                     error={err === 'reasonRequired' ? t('form.reasonRequired', 'Give a reason (up to 500 characters).') : err === 'reasonTooLong' ? t('form.reasonTooLong', 'Keep the reason under 500 characters.') : undefined} />
                 )}
-                {lines.length > 1 && <Button variant="ghost" size="sm" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>{t('form.removeLine', 'Remove item')}</Button>}
+                {lines.length > 1 && <Button type="button" variant="ghost" size="sm" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>{t('form.removeLine', 'Remove item')}</Button>}
               </FormLine>
             );
           })}
-          <Button variant="outline" onClick={() => setLines((ls) => [...ls, newLine()])}>{t('form.addLine', 'Add item')}</Button>
+          <Button type="button" variant="outline" onClick={() => setLines((ls) => [...ls, newLine()])}>{t('form.addLine', 'Add item')}</Button>
         </fieldset>
 
         <div className="min-w-0 space-y-4 lg:col-span-2">
         <TextArea label={t('form.note', 'Note (optional)')} rows={2} value={note} onChange={setNote} />
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-          {sendReason && <p id="mrq-send-reason" role="status" data-testid="mrq-send-reason" className="text-control text-muted-foreground sm:mr-auto">{sendReason}</p>}
-          <Button variant="outline" disabled={busy} onClick={() => void save(false)}>{t('form.saveDraft', 'Save draft')}</Button>
-          <Button variant="primary" loading={busy} disabled={sendBlocked} aria-describedby={sendReason ? 'mrq-send-reason' : undefined} onClick={() => void save(true)}>{t('form.submit', 'Send for approval')}</Button>
-        </div>
         </div>
       </div>
+    </div>
+      <FormBar placement="card"
+          submitLabel={t('form.submit', 'Send for approval')}
+          onCancel={() => guardLeave(() => navigate(cancelTarget))}
+          disabled={busy || Boolean(barReason)}
+          loading={busy}
+          reason={barReason}
+          extraActions={<Button type="button" variant="outline" disabled={busy} onClick={() => void save(false)}>{t('form.saveDraft', 'Save draft')}</Button>}
+        />
+    </div>
+      </form>
+      <UnsavedChangesDialog open={blockedLeave !== null} onKeepEditing={() => setBlockedLeave(null)} onDiscard={() => { const leave = blockedLeave; setBlockedLeave(null); leave?.(); }} />
     </div>
   );
 };

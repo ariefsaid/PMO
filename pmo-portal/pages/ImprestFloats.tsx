@@ -30,6 +30,7 @@ import { ListFilterChips } from './lists/ListFilterChips';
 import { IMPREST_FLOATS_LIST_ID } from './my-work/imprestFloatsList';
 
 import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 type FloatListRow = ImprestFloatListRow & { position?: ImprestPosition | null };
 type Figure = 'cash_book' | 'advances_out' | 'receipts_waiting' | 'gap' | 'count';
 
@@ -142,6 +143,9 @@ const EstablishFloatModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   );
 };
 
+/** A long heading takes two lines, so the last column stays on a 1440 screen in Indonesian. */
+const wrapHeading = '[&_[id^=datatable-header-label]]:whitespace-normal';
+
 /** Site cash — one row per float with its derived position (FR-IMP-070). Reads are RLS-scoped; the list is bounded. */
 const ImprestFloatsPage: React.FC = () => {
   const { t } = useTranslation();
@@ -152,6 +156,7 @@ const ImprestFloatsPage: React.FC = () => {
   const custodianId = values.custodian;
   const setSearch = (value: string) => setFilters({ q: value, page: '' });
   const page = parsePageParam(values.page);
+  const [pageSize, setPageSize] = usePageSize(FLOAT_PAGE_SIZE);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) => setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
   const projectsQuery = useProjectPickerOptions();
   const projectOptions = useMemo(() => (projectsQuery.data ?? []).map((project) => ({ value: project.id, label: projectDisplayName(project) })), [projectsQuery.data]);
@@ -164,8 +169,8 @@ const ImprestFloatsPage: React.FC = () => {
     ...(projectId ? { projectId } : {}),
     ...(custodianId ? { custodianId } : {}),
   }), [search, projectId, custodianId]);
-  const { data, total, isPending, isError, refetch } = useImprestFloatPages(page, filters);
-  useClampPage(page, total, FLOAT_PAGE_SIZE, setPage);
+  const { data, total, isPending, isError, refetch } = useImprestFloatPages(page, filters, pageSize === FLOAT_PAGE_SIZE ? undefined : pageSize);
+  useClampPage(page, total, pageSize, setPage);
   const listFailed = isError || !data;
   const [establishOpen, setEstablishOpen] = useState(false);
   const may = usePermission();
@@ -184,7 +189,7 @@ const ImprestFloatsPage: React.FC = () => {
       exportValue: (r) => r.project?.name ?? '', sortValue: (r) => r.project?.name },
     { key: 'custodian', header: t('imprest:list.columns.custodian', 'Custodian'), cell: (r) => r.custodian?.full_name ?? '—',
       exportValue: (r) => r.custodian?.full_name ?? '', sortValue: (r) => r.custodian?.full_name },
-    { key: 'count', header: t('imprest:position.lastCountColumn', 'Last count'), sortable: false,
+    { key: 'count', header: t('imprest:position.lastCountColumn', 'Last count'), colClassName: wrapHeading, sortable: false,
       cell: (r) => figure(r, 'count'),
       exportValue: (r) => r.position?.last_count_variance == null ? '' : Number(r.position.last_count_variance) },
     { key: 'float', header: t('imprest:position.float', 'Limit'), align: 'num', kind: 'money',
@@ -192,10 +197,10 @@ const ImprestFloatsPage: React.FC = () => {
     { key: 'cash', header: t('imprest:position.cash', 'Cash in hand'), align: 'num', kind: 'money', sortable: false,
       cell: (r) => figure(r, 'cash_book'),
       exportValue: (r) => r.position ? Number(r.position.cash_book) : '' },
-    { key: 'advances', header: t('imprest:position.advancesOut', 'Advances given'), align: 'num', kind: 'money', sortable: false,
+    { key: 'advances', header: t('imprest:position.advancesOut', 'Advances given'), colClassName: wrapHeading, align: 'num', kind: 'money', sortable: false,
       cell: (r) => figure(r, 'advances_out'),
       exportValue: (r) => r.position ? Number(r.position.advances_out) : '' },
-    { key: 'receipts', header: t('imprest:position.receiptsWaiting', 'Receipts waiting'), align: 'num', kind: 'money', sortable: false,
+    { key: 'receipts', header: t('imprest:position.receiptsWaiting', 'Receipts waiting'), colClassName: wrapHeading, align: 'num', kind: 'money', sortable: false,
       cell: (r) => figure(r, 'receipts_waiting'),
       exportValue: (r) => r.position ? Number(r.position.receipts_waiting) : '' },
     { key: 'gap', header: t('imprest:position.gap', 'Still needed'), align: 'num', kind: 'money', sortable: false,
@@ -215,7 +220,7 @@ const ImprestFloatsPage: React.FC = () => {
   const columnVisibility = useColumnVisibility(IMPREST_FLOATS_LIST_ID, columns);
   const [groupBy, setGroupBy] = useState<'none' | 'project' | 'custodian'>('project');
   const groupOptions = [
-    { value: 'none', label: t('ui.listPage.noGrouping', 'No grouping') },
+    { value: 'none', label: t('ui:listPage.noGrouping', 'No grouping') },
     { value: 'project', label: t('imprest:list.columns.project', 'Project') },
     { value: 'custodian', label: t('imprest:list.columns.custodian', 'Custodian') },
   ];
@@ -260,8 +265,8 @@ const ImprestFloatsPage: React.FC = () => {
             values={{ ...(projectId ? { project: projectId } : {}), ...(custodianId ? { custodian: custodianId } : {}) }}
             onChange={(next) => setFilters({ project: next.project ?? '', custodian: next.custodian ?? '', page: '' })}
           />
-          {projectsQuery.isError && <ListState quiet variant="error" title={t('imprest:list.projectFilterError', "Couldn't load project filters")} onRetry={() => void projectsQuery.refetch()} />}
-          {custodiansQuery.isError && <ListState quiet variant="error" title={t('imprest:list.custodianFilterError', "Couldn't load custodian filters")} onRetry={() => void custodiansQuery.refetch()} />}
+          {projectsQuery.isError && <ListState quiet variant="error" title={t('imprest:list.projectFilterError', 'Project filters could not be loaded.')} onRetry={() => void projectsQuery.refetch()} />}
+          {custodiansQuery.isError && <ListState quiet variant="error" title={t('imprest:list.custodianFilterError', 'Custodian filters could not be loaded.')} onRetry={() => void custodiansQuery.refetch()} />}
         </>
       }
       groupConfig={{
@@ -276,7 +281,7 @@ const ImprestFloatsPage: React.FC = () => {
     >
       {isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!isPending && listFailed && (
-        <ListState variant="error" title={t('imprest:list.error', "Couldn't load site cash")}
+        <ListState variant="error" title={t('imprest:list.error', 'Site cash could not be loaded.')}
           sub={t('imprest:list.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void refetch()} />
       )}
       {!isPending && !listFailed && data && (
@@ -299,7 +304,7 @@ const ImprestFloatsPage: React.FC = () => {
               groupHeaderSpan
               defaultSort={{ key: 'created_at', dir: 'desc' }}
               total={total}
-              pagination={{ page, pageSize: FLOAT_PAGE_SIZE, onPageChange: setPage }} />
+              pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }} />
           )}
         </>
       )}

@@ -1,11 +1,14 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
+import { preventImplicitApproval } from '@/src/components/blocks/form/preventImplicitApproval';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
-import { PageHeader } from '@/src/components/templates/PageHeader';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
-import { FormFooter, FormGrid, FormSection } from '@/src/components/blocks/form';
+import { FormBar, FormErrorStrip, FormGrid, FormSection } from '@/src/components/blocks/form';
+import { FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { Combobox, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Figure } from '@/src/components/blocks/figures';
@@ -64,6 +67,7 @@ const ExpenseClaimNew: React.FC = () => {
   const isDesktop = useIsDesktop();
   const receiptInput = useRef<HTMLInputElement>(null);
   const saveInFlight = useRef(false);
+  useEffect(() => { safeTrack(() => trackJobStarted('ENG-8')); }, []);
   const [title, setTitle] = useState('');
   const [titleEdited, setTitleEdited] = useState(false);
   const [projectId, setProjectId] = useState('');
@@ -129,16 +133,31 @@ const ExpenseClaimNew: React.FC = () => {
     overLimit: procurementLimit !== null && totalCents > toCents(procurementLimit),
   } : null;
   const invalidLine = lineInputs.some((line) => !line.expenseDate || !line.expenseType || !line.description || !(line.amount > 0));
+  const startedLines = lines.filter(lineStarted);
+  const lineMissingReason = startedLines.map((line) => !line.date ? t('expenseClaims:new.bar.date', 'Choose a date on every line.')
+    : !line.type ? t('expenseClaims:new.bar.type', 'Choose a type on every line.')
+    : !line.description.trim() ? t('expenseClaims:new.bar.description', 'Enter a description on every line.')
+    : !line.amount.trim() ? t('expenseClaims:new.bar.amount', 'Enter an amount on every line.')
+    : undefined).find(Boolean);
 
   const busy = saving !== null || advancesNotReady;
+  // E07: one docked bottom bar from the first paint. Disable Submit claim only when advances are unsettled or a
+  // required field is empty; non-empty invalid amounts keep Submit claim enabled so pressing it shows inline errors.
+  const barReason = saving !== null ? undefined
+    : ownAdvances.isPending ? t('expenseClaims:new.bar.advancesLoading', 'Waiting for your advances to load.')
+    : ownAdvances.isError ? t('expenseClaims:new.bar.advancesFailed', "Advances didn't load. Retry above.")
+    : !title.trim() ? t('expenseClaims:new.bar.title', 'Enter a title first.')
+    : startedLines.length === 0 ? t('expenseClaims:actions.submitNeedsLine', 'Add a line first')
+    : lineMissingReason;
 
   const save = async (event: React.FormEvent | React.MouseEvent, mode: 'draft' | 'submit' = 'draft') => {
     event.preventDefault();
     if (saveInFlight.current || advancesNotReady) return;
     setSubmitted(true);
     if (!title.trim() || invalidLine) {
-      setError(t('expenseClaims:new.validation', 'Enter a title and complete any expense line you start.'));
-      window.scrollTo({ top: 0 });
+      // Every fault here has its own message at its field, so no strip repeats it. The strip is for a failure with no field.
+      setError(null);
+      focusFirstInvalid();
       return;
     }
     saveInFlight.current = true;
@@ -204,11 +223,12 @@ const ExpenseClaimNew: React.FC = () => {
 
   if (!canCreate) return <><BackBar label={t('expenses.title', 'Expenses')} onBack={() => navigate('/expenses')} /><GateNotice variant="blocked">{t('expenseClaims:new.noPermission', 'You do not have permission to create expense claims.')}</GateNotice></>;
 
-  return <div className="mx-auto w-full max-w-[720px]">
+  return <div className="mx-auto w-full max-w-[720px] pb-24 sm:pb-0">
     <BackBar label={t('expenses.title', 'Expenses')} onBack={() => guardLeave(() => navigate('/expenses'))} />
-    <PageHeader title={t('expenses.form.claimTitle', 'New expense claim')} />
-    {error && <p role="alert" className="mb-3 text-control font-medium text-destructive-text">{error}</p>}
-    <form className="w-full" onSubmit={(event) => void save(event, 'draft')}>
+    <FormErrorStrip className="mb-3">{error || undefined}</FormErrorStrip>
+    <form className="w-full" onKeyDown={preventImplicitApproval} onSubmit={(event) => { event.preventDefault(); if (!busy && !barReason) void save(event, 'submit'); }} noValidate>
+      <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
+      <FormCardTitle>{t('expenses.form.claimTitle', 'New expense claim')}</FormCardTitle>
       <PostingReadinessNote />
       <FormSection legend={t('expenses.form.sections.details', 'Details')}>
         <FormGrid>
@@ -278,7 +298,8 @@ const ExpenseClaimNew: React.FC = () => {
           const dateField = <DateField key="date" label={t('expenses.lines.date', 'Date')} hideLabel={isDesktop} required error={submitted && lineStarted(line) && !line.date ? t('expenseClaims:new.required', 'Required') : undefined} value={line.date} onChange={(value) => setLine({ date: value })} />;
           const typeField = <SelectField key="type" label={t('expenses.lines.type', 'Type')} hideLabel={isDesktop} required error={submitted && lineStarted(line) && !line.type ? t('expenseClaims:new.required', 'Required') : undefined} value={line.type} onChange={(value) => setLine({ type: value })} options={[{ value: '', label: t('uxs29.expenseCapture.expenseTypePlaceholder', 'Choose a type') }, ...Constants.public.Enums.expense_type.map((value) => ({ value, label: expenseTypeLabel(value, t) }))]} />;
           const descriptionField = <TextField key="description" label={t('expenses.lines.description', 'Description')} hideLabel={isDesktop} wrapperClassName={isDesktop ? undefined : 'col-span-2'} required error={submitted && lineStarted(line) && !line.description.trim() ? t('expenseClaims:new.required', 'Required') : undefined} value={line.description} onChange={(value) => { setLine({ description: value }); if (index === 0 && !titleEdited) setTitle(value); }} />;
-          const amountField = <NumberField
+          const amountFault = submitted && lineStarted(line) && !(amount !== null && amount > 0);
+          const amountNode = <NumberField
             key="amount"
             label={t('expenses.lines.amount', 'Amount')}
             hideLabel={isDesktop}
@@ -292,12 +313,16 @@ const ExpenseClaimNew: React.FC = () => {
             value={line.amount}
             onChange={(value) => setLine({ amount: value })}
           />;
+          // 1440: the amount column is narrow, so its message runs to the left under the line instead of wrapping to three lines.
+          const amountField = isDesktop
+            ? <div className="relative [&_[id$='-err']]:absolute [&_[id$='-err']]:end-0 [&_[id$='-err']]:top-full [&_[id$='-err']]:mt-1 [&_[id$='-err']]:w-max [&_[id$='-err']]:max-w-[26rem] [&_[id$='-err']]:whitespace-nowrap">{amountNode}</div>
+            : amountNode;
           const removeButton = lines.length > 1
             ? <Button type="button" variant="ghost" size="icon" className="touch-target shrink-0" aria-label={removeLabel} title={removeLabel} onClick={() => setLines((rows) => rows.filter((_, i) => i !== index))}><Icon name="x" aria-hidden /></Button>
             : null;
           return (
             <div key={index} role="group" aria-label={t('expenseClaims:new.lineGroup', 'Expense line {{number}}', { number: index + 1 })}
-              className={isDesktop ? `${LINE_GRID} items-center py-1.5` : 'grid grid-cols-2 gap-x-3 gap-y-3 border-b border-border py-3'}>
+              className={isDesktop ? `${LINE_GRID} items-start py-1.5${amountFault ? ' pb-8' : ''}` : 'grid grid-cols-2 gap-x-3 gap-y-3 border-b border-border py-3'}>
               {isDesktop
                 ? <>{dateField}{typeField}{descriptionField}{amountField}{removeButton ?? <span />}</>
                 // Phone: Date and Amount share a row; Type gets the full width so a long Bahasa type is never cut.
@@ -329,14 +354,21 @@ const ExpenseClaimNew: React.FC = () => {
             </div>
           : <Button type="button" variant="outline" className="touch-target" onClick={() => receiptInput.current?.click()}><Icon name="upload" aria-hidden />{t('expenses.receipts.attach', 'Attach receipt')}</Button>}
       </FormSection>
-      <FormFooter>
-        {/* On a phone Back to Expenses (top) is the one way out; the thumb bar keeps the two saves. */}
-        {isDesktop && <Button type="button" variant="outline" onClick={() => guardLeave(() => navigate('/expenses'))}>{t('expenses.actions.cancel', 'Cancel')}</Button>}
-        <div className="grid flex-1 grid-cols-2 gap-2 sm:flex sm:flex-none">
-          <Button type="submit" variant="outline" className="touch-target w-full sm:w-auto" disabled={busy}>{saving === 'draft' ? t('expenseClaims:new.saving', 'Saving…') : t('expenseClaims:new.saveDraft', 'Save draft')}</Button>
-          <Button type="button" variant="primary" className="touch-target w-full sm:w-auto" disabled={busy} onClick={(event) => void save(event, 'submit')}>{saving === 'submit' ? t('expenseClaims:new.submitting', 'Submitting…') : t('expenseClaims:new.submit', 'Submit claim')}</Button>
-        </div>
-      </FormFooter>
+      </div>
+      <FormBar placement="card"
+        submitLabel={t('expenseClaims:new.submit', 'Submit claim')}
+        cancelLabel={t('common:entityForm.cancel', 'Cancel')}
+        onCancel={() => guardLeave(() => navigate('/expenses'))}
+        disabled={busy || Boolean(barReason)}
+        loading={saving !== null}
+        reason={barReason}
+        extraActions={
+          <Button type="button" variant="outline" disabled={busy} onClick={(event) => void save(event, 'draft')}>
+            {t('expenseClaims:new.saveDraft', 'Save draft')}
+          </Button>
+        }
+      />
+      </div>
     </form>
     <UnsavedChangesDialog open={blockedLeave !== null} onKeepEditing={() => setBlockedLeave(null)} onDiscard={() => { const leave = blockedLeave; setBlockedLeave(null); leave?.(); }} />
   </div>;

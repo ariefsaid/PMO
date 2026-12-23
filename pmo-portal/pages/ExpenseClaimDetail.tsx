@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
+import { metaLine } from '@/src/lib/ui/metaLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordStack } from '@/src/components/blocks/RecordSection';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
@@ -25,6 +27,7 @@ import {
   useExpenseAdvanceOutstanding, useExpenseClaim, useExpenseClaimLines, useExpenseClaimMutations, useExpenseClaimRoute,
 } from '@/src/hooks/useExpenseClaims';
 import { availableExpenseActions, settlementPreview } from '@/src/lib/expenses/expenseRules';
+import { waitingRoleLabel } from '@/src/lib/approvals/waitingFor';
 import { approvalRouteNote, approverName } from '@/src/lib/procurement/approvalRoute';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { formatCurrency, formatDay } from '@/src/lib/format';
@@ -47,7 +50,7 @@ const WhenNear: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 };
 
 const ExpenseClaimDetail: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['common', 'expenseClaims', 'waitingList']);
   const { claimId } = useParams<{ claimId: string }>();
   const navigate = useNavigate();
   const userId = useAuth().currentUser?.id ?? null;
@@ -74,7 +77,7 @@ const ExpenseClaimDetail: React.FC = () => {
     return (
       <>
         <BackBar label={backLabel} phoneOnly onBack={goBack} />
-        <ListState variant="error" title={t('expenses.detail.errorTitle', "Couldn't load this record")}
+        <ListState variant="error" title={t('expenses.detail.errorTitle', 'This record could not be loaded.')}
           sub={t('expenses.detail.errorSub', 'Something went wrong fetching it. Try again.')} onRetry={() => void query.refetch()} />
       </>
     );
@@ -117,17 +120,33 @@ const ExpenseClaimDetail: React.FC = () => {
   const lineCount = linesQuery.data?.length ?? 0;
   const approverNames = route && route.route !== 'admin' && route.approvers.length > 0
     ? route.approvers.map((a) => approverName(a, t)).join(t('expenseClaims:detail.statusLine.joiner', ' or ')) : null;
-  const statusLine = claim.status === 'Draft' && !hasReturnDetails
-    ? (claim.kind === 'claim' ? t('expenseClaims:detail.statusLine.draft', { defaultValue: 'Not sent yet · {{count}} lines', count: lineCount }) : t('expenseClaims:detail.statusLine.draftAdvance', 'Not sent yet'))
-    : claim.status === 'Submitted' && claim.submitted_at
-      ? approverNames
-        ? t('expenseClaims:detail.statusLine.with', { defaultValue: 'With {{names}} since {{date}} · lines locked', names: approverNames, date: formatDay(claim.submitted_at) })
-        : t('expenseClaims:detail.statusLine.waiting', { defaultValue: 'Waiting for approval since {{date}} · lines locked', date: formatDay(claim.submitted_at) })
-      : claim.status === 'Approved' && claim.approved_at
-        ? t('expenseClaims:detail.statusLine.approved', { defaultValue: 'Approved {{date}} · waiting for payment', date: formatDay(claim.approved_at) })
-        : claim.status === 'Paid' && (claim.paid_on ?? claim.paid_at)
-          ? t('expenseClaims:detail.statusLine.paid', { defaultValue: 'Paid {{date}}', date: formatDay((claim.paid_on ?? claim.paid_at) as string) })
-          : null;
+  const submitBlockedReason = claim.kind === 'claim' && linesQuery.isSuccess && lineCount === 0 ? t('expenseClaims:actions.submitNeedsLine', 'Add a line first') : undefined;
+  // The held line: the claimant holds a draft or a returned claim, the approvers hold a submitted one. Nobody is named for the other states.
+  const claimantName = claim.claimant?.full_name ?? null;
+  const paidOn = claim.paid_on ?? claim.paid_at;
+  let holderProps: RecordHolderLineProps | null = null;
+  if (routeQuery.isError) holderProps = { state: 'failed', onRetry: () => void routeQuery.refetch() };
+  else if (claim.status === 'Rejected' || claim.status === 'Draft') {
+    holderProps = {
+      holder: claimantName,
+      next: hasReturnDetails ? t('expenseClaims:holder.nextReturned', 'edit it and send it again.')
+        : claim.kind === 'claim' ? t('expenseClaims:holder.nextDraft', { defaultValue: 'send it for approval. {{count}} lines so far.', count: lineCount })
+          : t('expenseClaims:holder.nextDraftAdvance', 'send it for approval.'),
+    };
+    if (!claimantName) holderProps.unavailable = t('expenseClaims:holder.claimantUnavailable', 'The claimant is not available to show.');
+  } else if (claim.status === 'Submitted' && claim.submitted_at) {
+    const next = t('expenseClaims:holder.nextDecide', { defaultValue: 'decide it. Waiting since {{date}}, lines locked.', date: formatDay(claim.submitted_at) });
+    holderProps = approverNames
+      ? { holder: approverNames, next, whoCanAct: actions.includes('approve') ? null : approverNames }
+      : { unavailable: t('expenseClaims:holder.approverUnavailable', 'The approver is not available to show.'), next };
+  } else if (claim.status === 'Approved') {
+    // Pay: Finance or Admin, or the float's custodian for a site cash record (transition_expense_claim, expenseRules.ts).
+    const payers = claim.imprest_float_id ? t('expenseClaims:holder.floatCustodian', 'the custodian of the site float') : waitingRoleLabel('roleFinanceAdmin', t);
+    holderProps = { holder: payers, next: t('expenseClaims:holder.nextPay', 'mark it paid.'), whoCanAct: actions.includes('pay') ? null : payers };
+  } else if (claim.status === 'Paid' && paidOn) {
+    holderProps = { unavailable: t('expenseClaims:holder.paid', { defaultValue: 'Paid {{date}}. No next step.', date: formatDay(paidOn as string) }) };
+  } else if (claim.status === 'Cancelled') holderProps = {};
+  const showHolder = holderProps !== null || (actions.includes('submit') && submitBlockedReason);
   const menuItems = [
     ...(canEdit ? [{ key: 'edit', label: t('expenses.detail.editDetails', 'Edit details'), onSelect: () => setEditOpen(true) }] : []),
     ...(actions.includes('cancel') ? [{
@@ -137,8 +156,13 @@ const ExpenseClaimDetail: React.FC = () => {
   ];
   const money = (v: number) => formatCurrency(v, claim.currency, { precision: 'minor' });
   // Keep the total visible beside the decision before the reader reaches the lines.
+  const projectValue = claim.project_id
+    ? <Link to={`/projects/${claim.project_id}`} className="text-primary-text hover:underline" title={claim.project?.name}>{claim.project ? projectDisplayName(claim.project) : '—'}</Link>
+    : t('expenses.overhead', 'Overhead');
   const stats: PageStat[] = [
     { label: t('expenses.detail.amount', 'Amount'), value: <span data-testid="expense-amount">{money(amount)}</span>, figure: true },
+    { label: t('expenseClaims:detail.project', 'Project'), value: projectValue },
+    { label: t('expenseClaims:detail.claimant', 'Claimant'), value: claim.claimant?.full_name ?? '—' },
     ...(claim.kind === 'claim' && claim.status === 'Paid' ? [
       { label: t('expenses.detail.advanceApplied', 'Advance applied'), value: <Figure>{money(paidSplit.applied)}</Figure> },
       { label: t('expenses.detail.cashPaid', 'Cash paid'), value: <Figure>{money(paidSplit.cash)}</Figure> },
@@ -168,6 +192,7 @@ const ExpenseClaimDetail: React.FC = () => {
           {activityEvents.length === 0 && <StatusPill record="expense" state={claim.status} />}
         </ActivityPanel>}
         parentInBreadcrumb
+        backOnPhone
         trail={[{ label: backLabel, href: '/expenses' }, { label: claim.title }]}
         back={{ label: backLabel, onBack: goBack, className: 'hidden max-[920px]:block', phoneOnly: false }}
         items={[{ value: 'overview', label: t('expenseClaims:detail.overview', 'Overview') }]}
@@ -175,37 +200,34 @@ const ExpenseClaimDetail: React.FC = () => {
         onChange={() => {}}
         ariaLabel={t('expenseClaims:detail.sections', 'Expense sections')}
         idBase="expense-claim"
-        header={<RecordHeader
+        header={<ExpenseDecisionBar claim={claim} actions={actions} advanceOutstanding={outstanding}
+          submitBlockedReason={submitBlockedReason} hideReopen={canReopenFromBanner} returnedToastLabel={returnedToastLabel}
+          cancelOpen={cancelOpen} onCancelOpenChange={setCancelOpen}
+          renderHeader={(primary, secondary) => <FollowUpTaskButton type="expense_claim" recordId={claim.id} projectId={claim.project_id} defaultName={claim.claim_number ?? claim.title} finished={claim.status === 'Paid' || claim.status === 'Cancelled'}
+          renderAction={(followUp) => <RecordHeader
         panelInset
+        showAllStats
+        dockPrimaryOnMobile
+        leading={hasReturnDetails ? <ReturnedBanner record="expense" reason={claim.rejection_notes} person={claim.rejecter?.full_name} at={claim.rejected_at}
+          action={canReopenFromBanner ? { label: t('expenses.actions.reopen', 'Edit and resubmit'), onClick: reopenForEditing, disabled: transition.isPending } : undefined} /> : undefined}
+        holder={showHolder ? <>{holderProps && <RecordHolderLine testId="expense-status-line" {...holderProps} />}{actions.includes('submit') && submitBlockedReason && <span id={`${claim.id}-submit-reason`} className="text-sm text-muted-foreground">{submitBlockedReason}</span>}</> : undefined}
+        primaryAction={primary}
         actionsOnTitleRow
         clampNameOnMobile
-        mobileActionsPersistent
         name={claim.title}
-        recordNumber={claim.claim_number}
         status={
           <span data-testid="expense-status" data-status={claim.status}>
             <StatusPill record="expense" state={claim.status} />
           </span>
         }
-        meta={
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>{expenseKindLabel(claim.kind, t)}</span>
-            <span>{claim.claimant?.full_name ?? '—'}</span>
-            {claim.project_id ? (
-              <Link to={`/projects/${claim.project_id}`} className="text-primary-text hover:underline" title={claim.project?.name}>{claim.project ? projectDisplayName(claim.project) : '—'}</Link>
-            ) : (
-              <span>{t('expenses.overhead', 'Overhead')}</span>
-            )}
-            {claim.budget_category && <span>{budgetCategoryLabel(claim.budget_category, t)}</span>}
-          </span>
-        }
+        meta={metaLine([
+          claim.claim_number && <span className="record-id">{claim.claim_number}</span>,
+          <span>{expenseKindLabel(claim.kind, t)}</span>,
+          claim.budget_category && <span>{budgetCategoryLabel(claim.budget_category, t)}</span>,
+        ])}
         stats={stats}
-        actions={<ExpenseDecisionBar claim={claim} actions={actions} advanceOutstanding={outstanding}
-          submitBlockedReason={claim.kind === 'claim' && linesQuery.isSuccess && lineCount === 0 ? t('expenseClaims:actions.submitNeedsLine', 'Add a line first') : undefined} hideReopen={canReopenFromBanner} returnedToastLabel={returnedToastLabel}
-          cancelOpen={cancelOpen} onCancelOpenChange={setCancelOpen} />}
-        menuItems={menuItems.length > 0 ? menuItems : undefined}
+        menuItems={[...menuItems.filter((item) => !item.danger), ...secondary, ...(followUp ? [{ key: 'follow-up', ...followUp }] : []), ...menuItems.filter((item) => item.danger)]}
       >
-        {statusLine && <p data-testid="expense-status-line" className="text-foreground">{statusLine}</p>}
         {claim.advance_id && (
           <p>
             <Link to={`/expenses/${claim.advance_id}`} className="text-primary-text hover:underline">
@@ -226,23 +248,9 @@ const ExpenseClaimDetail: React.FC = () => {
           </p>
         )}
         <ExpensePostingNote claimId={claim.id} />
-        <div><FollowUpTaskButton type="expense_claim" recordId={claim.id} projectId={claim.project_id} defaultName={claim.claim_number ?? claim.title} finished={claim.status === 'Paid' || claim.status === 'Cancelled'} /></div>
-      </RecordHeader>}
+      </RecordHeader>} />} />}
       >
       <div role="tabpanel" id={tabPanelId('expense-claim', 'overview')} aria-labelledby={tabId('expense-claim', 'overview')}><RecordStack>
-        {hasReturnDetails && (
-          <ReturnedBanner
-            record="expense"
-            reason={claim.rejection_notes}
-            person={claim.rejecter?.full_name}
-            at={claim.rejected_at}
-            action={canReopenFromBanner ? {
-              label: t('expenses.actions.reopen', 'Edit and resubmit'),
-              onClick: reopenForEditing,
-              disabled: transition.isPending,
-            } : undefined}
-          />
-        )}
         {claim.kind === 'claim' && (
           <ExpenseLinesCard claimId={claim.id} lines={linesQuery.data ?? []} isPending={linesQuery.isPending}
             isError={linesQuery.isError} currency={claim.currency} editable={canEdit} />

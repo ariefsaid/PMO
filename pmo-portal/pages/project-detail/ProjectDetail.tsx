@@ -4,10 +4,12 @@ import { usePermission } from '@/src/auth/usePermission';
 import { ProjectStatementCatalogueProvider } from './ProjectStatementCatalogue';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { pickClassification } from '@/src/lib/projectClassification';
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ProgressBar } from '@/src/components/blocks/figures';
+import { FigureContent, ProgressBar, TaxBasisLabel } from '@/src/components/blocks/figures';
+import FxEquivalent from '@/src/components/fx/FxEquivalent';
+import { useEffectiveRole } from '@/src/auth/impersonation';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -26,15 +28,19 @@ import { useTasks } from '@/src/hooks/useTasks';
 import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions';
 import { useProjectOrdersTable } from '@/src/hooks/useProjectOrdersTable';
 import { useRecordHistory } from '@/src/hooks/useRecordHistory';
-import { ContractBatchProvider } from '@/src/hooks/useContractBatch';
+import { ContractBatchProvider, useContractBatch } from '@/src/hooks/useContractBatch';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney, useProjectMoneyInScope } from '@/src/hooks/useProjectMoneyScope';
-import { completionPct, formatDay, formatDayRange } from '@/src/lib/format';
+import { completionPct, formatDay, formatDayRange, formatTableMoney, formatTileMoney } from '@/src/lib/format';
 import { formatRelativeTime } from '@/src/lib/relativeTime';
-import ProjectDetailHeader from './ProjectDetailHeader';
-import { ProjectBudgetFigures } from './ProjectBudgetFigures';
+import ProjectDetailHeader, { hasFinanceView } from './ProjectDetailHeader';
 import { HeaderFact } from './HeaderFact';
-import { ProjectIssuesLink } from './ProjectIssuesLink';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
+import { RecordHolderLine } from '@/src/components/templates/RecordHolderLine';
+import { useFeature } from '@/src/auth/useFeature';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { useOrgToday } from '@/src/hooks/useOrgToday';
+import { projectLateDays } from '@/src/lib/projects/projectHealth';
 import ProjectSections, { PrimaryProjectAction } from './ProjectSections';
 import { areaFromParam, type Area } from './projectDetailAreas';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -52,10 +58,11 @@ const ProjectOrdersReadAhead: React.FC<{ projectId: string }> = ({ projectId }) 
   return null;
 };
 
-const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudgetFigures: boolean }> = ({ project, showBudgetFigures }) => {
+export const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; /** The contract value belongs to a delivery project; a deal shows it in its own band. */ showContract: boolean; /** The held line above already names the manager. */ managerNamed?: boolean; /** Opens the contract value editor, for the roles that may change it. */ onEditValue?: () => void }> = ({ project, showContract, managerNamed = false, onEditValue }) => {
   const { ready: secondaryReady } = useBudgetFirstContent();
   const { t } = useTranslation('project');
-  const canViewBudgetFigures = useMayViewProjectMoney();
+  const orgToday = useOrgToday();
+  const canViewMoney = useMayViewProjectMoney();
   const phases = useMilestones(secondaryReady ? project.id : '');
   const milestones = phases.data ?? [];
   const totalWeight = milestones.reduce((sum, phase) => sum + phase.weight, 0);
@@ -68,48 +75,74 @@ const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudgetFigures
   const dates = project.start_date || project.end_date
     ? formatDayRange(project.start_date, project.end_date)
     : t('projectDetail.facts.noDates', 'Dates not set');
-  const updated = project.last_update ? formatRelativeTime(project.last_update) : null;
   // The facts line (muted, one step under the identity line): facts joined by one middle dot on a wide
   // desktop, plain 16px gaps where the line can wrap (below xl), so no dot is left hanging at a line end.
   // "Updated" is system information, so it sits at the right end.
+  const lateDays = projectLateDays(project, orgToday);
   const facts = [
-    manager && (
-      <HeaderFact key="manager" label={t('projects:filterBuilder.manager', 'Project manager')} title={manager}>{manager}</HeaderFact>
+    manager && !managerNamed && (
+      <HeaderFact stacked key="manager" label={t('projects:filterBuilder.manager', 'Project manager')} title={manager}>{manager}</HeaderFact>
     ),
-    <span key="dates" className="text-foreground md:whitespace-nowrap">{dates}</span>,
-    // L6: the contract value lives once on the screen — in Money position (Overview) / Contract & billing.
+    <HeaderFact stacked key="dates" className={managerNamed ? 'max-sm:order-last max-sm:col-span-full' : undefined} label={t('projectDetail.facts.datesLabel', 'Dates')}
+      caption={lateDays !== null && lateDays > 0 ? <span className="text-warning-foreground">{t('projectDetail.header.pastEnd', { count: lateDays, defaultValue_one: '{{count}} day past end date', defaultValue_other: '{{count}} days past end date' })}</span> : undefined}>
+      <span className="md:whitespace-nowrap">{dates}</span>
+    </HeaderFact>,
     progress !== null && (
       <Tooltip key="progress" content={t('projectDetail.facts.progressTooltip', 'Weighted average of phase completion using each phase weight; source: project phase plan. Phase progress is not billable quantity.')}>
-        {/* Content-sized (compact bar, label and value tight) so the gap before the next fact stays one dot. */}
-        <span tabIndex={0} className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
-          <span className="text-muted-foreground">{t('projectDetail.facts.progress', 'Progress')}</span>
-          <ProgressBar value={progress} tone={progress >= 100 ? 'success' : 'primary'} showValue compact className="[&>span:last-child]:min-w-0 [&>span:last-child]:text-left [&>span:last-child]:text-control [&>span:last-child]:font-normal [&>span:last-child]:text-foreground" aria-label={t('projectDetail.facts.progressAria', 'Project progress {{percent}}%', { percent: progress })} />
+        <span tabIndex={0} className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-xs font-medium text-muted-foreground">{t('projectDetail.facts.progress', 'Progress')}</span>
+          <ProgressBar value={progress} tone={progress >= 100 ? 'success' : 'primary'} showValue compact className="[&>span:last-child]:min-w-0 [&>span:last-child]:text-left [&>span:last-child]:text-control [&>span:last-child]:font-semibold [&>span:last-child]:text-foreground" aria-label={t('projectDetail.facts.progressAria', 'Project progress {{percent}}%', { percent: progress })} />
         </span>
       </Tooltip>
     ),
-    phases.isPending && <span key="progress-loading">{t('projectDetail.facts.progressLoading', 'Progress loading')}</span>,
-    showBudgetFigures && canViewBudgetFigures && isDeliveryProject && (
-      <ProjectBudgetFigures key="budget" project={project} enabled={secondaryReady} className="max-w-full" />
+    phases.isPending && <HeaderFact stacked key="progress-loading" label={t('projectDetail.facts.progress', 'Progress')}>{t('projectDetail.facts.progressLoading', 'Progress loading')}</HeaderFact>,
+    showContract && canViewMoney && isDeliveryProject && (
+      <HeaderFact stacked key="contract" label={t('projectDetail.money.contract', 'Contract')}
+        caption={project.contract_value == null
+          ? t('projectDetail.money.contractUnavailable', 'Contract value is not recorded.')
+          : <>
+            {/* The money panel and the Contract section read without tax, so a value that holds tax says so. */}
+            {project.tax_treatment === 'inclusive' && <TaxBasisLabel treatment={project.tax_treatment} showDetails={false} className="block text-xs text-muted-foreground" />}
+            <FxEquivalent amount={project.contract_value} currency={project.currency} date={project.contract_date} compact />
+          </>}>
+        <span className="inline-flex flex-wrap items-baseline gap-x-2">
+          <span data-testid="contract-value-amount" className="tabular-nums">{project.contract_value == null ? '—'
+            : <FigureContent value={formatTileMoney(project.contract_value, project.currency) ?? '—'} exactValue={formatTableMoney(project.contract_value, project.currency) ?? undefined} />}</span>
+          {onEditValue && <button type="button" onClick={onEditValue} className="touch-target text-sm font-medium text-primary-text hover:underline max-sm:hidden">{t('projectDetail.header.changeValueShort', 'Change value')}</button>}
+        </span>
+      </HeaderFact>
     ),
   ].filter(Boolean);
   return (
-    <section data-testid="project-facts-line" aria-label={t('projectDetail.facts.ariaLabel', 'Project facts')} className="flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-control text-muted-foreground xl:gap-x-2">
-      {facts.map((fact, i) => (
-        <React.Fragment key={i}>
-          {i > 0 && <span aria-hidden="true" className="max-xl:hidden">·</span>}
-          {fact}
-        </React.Fragment>
-      ))}
-      {updated && (
-        <span className="md:ml-auto">
-          <Tooltip content={t('projectDetail.facts.updatedTooltip', 'Last updated on {{date}}.', { date: formatDay(project.last_update) })}>
-            <time tabIndex={0} dateTime={project.last_update} className="whitespace-nowrap text-muted-foreground">
-              {t('projectDetail.facts.updated', 'Updated {{when}}', { when: updated })}
-            </time>
-          </Tooltip>
-        </span>
-      )}
+    <section data-testid="project-facts-line" aria-label={t('projectDetail.facts.ariaLabel', 'Project facts')} className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-3 text-control sm:grid-cols-3">
+      {facts.map((fact, i) => <React.Fragment key={i}>{fact}</React.Fragment>)}
     </section>
+  );
+};
+
+/** The header facts as waiting blocks, so the header keeps its height while the overview read runs. */
+const ProjectHeaderFactsPending: React.FC<{ managerNamed?: boolean }> = ({ managerNamed = false }) => {
+  const { t } = useTranslation('project');
+  const labels = [t('projects:filterBuilder.manager', 'Project manager'), t('projectDetail.facts.datesLabel', 'Dates'), t('projectDetail.facts.progress', 'Progress'), t('projectDetail.money.contract', 'Contract')].slice(managerNamed ? 1 : 0);
+  return (
+    <section data-testid="project-facts-pending" aria-busy="true" className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-3 text-control sm:grid-cols-3">
+      {labels.map((label) => <HeaderFact stacked key={label} label={label} className={managerNamed && label === labels[0] ? 'max-sm:order-last max-sm:col-span-full' : undefined}><Skeleton aria-hidden="true" className="h-5 w-24" /></HeaderFact>)}
+    </section>
+  );
+};
+
+/** "Updated 5 days ago", on the same row as the incidents link under the header facts. */
+const ProjectUpdated: React.FC<{ project: ProjectWithRefs }> = ({ project }) => {
+  const { t } = useTranslation('project');
+  if (!project.last_update) return null;
+  return (
+    <span className="text-xs">
+      <Tooltip content={t('projectDetail.facts.updatedTooltip', 'Last updated on {{date}}.', { date: formatDay(project.last_update) })}>
+        <time tabIndex={0} dateTime={project.last_update} className="whitespace-nowrap text-muted-foreground">
+          {t('projectDetail.facts.updated', 'Updated {{when}}', { when: formatRelativeTime(project.last_update) })}
+        </time>
+      </Tooltip>
+    </span>
   );
 };
 
@@ -147,6 +180,8 @@ const SalesHistoryDisclosure: React.FC<{ projectId: string; className: string }>
 const ProjectDetailBody: React.FC = () => {
   const { ready: budgetContentReady } = useBudgetFirstContent();
   const may = usePermission();
+  const incidentsOn = useFeature('incidents');
+  const phone = !useIsDesktop(640);
   const { projectId = '', tab: tabParam } = useParams<{ projectId: string; tab?: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -155,6 +190,8 @@ const ProjectDetailBody: React.FC = () => {
   const activityEntry = area === 'activity';
   const [activityOpen, setActivityOpen] = useState(activityEntry);
   useEffect(() => { if (activityEntry) setActivityOpen(true); }, [activityEntry, projectId]);
+  // The header's History opens the same drawer on any section; it stays mounted so closing returns focus to the button.
+  const [historyAsked, setHistoryAsked] = useState(false);
   const afterFirstData = useAfterFirstData();
   // The drawer can show history before the project shell exists. The shared query also lets the
   // drawer reuse the navigation prefetch instead of reading the first history page again.
@@ -170,6 +207,9 @@ const ProjectDetailBody: React.FC = () => {
   // the project's tax fields live. Consume the request once, so closing the editor does not reopen it.
   const [searchParams, setSearchParams] = useSearchParams();
   const [editValueRequest, setEditValueRequest] = useState(0);
+  const { realRole } = useEffectiveRole();
+  const [plannerRequested, setPlannerRequested] = useState(false);
+  const plannerOpened = useCallback(() => setPlannerRequested(false), []);
   const editRequestConsumed = useRef(false);
   useEffect(() => {
     if (searchParams.get('edit') !== 'contract-value' || editRequestConsumed.current) return;
@@ -183,14 +223,17 @@ const ProjectDetailBody: React.FC = () => {
   // only after it settles (success or error), so they find seeded data or fall back to their own reads.
   const showsOverview = area === 'overview' || area === 'activity';
   const overview = useProjectOverviewRead(projectId, showsOverview && secondaryReady);
+  const moneyInScope = useProjectMoneyInScope(project ?? { id: projectId });
+  const contractBatchEnabled = area === 'contract' && Boolean(project) && moneyInScope && may('view', 'salesInvoice');
+  const contractBatch = useContractBatch(projectId, contractBatchEnabled);
+  const contractBatchPending = area === 'contract' && (!project || (contractBatchEnabled && contractBatch.isPending));
   // The Tasks tab only needs the route ID, so start its shared read with the project record.
   useTasks(projectId, { tab: true, enabled: area === 'tasks' && secondaryReady });
   // Other tabs start the shared position with the project; Budget waits until its lines paint.
-  useProjectBudgetPositions(projectId && secondaryReady && budgetContentReady ? [projectId] : []);
+  useProjectBudgetPositions(projectId && secondaryReady && budgetContentReady && (!showsOverview || !overview.isPending) && !contractBatchPending ? [projectId] : []);
   const { updateHeader } = useProjectMutations();
   const pipelineGroup = project ? projectStatusGroup(project.status as never) : null;
   const isPipelineRecord = pipelineGroup === 'pipeline' || pipelineGroup === 'lost';
-  const moneyInScope = useProjectMoneyInScope(project ?? { id: projectId });
   const primaryActionAllowed = moneyInScope && area === 'overview';
   const chaseOnly = area === 'contract';
   const { toast } = useToast();
@@ -229,6 +272,8 @@ const ProjectDetailBody: React.FC = () => {
     else returnToList('projects');
   };
 
+  const planner = useMemo(() => ({ requested: plannerRequested, onOpened: plannerOpened }), [plannerRequested, plannerOpened]);
+
   const openEditProject = () => setEditOpen(true);
   const closeEditProject = () => setEditOpen(false);
 
@@ -243,7 +288,7 @@ const ProjectDetailBody: React.FC = () => {
     toast(headline, detail, 'warning');
   };
 
-  const activityDrawer = activityEntry ? (
+  const activityDrawer = activityEntry || historyAsked ? (
     <ProjectMoneyScopeContext.Provider value={moneyInScope}>
       <React.Suspense fallback={<ListState variant="loading" rows={2} />}><ProjectActivityDrawer open={activityOpen} projectId={projectId} onClose={() => setActivityOpen(false)} referencesReady={afterFirstData && !overview.isLoading} /></React.Suspense>
     </ProjectMoneyScopeContext.Provider>
@@ -276,7 +321,7 @@ const ProjectDetailBody: React.FC = () => {
           <ListState
             variant="error"
             titleAsPageHeading
-            title={t('projectDetail.loadError.title', "Couldn't load this project")}
+            title={t('projectDetail.loadError.title', 'This project could not be loaded.')}
             sub={t('projectDetail.loadError.sub', 'The request failed. Check your connection and try again.')}
             retryLabel={t('projectDetail.loadError.retry', 'Retry')}
             onRetry={() => {
@@ -305,11 +350,20 @@ const ProjectDetailBody: React.FC = () => {
 
   // One header band (#design-1115): title, status and late pill, the facts row and the actions,
   // with the tabs directly under it. Sales history sits in the Project details panel.
+  // Phone: the facts, the held line and the last update stay on Overview. Every other tab keeps the name, the status
+  // and the tabs, so its own work starts on the first screen.
+  const holderName = isPipelineRecord ? undefined : project.pm?.full_name?.trim() || undefined;
+  const brief = phone && !showsOverview;
+  const managerNamed = Boolean(holderName);
+  const mayEditValue = !isPipelineRecord && moneyInScope && hasFinanceView(realRole) && may('editContractValue', 'project', { record: { status: project.status } });
+  const updatePhases = isPipelineRecord || brief ? undefined : () => { if (!showsOverview) setArea('overview'); setPlannerRequested(true); };
   const header = (
     <>
-      <ProjectDetailHeader project={project} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
-        primaryAction={primaryActionAllowed ? <span className="hidden md:inline-flex"><PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /></span> : undefined}
-        facts={showsOverview && overview.isPending ? undefined : <><ProjectHeaderFacts project={project} showBudgetFigures />{!isPipelineRecord && <ProjectIssuesLink projectId={project.id} />}</>}
+      <ProjectDetailHeader project={project} holder={!holderName || brief ? undefined : <div className="[&>div]:max-sm:flex-row"><RecordHolderLine holder={holderName} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={() => { setHistoryAsked(true); setActivityOpen(true); }} /></div>} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest} onUpdatePhases={updatePhases}
+        primaryAction={primaryActionAllowed ? <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /> : undefined}
+        facts={brief ? undefined : (showsOverview && overview.isPending) || contractBatchPending ? <ProjectHeaderFactsPending managerNamed={managerNamed} /> : <ProjectHeaderFacts project={project} showContract managerNamed={managerNamed} onEditValue={mayEditValue ? () => setEditValueRequest((n) => n + 1) : undefined} />}
+        // Phone: the header is short, so Project details holds the last update, and the facts on every tab but Overview.
+        detailsFacts={isPipelineRecord || !phone ? undefined : <div className="space-y-3">{brief && <ProjectHeaderFacts project={project} showContract managerNamed={managerNamed} />}<ProjectUpdated project={project} /></div>}
         menuContent={(
           <>
             <React.Suspense fallback={<ListState variant="loading" rows={2} />}><ProjectDetailRail project={project} detailsOnly /></React.Suspense>
@@ -332,13 +386,13 @@ const ProjectDetailBody: React.FC = () => {
           setArea={setArea}
           isPipeline={isPipelineRecord}
           header={header}
-          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} /></React.Suspense></div> : undefined}
+          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} onEditValue={pipelineGroup === 'pipeline' && moneyInScope && may('editContractValue', 'project', { record: { status: project.status } }) ? () => setEditValueRequest((count) => count + 1) : undefined} /></React.Suspense></div> : undefined}
+          tabsEnd={isPipelineRecord ? undefined : <span className="max-sm:hidden"><ProjectUpdated project={project} /></span>}
           back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
           overviewPending={overview.isLoading}
-          openExternalActivity={activityEntry ? () => setActivityOpen(true) : undefined}
+          planner={planner}
         /></ContractBatchProvider>
       </ProjectStatementCatalogueProvider>
-      {primaryActionAllowed && <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} mobileBar />}
       {editOpen && (
         <React.Suspense fallback={<ListState variant="loading" rows={2} />}>
         <ProjectFormModal
@@ -346,6 +400,7 @@ const ProjectDetailBody: React.FC = () => {
           initial={{
             ...pickClassification(project),
             id: project.id,
+            status: project.status,
             name: project.name,
             short_name: project.short_name,
             code: project.code,

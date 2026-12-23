@@ -35,6 +35,7 @@ import { typeLabels } from './company/companyTypeLabels';
 import { IDLE_PENDING_PUSH } from '@/src/lib/adapterSeam/pendingPush';
 
 import { useColumnVisibility, DataTable, type Column, type RowMenuItem } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 /** Type filter segments: All + the three company_type enum values (Internal / Client / Vendor).
  *  Reuses the URL codec's own `CompanyTypeFilter` type so the toolbar and the `type`/`q` URL
  *  working set (list-working-set-return, #683) never drift into two shapes for the same filter. */
@@ -83,10 +84,11 @@ const Companies: React.FC = () => {
     ? extraFilters.values.group
     : 'none';
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   // #1989 (the Master-data pattern): the directory reads ONE server page with the type filter and
   // search applied SERVER-side, plus the exact matching total. The whole directory is no longer
   // loaded to filter it in the browser.
-  const directory = useCompaniesPage({ type: filter, search: workingSet.q, page, pageSize: PAGE_SIZE });
+  const directory = useCompaniesPage({ type: filter, search: workingSet.q, page, pageSize });
   const { openRecord } = useListReturn({ list: 'companies', contentReady: !directory.isPending && !directory.isError && !directory.isPlaceholderData });
   const unfiltered = filter === 'All' && !workingSet.q.trim() && !riskFilter;
   // Even when the shell's gate was opened by a previous route, paint this list's rows first.
@@ -146,8 +148,8 @@ const Companies: React.FC = () => {
   // `page` past the last page — an empty page-N is corrected down instead of shown as truth.
   useEffect(() => {
     if (!directory.data || directory.isPlaceholderData || rawPageRows.length > 0 || total === 0 || page <= 1) return;
-    setPage(Math.max(1, Math.ceil(total / PAGE_SIZE)));
-  }, [directory.data, directory.isPlaceholderData, rawPageRows.length, total, page]);
+    setPage(Math.max(1, Math.ceil(total / pageSize)));
+  }, [directory.data, directory.isPlaceholderData, rawPageRows.length, total, page, pageSize]);
 
   // Modal: null = closed; { company: null } = create; { company } = edit.
   const [formTarget, setFormTarget] = useState<{ company: CompanyListRow | null } | null>(null);
@@ -361,12 +363,12 @@ const Companies: React.FC = () => {
         : t('crm:companies.count', { count: matchCount, defaultValue_one: '{{count}} company', defaultValue_other: '{{count}} companies' })) : undefined}
       total={resultKnown && !unfiltered ? directoryTotal : undefined}
       // The pager block under the list (#3478): one footer, padded like every list.
-      pagination={{ page, pageSize: PAGE_SIZE,
+      pagination={{ page, pageSize,
         rangeLabel: partialPage ? (range) => t('crm:directoryRangeChecked', { ...range, defaultValue: 'Checked {{from}}–{{to}} of {{total}}' }) : undefined,
-        onPageChange: setPage }}
+        onPageChange: setPage, onPageSizeChange: (size: number) => { setPageSize(size); setPage(1); } }}
       paginationTotal={!resultKnown ? undefined : riskFilter && !partialPage ? pageRows.length : total}
       // A server page holds PAGE_SIZE rows, except the last one (the range the old pager read).
-      paginationShown={riskFilter && !partialPage ? pageRows.length : Math.max(0, Math.min(PAGE_SIZE, total - (page - 1) * PAGE_SIZE))}
+      paginationShown={riskFilter && !partialPage ? pageRows.length : Math.max(0, Math.min(pageSize, total - (page - 1) * pageSize))}
       primaryAction={
         canCreate && state !== 'loading' && state !== 'empty' && (
           <Button variant="primary" onClick={() => setFormTarget({ company: null })}>
@@ -480,7 +482,7 @@ const Companies: React.FC = () => {
       {state === 'error' && (
         <ListState
           variant="error"
-          title={t('companies.states.errorTitle', "Couldn't load companies")}
+          title={t('companies.states.errorTitle', 'Companies could not be loaded.')}
           sub={t('companies.states.errorSub', 'The request failed. Check your connection and try again.')}
           onRetry={() => directory.refetch()}
         />
@@ -522,10 +524,10 @@ const Companies: React.FC = () => {
             rowLabel={(c) => `Open ${companyDisplayName(c)}`}
             rowMenu={canRowWrite ? rowMenu : undefined}
             state={pageRows.length === 0 ? 'empty' : undefined}
-            emptyTitle={partialPage ? t('crm:companies.filters.pageMissTitle', 'No match on this page') : t('companies.table.emptyTitle', 'No companies match your filters')}
+            emptyTitle={partialPage ? t('crm:companies.filters.pageMissTitle', 'No match on this page') : t('companies.table.emptyTitle', 'No companies match these filters.')}
             emptySub={partialPage ? t('crm:companies.filters.pageMissSub', 'Other pages of this directory may still match. Use the page controls, or clear the filters.') : undefined}
             emptyActionVariant="outline"
-            emptyAction={{ label: t('companies.table.clearFilters', 'Clear filters'), onClick: clearAllFilters }}
+            emptyAction={{ label: t('companies.table.clearFilters', 'Clear all filters'), onClick: clearAllFilters }}
             tableId="companies-table"
           />
 

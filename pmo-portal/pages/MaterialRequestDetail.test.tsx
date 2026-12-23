@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { pickOption } from '@/src/test/pickCombobox';
-import { render as rtlRender, screen } from '@testing-library/react';
+import { render as rtlRender, screen, within } from '@testing-library/react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 // C11: the follow-up task button mounts with its host page now, so every render here runs
 // inside the shared test query client and the button's open-task read is stubbed quiet.
@@ -195,6 +195,25 @@ describe('material request detail', () => {
     renderPage();
     expect(screen.getByRole('link', { name: 'WO-0042 · Slab pour' })).toHaveAttribute('href', '/work-orders/w');
     expect(screen.getByText(/Harbour Road/)).toBeInTheDocument();
+  });
+
+  it('docks approval on the phone and keeps the decision menu in the header', async () => {
+    h.desktop = false;
+    try {
+      renderPage();
+      expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Approve' })).toBeVisible();
+      const header = within(screen.getByTestId('record-header'));
+      expect(header.getByText('Needed by')).toBeVisible();
+      await userEvent.click(header.getByRole('button', { name: 'More actions' }));
+      expect(await screen.findByRole('menuitem', { name: 'Send back' })).toBeVisible();
+      expect(screen.getByRole('menuitem', { name: 'Reject' })).toBeVisible();
+    } finally { h.desktop = true; }
+  });
+
+  it('links the request project as well as its work order', () => {
+    renderPage();
+    expect(screen.getByRole('link', { name: 'Harbour Road' })).toHaveAttribute('href', '/projects/p');
+    expect(screen.getByRole('link', { name: 'WO-0042 · Slab pour' })).toHaveAttribute('href', '/work-orders/w');
   });
 
   it('AC-MRQ-013 offers Approve only for the step in my queue', () => {
@@ -436,6 +455,35 @@ describe('material request detail', () => {
       h.purchases = { data: [], isPending: false, isError: true };
       renderPage();
       expect(screen.getByTestId('mrq-trace-purchases')).toHaveTextContent('Purchases could not be read just now.');
+    });
+  });
+
+  describe('record header: held line, key facts, hidden figures', () => {
+    const header = () => within(screen.getByTestId('record-header'));
+    it('names the open step as the holder and shows the key facts', () => {
+      renderPage();
+      expect(header().getByTestId('mrq-holder')).toHaveTextContent('Held by Check 2 · Project Manager. Next: decide step 2 of 3.');
+      expect(header().getByText('Raised by')).toBeVisible();
+      expect(header().getByText('Needed by')).toBeVisible();
+      expect(header().getByText('Work order')).toBeVisible();
+    });
+    it('says who can act when the viewer cannot decide', () => {
+      h.waiting = { data: [] };
+      renderPage();
+      expect(header().getByTestId('mrq-holder')).toHaveTextContent('Only Check 2 · Project Manager can do this.');
+    });
+    it('holds an approved request with the stock keeper and a finished one with no one', () => {
+      h.req = { data: request({ status: 'approved' }), isPending: false, isError: false, refetch: vi.fn() };
+      const { unmount } = renderPage();
+      expect(header().getByTestId('mrq-holder')).toHaveTextContent('Held by the stock keeper. Next: choose the warehouse and send the stock.');
+      unmount();
+      h.req = { data: request({ status: 'fulfilled' }), isPending: false, isError: false, refetch: vi.fn() };
+      renderPage();
+      expect(header().getByTestId('mrq-holder')).toHaveTextContent('Held by no one. No next step.');
+    });
+    it('shows no price, so no hidden-figure line appears', () => {
+      renderPage();
+      expect(screen.queryByTestId('record-header-hidden-line')).toBeNull();
     });
   });
 });

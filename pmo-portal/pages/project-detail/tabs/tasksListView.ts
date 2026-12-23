@@ -16,7 +16,7 @@ import type { ListFilterDef, ListFilterValues } from '../../lists/ListFilterChip
 import type { ListSummaryConfig } from '@/src/components/templates/ListPageSummary';
 import type { StatusTranslate } from '@/src/lib/status/statusMap';
 import { statusLabel } from '@/src/lib/status/statusMap';
-import type { TaskStatus, TaskWithRefs } from '@/src/lib/db/tasks';
+import type { TaskStatus, ProjectTabTask } from '@/src/lib/db/tasks';
 import { STATUSES, type GroupMode, type TaskScope, type ViewMode } from './taskViewModel';
 
 /** Per-person, per-list key for the column chooser. */
@@ -66,10 +66,10 @@ export function taskListViewToParams(state: TaskListViewState, base: URLSearchPa
  * matches a task's name or its id.
  */
 export function applyTaskListView(
-  tasks: readonly TaskWithRefs[],
+  tasks: readonly ProjectTabTask[],
   state: TaskListViewState,
   search = '',
-): TaskWithRefs[] {
+): ProjectTabTask[] {
   const query = search.trim().toLocaleLowerCase();
   return tasks.filter((task) => {
     if (state.workOrder === WORK_ORDER_NONE ? task.work_order_id != null
@@ -182,7 +182,7 @@ export const TASK_SUMMARY_MIN = 3;
  * not hide itself). Clicking a figure applies that status filter; the applied one reads as pressed.
  */
 export function taskSummaryConfig(
-  tasks: readonly TaskWithRefs[],
+  tasks: readonly ProjectTabTask[],
   tStatus: StatusTranslate,
   options: { activeStatus: TaskStatus | 'all'; onStatus: (status: TaskStatus | 'all') => void },
 ): ListSummaryConfig {

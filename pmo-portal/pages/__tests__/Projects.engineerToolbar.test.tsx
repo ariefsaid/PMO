@@ -133,11 +133,11 @@ describe('AC-IXD-PIPE-W5-C5 — Projects toolbar Engineer scope (N19)', () => {
     expect(screen.queryByRole('option', { name: 'Project manager' })).not.toBeInTheDocument();
   });
 
-  it('AC-IXD-PIPE-W5-C5-N19-3: Engineer toolbar STILL shows the status SegFilter tabs (not removed)', () => {
+  it('AC-IXD-PIPE-W5-C5-N19-3: Engineer toolbar STILL shows the status filter (not removed)', () => {
     renderAs('Engineer');
-    // Status filter tabs should be present
-    expect(screen.getByRole('tab', { name: /^all$/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /my projects/i })).toBeInTheDocument();
+    // The approved list has one toolbar row, so the views are the options of one select.
+    expect(screen.getByRole('combobox', { name: 'Status filter' })).toHaveValue('My Projects');
+    expect(screen.getByRole('option', { name: /^all( \d+)?$/i })).toBeInTheDocument();
   });
 
   it('AC-IXD-PIPE-W5-C5-N19-4: Engineer toolbar STILL shows the search input', () => {

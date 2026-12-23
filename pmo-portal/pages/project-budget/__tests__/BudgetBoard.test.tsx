@@ -38,6 +38,35 @@ describe('BudgetBoard', () => {
     expect(within(figures).getByText('$4,500,000')).toHaveClass('sr-only');
   });
 
+  it('a figure whose read failed shows Retry and no number', async () => {
+    const onRetry = vi.fn();
+    render(<Harness tiles={[{ key: 'spent', label: 'Spent', icon: WalletIcon, tone: 'blue', value: null, error: true, onRetry, help: 'h', share: null }]} />);
+    const figures = screen.getByRole('region', { name: 'Budget figures' });
+    expect(figures).toHaveTextContent('Could not be loaded');
+    expect(figures.textContent).not.toMatch(/\d|—/);
+    await userEvent.click(within(figures).getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it('an unknown figure reads a dash with "Unknown" and the page line keeps the reason and the fix link', () => {
+    render(<Harness tiles={[{ key: 'spent', label: 'Spent', icon: WalletIcon, tone: 'blue', value: null, caption: 'Spending is not linked yet', captionLink: { to: '/settings', label: 'Set up' }, help: 'h', share: null }]} />);
+    const tile = screen.getByTestId('stat-tile');
+    expect(tile).toHaveTextContent('—');
+    expect(tile).toHaveTextContent('Unknown');
+    expect(tile).not.toHaveTextContent('Spending is not linked yet');
+    const line = screen.getByTestId('figures-hidden');
+    expect(line).toHaveTextContent('Spending is not linked yet');
+    expect(within(line).getByRole('link', { name: 'Set up' })).toHaveAttribute('href', '/settings');
+  });
+
+  it('a figure still loading keeps its label and shows a skeleton, no number', () => {
+    render(<Harness tiles={[{ key: 'spent', label: 'Spent', icon: WalletIcon, tone: 'blue', value: null, loading: true, help: 'h', share: null }]} />);
+    const tile = screen.getByTestId('stat-tile');
+    expect(tile).toHaveTextContent('Spent');
+    expect(within(tile).getByTestId('stat-skeleton')).toBeInTheDocument();
+    expect(tile.textContent).not.toMatch(/\d|—/);
+  });
+
   it('on a phone the figures close the board, after the work (UIP-005 above the fold)', () => {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) => ({

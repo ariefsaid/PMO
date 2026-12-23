@@ -150,13 +150,14 @@ describe('Sales pipeline floor — Needs attention', () => {
     await waitFor(() => expect(searchParam('scope')).toBe('Needs attention'));
     expect(screen.getByRole('tab', { name: /Needs attention/ })).toHaveAttribute('aria-selected', 'true');
     // The scope carries the WHOLE stale population, not just the five the card previews.
-    expect(screen.getByTestId('pipeline-result-count')).toHaveTextContent('7 projects');
+    expect(screen.getByTestId('list-page-footer-count')).toHaveTextContent('Showing 1–7 of 7');
   });
 
   it('floor: the Won count in the attention footer opens the Won scope', async () => {
     wonState.data = [{ id: 'won1', name: 'Won Deal Alpha', short_name: null, client_name: 'Acme', status: 'Close Out', contract_value: 400000, currency: 'USD', win_probability: 1 }];
     renderPage('/sales?view=table');
-    const attention = screen.getByRole('region', { name: 'Needs attention' });
+    // The Won link now sits on the pipeline summary's title line.
+    const attention = screen.getByRole('region', { name: 'Pipeline summary' });
 
     await userEvent.click(within(attention).getByRole('button', { name: /^Won 1 all time$/ }));
 
@@ -175,7 +176,7 @@ describe('Sales pipeline floor — scope tabs', () => {
     expect(screen.queryByText('Won Deal Alpha')).not.toBeInTheDocument();
     expect(screen.getByText('Northwind ERP Rollout')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('tab', { name: /^All$/ }));
+    await userEvent.click(screen.getByRole('tab', { name: /^All\s*\d*$/ }));
     await waitFor(() => expect(screen.getByText('Won Deal Alpha')).toBeInTheDocument());
   });
 
@@ -186,7 +187,7 @@ describe('Sales pipeline floor — scope tabs', () => {
     await userEvent.click(screen.getByRole('tab', { name: /Needs attention/ }));
 
     await waitFor(() => expect(searchParam('scope')).toBe('Needs attention'));
-    expect(screen.getByTestId('pipeline-result-count')).toHaveTextContent('3 projects');
+    expect(screen.getByTestId('list-page-footer-count')).toHaveTextContent('Showing 1–3 of 3');
   });
 });
 
@@ -286,7 +287,7 @@ describe('Sales pipeline floor — recoveries', () => {
     wonState.isError = true;
     renderPage('/sales?view=kanban');
 
-    const wonError = await screen.findByText("Couldn't load won projects");
+    const wonError = await screen.findByText('Won projects could not be loaded.');
     const alert = wonError.closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
 

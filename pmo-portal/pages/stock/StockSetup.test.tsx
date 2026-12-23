@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -100,7 +101,7 @@ describe('StockSetup screen states (AC-STK-032)', () => {
   it('AC-STK-032 an error shows a retry and no zero rows', async () => {
     master.listUnits.mockRejectedValueOnce(new AppError('boom'));
     renderPage();
-    expect(await screen.findByText("Couldn't load stock setup")).toBeInTheDocument();
+    expect(await screen.findByText('Stock setup could not be loaded.')).toBeInTheDocument();
     master.listUnits.mockResolvedValue([unit]);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByText('Bag')).toBeInTheDocument();
@@ -223,7 +224,7 @@ describe('StockSetup view-as and failed loads', () => {
     master.listKeepers.mockRejectedValueOnce(new AppError('boom'));
     renderPage('Admin');
     await userEvent.click(await screen.findByRole('tab', { name: 'Warehouses' }));
-    expect(await screen.findByText("Couldn't load warehouse keepers")).toBeInTheDocument();
+    expect(await screen.findByText('Warehouse keepers could not be loaded.')).toBeInTheDocument();
     expect(screen.getByText('Central store')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Keepers ·/ })).not.toBeInTheDocument();
     master.listKeepers.mockResolvedValue([]);
@@ -457,6 +458,31 @@ describe("the location's recorded cover (#2694)", () => {
     await waitFor(() => expect(master.updateWarehouse).toHaveBeenCalledWith('w1', expect.objectContaining({ coverValue: null })));
   });
 
+  it.each([['id-ID', '2.500', '2500'], ['id-ID', '1,5', '1.5'], ['en-US', '2,500.5', '2500.5']])('%s: a cover typed "%s" is saved as %s', async (numberLocale, typed, saved) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    await openWarehouseEdit();
+    await userEvent.type(screen.getByLabelText('Cover value'), typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Save warehouse' }));
+    await waitFor(() => expect(master.updateWarehouse).toHaveBeenCalledWith('w1', expect.objectContaining({ coverValue: saved })));
+  });
+  it.each([['id-ID', '2.5'], ['en-US', '2,5']])('%s: a cover typed in the other convention ("%s") is refused at the field', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    await openWarehouseEdit();
+    await userEvent.type(screen.getByLabelText('Cover value'), typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Save warehouse' }));
+    expect(await screen.findByText('A cover is 0 or more, 2 decimals at most.')).toBeInTheDocument();
+    expect(master.updateWarehouse).not.toHaveBeenCalled();
+  });
+  it.each([['id-ID', '2500,5'], ['en-US', '2500.5']])('%s: a stored cover of 2500.5 is shown as "%s" and an untouched save keeps it', async (numberLocale, shown) => {
+    setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    await openWarehouseEdit({ ...wh, cover_value: 2500.5 });
+    expect((screen.getByLabelText('Cover value') as HTMLInputElement).value).toBe(shown);
+    await userEvent.click(screen.getByRole('button', { name: 'Save warehouse' }));
+    await waitFor(() => expect(master.updateWarehouse).toHaveBeenCalledWith('w1', expect.objectContaining({ coverValue: '2500.5' })));
+  });
   it('AC-SAR-310 a negative or over-precise cover is refused with the field error, and nothing is sent', async () => {
     await openWarehouseEdit();
     await userEvent.type(screen.getByLabelText('Cover value'), '-1');

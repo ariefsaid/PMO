@@ -2,8 +2,8 @@
 
 `DESIGN.md` owns shared visual choices and tokens; their values live in `pmo-portal/index.css`.
 These rules own screen content and behaviour. `docs/ui-catalog.md` owns the reusable library
-inventory. Follow the ordered review in [`screen-workflow.md`](screen-workflow.md); a redesign also
-follows the tracked `restructure` skill. Shared style never requires a route to download code it
+inventory. Follow the ordered review in [`screen-workflow.md`](screen-workflow.md).
+Read [lessons](lessons.md) for recurring failures. Shared style never requires a route to download code it
 does not use.
 
 **Minimal code on a screen means the library.** The shortest correct change composes a vendored or
@@ -33,7 +33,7 @@ removes reading or makes the same thing identical everywhere.
 - Money always carries its currency. Tiles: 2–3 significant digits ("IDR 7.7B"). Tables: full amount, right-aligned, tabular. Read-only money uses the currency symbol and whole units; inputs, exports and editable values keep their exact value. Never show a non-zero amount or difference as zero: show its exact value or “under $1” (in its currency).
 - One currency per figure: the organisation's currency is the figure; another currency sits on a second line ("+ USD 5,300"). Never "A · B" in one figure.
 - A count never sits in a row of money figures. Counts go in the "waits on you" rows.
-- Unknown is not zero and never a sentence in a tile: hide the tile or column and report the reason and fix link in the screen's one hidden-figures line and Why list.
+- Unknown is not zero and never a sentence in a tile: the tile keeps its place and reads "—" with the caption "Unknown" (`keepWhenUnknown`). The screen's one figures line names the figure, the reason and the fix link. A figure hidden for the role is not drawn: that line names it, the reason and the fix. A real zero keeps "0" and a caption that says why.
 - A partly drawn chart or table may keep one short line directly beneath it. State the same missing fact once in each screen region; don't repeat it in neighboring cards.
 - A column that is blank on every row is not rendered.
 - Two different quantities never share a name, and one quantity never has two. Where two screens show different figures under one word (two populations, two clocks), give each its own short name ("Invoice age" / "Waiting to pay") or show the same one on both; do not explain the difference in a sentence.
@@ -65,8 +65,8 @@ removes reading or makes the same thing identical everywhere.
   reason matters, pair it with optional detail. Text is not a substitute for a governed identity,
   state, unit or currency.
 - Keep labels, selected values, errors and recovery understandable in English and Indonesian and in
-  both themes. The coordinator verifies designs and adaptations against these rules. Only a waiver
-  of a visual requirement needs explicit product owner approval. Record the reason and affected
+  both themes. The owner approves the target picture. A fresh reviewer checks the result.
+  A waiver of a visual requirement needs separate product owner approval. Record the reason and affected
   consumers privately. Business exceptions remain with the domain owner.
 
 ## Layout

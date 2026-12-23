@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 import type { TimesheetAwaitingApproval, ReopenableApprovedTimesheet } from '@/src/lib/db/timesheetTransition';
 import { repositories } from '@/src/lib/repositories';
 import { awaitingApprovalKey } from './approvalsQueryKeys';
@@ -149,6 +150,8 @@ export function useTimesheetMutations() {
       await repositories.timesheet.approve(id, notes);
       await pushAfterApprove(id);
     },
+    // PM-2 done: the first decision that saves. A bulk approval sends one, the engine closes the start.
+    onSuccess: () => safeTrack(() => { trackJobDone('PM-2'); trackJobDone('CF-AP-4'); trackJobDone('CF-AP-6'); }),
     onSettled: async (_data, error, { id, batch }) => {
       if (batch) return;
       // Refresh history before the pending row disappears, keeping the correction path reachable.
@@ -166,7 +169,10 @@ export function useTimesheetMutations() {
 
   const reject = useMutation<void, Error, { id: string; notes?: string }>({
     mutationFn: ({ id, notes }) => repositories.timesheet.reject(id, notes),
-    onSuccess: invalidateBoth,
+    onSuccess: () => {
+      safeTrack(() => { trackJobDone('PM-2'); trackJobDone('PM-3'); trackJobDone('CF-AP-6'); });
+      invalidateBoth();
+    },
   });
 
   const reopen = useMutation<void, Error, { id: string }>({

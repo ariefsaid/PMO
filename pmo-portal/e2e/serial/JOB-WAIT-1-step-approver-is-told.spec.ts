@@ -26,10 +26,15 @@ test('JOB-WAIT-1 an Engineer who approves the first step finds the request on th
     await expect(entry).toBeVisible();
     await expect(entry).toContainText(`${headline} pending`);
 
-    // The inbox lists the request, and its "All pending" count is that number.
+    // The inbox lists the request in the unified queue; tapping its row opens the preview.
     await entry.click();
-    await expect(page.getByText(fx.requestNumber)).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Material requests awaiting you' })).toBeVisible();
+    const queue = page.getByTestId('approvals-queue-region');
+    await expect(queue).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('searchbox', { name: /search approvals|cari persetujuan/i }).fill(fx.requestNumber);
+    const queueRow = queue.getByRole('button').filter({ hasText: fx.requestNumber });
+    await expect(queueRow).toBeVisible({ timeout: 15_000 });
+    await queueRow.click();
+    await expect(page.getByTestId('approvals-preview-region').getByRole('region', { name: 'Material requests awaiting you' })).toBeVisible();
   } finally {
     if (fx) await fx.restore();
   }

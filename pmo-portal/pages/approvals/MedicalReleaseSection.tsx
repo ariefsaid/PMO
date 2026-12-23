@@ -4,6 +4,7 @@ import { resolveReadState } from '@/src/lib/ui/readStateModel';
 import { ReadState } from '@/src/components/blocks/ReadState';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
+import { DisclosurePanel } from '@/src/components/blocks/DisclosurePanel';
 import { Card, CardHead } from '@/src/components/blocks/Card';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
 import { Combobox, DateField, TextArea, personOption, type ComboboxOption } from '@/src/components/blocks/fields';
@@ -104,7 +105,8 @@ export const MedicalReleaseSection: React.FC = () => {
   };
   return (
     <section aria-label={t('crews:release.sectionLabel', 'Medical releases')} className="mb-4">
-      <Card seam>
+      <DisclosurePanel endArrow label={t('crews:release.sectionLabel', 'Medical releases')} trailing={count > 0 ? <span data-testid="medical-release-count" className="text-control font-normal tabular-nums text-muted-foreground">{count}</span> : null}>
+      <Card seam className="mt-2">
         <CardHead className="rounded-t-lg" actions={canEnter ? <Button variant="outline" size="sm" onClick={() => setOpening(true)}>{t('crews:release.openButton', 'Open a release')}</Button> : undefined}>
           {t('crews:release.heading', 'Medical releases ({{count}})', { count })}
         </CardHead>
@@ -113,7 +115,7 @@ export const MedicalReleaseSection: React.FC = () => {
           query={releases}
           isEmpty={isEmptyReleases}
           loading={{ rows: 2 }}
-          errorTitle={t('crews:release.error', "Couldn't load medical releases")}
+          errorTitle={t('crews:release.error', 'Medical releases could not be loaded.')}
           retryLabel={t('crews:retry', 'Retry')}
           empty={<p className="px-4 py-3 text-sm text-muted-foreground">{t('crews:release.none', 'No release is waiting. The people team opens one when a worker is ready to return.')}</p>}
         >
@@ -154,6 +156,7 @@ export const MedicalReleaseSection: React.FC = () => {
           }}
         </ReadState>
       </Card>
+      </DisclosurePanel>
       {opening && <OpenReleaseForm onClose={() => setOpening(false)} />}
       <ReasonDialog open={deferring !== null} kind="return" subject={t('crews:release.subject', 'medical release')}
         title={t('crews:release.deferTitle', 'Defer the release')} label={t('crews:release.deferLabel', 'Reason for deferring')}

@@ -31,11 +31,12 @@ export const FieldError: React.FC<FieldErrorProps> = ({ id, children, className 
 
 export interface FormErrorStripProps {
   children?: React.ReactNode;
+  action?: React.ReactNode;
   className?: string;
 }
 
 /** Shared submit-error banner that brings a failed form response into view and reading order. */
-export const FormErrorStrip: React.FC<FormErrorStripProps> = ({ children, className }) => {
+export const FormErrorStrip: React.FC<FormErrorStripProps> = ({ children, action, className }) => {
   const stripRef = useRef<HTMLDivElement>(null);
   const hasMessage = React.Children.count(children) > 0;
 
@@ -53,11 +54,15 @@ export const FormErrorStrip: React.FC<FormErrorStripProps> = ({ children, classN
       role="alert"
       tabIndex={-1}
       className={cn(
-        'rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-sm text-destructive-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         className,
       )}
     >
-      {children}
+      <div className="flex items-start gap-2">
+        <Icon name="alert" aria-hidden className="mt-0.5 size-4 shrink-0" />
+        <div className="min-w-0">{children}</div>
+      </div>
+      {action && <div className="mt-2 ps-6">{action}</div>}
     </div>
   );
 };
@@ -74,7 +79,7 @@ export interface FormGridProps {
  */
 export const FormGrid: React.FC<FormGridProps> = ({ children, className }) => (
   <div
-    className={cn('grid grid-cols-1 gap-x-4 gap-y-3.5 sm:[grid-template-columns:repeat(auto-fit,minmax(210px,1fr))]', className)}
+    className={cn('grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-[repeat(auto-fit,minmax(210px,1fr))]', className)}
   >
     {children}
   </div>

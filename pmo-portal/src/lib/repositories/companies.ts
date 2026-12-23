@@ -66,12 +66,12 @@ export const sessionDirectoryReads = {
 
 export const companyRepository: CompanyRepository = {
   listClients: () => wrap(() => listClientCompanies()),
-  list: (params) => wrap(() => listCompanies(params)),
+  list: (params, signal) => wrap(() => (signal ? listCompanies(params, signal) : listCompanies(params))),
   listAll: (params) => wrap(() => listCompanies(params)),
-  listPage: (input) => wrap(() => listCompaniesPage(input)),
-  directoryDetails: (ids) => wrap(() => listCompanyDirectoryDetails(ids)),
-  count: () => wrap(() => countCompanies()),
-  listOptions: () => wrap(() => listCompanyOptions()),
+  listPage: (input, signal) => wrap(() => (signal ? listCompaniesPage(input, undefined, signal) : listCompaniesPage(input))),
+  directoryDetails: (ids, signal) => wrap(() => (signal ? listCompanyDirectoryDetails(ids, signal) : listCompanyDirectoryDetails(ids))),
+  count: (signal) => wrap(() => (signal ? countCompanies(signal) : countCompanies())),
+  listOptions: (signal) => wrap(() => (signal ? listCompanyOptions(signal) : listCompanyOptions())),
   get: (id) => wrap(() => getCompany(id)),
   getMany: (ids) => wrap(() => getCompaniesByIds(ids)),
   create: async (input) => {

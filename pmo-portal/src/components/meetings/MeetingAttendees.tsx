@@ -70,7 +70,7 @@ const MeetingAttendees: React.FC<MeetingAttendeesProps> = ({ meetingId, canEdit,
   };
 
   return (
-    <Card variant="bare" className="mb-4">
+    <Card variant="bare">
       <CardHead>{t('meetingDetail.attendees.title', 'Attendees')}</CardHead>
       <CardPad>
         {attendeesQuery.isPending && (

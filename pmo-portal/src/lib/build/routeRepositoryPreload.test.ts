@@ -38,6 +38,27 @@ describe('route-owned repository loading', () => {
     expect(load.mock.calls.map((call) => call[0])).toEqual([target]);
   });
 
+  it('does not expand the entry import of the route preloader into unrelated repositories', () => {
+    const { root, put, graph } = fixture();
+    put('routePreload.ts', "import './pages/Other'; export const preloadForPath = () => {};");
+    const source = "void import('./routePreload').then(({ preloadForPath }) => preloadForPath());";
+    expect(transformRouteImports(source, path.join(root, 'index.tsx'), graph)).toBeNull();
+  });
+
+  it('loads the route table without waiting for unrelated repositories but still warms a page import in App', async () => {
+    const { root, put, graph } = fixture();
+    put('appRoutes.tsx', "import './App'; import './pages/Other';");
+    const source = "const table = () => import('./appRoutes'); const page = () => import('./pages/Own');";
+    const transformed = transformRouteImports(source, path.join(root, 'App.tsx'), graph) ?? source;
+    const load = vi.fn(async (file: string) => file);
+    const { table, page } = new Function('load', transformed.replaceAll('import(', 'load(') + '; return { table, page };')(load);
+    await expect(table()).resolves.toBe('./appRoutes');
+    expect(load.mock.calls.flat()).toEqual(['./appRoutes']);
+    load.mockClear();
+    await expect(page()).resolves.toBe('./pages/Own');
+    expect(load.mock.calls.flat()).toEqual(['./pages/Own', '/src/lib/repositories/alpha.ts']);
+  });
+
   it('warms only the budget reader before the budget tab, leaving secondary repositories lazy', () => {
     const { root, put, graph } = fixture();
     put('src/lib/repositories/index.ts', "export const repositories = { budget: lazy(() => import('./budget')), alpha: lazy(() => import('./alpha')) };");

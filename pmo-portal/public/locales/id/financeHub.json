@@ -64,9 +64,9 @@
     "noPayablesMatch": "Tidak ada utang yang cocok dengan pencarian ini.",
     "noOverduePayablesMatch": "Tidak ada invoice supplier berusia lebih dari 90 hari yang cocok dengan filter saat ini.",
     "noPayables": "Tidak ada invoice supplier yang menunggu pembayaran.",
-    "payablesLoadError": "Invoice supplier tidak dapat dimuat",
+    "payablesLoadError": "Invoice supplier tidak dapat dimuat.",
     "payablesTable": "Invoice supplier yang menunggu pembayaran",
-    "positionError": "Saldo menurut umur tidak dapat dimuat",
+    "positionError": "Saldo menurut umur tidak dapat dimuat.",
     "fix": {
       "ageingBarLabel": "Distribusi saldo {{currency}} berdasarkan umur",
       "area": {
@@ -129,7 +129,7 @@
       },
       "payables": {
         "nextStep": "Langkah berikutnya",
-        "groupStep": "Kelompokkan: Langkah berikutnya",
+        "groupStep": "Kelompokkan menurut: Langkah berikutnya",
         "review": "Tinjau",
         "reviewSupplier": "Tinjau: {{supplier}}",
         "procurement": "Pengadaan",
@@ -193,7 +193,10 @@
     "payablesHelp": "Umur invoice dihitung dari tanggal invoice supplier.",
     "workInHand": "Pekerjaan dalam tangan",
     "waitingForYou": "Menunggu keputusan Anda",
-    "waitingError": "Tidak dapat memuat yang menunggu Anda",
+    "figures": "Angka keuangan",
+    "groupOffTrack": "Di luar jalur",
+    "groupLinks": "Tautan",
+    "waitingAllBare": "Semua persetujuan",
     "waitingNone": "Tidak ada yang menunggu keputusan Anda.",
     "waitingAll_one": "Semua {{count}} persetujuan",
     "waitingAll_other": "Semua {{count}} persetujuan",
@@ -210,20 +213,22 @@
     "openBills": "Buka tagihan dan pencocokan",
     "openingBalances": "Saldo awal",
     "group": {
-      "label": "Kelompokkan",
-      "none": "Kelompokkan menurut: Tanpa",
-      "supplier": "Kelompokkan menurut: Pemasok",
+      "label": "Kelompokkan menurut",
+      "none": "Kelompokkan menurut: Tidak ada",
+      "supplier": "Kelompokkan menurut: Supplier",
       "project": "Kelompokkan menurut: Proyek"
     },
-    "invoiceAgeContext": "sejak tanggal tagihan pemasok"
+    "invoiceAgeContext": "sejak tanggal invoice supplier"
   },
   "nav": {
     "finance": "Keuangan",
     "paymentRecord": "Detail pembayaran",
-    "incomingPayment": "Pembayaran masuk",
+    "incomingPayment": "Pembayaran",
     "overview": "Ringkasan"
   },
   "managementPack": {
+    "projectCount_one": "{{count}} proyek",
+    "projectCount_other": "{{count}} proyek",
     "basisEarned": "Nilai terealisasi",
     "search": "Cari proyek",
     "projectManager": "Manajer proyek",
@@ -244,8 +249,8 @@
       "calculationHelp": "Cara angka ini dihitung",
       "doneNotYetBilled": "Selesai, belum ditagih",
       "doneNotYetBilledHelp": "Pendapatan yang diperoleh sampai saat ini dikurangi nilai yang telah ditagih.",
-      "earnedToDate": "Pendapatan sampai saat ini",
-      "earnedToDateHelp": "Pendapatan kumulatif yang diakui sampai bulan acuan; keterangan menunjukkan perubahan bulan ini.",
+      "earnedToDate": "Pendapatan diakui",
+      "earnedToDateHelp": "Pendapatan kumulatif yang diakui sampai bulan acuan. Keterangan menyebut dasarnya.",
       "billedWorkInPeriod": "Ditagih dalam periode",
       "billedWorkInPeriodHelp": "Nilai invoice bertanggal dalam bulan yang dipilih, sebelum pajak.",
       "invoicedToDate": "Ditagih sampai saat ini",
@@ -255,6 +260,28 @@
       "invoiceCount": "{{count}} invoice",
       "invoiceCount_one": "{{count}} invoice",
       "invoiceCount_other": "{{count}} invoice",
+      "doneNotYetBilledCaption": "Diakui dikurangi ditagih",
+      "billedAhead": "Ditagih di muka",
+      "billedAheadHelp": "Nilai ditagih sampai saat ini dikurangi pendapatan diakui. Penagihan mendahului pendapatan yang diakui.",
+      "billedAheadCaption": "Ditagih melebihi pendapatan diakui",
+      "basisMixed": "Dasar progres atau invoice",
+      "basisProgress": "Menurut progres, {{month}}",
+      "basisEarned": "Menurut nilai capaian, {{month}}",
+      "basisInvoiced": "Mengikuti nilai ditagih",
+      "billedWorkInPeriodCaption": "Invoice {{from}} – {{to}}",
+      "invoicedToDateCaption": "Seluruh riwayat sampai {{month}}",
+      "openingCaption": "Invoice sebelum {{month}}",
+      "openingZeroCaption": "Tidak ada invoice sebelum {{month}}",
+      "leftToBillCaption": "Kontrak dikurangi ditagih",
+      "doneNotYetBilledZeroCaption": "Diakui sama dengan ditagih",
+      "billedWorkInPeriodZeroCaption": "Tidak ada invoice dalam periode",
+      "invoicedToDateZeroCaption": "Belum ada invoice",
+      "leftToBillZeroCaption": "Kontrak sudah ditagih penuh",
+      "zeroMixed": "Belum ada yang diakui",
+      "zeroProgress": "Menurut progres 0%, {{month}}",
+      "zeroEarned": "Nilai capaian 0",
+      "leftToBillCaveat": "invoice mata uang asing yang belum direkonsiliasi tidak termasuk",
+      "unpricedCaveat": "invoice yang belum memiliki nilai tidak termasuk",
       "thisMonthDelta": "Bulan ini {{amount}}",
       "leftToBill": "Sisa yang harus ditagih",
       "leftToBillHelp": "Nilai kontrak yang ditandatangani dikurangi nilai invoice sampai saat ini.",
@@ -266,7 +293,7 @@
     "col": {
       "period": "Periode",
       "progress": "Progres",
-      "earned": "Diakui",
+      "earned": "Pendapatan diakui",
       "invoices": "Invoice",
       "doneNotYetBilled": "Selesai, belum ditagih",
       "leftToBill": "Sisa yang harus ditagih"
@@ -340,7 +367,7 @@
     "title": "Saldo awal",
     "setupDisabled": "Saldo awal dimatikan untuk organisasi ini. Minta Admin mengaktifkan alur kerja penyiapan.",
     "loading": "Memuat saldo awal",
-    "error": "Saldo awal tidak dapat dimuat",
+    "error": "Saldo awal tidak dapat dimuat.",
     "retry": "Coba lagi",
     "empty": "Belum ada saldo awal yang dimuat",
     "help": {
@@ -385,10 +412,9 @@
     "noAccessDescription": "Saldo awal tersedia untuk peran Finance dan Admin."
   },
   "setupWorkflows": {
-    "title": "Alur kerja penyiapan",
-    "label": "Aktifkan alur kerja penyiapan",
-    "help": "Izinkan impor perintah kerja dan tampilkan ringkasan saldo awal untuk organisasi ini.",
+    "help": "Saat aktif: impor SPK dari berkas dan ringkasan Saldo awal di Keuangan.",
     "loading": "Memeriksa akses alur kerja penyiapan",
-    "error": "Pengaturan ini tidak dapat dimuat atau disimpan. Coba lagi."
+    "error": "Pengaturan ini tidak dapat dimuat atau disimpan. Coba lagi.",
+    "configure": "Atur di Administrasi"
   }
 }

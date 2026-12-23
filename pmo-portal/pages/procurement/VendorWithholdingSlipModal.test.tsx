@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { openingFocusDone } from '@/test/openingFocus';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { latestPickableDay } from '@/test/dateField';
@@ -103,6 +104,22 @@ describe('AC-BUPOT-017 capture form', () => {
     expect(screen.getByText(/must exactly equal/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /record bukti potong/i })).toBeDisabled();
     expect(h.save).not.toHaveBeenCalled();
+  });
+  it('a wrongly written amount keeps Record on; a press shows the message at the field, focuses it and sends nothing', async () => {
+    h.data = { pages: [{ rows: [bill] }] };
+    render(<VendorWithholdingSlipModal invoice={invoice} vendorId="vendor-a" open onClose={vi.fn()} onSave={h.save} />);
+    await screen.findAllByText(/IDR.?20,000\.00/);
+    fireEvent.change(screen.getByLabelText(/issued slip number/i), { target: { value: 'DJ-FMT-1' } });
+    await openingFocusDone();
+    fireEvent.change(screen.getByLabelText(/tax base/i), { target: { value: '20000.00' } });
+    const amount = screen.getByLabelText(/issued withheld amount/i);
+    fireEvent.change(amount, { target: { value: '20x' } });
+    const record = screen.getByRole('button', { name: /record bukti potong/i });
+    expect(record).toBeEnabled();
+    fireEvent.click(record);
+    expect(h.save).not.toHaveBeenCalled();
+    await waitFor(() => expect(amount).toHaveFocus());
+    expect(amount).toHaveAccessibleDescription(expect.stringContaining('at most two decimal places'));
   });
   it.each(['en', 'id'] as const)('AC-UXT-001 shows external, system, and case/project identity before selection in %s', async (locale) => {
     await financeTestI18nReady;
@@ -276,15 +293,23 @@ describe('AC-BUPOT-017 capture form', () => {
     fireEvent.change(screen.getByLabelText(/tax base/i), { target: { value: '100000' } });
     fireEvent.change(screen.getByLabelText(/issued withheld amount/i), { target: { value: '20000' } });
 
-    // Future slip date disables submission
+    // A future slip date is a wrong value, not a missing one: Save stays on, a press refuses it before any request and focuses the date.
     fireEvent.change(slipDateInput, { target: { value: '2099-12-31' } });
     const recordBtn = screen.getByRole('button', { name: /record bukti potong/i });
-    expect(recordBtn).toBeDisabled();
+    expect(recordBtn).toBeEnabled();
+    fireEvent.click(recordBtn);
+    expect(h.save).not.toHaveBeenCalled();
+    await waitFor(() => expect(slipDateInput).toHaveFocus());
+    expect(screen.getByText('Choose a slip date no later than today.')).toBeInTheDocument();
 
-    // Valid slip date, future tax period disables submission
+    // Valid slip date, future tax period: same, the press refuses and focuses the month
     fireEvent.change(slipDateInput, { target: { value: maxDate } });
     fireEvent.change(taxPeriodInput, { target: { value: '2099-12' } });
-    expect(recordBtn).toBeDisabled();
+    expect(recordBtn).toBeEnabled();
+    fireEvent.click(recordBtn);
+    expect(h.save).not.toHaveBeenCalled();
+    await waitFor(() => expect(taxPeriodInput).toHaveFocus());
+    expect(screen.getByText('Choose a tax month no later than the current month.')).toBeInTheDocument();
 
     // Valid tax period enables submission
     fireEvent.change(taxPeriodInput, { target: { value: maxDate.slice(0, 7) } });

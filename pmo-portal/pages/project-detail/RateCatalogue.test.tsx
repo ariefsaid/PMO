@@ -3,7 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const api = vi.hoisted(() => ({ listPage: vi.fn(), listItems: vi.fn(), listRates: vi.fn(), listVariants: vi.fn(), addVariants: vi.fn(), setDefaultVariant: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { rateCatalogue: api } }));
-vi.mock('@/src/components/import', () => ({ ImportWizard: () => <div>Import wizard</div> }));
+vi.mock('@/src/lib/import', () => ({ makeRateCatalogueImportDescriptor: () => ({ create: async () => ({ id: 'saved' }) }) }));
+vi.mock('@/src/components/import', () => ({ ImportWizard: ({ descriptor, onImportComplete }: {
+  descriptor: { create: (row: object) => Promise<unknown> }; onImportComplete?: () => void;
+}) => <div>Import wizard<button onClick={() => void descriptor.create({})}>Save first row</button>
+  <button onClick={onImportComplete}>Finish all rows</button></div> }));
+import { analyticsClient } from '@/src/lib/analytics/client';
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, fallback: string) => fallback, i18n: { language: 'en' } }) }));
 import RateCatalogue from './RateCatalogue';
 describe('Rate catalogue', () => {
@@ -49,4 +54,17 @@ describe('Rate catalogue', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(screen.getByText('No locations yet. Add a location.')).toBeInTheDocument());
   });
+});
+
+it('reports a completed catalogue import only after the whole file succeeds', async () => {
+  const capture = vi.spyOn(analyticsClient, 'capture').mockImplementation(() => {});
+  try {
+    api.listVariants.mockResolvedValue([{ id: 'v', name: 'Remote', is_default: true }]);
+    render(<RateCatalogue projectId="p1" currency="USD" canWrite />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Import' }));
+    await userEvent.click(screen.getByText('Save first row'));
+    expect(capture).not.toHaveBeenCalledWith('user_job_done', expect.anything());
+    await userEvent.click(screen.getByText('Finish all rows'));
+    expect(capture).toHaveBeenCalledWith('user_job_done', { job_id: 'CF-FIN-1', duration_ms: expect.any(Number) });
+  } finally { capture.mockRestore(); }
 });

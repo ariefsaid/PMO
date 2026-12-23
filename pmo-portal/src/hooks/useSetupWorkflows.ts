@@ -15,8 +15,12 @@ export function useSetupWorkflows(enabled = true) {
     enabled: query.data === true,
     isLoading: query.isLoading,
     isError: query.isError || mutation.isError,
+    isLoadError: query.isError,
+    isSaveError: mutation.isError,
     isSaving: mutation.isPending,
     setEnabled: mutation.mutate,
+    setEnabledAsync: mutation.mutateAsync,
+    reset: mutation.reset,
     refetch: query.refetch,
   };
 }

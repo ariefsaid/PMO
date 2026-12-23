@@ -84,7 +84,7 @@ test('AC-3282 site engineer works SPK Tasks (filter Mine, add task) and Issues (
     await expect(page).toHaveURL(new RegExp(`/work-orders/${fixture.wo}/tasks`));
 
     // Engineer defaults to Mine, or can toggle All / Mine
-    await page.getByRole('button', { name: 'All', exact: true }).click();
+    await page.getByRole('button', { name: /^All\s*\d*$/ }).click();
     await expect(page.getByText(`My SPK task ${run}`)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(`Other SPK task ${run}`)).toBeVisible();
     await expect(page.getByText(`Sibling SPK task ${run}`)).toBeHidden();
@@ -98,7 +98,7 @@ test('AC-3282 site engineer works SPK Tasks (filter Mine, add task) and Issues (
     await page.getByRole('button', { name: /New task/i }).click();
     await page.getByLabel(/Task name/i).fill(createdName);
     await page.getByRole('button', { name: /Create task/i }).click();
-    await page.getByRole('button', { name: 'All', exact: true }).click();
+    await page.getByRole('button', { name: /^All\s*\d*$/ }).click();
     await expect(page.getByRole('button', { name: `Open task ${createdName}`, exact: true })).toBeVisible({ timeout: 20_000 });
 
     const createdRow = must(
@@ -114,7 +114,7 @@ test('AC-3282 site engineer works SPK Tasks (filter Mine, add task) and Issues (
     await expect(page.getByText(`Future check ${run}`)).toBeVisible();
     await expect(page.getByText(`Sibling leak ${run}`)).toBeHidden();
 
-    await page.getByRole('button', { name: 'Overdue', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Filter by status' }).selectOption('Overdue');
     await expect(page.getByText(`Overdue leak ${run}`)).toBeVisible();
     await expect(page.getByText(`Future check ${run}`)).toBeHidden();
 

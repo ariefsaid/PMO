@@ -10,6 +10,7 @@ export type ProcurementRow = Tables<'procurements'>;
 
 /** A procurement row with project/vendor/requester names resolved in SQL (kills render-time .find()). */
 export type ProcurementWithRefs = ProcurementRow & {
+  linkedPurchaseDocuments?: import('../procurement/rowDerivations').ProcurementErpDocument[];
   project: { name: string; short_name?: string | null; code: string | null; pmo_project_number?: string | null; project_manager_id?: string | null; status?: string | null } | null;
   vendor: { name: string } | null;
   requested_by: { full_name: string } | null;
@@ -39,11 +40,11 @@ export function externalRefsOf(p: ProcurementWithRefs): string[] {
     .filter((v): v is string => !!v);
 }
 
+/** #3635: no list embeds the per-row `procurement_open_commitment` (about 4.6 ms a row, measured in migration 0723). The lists that carry
+ *  `open_commitment` read it through `attachOpenCommitments`, one set-based call per 1,000 rows. */
 const SELECT =
-  '*, project:projects(name,short_name,code), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name), open_commitment:procurement_open_commitment';
+  '*, project:projects(name,short_name,code), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name)';
 
-/** The shared list's open commitment is NOT embedded: the per-row SQL function costs ~4.6 ms a row, so
- *  `attachOpenCommitments` reads it for a project's rows in one set-based call (`procurement_open_commitments`). */
 const SELECT_SHARED_LIST =
   '*, project:projects(name,short_name,code,project_manager_id), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name)';
 
@@ -214,8 +215,8 @@ export async function getProjectReservedSpend(projectId: string): Promise<Projec
 const OPEN_COMMITMENT_CHUNK = 1000;
 
 /** One page's open commitments (≤ OPEN_COMMITMENT_CHUNK ids, one RPC). SECURITY INVOKER: RLS decides which ids exist. */
-async function readOpenCommitments(ids: string[]): Promise<Map<string, number | null>> {
-  const { data, error } = await supabase.rpc(priceFn('procurement_open_commitments') as 'procurement_open_commitments', { p_ids: ids });
+async function readOpenCommitments(ids: string[], client: typeof supabase = supabase): Promise<Map<string, number | null>> {
+  const { data, error } = await client.rpc(priceFn('procurement_open_commitments') as 'procurement_open_commitments', { p_ids: ids });
   if (error) throw toAppError(error);
   return new Map((data ?? []).map((r) => [r.procurement_id, r.amount == null ? null : Number(r.amount)]));
 }
@@ -225,12 +226,12 @@ const withOpenCommitments = <T extends { id: string }>(rows: T[], byId: Map<stri
 
 /** FR-PFE-037: each row's `open_commitment`, one RPC per 1,000 rows. A failed read throws: a silent fallback to
  *  `total_value` would show a different committed figure. */
-async function attachOpenCommitments<T extends { id: string }>(rows: T[]): Promise<(T & { open_commitment?: number | null })[]> {
+async function attachOpenCommitments<T extends { id: string }>(rows: T[], client: typeof supabase = supabase): Promise<(T & { open_commitment?: number | null })[]> {
   if (rows.length === 0) return rows;
   const chunks: string[][] = [];
   for (let i = 0; i < rows.length; i += OPEN_COMMITMENT_CHUNK) chunks.push(rows.slice(i, i + OPEN_COMMITMENT_CHUNK).map((r) => r.id));
   const byId = new Map<string, number | null>();
-  for (const part of await Promise.all(chunks.map(readOpenCommitments))) for (const [id, amount] of part) byId.set(id, amount);
+  for (const part of await Promise.all(chunks.map((ids) => readOpenCommitments(ids, client)))) for (const [id, amount] of part) byId.set(id, amount);
   return withOpenCommitments(rows, byId);
 }
 
@@ -239,8 +240,8 @@ async function attachOpenCommitments<T extends { id: string }>(rows: T[]): Promi
  * in a row. A failed commitments read still throws (as `attachOpenCommitments` does); a failed routes read still
  * leaves rows unrouted (as `attachApprovalRoutes` does). Each row gets exactly the fields the two helpers gave it in sequence.
  */
-async function attachCommitmentsAndRoutes<T extends { id: string; status: string }>(rows: T[]) {
-  const [committed, routed] = await Promise.all([attachOpenCommitments(rows), attachApprovalRoutes(rows)]);
+async function attachCommitmentsAndRoutes<T extends { id: string; status: string }>(rows: T[], client: typeof supabase = supabase) {
+  const [committed, routed] = await Promise.all([attachOpenCommitments(rows, client), attachApprovalRoutes(rows, client)]);
   const routeById = new Map(routed.flatMap((r) => (r.approvalRoute ? [[r.id, r.approvalRoute] as const] : [])));
   return committed.map((r) => (routeById.has(r.id) ? { ...r, approvalRoute: routeById.get(r.id) } : r)) as (T & { open_commitment?: number | null; approvalRoute?: ApprovalRoute })[];
 }
@@ -266,14 +267,21 @@ async function ownAndManagedFilter(userId: string, client: typeof supabase = sup
  * scopes rows (FR-DAL-PROC-001). Reads every page by keyset (ordered by id) so the list is never cut at the row cap: the ⌘K CommandPalette record search indexes
  * the full cached list. `status` filters server-side (the approvals queue reads only `Requested`).
  */
+const HEADLINE_VISIBILITY_WAIT_MS = 3_000;
+
 /** The unfiltered list header, using the same RLS-scoped source as the full list. */
-export async function getProcurementHeadline(client: typeof supabase = supabase): Promise<{ total: number; approval: number }> {
-  await waitForPriceVisibility(undefined, true);
-  const source = priceSource('procurements') as 'procurements';
+export async function getProcurementHeadline(client: typeof supabase = supabase, signal?: AbortSignal): Promise<{ total: number; approval: number }> {
+  // #3617: a late price-visibility answer must not hold the counts. After 3 s the read uses the masked view (same rows, prices hidden).
+  const answered = await waitForPriceVisibility(signal, true, HEADLINE_VISIBILITY_WAIT_MS);
+  const source = (answered ? priceSource('procurements') : 'procurements_masked') as 'procurements';
+  signal?.throwIfAborted();
+  const total = client.from(source).select('id', { count: 'exact', head: true });
+  const pending = client.from(source).select('id', { count: 'exact', head: true }).eq('status', 'Requested');
   const [all, requested] = await Promise.all([
-    client.from(source).select('id', { count: 'exact', head: true }),
-    client.from(source).select('id', { count: 'exact', head: true }).eq('status', 'Requested'),
+    signal ? total.abortSignal(signal) : total,
+    signal ? pending.abortSignal(signal) : pending,
   ]);
+  signal?.throwIfAborted();
   if (all.error) throw toAppError(all.error);
   if (requested.error) throw toAppError(requested.error);
   if (all.count === null || requested.count === null) throw new Error('Procurement counts unavailable');
@@ -281,9 +289,10 @@ export async function getProcurementHeadline(client: typeof supabase = supabase)
 }
 
 export async function listProcurements(
-  opts?: { withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; homeReadyToPay?: boolean; status?: ProcurementRow['status']; scope?: { userId: string } },
+  opts?: { signal?: AbortSignal; withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; homeReadyToPay?: boolean; status?: ProcurementRow['status']; scope?: { userId: string } },
   client: typeof supabase = supabase,
 ): Promise<ProcurementWithRefs[]> {
+  opts?.signal?.throwIfAborted();
   const scopeFilter = opts?.scope ? await ownAndManagedFilter(opts.scope.userId, client) : null;
   const selection = opts?.homeReadyToPay ? SELECT_HOME_READY_TO_PAY : opts?.lean ? SELECT_LEAN_DETAILS : opts?.withSharedDetails ? COMPANY_LIST_SELECT : opts?.withRefs ? SELECT_WITH_REFS : SELECT;
   const filtered = <Q extends { eq: (c: string, v: string) => Q; or: (f: string) => Q }>(query: Q): Q => {
@@ -306,10 +315,11 @@ export async function listProcurements(
     },
     // The same filters as the pages: RLS and the scope decide which rows exist for the probe, exactly as they do for a page.
     (offset) => filtered(client.from(priceSource('procurements') as 'procurements').select('id')).order('id', { ascending: true }).range(offset, offset) as unknown as PromiseLike<{ data: { id: string }[] | null; error: { message: string; code?: string } | null }>,
+    undefined, opts?.signal,
   );
-  // PERF-1130: no list screen reads `open_commitment` (budget and project money read the project's own list), so the
-  // company list no longer asks the server for it: five 1,000-id uploads and replies on a 5,000-purchase organisation.
-  return attachApprovalRoutes(data, client);
+  // PERF-1130: the company, dashboard and home lists never carried `open_commitment`. #3635: the lists that did keep it,
+  // from the set read beside the approval routes instead of the per-row embed.
+  return selection === SELECT || selection === SELECT_WITH_REFS ? attachCommitmentsAndRoutes(data, client) : attachApprovalRoutes(data, client);
 }
 
 /**
@@ -318,13 +328,13 @@ export async function listProcurements(
  * the browser; same row shape as `listProcurements` (refs + approval routes). org_id is NEVER sent —
  * RLS scopes rows.
  */
-export async function listProcurementsByProject(projectId: string): Promise<ProcurementWithRefs[]> {
+export async function listProcurementsByProject(projectId: string, signal?: AbortSignal): Promise<ProcurementWithRefs[]> {
   const data = await fetchAllRowsByKeyset((afterId, limit) => {
     let query = supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(PROJECT_DETAIL_SELECT))
       .eq('project_id', projectId).order('id', { ascending: true }).limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
     return query as unknown as PromiseLike<{ data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null }>;
-  });
+  }, undefined, signal);
   return attachCommitmentsAndRoutes(data);
 }
 
@@ -337,11 +347,12 @@ export async function listProcurementsByProject(projectId: string): Promise<Proc
  * `listProcurements` / `listProcurementsByProject` beside it): PostgREST's 1,000-row cap would
  * otherwise cut the company record's procurement history short with no error.
  */
-export async function listProcurementsByVendor(vendorId: string): Promise<ProcurementWithRefs[]> {
-  return fetchAllRowsByKeyset((afterId, limit) => {
+export async function listProcurementsByVendor(vendorId: string, signal?: AbortSignal): Promise<ProcurementWithRefs[]> {
+  const data = await fetchAllRowsByKeyset((afterId, limit) => {
     let query = supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(SELECT))
       .eq('vendor_id', vendorId).order('id', { ascending: true }).limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
     return query as unknown as PromiseLike<{ data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null }>;
-  });
+  }, undefined, signal);
+  return attachOpenCommitments(data);
 }

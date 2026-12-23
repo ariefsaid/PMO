@@ -823,7 +823,7 @@ describe('MeetingDetail — action items + the external-tasks gate (spec §8.5)'
     actionItemsState.isError = true;
     renderPage('Engineer', 'actionitems');
 
-    const errorTitle = await screen.findByText("Couldn't load this meeting's action items.");
+    const errorTitle = await screen.findByText("This meeting's action items could not be loaded.");
     const error = errorTitle.closest('[role="alert"]') as HTMLElement | null;
     expect(error).not.toBeNull();
     await userEvent.click(within(error!).getByRole('button', { name: 'Retry' }));
@@ -899,7 +899,7 @@ describe('MeetingDetail — states', () => {
     meetingState.isError = true;
     meetingState.data = null;
     renderPage('Engineer');
-    expect(screen.getByText("Couldn't load meeting")).toBeInTheDocument();
+    expect(screen.getByText('Meeting could not be loaded.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Retry/i }));
     expect(meetingState.refetch).toHaveBeenCalled();
   });
@@ -1210,16 +1210,40 @@ describe('JOB-MEETING-RECORD an Engineer follows their action item', () => {
     try {
       renderPage('Engineer');
       const header = within(screen.getByTestId('record-header'));
-      await userEvent.click(header.getByRole('button', { name: 'Edit details' }));
+      await userEvent.click(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Edit details' }));
       const title = header.getByLabelText(/Title/);
       expect(title).toHaveFocus();
       await userEvent.type(title, ' revised');
-      expect(header.getByTestId('meeting-header-save')).toBeEnabled();
+      expect(within(screen.getByTestId('record-mobile-primary')).getByTestId('meeting-header-save')).toBeEnabled();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       await userEvent.click(header.getByTestId('meeting-header-cancel'));
-      expect(header.getByRole('button', { name: 'Edit details' })).toHaveFocus();
+      expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Edit details' })).toHaveFocus();
       expect(mutations.update.mutateAsync).not.toHaveBeenCalled();
     } finally {
       window.matchMedia = previous;
     }
   });
+
+it('shows meeting date and project as labelled facts', () => {
+  renderPage('Engineer');
+  const header = within(screen.getByTestId('record-header'));
+  expect(header.getByText('When')).toBeVisible();
+  expect(header.getByText('Project')).toBeVisible();
+});
+
+it('shows the location as a key fact and leaves it out when there is none', () => {
+  meetingState.data = { ...baseMeeting, location: 'Site office' };
+  const first = renderPage('Engineer');
+  expect(within(screen.getByTestId('record-header')).getByText('Site office')).toBeVisible();
+  first.unmount();
+  meetingState.data = { ...baseMeeting, location: null };
+  renderPage('Engineer');
+  expect(within(screen.getByTestId('record-header')).queryByText('Location')).toBeNull();
+});
+
+it('leaves out the held line because a meeting has no holder, and the hidden-figure line because it has no figure to hide', () => {
+  renderPage('Engineer');
+  const header = within(screen.getByTestId('record-header'));
+  expect(header.queryByTestId('record-holder-line')).toBeNull();
+  expect(header.queryByTestId('record-header-hidden-line')).toBeNull();
+});

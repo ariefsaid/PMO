@@ -19,7 +19,7 @@
     "sendFailedBody": "The journal is approved. Sending it to the ledger failed; send it again."
   },
   "detail": {
-    "error": "Couldn't load this journal",
+    "error": "This journal could not be loaded.",
     "ledgerDate": "Ledger date",
     "ledgerRef": "Ledger reference",
     "noLines": "No lines yet",
@@ -70,14 +70,19 @@
     "taxDeposit": "Tax deposit"
   },
   "list": {
+    "listCount_one": "{{count}} journal",
+    "listCount_other": "{{count}} journals",
+    "listCountFiltered_one": "{{matching}} of {{total}} journal",
+    "listCountFiltered_other": "{{matching}} of {{total}} journals",
+
     "origin": "Source",
     "emptySub": "Journals appear here for the selected dates.",
     "searchPlaceholder": "Search journals…",
     "searchAria": "Search journals",
-    "noMatch": "No journals match this search",
+    "recordName": "journals",
     "date": "Date",
     "empty": "No journals in these dates",
-    "error": "Couldn't load journals",
+    "error": "Journals could not be loaded.",
     "errorSub": "The request failed. Check your connection and try again.",
     "from": "From",
     "memo": "Memo",
@@ -87,6 +92,7 @@
     "title": "Journals",
     "export": "Export",
     "period": "Period",
+    "groupBy": "Group by",
     "groupNone": "None",
     "other": "Other",
     "to": "To",

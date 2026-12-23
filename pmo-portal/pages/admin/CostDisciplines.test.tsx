@@ -93,7 +93,11 @@ describe('AC-WCA-017 cost disciplines (Admin settings)', () => {
     await user.type(within(dialog).getByLabelText(/Code/), 'X'.repeat(21));
     await user.type(within(dialog).getByLabelText(/Name/), 'Long');
     expect(within(dialog).getByText('Use 20 characters or fewer.')).toBeVisible();
-    expect(within(dialog).getByRole('button', { name: 'Add discipline' })).toBeDisabled();
+    const add = within(dialog).getByRole('button', { name: 'Add discipline' });
+    expect(add).toBeEnabled(); // a wrong format never disables the primary
+    await user.click(add);
+    await waitFor(() => expect(within(dialog).getByLabelText(/Code/)).toHaveFocus());
+    expect(h.create).not.toHaveBeenCalled();
   });
 
   it('a Finance user or a Project Manager sees the list without add, edit or archive', () => {
@@ -130,4 +134,53 @@ describe('AC-WCA-017 cost disciplines (Admin settings)', () => {
     expect(Object.keys(read('id')).sort()).toEqual(Object.keys(read('en')).sort());
     expect(read('id').title).toBe('Disiplin biaya');
   });
+});
+
+it('holds list changes until the shared save and retains refused rows for retry', async () => {
+  const { MemoryRouter } = await import('react-router');
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider>
+    <SettingsSaveProvider administration><CostDisciplines /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Edit Civil' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await user.type(dialog.getByLabelText(/Name/), ' revised');
+  await user.click(dialog.getByRole('button', { name: 'Save discipline' }));
+  expect(h.update).not.toHaveBeenCalled();
+  expect(screen.getByText('Civil revised')).toBeVisible();
+  h.update.mockRejectedValueOnce(new Error('Update refused'));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Update refused')).toBeVisible();
+  expect(screen.getByText('Civil revised')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull());
+  expect(h.update).toHaveBeenCalledTimes(2);
+});
+
+it('saves a new discipline only once when an archive fails and is retried', async () => {
+  const { MemoryRouter } = await import('react-router');
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider>
+    <SettingsSaveProvider administration><CostDisciplines /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Add discipline' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await user.type(dialog.getByLabelText(/Code/), 'ELE');
+  await user.type(dialog.getByLabelText(/Name/), 'Electrical');
+  await user.click(dialog.getByRole('button', { name: 'Add discipline' }));
+  await user.click(screen.getByRole('button', { name: 'Archive Civil' }));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Archive discipline' }));
+  expect(h.create).not.toHaveBeenCalled();
+  expect(h.archive).not.toHaveBeenCalled();
+  expect(screen.getByText('Will be archived')).toBeVisible();
+  h.archive.mockRejectedValueOnce(new Error('Archive refused'));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Archive refused')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull());
+  expect(h.create).toHaveBeenCalledTimes(1);
+  expect(h.archive).toHaveBeenCalledTimes(2);
+  expect(h.archive).toHaveBeenLastCalledWith('d1');
 });

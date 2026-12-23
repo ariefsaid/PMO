@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -55,6 +55,23 @@ describe('rental panel and the guided extension (#2697)', () => {
     const [line] = h.extend.mock.calls[0][0].lines;
     expect(line).toMatchObject({ name: 'Crane', quantity: 1, originalLineId: 'l1' });
     expect('rate' in line).toBe(false);
+  });
+
+  it('an extension ending before it starts: the browser does not stop the press, the message is at the end date, focus is there and nothing is sent', async () => {
+    h.extend.mockClear();
+    view();
+    await userEvent.click(screen.getByRole('button', { name: 'Extend rental' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const to = dialog.getByLabelText(/To/);
+    await userEvent.clear(to);
+    await userEvent.type(to, '2026-01-15');
+    await userEvent.tab();
+    const create = dialog.getByRole('button', { name: 'Create extension order' });
+    expect(create.closest('form')).toHaveAttribute('novalidate');
+    await userEvent.click(create);
+    expect(to).toHaveAccessibleDescription(/cannot be before the start/);
+    await waitFor(() => expect(to).toHaveFocus());
+    expect(h.extend).not.toHaveBeenCalled();
   });
 
   it('AC-PTR-015 a refusal from the server shows on the form', async () => {

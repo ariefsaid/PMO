@@ -2,14 +2,11 @@ import { lazyWithPreload, type PreloadableLazy } from '@/src/lib/lazyWithPreload
 import { preloadNamespaces } from '@/src/lib/i18n';
 import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorPreload';
 import { preloadAdministrationSection } from './pages/admin/panels';
-import { OverviewContent, PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
+import { OverviewContent, PROJECT_TAB_CHUNKS, TasksTab } from './pages/project-detail/lazyProjectChunks';
+import { LoginPage, TermsPage, PrivacyPage, ResetPasswordPage, UpdatePasswordPage, OAuthConsentPage } from './publicPages';
 
-export const LoginPage = lazyWithPreload(() => import('@/src/auth/LoginPage'));
-export const TermsPage = lazyWithPreload(() => import('./pages/Terms'));
-export const PrivacyPage = lazyWithPreload(() => import('./pages/Privacy'));
-export const ResetPasswordPage = lazyWithPreload(() => import('@/src/auth/ResetPasswordPage'));
-export const UpdatePasswordPage = lazyWithPreload(() => import('@/src/auth/UpdatePasswordPage'));
-export const OAuthConsentPage = lazyWithPreload(() => import('@/src/auth/OAuthConsentPage'));
+export { LoginPage, TermsPage, PrivacyPage, ResetPasswordPage, UpdatePasswordPage, OAuthConsentPage };
+
 export const ExecutiveDashboard = lazyWithPreload(() => import('./pages/ExecutiveDashboard'));
 export const Projects = lazyWithPreload(() => import('./pages/Projects'));
 export const ProjectNew = lazyWithPreload(() => import('./pages/ProjectNew'));
@@ -242,7 +239,9 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/administration/:section', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks'] },
     { path: '/administration', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages'] },
     { path: '/finance', chunks: [FinanceHubPage], namespaces: ['finance', 'financeHub'] },
-    { path: '/finance/receivables', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'commonPages'] },
+    { path: '/finance/receivables', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'status', 'commonPages'] },
+    { path: '/finance/receivables/invoices', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'status', 'commonPages'] },
+    { path: '/finance/receivables/payments', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'status', 'commonPages'] },
     { path: '/finance/billing-board', chunks: [BillingBoardPage], namespaces: ['finance', 'financeHub', 'billingSteps'] },
     { path: '/finance/billing-plan', chunks: [BillingPlanPage], namespaces: ['finance', 'financeHub'] },
     { path: '/finance/payables', chunks: [PayablesPage], namespaces: ['finance', 'financeHub'] },
@@ -251,10 +250,10 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/finance/opening-balances', chunks: [OpeningBalancesPage], namespaces: ['financeHub'] },
     { path: '/finance/statements', chunks: [FinancialStatementsPage], namespaces: ['finance'] },
     { path: '/journals', chunks: [JournalsPage], namespaces: ['journals'] },
-    { path: '/sales-invoices/:invoiceId', chunks: [SalesInvoicesPage], namespaces: ['finance', 'commonPages'] },
-    { path: '/sales-invoices', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'commonPages'] },
-    { path: '/incoming-payments/:receiptId', chunks: [IncomingPaymentsPage], namespaces: ['finance'] },
-    { path: '/incoming-payments', chunks: [PayablesPage], namespaces: ['finance', 'financeHub'] },
+    { path: '/sales-invoices/:invoiceId', chunks: [SalesInvoicesPage], namespaces: ['finance', 'status', 'commonPages'] },
+    { path: '/sales-invoices', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'status', 'commonPages'] },
+    { path: '/incoming-payments/:receiptId', chunks: [IncomingPaymentsPage], namespaces: ['finance', 'status'] },
+    { path: '/incoming-payments', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'status', 'commonPages'] },
     { path: '/revenue-by-project', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub'] },
     { path: '/erp-purchases', chunks: [ErpPurchasesPage], namespaces: ['finance'] },
     { path: '/financial-statements', chunks: [FinancialStatementsPage], namespaces: ['finance'] },
@@ -304,7 +303,10 @@ function routePatternMatches(pattern: string, pathname: string): boolean {
 
 /** The chunks `preloadForPath` will fire for this pathname (unit-test seam). */
 export function preloadsForPath(pathname: string): PreloadableRouteChunk[] {
-  return preloadRuleForPath(pathname)?.chunks ?? [];
+  const rule = preloadRuleForPath(pathname);
+  if (!rule) return [];
+  return rule.path.startsWith('/projects/:projectId') && !rule.chunks.includes(TasksTab)
+    ? [...rule.chunks, TasksTab] : rule.chunks;
 }
 
 export function normalizePath(pathname: string): string {
@@ -332,6 +334,7 @@ export function namespacesForPath(pathname: string): readonly string[] {
 function firstReadRepository(rulePath: string): Promise<unknown> | undefined {
   // The figures read starts as soon as its own module is loaded, so that module joins the route chunk's start rather than queueing behind the rail's chunks.
   if (rulePath === '/finance') return Promise.all([import('@/src/lib/repositories/revenue'), import('@/src/lib/db/financeHub')]);
+  if (rulePath === '/projects/:projectId/tasks') return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/tasks')]);
   if (rulePath.startsWith('/projects/:projectId')) return import('@/src/lib/repositories/projects');
   if (rulePath.startsWith('/work-orders/:id') && !rulePath.endsWith('/material-completion')) return import('@/src/lib/repositories/workOrders');
   return undefined;
@@ -344,7 +347,7 @@ export function preloadForPath(pathname: string): void {
   // A failed preload is retried by the first real call, which imports the same module.
   firstReadRepository(rule.path)?.catch(() => undefined);
   if (rule.namespaces?.length) void preloadNamespaces(rule.namespaces);
-  for (const chunk of rule.chunks) void chunk.preload();
+  for (const chunk of preloadsForPath(pathname)) void chunk.preload();
   if (rule.path === '/administration/scheduled-reports') preloadAdministrationSection('scheduled-reports');
   if (rule.path === '/administration/:section') preloadAdministrationSection(normalizePath(pathname).split('/')[2]);
 }

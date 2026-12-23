@@ -21,12 +21,13 @@
   "dueDays": "Due in days",
   "edit": "Edit",
   "editTitle": "Edit {{tool}}",
-  "error": "Couldn't load crews",
+  "error": "Crews could not be loaded.",
   "errors": {
     "alreadySent": "This report was already sent.",
     "duplicateSerial": "That serial number is already on a live tool line.",
     "exceedsUsable": "Only {{usable}} usable. Report that many or fewer."
   },
+  "heldInvalid": "Enter a whole number, 1 or more.",
   "held": "Held",
   "kind": "What happened",
   "kindColumn": "Type",
@@ -35,7 +36,7 @@
   "lineAdded": "Tool added",
   "lineArchived": "Tool archived",
   "lineSaved": "Tool saved",
-  "linesError": "Couldn't load this crew's tools",
+  "linesError": "This crew's tools could not be loaded.",
   "linesTitle": "Tools of {{crew}}",
   "lost": "Lost",
   "name": "Tool",
@@ -63,7 +64,7 @@
   "reportTitle": "Report {{tool}}",
   "reported": "Reported. The equipment coordinator has a task.",
   "reportedBy": "Reported by",
-  "reportsError": "Couldn't load the open reports",
+  "reportsError": "The open reports could not be loaded.",
   "resolution": {
     "repaired": "Repaired",
     "replaced": "Replaced",
@@ -81,7 +82,7 @@
   "usable": "Usable",
   "usableNow": "{{usable}} usable now",
   "writtenOffHelp": "The crew now holds {{qty}} fewer.",
-  "settingsError": "Could not load coordinator settings",
+  "settingsError": "Coordinator settings could not be loaded.",
   "replacement": "Replacement",
   "noReplacement": "No task",
   "taskStatus": {
@@ -103,12 +104,12 @@
   "kitQty": "Quantity",
   "kitRemove": "Remove",
   "kitRemoved": "Removed from the kit",
-  "kitError": "Could not load the kit",
+  "kitError": "The kit could not be loaded.",
   "settingsUnavailable": "Unavailable",
   "settingsLoading": "Loading…",
   "coordinatorInactive": "{{name}} (inactive)",
   "nameLoading": "Loading name…",
   "nameUnavailable": "Name unavailable",
   "personNotFound": "Person not found",
-  "peopleError": "Couldn't load the people list"
+  "peopleError": "The people list could not be loaded."
 }

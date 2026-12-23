@@ -7,18 +7,19 @@
   },
   "actions": {
     "cancelClaim": "Batalkan klaim",
-    "clearFilters": "Hapus filter",
-    "submitNeedsLine": "Tambahkan rincian dulu"
+    "clearFilters": "Hapus semua filter",
+    "submitNeedsLine": "Tambahkan rincian dulu",
+    "requestAdvance": "Ajukan uang muka karyawan"
   },
   "list": {
-    "filteredEmptyTitle": "Tidak ada biaya yang cocok dengan filter ini",
+    "filteredEmptyTitle": "Tidak ada biaya yang cocok dengan filter ini.",
     "search": {
       "label": "Cari biaya",
       "placeholder": "Cari biaya…"
     },
     "views": {
       "all": "Semua biaya",
-      "advances": "Uang muka",
+      "advances": "Uang muka karyawan",
       "claims": "Klaim",
       "label": "Tampilan biaya"
     }
@@ -45,7 +46,17 @@
     "submit": "Ajukan klaim",
     "submitting": "Mengajukan…",
     "submitFailed": "Tersimpan sebagai draf, belum diajukan",
-    "removeLine": "Hapus rincian {{number}}"
+    "removeLine": "Hapus rincian {{number}}",
+    "advanceTitle": "Ajukan uang muka karyawan",
+    "bar": {
+      "advancesLoading": "Menunggu uang muka Anda dimuat.",
+      "advancesFailed": "Uang muka belum termuat. Coba lagi di atas.",
+      "title": "Isi judul dulu.",
+      "date": "Pilih tanggal di setiap rincian.",
+      "type": "Pilih jenis di setiap rincian.",
+      "description": "Isi keterangan di setiap rincian.",
+      "amount": "Isi jumlah di setiap rincian."
+    }
   },
   "postings": {
     "recordedBeforeConnection": "Dicatat sebelum terhubung ke ERP"
@@ -67,16 +78,23 @@
   "accountMap": {
     "projectDirectCost": "Biaya langsung proyek"
   },
+  "holder": {
+    "nextDraft_one": "kirim untuk persetujuan. Baru {{count}} rincian.",
+    "nextDraft_other": "kirim untuk persetujuan. Baru {{count}} rincian.",
+    "nextDraftAdvance": "kirim untuk persetujuan.",
+    "nextReturned": "ubah lalu kirim lagi.",
+    "claimantUnavailable": "Pengaju tidak dapat ditampilkan.",
+    "nextDecide": "putuskan. Menunggu sejak {{date}}, rincian terkunci.",
+    "approverUnavailable": "Penyetuju tidak dapat ditampilkan.",
+    "floatCustodian": "pemegang kas lapangan",
+    "nextPay": "tandai sudah dibayar.",
+    "paid": "Dibayar {{date}}. Tidak ada langkah berikutnya."
+  },
   "detail": {
+    "project": "Proyek",
+    "claimant": "Pengaju",
     "statusLine": {
-      "draft_other": "Belum dikirim · {{count}} rincian",
-      "draftAdvance": "Belum dikirim",
-      "with": "Menunggu {{names}} sejak {{date}} · rincian terkunci",
-      "waiting": "Menunggu persetujuan sejak {{date}} · rincian terkunci",
-      "approved": "Disetujui {{date}} · menunggu pembayaran",
-      "paid": "Dibayar {{date}}",
-      "joiner": " atau ",
-      "draft_one": "Belum dikirim · {{count}} rincian"
+      "joiner": " atau "
     },
     "activity": "Aktivitas",
     "overview": "Ringkasan",
@@ -92,6 +110,11 @@
     "removeShort": "Hapus"
   },
   "approvals": {
+    "nextItem": "Berikutnya: {{title}}",
+    "openClaim": "Buka klaim",
     "reviewDecision": "Tinjau dan putuskan"
+  },
+  "kind": {
+    "advance": "Uang muka karyawan"
   }
 }

@@ -39,7 +39,13 @@ const STYLES: Record<StatusVariant, PillTone> = {
   superseded: { variant: 'secondary' },
 };
 
+/** A pill shows its small dot only where the approved picture draws one: record headers and the receivables lists. */
+const StatusDotContext = React.createContext(false);
+export const StatusDotProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => <StatusDotContext.Provider value>{children}</StatusDotContext.Provider>;
+
 interface StatusPillBase extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'children'> {
+  /** Draw the small dot before the name (off by default; the dot is picture by picture). */
+  dot?: boolean;
   /** Only for a sentence-long label that must wrap; a status name never does (it shortens with an ellipsis, full text in `title`). */
   wrap?: boolean;
 }
@@ -67,11 +73,14 @@ const PillBody: React.FC<StatusPillBase & { variant: StatusVariant; children: Re
   variant,
   children,
   wrap = false,
+  dot = false,
   className,
   style,
   ...rest
 }) => {
   const s = STYLES[variant];
+  const inDotScope = React.useContext(StatusDotContext);
+  const showDot = dot || inDotScope;
   return (
     <LibraryBadge
       variant={s.variant}
@@ -80,13 +89,14 @@ const PillBody: React.FC<StatusPillBase & { variant: StatusVariant; children: Re
       className={cn(
         ({ open: BADGE_TONE.neutral, won: BADGE_TONE.positive, lost: BADGE_TONE.danger, overdue: BADGE_TONE.danger, warn: BADGE_TONE.warning, violet: BADGE_TONE.neutral, progress: BADGE_TONE.neutral, neutral: BADGE_TONE.neutral, draft: BADGE_TONE.neutral, superseded: BADGE_TONE.neutral })[variant],
         'min-w-0 max-w-full rounded-badge border font-medium',
-        wrap ? 'h-auto min-h-5' : 'h-5 whitespace-nowrap',
+        wrap ? 'h-auto min-h-5 whitespace-normal' : 'h-5 whitespace-nowrap',
         className
       )}
       style={style}
       title={typeof children === 'string' ? children : undefined}
       {...rest}
     >
+      {showDot && <span data-slot="status-dot" aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />}
       {/* Not `.truncate`: table cells rewrite that class to wrap. */}
       <span className={wrap ? 'min-w-0 break-words' : 'min-w-0 overflow-hidden text-ellipsis'}>{children}</span>
     </LibraryBadge>

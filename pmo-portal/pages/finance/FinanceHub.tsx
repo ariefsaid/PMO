@@ -13,8 +13,11 @@ import { DashboardPage } from '@/src/components/templates/DashboardPage';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
+import { GroupLabel } from '@/src/components/blocks/GroupLabel';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { ListState } from '@/src/components/blocks/ListState';
 import { KPIRow, KPITile } from '@/src/components/blocks/figures';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { moneyTileProps } from '@/src/components/finance/moneyTile';
@@ -33,7 +36,6 @@ import { formatMonthYearShort } from '@/src/lib/format';
 import { groupUnknownOverdueReceivablesByAge } from '@/src/lib/finance/financePosition';
 import { usePayablesPosition } from '@/src/lib/finance/payablesPosition';
 import { useSetupWorkflows } from '@/src/hooks/useSetupWorkflows';
-import { SetupWorkflowSetting } from '@/src/components/finance/SetupWorkflowSetting';
 
 /**
  * #3392: the monthly revenue chart is its own chunk. It pulls the chart library (recharts) into
@@ -78,10 +80,11 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
   }, [canView, figures.isPending, firstContentPainted]);
   const currencyState = useOrgCurrencyState();
   const orgCurrency = currencyState.isResolved ? currencyState.currency : null;
-  const financePosition = useFinancePosition(canView && firstContentPainted);
-  const erpPurchases = useErpPurchases(undefined, { enabled: canView && hasProcurement && firstContentPainted });
+  // E02-REQ-02: the position, purchase and payables sections start their reads at once; a slow or failed figures read never holds them.
+  const financePosition = useFinancePosition(canView);
+  const erpPurchases = useErpPurchases(undefined, { enabled: canView && hasProcurement });
   // L12: supplier invoices kept in the accounting system count here exactly as on the procurement record.
-  const { isPending: payablesPending, payablesUnknownAgeing, ...payables } = usePayablesPosition(financePosition.position, canView && hasProcurement && firstContentPainted);
+  const { isPending: payablesPending, payablesUnknownAgeing, ...payables } = usePayablesPosition(financePosition.position, canView && hasProcurement);
   const retryFinance = () => {
     financePosition.retry();
     void erpPurchases.refetch();
@@ -92,10 +95,14 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
     isPending: financePosition.isPending || payablesPending,
     retry: retryFinance,
   };
-  const receivablesPending = financePosition.invoicesPending || financePosition.orgDayPending;
-  const receivablesError = financePosition.invoicesError || financePosition.orgDayError;
-  const payablesRegionPending = financePosition.procurementsPending || payablesPending;
-  const payablesRegionError = financePosition.procurementsError || erpPurchases.isError;
+  // A section that failed before it loaded keeps its failure, marked as retrying, while Retry re-reads.
+  const receivablesHold = useHeldFailure(financePosition.invoicesError || financePosition.orgDayError, financePosition.invoicesPending || financePosition.orgDayPending);
+  const payablesHold = useHeldFailure(financePosition.procurementsError || erpPurchases.isError, financePosition.procurementsPending || payablesPending);
+  const figuresHold = useHeldFailure(figures.isError, figures.isPending);
+  const receivablesPending = receivablesHold.pending;
+  const receivablesError = receivablesHold.failed;
+  const payablesRegionPending = payablesHold.pending;
+  const payablesRegionError = payablesHold.failed;
   const attentionPending = financePosition.isPending || payablesPending;
   const attentionError = financePosition.isError || erpPurchases.isError;
   // #1988: the Reports and Statements figures arrive from ONE narrow read, not the whole pack + P&L.
@@ -103,6 +110,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
   // fix-waiting item 2: what waits for Finance is the SAME list the home and the inbox show, never a second computation.
   // One database read gives that list (the home's own snapshot, waiting part only), not ten list reads; none for a login that cannot open this page.
   const { waiting } = useHomeNeedsSnapshot(realRole, true, canView && firstContentPainted);
+  const waitingHold = useHeldFailure(waiting.isError, waiting.isPending);
   // Only a login that may open Opening balances needs to know whether setup workflows are on.
   const setupWorkflows = useSetupWorkflows(firstContentPainted && may('view', 'openingBalance'));
 
@@ -120,27 +128,30 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
   const statementPeriod = statement?.periodStart ?? null;
   const retryFigures = () => { void figures.refetch(); };
   const manageIntegration = may('manage', 'integration');
-  const figuresFailed = figures.isError;
 
   const owed = moneyTileProps(finance.position.receivablesCount === 0 ? { [home]: 0 } : receivableValues, home);
   const toPay = moneyTileProps(finance.position.payables.length === 0 ? { [home]: 0 } : finance.position.payablesTotals, home);
+  // Billed ahead (every shown currency negative): same rule as Reports. Name it and show the positive amount.
+  const billedAhead = Object.keys(unbilled).length > 0 && Object.values(unbilled).every((cents) => cents < 0);
   const toInvoice = pack ? moneyTileProps(
-    Object.keys(unbilled).length === 0 && pack.invoicedBasisRows === pack.contractRows ? { [home]: 0 } : unbilled,
+    Object.keys(unbilled).length === 0 && pack.invoicedBasisRows === pack.contractRows ? { [home]: 0 }
+      : billedAhead ? Object.fromEntries(Object.entries(unbilled).map(([currency, cents]) => [currency, -cents])) : unbilled,
     home,
   ) : null;
   const profit = statement?.currency && net !== null && !statementUnavailable ? moneyTileProps({ [statement.currency]: Math.round(net * 100) }, statement.currency) : null;
   const shownTiles = [
-    hasRevenue && (receivablesPending || receivablesError || !owed.unknown),
-    hasProcurement && (payablesRegionPending || payablesRegionError || !toPay.unknown),
-    hasRevenue && (figures.isPending || figures.isError || Boolean(toInvoice && !toInvoice.unknown)),
-    may('view', 'financialStatements') && ((figures.isPending && !statementUnavailable) || figures.isError || Boolean(profit && !profit.unknown)),
+    hasRevenue,
+    hasProcurement,
+    hasRevenue,
+    may('view', 'financialStatements'),
   ].filter(Boolean).length;
   const tiles = (
     <KPIRow
       aria-label={t('financeHub:hub.areas', 'Finance areas')}
       dashboardCount={shownTiles}
+      className="max-[639px]:grid-cols-2"
     >
-      {hasRevenue && <KPITile
+      {hasRevenue && <KPITile keepWhenUnknown
         icon="invoices" tone="violet" to="/finance/receivables" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.receivables', 'Receivables') })}
         label={t('financeHub:hub.owed', 'Receivables')}
         value={owed.primaryValue} exactValue={owed.primaryExact} facts={owed.footerFacts}
@@ -150,27 +161,27 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
         unavailableReason={owed.unknown ? t('financeHub:hub.owedUnknown', 'invoice balances unknown') : undefined}
         hiddenLink={{ to: '/finance/receivables', label: t('financeHub:hub.seeInvoices', 'See invoices') }}
         help={t('financeHub:hub.receivablesHint', 'Sum of known outstanding balances on open invoices, including tax. Draft and cancelled invoices are excluded.')}
-        loading={receivablesPending} error={receivablesError}
+        loading={receivablesPending} error={receivablesError} retrying={receivablesHold.retrying} onRetry={finance.retry}
       />}
-      {hasProcurement && <KPITile
+      {hasProcurement && <KPITile keepWhenUnknown
         icon="payments" tone="green" to="/finance/payables" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.payables', 'Payables') })}
         label={t('financeHub:hub.toPay', 'Owed to suppliers')} caption={t('financeHub:hub.waitingToPay', 'unpaid')}
         value={toPay.primaryValue} exactValue={toPay.primaryExact} facts={toPay.footerFacts}
         unavailableReason={toPay.unknown ? t('financeHub:hub.payablesUnknown', 'supplier balances are unknown') : undefined}
         hiddenLink={{ to: '/finance/payables', label: t('financeHub:hub.seePayables', 'See payables') }}
         help={t('financeHub:hub.payablesHint', 'Unpaid supplier invoice balances (invoice amount less payments made), grouped by currency. Unknown balances are counted, not added.')}
-        loading={payablesRegionPending} error={payablesRegionError}
+        loading={payablesRegionPending} error={payablesRegionError} retrying={payablesHold.retrying} onRetry={finance.retry}
       />}
-      {hasRevenue && <KPITile
+      {hasRevenue && <KPITile keepWhenUnknown
         icon="clock" tone="amber" to="/finance/reports" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.reports', 'Reports') })}
-        label={t('financeHub:hub.doneNotYetBilled', 'Done, not yet billed')} caption={pack?.asAt ? t('financeHub:hub.through', 'through {{month}}', { month: formatMonthYearShort(pack.asAt) }) : undefined}
+        label={billedAhead ? t('financeHub:managementPack.figures.billedAhead', 'Billed ahead') : t('financeHub:hub.doneNotYetBilled', 'Done, not yet billed')} caption={pack?.asAt ? t('financeHub:hub.through', 'through {{month}}', { month: formatMonthYearShort(pack.asAt) }) : undefined}
         value={toInvoice?.primaryValue ?? null} exactValue={toInvoice?.primaryExact} facts={toInvoice?.footerFacts}
         unavailableReason={!toInvoice || toInvoice.unknown ? t('financeHub:hub.reportsUnknown', 'report figures are not available') : undefined}
         hiddenLink={{ to: '/finance/reports', label: t('financeHub:hub.openReports', 'Open reports') }}
         help={t('financeHub:hub.reportsHint', 'Earned revenue minus invoiced revenue through the latest selected month, before tax.')}
-        loading={figures.isPending} error={figures.isError}
+        loading={figuresHold.pending} error={figuresHold.failed} retrying={figuresHold.retrying} onRetry={retryFigures}
       />}
-      {may('view', 'financialStatements') && <KPITile
+      {may('view', 'financialStatements') && <KPITile keepWhenUnknown
         icon="grid" tone="blue" to={noAccounting && statementUnavailable && hasManagementPack ? '/finance/reports' : '/finance/statements'} linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.statements', 'Statements') })}
         label={t('financeHub:hub.netProfit', 'Net profit')} caption={statementPeriod ? formatMonthYearShort(statementPeriod) : undefined}
         value={profit?.primaryValue ?? null} exactValue={profit?.primaryExact} facts={profit?.footerFacts}
@@ -179,26 +190,33 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
           : t('financeHub:hub.fix.statements.noStatement', 'no statement period yet')}
         hiddenLink={statementUnavailable && manageIntegration && !noAccounting ? { to: '/administration/integrations', label: t('financeHub:hub.fix.statements.setUp', 'Set up') } : undefined}
         help={t('financeHub:hub.statementsHint', 'Net profit from the latest available company profit and loss statement period.')}
-        loading={figures.isPending && !statementUnavailable} error={figures.isError}
+        loading={figuresHold.pending && !statementUnavailable} error={figuresHold.failed} retrying={figuresHold.retrying} onRetry={retryFigures}
       />}
     </KPIRow>
   );
 
-  const waitingForYou = (
-    <Card role="region" aria-labelledby="finance-hub-waiting" data-testid="finance-hub-waiting">
+  // Nothing waits: one calm line with the inbox link, no frame. Otherwise the tinted waiting surface (same as the dashboard).
+  const waitingCalm = !waitingHold.failed && !waitingHold.pending && waiting.entries.length === 0;
+  const waitingForYou = waitingCalm ? (
+    <p data-testid="finance-hub-waiting" className="flex min-h-11 flex-wrap items-center gap-x-2 text-control text-muted-foreground">
+      <Icon name="circle-check" aria-hidden className="size-5 shrink-0" />
+      <span>{t('financeHub:hub.waitingNone', 'Nothing is waiting for your decision.')}</span>
+      <Link to="/approvals" className="font-medium text-primary-text underline-offset-4 hover:underline">{t('financeHub:hub.waitingAllBare', 'All approvals')}</Link>
+    </p>
+  ) : (
+    <Card role="region" aria-labelledby="finance-hub-waiting" data-testid="finance-hub-waiting" className="bg-waiting-surface">
       <CardHead id="finance-hub-waiting">{t('financeHub:hub.waitingForYou', 'Waiting for your decision')}{waiting.count !== undefined && ` (${waiting.count})`}</CardHead>
       <CardPad>
-        {waiting.isError ? (
-          <ListState variant="error" title={t('financeHub:hub.waitingError', "Couldn't load what is waiting for you")} onRetry={waiting.refetch} />
-        ) : waiting.isPending ? <ListState variant="loading" rows={2} />
-          : waiting.entries.length === 0 ? (
-            <p className="text-control text-muted-foreground">{t('financeHub:hub.waitingNone', 'Nothing is waiting for your decision.')}</p>
-          ) : (
+        {waitingHold.failed ? (
+          <ListState variant="error" quiet section={t('financeHub:hub.waitingForYou', 'Waiting for your decision')} holdClass="min-h-24" retrying={waitingHold.retrying} onRetry={waiting.refetch} />
+        ) : waitingHold.pending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.waitingForYou', 'Waiting for your decision')} holdClass="min-h-24" />
+          : (
             <>
               <ul className="divide-y divide-border">{<ApprovalItems entries={waiting.entries} limit={5} />}</ul>
-              <Link to="/approvals" className="mt-2 inline-block text-control font-medium text-primary-text hover:underline">
+              {/* The list itself ends in "Open all N approvals" once it passes five rows: one link, not two. */}
+              {waiting.entries.length <= 5 && <Link to="/approvals" className="mt-2 inline-block text-control font-medium text-primary-text hover:underline">
                 {t('financeHub:hub.waitingAll', { count: waiting.entries.length, defaultValue_one: 'All {{count}} approval', defaultValue_other: 'All {{count}} approvals' })}
-              </Link>
+              </Link>}
             </>
           )}
       </CardPad>
@@ -225,13 +243,13 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
         <div className="grid items-start gap-[var(--space-panel-gap)] min-[1600px]:grid-cols-2">
           <div>
             {receivablesError ? (
-              <ListState variant="error" quiet title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} onRetry={finance.retry} />
-            ) : receivablesPending ? <ListState variant="loading" rows={2} /> : <AgeingStrip kind="receivables" heading={t('financeHub:hub.receivables', 'Receivables')} values={finance.position.receivablesAgeing} unknownCounts={receivablesUnknownAgeing.counts} noDueDateCounts={finance.position.receivablesNoDueDateCounts} unknownTotal={receivablesUnknownWithoutAge} />}
+              <ListState variant="error" quiet section={t('financeHub:hub.receivables', 'Receivables')} holdClass="min-h-24" retrying={receivablesHold.retrying} onRetry={finance.retry} />
+            ) : receivablesPending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.receivables', 'Receivables')} holdClass="min-h-24" /> : <AgeingStrip kind="receivables" heading={t('financeHub:hub.receivables', 'Receivables')} values={finance.position.receivablesAgeing} unknownCounts={receivablesUnknownAgeing.counts} noDueDateCounts={finance.position.receivablesNoDueDateCounts} unknownTotal={receivablesUnknownWithoutAge} />}
           </div>
           <div>
             {payablesRegionError ? (
-              <ListState variant="error" quiet title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} onRetry={finance.retry} />
-            ) : payablesRegionPending ? <ListState variant="loading" rows={2} /> : <AgeingStrip kind="payables" heading={t('financeHub:hub.payables', 'Payables')} values={finance.position.payablesAgeing} unknownCounts={payablesUnknownAgeing} />}
+              <ListState variant="error" quiet section={t('financeHub:hub.payables', 'Payables')} holdClass="min-h-24" retrying={payablesHold.retrying} onRetry={finance.retry} />
+            ) : payablesRegionPending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.payables', 'Payables')} holdClass="min-h-24" /> : <AgeingStrip kind="payables" heading={t('financeHub:hub.payables', 'Payables')} values={finance.position.payablesAgeing} unknownCounts={payablesUnknownAgeing} />}
           </div>
         </div>
       </CardPad>
@@ -251,40 +269,45 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
     <DashboardPage
       figuresLabel={t('financeHub:hub.areas', 'Finance areas')}
       tiles={[]}
-      figureBand={<div data-first-content={figures.isPending ? 'pending' : 'ready'}>{tiles}</div>}
       header={<><PageHeader
+        actionBesideOnPhone
+        className="items-start"
         title={t('financeHub:hub.title', 'Finance')}
         subtitleLine={<FigureHiddenLine compact />}
         help={<>
           <p>{t('financeHub:hub.helpAges', 'Client balances by age count days past due, tax included. Waiting to pay counts days since the supplier invoice was recorded, or last updated.')}</p>
         </>}
         helpSubject={t('financeHub:hub.title', 'Finance')}
-        action={canAct ? (
+        action={<div className="flex items-center gap-2">{may('configure', 'setupWorkflowSettings') && <Link id="setup-workflows-title" to="/administration/setup-workflows" className={buttonClasses('ghost', 'sm')}><Icon name="admin" aria-hidden />{t('financeHub:setupWorkflows.configure', 'Set up in Administration')}</Link>}{canAct ? (
           <MobileActionBar className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-background p-3 sm:static sm:inset-auto sm:z-auto sm:border-0 sm:bg-transparent sm:p-0">
             <Button variant="primary" onClick={() => navigate('/finance/receivables?create=1')} className="w-full shrink-0 sm:w-auto"><Icon name="plus" />{t('financeHub:hub.newInvoice', 'New invoice')}</Button>
           </MobileActionBar>
-        ) : undefined}
+        ) : null}</div>}
       />
       {/* ECA-5: Finance accepts invoice pairs here. Receivables is hidden while an ERP owns revenue, so this is the page Finance can always reach; self-hides when there is nothing to review. */}
       {firstContentPainted && <InvoicePairReview orgId={currentUser?.org_id} />}
       {firstContentPainted && <BudgetDraftReview />}
       {firstContentPainted && deferredAccounting}
-      {figuresFailed && <ListState variant="error" quiet title={t('financeHub:hub.positionError', "Couldn't load finance figures")} retryLabel={t('financeHub:hub.retry', 'Retry')} onRetry={retryFigures} />}</>}
+</>}
     >
-        {/* Waiting stays left; monthly totals and ageing use the wider right column. */}
-        <div data-testid="finance-hub-first-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        {/* Key figure cards first, above the fold (epic-ux-hub-order story 11.3), then what waits for Finance, what is off track, and the links last. */}
+        <div data-first-content={figures.isPending ? 'pending' : 'ready'}>{tiles}</div>
+        <div data-testid="finance-hub-first-row">
           <div className="min-w-0 space-y-[var(--space-panel-gap)]">
             {waitingForYou}
-            {attention}
-          </div>
-          <div className="min-w-0 space-y-[var(--space-panel-gap)]">
-            {hasRevenue && firstContentPainted ? <React.Suspense fallback={<FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} actions={billingLinks} />}>
-              <FinanceRevenueTrend today={finance.today} enabled actions={billingLinks} />
-            </React.Suspense> : hasRevenue ? <FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} actions={billingLinks} /> : billingLinks && <Card><CardHead actions={billingLinks}>{t('financeHub:hub.billingAndWork', 'Billing and work')}</CardHead></Card>}
-            {ageings}
+            <div>
+              <GroupLabel id="off-track">{t('financeHub:hub.groupOffTrack', 'Off track')}</GroupLabel>
+              {attention}
+            </div>
           </div>
         </div>
-        {firstContentPainted && <SetupWorkflowSetting />}
+        <div className="min-w-0 space-y-[var(--space-panel-gap)]">
+            {hasRevenue && firstContentPainted ? <React.Suspense fallback={<FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} />}>
+              <FinanceRevenueTrend today={finance.today} enabled />
+            </React.Suspense> : hasRevenue ? <FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} /> : null}
+            {ageings}
+        </div>
+        {billingLinks && <div><GroupLabel id="links">{t('financeHub:hub.groupLinks', 'Links')}</GroupLabel><Card><CardPad>{billingLinks}</CardPad></Card></div>}
     </DashboardPage>
     </FigureScope>
   );

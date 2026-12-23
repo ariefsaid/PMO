@@ -34,7 +34,9 @@ export const RequestWorkOrder: React.FC<{
   project?: { name: string; short_name: string | null } | null;
   /** In a list row: only the work-order number is the link; the title is plain text so a click on the row's middle opens the request. */
   compact?: boolean;
-}> = ({ workOrderId, projectId, workOrder, project: known, compact }) => {
+  /** Link the project when this reference appears on a request record. */
+  linkProject?: boolean;
+}> = ({ workOrderId, projectId, workOrder, project: known, compact, linkProject = false }) => {
   const read = useWorkOrder(workOrder === undefined ? workOrderId : undefined).data;
   const wo = workOrder === undefined ? read : workOrder;
   const projects = useProjectPickerOptions(known === undefined).data;
@@ -45,7 +47,7 @@ export const RequestWorkOrder: React.FC<{
     <>
       <Link to={`/work-orders/${workOrderId}`} className="text-primary-text hover:underline" onClick={(e) => e.stopPropagation()}>{split ? wo.wo_number : label}</Link>
       {split && ` · ${wo.title}`}
-      {project && <span className="text-muted-foreground"> · {projectDisplayName(project)}</span>}
+      {project && <span className="text-muted-foreground"> · {linkProject && projectId ? <Link to={`/projects/${projectId}`} className="text-primary-text hover:underline" onClick={(e) => e.stopPropagation()}>{projectDisplayName(project)}</Link> : projectDisplayName(project)}</span>}
     </>
   );
 };

@@ -29,7 +29,7 @@ test('JOB-PU15 a request for tomorrow sent after the cut-off is refused naming t
     await signIn(page, 'admin@acme.test');
     await page.goto('/material-requests/settings?section=cutoff');
     await page.getByLabel('Time', { exact: true }).fill('00:00');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: /^Save( changes)?$/ }).click();
     await expect(page.getByLabel(/Notifications/).getByText('Cut-off saved')).toBeVisible({ timeout: 15_000 });
 
     await requester.signIn(page);

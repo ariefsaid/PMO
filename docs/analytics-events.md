@@ -280,6 +280,25 @@ These are configured via `maskTextSelector` and `blockSelector` in the PostHog i
 need explicit annotation. When in doubt, use `ph-no-capture` (block) over `ph-mask` (mask) to be
 conservative.
 
+## Job events
+
+Two events mark when a person starts and finishes a job of `docs/jtbd.md` §6. They give a completion rate per job. They go through `analyticsClient.capture`, so the consent and opt-out rules apply unchanged.
+
+| Event | Fires when | Properties |
+|---|---|---|
+| `user_job_started` | the job's start boundary happens | `job_id` |
+| `user_job_done` | the job's done boundary happens after a start | `job_id`, `duration_ms` |
+
+- `job_id` is a §6 id such as `ENG-1`. `duration_ms` is the time from the open start to the done, never negative.
+- Any other property is dropped. The server event `job_run` is a different event and is not related.
+- The job engine and the registry are in `pmo-portal/src/lib/analytics/jobs/`. One row per §6 id sits in three lane files: `field.ts`, `managers.ts` and `finance.ts`. A lane story edits only its own file.
+- A row is `wired` (it sends, and its `start` and `done` text names the boundaries), `partly` (the job has no saved outcome, so it never sends), `pending` (a lane story wires it later) or `waiting` (the guide marks it waiting). A `waiting`, `partly` or `pending` job sends nothing, and an id outside the registry sends nothing.
+- A done sends only after an open start, and it closes that start. Two starts and two dones send two starts and one done. A bulk approval sends one done.
+- A row with `form: '<surface>'` starts and finishes in the same call as `trackFormOutcome` for that surface (`started`, `completed`).
+- A wired row may carry `partly: true`. Its done is the first use of a control, or the guide marks the job partly.
+- One boundary can send several ids: `trackJobStarted('ENG-10', 'CF-FC-5', 'CF-EQ-4')`. Each id keeps its own row and its own events.
+- Wired today: the field lane (`field.ts`) except waiting jobs, and the manager lane rows of `managers.ts` that have a saved outcome, such as `PM-2` (first timesheet or purchase decision that saves).
+
 ## Adding Events
 
 1. Add or extend the event in `pmo-portal/src/lib/analytics/events.ts`.

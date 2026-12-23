@@ -6,7 +6,11 @@ import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
 import { Figure } from './Figure';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
-import { ListState } from '@/src/components/blocks/ListState';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { READ_TIMEOUT_MS } from '@/src/lib/supabase/readTimeoutFetch';
+import { fillCopy, loadingCopy } from '@/src/lib/i18n/loading';
+import { useSlowAfter } from '@/src/lib/ui/useSlowAfter';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';
 import type { KPITone } from './KPITile.types';
@@ -54,8 +58,8 @@ export interface KPITileProps {
    */
   unavailableReason?: string;
   /**
-   * Keep an unknown figure on its own card: it reads `—` with the caption, and is never reported to the page's
-   * hidden-figures line. Longer detail belongs in `help`.
+   * Keep an unknown figure on its own card: it reads `—` with the caption "Unknown", and names itself, its reason
+   * (`unavailableReason`) and its fix (`hiddenLink`) in the page's one figures line. Longer detail belongs in `help`.
    */
   keepWhenUnknown?: boolean;
   /** Where the unknown figure is fixed ("Set up"); shown as the link in the hidden-figures line. */
@@ -83,6 +87,8 @@ export interface KPITileProps {
   vs?: string;
   /** Comparison shown beside the figure, coloured by direction. */
   delta?: KPIDelta;
+  /** The approved dashboard card: the trend sits beside the value and the caption has no rule above it, so the card stays near 140px. */
+  compact?: boolean;
   /** Historical values and supporting facts, when supplied by the caller. */
   trend?: number[];
   trendLabel?: string;
@@ -93,8 +99,12 @@ export interface KPITileProps {
   progress?: { value: number; caption: string };
   /** Skeleton while the metric query loads. */
   loading?: boolean;
-  /** When true, omits the value (fetch error state); the surrounding block carries the error. */
+  /** When true, omits the value (fetch error state). With `onRetry` the tile shows the failed value slot ("Could not be loaded" and Retry) in its own frame. */
   error?: boolean;
+  /** Retry for the failed value slot (`error`). The tile keeps its icon, label and caption line. */
+  onRetry?: () => void;
+  /** The failed read is running again: the message stays and the button shows the spinner. */
+  retrying?: boolean;
   /**
    * When set, the tile has a full-surface router `<Link>` doorway (Wave-5 N15).
    * Help remains an independent button above the link, never nested in the anchor.
@@ -199,31 +209,46 @@ export function KPITile({
   delta,
   trend,
   trendLabel,
+  compact = false,
   facts,
   tint = false,
   progress,
-  loading = false,
-  error = false,
+  loading: loadingProp = false,
+  error: errorProp = false,
+  onRetry,
+  retrying: retryingProp = false,
   to,
   linkLabel,
   testId,
   className,
 }: KPITileProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // A tile that failed before it loaded keeps its failed value slot, marked as retrying, while Retry re-reads.
+  const held = useHeldFailure(errorProp && Boolean(onRetry), loadingProp);
+  const loading = held.pending;
+  const error = errorProp || held.failed;
+  const retrying = retryingProp || held.retrying;
+  const slowLoading = useSlowAfter(loading && !error);
   const row = React.useContext(KPIRowContext);
   const stackCaptions = React.useContext(StackCaptionsContext);
   const inRow = row !== false;
-  const caption = captionProp ?? vs;
   const unknownRaw = !loading && !error && (unavailableReason != null || value == null);
   const kept = unknownRaw && keepWhenUnknown;
+  // An unknown figure's one caption says so; it never keeps a basis caption that belongs to a value.
+  // A tile still loading after five seconds names itself in its caption line.
+  const caption = slowLoading ? fillCopy(loadingCopy(i18n.language).sectionSlowNamed, { section: label }) : kept ? t('status:figures.unknownCaption', 'Unknown') : captionProp ?? vs;
   const unknown = unknownRaw && !kept;
   const shownValue = kept ? '—' : value;
   const shownReason = kept ? undefined : unavailableReason;
-  const hiddenEntry: HiddenFigure[] = unknown
-    ? [{ label, reason: unavailableReason ?? '', ...(hiddenLink ? { link: hiddenLink } : {}) }]
+  // A kept unknown figure stays on its tile as "—" and still names itself, its reason and its fix in the page's one line.
+  const hiddenEntry: HiddenFigure[] = unknown || (kept && unavailableReason)
+    ? [{ label, reason: unavailableReason ?? '', ...(hiddenLink ? { link: hiddenLink } : {}), ...(kept ? { unknown: true } : {}) }]
     : [];
   const inScope = useFigureReport(hiddenEntry, help && !unknown ? [{ label: helpLabel ?? label, text: help }] : []);
   if (unknown && inScope) return null;
+  if (error && onRetry) {
+    return <KPITileError testId={testId} icon={icon} tone={tone} label={label} sublabel={sublabel} caption={caption} onRetry={onRetry} retrying={retrying} to={to} linkLabel={linkLabel} className={className} />;
+  }
   const isLink = to != null;
   const rootClass = cn(
     row === 'band' ? cn(LIST_BAND_CELL_CLASS, icon && 'pl-12') : cn(
@@ -274,19 +299,19 @@ export function KPITile({
       <span className="text-label text-muted-foreground">{progress.caption}</span>
     </div>
   );
-  const captionLine = caption && !error && <Caption wrap={captionWrap || row === 'band'} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>;
+  const captionLine = caption && !error && <Caption wrap={captionWrap || row === 'band'} note={captionNote} action={kept && !inScope ? hiddenLink : undefined}>{caption}</Caption>;
   const trendLine = trend && trend.length > 1 && trend.every(Number.isFinite) && !loading && !error && !unknownRaw ? (() => {
     const min = Math.min(...trend);
     const range = Math.max(...trend) - min || 1;
     const points = trend.map((v, i) => `${(i / (trend.length - 1)) * 100},${18 - ((v - min) / range) * 16}`).join(' ');
-    return <svg role={trendLabel ? 'img' : undefined} aria-label={trendLabel} aria-hidden={trendLabel ? undefined : true} viewBox="0 0 100 20" preserveAspectRatio="none" className="h-6 w-full text-primary"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
+    return <svg role={trendLabel ? 'img' : undefined} aria-label={trendLabel} aria-hidden={trendLabel ? undefined : true} viewBox="0 0 100 20" preserveAspectRatio="none" className={cn('h-6 text-primary', compact ? 'w-16 flex-none max-sm:hidden' : 'w-full')}><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
   })() : null;
   const valueLine = row === 'band'
     ? <><div data-band-value-line tabIndex={0} className="flex min-w-0 items-baseline gap-x-2 overflow-x-auto whitespace-nowrap max-sm:flex-col max-sm:items-start max-sm:gap-y-0.5">{figure}{!stackCaptions && captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}{!stackCaptions && footerContent}</div>{stackCaptions && captionLine}{stackCaptions && footerContent && <div className="min-w-0">{footerContent}</div>}</>
-    : <div data-kpi-figure className="flex flex-1 flex-col gap-2">{figure}{trendLine}{progressLine}</div>;
-  const footer = row !== 'band' && ((caption && !error) || (facts && facts.length > 0) || footerContent) && <div data-kpi-footer className="grid grid-cols-2 gap-2 border-t border-border pt-2 text-label text-muted-foreground">
+    : <div data-kpi-figure className="flex flex-1 flex-col gap-2">{compact && trendLine ? <div className="flex items-end justify-between gap-2">{figure}{trendLine}</div> : <>{figure}{trendLine}</>}{progressLine}</div>;
+  const footer = row !== 'band' && ((caption && !error) || (facts && facts.length > 0) || footerContent) && <div data-kpi-footer className={cn('grid grid-cols-2 gap-2 text-label text-muted-foreground', !compact && 'border-t border-border pt-2')}>
     {facts?.map((fact, index) => <div key={index}>{fact.label}{fact.label && ' '}<span className="font-medium text-foreground">{fact.value}</span></div>)}
-    {caption && !error && <div className={facts?.length ? undefined : 'col-span-2'}><Caption wrap note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption></div>}
+    {caption && !error && <div className={facts?.length ? undefined : 'col-span-2'}><Caption wrap note={captionNote} action={kept && !inScope ? hiddenLink : undefined}>{caption}</Caption></div>}
     {footerContent && <div className="col-span-2">{footerContent}</div>}
   </div>;
 
@@ -320,18 +345,55 @@ export function KPITile({
 }
 
 /**
- * A tile whose figure failed to load: its label, one line (warning icon, message, Retry) in the figure's place and
- * the caption line held, so the strip keeps its shape. The same message pattern as a failed panel.
+ * A tile whose figure failed to load. It keeps its icon, label and caption line, so the strip keeps its shape. The
+ * value slot holds the failure ("Could not be loaded") and Retry, never a number.
  */
-export function KPITileError({ label, sublabel, caption, onRetry, testId }: { label: string; sublabel?: string; caption?: string; onRetry: () => void; testId?: string }) {
-  const { t } = useTranslation('dashboard');
-  // The same quiet error line as every other failed panel on the screen (icon, message, Retry inline after it).
+export function KPITileError({ icon, tone = 'blue', label, sublabel, caption, onRetry, retrying = false, cause = 'error', timeoutSeconds, testId, to, linkLabel, className }: {
+  icon?: IconName;
+  tone?: KPITone;
+  label: string;
+  sublabel?: string;
+  caption?: string;
+  onRetry: () => void;
+  retrying?: boolean;
+  cause?: 'error' | 'timeout';
+  timeoutSeconds?: number;
+  testId?: string;
+  /** The destination the healthy tile opens; a failed tile keeps it on its label. */
+  to?: string;
+  linkLabel?: string;
+  /** Extra classes on the tile, e.g. the loaded height the failed tile shares. */
+  className?: string;
+}) {
+  const { t, ready, i18n } = useTranslation(undefined, { useSuspense: false });
+  const copy = loadingCopy(ready ? i18n.language : undefined);
+  const row = React.useContext(KPIRowContext);
+  const failure = cause === 'timeout' ? fillCopy(copy.valueTimeout, { seconds: timeoutSeconds ?? READ_TIMEOUT_MS / 1000 }) : copy.valueFailed;
+  const retryLabel = ready ? t('ui.listState.retry', 'Retry') : 'Retry';
   return (
-    <div data-testid={testId} className={cn('flex h-full min-w-0 flex-col gap-1.5 rounded-card border border-border bg-card p-4')}>
-      <span className="break-words text-label font-medium text-muted-foreground min-[900px]:self-start">{label}</span>
-      {sublabel && <span className="text-label text-muted-foreground">{sublabel}</span>}
-      <ListState variant="error" quiet title={t('home.figureError', "Couldn't load")} onRetry={onRetry} />
-      {caption !== undefined && <span aria-hidden className="mt-auto text-label text-muted-foreground">{caption || '\u00a0'}</span>}
+    <div
+      data-kpi-tile
+      data-testid={testId}
+      role={retrying ? 'status' : 'alert'}
+      className={cn('flex h-full min-w-0 flex-col gap-3 rounded-card border border-border bg-card p-4', row === 'panel' && 'min-[900px]:row-span-3', className)}
+    >
+      <div className="flex items-center gap-2">
+        {icon && (
+          <span aria-hidden className={cn('grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[TONE_ROLE[tone]])}>
+            <Icon name={icon} />
+          </span>
+        )}
+        <span className="min-w-0"><span className="block break-words text-control font-semibold text-foreground">{to ? <Link to={to} aria-label={linkLabel ?? label} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{label}</Link> : label}</span>{sublabel && <span className="block text-label text-muted-foreground">{sublabel}</span>}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="flex items-center gap-2 text-control text-foreground"><Icon name="alert" aria-hidden className="size-5 shrink-0 text-destructive" />{failure}</span>
+        <Button variant="outline" size="sm" aria-disabled={retrying || undefined} onClick={retrying ? undefined : onRetry} className="max-sm:min-h-11 pointer-coarse:min-h-11">
+          <Icon name="refresh" aria-hidden className={cn('size-4', retrying && 'animate-spin')} />
+          {retrying ? copy.retrying : retryLabel}
+        </Button>
+      </div>
+      {/* The caption line keeps its place and stays blank: a caption could carry a stale fact about a read that failed. */}
+      {caption !== undefined && <span aria-hidden className="mt-auto border-t border-border pt-2 text-label text-muted-foreground">{'\u00a0'}</span>}
     </div>
   );
 }

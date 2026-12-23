@@ -4,6 +4,16 @@ import { expect, type Page } from '@playwright/test';
 
 export type WorkOrderArea = 'scope' | 'cost' | 'billing' | 'material' | 'checks' | 'documents' | 'issues' | 'tasks';
 
+// Project-specific tables still link directly. The organisation list opens a preview first.
+export async function openListedWorkOrder(page: Page, search: string, name: RegExp, id: string): Promise<void> {
+  await page.getByLabel('Search by number, title or project', { exact: true }).fill(search);
+  await page.getByRole('button', { name }).click();
+  const link = page.getByRole('dialog').getByRole('link', { name: 'Open full page', exact: true });
+  await expect(link).toHaveAttribute('href', `/work-orders/${id}`);
+  await link.click();
+  await expect(page).toHaveURL(url => url.pathname === `/work-orders/${id}`);
+}
+
 export async function openWorkOrderArea(page: Page, area: WorkOrderArea): Promise<void> {
   const tab = page.locator(`#wo-tab-${area}`);
   const picker = page.getByTestId('wo-area-select').locator('select');

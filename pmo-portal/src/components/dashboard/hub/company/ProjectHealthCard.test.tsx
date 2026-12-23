@@ -17,8 +17,23 @@ describe('ProjectHealthCard (the phone list of Project health)', () => {
     const row = within(screen.getByTestId('project-health')).getByRole('link', { name: /River project/ });
     expect(row).toHaveAttribute('href', '/projects/p1');
     expect(row).toHaveTextContent('1 phase late');
-    expect(row).toHaveTextContent('$900K spent of $1.5M budget · 51% delivered');
+    // The same parts as the desktop table: a pill per fact, two labelled bars, the amount line, the status.
+    expect(within(row).getAllByTestId('health-fact').map((pill) => pill.textContent)).toContain('1 phase late');
+    expect(row).toHaveTextContent('Spent');
+    expect(row).toHaveTextContent('Delivery51%');
+    expect(row).toHaveTextContent('$900K of $1.5M');
     expect(row).toHaveTextContent('Contract $2M');
-    expect(within(row).getByTestId('health-bullet')).toHaveAttribute('data-tone', 'ahead');
+    expect(within(row).getByTestId('health-spent-fill')).toHaveAttribute('data-tone', 'blue');
+    expect(within(row).getByText('At risk')).toBeInTheDocument();
+  });
+
+  it('the link sits on the title line; the count line and the margin figure sit under the title', () => {
+    render(<MemoryRouter><ProjectHealthCard rows={[project()]} total={6} delivery={{ p1: 51 }} pending={false} error={false} retry={() => {}} headerFigure={<span>Known margin on billed work: $3.46M</span>} /></MemoryRouter>);
+    const card = screen.getByTestId('project-health');
+    expect(card).toHaveTextContent('1 of 6 active projects, worst first');
+    expect(card).toHaveTextContent('Known margin on billed work: $3.46M');
+    const link = within(card).getByRole('link', { name: 'All projects' });
+    expect(link.closest('h2')).toBeNull();
+    expect(link.parentElement?.className ?? '').not.toMatch(/basis-full/);
   });
 });

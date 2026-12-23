@@ -12,7 +12,8 @@ _work=$(mktemp -d "${TMPDIR:-/tmp}/isolation-probe.XXXXXX") || exit 2
 trap 'rm -rf "$_work"' EXIT
 DENOMINATOR="$_work/denominator.json"
 node "$SCRIPT_DIR/check-isolation-denominator.mjs" --emit "$DENOMINATOR" || exit 2
-jq '.tables' "$DENOMINATOR" > "$_work/tables"
+# The catalog enumerates physical tables. Also check the history view with the same tenant A event.
+jq '.tables | map(if .table == "record_changes_store" then ., (. + {table:"record_changes", b_read:"own-org-only"}) else . end)' "$DENOMINATOR" > "$_work/tables" || exit 2
 TABLES_JSON="$_work/tables"
 BODY="$_work/body"
 for file in checks leaks errors skips; do : > "$_work/$file"; done
@@ -89,7 +90,9 @@ if [ "${RPC_ONLY:-0}" != 1 ]; then
     org_key=org_id; [ "$has_org" = true ] || org_key=$pk
     table_read "table $t blind read" "$code" "$expectation" "$org_key"
     if [ "$by_id" != applicable ]; then say "  N/A  $t by-id read/update — $by_id"; continue; fi
-    aid=$(jq -r --arg t "$t" '.[]|select(.table==$t)|.id' "$A_ROWS_JSON")
+    source_table=$t
+    [ "$t" != record_changes ] || source_table=record_changes_store
+    aid=$(jq -r --arg t "$source_table" '.[]|select(.table==$t)|.id' "$A_ROWS_JSON")
     if [ -z "$aid" ]; then skip "$t by-id read"; skip "$t update"; continue; fi
     code=$(req "${hdr_b[@]}" "$BASE/rest/v1/$t?$pk=eq.$aid&select=$columns")
     # Granted tenant tables deny by returning []; none also permits a denied SELECT grant.

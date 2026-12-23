@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { usePageSize } from '@/src/hooks/usePageSize';
 import type { TFunction } from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
 import { useProjects, useClientCompanies, useProjectManagers, useProjectsMilestoneDates } from '@/src/hooks/useProjects';
@@ -213,15 +214,26 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
   const page = pageState.key === filterKey ? pageState.page : 1;
   const setPage = (next: number) => setPageState({ key: filterKey, page: next });
-  const pageSize = 50;
+  const [pageSize, setPageSize] = usePageSize(50);
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const visible = view === 'table' || view === 'cards' ? pageRows : [];
-  const detailIds = !isPending && !isError && !healthPending && !healthError ? visible.map((p) => p.id) : [];
-  const { data: deliverySummary, isPending: deliveryPending, isError: deliveryError } = useProjectsDeliverySummary(detailIds);
+  // E03-REQ-07: the money and delivery reads start with the list, beside the health read. While health is
+  // pending the page is the provisional order (late first); when health reorders it, the per-row cache reads
+  // only the rows that joined the page.
+  // ponytail: rows that leave the page after the health sort were read for nothing; fold health into the
+  // money read only if that waste shows on the box.
+  const detailIds = !isPending && !isError ? visible.map((p) => p.id) : [];
+  const deliveryQuery = useProjectsDeliverySummary(detailIds);
   const moneyQuery = useProjectsMoneyCollection(detailIds);
-  const projectMoney = moneyQuery.data;
-  const moneyPending = healthPending || (moneyQuery.isPending && moneyQuery.fetchStatus !== 'idle');
+  // E03-REQ-09: health still gates what a row shows, so the figures and the failure state are the same as
+  // when the reads waited for it.
+  const healthSettled = !healthPending && !healthError;
+  const deliverySummary = healthSettled ? deliveryQuery.data : undefined;
+  const deliveryPending = !healthSettled || deliveryQuery.isPending;
+  const deliveryError = healthSettled && deliveryQuery.isError;
+  const projectMoney = healthSettled ? moneyQuery.data : undefined;
+  const moneyPending = healthPending || (!healthError && moneyQuery.isPending && moneyQuery.fetchStatus !== 'idle');
   const moneyError = healthError || moneyQuery.isError;
   const refetchMoney = () => healthError ? healthQuery.refetch() : moneyQuery.refetch();
 
@@ -337,7 +349,7 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
   return { isEngineer, tasksPending, tasksError, refetchTasks, data, isPending, isError, refetch,
     clientCompaniesResult, companiesResult, projectManagersResult, workingSet, setWorkingSet, search, setSearch,
     filter, filterClient, filterEndCustomer, filterPM, view, onViewChange, calendarCursor, onCalendarCursorChange,
-    all, filtered, pageRows, page: currentPage, pageSize, setPage, availability: healthQuery.data, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
+    all, filtered, pageRows, page: currentPage, pageSize, setPageSize: (size: number) => { setPageSize(size); setPage(1); }, setPage, availability: healthQuery.data, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
     isAtRiskActual, isOverBudget, lateDays, health, milestoneDates, datesPending, datesError, refetchDates, filterLabels, customerFilterOptions,
     endCustomerFilterOptions, pmFilterOptions, clientCompanies, projectManagers, budgetImportBatchId, builderCount, filtersActive, hasNonDefaultFilter, clearFilters };
 }

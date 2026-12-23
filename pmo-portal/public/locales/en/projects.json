@@ -1,4 +1,10 @@
 {
+  "recordPlural": "projects",
+  "workOrderRateHint": "Work orders need a nominal tax rate. Enter 0 for a zero rate. If you leave the rate blank, you must set it on the project before creating a work order.",
+  "listCount_one": "{{count}} project",
+  "listCount_other": "{{count}} projects",
+  "listCountFiltered_one": "{{matching}} of {{total}} project",
+  "listCountFiltered_other": "{{matching}} of {{total}} projects",
   "listPage": {
     "loadedMoreAvailable": "{{count}} loaded, more available",
     "showingRange": "Showing {{from}} to {{to}} of {{total}}"
@@ -12,7 +18,14 @@
   "actual": {
     "restrictedTag": "Restricted excluded"
   },
+  "empty": {
+    "leadsElsewhere": "Leads and tenders are not in this list. Look for them in <1>Sales Pipeline</1>."
+  },
+  "actions": {
+    "viewTasks": "View tasks"
+  },
   "create": {
+    "leadListed": "{{name}} is listed in Sales Pipeline until it is won.",
     "accessDenied": "You can't create projects",
     "leave": "Leave",
     "stay": "Stay",
@@ -40,6 +53,7 @@
   "table": {
     "selectRow": "Select {{row}}",
     "selectAllRows": "Select all rows",
+    "sortBy": "Sort by {{name}}",
     "emptyDefault": "Nothing here yet"
   },
   "groupBy": {
@@ -110,9 +124,13 @@
     "contractInline": "{{amount}} contract",
     "spentInline": "{{amount}} spent"
   },
-  "contractBasisNote": "Contract amounts are {{basis}}.",
+  "contractBasisNote": "Contract {{basis}}",
   "sharedManagerNote": "Project manager: {{name}}",
   "projectForm": {
+    "stage": {
+      "helper": "A lead is listed in Sales Pipeline until it is won. An internal project is listed in Projects."
+    },
+    "valueNote": "The contract value is changed from Project actions, Change contract value. Quantities and unit rates are changed on the Contract tab, Edit lines.",
     "deputy": {
       "label": "Deputy manager",
       "placeholder": "Assign a deputy…",
@@ -120,10 +138,12 @@
     },
     "endDateBeforeStart": "Expected end date must be on or after the start date.",
     "client": {
+      "new": "New company",
       "nounPlural": "companies"
     },
     "clientCode": {
-      "helper": "Optional code your organization uses for this client project."
+      "helper": "Optional code your organization uses for this client project.",
+      "duplicate": "Another project already uses the Client Project Code {{code}}. Enter a different code."
     },
     "projectNumber": {
       "assignedOnChooseClient": "Assigned automatically once you choose a client.",
@@ -133,7 +153,15 @@
       "nounPlural": "companies",
       "helper": "Optional. The company the work is finally for; leave empty when it is the client."
     },
-    "inactive": "Inactive"
+    "inactive": "Inactive",
+    "bar": {
+      "enterName": "Enter a project name first",
+      "pickClient": "Choose a client company first",
+      "proposingNumber": "Wait for the project number",
+      "retryNumber": "Select the client again to get a project number",
+      "enterNumber": "Enter a PMO Project Number first",
+      "enterTax": "Choose tax treatment and amount first"
+    }
   },
   "health": {
     "atRiskLabel": "Budget at risk",
@@ -144,6 +172,8 @@
     "lateFilter": "Late",
     "statusOverBudget": "{{status}} · over budget",
     "statusAtRisk": "{{status}} · at risk",
+    "lineOverBudget": "Over budget",
+    "lineAtRisk": "At risk",
     "pastEnd_one": "{{count}} day past end date",
     "pastEnd_other": "{{count}} days past end date",
     "ofProjects_one": "of {{count}} project",
@@ -170,5 +200,27 @@
   "calendar": {
     "startAria": "{{project}} — start",
     "endAria": "{{project}} — end"
+  },
+  "tree": {
+    "show": "Show tasks of {{name}}",
+    "hide": "Hide tasks of {{name}}",
+    "title": "Work in this project",
+    "region": "Tasks of {{name}}",
+    "section": "Tasks",
+    "count": "{{count}} tasks",
+    "late": "{{count}} late",
+    "blocked": "{{count}} blocked",
+    "viewAll": "View all tasks",
+    "viewAllN": "View all {{count}} tasks",
+    "showing": "Showing {{shown}} of {{total}} tasks",
+    "collapse": "Fold subtasks of {{name}}",
+    "expand": "Open subtasks of {{name}}",
+    "empty": "No tasks in this project yet.",
+    "openTasks": "Open the project tasks",
+    "failed": "Tasks could not be loaded.",
+    "failedWhy": "The connection or the server has a problem.",
+    "loaded": "{{count}} tasks loaded",
+    "count_one": "{{count}} task",
+    "loaded_one": "{{count}} task loaded"
   }
 }

@@ -6,7 +6,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { formatDay } from '@/src/lib/format';
-import { recordLinkOf, type TaskWithRefs } from '@/src/lib/db/tasks';
+import { recordLinkOf, type ProjectTabTask } from '@/src/lib/db/tasks';
 import { orderedTasks } from '@/src/lib/tasks/taskTree';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import { TaskLinkedRecord } from './TaskLinkedRecord';
@@ -17,8 +17,8 @@ import { CommentsSection } from '@/src/components/comments/CommentsSection';
 import { RecordHistory } from '@/src/components/history/RecordHistory';
 
 export interface TaskRecordBodyProps {
-  task: TaskWithRefs;
-  allTasks: TaskWithRefs[];
+  task: ProjectTabTask;
+  allTasks: ProjectTabTask[];
   externallyOwned: boolean;
   pendingPush: PendingPushState;
   sourceIssueId?: string | null;
@@ -26,12 +26,12 @@ export interface TaskRecordBodyProps {
   /** Provide a route link builder on the full task page so dependencies & subtasks link directly. */
   taskHref?: (taskId: string) => string;
   /** Imperative opener inside the drawer when clicking a dependency or subtask. */
-  onOpenTask?: (task: TaskWithRefs | null, taskId: string) => void;
-  onUnlink?: (task: TaskWithRefs) => Promise<void> | void;
+  onOpenTask?: (task: ProjectTabTask | null, taskId: string) => void;
+  onUnlink?: (task: ProjectTabTask) => Promise<void> | void;
   proof?: {
     canAttach: boolean;
     canSetStatus: boolean;
-    onMarkDone: (task: TaskWithRefs) => Promise<void> | void;
+    onMarkDone: (task: ProjectTabTask) => Promise<void> | void;
   };
   relatedError?: boolean;
   onRetryRelated?: () => void;
@@ -68,7 +68,7 @@ export const TaskRecordBody: React.FC<TaskRecordBodyProps> = ({
   );
   const isPage = layout === 'page';
 
-  const renderTaskRef = (candidate: TaskWithRefs | undefined, taskId: string, fallbackName: string) => {
+  const renderTaskRef = (candidate: ProjectTabTask | undefined, taskId: string, fallbackName: string) => {
     const label = candidate?.name ?? fallbackName;
     if (taskHref) {
       return (

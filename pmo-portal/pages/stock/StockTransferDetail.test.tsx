@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -77,6 +79,16 @@ describe('StockTransferDetail handover photos (F10)', () => {
     expect(screen.getByAltText('Photo of the person receiving')).toBeInTheDocument();
     expect(screen.queryByAltText('Photo of the signed paper')).toBeNull();
   });
+  it('shows the transfer title separately from its number and leads with a recorded recall reason', () => {
+    h.transfer = transfer({ status: 'Cancelled', cancelReason: 'Sent in error' });
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    const heading = within(header).getByRole('heading', { level: 1 });
+    expect(heading).not.toHaveTextContent('TST-1');
+    expect(within(header).getByText('TST-1')).toBeInTheDocument();
+    expect(screen.getByText('Recalled: Sent in error').compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('T3 the transfer renders inside the record shell', async () => {
     h.transfer = transfer({ status: 'Received' });
     renderPage();
@@ -112,6 +124,36 @@ describe('StockTransferDetail receive (AC-TST-024)', () => {
     await userEvent.type(await screen.findByLabelText(/Why is some rejected/), 'dented');
     await userEvent.click(screen.getByRole('button', { name: 'Confirm receipt' }));
     await waitFor(() => expect(h.receive).toHaveBeenCalledWith('t1', [{ lineId: 'l1', counted: '8', accepted: '6', rejectReason: 'dented', qualityResult: null }], null));
+  });
+
+  it.each([['id-ID', '8,5', '8.5'], ['en-US', '8.5', '8.5']])('%s: a counted quantity typed "%s" is sent as %s', async (numberLocale, typed, sent) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    const counted = await screen.findByRole('textbox', { name: /^Counted/ });
+    await userEvent.clear(counted); await userEvent.type(counted, typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm receipt' }));
+    await waitFor(() => expect(h.receive).toHaveBeenCalledWith('t1', [expect.objectContaining({ lineId: 'l1', counted: sent, accepted: sent })], null));
+  });
+
+  it.each([['id-ID', '10,000'], ['en-US', '10.000']])('%s: the stored sent quantity 10.000 is shown as "%s" and an untouched receipt confirms the same number', async (numberLocale, shown) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    expect(await screen.findByRole('textbox', { name: /^Counted/ })).toHaveValue(shown);
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm receipt' }));
+    await waitFor(() => expect(h.receive).toHaveBeenCalledWith('t1', [expect.objectContaining({ counted: '10', accepted: '10' })], null));
+  });
+
+  it.each([['id-ID', '8.5'], ['en-US', '8,5']])('%s: a counted quantity typed in the other convention ("%s") is refused at the field and blocks the receipt', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    const counted = await screen.findByRole('textbox', { name: /^Counted/ });
+    await userEvent.clear(counted); await userEvent.type(counted, typed);
+    expect(screen.getByRole('button', { name: 'Confirm receipt' })).toBeDisabled();
+    expect(counted).toBeInvalid();
+    expect(h.receive).not.toHaveBeenCalled();
   });
 
   it('AC-TST-024 a flagged item needs a pass or fail, and a fail accepts nothing', async () => {
@@ -189,16 +231,31 @@ describe('StockTransferDetail receive (AC-TST-024)', () => {
 describe('StockTransferDetail print (#1122 item 7)', () => {
   it('JOB-1122-7 a transfer offers "Print delivery note" when delivery notes are on, and not when they are off', async () => {
     const view = renderPage();
-    expect(await screen.findByRole('link', { name: 'Print delivery note' })).toHaveAttribute('href', '/stock/transfers/t1/print');
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Print delivery note' })).toBeInTheDocument();
     view.unmount();
     h.dn = false;
     renderPage();
-    await screen.findByRole('heading', { name: /TST-1/ });
+    await screen.findByText('TST-1');
     expect(screen.queryByRole('link', { name: 'Print delivery note' })).not.toBeInTheDocument();
   });
 });
 
 describe('StockTransferDetail sender (#1122 item 1)', () => {
+  it('offers print as a direct link and recall only to the sender while sent', async () => {
+    h.transfer = transfer({ sentBy: 'me' });
+    renderPage();
+    expect(screen.getByRole('link', { name: 'Print delivery note' })).toHaveAttribute('href', '/stock/transfers/t1/print');
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Recall' })).toBeInTheDocument();
+  });
+
+  it('does not offer recall to a receiver', async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.queryByRole('menuitem', { name: 'Recall' })).not.toBeInTheDocument();
+  });
+
   it('JOB-1122-1 the sender is not shown the receive form for their own shipment; they are told someone else counts it', async () => {
     h.transfer = transfer({ sentBy: 'me' });
     renderPage();
@@ -228,7 +285,7 @@ describe('StockTransferDetail who it is assigned to (#1122 Waiting 3, AC-WAIT-07
     h.waiting.data = { approvers: [{ id: 'keeper', name: 'Keeper Kasim', role: 'Engineer' }], routeKind: 'transfer_receipt' };
     renderPage();
     const line = await screen.findByTestId('transfer-waiting');
-    expect(line.textContent).toBe('Waiting for Keeper Kasim, Engineer');
+    expect(line).toHaveTextContent('Held by Keeper Kasim, Engineer. Next: receive and count the delivery.');
     expect(line.textContent).not.toMatch(/Admin|Finance|Executive/);
   });
 
@@ -243,7 +300,7 @@ describe('StockTransferDetail who it is assigned to (#1122 Waiting 3, AC-WAIT-07
     };
     renderPage();
     const line = await screen.findByTestId('transfer-waiting');
-    expect(line.textContent).toBe('Waiting for Keeper Kasim or Tono Store, Engineer or Finance');
+    expect(line).toHaveTextContent('Held by Keeper Kasim or Tono Store, Engineer or Finance. Next: receive and count the delivery.');
   });
 
   it('never repeats the addressed receiver: the summary already names them', async () => {
@@ -251,7 +308,7 @@ describe('StockTransferDetail who it is assigned to (#1122 Waiting 3, AC-WAIT-07
     h.waiting.data = { approvers: [{ id: 'me', name: 'Dest Keeper', role: 'Engineer' }], routeKind: 'transfer_receipt' };
     renderPage();
     expect(await screen.findByText(/Addressed to Dest Keeper/)).toBeInTheDocument();
-    expect(screen.queryByTestId('transfer-waiting')).toBeNull();
+    expect(screen.getByTestId('transfer-waiting')).toHaveTextContent(/^Held by Dest Keeper\. Next:/);
   });
 
   it('renders exactly the people the server named; the sender is excluded by the route, not re-filtered here', async () => {
@@ -259,7 +316,7 @@ describe('StockTransferDetail who it is assigned to (#1122 Waiting 3, AC-WAIT-07
     h.waiting.data = { approvers: [{ id: 'keeper', name: 'Keeper Kasim', role: 'Engineer' }], routeKind: 'transfer_receipt' };
     renderPage();
     const line = await screen.findByTestId('transfer-waiting');
-    expect(line.textContent).toBe('Waiting for Keeper Kasim, Engineer');
+    expect(line).toHaveTextContent('Held by Keeper Kasim, Engineer.');
     expect(line.textContent).not.toContain('me');
   });
 
@@ -267,14 +324,14 @@ describe('StockTransferDetail who it is assigned to (#1122 Waiting 3, AC-WAIT-07
     h.transfer = transfer({ sentBy: 'me', toUserId: null });
     h.waiting.data = { approvers: [], routeKind: 'transfer_receipt' };
     renderPage();
-    expect(screen.queryByTestId('transfer-waiting')).toBeNull();
+    expect(screen.getByTestId('transfer-waiting')).not.toHaveTextContent('Held by');
   });
 
   it('says nothing while the route is still being read', () => {
     h.transfer = transfer({ sentBy: 'me', toUserId: null });
     h.waiting.isPending = true;
     renderPage();
-    expect(screen.queryByTestId('transfer-waiting')).toBeNull();
+    expect(within(screen.getByTestId('transfer-waiting')).getByRole('status', { name: 'Loading holder' })).toBeInTheDocument();
   });
 
   it('offers a retry when the route could not be read, even when a receiver is addressed', async () => {
@@ -296,7 +353,7 @@ it('AC-SITE-009 an addressed receiver supplies quality even when master items ar
  expect(screen.getByRole('button',{name:'Confirm receipt'})).toBeDisabled();
  await userEvent.selectOptions(screen.getByRole('combobox',{name:/Quality check/}),'pass');
  await userEvent.click(screen.getByRole('button',{name:'Confirm receipt'}));
- await waitFor(()=>expect(h.receive).toHaveBeenCalledWith('t1',[{lineId:'l1',counted:'10.000',accepted:'10.000',rejectReason:'',qualityResult:'pass'}],null));
+ await waitFor(()=>expect(h.receive).toHaveBeenCalledWith('t1',[{lineId:'l1',counted:'10',accepted:'10',rejectReason:'',qualityResult:'pass'}],null));
 });
 
 it("keeps the recall reason open after a failed recall", async () => { h.transfer = transfer({sentBy: "me"}); h.recall.mockRejectedValue(new Error("offline")); renderPage(); await userEvent.click(screen.getByRole("button", {name: "More actions"})); await userEvent.click(screen.getByRole("menuitem", {name: "Recall"})); await userEvent.type(screen.getByRole("textbox", {name: /reason/i}), "Wrong destination"); await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", {name: "Recall"})); expect(await screen.findByRole("textbox", {name: /reason/i})).toHaveValue("Wrong destination"); });
@@ -346,7 +403,7 @@ describe('StockTransferDetail recorded handovers while the read is pending or fa
   it('a failed confirmation read shows the failure with one Retry, not the empty message', async () => {
     h.confirm.error = true;
     renderPage();
-    expect(await screen.findByText('Handover confirmations could not load.')).toBeInTheDocument();
+    expect(await screen.findByText('Handover confirmations could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText(NONE)).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
     expect(screen.getByRole('textbox', { name: /^Counted/ })).toHaveValue('10.000');
@@ -362,7 +419,7 @@ describe('StockTransferDetail recorded handovers while the read is pending or fa
     view.rerender(page());
     expect(retry).toHaveFocus();
     expect(retry).toHaveAttribute('aria-disabled', 'true');
-    expect(retry).toHaveAccessibleName(/updating/i);
+    expect(retry).toHaveAccessibleName(/trying again/i);
     await userEvent.keyboard('{Enter}');
     expect(h.confirm.refetch).toHaveBeenCalledTimes(1);
     h.confirm.pending = false; h.confirm.fetching = false; h.confirmations = [];
@@ -376,5 +433,93 @@ describe('StockTransferDetail recorded handovers while the read is pending or fa
     renderPage();
     expect(await screen.findByText(NONE)).toBeInTheDocument();
     expect(screen.queryByText('Loading handover confirmations.')).toBeNull();
+  });
+});
+
+describe('StockTransferDetail E13 STO-3 and CF-SK-2 in the two-step transfer', () => {
+  beforeEach(() => resetJobTap());
+
+  it('starts once at the receiver\'s first count, and finishes when the receipt resolves', async () => {
+    renderPage();
+    const counted = await screen.findByRole('textbox', { name: /^Counted/ });
+    expect(jobTap()).toEqual([]);
+    await userEvent.clear(counted); await userEvent.type(counted, '8');
+    expect(jobTap()).toEqual(['started:STO-3', 'started:CF-SK-2']);
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm receipt' }));
+    await waitFor(() => expect(h.receive).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(jobTap()).toEqual(['started:STO-3', 'started:CF-SK-2', 'done:STO-3', 'done:CF-SK-2']));
+  });
+
+  it('sends no done when the receipt rejects', async () => {
+    h.receive.mockRejectedValueOnce(new Error('offline'));
+    renderPage();
+    const counted = await screen.findByRole('textbox', { name: /^Counted/ });
+    await userEvent.clear(counted); await userEvent.type(counted, '8');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm receipt' }));
+    await waitFor(() => expect(h.receive).toHaveBeenCalledTimes(1));
+    expect(jobTap()).toEqual(['started:STO-3', 'started:CF-SK-2']);
+  });
+
+  it('a count-only supervisor sends neither start nor done', async () => {
+    h.keepsDest = false; h.supervised = ['w2'];
+    renderPage();
+    const counted = await screen.findByRole('textbox', { name: /^Counted/ });
+    await userEvent.clear(counted); await userEvent.type(counted, '9');
+    await userEvent.click(screen.getByRole('button', { name: 'Record count' }));
+    await waitFor(() => expect(h.receive).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(document.body.textContent).toContain('Count recorded'));
+    expect(jobTap()).toEqual([]);
+  });
+
+  it('a receiver who confirms the default counts still sends start then done', async () => {
+    renderPage();
+    await screen.findByRole('textbox', { name: /^Counted/ });
+    expect(jobTap()).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm receipt' }));
+    await waitFor(() => expect(h.receive).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(jobTap()).toEqual(['started:STO-3', 'started:CF-SK-2', 'done:STO-3', 'done:CF-SK-2']));
+  });
+});
+
+describe('StockTransferDetail record header', () => {
+  it('names who holds a sent transfer and the next step, with the route retry beside it', async () => {
+    h.transfer = transfer({ sentBy: 'me', toUserId: 'me' });
+    h.waiting.isError = true;
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(within(header).getByTestId('transfer-waiting')).getByRole('button', { name: 'Retry' })).toBeVisible();
+  });
+
+  it('says nobody holds a received transfer with nothing short', () => {
+    h.transfer = transfer({ status: 'Received', receivedBy: 'me', receivedAt: '2026-11-20T10:00:00Z', lines: [line({ qtyCounted: '10.000', qtyAccepted: '10.000', qtyRejected: '0' })] });
+    renderPage();
+    expect(within(screen.getByTestId('record-header')).getByTestId('transfer-waiting')).toHaveTextContent('Held by no one. No next step.');
+  });
+
+  it('keeps the received line, proof and note in the header and the four key facts', () => {
+    h.transfer = transfer({ status: 'Received', receivedBy: 'me', receivedAt: '2026-11-20T10:00:00Z', note: 'Gate 2', toUserId: 'me', lines: [line({ qtyCounted: '10.000', qtyAccepted: '10.000', qtyRejected: '0' })] });
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByText('Central store')).toBeVisible();
+    expect(within(header).getByText('Site one')).toBeVisible();
+    expect(within(header).getByText(/Addressed to Dest Keeper/)).toBeVisible();
+    expect(within(header).getByText(/Gate 2/)).toBeVisible();
+    expect(within(header).getByText(/Received by Dest Keeper/)).toBeVisible();
+  });
+
+  it('QA PMO-014: the reference letter links to the document, and is plain text for a reader who may not open it', () => {
+    h.transfer = transfer({ referenceLabel: 'SK-014 · Pipe move order', referenceDocument: { id: 'd1', projectId: 'p1' } });
+    const view = renderPage();
+    expect(within(screen.getByTestId('record-header')).getByRole('link', { name: 'SK-014 · Pipe move order' })).toHaveAttribute('href', '/projects/p1/documents?open=d1');
+    view.unmount();
+    h.transfer = transfer({ referenceLabel: 'SK-014 · Pipe move order' });
+    renderPage();
+    expect(within(screen.getByTestId('record-header')).getByText(/Reference document: SK-014 · Pipe move order/)).toBeVisible();
+    expect(screen.queryByRole('link', { name: /SK-014/ })).not.toBeInTheDocument();
+  });
+
+  it('draws no hidden-figure line: a transfer carries no figure that a role can hide', () => {
+    renderPage();
+    expect(within(screen.getByTestId('record-header')).queryByTestId('record-header-hidden-line')).toBeNull();
   });
 });

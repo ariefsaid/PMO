@@ -80,11 +80,13 @@ test('each kind states goal, role, scope, retained, tests, skills, evidence and 
     assert.doesNotMatch(out, /evidence-check\.md|Runtime assets/);
   }
 });
-test('screen kinds say minimal means compose the library and need no owner reply', () => {
+test('screen kinds say minimal means compose the library and require the approved BMad target', () => {
   for (const k of ['field', 'redesign']) {
     const out = renderBrief([issue()], { kind: k });
     assert.match(out, /compose a vendored or shared component/);
-    assert.match(out, /no owner reply/i);
+    assert.doesNotMatch(out, /no owner reply|restructure/i);
+    for (const step of ['bmad-agent-ux-designer', 'owner-approved', 'bmad-build', 'bmad-review', 'docs/ux/lessons.md'])
+      assert.ok(out.includes(step), step);
     assert.match(out, /removal/i);
   }
   const non = renderBrief([issue()], { kind: 'nonvisual' });
@@ -106,8 +108,11 @@ test('the coordinator refuses an incomplete report and routes a valid one', () =
   assert.match(reportRoute(ok + '\nUX-Evidence: docs/private/e.json', { ui: true }).next, /check-ux-evidence/);
   assert.match(reportRoute(ok, { ui: true }).refuse, /UX-Evidence/);
   assert.match(reportRoute(ok).next, /accept-work/);
+  assert.match(reportRoute(ok, { shared: true }).refuse, /UX-Evidence/);
   const shared = reportRoute(ok + '\nUX-Evidence: e.json', { ui: true, shared: true });
-  assert.match(shared.next, /coordinator verification/);
+  assert.match(shared.next, /bmad-review/);
+  assert.doesNotMatch(shared.next, /no owner reply/);
+  assert.match(reportRoute(ok + '\nUX-Evidence: e.json', { ui: true }).next, /bmad-review/);
   assert.equal(shared.waitForOwner, false);
 });
 test('a proposed removal holds; a benign "no removal" statement does not', () => {

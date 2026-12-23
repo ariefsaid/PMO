@@ -25,8 +25,8 @@ test.describe('AC-PHO-101 feedback and surveys switch', () => {
     await openFeatures(page);
     if ((await featuresSwitch(page).getAttribute('aria-checked')) === 'false') {
       await featuresSwitch(page).click();
-      await page.getByRole('button', { name: 'Save', exact: true }).click();
-      await expect(page.getByRole('button', { name: 'Save', exact: true })).not.toHaveAttribute('aria-busy', 'true');
+      await page.getByRole('button', { name: /^Save( changes)?$/ }).click();
+      await expect(page.getByRole('button', { name: /^Save( changes)?$/, disabled: false })).toHaveCount(0, { timeout: 20_000 });
     }
     await expect(featuresSwitch(page)).toHaveAttribute('aria-checked', 'true', { timeout: 15_000 });
   });
@@ -37,8 +37,8 @@ test.describe('AC-PHO-101 feedback and surveys switch', () => {
     await expect(featuresSwitch(page)).toHaveAttribute('aria-checked', 'true');
 
     await featuresSwitch(page).click();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save', exact: true })).not.toHaveAttribute('aria-busy', 'true');
+    await page.getByRole('button', { name: /^Save( changes)?$/ }).click();
+    await expect(page.getByRole('button', { name: /^Save( changes)?$/, disabled: false })).toHaveCount(0, { timeout: 20_000 });
     await expect(featuresSwitch(page)).toHaveAttribute('aria-checked', 'false', { timeout: 15_000 });
 
     await page.reload();
@@ -47,8 +47,8 @@ test.describe('AC-PHO-101 feedback and surveys switch', () => {
     await expect(featuresSwitch(page)).toHaveAttribute('aria-checked', 'false');
 
     await featuresSwitch(page).click();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save', exact: true })).not.toHaveAttribute('aria-busy', 'true');
+    await page.getByRole('button', { name: /^Save( changes)?$/ }).click();
+    await expect(page.getByRole('button', { name: /^Save( changes)?$/, disabled: false })).toHaveCount(0, { timeout: 20_000 });
     await expect(featuresSwitch(page)).toHaveAttribute('aria-checked', 'true', { timeout: 15_000 });
   });
 });

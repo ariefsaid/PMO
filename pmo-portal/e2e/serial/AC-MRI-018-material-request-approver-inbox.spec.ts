@@ -32,9 +32,13 @@ test('AC-MRI-018: an approver is told and sees the request in the approvals inbo
     // An Admin switches the setting on under Administration › Modules (Stock).
     await signIn(page, 'admin@acme.test');
     await page.goto('/administration/modules');
-    const toggle = page.getByRole('checkbox', { name: /Show material request approvals in the approvals inbox/ });
+    const toggle = page.getByRole('switch', { name: 'Approvals inbox and notifications' });
     await expect(toggle).toBeEnabled({ timeout: 15_000 });
-    if (!(await toggle.isChecked())) await toggle.click();
+    if (!(await toggle.isChecked())) {
+      await toggle.click();
+      await page.getByRole('button', { name: /^Save( changes)?$/ }).click();
+      await expect(page.getByRole('button', { name: 'Reset', exact: true })).toHaveCount(0);
+    }
     await expect(toggle).toBeChecked();
 
     const engineer = await userClient('engineer@acme.test');
@@ -48,38 +52,52 @@ test('AC-MRI-018: an approver is told and sees the request in the approvals inbo
     if (sent.error) throw new Error('submit: ' + sent.error.message);
     const number = (await engineer.from('material_requests').select('number').eq('id', saved.data).single()).data?.number as string;
 
-    // Step 1's approver: the request is in the approvals inbox and in the bell.
+    // Step 1's approver: the request is in the unified approvals queue and in the bell.
     await signIn(page, 'pm@acme.test');
     await page.goto('/approvals');
-    const section = page.getByRole('region', { name: 'Material requests awaiting you' });
+    const queue = page.getByTestId('approvals-queue-region');
+    await expect(queue).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('searchbox', { name: /search approvals|cari persetujuan/i }).fill(number);
+    const queueRow = queue.getByRole('button').filter({ hasText: number });
+    await expect(queueRow).toBeVisible({ timeout: 15_000 });
+    await queueRow.click();
+    const section = page.getByTestId('approvals-preview-region').getByRole('region', { name: 'Material requests awaiting you' });
     await expect(section.getByText(number)).toBeVisible({ timeout: 15_000 });
     await page.getByRole('button', { name: /notifications/i }).click();
     await expect(page.getByRole('button', { name: /material request awaiting your approval/i }).filter({ hasText: number })).toBeVisible();
     await page.keyboard.press('Escape');
 
-    // They open it from the inbox and approve step 1.
+    // They open it from the inbox preview and approve step 1.
     await section.getByRole('link').filter({ hasText: number }).click();
     await expect(page).toHaveURL(new RegExp(`/material-requests/${saved.data}$`));
     // The router keeps /approvals on screen while the lazy detail route loads: act only once the request's own page is up.
     await expect(page.getByTestId('mrq-chain')).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: 'Approve', exact: true }).click();
+    const header = page.getByTestId('record-header');
+    await header.getByRole('button', { name: 'More actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Send back' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Reject' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await header.getByRole('button', { name: 'Approve', exact: true }).click();
     const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
     await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
 
     // Decided: gone from their inbox and their bell.
-    await page.goto('/approvals');
+    await page.goto(`/approvals?q=${encodeURIComponent(number)}`);
     await page.waitForLoadState('networkidle');
-    await expect(page.getByRole('region', { name: 'Material requests awaiting you' }).getByText(number)).toHaveCount(0);
+    await expect(page.getByTestId('approvals-queue-region').getByRole('button').filter({ hasText: number })).toHaveCount(0);
     await page.getByRole('button', { name: /notifications/i }).click();
     await page.waitForLoadState('networkidle');
     await expect(page.getByRole('button', { name: /material request awaiting your approval/i }).filter({ hasText: number })).toHaveCount(0);
     await page.keyboard.press('Escape');
 
-    // Step 2's approver now has it.
+    // Step 2's approver now has it in the unified queue.
     await signIn(page, 'finance@acme.test');
-    await page.goto('/approvals');
-    await expect(page.getByRole('region', { name: 'Material requests awaiting you' }).getByText(number)).toBeVisible({ timeout: 15_000 });
+    await page.goto(`/approvals?q=${encodeURIComponent(number)}`);
+    const financeRow = page.getByTestId('approvals-queue-region').getByRole('button').filter({ hasText: number });
+    await expect(financeRow).toBeVisible({ timeout: 15_000 });
+    await financeRow.click();
+    await expect(page.getByTestId('approvals-preview-region').getByRole('region', { name: 'Material requests awaiting you' }).getByText(number)).toBeVisible({ timeout: 15_000 });
   } finally {
     await restoreApproval();
   }

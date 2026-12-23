@@ -36,6 +36,13 @@ describe('OrgModules (#2746)', () => {
     expect(screen.getByText(/Revenue per discipline, the revenue plan, idle time as cost/)).toBeInTheDocument();
   });
 
+  it('leaves no empty band above the first row where the hidden title sits', () => {
+    const { container } = render(<OrgModules />);
+    const header = container.querySelector('[data-slot="settings-header"]')!;
+    expect(header.className).toContain('sr-only');
+    expect(header.className).not.toContain('border-b');
+  });
+
   it('an Admin turning a module off sends that module once', async () => {
     render(<OrgModules />);
     await userEvent.click(screen.getByRole('switch', { name: 'Site day' }));
@@ -43,10 +50,10 @@ describe('OrgModules (#2746)', () => {
     expect(mutate).toHaveBeenCalledWith('moduleSiteDay', false);
   });
 
-  it('the steps and notices that stay off sit inside their module: stock holds two, billing extras one', () => {
+  it('the remaining notices sit inside their module', () => {
     render(<OrgModules />);
     const stock = screen.getByRole('region', { name: 'Stock' });
-    expect(within(stock).getByText('transfer mode setting')).toBeInTheDocument();
+    expect(within(stock).queryByText('transfer mode setting')).not.toBeInTheDocument();
     expect(within(stock).getByText('approvals inbox setting')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Billing extras' })).getByText('done-not-claimed reminder setting')).toBeInTheDocument();
   });

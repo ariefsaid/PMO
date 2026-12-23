@@ -54,6 +54,6 @@ export const workOrderIssuesQuery = (orgId: string | undefined, id: string | und
 /** The order's open tasks — read when the Issues tab shows; its count rides the record read (#3249). */
 export const workOrderOpenTasksQuery = (orgId: string | undefined, id: string | undefined, enabled = true) => ({
   queryKey: ['tasks', orgId, 'work-order', id],
-  queryFn: () => repositories.task.listOpenByWorkOrder(id as string),
+  queryFn: ({ signal }: { signal: AbortSignal }) => repositories.task.listOpenByWorkOrder(id as string, signal),
   enabled: enabled && Boolean(orgId) && Boolean(id),
 });

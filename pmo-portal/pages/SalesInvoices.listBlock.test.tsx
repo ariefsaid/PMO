@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -48,6 +48,7 @@ vi.mock('@/src/auth/useAuth', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => 'native' }));
+vi.mock('./sales-invoices/SalesInvoiceEvidence', () => ({ SalesInvoiceEvidenceWithPayments: () => <p>Invoice evidence</p> }));
 vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwnership: () => ({ data: [], isError: false }) }));
 vi.mock('@/src/hooks/useOdooPurchase', async (orig) => ({ ...(await orig<Record<string, unknown>>()), useOdooUnreachable: () => ({ unreachable: false, lastOkAt: null }) }));
 vi.mock('@/src/hooks/useOdooRevenue', async (orig) => ({ ...(await orig<Record<string, unknown>>()), useOdooRevenueCommandsForInvoices: () => ({ data: [] }) }));
@@ -110,6 +111,12 @@ beforeEach(() => {
 });
 
 describe('a Billing Officer runs the invoices list', () => {
+  it('embedded in Receivables the count sits in the footer, not the toolbar', async () => {
+    mount('/sales-invoices', true);
+    await userEvent.type(screen.getByLabelText('Search sales invoices'), 'acme');
+    expect(screen.queryByTestId('list-page-count')).toBeNull();
+    await waitFor(() => expect(screen.getByText(/Showing 1 to 1 of 1/)).toBeInTheDocument());
+  });
   it('finds an invoice and shows only what is still unpaid', async () => {
     mount();
     expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);
@@ -129,11 +136,24 @@ describe('a Billing Officer runs the invoices list', () => {
     h.list.data = Array.from({ length: 51 }, (_, i) => invoice({ id: `inv-${i}`, si_number: `INV-${String(i).padStart(2, '0')}`, customer_name: `Customer ${String(i).padStart(2, '0')}` }));
     mount('/sales-invoices', true);
     expect((await screen.findAllByText('Customer 00')).length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText('Search sales invoices'), { target: { value: 'Customer' } });
     expect(screen.queryByText('Customer 50')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select all rows' }));
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByText('Customer 50')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Select INV-50/ })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open INV-00' }));
+    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', expect.stringContaining('open=inv-0'));
+  });
+
+  it('below 1440 px the Delivery column folds under the due date and its text stays on screen', async () => {
+    vi.stubGlobal('matchMedia', vi.fn((media: string) => ({ matches: !/min-width:\s*1440px/.test(media), media, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    mount('/sales-invoices', true);
+    expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('columnheader', { name: /^Delivery/ })).toBeNull();
+    expect(screen.getAllByText(/Not delivered yet|Delivered /).length).toBeGreaterThan(0);
+    vi.unstubAllGlobals();
   });
 
   it('exports the rows on screen', async () => {

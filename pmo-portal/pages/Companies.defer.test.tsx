@@ -42,7 +42,7 @@ it('waits until first data before starting the three secondary reads and leaves 
   expect(cells[3]).toBeEmptyDOMElement();
   view.rerender(page(true));
   await waitFor(() => expect(reads.listPage).toHaveBeenCalledTimes(3));
-  await waitFor(() => expect(reads.details).toHaveBeenCalledWith(['c1']));
+  await waitFor(() => expect(reads.details).toHaveBeenCalledWith(['c1'], expect.any(AbortSignal)));
   expect(reads.listPage.mock.calls.slice(1).map(([input]) => input.type).sort()).toEqual(['Client', 'Vendor']);
   await waitFor(() => expect(within(screen.getByText('Example Company').closest('tr')!).getAllByRole('cell')[2]).toHaveTextContent('0'));
   expect(within(screen.getByText('Example Company').closest('tr')!).getAllByRole('cell')[0]).toHaveTextContent(/^Example Company$/);
@@ -67,5 +67,5 @@ it('waits for this list to paint when the shell gate is already open', async () 
   expect(reads.details).not.toHaveBeenCalled();
   await act(async () => resolvePrimary({ rows: [{ id: 'c1', name: 'Example Company', type: 'Client' }], total: 1 }));
   await waitFor(() => expect(reads.listPage).toHaveBeenCalledTimes(3));
-  await waitFor(() => expect(reads.details).toHaveBeenCalledWith(['c1']));
+  await waitFor(() => expect(reads.details).toHaveBeenCalledWith(['c1'], expect.any(AbortSignal)));
 });

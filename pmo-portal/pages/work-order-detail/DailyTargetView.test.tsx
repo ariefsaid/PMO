@@ -54,7 +54,7 @@ describe('DailyTargetView (#2672)', () => {
     render(<DailyTargetView workOrderId="w" monthOnly />);
     expect(screen.queryByTestId('wo-daily-chart')).toBeNull();
     expect(screen.getByTestId('wo-daily-row-2026-12-27').textContent).toContain(money('100.00'));
-    expect(screen.getByRole('region', { name: 'Daily target' })).toContainElement(screen.getByTestId('wo-daily-row-2026-12-27'));
+    expect(screen.getByRole('region', { name: /^Daily target/  })).toContainElement(screen.getByTestId('wo-daily-row-2026-12-27'));
   });
   it('the chart visible range includes the full period and late-month targets', () => {
     state.query = ok(target({ days: Array.from({ length: 31 }, (_, i) => day({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, working: i % 7 !== 0, hasTarget: [0, 14, 26].includes(i), target: [0, 14, 26].includes(i) ? '100.00' : '0.00', actual: '0.00' })) }));
@@ -66,6 +66,28 @@ describe('DailyTargetView (#2672)', () => {
     state.query = ok(target());
     render(<DailyTargetView workOrderId="w" monthOnly />);
     expect(screen.getByTestId('wo-daily-mtd-target').textContent).toBe(money('200.00'));
+  });
+  it('names both daily targets and explains their month basis', () => {
+    state.query = ok(target());
+    render(<DailyTargetView workOrderId="w" monthOnly />);
+    expect(screen.getByText('Daily target to date')).toBeVisible();
+    expect(screen.getByText('This month, daily targets summed')).toBeVisible();
+    expect(screen.getByText('Daily target this month')).toBeVisible();
+    expect(screen.getByText('Daily targets in Dec 2026')).toBeVisible();
+  });
+  it('names a previously selected month rather than calling it this month', async () => {
+    state.query = ok(target());
+    render(<DailyTargetView workOrderId="w" monthOnly />);
+    await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    expect(screen.getByText('Daily target in Nov 2026')).toBeVisible();
+    expect(screen.getByText('Nov 2026, daily targets summed')).toBeVisible();
+  });
+  it('keeps named targets and the empty explanation when no target is recorded', () => {
+    state.query = ok(target({ hasTarget: false, days: [], monthTarget: '0.00', mtdTarget: '0.00' }));
+    render(<DailyTargetView workOrderId="w" monthOnly />);
+    expect(screen.getByTestId('wo-daily-empty')).toBeVisible();
+    expect(screen.getByTestId('wo-daily-mtd-target')).toHaveTextContent('No target entered');
+    expect(screen.getByTestId('wo-daily-month-target')).toHaveTextContent('No target entered');
   });
   it('shows target to date, actual to date, the gap in words and the projection', () => {
     state.query = ok(target());
@@ -127,8 +149,8 @@ describe('DailyTargetView (#2672)', () => {
   it('#1126 month summary and daily evidence share one section; quiet days get a count instead of zero rows', () => {
     state.query = ok(target({ days: [day({}), day({ date: '2026-12-02', hasTarget: false, target: '0.00', actual: '0.00', gap: '0.00' }), day({ date: '2026-12-03', hasTarget: false, target: '0.00', actual: '0.00', gap: '0.00' })] }));
     render(<DailyTargetView workOrderId="w" />);
-    expect(screen.getByRole('region', { name: 'Daily target' })).toContainElement(screen.getByTestId('wo-daily-mtd-target'));
-    expect(screen.getByRole('region', { name: 'Daily target' })).toContainElement(screen.getByTestId('wo-daily-row-2026-12-01'));
+    expect(screen.getByRole('region', { name: /^Daily target/  })).toContainElement(screen.getByTestId('wo-daily-mtd-target'));
+    expect(screen.getByRole('region', { name: /^Daily target/  })).toContainElement(screen.getByTestId('wo-daily-row-2026-12-01'));
     expect(screen.queryByTestId('wo-daily-row-2026-12-02')).toBeNull();
     expect(screen.getByTestId('wo-daily-quiet').textContent).toBe('2 days with nothing on them');
   });
@@ -161,7 +183,7 @@ describe('DailyTargetView (#2672)', () => {
     unmount();
     state.query = { data: undefined, isPending: false, isError: true, error: { code: 'XX' }, refetch: vi.fn() };
     render(<DailyTargetView workOrderId="w" />);
-    expect(screen.getByText("Couldn't load the daily target")).toBeTruthy();
+    expect(screen.getByText('The daily target could not be loaded.')).toBeTruthy();
   });
   it('AC-WDT-013 renders Bahasa Indonesia strings', () => {
     setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' });
@@ -170,7 +192,7 @@ describe('DailyTargetView (#2672)', () => {
       resources: { id: { workOrderRevenuePlan: idRp }, en: { workOrderRevenuePlan: enRp } }, react: { useSuspense: false } });
     state.query = ok(target());
     render(<I18nextProvider i18n={i18n}><DailyTargetView workOrderId="w" /></I18nextProvider>);
-    expect(screen.getAllByText('Target sampai hari ini').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Target harian s.d. kini').length).toBeGreaterThan(0);
     expect(screen.getByTestId('wo-daily-mtd-gap').textContent).toMatch(/di bawah target/);
     expect(screen.getByTestId('wo-daily-row-2026-12-01').textContent).toContain(idRp.daily.behind.replace('{{amount}}', money('20.00')!));
     expect(screen.getByTestId('wo-daily-nonworking-2026-12-25').textContent).toBe('Hari tidak kerja: Holiday');

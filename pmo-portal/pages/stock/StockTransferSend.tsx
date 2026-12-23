@@ -3,9 +3,7 @@ import { personOption } from '@/src/lib/personLabel';
 import { useUnsavedChangesGuard } from "@/src/hooks/useUnsavedChangesGuard";
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FormActions } from '@/src/components/blocks/form/FormActions';
-import { PageHeader } from '@/src/components/templates/PageHeader';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
+import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { UnsavedChangesDialog, ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormSection } from '@/src/components/blocks/form';
 import { Combobox, TextField } from '@/src/components/blocks/fields';
@@ -15,6 +13,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { ReferenceDocumentField, type ReferenceChoice } from '@/src/components/stock/ReferenceDocumentField';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -23,7 +22,7 @@ import { useStockKeepers, useKeptLocations, useMyStockLocations, useMySupervised
 import { usePermission } from '@/src/auth/usePermission';
 import { useTransferRefresh, useTransferSettings, useDestinationSupervisor } from '@/src/hooks/useStockTransfers';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
-import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
+import { isPositiveDecimal, isWholeQuantity, readQuantity, typedQuantityText } from '@/src/lib/stockFormat';
 import { classifyReadError } from '@/src/lib/analytics/openAttribution';
 import { defaultReceiver, receiverCandidates } from '@/src/lib/stockReceivers';
 import { stockTransfersRepository } from '@/src/lib/repositories/stockTransfers';
@@ -59,12 +58,13 @@ const StockTransferSend: React.FC = () => {
   const [receiver, setReceiver] = useState<string | null>(null);
   const supervisor = useDestinationSupervisor(enabled ? to : '');
   const [note, setNote] = useState('');
+  const [reference, setReference] = useState<ReferenceChoice | null>(null);
   const [lines, setLines] = useState<LineState[]>([{ key: 1, itemId: null, quantity: '' }]);
   const [error, setError] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pendingLeave, setPendingLeave] = useState<{leave: () => void; stay: () => void} | null>(null);
   const [saved, setSaved] = useState(false);
-  const dirty = !saved && Boolean(from || to || (receiver ?? '') || note || lines.some((l) => l.itemId || l.quantity));
+  const dirty = !saved && Boolean(from || to || (receiver ?? '') || note || reference || lines.some((l) => l.itemId || l.quantity));
   const guardLeave = useUnsavedChangesGuard({dirty, guardHistory: true, onBlocked: (leave, stay) => setPendingLeave({leave, stay})});
   const [busy, setBusy] = useState(false);
   // FR-SKD-005: one guard before the consequential post, naming the items, their quantities and both locations.
@@ -99,6 +99,18 @@ const StockTransferSend: React.FC = () => {
     const item = l.itemId ? itemById.get(l.itemId) : undefined;
     return Boolean(l.itemId) && (!item || !whole.has(item.unit_id));
   });
+  const sourceErrors = [warehouses, mine, supervised, kept].filter((query) => query.isError);
+  const barReason = settingsStale ? t('transfers.settingsStale.sub')
+    : !from && (warehouses.isPending || mine.isPending || supervised.isPending || kept.isPending) ? t('form.bar.loadDetails')
+      : !from && sourceErrors.length > 0 ? t('form.bar.retryDetails')
+        : !from && warehouses.data && sources.length === 0 ? t('form.noWarehouse.sub')
+          : !from ? t('form.bar.pickSourceWarehouse')
+      : !to ? t('form.bar.pickDestinationWarehouse')
+        : detailsPending ? t('form.bar.loadDetails')
+          : detailsFailed.length ? t('form.bar.retryDetails')
+            : detailsMissing ? t('transfers.lineDetails.missing')
+            : lines.map((line) => !line.itemId ? t('form.receiveBar.pickItem')
+              : !line.quantity.trim() ? t('form.receiveBar.enterQuantity') : undefined).find(Boolean);
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   if (settingsFailure === 'rls') return (
@@ -116,7 +128,7 @@ const StockTransferSend: React.FC = () => {
     return <div className="p-4"><ListState variant="loading" rows={4} loadingRole="status" /></div>;
   }
   if (!twoStep) return <div className="p-4"><ListState variant="empty" titleAsPageHeading icon="folder" title={t('transfers.off.title')} sub={t('transfers.off.sub')} /></div>;
-  if (realRole !== effectiveRole) return <div className="p-4"><ListState variant="empty" titleAsPageHeading icon="folder" title={t('transfers.viewOnly')} /></div>;
+  if (realRole !== effectiveRole) return <div className="p-4"><ListState variant="empty" titleAsPageHeading icon="folder" title={t('transfers.viewOnly')} /><FormBar submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => navigate('/stock/transfers')} onSubmit={() => {}} disabled reason={t('transfers.viewOnly')} /></div>;
 
   /** The form's own validation, unchanged: it runs before the guard opens and again before the post. */
   const validate = (): Record<string, string> => {
@@ -126,7 +138,7 @@ const StockTransferSend: React.FC = () => {
     for (const l of lines) {
       const unitWhole = l.itemId ? whole.get(itemById.get(l.itemId)?.unit_id ?? '') : false;
       if (!l.itemId) next[`item${l.key}`] = t('form.errors.item');
-      const q = normalizeDecimal(l.quantity);
+      const q = readQuantity(l.quantity);
       if (!isPositiveDecimal(q) || (unitWhole && !isWholeQuantity(q))) next[`qty${l.key}`] = t('form.errors.quantity');
     }
     return next;
@@ -147,7 +159,7 @@ const StockTransferSend: React.FC = () => {
   // What the guard names: each line's item with its quantity and unit; the description carries both locations.
   const summary = lines.map((l) => {
     const item = l.itemId ? itemById.get(l.itemId) : undefined;
-    return `${item ? `${item.code} - ${item.name}` : ''}: ${normalizeDecimal(l.quantity)} ${unitCodeOf(l.itemId)}`.trim();
+    return `${item ? `${item.code} - ${item.name}` : ''}: ${typedQuantityText(l.quantity)} ${unitCodeOf(l.itemId)}`.trim();
   });
 
   const submit = async () => {
@@ -157,7 +169,7 @@ const StockTransferSend: React.FC = () => {
     if (Object.keys(next).length > 0) return;
     setBusy(true); setError('');
     try {
-      const id = await stockTransfersRepository.send({ fromWarehouseId: from, toWarehouseId: to, toUserId: receiverValue || null, note, lines: lines.map((l) => ({ itemId: l.itemId!, quantity: normalizeDecimal(l.quantity) })) }, requestId.current);
+      const id = await stockTransfersRepository.send({ fromWarehouseId: from, toWarehouseId: to, toUserId: receiverValue || null, note, referenceDocumentId: reference?.id, lines: lines.map((l) => ({ itemId: l.itemId!, quantity: readQuantity(l.quantity) })) }, requestId.current);
       await refresh();
       toast(t('transfers.sentToast'), '', 'success');
       setSaved(true);
@@ -167,8 +179,9 @@ const StockTransferSend: React.FC = () => {
 
   return (
     <div>
-      <PageHeader title={t('transfers.sendTitle')} />
-      <form className="max-w-3xl space-y-4 pb-24 md:pb-0" onSubmit={(e) => { e.preventDefault(); askToSend(); }} noValidate>
+      <form className="max-w-3xl" onSubmit={(e) => { e.preventDefault(); if (!barReason) askToSend(); }} noValidate>
+      <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
+      <FormCardTitle>{t('transfers.sendTitle')}</FormCardTitle>
         {settingsStale && (
           <div id="transfer-settings-stale">
             <ListState variant="error" quiet title={t('transfers.settingsStale.title')} sub={t('transfers.settingsStale.sub')}
@@ -176,6 +189,7 @@ const StockTransferSend: React.FC = () => {
           </div>
         )}
         <FormErrorStrip>{error || undefined}</FormErrorStrip>
+        {sourceErrors.length > 0 && <Button type="button" variant="outline" onClick={() => { for (const query of sourceErrors) void query.refetch(); }}>{t('actions.retry')}</Button>}
         <FormSection legend={t('form.sections.where')}>
           <div className="space-y-4">
             <FormGrid>
@@ -206,11 +220,14 @@ const StockTransferSend: React.FC = () => {
           <Button variant="outline" className="mt-3" onClick={() => setLines((ls) => [...ls, { key: nextKey.current++, itemId: null, quantity: '' }])}>{t('form.addLine')}</Button>
         </FormSection>
         <FormSection legend={t('form.sections.details')}>
-          <TextField label={t('form.note')} value={note} onChange={setNote} />
+          <div className="space-y-4">
+            <ReferenceDocumentField value={reference} onChange={setReference} />
+            <TextField label={t('form.note')} value={note} onChange={setNote} helper={t('transfers.noteHelp')} />
+          </div>
         </FormSection>
-        <MobileActionBar dock="medium">
-          <FormActions submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} disabled={settingsStale} submitDescribedBy="transfer-settings-stale" />
-        </MobileActionBar>
+      </div>
+        <FormBar placement="card" submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} disabled={Boolean(barReason)} reason={barReason} />
+      </div>
       </form>
       <UnsavedChangesDialog open={pendingLeave !== null} onDiscard={() => { const p = pendingLeave; setPendingLeave(null); p?.leave(); }} onKeepEditing={() => { const p = pendingLeave; setPendingLeave(null); p?.stay(); }} />
       <ConfirmDialog
@@ -219,6 +236,7 @@ const StockTransferSend: React.FC = () => {
         description={<>
           <span className="block">{t('transfers.sendConfirm.where', 'From {{from}} to {{to}}', { from: placeName(from), to: placeName(to) })}</span>
           <ul className="mt-2 list-disc pl-5">{summary.map((line, i) => <li key={i}>{line}</li>)}</ul>
+          {reference && <span className="mt-2 block">{t('transfers.reference.line', { document: reference.label })}</span>}
           <span className="mt-2 block">{t('transfers.sendConfirm.undo', 'The stock leaves the source now; the receiver counts it on arrival.')}</span>
         </>}
         confirmLabel={t('transfers.sendConfirm.confirm', 'Send transfer')}

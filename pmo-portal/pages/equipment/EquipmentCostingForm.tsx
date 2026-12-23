@@ -10,7 +10,7 @@ import { usePreviewCosting, useSaveCosting } from '@/src/hooks/useEquipment';
 import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import type { CostingDraft, CostingPreviewRow, EquipmentAssetRow, EquipmentCostingRow } from '@/src/lib/db/equipment';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { formatMonthYear, formatNumberMax2 } from '@/src/lib/format';
+import { formatMonthYear, formatMoneyInputValue, formatNumberMax2, parseTypedMoneyAtScale } from '@/src/lib/format';
 import { basisLabel, unitLabel } from './equipmentLabels';
 import { fromIso, monthStart } from './equipmentWeek';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -19,7 +19,8 @@ import { DateField } from '@/src/components/blocks/fields';
 import { DataTable, type Column } from '@/src/components/templates/table';
 type Basis = CostingDraft['basis'];
 const BASES: Basis[] = ['none', 'hire_rate', 'actual_cost'];
-const num = (s: string): number | null => { const n = Number(s.trim().replace(',', '.')); return s.trim() !== '' && Number.isFinite(n) ? n : null; };
+// Rates are numeric(14,2): read in the viewer's number convention; null for blank or unreadable text.
+const num = (s: string): number | null => parseTypedMoneyAtScale(s, 2);
 
 /** Change an asset's costing (Admin/Finance, FR-EQU-030..034). Preview runs the DB's own normaliser, so it cannot promise a number Save would not give. */
 export const EquipmentCostingForm: React.FC<{
@@ -39,8 +40,8 @@ export const EquipmentCostingForm: React.FC<{
   const [saving, setSaving] = useState(false);
   const [v, setV] = useState({
     basis: (current?.basis ?? 'actual_cost') as Basis,
-    workRate: current?.work_rate != null ? String(current.work_rate) : '',
-    standbyRate: current?.standby_rate != null ? String(current.standby_rate) : '',
+    workRate: current?.work_rate != null ? formatMoneyInputValue(Number(current.work_rate)) : '',
+    standbyRate: current?.standby_rate != null ? formatMoneyInputValue(Number(current.standby_rate)) : '',
     rateUnit: current?.rate_unit ?? asset.default_unit,
     driver: current?.driver ?? 'units',
     countStandby: current?.count_standby ?? false,
@@ -64,18 +65,28 @@ export const EquipmentCostingForm: React.FC<{
     } : {}),
   }), [v, current, asset.id]);
 
+  // Text that cannot be read must never become "no rate": it is refused at the field, on blur or on the press.
+  const unreadable = (s: string) => s.trim() !== '' && num(s) === null;
+  const [rateShown, setRateShown] = useState({ work: false, standby: false });
+  const rateMessage = t('equipment:costing.rateInvalid', 'Enter a rate in your number format, with at most 2 decimals.');
+  const workError = rateShown.work && unreadable(v.workRate) ? rateMessage : undefined;
+  const standbyError = rateShown.standby && unreadable(v.standbyRate) ? rateMessage : undefined;
+  const hireRateUnreadable = v.basis === 'hire_rate' && (unreadable(v.workRate) || unreadable(v.standbyRate));
+  const refuseUnreadable = () => { if (!hireRateUnreadable) return false; setRateShown({ work: true, standby: true }); return true; };
   const ready = Boolean(v.effectiveFrom) && (v.basis === 'none'
-    || (v.basis === 'hire_rate' && (num(v.workRate) ?? 0) > 0)
+    || (v.basis === 'hire_rate' && v.workRate.trim() !== '' && (unreadable(v.workRate) || (num(v.workRate) ?? 0) > 0))
     || (v.basis === 'actual_cost' && (v.account.trim() !== '' || v.accountGroup.trim() !== '')));
 
   const fail = (err: unknown) => { const c = classifyMutationError(err); setSubmitError({ headline: c.headline, detail: c.detail }); };
   const runPreview = async () => {
     setSubmitError(null);
+    if (refuseUnreadable()) return;
     try { setRows(await preview.mutateAsync(draft)); } catch (err) { setRows(null); fail(err); }
   };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
+    if (refuseUnreadable()) return;
     setSaving(true);
     try {
       await save.mutateAsync(draft);
@@ -108,8 +119,8 @@ export const EquipmentCostingForm: React.FC<{
           ))}
         </fieldset>
         {v.basis === 'hire_rate' && <>
-          <NumberField label={t('equipment:costing.workRate', 'Work rate per unit')} required inputMode="decimal" prefix={currency} value={v.workRate} onChange={(x) => set('workRate', x)} />
-          <NumberField label={t('equipment:costing.standbyRate', 'Standby rate per unit (optional)')} inputMode="decimal" prefix={currency} value={v.standbyRate} onChange={(x) => set('standbyRate', x)}
+          <NumberField label={t('equipment:costing.workRate', 'Work rate per unit')} required inputMode="decimal" prefix={currency} value={v.workRate} onChange={(x) => set('workRate', x)} onBlur={() => setRateShown((s) => ({ ...s, work: true }))} error={workError} />
+          <NumberField label={t('equipment:costing.standbyRate', 'Standby rate per unit (optional)')} inputMode="decimal" prefix={currency} value={v.standbyRate} onChange={(x) => set('standbyRate', x)} onBlur={() => setRateShown((s) => ({ ...s, standby: true }))} error={standbyError}
             helper={t('equipment:costing.standbyHelper', 'Without a standby rate, standby is recorded but charges nothing.')} />
           <SelectField label={t('equipment:costing.rateUnit', 'Rate per')} value={v.rateUnit} onChange={(x) => set('rateUnit', x)}
             options={[{ value: 'hours', label: unitLabel(t, 'hours') }, { value: 'days', label: unitLabel(t, 'days') }]} />

@@ -28,7 +28,7 @@ export const CompanyContactsList: React.FC<{
   return (
     <ListPage embedded title={title} primaryAction={primaryAction} headerSecondaryActions={headerSecondaryActions} {...list.pageProps}>
       {query.isPending ? <ListState variant="loading" shape="table" rows={4} loadingLabel={t('companyDetail.contacts.loading', 'Loading…')} loadingAriaLabel={t('companyDetail.contacts.loadingLabel', 'Loading contacts')} loadingRole="status" />
-        : query.isError ? <ListState variant="error" title={t('crm:companyRecord.contacts.error', "Couldn't load contacts")} onRetry={() => void query.refetch()} />
+        : query.isError ? <ListState variant="error" title={t('crm:companyRecord.contacts.error', 'Contacts could not be loaded.')} onRetry={() => void query.refetch()} />
           : <DataTable<ContactRow> {...list.tableProps} {...list.missProps} rowKey={(c) => c.id}
             emptyTitle={t('companyDetail.contacts.empty', 'No contacts yet')}
             emptySub={t('crm:companyRecord.contacts.emptySub', 'Add the people you deal with at this company.')} />}

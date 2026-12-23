@@ -50,12 +50,12 @@ test('JOB-PC28 approving eight normal and two overtime hours raises the work ord
     // The project control manager approves the week in the timesheet approvals list.
     await page.goto('/approvals?scope=timesheets');
     const queue = page.getByRole('region', { name: 'Approvals queue' });
-    const item = queue.getByRole('button').filter({ hasText: 'Journey engineer' }).filter({ hasText: 'Piling job' });
+    const item = queue.getByRole('button').filter({ hasText: 'Journey engineer' }).filter({ hasText: '10 hours' });
     await expect(item).toBeVisible({ timeout: 20_000 });
     await item.click();
     const preview = page.getByRole('region', { name: 'Approval preview' });
     await expect(preview.getByRole('heading', { name: 'Journey engineer' })).toBeVisible();
-    await preview.getByRole('button', { name: /^approve$/i }).click();
+    await page.getByTestId('decision-bar').getByRole('button', { name: /^approve$/i }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: /^approve$/i }).click();

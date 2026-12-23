@@ -53,7 +53,7 @@ export function ProjectFinancesSection({ project }: { project: ProjectWithRefs }
     <section data-testid="project-finances" aria-label={t('projectFinances.title', 'Project finances')}>
       {title}
       <div role="alert">
-        {t('projectFinances.error', "Couldn't load project finances.")}
+        {t('projectFinances.error', 'Project finances could not be loaded.')}
         <Button variant="outline" onClick={() => void query.refetch()}>{t('projectFinances.retry', 'Retry')}</Button>
       </div>
     </section>

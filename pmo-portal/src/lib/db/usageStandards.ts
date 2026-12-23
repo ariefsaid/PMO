@@ -31,7 +31,7 @@ export interface UsageStandardInput {
   qtyPerUnit: string;
   marginPct: string;
 }
-export interface UsageStandardFilter { includeArchived: boolean; itemId?: string; workUnit?: string; page: number }
+export interface UsageStandardFilter { includeArchived: boolean; itemId?: string; workUnit?: string; page: number; pageSize?: number }
 
 const COLUMNS = 'id, item_id, work_unit, boq_code_prefix, qty_per_unit::text, margin_pct::text, archived_at';
 /** What `COLUMNS` returns: the select asks for `::text`, so the two numerics arrive as exact decimal text. */
@@ -43,9 +43,10 @@ const escapeLike = (v: string) => v.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /** FR-CUS-004: bounded pages, filter by item and work unit (a contains match, case-blind). */
 export async function listUsageStandards(f: UsageStandardFilter): Promise<{ rows: UsageStandardRow[]; total: number }> {
-  const from = f.page * USAGE_STANDARDS_PAGE_SIZE;
+  const size = f.pageSize ?? USAGE_STANDARDS_PAGE_SIZE;
+  const from = f.page * size;
   let q = supabase.from('consumable_usage_standards').select(COLUMNS, { count: 'exact' }).order('work_unit').order('id')
-    .range(from, from + USAGE_STANDARDS_PAGE_SIZE - 1);
+    .range(from, from + size - 1);
   if (!f.includeArchived) q = q.is('archived_at', null);
   if (f.itemId) q = q.eq('item_id', f.itemId);
   if (f.workUnit?.trim()) q = q.ilike('work_unit', `%${escapeLike(f.workUnit.trim())}%`);

@@ -36,20 +36,27 @@ const ORGANIZATION_SECTIONS = [
     heading: 'Organization integrations',
   },
   {
-    name: 'Accounting setup',
+    name: 'Tax and fiscal year',
     url: '/administration/accounting',
     testid: 'administration-panel-accounting',
-    heading: 'Accounting setup',
+    heading: 'Tax and fiscal year',
   },
   // #770 added Project setup (the org's project classification options) as a fifth destination.
-  { name: 'Project setup', url: '/administration/projects', testid: 'administration-panel-projects', heading: 'Project setup' },
+  { name: 'Project setup', url: '/administration/projects', testid: 'administration-panel-projects', heading: 'Numbering and project lists' },
   { name: 'Credits', url: '/administration/credits', testid: 'administration-panel-credits', heading: 'Credits' },
   // #1026 deliberately exposes JISDOR administration to org Admins.
   { name: 'Exchange rates', url: '/administration/exchange-rates', testid: 'administration-panel-exchange-rates', heading: 'Exchange rates' },
 ] as const;
 
 const EXPECTED_ORGANIZATION_LINKS = [
-  'All settings',
+  'Leave and phone check-in',
+  'Site clearance',
+  'Quantity change limit',
+  'Crew tool reports',
+  'Billing target and steps',
+  'Billing steps',
+  'Email notifications',
+  'Scheduled reports',
   ...ORGANIZATION_SECTIONS.map(({ name }) => name),
   // #2746: Modules front door for an Admin.
   'Modules',
@@ -58,6 +65,20 @@ const EXPECTED_ORGANIZATION_LINKS = [
   // #2529 deliberately adds the org terminology settings.
   'Terminology',
   'Document categories', // #2579: an Admin-only destination, shown to this Admin
+  'Spend approvals',
+  'Purchasing rules',
+  'Costs and account mapping',
+  'Numbering and project lists',
+  'Daily site reports',
+  'Work orders',
+  'Issues',
+  'Work order import and opening balances',
+  'Purchase types',
+  'Material requests',
+  'Stock transfers and reservations',
+  'Order-based receiving',
+  'Monthly equipment plan',
+  'Equipment targets',
   'Task templates', // #3194: an Admin-only setup destination
   'Cost attribution',
   // #2746: All settings overview route front door for an Admin viewer.
@@ -65,7 +86,7 @@ const EXPECTED_ORGANIZATION_LINKS = [
 ];
 
 const sectionNav = (page: Page) => page.getByRole('navigation', { name: 'Administration sections' });
-const sectionLink = (page: Page, name: string) => sectionNav(page).getByRole('link', { name });
+const sectionLink = (page: Page, name: string) => sectionNav(page).getByRole('link', { name, exact: true });
 const panel = (page: Page, testid: string) => page.getByTestId(testid);
 
 /** Asserts the location-, heading- and panel-coherence oracle for one selected section. */
@@ -81,7 +102,7 @@ async function expectSectionSelected(
   await expect(panel(page, s.testid)).toBeVisible();
   await expect(page.getByRole('heading', { name: s.heading }).first()).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).locator('[aria-current="page"]'))
-    .toHaveText(s.heading);
+    .toHaveText(s.name);
   // Exactly one destination is active and exactly one panel is mounted — no unrelated panel competes.
   await expect(sectionNav(page).locator('[aria-current="page"]')).toHaveCount(1);
 }
@@ -160,14 +181,14 @@ test('AC-ADMIA-001/003: the historical budget map bookmark resolves to Accountin
 
   // The alias preserves the fragment: the final URL keeps the target and Accounting becomes active.
   await expect(page).toHaveURL(/\/administration\/accounting#budget-account-map$/);
-  await expect(sectionLink(page, 'Accounting setup')).toHaveAttribute('aria-current', 'page');
+  await expect(sectionLink(page, 'Costs and account mapping')).toHaveAttribute('aria-current', 'page');
   await expect(panel(page, 'administration-panel-accounting')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: 'Accounting setup' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Costs and account mapping' })).toBeVisible();
 
   // The budgeting deep-link target is genuinely reachable after Accounting mounts (FR-ADMIA-003).
   const map = page.locator('#budget-account-map');
   await expect(map).toBeVisible();
   await expect(map).toContainText(/budget account map/i);
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).locator('[aria-current="page"]'))
-    .toHaveText('Accounting setup');
+    .toHaveText('Costs and account mapping');
 });

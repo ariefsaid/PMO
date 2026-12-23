@@ -33,7 +33,7 @@ export function useVendorOptions(opts?: { enabled?: boolean }) {
   const orgId = currentUser?.org_id;
   return useQuery({
     queryKey: ['companies', orgId, 'options'],
-    queryFn: () => repositories.company.listOptions(),
+    queryFn: ({ signal }: { signal: AbortSignal }) => repositories.company.listOptions(signal),
     select: (rows) => rows.filter((c) => c.type === 'Vendor').map((c) => ({ value: c.id, label: companyDisplayName(c), ...(c.short_name ? { sub: c.name } : {}) })),
     enabled: Boolean(orgId) && opts?.enabled !== false,
     staleTime: FK_STALE_MS,
@@ -113,7 +113,7 @@ export function useClientCompanyOptions(enabled = true) {
   const orgId = currentUser?.org_id;
   return useQuery({
     queryKey: ['companies', orgId, 'options'],
-    queryFn: () => repositories.company.listOptions(),
+    queryFn: ({ signal }: { signal: AbortSignal }) => repositories.company.listOptions(signal),
     select: (rows) => rows.filter((c) => c.type === 'Client').map((c) => ({ value: c.id, label: companyDisplayName(c), ...(c.short_name ? { sub: c.name } : {}) })),
     enabled: enabled && Boolean(orgId),
     staleTime: FK_STALE_MS,

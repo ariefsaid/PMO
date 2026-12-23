@@ -23,7 +23,7 @@ describe('redesigned mobile dashboard accessible names in Bahasa', () => {
     renderCompanyDashboard('id');
 
     expect(screen.getByRole('link', { name: /Kontrak berjalan/ })).toHaveAttribute('href', '/projects?filter=Ongoing');
-    expect(screen.getByRole('heading', { name: 'Proyek menyimpang' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Proyek di luar jalur' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Tentang / })).toHaveLength(1);
 
     fireEvent.click(screen.getByText('Analisis'));

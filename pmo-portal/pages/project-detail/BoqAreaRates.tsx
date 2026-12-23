@@ -10,6 +10,7 @@ import { useWorkOrderListEntries } from '@/src/hooks/useWorkOrderLists';
 import { workOrderListRepository } from '@/src/lib/repositories/workOrderLists';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatDecimal, parseDecimal } from '@/src/lib/exactDecimal';
+import { normalizeTypedDecimal, numberSymbols } from '@/src/lib/format';
 
 /**
  * Rates by area for one contract line (docs/specs/areas-and-area-rates.spec.md). A line priced by hand may carry a rate per area of
@@ -20,13 +21,17 @@ import { formatDecimal, parseDecimal } from '@/src/lib/exactDecimal';
 interface Props { boqItemId: string; catalogueItemId: string | null; currency?: string }
 
 const RATE = /^\d{1,16}(\.\d{1,8})?$/;
+/** The server's exact dot string, shown in the viewer's convention (digits are never rounded through a float). */
 const exactAreaRate = (rate: string) => {
   const units = parseDecimal(rate, 8);
-  return units === null ? rate : formatDecimal(units, 8, { trim: true });
+  const exact = units === null ? rate : formatDecimal(units, 8, { trim: true });
+  return exact.replace('.', numberSymbols().decimal); // no grouping: the field shows the exact digits
 };
+/** The typed text, read in the viewer's convention, as the exact dot string the server takes; null when unreadable or not above 0. */
 const parsePositiveAreaRate = (rate: string) => {
-  if (!RATE.test(rate)) return null;
-  const units = parseDecimal(rate, 8);
+  const plain = normalizeTypedDecimal(rate, 8);
+  if (plain === null || !RATE.test(plain)) return null;
+  const units = parseDecimal(plain, 8);
   return units === null || units <= 0n ? null : formatDecimal(units, 8, { trim: true });
 };
 
@@ -72,7 +77,7 @@ const BoqAreaRates: React.FC<Props> = ({ boqItemId, catalogueItemId, currency })
     <fieldset className="mt-4 min-w-0 space-y-4" data-testid="boq-area-rates">
       <legend className="text-control font-medium text-foreground">{t('projectDetail.billing.areaRates.title', 'Rates by area')}</legend>
       <p className="text-control text-muted-foreground">{t('projectDetail.billing.areaRates.hint', "A daily report on a work order in an area is priced at that area's rate. An area with no rate uses the line's rate.")}</p>
-      {rates.isError && <p role="alert" className="text-sm text-destructive-text">{t('projectDetail.billing.areaRates.loadError', "Couldn't load the area rates.")}</p>}
+      {rates.isError && <p role="alert" className="text-sm text-destructive-text">{t('projectDetail.billing.areaRates.loadError', 'The area rates could not be loaded.')}</p>}
       <ul className="divide-y divide-border">
         {live.map((a) => (
           <li key={a.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">

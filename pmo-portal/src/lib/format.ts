@@ -96,7 +96,7 @@ export function formatExactMoney(
   value: string | null,
   currency: string,
   locale: string,
-  opts: { trimZeroFraction?: boolean; wholeUnits?: boolean; omitCurrency?: boolean } = {},
+  opts: { trimZeroFraction?: boolean; wholeUnits?: boolean; omitCurrency?: boolean; currencyDisplay?: 'code' } = {},
 ): string | null {
   if (value === null || !/^[A-Z]{3}$/.test(currency) || !/^-?[0-9]+(?:[.][0-9]{1,2})?$/.test(value)) return null;
   const negative = value.startsWith('-');
@@ -107,19 +107,20 @@ export function formatExactMoney(
     if (opts.wholeUnits === true) {
       const rounded = cents >= 50n ? whole + 1n : whole;
       const parts = numberFormatterFor(
-        opts.omitCurrency === true ? 'exact-number-whole' : 'exact-currency-whole',
+        opts.omitCurrency === true ? 'exact-number-whole' : opts.currencyDisplay === 'code' ? 'exact-currency-whole-code' : 'exact-currency-whole',
         locale,
         opts.omitCurrency === true ? undefined : currency,
         opts.omitCurrency === true
           ? { minimumFractionDigits: 0, maximumFractionDigits: 0 }
-          : { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0 },
+          : { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0, ...(opts.currencyDisplay ? { currencyDisplay: opts.currencyDisplay } : {}) },
       ).formatToParts(rounded);
       const body = parts.map((part) => part.value).join('');
       return negative && rounded !== 0n ? `−${body}` : body;
     }
     const trim = opts.trimZeroFraction === true && cents === 0n;
-    const parts = numberFormatterFor(trim ? 'exact-currency-whole' : 'exact-currency', locale, currency, {
-      style: 'currency', currency,
+    const shape = trim ? 'exact-currency-whole' : 'exact-currency';
+    const parts = numberFormatterFor(opts.currencyDisplay === 'code' ? `${shape}-code` : shape, locale, currency, {
+      style: 'currency', currency, ...(opts.currencyDisplay ? { currencyDisplay: opts.currencyDisplay } : {}),
       minimumFractionDigits: trim ? 0 : 2, maximumFractionDigits: trim ? 0 : 2,
     }).formatToParts(whole);
     const body = parts.map((part) => part.type === 'fraction' ? String(cents).padStart(2, '0') : part.value).join('');
@@ -226,6 +227,23 @@ function parseMoneyDraft(raw: string, locale: string): ParsedMoneyDraft | null {
  */
 export function parseMoneyInput(raw: string, locale = getNumberLocale()): number | null {
   return parseMoneyDraft(raw, locale)?.value ?? null;
+}
+
+/**
+ * The shared parsers keep Number()'s machine forms on purpose ("1e5", "0x10"; pinned by their tests and
+ * relied on by older screens). A person typing an amount never means those, so the typed-amount readers
+ * below refuse any letter. The shared parsers are unchanged.
+ */
+const hasLetter = (raw: string): boolean => /[a-z]/i.test(raw);
+
+/** `parseMoneyInputAtScale` for text a person typed: no exponent or hex/binary/octal forms. */
+export function parseTypedMoneyAtScale(raw: string, scale = 2, locale = getNumberLocale()): number | null {
+  return hasLetter(raw) ? null : parseMoneyInputAtScale(raw, scale, locale);
+}
+
+/** `normalizeLocalizedDecimal` for text a person typed: no exponent or hex/binary/octal forms. */
+export function normalizeTypedDecimal(raw: string, scale: number, locale = getNumberLocale()): string | null {
+  return hasLetter(raw) ? null : normalizeLocalizedDecimal(raw, scale, locale);
 }
 
 /**
@@ -1119,6 +1137,21 @@ export function formatWeekdayDay(d: Date): string {
 }
 
 /**
+ * "Monday, 6 Jan" / "Senin, 14 Des" — the phone timesheet's selected-day summary. The parts are
+ * hand-joined so the shape (long weekday, day, short month) never flips with the locale's own
+ * field order (en-US would otherwise print "Monday, Jan 6").
+ */
+export function formatWeekdayLongDayMonth(d: Date): string {
+  const parts = dateFormatterFor('weekdayLongDayMonth', getDateLocale(), {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+  }).formatToParts(d);
+  const find = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${find('weekday')}, ${find('day')} ${find('month')}`;
+}
+
+/**
  * "14 Jun" — milestone target chips.
  *
  * ⚑ DELIBERATELY still pinned to en-GB while every other formatter went locale-aware. The en-GB tag
@@ -1131,7 +1164,9 @@ export function formatWeekdayDay(d: Date): string {
  */
 const DAY_MONTH_SHAPE_LOCALE = 'en-GB';
 export function formatDayMonth(d: Date): string {
-  return dateFormatterFor('dayMonth', DAY_MONTH_SHAPE_LOCALE, {
+  // English keeps its day-before-month shape; any other language writes the day and month in its own words ("17 Des").
+  const locale = getDateLocale();
+  return dateFormatterFor('dayMonth', locale.startsWith('en') ? DAY_MONTH_SHAPE_LOCALE : locale, {
     day: '2-digit',
     month: 'short',
   }).format(d);

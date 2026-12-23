@@ -49,7 +49,7 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
         <span>{t('ui:listPage.rowsPerPage', 'Rows per page')}</span>
         {pagination.onPageSizeChange ? (
           <NativeSelect size="sm" aria-label={t('ui:listPage.rowsPerPage', 'Rows per page')} value={pageSize} disabled={pagination.disabled} onChange={(event) => pagination.onPageSizeChange?.(Number(event.target.value))}>
-            {[...new Set([...(pagination.pageSizes ?? [10, 25, 50, 100]), pageSize])].sort((a, b) => a - b).map((size) => <option key={size} value={size}>{size}</option>)}
+            {[...new Set([...(pagination.pageSizes ?? [25, 50, 100]), pageSize])].sort((a, b) => a - b).map((size) => <option key={size} value={size}>{size}</option>)}
           </NativeSelect>
         ) : <span className="tabular-nums text-foreground">{pageSize}</span>}
       </div>
@@ -64,6 +64,7 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
           <Button variant="ghost" size="sm" className={`${cell} ${page <= 1 ? dead : ''}`} disabled={pagination.disabled || page <= 1}
             aria-label={t('pagination.previousAria', 'Previous page')} onClick={() => onPageChange(page - 1)}>
             <Icon name="chev" aria-hidden className="size-3.5 rotate-180" />
+            {t('pagination.previous', 'Previous')}
           </Button>
           {pageWindow(page, pageCount, wide ? 1 : 0).map((p, i) => p === 'gap'
             ? <span key={`gap-${i}`} aria-hidden="true" className="px-1 text-muted-foreground">…</span>
@@ -76,6 +77,7 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
             ))}
           <Button variant="ghost" size="sm" className={`${cell} ${page >= pageCount ? dead : ''}`} disabled={pagination.disabled || page >= pageCount}
             aria-label={t('pagination.nextAria', 'Next page')} onClick={() => onPageChange(page + 1)}>
+            {t('pagination.next', 'Next')}
             <Icon name="chev" aria-hidden className="size-3.5" />
           </Button>
         </nav>

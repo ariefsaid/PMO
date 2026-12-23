@@ -7,6 +7,7 @@ import type { MaterialRequestPageFilter } from '@/src/lib/repositories/materialR
 /** Material request hooks (#2524): reads wait for a signed-in org, writes call the repository and refresh the lists. */
 const h = vi.hoisted(() => ({
   user: { value: { org_id: 'org1' } as { org_id: string } | null },
+  done: vi.fn(),
   repo: {
     list: vi.fn(), page: vi.fn(), count: vi.fn(), listAll: vi.fn(), get: vi.fn(), waitingForMe: vi.fn(), linePlans: vi.fn(), chain: vi.fn(), settings: vi.fn(), standIns: vi.fn(),
     saveDraft: vi.fn(), submit: vi.fn(), decideStep: vi.fn(), cancel: vi.fn(), retryTransfer: vi.fn(), setChain: vi.fn(),
@@ -15,6 +16,10 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: h.user.value }) }));
 vi.mock('@/src/lib/repositories/materialRequests', () => ({ materialRequestRepository: h.repo }));
+vi.mock('@/src/lib/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/src/lib/analytics')>()),
+  trackJobDone: h.done,
+}));
 
 import {
   useMaterialRequests, useMaterialRequestPages, useMaterialRequest, useWaitingForMe, useLinePlans, useApprovalChain, useMaterialRequestCutoff,
@@ -28,6 +33,7 @@ beforeEach(() => {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   h.user.value = { org_id: 'org1' };
   for (const f of Object.values(h.repo)) f.mockReset().mockResolvedValue(null);
+  h.done.mockReset();
 });
 
 describe('material request reads', () => {
@@ -117,5 +123,22 @@ describe('material request writes', () => {
     const { result } = renderHook(() => useMaterialRequestMutations(), { wrapper });
     await act(async () => { await expect(result.current.decide.mutateAsync({ id: 'mr1', position: 1, decision: 'approve' })).rejects.toThrow('MRQ_SOD_AUTHOR'); });
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('E13 manager jobs: a saved decision sends done', () => {
+  const decide = async (decision: 'approve' | 'return' | 'reject') => {
+    const { result } = renderHook(() => useMaterialRequestMutations(), { wrapper });
+    await act(async () => { await result.current.decide.mutateAsync({ id: 'mr1', position: 1, decision }); });
+  };
+  const sent = () => h.done.mock.calls.map((c) => c[0]);
+  it('approve sends CF-AP-1 only', async () => { await decide('approve'); expect(sent()).toEqual(['CF-AP-1']); });
+  it('return sends CF-AP-2 and PM-3', async () => { await decide('return'); expect(sent()).toEqual(['CF-AP-2', 'PM-3']); });
+  it('reject sends PM-3', async () => { await decide('reject'); expect(sent()).toEqual(['PM-3']); });
+  it('E13-REQ-03 a rejected save sends no done', async () => {
+    h.repo.decideStep.mockRejectedValue(new Error('MRQ_SOD_AUTHOR'));
+    const { result } = renderHook(() => useMaterialRequestMutations(), { wrapper });
+    await act(async () => { await result.current.decide.mutateAsync({ id: 'mr1', position: 1, decision: 'approve' }).catch(() => {}); });
+    expect(h.done).not.toHaveBeenCalled();
   });
 });

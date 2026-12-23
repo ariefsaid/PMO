@@ -1,7 +1,8 @@
 import type { TFunction } from 'i18next';
+import type { StatusVariant } from '@/src/components/blocks/StatusPill';
 import { invoiceReceiptAwaitingOdoo } from '@/src/lib/adapterSeam/odoo/revenue/status';
 import { clientInvoiceOverdueDays } from '@/src/lib/repositories/revenueDisplay';
-import { salesInvoiceStatusVariant } from '@/src/lib/status/statusVariants';
+import { statusLabel, statusVariantOf, type StatusState } from '@/src/lib/status/statusMap';
 import { invoiceGross, isPartlyPaid } from '@/src/lib/revenue/nativeInvoice';
 import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { odooOutcome as deriveOdooOutcome } from '@/src/lib/procurement/odooOutcome';
@@ -75,7 +76,7 @@ export function createInvoiceStatus(deps: InvoiceStatusDeps) {
       outboxUpdatedAt: command?.updatedAt,
       lastError: command?.lastError,
     }) : null;
-    const result = <T extends { label: string; variant: ReturnType<typeof salesInvoiceStatusVariant>; partlySettled: boolean }>(row: T) => ({ ...row, odooOutcome: externalOutcome, odooOffline });
+    const result = <T extends { state: StatusState<'salesInvoice'>; label: string; variant: StatusVariant; partlySettled: boolean; lateLabel?: string; stateLabel?: string; stateVariant?: StatusVariant; noteLabel?: string }>(row: T) => ({ ...row, odooOutcome: externalOutcome, odooOffline });
     const gross = invoiceGross(inv);
     const partlySettled = isPartlyPaid(inv) || (
       (inv.status === 'Submitted' || inv.status === 'Unpaid')
@@ -86,35 +87,73 @@ export function createInvoiceStatus(deps: InvoiceStatusDeps) {
     );
     const lateDays = clientInvoiceOverdueDays(inv, organizationToday) ?? 0;
     if (inv.status === 'Draft') return result({
+      state: 'Draft',
       label: canApproveDraft(inv)
         ? t('finance:receivables.statusDraftApproval', 'Draft · to approve')
         : t('finance:receivables.statusDraftSecond', 'Draft · needs a second approver'),
-      variant: salesInvoiceStatusVariant(inv.status),
+      // The pill names the state only ("Draf"); who must act is a muted line under it.
+      stateLabel: statusLabel('salesInvoice', 'Draft', t),
+      stateVariant: statusVariantOf('salesInvoice', 'Draft'),
+      noteLabel: canApproveDraft(inv)
+        ? t('finance:receivables.draftNoteApproval', 'To approve')
+        : t('finance:receivables.draftNoteSecond', 'Needs a second approver'),
+      variant: statusVariantOf('salesInvoice', 'Draft'),
       partlySettled,
     });
-    if (inv.status === 'Cancelled') return result({ label: t('finance:receivables.statusCancelled', 'Cancelled'), variant: salesInvoiceStatusVariant(inv.status), partlySettled });
-    if (inv.status === 'Paid') return result({ label: t('finance:receivables.statusPaid', 'Paid'), variant: salesInvoiceStatusVariant(inv.status), partlySettled });
+    if (inv.status === 'Cancelled') return result({
+      state: 'Cancelled',
+      label: statusLabel('salesInvoice', 'Cancelled', t),
+      variant: statusVariantOf('salesInvoice', 'Cancelled'),
+      partlySettled,
+    });
+    if (inv.status === 'Paid') return result({
+      state: 'Paid',
+      label: statusLabel('salesInvoice', 'Paid', t),
+      variant: statusVariantOf('salesInvoice', 'Paid'),
+      partlySettled,
+    });
     if (receiptAwaitingOdooForInvoice(inv)) return result({
+      state: partlySettled ? 'PartlyPaid' : inv.status,
       label: t('finance:receivables.statusReceiptAwaitingOdoo', 'Receipt sent, awaiting Odoo'),
       variant: 'progress' as const,
       partlySettled,
       receiptAwaitingOdoo: true,
     });
-    // One age text everywhere ("118 days overdue"); a partly paid invoice keeps its own name and is red when late.
+    // One age text everywhere ("118 days overdue" / "Terlambat 18 hari"); a partly paid invoice keeps its own name and shows the late age in red.
     const overdueLabel = () => t('status:age.overdue', { count: lateDays, n: String(lateDays), defaultValue_one: '{{n}} day overdue', defaultValue_other: '{{n}} days overdue' });
+    // The late age is its own red pill beside the state's own name (the list shows both).
+    const late = lateDays > 0 ? { lateLabel: overdueLabel() } : {};
     if (partlySettled) return result({
+      ...late,
+      state: 'PartlyPaid',
       label: lateDays > 0
-        ? t('finance:receivables.statusPartlyPaidLate', { count: lateDays, n: String(lateDays), defaultValue_one: 'Partly paid · {{n}} day overdue', defaultValue_other: 'Partly paid · {{n}} days overdue' })
-        : t('finance:receivables.statusPartlyPaid', 'Partly paid'),
-      variant: lateDays > 0 ? 'overdue' as const : salesInvoiceStatusVariant('Unpaid'),
+        ? `${statusLabel('salesInvoice', 'PartlyPaid', t)} · ${overdueLabel()}`
+        : statusLabel('salesInvoice', 'PartlyPaid', t),
+      variant: lateDays > 0 ? statusVariantOf('salesInvoice', 'Overdue') : statusVariantOf('salesInvoice', 'PartlyPaid'),
+      stateLabel: statusLabel('salesInvoice', 'PartlyPaid', t),
+      stateVariant: statusVariantOf('salesInvoice', 'PartlyPaid'),
       partlySettled,
     });
     if (lateDays > 0) return result({
+      ...late,
+      stateLabel: statusLabel('salesInvoice', inv.status === 'Submitted' ? 'Submitted' : 'Unpaid', t),
+      stateVariant: statusVariantOf('salesInvoice', inv.status === 'Submitted' ? 'Submitted' : 'Unpaid'),
+      state: 'Overdue',
       label: overdueLabel(),
-      variant: 'overdue' as const,
+      variant: statusVariantOf('salesInvoice', 'Overdue'),
       partlySettled,
     });
-    if (inv.status === 'Submitted') return result({ label: t('finance:receivables.statusSubmitted', 'Submitted'), variant: salesInvoiceStatusVariant(inv.status), partlySettled });
-    return result({ label: t('finance:receivables.statusUnpaid', 'Unpaid'), variant: salesInvoiceStatusVariant(inv.status), partlySettled });
+    if (inv.status === 'Submitted') return result({
+      state: 'Submitted',
+      label: statusLabel('salesInvoice', 'Submitted', t),
+      variant: statusVariantOf('salesInvoice', 'Submitted'),
+      partlySettled,
+    });
+    return result({
+      state: 'Unpaid',
+      label: statusLabel('salesInvoice', 'Unpaid', t),
+      variant: statusVariantOf('salesInvoice', 'Unpaid'),
+      partlySettled,
+    });
   };
 }

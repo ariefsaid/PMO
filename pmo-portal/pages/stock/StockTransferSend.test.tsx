@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -8,16 +9,17 @@ import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
+import statusEn from '@/public/locales/en/status.json';
 
-const h = vi.hoisted(() => ({ twoStep: true, send: vi.fn(), navigate: vi.fn(), supervised: [] as string[], destSupervisor: null as string | null, kept: ['w1', 'w2'] as string[], key: null as string | null }));
+const h = vi.hoisted(() => ({ realRole: 'Engineer', effectiveRole: 'Engineer', hasSource: true, sourceError: false, retrySource: vi.fn(), twoStep: true, send: vi.fn(), navigate: vi.fn(), supervised: [] as string[], destSupervisor: null as string | null, kept: ['w1', 'w2'] as string[], key: null as string | null, refs: { data: [] as object[], isError: false, isPending: false, refetch: vi.fn() }, refSearch: vi.fn() }));
 vi.mock('react-router', async (orig) => ({ ...(await orig<typeof import('react-router')>()), useNavigate: () => h.navigate }));
-vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => ({ data: { mode: h.twoStep ? 'two_step' : 'one_step' } }), useDestinationSupervisor: () => ({ data: h.destSupervisor }), useTransferRefresh: () => async () => [] }));
+vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => ({ data: { mode: h.twoStep ? 'two_step' : 'one_step' } }), useDestinationSupervisor: () => ({ data: h.destSupervisor }), useTransferRefresh: () => async () => [], useReferenceDocuments: (search: string, open: boolean) => { h.refSearch(search, open); return h.refs; } }));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockWarehouses: () => ({ data: [
     { id: 'w1', code: 'CEN', name: 'Central', kind: 'central' }, { id: 'w2', code: 'SITE1', name: 'Site one', kind: 'site' },
-    { id: 'w3', code: 'SITE2', name: 'Site two', kind: 'site' }, { id: 'w9', code: 'TRN-1', name: 'In transit TST-1', kind: 'transit' }] }),
+    { id: 'w3', code: 'SITE2', name: 'Site two', kind: 'site' }, { id: 'w9', code: 'TRN-1', name: 'In transit TST-1', kind: 'transit' }], isError: h.sourceError, refetch: h.retrySource }),
   useStockKeepers: () => ({ data: [{ user_id: 'me', warehouse_id: 'w1' }, { user_id: 'p2', warehouse_id: 'w2' }, { user_id: 'p3', warehouse_id: 'w1' }] }),
-  useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })([{ user_id: 'me', warehouse_id: 'w1' }], 'me'),
+  useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })(h.hasSource ? [{ user_id: 'me', warehouse_id: 'w1' }] : [], 'me'),
   useStockItems: () => ({ data: [{ id: 'i1', code: 'PIPE', name: 'Pipe', unit_id: 'u1', archived_at: null }] }),
   useStockUnits: () => ({ data: [{ id: 'u1', code: 'pc', whole_only: false }] }),
   useMySupervisedSites: () => ({ data: h.supervised }),
@@ -31,15 +33,56 @@ vi.mock('@/src/auth/usePermission', async () => {
   const may = (action: never, entity: never, ctx?: object) => can(action, entity, { realRole: 'Engineer', builtInRoleKey: h.key, ...ctx });
   return { usePermission: () => may };
 });
-vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.effectiveRole }) }));
 
 import StockTransferSend from './StockTransferSend';
 
-beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
-beforeEach(() => { vi.clearAllMocks(); h.twoStep = true; h.supervised = []; h.destSupervisor = null; h.kept = ['w1', 'w2']; h.key = null; h.send.mockResolvedValue('tr-1'); });
+beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); i18next.addResourceBundle('en', 'status', statusEn, true, true); });
+beforeEach(() => { vi.clearAllMocks(); h.twoStep = true; h.realRole = 'Engineer'; h.effectiveRole = 'Engineer'; h.hasSource = true; h.sourceError = false; h.supervised = []; h.destSupervisor = null; h.kept = ['w1', 'w2']; h.key = null; h.refs = { data: [], isError: false, isPending: false, refetch: vi.fn() }; h.send.mockResolvedValue('tr-1'); });
 const renderPage = () => render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><StockTransferSend /></MemoryRouter></ToastProvider></QueryClientProvider>);
 
 describe('StockTransferSend (AC-TST-023)', () => {
+  it('QA PMO-014: the note says what to write and gives an example', () => {
+    renderPage();
+    expect(screen.getByLabelText('Note')).toHaveAccessibleDescription(/outside the document.*Example: pipe for work order 12/);
+  });
+
+  it('disables sending and links the missing-field reason', () => {
+    renderPage();
+    const bar = screen.getByTestId('form-bar');
+    const primary = within(bar).getByRole('button', { name: 'Send stock transfer' });
+    expect(primary).toBeDisabled();
+    expect(primary).toHaveAccessibleDescription(screen.getByTestId('form-bar-reason').textContent ?? '');
+  });
+  it('shows a disabled bar in view-as without exposing the form', () => {
+    h.realRole = 'Admin'; h.effectiveRole = 'Engineer';
+    renderPage();
+    const bar = screen.getByTestId('form-bar');
+    expect(within(bar).getByRole('button', { name: 'Send stock transfer' })).toBeDisabled();
+    expect(within(bar).getByTestId('form-bar-reason')).toHaveTextContent(/view/i);
+    expect(screen.queryByLabelText(/From warehouse/)).not.toBeInTheDocument();
+  });
+  it('offers a retry when source locations fail to load', async () => {
+    h.sourceError = true;
+    renderPage();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Retry loading the details');
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(h.retrySource).toHaveBeenCalled();
+  });
+  it('explains what to do when no source warehouse is available', async () => {
+    h.hasSource = false;
+    renderPage();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Ask an administrator');
+  });
+  it('names the next missing field in the bar', async () => {
+    renderPage();
+    expect(await screen.findByTestId('form-bar-reason')).toHaveTextContent('Choose a source warehouse first');
+  });
+  it('shows the shared action bar', async () => {
+    renderPage();
+    expect(await screen.findByTestId('form-bar')).toBeInTheDocument();
+  });
+
   it('AC-TST-023 a one-step organisation sees that two-step transfers are off, not a form', () => {
     h.twoStep = false;
     renderPage();
@@ -58,14 +101,49 @@ describe('StockTransferSend (AC-TST-023)', () => {
   });
 
   /** Fill a valid transfer using the options' real values: central (w1) to the site (w2), receiver p2, one line of 4 pipe. */
-  const fillValidTransfer = async () => {
+  const fillValidTransfer = async (qty = '4') => {
     await pickOption(screen.getByRole('combobox', { name: /From warehouse/ }), /Central/);
     await pickOption(screen.getByRole('combobox', { name: /To warehouse/ }), /Site one/);
     await pickOption(screen.getByRole('combobox', { name: /Receiver/ }), /Site Foreman/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.click(await screen.findByRole('option', { name: 'PIPE - Pipe' }));
-    await userEvent.type(screen.getByRole('textbox', { name: /^Quantity/ }), '4');
+    await userEvent.type(screen.getByRole('textbox', { name: /^Quantity/ }), qty);
   };
+
+  const letter = { id: 'd1', label: 'SK-014/LOG/XII/2026 · Pipe move order', project: 'PLTS Cikarang', category: 'Letters', date: '2026-12-22', status: 'Approved' };
+  const reference = () => screen.getByRole('combobox', { name: /Reference document/ });
+
+  it('QA PMO-014: a letter is searched by number or title, named in the confirmation and sent with the transfer', async () => {
+    h.refs.data = [letter];
+    renderPage();
+    expect(h.refSearch).toHaveBeenLastCalledWith('', false);                // nothing is read before the picker opens
+    await fillValidTransfer();
+    await userEvent.click(reference());
+    await userEvent.type(await screen.findByPlaceholderText('Search number or title'), 'sk 014');
+    await waitFor(() => expect(h.refSearch).toHaveBeenLastCalledWith('sk 014', true));
+    const option = await screen.findByRole('option', { name: /SK-014/ });
+    expect(option).toHaveTextContent(/PLTS Cikarang · Letters · .*2026 · Approved/);
+    await userEvent.click(option);
+    expect(reference()).toHaveTextContent('SK-014/LOG/XII/2026 · Pipe move order');
+    await userEvent.click(screen.getByRole('button', { name: 'Send stock transfer' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Reference document: SK-014/LOG/XII/2026 · Pipe move order')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send transfer' }));
+    await waitFor(() => expect(h.send).toHaveBeenCalledTimes(1));
+    expect(h.send.mock.calls[0][0]).toMatchObject({ referenceDocumentId: 'd1' });
+  });
+
+  it('QA PMO-014: no match points to the note, and a failed list says that sending still works', async () => {
+    const view = renderPage();
+    await userEvent.click(reference());
+    expect(await screen.findByText('No matching document. Write the reference in Note.')).toBeInTheDocument();
+    view.unmount();
+    h.refs = { ...h.refs, isError: true };
+    renderPage();
+    expect(reference()).toHaveAccessibleDescription(/could not load. You can still send without a reference/);
+    await fillValidTransfer();
+    expect(screen.getByRole('button', { name: 'Send stock transfer' })).toBeEnabled();
+  });
 
   it('AC-TST-023 sending refuses a blank form without asking, then confirms once and sends the lines with a named receiver and one request id', async () => {
     renderPage();
@@ -84,6 +162,37 @@ describe('StockTransferSend (AC-TST-023)', () => {
     expect(h.send.mock.calls[0][0]).toEqual({ fromWarehouseId: 'w1', toWarehouseId: 'w2', toUserId: 'p2', note: '', lines: [{ itemId: 'i1', quantity: '4' }] });
     expect(h.send.mock.calls[0][1]).toMatch(/[0-9a-f-]{36}/);
     await waitFor(() => expect(h.navigate).toHaveBeenCalledWith('/stock/transfers/tr-1'));
+  });
+
+  it.each([['id-ID', '1.000', '1000'], ['id-ID', '1,5', '1.5'], ['en-US', '1,000.5', '1000.5']])('%s: a quantity typed "%s" is sent as %s', async (numberLocale, typed, posted) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    await fillValidTransfer(typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Send stock transfer' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Send transfer' }));
+    await waitFor(() => expect(h.send).toHaveBeenCalledTimes(1));
+    expect(h.send.mock.calls[0][0].lines).toEqual([{ itemId: 'i1', quantity: posted }]);
+  });
+
+  it('the confirmation prints an Indonesian 1,125 as typed, never as 1.125', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    await fillValidTransfer('1,125');
+    await userEvent.click(screen.getByRole('button', { name: 'Send stock transfer' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('PIPE - Pipe: 1,125 pc')).toBeInTheDocument();
+  });
+
+  it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: a quantity typed in the other convention ("%s") is refused and nothing is sent', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    renderPage();
+    await fillValidTransfer(typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Send stock transfer' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(h.send).not.toHaveBeenCalled();
   });
 
   it('FR-SKD-005 cancelling the guard sends nothing and keeps the filled form', async () => {

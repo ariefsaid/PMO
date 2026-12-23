@@ -1,3 +1,4 @@
+import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useMemo, useState } from 'react';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
@@ -143,8 +144,9 @@ const QuantityChangesBody: React.FC<{ workOrderId: string; projectId: string; st
       desktopToolbarTestId="wo-quantity-changes-toolbar"
       mobileToolbarTestId="wo-quantity-changes-mobile-toolbar"
     >
+      <IndividualDecisionNotice />
       {list.isPending && <ListState variant="loading" shape="table" rows={1} />}
-      {list.isError && <ListState variant="error" title={t('list.error', "Couldn't load requests")} onRetry={() => void list.refetch()} />}
+      {list.isError && <ListState variant="error" title={t('list.error', 'Requests could not be loaded.')} onRetry={() => void list.refetch()} />}
       {!list.isPending && !list.isError && rows.length === 0 && (
         <ListState variant="empty" icon="doc" title={t('workOrder.empty', 'No quantity change requests on this work order')} />
       )}
@@ -160,9 +162,9 @@ const QuantityChangesBody: React.FC<{ workOrderId: string; projectId: string; st
           groupBy={group === 'none' ? undefined : (r) => r.status}
           tableId="wo-quantity-changes"
           state={filtered.length === 0 ? 'empty' : undefined}
-          emptyTitle={t('workOrder.noMatchTitle', 'No requests match these filters')}
+          emptyTitle={t('workOrder.noMatchTitle', 'No requests match these filters.')}
           emptySub={t('workOrder.noMatchSub', 'Try a different status or clear the search.')}
-          emptyAction={{ label: t('workOrder.clearFilters', 'Clear filters'), onClick: () => { setSearch(''); setFilters({}); } }}
+          emptyAction={{ label: t('workOrder.clearFilters', 'Clear all filters'), onClick: () => { setSearch(''); setFilters({}); } }}
         />
       )}
       {open && <RaiseQuantityChangeDialog presetProjectId={projectId} presetWorkOrderId={workOrderId} onClose={() => setOpen(false)} onCreated={(id) => navigate(`/quantity-changes/${id}`)} />}

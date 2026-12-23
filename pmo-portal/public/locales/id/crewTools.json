@@ -21,12 +21,13 @@
   "dueDays": "Jatuh tempo (hari)",
   "edit": "Ubah",
   "editTitle": "Ubah {{tool}}",
-  "error": "Kru gagal dimuat",
+  "error": "Kru tidak dapat dimuat.",
   "errors": {
     "alreadySent": "Laporan ini sudah terkirim.",
     "duplicateSerial": "Nomor seri itu sudah dipakai alat lain yang aktif.",
     "exceedsUsable": "Hanya {{usable}} yang bisa dipakai. Laporkan sebanyak itu atau kurang."
   },
+  "heldInvalid": "Masukkan bilangan bulat, 1 atau lebih.",
   "held": "Dipegang",
   "kind": "Apa yang terjadi",
   "kindColumn": "Jenis",
@@ -35,7 +36,7 @@
   "lineAdded": "Alat ditambahkan",
   "lineArchived": "Alat diarsipkan",
   "lineSaved": "Alat disimpan",
-  "linesError": "Alat kru ini gagal dimuat",
+  "linesError": "Alat kru ini tidak dapat dimuat.",
   "linesTitle": "Alat {{crew}}",
   "lost": "Hilang",
   "name": "Alat",
@@ -63,7 +64,7 @@
   "reportTitle": "Laporkan {{tool}}",
   "reported": "Dilaporkan. Koordinator peralatan mendapat tugas.",
   "reportedBy": "Dilaporkan oleh",
-  "reportsError": "Laporan terbuka gagal dimuat",
+  "reportsError": "Laporan terbuka tidak dapat dimuat.",
   "resolution": {
     "repaired": "Diperbaiki",
     "replaced": "Diganti",
@@ -81,7 +82,7 @@
   "usable": "Bisa dipakai",
   "usableNow": "{{usable}} bisa dipakai sekarang",
   "writtenOffHelp": "Kru sekarang memegang {{qty}} lebih sedikit.",
-  "settingsError": "Pengaturan koordinator tidak dapat dimuat",
+  "settingsError": "Pengaturan koordinator tidak dapat dimuat.",
   "replacement": "Pengganti",
   "noReplacement": "Tidak ada tugas",
   "taskStatus": {
@@ -103,12 +104,12 @@
   "kitQty": "Jumlah",
   "kitRemove": "Hapus",
   "kitRemoved": "Dihapus dari paket",
-  "kitError": "Paket tidak dapat dimuat",
+  "kitError": "Paket tidak dapat dimuat.",
   "settingsUnavailable": "Tidak tersedia",
   "settingsLoading": "Memuat…",
   "coordinatorInactive": "{{name}} (tidak aktif)",
   "nameLoading": "Memuat nama…",
   "nameUnavailable": "Nama tidak tersedia",
   "personNotFound": "Orang tidak ditemukan",
-  "peopleError": "Daftar orang tidak dapat dimuat"
+  "peopleError": "Daftar orang tidak dapat dimuat."
 }

@@ -10,10 +10,10 @@ import type { TFunction } from 'i18next';
 import type { StatusTranslate } from '@/src/lib/status/statusMap';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 import {
-  ALL_VIEW, EMPTY_WORK_ORDER_LIST_VIEW, LATE_VIEW, OVER_VIEW, WORK_ORDER_STATUSES,
-  applyWorkOrderListView, isOverBudget, workOrderDisciplines, workOrderFilterDefs, workOrderFilterValues,
-  workOrderGroupOptions, workOrderImportProject, workOrderProjects, workOrderSortValue,
-  workOrderSummaryConfig, workOrderViewOptions,
+  ALL_VIEW, DEFAULT_WORK_ORDER_PAGE_SIZE, EMPTY_WORK_ORDER_LIST_VIEW, LATE_VIEW, OVER_VIEW, WORK_ORDER_PAGE_SIZES,
+  WORK_ORDER_STATUSES, applyWorkOrderListView, isOverBudget, parseWorkOrderPageSize, workOrderDisciplines,
+  workOrderFilterDefs, workOrderFilterValues, workOrderGroupOptions, workOrderImportProject, workOrderProjects,
+  workOrderSortValue, workOrderSummaryConfig, workOrderViewOptions,
 } from './workOrdersListView';
 
 const t = ((_key: string, defaultValue?: string) => defaultValue ?? _key) as unknown as TFunction;
@@ -149,6 +149,47 @@ describe('pending work order exceptions', () => {
     const summary = workOrderSummaryConfig(rows, t, { canBilling: true, costShown: true, activeView: ALL_VIEW, onView: vi.fn(), exceptionPending: true, costPending: true });
     expect(summary.exceptions?.map((figure) => figure.value)).toEqual(['…', '…']);
     expect(summary.exceptions?.every((figure) => figure.onClick === undefined)).toBe(true);
+  });
+});
+
+describe('failed work order figures (E09-REQ-27)', () => {
+  it('marks a failed exception as an error cell with Retry and no number', () => {
+    const retry = vi.fn();
+    const summary = workOrderSummaryConfig(rows, t, { canBilling: false, costShown: true, activeView: ALL_VIEW, onView: vi.fn(), exceptionError: true, onRetryFigures: retry });
+    const late = (summary.exceptions ?? []).find((figure) => figure.key === 'late');
+    expect(late?.error).toBe(true);
+    expect(late?.value).toBeUndefined();
+    expect(late?.onClick).toBeUndefined();
+    expect(late?.onRetry).toBe(retry);
+    const over = (summary.exceptions ?? []).find((figure) => figure.key === 'over');
+    expect(over?.error).toBe(false);
+    expect(over?.value).toBe(1);
+  });
+
+  it('marks the money figures as failed cells with Retry when the billing read fails', () => {
+    const retry = vi.fn();
+    const summary = workOrderSummaryConfig(rows, t, { canBilling: true, costShown: true, activeView: ALL_VIEW, onView: vi.fn(), billingError: true, onRetryFigures: retry });
+    expect(summary.figures?.every((figure) => figure.error === true)).toBe(true);
+    expect(summary.figures?.every((figure) => figure.value === undefined)).toBe(true);
+    expect(summary.figures?.every((figure) => figure.onRetry === retry)).toBe(true);
+    const healthy = workOrderSummaryConfig(rows, t, { canBilling: true, costShown: true, activeView: ALL_VIEW, onView: vi.fn(), onRetryFigures: retry });
+    expect(healthy.figures?.every((figure) => figure.error !== true)).toBe(true);
+  });
+});
+
+describe('the page size the list offers (E09-REQ-04)', () => {
+  it('offers 25, 50 and 100 rows with 25 as the default', () => {
+    expect([...WORK_ORDER_PAGE_SIZES]).toEqual([25, 50, 100]);
+    expect(DEFAULT_WORK_ORDER_PAGE_SIZE).toBe(25);
+  });
+  it('reads a page size from the address, falling back to the default', () => {
+    expect(parseWorkOrderPageSize('50')).toBe(50);
+    expect(parseWorkOrderPageSize('100')).toBe(100);
+    expect(parseWorkOrderPageSize('25')).toBe(25);
+    expect(parseWorkOrderPageSize('')).toBe(25);
+    expect(parseWorkOrderPageSize('10')).toBe(25);
+    expect(parseWorkOrderPageSize('abc')).toBe(25);
+    expect(parseWorkOrderPageSize('-1')).toBe(25);
   });
 });
 

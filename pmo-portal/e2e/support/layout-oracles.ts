@@ -1,5 +1,5 @@
 import { expect, type Page, type Locator } from '@playwright/test';
-import { pinEnglishLocale, signIn, waitForFonts } from '../helpers';
+import { openPhasePlanner, pinEnglishLocale, signIn, waitForFonts, openProjectDetails } from '../helpers';
 import { VISUALLY_HIDDEN_SRC } from './visually-hidden';
 
 export async function findBleeders(page: Page, vw: number) {
@@ -15,11 +15,19 @@ export async function findBleeders(page: Page, vw: number) {
       return false;
     };
     const inClippedBox = new Function(`return ${hiddenSrc}`)() as (el: Element) => boolean;
+    // Text cut with an ellipsis stays inside its row. Its hidden tail still measures wider than the screen.
+    const cutByEllipsis = (el: Element): boolean => {
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const s = getComputedStyle(p);
+        if (s.textOverflow === 'ellipsis' && s.overflowX !== 'visible' && p.getBoundingClientRect().right <= vw + tol) return true;
+      }
+      return false;
+    };
     const out: { tag: string; cls: string; right: number; text: string }[] = [];
     document.querySelectorAll('body *').forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return;
-      if (r.right > vw + tol && !inScroller(el) && !inClippedBox(el)) {
+      if (r.right > vw + tol && !inScroller(el) && !inClippedBox(el) && !cutByEllipsis(el)) {
         out.push({
           tag: el.tagName.toLowerCase(),
           cls: (el.getAttribute('class') ?? '').slice(0, 60),
@@ -471,10 +479,8 @@ export async function assertProjectsTableLayout(page: Page) {
       await expect(table.getByRole('columnheader', { name: header, exact: true }),
         `core Projects column "${header}" should be visible at 1440px`).toBeVisible();
     }
-    // The money column carries its tax basis in the header whenever the visible rows share one
-    // ("Contract (excl. PPN)" — pages/projects/projectTableColumns.tsx), so its name is a prefix
-    // match; every other core header above stays an exact match.
-    await expect(table.getByRole('columnheader', { name: /^Contract/ }),
+    // The shared tax basis is said in the note above the table, so the money heading stays short.
+    await expect(table.getByRole('columnheader', { name: 'Contract', exact: true }),
       'core Projects column "Contract" should be visible at 1440px').toBeVisible();
     await expect(page.getByRole('button', { name: /optional columns/i })).toHaveCount(0);
     for (const header of ['Progress', '% of budget used']) {
@@ -534,13 +540,13 @@ export async function assertProjectsTableLayout(page: Page) {
   // reachable and never overflow it (asserted here and by the status/view scrollport checks below).
   const toolbarDimensions = await toolbar.evaluate((element) => ({ scrollWidth: element.scrollWidth, clientWidth: element.clientWidth }));
   expect(toolbarDimensions.scrollWidth).toBeLessThanOrEqual(toolbarDimensions.clientWidth);
-  const desktopStatusScroll = page.getByTestId('status-filter-scroll');
-  const desktopStatusBox = await desktopStatusScroll.boundingBox();
-  const desktopAtRiskBox = await desktopStatusScroll.getByRole('tab', { name: 'At risk', exact: true }).boundingBox();
+  // The status views are one drop-down that fits the toolbar and offers every view.
+  const desktopStatus = toolbar.getByRole('combobox', { name: 'Status filter' });
+  await expect(desktopStatus.locator('option').filter({ hasText: /^At risk/ })).toHaveCount(1);
+  const desktopStatusBox = await desktopStatus.boundingBox();
   expect(desktopStatusBox).not.toBeNull();
-  expect(desktopAtRiskBox).not.toBeNull();
-  expect(desktopAtRiskBox!.x).toBeGreaterThanOrEqual(desktopStatusBox!.x - 1);
-  expect(desktopAtRiskBox!.x + desktopAtRiskBox!.width).toBeLessThanOrEqual(desktopStatusBox!.x + desktopStatusBox!.width + 1);
+  expect(desktopStatusBox!.x).toBeGreaterThanOrEqual(toolbarBox!.x - 1);
+  expect(desktopStatusBox!.x + desktopStatusBox!.width).toBeLessThanOrEqual(toolbarBox!.x + toolbarBox!.width + 1);
 
   const scroller = page.getByTestId('dt-table-branch');
   await expect(scroller).toBeVisible({ timeout: 20_000 });
@@ -959,10 +965,10 @@ export const ADMINISTRATION_ORGANIZATION_SECTIONS = [
     heading: 'Organization integrations',
   },
   {
-    name: 'Accounting setup',
+    name: 'Tax and fiscal year',
     url: '/administration/accounting',
     testid: 'administration-panel-accounting',
-    heading: 'Accounting setup',
+    heading: 'Tax and fiscal year',
   },
   { name: 'Credits', url: '/administration/credits', testid: 'administration-panel-credits', heading: 'Credits' },
 ] as const;
@@ -1000,9 +1006,8 @@ export async function driveAdministrationSections(
     await expect(page).toHaveURL(new RegExp(`${s.url}$`));
     await expect(page.getByTestId(s.testid)).toBeVisible();
 
-    // 5a27079bc (navigation place names): the page title is the place you are on, so the h1 names
-    // the SECTION ("Users", "Accounting setup") instead of the area ("Administration"). The a11y
-    // oracle is unchanged — exactly one level-1 heading tells a screen-reader user where they are.
+    // Grouped sections use the active group as the page heading, while the
+    // navigation control retains the parent section name.
     const heading = page.getByRole('heading', { level: 1, name: s.heading, exact: true });
     const panelHeading = page.getByRole('heading', { name: s.heading }).first();
     await expect(heading).toBeVisible();
@@ -1140,8 +1145,7 @@ export async function assertStepperFocusRingNotClipped(page: Page) {
 
 /** Open the milestone card grid on a project overview (the seeded phase-editor surface). */
 export async function openMilestoneCardGrid(page: Page) {
-  await page.getByRole('region', { name: 'Phase timeline' })
-    .getByRole('button', { name: 'Update phases', exact: true }).click();
+  await openPhasePlanner(page);
   await expect(page.getByTestId('milestone-card-grid')).toBeVisible({ timeout: 20_000 });
   await waitForFonts(page);
 }
@@ -1216,18 +1220,17 @@ export async function assertMilestoneNamesWrapAtWords(page: Page) {
 export async function assertCompactProjectHeader(page: Page) {
   const moneyPosition = page.getByRole('region', { name: 'Money position' });
   const stages = moneyPosition.locator('dl[aria-label="Contract to payment"] > div');
-  await expect(moneyPosition.getByTestId('contract-value-amount')).toBeVisible();
+  await expect(page.getByTestId('contract-value-amount')).toBeVisible();
   // Net fewer always-visible elements: the header's own disclosure is gone, the rail owns the codes.
   await expect(page.getByText('More project details', { exact: true })).toHaveCount(0);
-  const projectDetails = page.getByRole('button', { name: 'Project details', exact: true });
-  await expect(projectDetails).toHaveCount(1);
-  await projectDetails.click();
+  await openProjectDetails(page);
   await expect(page.getByTestId('project-detail-rail')).toBeVisible();
   // No prose in a figure slot: every figure is a money amount, a percentage or an em dash.
-  // Contract and Spent are the strip's two stat tiles; the later stages (invoiced, paid ...) are the list below it
-  // and each appears only once its figure is known, so a project with none still has the two tiles.
-  const statTiles = moneyPosition.getByTestId('stat-tile');
-  await expect(statTiles.first()).toBeVisible();
+  // The contract value is a header fact; the panel's tiles are the client's money (in work orders, delivered, billed, paid)
+  // and each appears only once its figure is known.
+  const statTiles = moneyPosition.locator('[data-testid^="money-figure-"]');
+  // A project whose figures are all unknown has no tile; its panel then says how many figures are hidden.
+  await expect(statTiles.or(moneyPosition.getByText(/figures? hidden/)).first()).toBeVisible();
   for (let i = 0; i < await statTiles.count(); i++) {
     const tile = statTiles.nth(i);
     const value = tile.locator('[data-figure-tier]').first();

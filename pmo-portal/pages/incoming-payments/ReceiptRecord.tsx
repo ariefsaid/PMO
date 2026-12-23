@@ -18,7 +18,7 @@ import { formatCurrency, formatDay } from '@/src/lib/format';
 import type { IncomingPaymentRow } from '@/src/lib/db/revenue';
 import { knownUnappliedCash, type ReceiptAllocation } from '@/src/lib/revenue/receiptAllocation';
 import { receiptNumber } from '@/src/lib/revenue/nativeInvoice';
-import { incomingPaymentStatusVariant, salesInvoiceStatusVariant } from '@/src/lib/status/statusVariants';
+import { statusLabel, statusVariantOf } from '@/src/lib/status/statusMap';
 import { OdooReceiptStatus } from './OdooReceiptStatus';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
@@ -75,16 +75,11 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
     { key: 'amount', header: t('uxs06.applied', 'Applied'), kind: 'money', align: 'num', cell: (allocation) => allocation.amount != null && allocation.currency != null ? formatCurrency(Number(allocation.amount), allocation.currency, { precision: 'minor' }) : notReported },
   ], [notReported, t]);
   const number = receiptNumber(receipt);
+  const receiptState = cancelled ? 'Cancelled' : receipt.status;
+  const fallbackStatus = <StatusPill variant={statusVariantOf('receipt', receiptState)}>{statusLabel('receipt', receiptState, t)}</StatusPill>;
   const status = odoo
-    ? <OdooReceiptStatus receipt={receipt} fallback={cancelled
-      ? <StatusPill variant={salesInvoiceStatusVariant('Cancelled')}>{t('financeCopy.statusCancelled', 'Cancelled')}</StatusPill>
-      : <StatusPill variant={incomingPaymentStatusVariant(receipt.status)}>{receipt.status === 'Paid' ? t('uxs06.statusReceived', 'Received') : t('uxs06.statusExpected', 'Expected')}</StatusPill>}
-    />
-    : cancelled
-    ? <StatusPill variant={salesInvoiceStatusVariant('Cancelled')}>{t('financeCopy.statusCancelled', 'Cancelled')}</StatusPill>
-    : <StatusPill variant={incomingPaymentStatusVariant(receipt.status)}>
-        {receipt.status === 'Paid' ? t('uxs06.statusReceived', 'Received') : t('uxs06.statusExpected', 'Expected')}
-      </StatusPill>;
+    ? <OdooReceiptStatus receipt={receipt} fallback={fallbackStatus} />
+    : fallbackStatus;
 
   const title = odoo && !number
     ? t('finance:receipts.incomingPaymentUnnumbered', 'Incoming payment, not numbered yet')
@@ -112,6 +107,8 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
         ariaLabel={t('finance:record.receiptSections', 'Receipt sections')}
         idBase="receipt-record"
         header={<RecordHeader
+        panelInset
+        showAllStats
         icon={null}
         name={title}
         status={status}

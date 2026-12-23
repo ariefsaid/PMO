@@ -365,7 +365,7 @@ describe('AC-CQ-015 Work orders tab: allocations and BAST list', () => {
     const user = renderWorkOrders();
     await openDisclosure(user);
     const acceptanceRegion = within(disclosure()).getByRole('region', { name: 'Acceptances (BAST)' });
-    expect(within(acceptanceRegion).getByText('Couldn’t load the BASTs')).toBeInTheDocument();
+    expect(within(acceptanceRegion).getByText('The BASTs could not be loaded.')).toBeInTheDocument();
     expect(within(acceptanceRegion).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(within(acceptanceRegion).queryByText('No BASTs yet')).toBeNull();
   });

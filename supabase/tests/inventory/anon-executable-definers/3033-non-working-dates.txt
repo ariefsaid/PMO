@@ -1,0 +1,5 @@
+# workOrderDailyTarget.ts calls these functions with the member's JWT.
+# Both require an active Admin and scope the edit to the caller's organisation.
+# 3033_non_working_date_relabel.test.sql checks access and stale edits.
+non_working_date_relabel
+non_working_date_remove_if_unchanged

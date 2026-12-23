@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
+import { setActiveLocale, resetActiveLocale } from '@/src/lib/locale/activeLocale';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { ReportDayHours } from '@/src/lib/db/attendanceSecondRecords';
 
@@ -117,6 +118,49 @@ describe('SiteReportPeopleHours', () => {
     await user.type(within(screen.getByRole('dialog')).getAllByRole('textbox')[0], '5');
     await user.click(screen.getByRole('button', { name: 'Save second record' }));
     expect(h.enter).toHaveBeenCalledWith({ workOrderId: 'wo1', workDate: '2026-11-03', rows: [{ worker_id: 'w1', status: 'present', hours: 5, overtime_hours: null, note: null }] }, expect.anything());
+  });
+  describe('hours are read in the viewer convention', () => {
+    const base: [string, number | null][] = [['7.5', 7.5], ['7,5', 7.5], ['1.250', 1.25], ['25', null], ['abc', null], ['', null]];
+    const cases: [string, string, number | null][] = (['id', 'en'] as const).flatMap((loc) => base.map(([typed, sent]) => [loc, typed, sent] as [string, string, number | null]));
+    const shownIn = (loc: string, typed: string) => (loc === 'id' ? typed.replace('.', ',') : typed.replace(',', '.'));
+    const open = async (user: ReturnType<typeof userEvent.setup>) => {
+      view({ mayEnter: true, workers: [worker()] });
+      await user.click(screen.getByRole('button', { name: 'Actions for Budi' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Add second record' }));
+      return within(screen.getByRole('dialog')).getAllByRole('textbox');
+    };
+    it.each(cases)('%s: hours "%s" sends %s', async (loc, typed, sent) => {
+      if (loc === 'id') setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+      try {
+        const user = userEvent.setup();
+        const [hoursBox] = await open(user);
+        if (typed) await user.type(hoursBox, typed);
+        expect(hoursBox).toHaveValue(typed);
+        await user.tab();
+        expect(hoursBox).toHaveValue(sent === null ? typed : shownIn(loc, String(sent)));
+        await user.click(screen.getByRole('button', { name: 'Save second record' }));
+        if (sent === null) {
+          expect(h.enter).not.toHaveBeenCalled();
+          expect(within(screen.getByRole('dialog')).getAllByText('Enter hours from 0 to 24.').length).toBeGreaterThan(0);
+          return;
+        }
+        expect(h.enter).toHaveBeenCalledWith(expect.objectContaining({ rows: [{ worker_id: 'w1', status: 'present', hours: sent, overtime_hours: null, note: null }] }), expect.anything());
+      } finally { resetActiveLocale(); }
+    });
+    it.each(cases)('%s: overtime "%s" sends %s (blank sends none)', async (loc, typed, sent) => {
+      if (loc === 'id') setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+      try {
+        const user = userEvent.setup();
+        const [hoursBox, overtimeBox] = await open(user);
+        await user.type(hoursBox, '8');
+        if (typed) await user.type(overtimeBox, typed);
+        await user.tab();
+        if (sent !== null) expect(overtimeBox).toHaveValue(shownIn(loc, String(sent)));
+        await user.click(screen.getByRole('button', { name: 'Save second record' }));
+        if (sent === null && typed !== '') { expect(h.enter).not.toHaveBeenCalled(); return; }
+        expect(h.enter).toHaveBeenCalledWith(expect.objectContaining({ rows: [{ worker_id: 'w1', status: 'present', hours: 8, overtime_hours: typed === '' ? null : sent, note: null }] }), expect.anything());
+      } finally { resetActiveLocale(); }
+    });
   });
   it('a table that opened for a decision stays open once the decision is saved, so the manager sees the result', () => {
     const second = { status: 'present', hours: 5, overtimeHours: null, note: null, standing: null, decidedAt: null, decisionReason: null };

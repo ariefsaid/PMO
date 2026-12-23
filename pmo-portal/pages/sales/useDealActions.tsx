@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -23,6 +24,7 @@ import {
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { LostReasonValue } from '@/components/project-status/LostReasonFields';
 import type { DealJourneyStage } from '../../components/salesPipeline';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 
 export const NEXT_STAGE_LABEL: Record<string, string> = {
   Leads: 'Quotation',
@@ -125,6 +127,10 @@ export function useDealActions(project: ProjectWithRefs) {
   const [lost, setLost] = useState<LostReasonValue>({ reason: '', note: '' });
   useEffect(() => { setLost({ reason: '', note: '' }); }, [confirmAction]);
   const [showWonPanel, setShowWonPanel] = useState(false);
+  // PM-11 start: the won panel opens (from the action button, the band or the menu).
+  useEffect(() => {
+    if (showWonPanel) safeTrack(() => trackJobStarted('PM-11'));
+  }, [showWonPanel]);
   const [contractRef, setContractRef] = useState('');
   const [contractDate, setContractDate] = useState('');
   const [refError, setRefError] = useState<string | null>(null);
@@ -141,12 +147,19 @@ export function useDealActions(project: ProjectWithRefs) {
     if (cached?.get_probability !== undefined) setGetInput(String(Math.round(cached.get_probability * 100)));
   }, [cached?.go_probability, cached?.get_probability, project.id]);
 
-  const saveProbability = async (event: React.FormEvent<HTMLFormElement>, kind: 'go' | 'get') => {
+  const saveProbability = async (event: React.FormEvent<HTMLFormElement>, kind: 'go' | 'get', fromBlur = false) => {
     event.preventDefault();
-    const percent = Number(kind === 'go' ? goInput : getInput);
+    const typed = (kind === 'go' ? goInput : getInput).trim();
+    const percent = typed === '' ? NaN : Number(typed); // an unreadable number arrives as '', and Number('') is 0
     const fail = t('projectDetail.pipeline.probabilityFailed', "Couldn't save this probability. Check your access and retry.");
     const setErr = (v: string | null) => setProbError((e) => ({ ...e, [kind]: v }));
-    if (!Number.isFinite(percent) || percent < 0 || percent > 100) { setErr(fail); return; }
+    // A value that is not a whole number from 0 to 100 is refused here, before any request. A press shows the message at the field and moves focus;
+    // a blur never moves focus (a Tab must not be pulled back).
+    if (!Number.isInteger(percent) || percent < 0 || percent > 100) {
+      setErr(t('projectDetail.pipeline.probabilityRange', 'Enter a whole number from 0 to 100.'));
+      if (!fromBlur) focusFirstInvalid();
+      return;
+    }
     setErr(null);
     setSaving(kind);
     try {
@@ -172,6 +185,7 @@ export function useDealActions(project: ProjectWithRefs) {
     try {
       if (opts) await repositories.project.transition(project.id, to as never, opts);
       else await repositories.project.transition(project.id, to as never);
+      if (to === 'Won, Pending KoM') safeTrack(() => trackJobDone('PM-11'));
       const erpPending = to === 'Won, Pending KoM' && (await synchronizeErpProject(project.id, currentUser?.org_id)) === 'pending';
       const org = currentUser?.org_id;
       await queryClient.invalidateQueries({ queryKey: ['integrations', 'project-erp', org] });

@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { formatDay } from '@/src/lib/format';
+import { BahasaProvider } from '@/test/bahasa';
 
 const h = vi.hoisted(() => ({ q: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() }, subjectError: false, subjectMissing: false, subjectPending: false, subjectRefetch: vi.fn(), mayEdit: true }));
 vi.mock('@/src/hooks/useDocumentExpiry', () => ({
@@ -28,6 +29,30 @@ const renderPage = (url = '/') => render(<MemoryRouter initialEntries={[url]}><T
 describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
   beforeEach(() => { h.subjectError = false; h.subjectMissing = false; h.subjectPending = false; h.subjectRefetch = vi.fn(); h.mayEdit = true; h.q = { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; });
 
+  it('keeps the subject filter while paging and opening a record', async () => {
+    h.q.data = Array.from({ length: 51 }, (_, i) => row({ id: `d${i}`, subject_id: `p${i}`, subject_name: `Journey person ${String(i).padStart(2, '0')}`, days_left: i - 51 }));
+    renderPage('/?kind=person');
+    const user = userEvent.setup();
+    expect(screen.getByRole('button', { name: 'Subject filter options' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('link', { name: 'Open the record of Journey person 50' })).toHaveAttribute('href', '/equipment/people/p50');
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    expect(screen.getByRole('link', { name: 'Open the record of Journey person 00' })).toHaveAttribute('href', '/equipment/people/p0');
+  });
+
+  it('shows the matching and total document counts in the list toolbar', () => {
+    h.q.data = [row(), row({ id: 'd2', subject_kind: 'equipment', subject_id: 'a1', subject_name: 'Crane One' })];
+    renderPage('/?kind=equipment');
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2');
+    expect(screen.getByRole('link', { name: 'Open the record of Crane One' })).toHaveAttribute('href', '/equipment/assets/a1');
+  });
+
+  it('localises the toolbar count in Indonesian', () => {
+    h.q.data = [row(), row({ id: 'd2', subject_kind: 'equipment', subject_id: 'a1', subject_name: 'Crane One' })];
+    render(<BahasaProvider namespaces={['ui']}><MemoryRouter initialEntries={['/?kind=equipment']}><ToastProvider><ExpiringDocumentsPage /></ToastProvider></MemoryRouter></BahasaProvider>);
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 dari 2');
+  });
+
   it.each([
     ['person', 'Person One', 'Crane One'],
     ['equipment', 'Crane One', 'Person One'],
@@ -41,7 +66,7 @@ describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
   it('keeps the filter available when no documents match', () => {
     h.q.data = [row()];
     renderPage('/?kind=equipment');
-    expect(screen.getByText('No documents match this filter')).toBeInTheDocument();
+    expect(screen.getByText('No documents match these filters.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Subject filter options/ })).toBeInTheDocument();
   });
 

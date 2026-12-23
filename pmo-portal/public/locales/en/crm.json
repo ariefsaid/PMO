@@ -10,6 +10,7 @@
   "ownershipChecking": "Checking ownership…",
   "ownershipError": "Ownership could not be loaded. Try again.",
   "retry": "Retry",
+  "contactEmailInvalid": "Enter an email address like name@example.com.",
   "activitySave": "Save activity",
   "chooseParty": "Choose a client or supplier to continue.",
   "ownershipChanged": "Ownership changed while you were editing. Close and reopen the form to continue.",
@@ -19,6 +20,8 @@
   "companyInUseToast": "{{name}} is referenced by other records and can't be deleted. Archive it instead to keep the audit trail.",
   "companyInUseGate": "is referenced by other records and can't be deleted. Archive it instead to remove it from new records while keeping the audit trail.",
   "companyRecord": {
+    "facts": { "contacts": "Active contacts", "projects": "Projects" },
+    "details": "Company details",
     "caption": "Company",
     "tabs": {
       "label": "Company sections",
@@ -45,7 +48,7 @@
       },
       "openRow": "Open",
       "emptySub": "Add the people you deal with at this company.",
-      "error": "Couldn't load contacts"
+      "error": "Contacts could not be loaded."
     },
     "projects": {
       "group": {

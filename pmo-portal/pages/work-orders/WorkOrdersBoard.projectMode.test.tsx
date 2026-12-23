@@ -132,11 +132,32 @@ describe('project WorkOrdersBoard', () => {
     const noAreaGroup = screen.getByRole('button', { name: /No area/ });
     expect(northGroup.closest('tr')?.nextElementSibling).toHaveTextContent('Bridge work');
     expect(noAreaGroup.closest('tr')?.nextElementSibling).toHaveTextContent('Pump work');
+    // The open-task link column is in the column chooser, not on by default, so the last column is never cut.
+    await userEvent.click(screen.getByRole('button', { name: /columns/i }));
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Open tasks' }));
+    await userEvent.keyboard('{Escape}');
     const taskLinks = screen.getAllByRole('link', { name: 'Open tasks · 1' });
     expect(taskLinks.map((link) => link.getAttribute('href'))).toEqual([
       '/projects/p1/tasks?wo=wo-1',
       '/projects/p1/tasks?wo=wo-2',
     ]);
+  });
+
+  it('E09-REQ-18: the figures the phone card leaves out open in the drawer from the row menu', async () => {
+    h.canBilling = true;
+    h.rows = [{ ...row('wo-1', 'Bridge work'), status: 'Closed', end_date: '2026-12-20' }];
+    h.orders = [{ ...h.orders[0], status: 'Closed', closing_value: 49_850_000, client_po_number: 'PO-77', order_date: '2026-11-02' }];
+    renderBoard();
+    await userEvent.click(screen.getByRole('button', { name: 'Row actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'View details' }));
+
+    const facts = within(await screen.findByTestId('work-orders-drawer-facts'));
+    for (const label of ['Customer PO', 'Area', 'Group', 'Order date', 'Order value', 'Billed', 'Closing value', 'Still missing', 'End']) expect(facts.getByText(label)).toBeInTheDocument();
+    expect(facts.getByText('PO-77')).toBeInTheDocument();
+    expect(facts.getByText('North')).toBeInTheDocument();
+    expect(facts.getByTestId('wo-closing-wo-1')).toHaveTextContent(/49[,.]850[,.]000/);
+    expect(facts.getByRole('link', { name: 'Open tasks · 1' })).toHaveAttribute('href', '/projects/p1/tasks?wo=wo-1');
+    expect(screen.getByTestId('route-search')).toHaveTextContent('/projects/p1/orders');
   });
 
   it('loads row action details only after a person opens a row menu', async () => {

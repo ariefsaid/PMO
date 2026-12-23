@@ -21,6 +21,10 @@ export function useStockTransfers(status?: TransferStatus, enabled = true) {
 export function useStockTransfer(id: string | undefined) {
   return useOrgQuery(['stock-transfer', id], () => repo.get(id!), { enabled: Boolean(id) });
 }
+/** Letters and other documents a transfer can name, searched on the server while the picker is open. */
+export function useReferenceDocuments(search: string, enabled: boolean) {
+  return useOrgQuery(['stock-reference-documents', search], () => repo.referenceDocuments(search), { enabled });
+}
 export function useTransferConfirmations(id: string | undefined) {
   return useOrgQuery(['stock-transfer-confirmations', id], () => repo.confirmations(id!), { enabled: Boolean(id) });
 }

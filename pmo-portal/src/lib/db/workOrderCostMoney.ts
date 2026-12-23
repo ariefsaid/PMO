@@ -1,6 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { toAppError } from '@/src/lib/appError';
 import type { CostSource, WorkOrderCostLine } from '@/src/lib/db/workOrderCosts';
+import type { CostAmountRow } from '@/src/lib/db/workOrderFinance';
 import type { MoneyBySource } from '@/src/lib/workOrderCostView';
 
 /**
@@ -16,7 +17,7 @@ const TABLE: Partial<Record<CostSource, 'purchase_requests' | 'purchase_orders' 
 const CHUNK = 200;
 const PRICED_BY_PROJECT_READ: readonly CostSource[] = ['equipment_usage', 'stock_document', 'timesheet_entry', 'attendance_day', 'expense_claim'];
 
-export async function listWorkOrderCostMoney(lines: readonly WorkOrderCostLine[]): Promise<MoneyBySource> {
+export async function listWorkOrderCostMoney(lines: readonly WorkOrderCostLine[], readProject?: (projectId: string) => Promise<CostAmountRow[]>): Promise<MoneyBySource> {
   const out: MoneyBySource = {};
   for (const source of Object.keys(TABLE) as CostSource[]) {
     const ids = lines.filter((l) => l.source === source).map((l) => l.recordId);
@@ -49,7 +50,9 @@ export async function listWorkOrderCostMoney(lines: readonly WorkOrderCostLine[]
   const found: Partial<Record<CostSource, Record<string, { amount: number; currency: string }>>> = {};
   const foundIds = new Set<string>();
   for (const projectId of projects) {
-    const { data, error } = await supabase.rpc('work_order_cost_amounts', { p_project_id: projectId });
+    const { data, error } = readProject
+      ? await readProject(projectId).then((data) => ({ data, error: null }), (error: { code?: string }) => ({ data: null, error }))
+      : await supabase.rpc('work_order_cost_amounts', { p_project_id: projectId });
     if (error) {
       if (error.code === '42501') {
         if (wanted.has('equipment_usage')) out.equipment_usage = null;
@@ -85,6 +88,14 @@ export async function listWorkOrderCostLinks(lines: readonly WorkOrderCostLine[]
       if (error) throw toAppError(error);
       for (const row of data ?? []) links[`${source}:${row.id}`] = `/procurement/${encodeURIComponent(row.procurement_id)}/timeline#cost-${encodeURIComponent(row.id)}`;
     }
+  }
+  // Asset identities are optional: an unreadable equipment record never blocks the cost ledger.
+  const equipmentIds = lines.filter((line) => line.source === 'equipment_usage').map((line) => line.recordId);
+  for (let i = 0; i < equipmentIds.length; i += CHUNK) {
+    try {
+      const { data, error } = await supabase.from('equipment_usage_entries').select('id, asset_id').in('id', equipmentIds.slice(i, i + CHUNK)).limit(CHUNK);
+      if (!error) for (const row of data ?? []) if (row.asset_id) links[`equipment_usage:${row.id}`] = `/equipment/assets/${encodeURIComponent(row.asset_id)}`;
+    } catch { /* The existing ledger remains available if this optional link cannot be read. */ }
   }
   return links;
 }

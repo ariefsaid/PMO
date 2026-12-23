@@ -1,7 +1,7 @@
 {
   "title": "Surveys",
   "subline": "What was measured on site, by line. Each confirmed survey ADDS to the line's certified quantity, which caps a claim. Enter what this survey measured, not a running total; to change a mistaken survey use Correct.",
-  "loadError": "Couldn't load the surveys",
+  "loadError": "The surveys could not be loaded.",
   "record": "Record a survey",
   "correct": "Correct",
   "confirm": "Confirm",
@@ -44,6 +44,7 @@
     "line": "Contract line",
     "linePlaceholder": "Choose a line",
     "date": "Survey date",
+    "dateFuture": "The survey date cannot be after today.",
     "surveyed": "Surveyed quantity ({{unit}})",
     "surveyedNoUnit": "Surveyed quantity",
     "quality": "Quality-ready quantity",

@@ -90,6 +90,9 @@ const procState = {
   isPending: false, isError: false, refetch: vi.fn(),
 };
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => procState, useProjectProcurements: () => procState }));
+vi.mock('@/src/hooks/useScopedPurchaseList', () => ({ useScopedPurchaseList: () => ({
+  ...procState, first: procState.isPending || procState.isError ? undefined : { rows: procState.data, total: procState.data.length, mayOrder: false, mayReadAllCases: false, totals: [] },
+}) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useProjectOptions: () => ({ data: [] }),
   useVendorOptions: () => ({ data: [] }),
@@ -124,12 +127,13 @@ const renderProcurement = () =>
 describe('AC-2: status filters wrap at phone width without horizontal scrolling', () => {
   beforeEach(() => sessionStorage.clear());
 
-  it('Projects: wrapped status filters preserve every option without a scroll fade (AC-2)', () => {
+  it('Projects: the status filter preserves every option without a scroll fade (AC-2)', () => {
     renderProjects();
-    const statusFilter = screen.getByRole('tablist', { name: /status filter/i });
+    // The approved list has one toolbar row, so the views are the options of one select.
+    const statusFilter = screen.getByRole('combobox', { name: 'Status filter' });
     const scrollWrapper = statusFilter.closest('[data-testid="status-filter-scroll"]');
     expect(scrollWrapper!.className).not.toContain('scroll-fade-x');
-    expect(within(statusFilter).getAllByRole('tab').map((tab) => tab.getAttribute('data-value')))
+    expect(within(statusFilter).getAllByRole<HTMLOptionElement>('option').map((option) => option.value))
       .toEqual(['All', 'My Projects', 'Ongoing', 'Completed', 'at-risk']);
   });
 
@@ -161,9 +165,9 @@ describe('AC-MOB-VT: Projects view toggle remains reachable below md', () => {
     expect(wrapperEl).not.toHaveClass('hidden');
   });
 
-  it('Projects: the status-filter tablist wrapper does NOT carry hidden (A-MIN-1 negative)', () => {
+  it('Projects: the status-filter wrapper does NOT carry hidden (A-MIN-1 negative)', () => {
     renderProjects();
-    const statusFilter = screen.getByRole('tablist', { name: /status filter/i });
+    const statusFilter = screen.getByRole('combobox', { name: 'Status filter' });
     // The status filter scroll container must NOT be hidden on mobile.
     const scrollWrapper = statusFilter.closest('[data-testid="status-filter-scroll"]');
     expect(scrollWrapper!.className).not.toContain('hidden');

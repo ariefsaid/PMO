@@ -16,7 +16,6 @@ const h = vi.hoisted(() => ({
   rangeCalls: [] as ManagementPackRange[],
   rangeFactory: null as ((range: ManagementPackRange) => unknown) | null,
   exportTable: vi.fn(),
-  revenueRows: [{ project_id: 'p1', currency: 'IDR', total_amount: 250, open_ar: 0, invoice_count: 2 }],
   orgCurrency: { currency: 'IDR', isResolved: true, isError: false },
   salesInvoices: [] as unknown[],
 }));
@@ -31,14 +30,9 @@ vi.mock('@/src/hooks/useManagementPack', () => ({
   useRecordProjectProgress: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('@/src/hooks/useProjectsDelivery', () => ({ useProjectsDelivery: () => ({ data: {} }) }));
-vi.mock('@/src/hooks/useProjects', () => ({
-  useProjects: () => ({ data: [
-    { id: 'p1', name: 'Alpha', pmo_project_number: 'PRJ-001', client_name: 'Client Alpha', pm: null },
-    { id: 'p2', name: 'Beta', pmo_project_number: 'PRJ-002', client_name: 'Client Beta', pm: null },
-  ] }),
-}));
+vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => { throw new Error('useProjects must not be called'); } }));
 vi.mock('@/src/hooks/useRevenue', () => ({
-  useRevenuePerProject: () => ({ data: h.revenueRows, isPending: false, isError: false }),
+  useRevenuePerProject: () => { throw new Error('useRevenuePerProject must not be called'); },
   useSalesInvoices: () => ({ data: h.salesInvoices, isPending: false, isError: false }),
 }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrencyState: () => h.orgCurrency }));
@@ -61,6 +55,7 @@ const project = (id: string, name: string, pm: string) => ({
   start_date: null,
   end_date: null,
   project_manager_id: pm,
+  project_manager_name: null,
   client_name: id === 'p1' ? 'Client Alpha' : 'Client Beta',
 });
 
@@ -74,6 +69,7 @@ const facts: ManagementPackFacts = {
   invoiced: [{ project_id: 'p1', currency: 'IDR', month: '2026-04-01', net: 250, invoice_count: 1 }],
   invoiced_before: [],
   progress: [],
+  invoice_counts: [{ project_id: 'p1', currency: 'IDR', invoice_count: 2 }],
 };
 
 function CurrentLocation() {
@@ -103,7 +99,6 @@ beforeEach(() => {
   h.rangeFactory = null;
   h.exportTable.mockReset();
   h.orgCurrency = { currency: 'IDR', isResolved: true, isError: false };
-  h.revenueRows = [{ project_id: 'p1', currency: 'IDR', total_amount: 250, open_ar: 0, invoice_count: 2 }];
   h.salesInvoices = [];
 });
 afterEach(() => {
@@ -112,6 +107,24 @@ afterEach(() => {
 });
 
 describe('Finance reports floor controls', () => {
+  it('3019: reads manager names and invoice counts from the pack, not from whole project and invoice lists', () => {
+    // The useProjects and useRevenuePerProject mocks throw, so reaching this line proves neither was called.
+    h.query.data = buildManagementPack({ ...facts, projects: [{ ...project('p1', 'Alpha', 'u-pm'), project_manager_name: 'Pack Manager' }, project('p2', 'Beta', 'u-other')] });
+    renderPage();
+    expect(screen.getByRole('img', { name: 'Pack Manager' })).toBeInTheDocument();
+    expect(screen.getAllByTestId('pack-cell-invoices').some((cell) => cell.textContent === '2')).toBe(true);
+  });
+
+  it('3019: shows Unavailable with a retry that rereads the pack when the pack carries no invoice counts', async () => {
+    const refetch = vi.fn();
+    const { invoice_counts: _omit, ...withoutCounts } = facts;
+    h.query = { data: buildManagementPack(withoutCounts), isPending: false, isError: false, error: null, refetch };
+    renderPage();
+    expect(screen.getAllByTestId('pack-cell-invoices')[0]).toHaveTextContent('Unavailable');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry invoice counts' }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
   it('places the report figures between the dashboard heading and the work table', () => {
     renderPage();
     const heading = screen.getByRole('heading', { level: 1, name: 'Reports' });
@@ -154,6 +167,14 @@ describe('Finance reports floor controls', () => {
     expect(screen.getByText('Showing 1 of 2')).toBeInTheDocument();
   });
 
+  it('floor: Search projects finds a project by the manager name carried in the pack', () => {
+    h.query.data = buildManagementPack({ ...facts, projects: [{ ...project('p1', 'Alpha', 'u-pm'), project_manager_name: 'Pack Manager' }, project('p2', 'Beta', 'u-other')] });
+    renderPage();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search projects' }), { target: { value: 'Pack Manager' } });
+    expect(projectCell('Alpha')).toBeInTheDocument();
+    expect(screen.queryByText('Beta')).not.toBeInTheDocument();
+  });
+
   it('floor: Export row sends only its project and a suffixed file stem to the exporter', async () => {
     renderPage();
     const user = userEvent.setup();
@@ -181,8 +202,7 @@ describe('Finance reports floor controls', () => {
     });
     renderPage();
     const hiddenLine = screen.getByTestId('figures-hidden');
-    await userEvent.setup().click(within(hiddenLine).getByRole('button', { name: 'Why' }));
-    await userEvent.setup().click(await screen.findByRole('link', { name: 'Review invoices' }));
+    await userEvent.setup().click(within(hiddenLine).getByRole('link', { name: 'Review invoices' }));
     expect(route()).toBe('/finance/receivables');
   });
 
@@ -192,8 +212,7 @@ describe('Finance reports floor controls', () => {
     h.query.data = data;
     renderPage();
     const hiddenLine = screen.getByTestId('figures-hidden');
-    await userEvent.setup().click(within(hiddenLine).getByRole('button', { name: 'Why' }));
-    await userEvent.setup().click(await screen.findByRole('link', { name: 'Open invoices' }));
+    await userEvent.setup().click(within(hiddenLine).getByRole('link', { name: 'Open invoices' }));
     expect(route()).toBe('/finance/receivables');
   });
 });

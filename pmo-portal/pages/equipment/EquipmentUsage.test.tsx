@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { MemoryRouter, useLocation } from 'react-router';
 import { axe } from 'jest-axe';
 import 'jest-axe/extend-expect';
@@ -275,6 +276,35 @@ describe('/equipment usage grid (AC-EQU-017)', () => {
     await user.type(cell('2026-09-10'), '25{Enter}');
     expect(await screen.findByText(/at most 24 hours/)).toBeInTheDocument();
     expect(h.save).not.toHaveBeenCalled();
+  });
+
+  describe('hours in the viewer number convention', () => {
+    afterEach(() => resetActiveLocale());
+    it.each([['id-ID', '7,5', 7.5], ['en-US', '7.5', 7.5]])('%s: hours typed "%s" are saved as %s', async (numberLocale, typed, quantity) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+      const user = userEvent.setup();
+      renderPage();
+      await user.type(cell('2026-09-10'), `${typed}{Enter}`);
+      await waitFor(() => expect(h.save).toHaveBeenCalledWith(expect.objectContaining({ quantity, unit: 'hours' })));
+    });
+    it.each([['id-ID', '7.5'], ['en-US', '7,5']])('%s: hours typed in the other convention ("%s") are refused and not saved', async (numberLocale, typed) => {
+      setActiveLocale({ locale: numberLocale.slice(0, 2), numberLocale, timezone: 'Asia/Jakarta' });
+      const user = userEvent.setup();
+      renderPage();
+      await user.type(cell('2026-09-10'), `${typed}{Enter}`);
+      expect(await screen.findByText(/Enter a number, zero or more, with at most two decimals/)).toBeInTheDocument();
+      expect(h.save).not.toHaveBeenCalled();
+    });
+    it('a stored 7.5 hours is shown as "7,5" in Indonesian and is not saved again untouched', async () => {
+      setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+      h.entries = [entry({ work_date: '2026-09-10', quantity: 7.5 })];
+      const user = userEvent.setup();
+      renderPage();
+      expect(cell('2026-09-10')).toHaveValue('7,5');
+      await user.click(cell('2026-09-10'));
+      await user.tab();
+      expect(h.save).not.toHaveBeenCalled();
+    });
   });
 
   it('AC-EQU-017 a day in the future cannot be logged', () => {
@@ -700,5 +730,34 @@ describe('/equipment usage grid (AC-EQU-017)', () => {
     const { container } = renderPage();
     await act(async () => { await Promise.resolve(); });
     expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it('E13 ENG-10, CF-FC-5 and CF-EQ-4 start at the first value and finish when the save resolves', async () => {
+    resetJobTap();
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(cell('2026-09-10'), '6{Enter}');
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(jobTap()).toEqual(['started:ENG-10', 'started:CF-FC-5', 'started:CF-EQ-4', 'done:ENG-10', 'done:CF-FC-5', 'done:CF-EQ-4']));
+  });
+
+  it('E13 a failed save sends the start and no done', async () => {
+    resetJobTap();
+    h.save = vi.fn().mockRejectedValue(new Error('refused'));
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(cell('2026-09-10'), '6{Enter}');
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(jobTap()).toEqual(['started:ENG-10', 'started:CF-FC-5', 'started:CF-EQ-4']);
+  });
+
+  it('E13 a cleared cell archives and sends neither start nor done', async () => {
+    resetJobTap();
+    const user = userEvent.setup();
+    renderPage();
+    await user.clear(cell('2026-09-08'));
+    await user.tab();
+    await waitFor(() => expect(h.archive).toHaveBeenCalledWith('e1'));
+    expect(jobTap()).toEqual([]);
   });
 });

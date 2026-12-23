@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { RecordNameCell } from '@/src/components/blocks/RecordNameCell';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -37,6 +38,7 @@ import {
   type RowMenuItem,
   type SortState,
 } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 const PAGE_SIZE = 50;
 type QualityView = 'all' | 'qc';
 /** DataTable sort key → the server's order column (#3278: sort is part of the block). */
@@ -66,6 +68,7 @@ const Materials: React.FC = () => {
 
   const { values: filters, setFilters } = useUrlFilters(['q', 'page', 'archived', 'category', 'qc', 'heat', 'group']);
   const page = Math.max(1, Number(filters.page) || 1);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const includeArchived = filters.archived === 'true';
   const categoryId = filters.category;
   const view: QualityView = filters.qc === 'qc' ? 'qc' : 'all';
@@ -78,7 +81,7 @@ const Materials: React.FC = () => {
 
   const items = useStockItemsPage({
     search: filters.q, categoryId: categoryId || undefined, needsQualityCheck: view === 'qc', needsHeatNumber,
-    includeArchived, sortKey, sortDir: sort?.dir, page, pageSize: PAGE_SIZE,
+    includeArchived, sortKey, sortDir: sort?.dir, page, pageSize,
   });
   const units = useStockUnits(true);
   const ownership = useSyncExternalStore(subscribeOwnershipCache, () => isOwnershipCacheSynced() ? routeDomainWrite('inventory') : 'unknown');
@@ -167,14 +170,13 @@ const Materials: React.FC = () => {
 
   const columns: Column<StockItemPageRow>[] = useMemo(() => [
     {
-      key: 'code', header: t('setup.columns.code'), label: t('setup.columns.code'), kind: 'primary', rowHeader: true, sortKey: 'code',
-      cell: (r) => (
-        <div className={`min-w-0 ${r.archived_at ? 'opacity-60' : ''}`}>
-          <span className="block truncate record-id font-semibold text-foreground">{r.code}</span>
-          <span className="block truncate text-sm text-muted-foreground">{r.name}</span>
-        </div>
-      ),
-      exportValue: (r) => r.code,
+      key: 'identity', header: t('setup.columns.name'), label: t('setup.columns.name'), kind: 'primary', rowHeader: true, sortKey: 'identity',
+      cell: (r) => <RecordNameCell name={r.name} code={r.code} strong className={r.archived_at ? 'opacity-60' : undefined} />,
+      exportValue: (r) => r.name,
+    },
+    {
+      key: 'code', header: t('setup.columns.code'), label: t('setup.columns.code'), sortKey: 'code', defaultHidden: true,
+      cell: (r) => <span className="record-id">{r.code}</span>, exportValue: (r) => r.code,
     },
     { key: 'unit', header: t('setup.columns.unit'), label: t('setup.columns.unit'), cell: (r) => <span>{unitName.get(r.unit_id) ?? ''}</span> },
     { key: 'category', header: t('materialList.columns.category', 'Category'), label: t('materialList.columns.category', 'Category'), cell: (r) => (r.material_category_id ? <span>{categoryName.get(r.material_category_id) ?? '–'}</span> : <span className="text-muted-foreground">–</span>) },
@@ -230,7 +232,7 @@ const Materials: React.FC = () => {
       count={items.data ? total : undefined}
       countLine={items.data ? t('materialList.count', { count: total, defaultValue_one: '{{count}} material', defaultValue_other: '{{count}} materials' }) : undefined}
       // The pager block under the list (#3478): one footer, padded like every list.
-      pagination={{ page, pageSize: PAGE_SIZE, onPageChange: (next) => setFilters({ page: String(next) }, { replace: true }) }}
+      pagination={{ page, pageSize, onPageChange: (next) => setFilters({ page: String(next) }, { replace: true }), onPageSizeChange: setPageSize }}
       paginationTotal={total}
       paginationShown={rows.length}
       primaryAction={canCreate && tagsReady && (
@@ -284,7 +286,7 @@ const Materials: React.FC = () => {
     >
       {state === 'loading' && <ListState variant="loading" shape="table" rows={6} framed />}
       {state === 'error' && (
-        <ListState variant="error" title={t('materialList.states.errorTitle', "Couldn't load the materials")} sub={t('setup.states.errorSub')} retryLabel={t('setup.actions.retry')} retrying={itemRetry.retrying} onRetry={() => { itemRetry.button.onClick(); retryLookups(); }} />
+        <ListState variant="error" title={t('materialList.states.errorTitle', 'The materials could not be loaded.')} sub={t('setup.states.errorSub')} retryLabel={t('setup.actions.retry')} retrying={itemRetry.retrying} onRetry={() => { itemRetry.button.onClick(); retryLookups(); }} />
       )}
       {missing && (state === 'empty' || state === undefined) && (
         <div data-testid={tagsDown ? 'stock-tags-unavailable' : undefined}>
@@ -315,9 +317,9 @@ const Materials: React.FC = () => {
             tableId="stock-materials"
             accessibleName={t('materialList.title', 'Materials')}
             state={rows.length === 0 ? 'empty' : undefined}
-            emptyTitle={t('materialList.table.emptyTitle', 'No materials match your filters')}
+            emptyTitle={t('materialList.table.emptyTitle', 'No materials match these filters.')}
             emptyActionVariant="outline"
-            emptyAction={{ label: t('materialList.table.clear', 'Clear filters'), onClick: clearAll }}
+            emptyAction={{ label: t('materialList.table.clear', 'Clear all filters'), onClick: clearAll }}
           />
         </>
       )}

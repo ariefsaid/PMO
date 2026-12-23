@@ -19,6 +19,7 @@ import type { ActionVariant } from '@/src/lib/procurement/mainAction';
 import type { VendorInvoiceCapture } from './ProcurementDecisionZone';
 import { useAttributionErrorText } from '@/src/components/workOrders/costAttributionError';
 import { AttributionRefusedError, workOrderCostRepository, type CostAttribution } from '@/src/lib/repositories/workOrderCosts';
+import { safeTrack, trackJobStarted, trackJobStartedOnce } from '@/src/lib/analytics';
 
 
 /** A staged, not-yet-committed mutation awaiting the ConfirmDialog. */
@@ -203,6 +204,7 @@ export function useProcurementDecision(
         toast(t('procurementRecord:order.needsSupplierTitle', 'Choose the supplier first'), t('procurementRecord:order.needsSupplier', 'An order needs its supplier. Choose it, then record the order.'), 'warning');
         return;
       }
+      safeTrack(() => trackJobStarted('PUR-3')); // the Ordered confirm opens
       setPendingConfirm({
         kind: 'transition',
         to: 'Ordered',
@@ -251,6 +253,8 @@ export function useProcurementDecision(
           'This is a terminal action for this procurement and cannot be undone.',
         )
       );
+    if (action.to === 'Paid') safeTrack(() => trackJobStartedOnce('AP-2'));
+    if (action.to === 'Rejected') safeTrack(() => trackJobStarted('PM-3')); // the reject reason dialog opens
     setPendingConfirm({
       kind: 'transition',
       to: action.to,

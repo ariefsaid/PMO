@@ -68,16 +68,16 @@ function applyFloatFilters<Q extends {
 
 const floatSelect = (search?: string) => search?.trim() ? FLOAT_SEARCH_COLUMNS : FLOAT_LIST_COLUMNS;
 /** One numbered page (1-based) of active floats, newest first (#843); no argument is page 1. */
-export async function listFloats(page = 1, filters: ImprestFloatFilters = {}): Promise<Bounded<ImprestFloatListRow>> {
-  const offset = (Math.max(1, page) - 1) * FLOAT_PAGE_SIZE;
+export async function listFloats(page = 1, filters: ImprestFloatFilters = {}, pageSize = FLOAT_PAGE_SIZE): Promise<Bounded<ImprestFloatListRow>> {
+  const offset = (Math.max(1, page) - 1) * pageSize;
   const { data, error } = await applyFloatFilters(supabase.from('imprest_floats')
     .select(floatSelect(filters.search)), filters)
     .order('created_at', { ascending: false }).order('id', { ascending: false })
-    .range(offset, offset + FLOAT_PAGE_SIZE)
+    .range(offset, offset + pageSize)
     .overrideTypes<ImprestFloatListRow[], { merge: false }>();
   fail(error);
   const rows = data ?? [];
-  return { rows: rows.slice(0, FLOAT_PAGE_SIZE), truncated: rows.length > FLOAT_PAGE_SIZE };
+  return { rows: rows.slice(0, pageSize), truncated: rows.length > pageSize };
 }
 /** Exact count of active floats — the "of y" in "Showing x of y" (#843). A head count: no rows are fetched. */
 export async function countFloats(filters: ImprestFloatFilters = {}): Promise<number | undefined> {

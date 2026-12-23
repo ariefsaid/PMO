@@ -35,7 +35,7 @@ const KEYS = [
   'managementPack.figures.invoiceCount', 'managementPack.figures.thisMonthDelta',
   'managementPack.figures.leftToBill', 'managementPack.figures.leftToBillHelp',
   'managementPack.noAccessTitle', 'managementPack.noAccessSub',
-  'managementPack.errorTitle', 'managementPack.errorSub', 'managementPack.invalidRange', 'managementPack.emptyTitle',
+  'managementPack.errorTitle', 'managementPack.invalidRange', 'managementPack.emptyTitle',
   'managementPack.projectsAsAt', 'managementPack.monthlyTotals', 'managementPack.unassigned',
   'managementPack.otherCurrency', 'managementPack.recordProgress', 'managementPack.billedAhead', 'managementPack.undated',
   'managementPack.total', 'managementPack.basis.invoiced', 'managementPack.basis.progressShort',

@@ -68,7 +68,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
   const actualHiddenReason = !actualHidden ? null : moneyError
     ? t('projects:coverage.hiddenReadError', 'spending could not be read')
     : t('projects:coverage.hiddenNotLinked', 'spending is not linked');
-  // One tax basis across the visible contracts is said once, in the header; a mix keeps it on each figure.
+  // One tax basis across the visible contracts is said once, in the note above the table; a mix keeps it on each figure.
   const bases = [...new Set(filtered.map((p) => p.tax_treatment).filter((x): x is NonNullable<typeof x> => x === 'inclusive' || x === 'exclusive'))];
   const sharedBasis = bases.length === 1
     ? bases[0] === 'inclusive' ? t('tax.basis.inclusive', 'incl. PPN') : t('tax.basis.exclusive', 'excl. PPN')
@@ -77,10 +77,8 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
   // conditional spread — so the surrounding array literal keeps its contextual `Column` typing.
   const contractColumn: Column<ProjectWithRefs> | null = canViewMoney ? {
     key: 'contract',
-    label: sharedBasis ? t('projects:columns.contractWithBasis', 'Contract ({{basis}})', { basis: sharedBasis }) : t('projects.columns.contract', 'Contract'),
-    header: sharedBasis
-      ? t('projects:columns.contractWithBasis', 'Contract ({{basis}})', { basis: sharedBasis })
-      : t('projects.columns.contract', 'Contract'),
+    // Short on purpose: with the basis inside, the Indonesian heading took 235 px and cut the last column at 1440.
+    header: t('projects.columns.contract', 'Contract'),
     kind: 'money',
     size: 162,
     minSize: 132,
@@ -121,6 +119,9 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
       );
     },
   } : null;
+  const contractBasisNote = contractColumn && sharedBasis
+    ? t('projects:contractBasisNote', 'Contract {{basis}}', { basis: sharedBasis })
+    : null;
   const actualProjection = (p: ProjectWithRefs) => {
     const position = actualPosition(p);
     // Restricted rows have a distinct row-level cause, so the export keeps the plain-language tag.
@@ -175,21 +176,20 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
         const metadata = [clientName, ids, endClientName].filter(Boolean).join(' · ');
         return (
           // A separator never ends a line: each "·" travels with the clause after it (nowrap to the clause's first word).
-          <span className="flex min-w-0 flex-wrap items-baseline gap-x-1" title={metadata} onClick={(event) => event.stopPropagation()}>
-            {clientName && <span className="min-w-0 break-words"><CompanyNameLink companyId={p.client_id} name={clientName} className="inline" /></span>}
-            {/* Each id is its own piece, so the line wraps between the PMO number and the code; one very long id ends in an ellipsis inside the cell. */}
-            {idPieces.map((piece, index) => (
-              <Fragment key={piece.key}>
-                {index > 0 && ' '}
-                <span className="max-w-full truncate" title={piece.value}>
-                  {(clientName || index > 0) && <span aria-hidden>·{'\u00a0'}</span>}
+          <span className="block min-w-0" title={metadata} onClick={(event) => event.stopPropagation()}>
+            {(clientName || endClientName) && <span className="line-clamp-1">
+              {clientName && <span className="min-w-0"><CompanyNameLink companyId={p.client_id} name={clientName} className="inline" /></span>}
+              {endClientName && <span className="min-w-0 text-muted-foreground">{clientName && <span aria-hidden> ·{'\u00a0'}</span>}{endClientName}</span>}
+            </span>}
+            {/* Each id is its own piece on its own line, so a code is never cut in the middle. */}
+            {idPieces.length > 0 && <span className="line-clamp-1">
+              {idPieces.map((piece, index) => (
+                <Fragment key={piece.key}>
+                  {index > 0 && <span aria-hidden> ·{'\u00a0'}</span>}
                   {piece.key === 'pmo' && <span className="sr-only">{t('projects.identifiers.pmo', 'PMO Project Number')}: </span>}
-                  <span className="record-id">{piece.value}</span>
-                </span>
-              </Fragment>
-            ))}
-            {endClientName && <span className="min-w-0 break-words text-muted-foreground">
-              {(clientName || ids) && <span aria-hidden>·{'\u00a0'}</span>}{endClientName}
+                  <span className="record-id" title={piece.value}>{piece.value}</span>
+                </Fragment>
+              ))}
             </span>}
           </span>
         );
@@ -226,7 +226,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
                   e.preventDefault();
                   onOpen(p);
                 }}
-                className="min-w-0 flex-1 break-words text-left font-semibold hover:text-primary-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="line-clamp-1 min-w-0 flex-1 break-words text-left font-semibold hover:text-primary-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 title={p.name}
                 aria-describedby={projectDisplayName(p) !== p.name ? `project-legal-${p.id}` : undefined}
               >
@@ -329,8 +329,8 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
       header: t('projects.columns.progress', 'Progress'),
       keepWhenBlank: deliveryError,
       kind: 'percent',
-      size: 110,
-      minSize: 88,
+      size: 132,
+      minSize: 108,
       maxSize: 160,
       sortValue: (p) => (deliveryError || deliveryPending ? null : deliverySummary?.[p.id]?.deliveryPct ?? null),
       exportValue: (p) => deliveryError || deliveryPending || deliverySummary?.[p.id]?.deliveryPct == null ? '' : Math.round(deliverySummary[p.id].deliveryPct!),
@@ -449,7 +449,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
         {cellOf('project', p)}
         {(p.client || ids || p.end_client) && (
           <div className="mt-1 flex min-w-0 flex-wrap gap-x-3 break-words text-sm font-normal text-muted-foreground" onClick={(event) => event.stopPropagation()}>
-            {p.client && <CompanyNameLink companyId={p.client_id} name={companyDisplayName(p.client)} className="inline" />}
+            {p.client && <CompanyNameLink companyId={p.client_id} name={companyDisplayName(p.client)} className="inline font-normal text-muted-foreground" />}
             {ids && <span className="record-id whitespace-normal wrap-anywhere overflow-visible text-clip" title={ids}>{ids}</span>}
             {p.end_client && <span>{companyDisplayName(p.end_client)}</span>}
           </div>
@@ -485,7 +485,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
         {canViewMoney && (
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
             <span className="whitespace-nowrap tabular-nums">{contractAbsent(p) ? '—' : t('projects:card.contractInline', '{{amount}} contract', { amount: formatCurrency(p.contract_value, p.currency) })}</span>
-            {!contractAbsent(p) && <TaxBasisLabel treatment={p.tax_treatment} showDetails={false} className="leading-tight" />}
+            {!contractAbsent(p) && !contractBasisNote && <TaxBasisLabel treatment={p.tax_treatment} showDetails={false} className="leading-tight" />}
             {actual && <span className="whitespace-nowrap tabular-nums text-muted-foreground">{t('projects:card.spentInline', '{{amount}} spent', { amount: actual })}</span>}
             {moneyPending && <span aria-label={t('common:ui.listState.loading', 'Loading…')} className="text-muted-foreground">…</span>}
           </div>
@@ -493,6 +493,6 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
       </div>
     );
   };
-  return { visibleColumns, tableColumns, exportColumns, actualHiddenReason, absenceNote, sharedBasis, sharedManager, mobileCardTitle, mobileCardDetails };
+  return { visibleColumns, tableColumns, exportColumns, actualHiddenReason, absenceNote, contractBasisNote, sharedManager, mobileCardTitle, mobileCardDetails };
 
 }

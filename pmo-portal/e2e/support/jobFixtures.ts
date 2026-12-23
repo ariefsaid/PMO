@@ -76,7 +76,7 @@ export function sqlAsOwner(sql: string): void {
 
 export interface EquipmentCostFixture { assetId: string; mapId: string | null; accountId: string | null }
 /** A machine at `rate` an hour, with approved usage hours per work order, costed as hire (an Active budget carries the Equipment category; `mapId` is that budget version). */
-export async function equipmentCost(admin: SupabaseClient, run: string, projectId: string, rate: number, usage: { woId: string; day: string; hours: number }[]): Promise<EquipmentCostFixture> {
+export async function equipmentCost(admin: SupabaseClient, run: string, projectId: string, rate: number, usage: { woId: string; day: string; hours: number; authorId?: string }[]): Promise<EquipmentCostFixture> {
   const assetId = need('asset', await admin.from('equipment_assets').insert({ org_id: ORG_ID, code: run, name: run, default_unit: 'hours' }).select('id').single()).id as string;
   // The Equipment category must exist on the project's finances: an Active budget with one Equipment line does that.
   const version = need('budget', await admin.from('budget_versions').insert({ org_id: ORG_ID, project_id: projectId, name: run, version: 1, status: 'Draft' }).select('id').single());
@@ -87,10 +87,29 @@ export async function equipmentCost(admin: SupabaseClient, run: string, projectI
   for (const u of usage) {
     ok('usage', await admin.from('equipment_usage_entries').insert({
       org_id: ORG_ID, asset_id: assetId, project_id: projectId, work_date: u.day, quantity: u.hours, unit: 'hours', status: 'Approved',
-      author_id: PM_ID, approver_id: FINANCE_ID, approved_at: new Date().toISOString(), work_order_id: u.woId,
+      author_id: u.authorId ?? PM_ID, approver_id: FINANCE_ID, approved_at: new Date().toISOString(), work_order_id: u.woId,
     }));
   }
   return { assetId, mapId, accountId };
+}
+/** A synthetic posted approval, like the ledger-mode rows in the work-order cost SQL tests. */
+export async function seedPostedCategoryClaim(admin: SupabaseClient, spec: { projectId: string; workOrderId: string; claimantId: string; approverId: string; title: string }): Promise<string> {
+  const stamp = new Date().toISOString();
+  const claim = need('approved claim', await admin.from('expense_claims').insert({
+    org_id: ORG_ID, claimant_id: spec.claimantId, project_id: spec.projectId, work_order_id: spec.workOrderId,
+    kind: 'claim', currency: 'USD', amount: 125, status: 'Approved', title: spec.title,
+    approved_by_id: spec.approverId, approved_at: stamp,
+  }).select('id').single());
+  try {
+    ok('posted approval', await admin.from('expense_posting_erp_mirror').upsert({
+      org_id: ORG_ID, claim_id: claim.id, posting: 'approval', posting_identity: `${claim.id}:approval`,
+      state_stamp: stamp, actor_id: spec.approverId, push_state: 'pushed', pushed_at: stamp,
+    }, { onConflict: 'org_id,posting_identity' }));
+  } catch (error) {
+    ok('claim cleanup after posting failure', await admin.from('expense_claims').delete().eq('id', claim.id));
+    throw error;
+  }
+  return claim.id as string;
 }
 export async function cleanupEquipment(admin: SupabaseClient, fx: EquipmentCostFixture | undefined): Promise<void> {
   if (!fx) return;

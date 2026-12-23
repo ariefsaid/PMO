@@ -206,7 +206,7 @@ export const ProcurementBudgetSignal: React.FC<ProcurementBudgetSignalProps> = (
     return <span className="text-sm font-normal text-muted-foreground">{t('money.budgetLoading', 'Budget signal loading')}</span>;
   }
   if (budget.isError || committed.isError || reserved.isError) {
-    return <span className="text-sm font-normal text-muted-foreground">{t('money.budgetUnavailable', "Couldn't load the project budget")}</span>;
+    return <span className="text-sm font-normal text-muted-foreground">{t('money.budgetUnavailable', 'The project budget could not be loaded.')}</span>;
   }
   if (!budget.data) return <span className="text-sm font-normal text-muted-foreground">{t('money.noBudget', 'No active project budget')}</span>;
 

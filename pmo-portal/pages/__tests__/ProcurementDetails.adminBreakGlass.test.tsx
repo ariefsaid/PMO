@@ -230,9 +230,10 @@ describe('AC-IXD-PROC-B3: Admin break-glass transitions with SoD preserved', () 
     auth.currentUserId = 'u-admin';
     detailState.data = { ...base, status: 'Requested', requested_by_id: 'u-requester' };
     renderPage();
-    // Approve is the one primary action; Reject sits in the header's "More procurement actions" menu.
+    // Approve is the one primary action; Return sits in the header's "More procurement actions" menu.
     expect(screen.getByRole('button', { name: /^Approve$/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Return$/ })).toBeInTheDocument();
+    const menu = await openMoreActions();
+    expect(menu.getByRole('menuitem', { name: /^Return$/ })).toBeInTheDocument();
   });
 
   it('AC-IXD-PROC-B3: Admin who IS the requester does NOT see Approve/Reject on a Requested PR (SoD-a)', async () => {

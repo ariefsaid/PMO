@@ -1,3 +1,5 @@
+import { installJobTap, expectJobEvents } from '../support/jobAnalytics';
+import { pinEnglishLocale, signIn } from '../helpers';
 // @e2e-isolation: serial — turns the org-wide payment-channel switch on and off (Admin) and adds/removes its own channel; each purchase is this run's own.
 /**
  * JOB-PU6 — payment channel and paid status: on a request that already holds its order, receipt and bill, the Finance Officer sets
@@ -83,6 +85,7 @@ function stage(page: import('@playwright/test').Page, name: 'Order' | 'Receive' 
 
 test('JOB-PU6 the officer sets the channel, records the payment, and the stages read sourced, received and paid', async ({ page }) => {
   await officer.signIn(page);
+  await installJobTap(page);
   await page.goto(recorded.url);
   await expect(page.getByTestId('procurement-loading')).not.toBeVisible({ timeout: 15_000 });
 
@@ -110,8 +113,10 @@ test('JOB-PU6 the officer sets the channel, records the payment, and the stages 
   await form.getByTestId('payment-save-btn').click();
   // The payment is only scheduled until the officer marks it paid: the page's Record payment action, confirmed.
   await page.getByRole('button', { name: 'Record payment', exact: true }).click();
+  await expectJobEvents(page, 'AP-2', ['user_job_started']);
   await page.getByRole('dialog').getByRole('button', { name: 'Mark as Paid', exact: true }).click();
   await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Paid', { timeout: 20_000 });
+  await expectJobEvents(page, 'AP-2', ['user_job_started', 'user_job_done']);
   // The pay stage counts the bill and the payment together, so the recorded payment takes it from one record to two.
   await expect(stage(page, 'Pay')).toContainText('1 invoice', { timeout: 20_000 });
   await expect(stage(page, 'Pay')).toContainText('1 payment');
@@ -137,4 +142,31 @@ test('JOB-PU6 the officer sets the channel, records the payment, and the stages 
   await expect(page.getByTestId('procurement-loading')).not.toBeVisible({ timeout: 15_000 });
   await expect(stage(page, 'Receive')).toContainText('1 receipt');
   await expect(stage(page, 'Receive').locator('span').first()).toHaveClass(/text-success-text/);
+});
+
+test('JOB-PU6 an Admin stages a payment channel rename and saves the section', async ({ page }) => {
+  const admin = await userClient('admin@acme.test');
+  const readName = async () => need('channel name', await admin.from('org_payment_channels')
+    .select('name').eq('id', channelId).single()).name;
+  await pinEnglishLocale(page);
+  await signIn(page, 'admin@acme.test');
+  await page.goto('/administration/accounting#accounting-orders');
+  await expect(page).toHaveURL(/\/administration\/accounting#accounting-orders$/);
+  const channels = page.getByRole('list', { name: 'Channels', exact: true });
+  const renamed = CHANNEL + ' revised';
+  await channels.getByRole('button', { name: 'Rename ' + CHANNEL, exact: true }).click();
+  await channels.getByLabel('Channel name').fill(renamed);
+  await channels.getByRole('button', { name: 'Apply name' }).click();
+  const save = page.getByRole('button', { name: 'Save changes', exact: true });
+  await expect(save).toBeEnabled();
+  expect(await readName()).toBe(CHANNEL);
+  try {
+    await save.click();
+    await expect(save).toBeHidden({ timeout: 15_000 });
+    expect(await readName()).toBe(renamed);
+    await page.reload();
+    await expect(channels.getByRole('button', { name: 'Rename ' + renamed, exact: true })).toBeVisible();
+  } finally {
+    ok('restore channel name', await admin.rpc('save_payment_channel', { p_id: channelId, p_name: CHANNEL }));
+  }
 });

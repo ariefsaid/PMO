@@ -7,7 +7,14 @@ import type { Tone } from '@/src/components/blocks/tone';
 import { ListFigureBand, type ListBandItem } from './ListFigureBand';
 import { type FigureCardProps } from '@/src/components/blocks/FigureCard';
 
-export interface ListSummaryFigure {
+/** The failed-read state a figure can carry: label kept, no number, one Retry (E09-REQ-27). */
+export interface ListSummaryError {
+  error?: boolean;
+  onRetry?: () => void;
+  retrying?: boolean;
+}
+
+export interface ListSummaryFigure extends ListSummaryError {
   key: string;
   label: string;
   value: React.ReactNode;
@@ -35,12 +42,14 @@ export interface ListSummaryConfig {
   tilesLabel?: string;
   tilesTestId?: string;
   /** Position / KPI figures rendered alongside or below exceptions. */
-  figures?: StatTile[];
+  figures?: (StatTile & ListSummaryError)[];
   /** Retained for callers; the band wraps into two columns on narrow screens. */
   collapsibleOnPhone?: boolean;
   summaryLabel?: string;
   /** Supporting content joined directly under the band. */
   after?: React.ReactNode;
+  /** Keep each figure's caption on the figure's own line (the work order strip). */
+  oneLineCaptions?: boolean;
   /** Draw the figures without the divider strip around them (used when the cards stand beside the list card). */
   bare?: boolean;
 }
@@ -49,7 +58,9 @@ export const ListPageSummary: React.FC<{
   summary: ListSummaryConfig | React.ReactNode;
   embedded?: boolean;
   flush?: boolean;
-}> = ({ summary, embedded = false, flush = false }) => {
+  /** On a phone, one line per figure (the strip that follows a phone list). */
+  phoneRows?: boolean;
+}> = ({ summary, embedded = false, flush = false, phoneRows = false }) => {
   if (summary == null || summary === false) return null;
 
   if (React.isValidElement(summary) || typeof summary !== 'object' || !('exceptions' in summary || 'figures' in summary || 'cards' in summary || 'tiles' in summary)) {
@@ -78,7 +89,7 @@ export const ListPageSummary: React.FC<{
   })) : items;
   return <div data-testid="list-page-summary" className={cn(embedded && '[--space-content-inset:var(--panel-inset)]')}>
     <section data-testid={config.cards?.length ? 'list-page-figure-cards' : config.tiles?.length ? (config.tilesTestId ?? 'list-page-figure-tiles') : undefined} aria-label={config.tilesLabel}>
-      <div data-testid={config.figures?.length || config.tiles?.length ? 'stat-tiles' : undefined}><ListFigureBand items={figures} /></div>
+      <div data-testid={config.figures?.length || config.tiles?.length ? 'stat-tiles' : undefined}><ListFigureBand items={figures} phoneRows={phoneRows} oneLineCaptions={config.oneLineCaptions} /></div>
     </section>
     {config.after}
   </div>;

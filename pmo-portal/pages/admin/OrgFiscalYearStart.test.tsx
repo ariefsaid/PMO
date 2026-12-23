@@ -85,8 +85,33 @@ it('AC-FCAL-014 a failed read offers retry and no writer', async () => {
   h.get.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ source: 'pmo', startMonth: 1 });
   renderSetting();
   const user = userEvent.setup();
-  expect(await screen.findByText("Couldn't load the fiscal year")).toBeInTheDocument();
+  expect(await screen.findByText('The fiscal year could not be loaded.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Save fiscal year' })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: /retry|try again/i }));
   expect(await screen.findByRole('combobox', { name: 'Fiscal year starts in' })).toHaveValue('1');
+});
+
+it('holds the fiscal month for the section bar and retains a rejected change for retry', async () => {
+  const { MemoryRouter } = await import('react-router');
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  h.set.mockRejectedValueOnce(new Error('Could not change fiscal month'));
+  const user = userEvent.setup();
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider>
+    <SettingsSaveProvider administration><OrgFiscalYearStart /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  const select = await screen.findByRole('combobox', { name: 'Fiscal year starts in' });
+  await user.selectOptions(select, 'April');
+  expect(screen.queryByRole('button', { name: 'Save fiscal year' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(select).toHaveValue('');
+  expect(h.set).not.toHaveBeenCalled();
+  await user.selectOptions(select, 'April');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Could not change fiscal month')).toBeVisible();
+  expect(select).toHaveValue('4');
+  h.get.mockResolvedValue({ source: 'pmo', startMonth: 4 });
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(h.set).toHaveBeenCalledTimes(2);
+  expect(h.set).toHaveBeenLastCalledWith(4);
+  expect(screen.queryByText('Fiscal year saved')).toBeNull();
 });

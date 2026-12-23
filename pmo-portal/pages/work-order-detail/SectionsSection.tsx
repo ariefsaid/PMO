@@ -156,7 +156,7 @@ export const SectionsSection: React.FC<Props> = ({ workOrder }) => {
         <ListState variant="error" quiet className="mb-3" title={t('loadError', "Couldn't load {{sections}}", vars)} retryLabel={t('retry', 'Try again')} onRetry={rollPhase.refreshError.onRetry} />
       )}
       {progressState.failed && (
-        <ListState variant="error" quiet className="mb-3" title={t('progressError', "Couldn't load validated quantities")} retryLabel={t('retry', 'Try again')} onRetry={() => void progress.refetch?.()} />
+        <ListState variant="error" quiet className="mb-3" title={t('progressError', 'Validated quantities could not be loaded.')} retryLabel={t('retry', 'Try again')} onRetry={() => void progress.refetch?.()} />
       )}
       {problem && <p role="alert" className="mb-3 text-control text-destructive" data-testid="wo-sections-problem">{problem}</p>}
       {summaryText && <p className="mb-2 text-control text-muted-foreground">{summaryText}</p>}

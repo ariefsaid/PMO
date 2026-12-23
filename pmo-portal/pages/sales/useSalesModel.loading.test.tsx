@@ -62,7 +62,7 @@ describe('AC-NBR-001 /sales per-region loading', () => {
   it('(F) lost failed: open deals render and the Lost scope says it could not load', () => {
     reads.lost = mk({ data: undefined, isError: true });
     page('/sales?view=table&scope=Lost');
-    expect(screen.getByText("Couldn't load lost projects")).toBeInTheDocument();
+    expect(screen.getByText('Lost projects could not be loaded.')).toBeInTheDocument();
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
   });
   it('(F) lost failed on the board: deals still render', () => {
@@ -114,5 +114,38 @@ describe('AC-NBR-001 /sales phone list tail', () => {
     reads.lost = mk({});
     page('/sales?view=kanban');
     expect(screen.queryByTestId('sales-phone-list-pending')).toBeNull();
+  });
+});
+
+describe('AC-NBR-030 sales toolbar', () => {
+  it.each([false, true])('reserves the same count width while the All scope settles (desktop=%s)', (isDesktop) => {
+    desktop.value = isDesktop;
+    reads.lost = mk({ data: undefined, isPending: true, fetchStatus: 'fetching' });
+    const { unmount } = page('/sales?view=kanban');
+    const count = () => screen.getByTestId('list-page-count');
+    expect(count().textContent?.trim()).toBe('');
+    expect(count().firstElementChild).toHaveAttribute('aria-live', 'polite');
+    expect(count().firstElementChild).toHaveAttribute('aria-busy', 'true');
+    expect(count().firstElementChild).toHaveClass('inline-block', 'min-w-[15ch]');
+    unmount();
+    reads.lost = mk({});
+    page('/sales?view=kanban');
+    expect(count()).toHaveTextContent(/^1 project$/);
+    expect(count().firstElementChild).toHaveAttribute('aria-busy', 'false');
+    expect(count().firstElementChild).toHaveClass('inline-block', 'min-w-[15ch]');
+  });
+
+  it('keeps a failed count empty without announcing an ongoing load', () => {
+    reads.lost = mk({ data: undefined, isError: true });
+    page();
+    const count = screen.getByTestId('list-page-count');
+    expect(count.textContent?.trim()).toBe('');
+    expect(count.firstElementChild).toHaveAttribute('aria-busy', 'false');
+  });
+
+  it('uses plural copy once multiple projects are loaded', () => {
+    reads.open = mk({ data: { stages, projects: [...projects, { ...projects[0], id: 'p11', name: 'Second' }] } });
+    page();
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent(/^2 projects$/);
   });
 });

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { pickOption } from '@/src/test/pickCombobox';
 import { MemoryRouter } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -10,14 +11,15 @@ const h = vi.hoisted(() => ({
   role: 'Project Manager' as string,
   roster: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() },
   placements: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
-  rosterArgs: [] as unknown[],
+  rosterArgs: [] as unknown[], rosterReplacing: vi.fn(),
 }));
 vi.mock('@/src/hooks/useCrews', () => ({
   useWorkOrderRoster: (wo: string | null, date: string | null) => { h.rosterArgs.push([wo, date]); return h.roster; },
   useWorkOrderCrews: () => h.placements,
   useCrews: () => ({ data: [{ id: 'c1', code: 'CR-1', name: 'Crew one' }], isPending: false, isError: false }),
   useCrewWorkOrders: () => ({ data: [{ id: 'wo1', wo_number: 'WO-1', title: 'Pipe rack' }], isLoading: false, isError: false, refetch: vi.fn() }),
-  useCrewMutations: () => ({ roster: { mutateAsync: vi.fn() }, endRoster: { mutateAsync: vi.fn() } }),
+  useCrewSchedule: () => ({ data: [] }),
+  useCrewMutations: () => ({ roster: { mutateAsync: vi.fn() }, endRoster: { mutateAsync: vi.fn() }, rosterReplacing: { mutateAsync: h.rosterReplacing } }),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role as Role, effectiveRole: h.role as Role }) }));
 
@@ -56,6 +58,25 @@ describe('work-order roster for a date (#2528)', () => {
     expect(within(welder).getByText('2 short')).toBeInTheDocument();
     expect(within(within(crew).getByRole('row', { name: /^Foreman/ })).queryByText(/short/)).toBeNull();
     expect(within(crew).getByText('2 short in total')).toBeInTheDocument();
+  });
+
+  it('a roster ending before it starts: the browser does not stop the press, the message is at the end date, focus is there and nothing is sent', async () => {
+    h.roster = { ...h.roster, data: [] };
+    h.rosterReplacing.mockClear();
+    renderAt('/crews?view=roster&wo=wo1&date=2026-11-05');
+    const user = userEvent.setup();
+    await user.click(screen.getAllByRole('button', { name: 'Roster a crew' })[0]);
+    const dialog = within(screen.getByRole('dialog'));
+    await pickOption(dialog.getByRole('combobox', { name: /^Crew/ }), /CR-1/);
+    const to = dialog.getByLabelText(/^To/);
+    await user.type(to, '2026-11-01');
+    await user.tab();
+    const submit = dialog.getByRole('button', { name: 'Roster a crew' });
+    expect(submit.closest('form')).toHaveAttribute('novalidate');
+    await user.click(submit);
+    expect(to).toHaveAccessibleDescription(/Choose a date on or after/);
+    await waitFor(() => expect(to).toHaveFocus());
+    expect(h.rosterReplacing).not.toHaveBeenCalled();
   });
 
   it('AC-CRW-004 with no crew rostered that day it says so and offers to roster one', () => {
@@ -106,7 +127,7 @@ describe('work-order roster for a date (#2528)', () => {
     const refetch = vi.fn();
     h.placements = { data: undefined as unknown as unknown[], isPending: false, isError: true, refetch };
     renderAt('/crews?view=roster&wo=wo1&date=2026-11-05');
-    expect(screen.getByText("Couldn't load roster placements").closest('[role="alert"]')).toBeInTheDocument();
+    expect(screen.getByText('Roster placements could not be loaded.').closest('[role="alert"]')).toBeInTheDocument();
     expect(screen.queryByText('No crew has been rostered here')).toBeNull();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();
@@ -116,7 +137,7 @@ describe('work-order roster for a date (#2528)', () => {
     h.placements = { data: [], isPending: false, isError: false, refetch: vi.fn() };
     renderAt('/crews?view=roster&wo=wo1&date=2026-11-05');
     expect(screen.getByText('No crew has been rostered here')).toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load roster placements")).toBeNull();
+    expect(screen.queryByText('Roster placements could not be loaded.')).toBeNull();
   });
 
   it('#2976 a failed placements refresh keeps loaded rows visible alongside Retry', async () => {
@@ -128,7 +149,7 @@ describe('work-order roster for a date (#2528)', () => {
       refetch,
     };
     renderAt('/crews?view=roster&wo=wo1&date=2026-11-05');
-    expect(screen.getByText("Couldn't load roster placements").closest('[role="alert"]')).toBeInTheDocument();
+    expect(screen.getByText('Roster placements could not be loaded.').closest('[role="alert"]')).toBeInTheDocument();
     expect(screen.getByRole('row', { name: /Crew one/ })).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();

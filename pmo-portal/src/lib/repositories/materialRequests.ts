@@ -17,7 +17,7 @@ export { hasNoPlan, linePlanStatus, lineUsageWarning, parseUsageThresholds, draf
 
 export const materialRequestRepository = {
   list: (f: dal.MaterialRequestFilter) => wrap(() => dal.listMaterialRequests(f)),
-  page: (f: dal.MaterialRequestPageFilter, page?: number) => wrap(() => dal.listMaterialRequestPage(f, page)),
+  page: (f: dal.MaterialRequestPageFilter, page?: number, pageSize?: number) => wrap(() => pageSize ? dal.listMaterialRequestPage(f, page, pageSize) : dal.listMaterialRequestPage(f, page)),
   count: (f: dal.MaterialRequestPageFilter) => wrap(() => dal.countMaterialRequests(f)),
   listAll: (f: dal.MaterialRequestPageFilter) => wrap(() => dal.listAllMaterialRequests(f)),
   get: (id: string) => wrap(() => dal.getMaterialRequest(id)),

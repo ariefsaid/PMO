@@ -326,7 +326,7 @@ const SalesPipelineCompactList: React.FC<Pick<SalesKanbanBoardProps, 'projects' 
       {/* Whether the basis is shared by every row is unknown until the held reads land: no footnote to push meanwhile. */}
       {sharedExclusiveTaxBasis && !pendingTail && (
         <p data-testid="sales-phone-figure-context" className="mt-2 text-control text-muted-foreground">
-          {t('sales:exclusiveTaxSummary', 'excl. PPN')}
+          {t('sales:exclusiveTaxSummary', 'Amounts excl. PPN')}
         </p>
       )}
     </>

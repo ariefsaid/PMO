@@ -1,4 +1,6 @@
 import type { AttendanceRowInput, AttendanceStatus } from '@/src/lib/db/attendance';
+import { parseHourCell } from '@/src/lib/timesheet-edit';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
 
 /**
  * The roster tick screen's model (#2528, FR-CRW-009/010): one crew-wide default hours value, a per-person status
@@ -43,7 +45,7 @@ export interface TickExisting {
   reason: string | null;
 }
 
-const asText = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(Number(n)));
+const asText = (n: number | null | undefined) => (n === null || n === undefined ? '' : unitCostFieldText(String(Number(n))));
 
 /** Start from the crew's members for the day, pre-filled from any records already held. */
 export function initialTickState(members: TickMember[], existing: TickExisting[]): TickState {
@@ -72,12 +74,17 @@ export function addFollower(state: TickState, workerId: string): TickState {
   };
 }
 
-function parseHours(text: string): number | null | 'bad' {
-  const t = text.trim();
-  if (t === '') return null;
-  const n = Number(t.replace(',', '.'));
-  if (!Number.isFinite(n) || n < 0 || n > 24) return 'bad';
-  return Math.round(n * 100) / 100;
+export function parseHours(text: string): number | null | 'bad' {
+  if (text.trim() === '') return null;
+  // One hours rule for every hours field (and the timesheet cells): 0 to 24, so "," or "." is only ever a decimal mark.
+  const { value, valid } = parseHourCell(text);
+  return valid ? value : 'bad';
+}
+
+/** A typed hours value shown again in the viewer's own decimal mark ("7.5" becomes "7,5" in Indonesian). Unreadable text stays as typed. */
+export function hoursFieldText(text: string): string {
+  const read = parseHours(text);
+  return read === null || read === 'bad' ? text : unitCostFieldText(String(read));
 }
 
 /** The rows to send, or per-person errors. Any error means nothing is sent. */

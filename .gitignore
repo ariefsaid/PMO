@@ -88,3 +88,5 @@ supabase/tests/0178_anon_executable_definers.generated.inc
 
 # Browser tests write proof screenshots here on each run; they are not kept in git.
 docs/evidence/
+# Parked skills, moved here by scripts/vendor-skills.sh
+.claude/skills-parked/

@@ -17,6 +17,8 @@ import en from '@/public/locales/en/common.json';
 import id from '@/public/locales/id/common.json';
 import enSales from '@/public/locales/en/sales.json';
 import idSales from '@/public/locales/id/sales.json';
+import enUi from '@/public/locales/en/ui.json';
+import idUi from '@/public/locales/id/ui.json';
 
 const viewport = vi.hoisted(() => ({ isDesktop: true }));
 vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => viewport.isDesktop }));
@@ -133,8 +135,7 @@ describe('SalesPipeline header + funnel (AC-SP-202)', () => {
     pipelineState.data = { stages: seedStages.map((s) => ({ ...s, total_value: null })), projects: seedProjects.filter((p) => p.currency === 'USD') } as never;
     renderPage();
     expect(screen.queryByTestId('pipeline-open-value-figure')).not.toBeInTheDocument();
-    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Not available');
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent(/not available/i);
   });
   it('renders on the shared ListPage shell and keeps weighted-forecast help in the page help popover', async () => {
     renderPage();
@@ -214,7 +215,9 @@ describe('SalesPipeline header + funnel (AC-SP-202)', () => {
     const f = within(funnel);
     expect(f.getByText('Leads')).toBeInTheDocument();
     expect(f.getByText('Negotiation')).toBeInTheDocument();
-    expect(f.queryByText(/Won/)).toBeNull();
+    // The outcome links ("Won 1 all time") sit on the summary's title line, so check there is no Won or Lost stage.
+    expect(f.queryByText(/^Won$/)).toBeNull();
+    expect(f.queryByText(/^Lost$/)).toBeNull();
   });
 
   it('AC-1117: the weighted total test id is preserved and sums only the open stages', () => {
@@ -286,8 +289,8 @@ describe('SalesPipeline phone stage list (AC-S24-001)', () => {
 // only changed paint, so it adds no behaviour to prove here.
 describe.each(['en', 'id'] as const)('SalesPipeline AC-S24-004 synthetic pipeline in %s', (locale) => {
   const word = locale === 'id'
-    ? { stage: 'Tahap pipeline', search: 'Cari proyek', empty: 'Tidak ada proyek pada tahap ini', clear: 'Hapus filter', lost: /Kalah/, summary: /Ringkasan pipeline/i, caption: 'Nilai tidak termasuk PPN · % = peluang menang', chance: /Peluang untuk menang 10%; % Go 10%, % Get 100%/ }
-    : { stage: 'Pipeline stage', search: 'Search projects', empty: 'No projects in this stage', clear: 'Clear filters', lost: /Lost/, summary: /Pipeline summary/i, caption: 'Amounts excl. PPN · % = chance to win', chance: /Chance to win 10%; % Go 10%, % Get 100%/ };
+    ? { stage: 'Tahap pipeline', search: 'Cari proyek', empty: 'Tidak ada proyek pada tahap ini', clear: 'Hapus semua filter', lost: /Kalah/, summary: /Ringkasan pipeline/i, caption: 'Nilai tidak termasuk PPN · % = peluang menang', chance: /Peluang untuk menang 10%; % Go 10%, % Get 100%/ }
+    : { stage: 'Pipeline stage', search: 'Search projects', empty: 'No projects in this stage', clear: 'Clear all filters', lost: /Lost/, summary: /Pipeline summary/i, caption: 'Amounts excl. PPN · % = chance to win', chance: /Chance to win 10%; % Go 10%, % Get 100%/ };
   const stages = [
     { status: 'Leads', count: 1, total_value: 1_250_000_000_000, win_probability: 0.1, weighted_value: 125_000_000_000 },
     { status: 'PQ Submitted', count: 1, total_value: 800_000, win_probability: 0.25, weighted_value: 200_000 },
@@ -305,7 +308,7 @@ describe.each(['en', 'id'] as const)('SalesPipeline AC-S24-004 synthetic pipelin
 
   const renderLocalized = async (initialPath: string) => {
     const i18n = i18next.createInstance();
-    await i18n.init({ lng: locale, fallbackLng: 'en', defaultNS: 'common', ns: ['common', 'sales'], resources: { en: { common: en, sales: enSales }, id: { common: id, sales: idSales } } });
+    await i18n.init({ lng: locale, fallbackLng: 'en', defaultNS: 'common', ns: ['common', 'sales', 'ui'], resources: { en: { common: en, sales: enSales, ui: enUi }, id: { common: id, sales: idSales, ui: idUi } } });
     return render(
       <I18nextProvider i18n={i18n}>
         <ImpersonationProvider realRole="Admin">
@@ -384,7 +387,7 @@ describe('SalesPipeline states (AC-SP-203)', () => {
   it('AC-SP-203: error renders an alert + Retry that calls refetch', async () => {
     pipelineState.isError = true; pipelineState.data = undefined;
     renderPage();
-    expect(await findPageAnnouncement('alert', /Couldn't load the sales pipeline/i)).toHaveTextContent(/Couldn't load the sales pipeline/i);
+    expect(await findPageAnnouncement('alert', /The sales pipeline could not be loaded/i)).toHaveTextContent(/The sales pipeline could not be loaded/i);
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(pipelineState.refetch).toHaveBeenCalled();
   });
@@ -448,8 +451,8 @@ describe('SalesPipeline view toggle (AC-SP-206) + kanban default (AC-SP-204)', (
     await userEvent.click(screen.getByRole('tab', { name: /Table/i }));
     // table view: opportunity rows present
     expect(screen.getByText('Northwind ERP Rollout')).toBeInTheDocument();
-    // win% progressbar with aria-label
-    expect(screen.getAllByRole('progressbar').length).toBeGreaterThan(0);
+    // The win percent is a labelled figure in the table row.
+    expect(screen.getAllByLabelText(/% Go/).length).toBeGreaterThan(0);
   });
 
   it('I3: the data-less "Decision" column of em-dashes is omitted from the table', async () => {
@@ -501,7 +504,7 @@ describe('SalesPipeline All scope and result count', () => {
     ];
     renderPage('/sales?view=table');
 
-    expect(screen.getByRole('tab', { name: /^All$/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^All\s*\d*$/i })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Open project')).toBeInTheDocument();
     expect(screen.getByText('Won project')).toBeInTheDocument();
     expect(screen.getByText('Lost project')).toBeInTheDocument();
@@ -509,7 +512,8 @@ describe('SalesPipeline All scope and result count', () => {
 
     const search = screen.getByRole('searchbox', { name: /search projects/i });
     await user.type(search, 'Won project');
-    expect(screen.getByText('Showing 1 of 3 projects')).toBeInTheDocument();
+    // The footer carries the filtered count; the page no longer draws a count line above the table.
+    expect(screen.getByTestId('list-page-footer-count')).toHaveTextContent('Showing 1–1 of 1');
     expect(screen.queryByText('Open project')).not.toBeInTheDocument();
     expect(screen.queryByText('Lost project')).not.toBeInTheDocument();
 
@@ -518,7 +522,8 @@ describe('SalesPipeline All scope and result count', () => {
     expect(screen.getByText('Won project')).toBeInTheDocument();
     expect(screen.queryByText('Open project')).not.toBeInTheDocument();
     expect(screen.queryByText('Lost project')).not.toBeInTheDocument();
-    expect(screen.getByText('1 project')).toBeInTheDocument();
+    expect(screen.getByTestId('list-page-footer-count')).toHaveTextContent('Showing 1–1 of 1');
+    expect(screen.getByText('1 project', { selector: 'span[aria-live="polite"]' })).toHaveAttribute('aria-busy', 'false');
   });
 });
 
@@ -599,7 +604,7 @@ describe('SalesPipeline Board has no scope (#682 Director ruling)', () => {
     expect(new URLSearchParams(probe.dataset.search).get('scope')).toBeNull();
 
     await userEvent.click(screen.getByRole('tab', { name: /^Table$/i }));
-    expect(screen.getByRole('tab', { name: /^All$/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^All\s*\d*$/i })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Coastal Depot Bid')).toBeInTheDocument();
   });
 
@@ -614,7 +619,7 @@ describe('SalesPipeline Board has no scope (#682 Director ruling)', () => {
     expect(screen.getByText('Coastal Depot Bid')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('tab', { name: /^Table$/i }));
-    expect(screen.getByRole('tab', { name: /^All$/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^All\s*\d*$/i })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Northwind ERP Rollout')).toBeInTheDocument();
     expect(screen.getByText('Coastal Depot Bid')).toBeInTheDocument();
   });
@@ -660,11 +665,11 @@ describe('SalesPipeline table zero-match', () => {
     expect(screen.getByText('Coastal Depot Bid')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Search projects/i), 'no-such-deal');
     // Lost projects DO exist — the search excluded them, so the scope-empty copy would be false.
-    expect(await screen.findByText(/No projects match your search/i)).toBeInTheDocument();
+    expect(await screen.findByText(/No projects match these filters/i)).toBeInTheDocument();
     expect(screen.queryByText(/No lost projects/i)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Clear filters/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Clear all filters/i }));
     expect(screen.getByText('Northwind ERP Rollout')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /^All$/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^All\s*\d*$/i })).toHaveAttribute('aria-selected', 'true');
   });
 });
 
@@ -846,7 +851,9 @@ describe('SalesPipeline subtraction (SUB-H)', () => {
     await userEvent.click(screen.getByRole('tab', { name: /^Table$/i }));
     const row = screen.getByText('Northwind ERP Rollout').closest('tr')!;
     const r = within(row as HTMLElement);
-    expect(r.getByText(/excl\. tax/i)).toBeInTheDocument();
+    // The note under the summary says it once, so the row repeats nothing.
+    expect(screen.getByText('Amounts excl. PPN · % = chance to win')).toBeInTheDocument();
+    expect(r.queryByText(/excl\. tax/i)).toBeNull();
     expect(r.queryByText(/11%/)).toBeNull();
   });
 
@@ -976,9 +983,8 @@ describe('SalesPipeline stage band: one scale, counts out of the money row', () 
     const caption = screen.getByTestId('pipeline-open-count');
     expect(caption).toHaveTextContent('3 projects');
     expect(screen.getByTestId('pipeline-open-value')).toContainElement(caption);
-    // The figure sits in its own tile, with the count in the tile footer, outside the figure.
-    expect(caption.closest('[data-kpi-footer]')).not.toBeNull();
-    expect(figure.closest('[data-kpi-figure]')).not.toBeNull();
+    // The figure sits in its own cell of the shared figure strip, with the count as its caption, outside the figure.
+    expect(figure.contains(caption)).toBe(false);
   });
 });
 

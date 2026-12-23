@@ -189,7 +189,7 @@ describe('Financial statements company scope (AC-007)', () => {
     await client.invalidateQueries({ queryKey: ['financial-statements', 'mapped-project-name'] });
 
     await waitFor(() => expect(projectGetSpy).toHaveBeenCalledTimes(2));
-    const errorTitle = await screen.findByText("Couldn't load the selected project's name");
+    const errorTitle = await screen.findByText("The selected project's name could not be loaded.");
     const error = errorTitle.closest('[role="alert"]') as HTMLElement | null;
     expect(error).not.toBeNull();
     expect(screen.getByRole('combobox', { name: 'Scope' })).toHaveValue(projectId);
@@ -249,7 +249,7 @@ describe('Financial statements company scope (AC-007)', () => {
     expect(screen.queryByText('Current native row')).not.toBeInTheDocument();
     expect(screen.queryByText('private project lookup failure')).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Scope' })).toHaveValue(projectId);
-    const projectNameErrorTitle = await screen.findByText("Couldn't load the selected project's name");
+    const projectNameErrorTitle = await screen.findByText("The selected project's name could not be loaded.");
     const projectNameError = projectNameErrorTitle.closest('[role="alert"]') as HTMLElement | null;
     expect(projectNameError).not.toBeNull();
     expect(within(projectNameError!).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
@@ -465,7 +465,7 @@ describe('Financial statements company scope (AC-007)', () => {
   it('AC-008 support: initial read error hides backend detail and Retry restores the report', async () => {
     readSpy.mockRejectedValueOnce(new Error('Private backend details must stay hidden.'));
     renderPage();
-    expect(await screen.findByText("Couldn't load financial statements")).toBeVisible();
+    expect(await screen.findByText('Financial statements could not be loaded.')).toBeVisible();
     expect(screen.queryByText('Private backend details must stay hidden.')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Current native row')).toBeVisible();

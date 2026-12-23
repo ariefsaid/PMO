@@ -246,6 +246,14 @@ describe('AgentCostMetrics', () => {
     expect(screen.getByTestId('figures-hidden')).toHaveTextContent('Cost per run and latency need recorded run statistics.');
   });
 
+  it('an unknown figure stays on its tile as a dash with "Unknown", and the page line names the reason', () => {
+    render(<AgentCostMetrics {...defaultProps} runStatsRows={[]} />);
+    const tile = screen.getByText('Latency (p95, max)').closest('[data-testid="stat-tile"]') as HTMLElement;
+    expect(tile).toHaveTextContent('—');
+    expect(tile).toHaveTextContent('Unknown');
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('unknown');
+  });
+
   // ── Chart graceful single-month fallback ─────────────────────────────────
 
   it('renders a graceful placeholder (no chart) when summaryRows span only one month', () => {

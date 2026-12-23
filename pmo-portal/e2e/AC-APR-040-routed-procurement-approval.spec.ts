@@ -115,6 +115,9 @@ test('AC-APR-040 a within-budget request is decided by the project approver, and
   const decision = page.getByRole('button', { name: 'Approve', exact: true });
   await expect(evidence).toBeVisible();
   await expect(decision).toBeVisible();
+  await page.getByTestId('record-header').getByRole('button', { name: 'More procurement actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Return' })).toBeVisible();
+  await page.keyboard.press('Escape');
   // The oracle is that the budget evidence is reached BEFORE the decision (read, then approve).
   // Measured on the same semantic elements the locators above resolve — the redesign re-levelled
   // "Budget impact" from h3 to h2, so a tag-scoped query would assert nothing at all.

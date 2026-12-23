@@ -5,7 +5,6 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { renderWithQueryClient } from '@/test/renderWithQueryClient';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
-import { formatCurrency } from '@/src/lib/format';
 
 const state = vi.hoisted(() => ({
   role: 'Project Manager',
@@ -34,7 +33,7 @@ const state = vi.hoisted(() => ({
   budgetPositionPending: false,
   budgetPositionError: false,
   budgetPositionRefetch: vi.fn(),
-  billing: { contractLines: [] as unknown[] },
+  billing: { contractLines: [] } as { contractNet?: number; contractLines: unknown[] },
   boqItems: [] as unknown[],
   tasks: [] as unknown[],
   taskReads: [] as string[],
@@ -94,7 +93,7 @@ vi.mock('@/src/hooks/useProcurements', () => ({
   useProjectProcurements: () => ({ data: state.procurements, isPending: state.procurementsPending, isError: state.procurementsError, refetch: state.procurementsRefetch }),
   useProjectCommittedSpend: () => ({ data: 0, otherCurrencies: [], commitmentSource: 'pmo', ledgerBasis: 'erp', ownershipPending: false, ownershipError: false, isPending: false, isError: false, refetch: vi.fn() }),
 }));
-vi.mock('@/src/hooks/useProgressBilling', () => ({ useBoqItems: () => ({ data: state.boqItems, isPending: false, isError: false, refetch: vi.fn() }), useProjectBilling: () => ({ data: state.billing, isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useProgressBilling', () => ({ useBoqItems: () => ({ data: state.boqItems, isPending: false, isError: false, refetch: vi.fn() }), useProjectBilling: () => ({ data: { contractNet: 1_000, ...state.billing }, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useTasks', () => ({ useTasks: (id: string) => { if (id) state.taskReads.push(id); return { data: state.tasks, isPending: false, isError: false, refetch: vi.fn() }; } }));
 vi.mock('../ProjectProfitLossSection', () => ({ default: () => null }));
 
@@ -107,7 +106,7 @@ import { MyOpenTasks } from '../ProjectActivity';
 
 const project = (overrides: Omit<Partial<ProjectWithRefs>, 'contract_value'> & { contract_value?: number | null } = {}) => ({
   id: 'p1', status: 'Ongoing Project', currency: 'USD', contract_value: 1_000,
-  contract_date: '2026-10-10', tax_treatment: null,
+  contract_date: '2026-10-10', tax_treatment: 'exclusive', tax_amount: 0,
   ...overrides,
 }) as ProjectWithRefs;
 
@@ -695,7 +694,6 @@ describe('contract billing block', () => {
     };
     renderWithQueryClient(<MemoryRouter><MoneyBlock project={project({ currency: 'IDR', contract_value: 10000, tax_treatment: 'exclusive' })} /></MemoryRouter>);
 
-    expect(screen.getByTestId('contract-value-amount')).toHaveTextContent('10,000');
     await userEvent.click(screen.getByText('Details', { exact: true }));
     expect(screen.getByRole('heading', { name: 'Contract invoice position · IDR' })).toBeInTheDocument();
     expect(screen.getByText('Invoiced against contract').parentElement).toHaveTextContent('2,900');
@@ -717,14 +715,38 @@ describe('contract billing block', () => {
 
     renderWithQueryClient(<MemoryRouter><MoneyBlock project={project()} /></MemoryRouter>);
     expect(screen.getByRole('heading', { name: 'Money position' })).toBeInTheDocument();
-    // One row of figures, contract first: each figure sits with its own label, a stage carries its share of the contract.
-    const figure = (label: string) => screen.getByText(label, { selector: 'dt *' }).closest('div') as HTMLElement;
+    // The contract value is a header fact; the panel holds the client's four figures: each figure sits with its own label, a stage carries its share of the contract.
+    const figure = (label: string) => screen.getByText(label, { exact: true }).closest('[data-testid^="money-figure-"]') as HTMLElement;
     expect(screen.queryAllByRole('progressbar')).toHaveLength(0);
-    expect(screen.getByTestId('contract-value-amount')).toHaveTextContent(formatCurrency(1_000, 'USD'));
     expect(figure('In work orders')).toHaveTextContent(/\$500.*50% of contract/);
     expect(figure('Delivered')).toHaveTextContent(/\$400.*40% of contract/);
     expect(figure('Invoiced')).toHaveTextContent(/\$250.*25% of contract/);
     expect(figure('Paid')).toHaveTextContent(/\$200.*20% of contract.*Received \$150/);
+  });
+
+  it.each([
+    // Items worth 1,000 on a 7,800,000 contract once read "7700% of contract".
+    ['add up to less than the approved value: the approved value', 5_000, 5_000, '5% of contract', /Contract items add up to \$1,000 so far.*approved contract value/],
+    ['equal the approved value', 1_000, 1_000, '25% of contract', null],
+    ['add up to more than the approved value: the items', 500, 500, '25% of contract', /Contract items add up to \$1,000\. The shares above use that total/],
+    ['are the only value recorded', null, 0, null, /Contract items add up to \$1,000\. The shares above use that total/],
+  ])('takes each share of the contract when its items %s', (_case, contractValue, contractNet, share, note) => {
+    state.boqItems = [{ id: 'boq-1', quantity: 10, rate: 100 }];
+    state.billing = { contractNet, contractLines: [] };
+    state.finances = { contract_invoiced: '250', invoices: [usdBucket()], cash_received: null, actuals: null };
+    renderMoneyPosition(project({ contract_value: contractValue }));
+    expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent(share ?? /^Invoiced\$250\$250$/);
+    if (note) expect(screen.getByText(note)).toBeInTheDocument();
+    else expect(screen.queryByText(/Contract items add up to/)).not.toBeInTheDocument();
+  });
+
+  it('takes work-order shares of an inclusive contract from its value before tax, and invoiced shares from its value with tax', () => {
+    state.boqItems = [{ id: 'boq-1', quantity: 10, rate: 100 }];
+    state.billing = { contractNet: 5_000, contractLines: [{ allocations: [{ boqItemId: 'boq-1', quantity: 5, acceptedQuantity: 4 }] }] };
+    state.finances = { contract_invoiced: '555', invoices: [usdBucket({ invoiced: '555.00', settled: '555.00', outstanding: '0.00' })], cash_received: null, actuals: null };
+    renderMoneyPosition(project({ contract_value: 5_550, tax_treatment: 'inclusive', tax_amount: 550 }));
+    expect(screen.getByTestId('money-figure-ordered')).toHaveTextContent('10% of contract');
+    expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent('10% of contract');
   });
 
   it('AC-SET-001 #2204 Money position leaves Invoiced and Paid out when the projection has two currency buckets', async () => {
@@ -742,12 +764,11 @@ describe('contract billing block', () => {
     };
 
     renderMoneyPosition();
-    const strip = screen.getByLabelText('Contract to payment');
+    const strip = screen.getByRole('region', { name: /Money position/ });
     expect(within(strip).queryByText('Invoiced')).not.toBeInTheDocument();
     expect(within(strip).queryByText('Paid')).not.toBeInTheDocument();
     expect(screen.queryByText('$250')).not.toBeInTheDocument();
-    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByText('Why'));
-    expect(screen.getByText('Invoiced and paid are left out because the invoices are not all in the project currency.')).toBeInTheDocument();
+    expect(screen.getByText(/Invoiced and paid are left out because the invoices are not all in the project currency/i)).toBeInTheDocument();
   });
 
   it('AC-SET-004 #2204 an unknown invoice balance does not hide or invent receipt cash', () => {
@@ -759,10 +780,11 @@ describe('contract billing block', () => {
       actuals: { currency: 'USD', total: '100.00', as_of: null, excludes_restricted_rows: false, categories: [] },
     };
     renderMoneyPosition();
-    const strip = screen.getByLabelText('Contract to payment');
-    expect(within(strip).getByText('Invoiced').closest('div')).toHaveTextContent('$250');
+    const strip = screen.getByRole('region', { name: /Money position/ });
+    expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent('$250');
     expect(within(strip).queryByText('Paid')).not.toBeInTheDocument();
-    expect(screen.getByTestId('money-lead-cash')).toHaveTextContent('Received$65');
+    // Paid is unknown, so the receipt cash is a figure of its own.
+    expect(screen.getByTestId('money-figure-received')).toHaveTextContent('$65');
     expect(screen.getByTestId('figures-hidden')).toHaveTextContent('Paid');
   });
 
@@ -778,9 +800,8 @@ describe('contract billing block', () => {
     };
 
     renderMoneyPosition();
-    const strip = screen.getByLabelText('Contract to payment');
-    expect(within(strip).getByText('Invoiced').closest('div')!).toHaveTextContent('$275');
-    const paidRow = within(strip).getByText('Paid').closest('div')!;
+    expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent('$275');
+    const paidRow = screen.getByTestId('money-figure-paid');
     expect(paidRow).toHaveTextContent('$0');
     expect(paidRow).not.toHaveTextContent('-');
   });
@@ -796,11 +817,10 @@ describe('contract billing block', () => {
       actuals: { currency: 'USD', total: '100.00', as_of: null, excludes_restricted_rows: false, categories: [] },
     };
 
-    renderMoneyPosition(project({ contract_value: 1_000, tax_treatment: 'exclusive' }));
-    const strip = screen.getByLabelText('Contract to payment');
-    expect(within(strip).getByText('Invoiced').closest('div')!).toHaveTextContent('$1,110');
-    expect(within(strip).getByText('Paid').closest('div')!).toHaveTextContent('$1,110');
-    expect(within(strip).getByText('Invoiced').closest('div')).toHaveTextContent('111% of contract');
+    renderMoneyPosition(project({ contract_value: 1_000, tax_treatment: 'exclusive', tax_amount: 110 }));
+    expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent('$1,110');
+    expect(screen.getByTestId('money-figure-paid')).toHaveTextContent('$1,110');
+    expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent('100% of contract');
   });
 
   it('AC-SET-005 #2204 shows the Paid share when the contract value is on the same gross basis', () => {
@@ -814,8 +834,8 @@ describe('contract billing block', () => {
       actuals: { currency: 'USD', total: '100.00', as_of: null, excludes_restricted_rows: false, categories: [] },
     };
 
-    renderMoneyPosition(project({ contract_value: 1_110, tax_treatment: 'inclusive' }));
-    expect(screen.getByText('Paid').closest('div')).toHaveTextContent('50% of contract');
+    renderMoneyPosition(project({ contract_value: 1_110, tax_treatment: 'inclusive', tax_amount: 110 }));
+    expect(screen.getByTestId('money-figure-paid')).toHaveTextContent('50% of contract');
   });
 
   it('explains settled invoice value that has no matched receipt and links to matching', () => {
@@ -833,37 +853,6 @@ describe('contract billing block', () => {
     expect(screen.getByRole('link', { name: 'Match payments' })).toHaveAttribute('href', '/finance/receivables?view=payments');
   });
 
-  it('AC-FX-011: shows the contract equivalent using the project contract date', () => {
-    state.finances = {
-      contract_invoiced: '100', remaining_to_invoice: '900', invoices: [],
-      cash_received: { state: 'known', buckets: [{ currency: 'USD', amount: '0' }] },
-    };
-
-    renderWithQueryClient(<MemoryRouter><MoneyBlock project={project()} /></MemoryRouter>);
-    expect(screen.getAllByText('≈ IDR 16,300,000 (using IDR 16,300 rate)').length).toBeGreaterThan(0);
-    expect(state.fxRateCalls).toContainEqual(['USD', 'IDR', '2026-10-10', true]);
-  });
-
-  it('AC-FX-011: shows no contract equivalent when the date is missing or the contract is already IDR', () => {
-    state.finances = {
-      contract_invoiced: '100', remaining_to_invoice: '900', invoices: [],
-      cash_received: { state: 'known', buckets: [{ currency: 'USD', amount: '0' }] },
-    };
-    const withoutContractDate = renderWithQueryClient(
-      <MemoryRouter><MoneyBlock project={project({ contract_date: null })} /></MemoryRouter>,
-    );
-    expect(screen.queryByText(/JISDOR|No JISDOR rate/i)).not.toBeInTheDocument();
-    expect(state.fxRateCalls).toContainEqual(['USD', 'IDR', null, false]);
-    withoutContractDate.unmount();
-
-    state.fxRateCalls = [];
-    renderWithQueryClient(
-      <MemoryRouter><MoneyBlock project={project({ currency: 'IDR' })} /></MemoryRouter>,
-    );
-    expect(screen.queryByText(/JISDOR/)).not.toBeInTheDocument();
-    expect(state.fxRateCalls).toContainEqual(['USD', 'IDR', '2026-10-10', false]);
-  });
-
   it('omits unknown received values and offers Match payments in the hidden-figure reasons', async () => {
     state.finances = {
       contract_invoiced: '100',
@@ -875,7 +864,6 @@ describe('contract billing block', () => {
 
     renderMoneyPosition(project({ contract_value: null }));
     expect(screen.getByText('Money position')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Match payments' })).not.toBeInTheDocument();
     // C4: an unknown cash figure is left out (no label with a placeholder value); the reason is said once.
     expect(screen.queryByText('Cash received', { exact: true })).not.toBeInTheDocument();
     expect(screen.queryByText(/Unavailable|Not available/)).not.toBeInTheDocument();
@@ -883,11 +871,10 @@ describe('contract billing block', () => {
     expect(screen.queryByText('Outstanding', { exact: true })).not.toBeInTheDocument();
     const hidden = screen.getByTestId('figures-hidden');
     // The panel names its own figures it cannot compute yet, beside the ones it shows.
-    expect(hidden).toHaveTextContent('Not shown yet: Contract, In work orders, Delivered, Paid, Gross margin, Cash received · Why');
-    await userEvent.click(within(hidden).getByText('Why'));
-    expect(screen.getByText('Paid is left out until every invoice balance is known.')).toBeInTheDocument();
-    expect(screen.getByText('Receipt-backed cash is not available yet.')).toBeInTheDocument();
-    expect(screen.getByText('Contract value is not recorded.')).toBeInTheDocument();
+    expect(hidden).toHaveTextContent(/figures? hidden: Contract, In work orders, Delivered, Paid, Gross margin, Cash received/);
+    expect(screen.getByText(/Paid is left out until every invoice balance is known/i)).toBeInTheDocument();
+    expect(screen.getByText(/Receipt-backed cash is not available yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/Contract value is not recorded/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Match payments' })).toHaveAttribute('href', '/finance/receivables?view=payments');
   });
 });
@@ -908,8 +895,7 @@ describe('overview restructure rulings (L5/L6/L10/C4/L12)', () => {
     expect(within(money).queryByText('Spent vs budget')).not.toBeInTheDocument();
     expect(within(money).queryByText('Gross margin')).not.toBeInTheDocument();
     expect(within(money).queryByText(/Unavailable/)).not.toBeInTheDocument();
-    const hidden = screen.getByTestId('figures-hidden');
-    await userEvent.click(within(hidden).getByText('Why'));
+    expect(screen.getByTestId('figures-hidden')).toBeInTheDocument();
     expect(screen.getByText(/Gross margin is left out/)).toBeInTheDocument();
     expect(within(money).getByTestId('money-lead-cash')).toBeInTheDocument();
   });
@@ -926,7 +912,7 @@ describe('overview restructure rulings (L5/L6/L10/C4/L12)', () => {
     renderWithQueryClient(<MemoryRouter><MoneyBlock project={project()} /></MemoryRouter>);
     const money = screen.getByRole('region', { name: /Money position/ });
     expect(within(money).getByText('Gross margin')).toBeInTheDocument();
-    expect(within(money).getByText('$230')).toBeInTheDocument();
+    expect(within(money).getAllByText('$230')[0]).toBeInTheDocument();
     expect(within(money).queryByText(/\.00/)).not.toBeInTheDocument();
   });
 
@@ -934,13 +920,11 @@ describe('overview restructure rulings (L5/L6/L10/C4/L12)', () => {
     state.finances = { contract_invoiced: '100', remaining_to_invoice: '900', invoices: [],
       cash_received: { state: 'incomplete', buckets: [], receipt_count: 1, reasons: ['allocation-unreported'] } };
     const first = renderMoneyPosition();
-    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByText('Why'));
     expect(screen.getAllByText(/receipts not allocated to invoices/).length).toBeGreaterThan(0);
     first.unmount();
     state.finances = { contract_invoiced: '100', remaining_to_invoice: '900', invoices: [],
       cash_received: { state: 'unavailable', buckets: [], reason: 'invalid-reading' } };
     renderMoneyPosition();
-    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByText('Why'));
     expect(screen.getAllByText(/receipt reading not verified/).length).toBeGreaterThan(0);
   });
 
@@ -976,7 +960,7 @@ describe('overview restructure rulings (L5/L6/L10/C4/L12)', () => {
     // #design-1115: the card leads with its answer, and a phase past its target says "late", never "overdue".
     expect(within(block).getByText('Current phase: Design')).toBeInTheDocument();
     expect(within(block).queryByText(/overdue/)).not.toBeInTheDocument();
-    expect(within(block).getByRole('cell', { name: '25%' })).toBeInTheDocument();
+    expect(within(block).getByRole('cell', { name: /Design 25% of project/ })).toBeInTheDocument();
   });
 
   it('AC-TREE-108: the phase row counts work linked through an active task group once', () => {
@@ -1043,8 +1027,8 @@ describe('project phase and budget feature floor', () => {
 
     renderWithQueryClient(<ToastProvider><MemoryRouter><DeliveryBlock projectId="p1" /></MemoryRouter></ToastProvider>);
 
-    expect(await screen.findByTestId('phase-read-details')).toHaveTextContent('Current phase');
-    expect(screen.getByRole('region', { name: 'Phase timeline' })).toHaveTextContent('Design');
+    await screen.findByTestId('phase-read-details');
+    expect(screen.getByRole('region', { name: 'Phase timeline' })).toHaveTextContent('Current phase: Design');
     expect(screen.getByRole('cell', { name: '1 of 2' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Approve drawings' })).toHaveAttribute('href', '/projects/p1/tasks?open=blocked-1');
     expect(screen.queryByRole('button', { name: 'Update phases' })).not.toBeInTheDocument();
@@ -1058,7 +1042,7 @@ describe('project phase and budget feature floor', () => {
     renderWithQueryClient(<MemoryRouter><CostBlock project={project()} /></MemoryRouter>);
 
     expect(await screen.findByText(/Left after open orders \$5/)).toBeInTheDocument();
-    expect(screen.getByText(/Spent \$95 of \$100/)).toBeInTheDocument();
+    expect(screen.getByTestId('budget-total-row')).toHaveTextContent(/\$100.*\$95.*\$5 left/);
     expect(screen.getByText('At risk')).toBeInTheDocument();
   });
 });

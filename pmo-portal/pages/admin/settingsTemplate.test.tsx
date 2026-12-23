@@ -10,7 +10,7 @@ vi.mock('@/src/components/admin/ModuleGate', () => ({ ModuleGate: ({ children }:
 vi.mock('@/src/components/admin/OrgSwitchSetting', () => ({ OrgSwitchSetting: () => <p>switch</p> }));
 vi.mock('@/src/components/integrations/IntegrationsView', () => ({ IntegrationsView: () => <p>integrations view</p> }));
 vi.mock('@/src/components/feedback/FeedbackSurveysSetting', () => ({ FeedbackSurveysSetting: () => <p>surveys</p> }));
-vi.mock('@/src/components/emailNotifications/EmailNotificationsSetting', () => ({ EmailNotificationsSetting: () => <p>email</p> }));
+vi.mock('@/src/components/emailNotifications/ScheduledReportsSetting', () => ({ ScheduledReportsSetting: () => <p>scheduled reports</p> }));
 vi.mock('@/src/components/stock/TransferModeSettings', () => ({ TransferModeSettings: () => <p>transfer</p> }));
 vi.mock('@/src/components/finance/DoneNotClaimedReminder', () => ({ DoneNotClaimedReminder: () => <p>reminder</p> }));
 vi.mock('./IdleCostScopeField', () => ({ default: () => <p>idle</p> }));
@@ -19,6 +19,8 @@ vi.mock('./AccountingStatus', () => ({ default: () => <p>AccountingStatus</p> })
 const accountingModules = vi.hoisted(() => ({ budgetLoaded: false }));
 vi.mock('./BudgetAccountMap', () => { accountingModules.budgetLoaded = true; return { default: () => <p>BudgetAccountMap</p> }; });
 vi.mock('./CostDisciplines', () => ({ default: () => <p>CostDisciplines</p> }));
+vi.mock('./CostCategories', () => ({ default: () => <p>CostCategories</p> }));
+vi.mock('./CostCategoryMapping', () => ({ default: () => <p>CostCategoryMapping</p> }));
 vi.mock('./DailyReportValidateRoles', () => ({ default: () => <p>DailyReportValidateRoles</p> }));
 vi.mock('./ExpenseAccountMap', () => ({ default: () => <p>ExpenseAccountMap</p> }));
 vi.mock('./IssueClosingReportSettings', () => ({ default: () => <p>IssueClosingReportSettings</p> }));
@@ -86,6 +88,6 @@ describe('administration sections render inside the settings template', () => {
   it('People', () => { const { container } = render(<MemoryRouter><PeoplePanel {...props} /></MemoryRouter>); inTemplate(container); expect(screen.getByTestId('administration-panel-people')).toBeInTheDocument(); });
   it('Accounting', () => { const { container } = render(<MemoryRouter><AccountingPanel {...props} /></MemoryRouter>); inTemplate(container); expect(container.querySelector('#accounting-tax')).not.toBeNull(); });
   it('Projects', () => { const { container } = render(<MemoryRouter><ProjectsPanel {...props} /></MemoryRouter>); inTemplate(container); expect(container.querySelector('#projects-site')).not.toBeNull(); });
-  it('Integrations', () => { const { container } = render(<MemoryRouter><IntegrationsPanel {...props} /></MemoryRouter>); inTemplate(container); expect(screen.getByText('integrations view')).toBeInTheDocument(); });
+  it('Integrations', () => { const { container } = render(<MemoryRouter><IntegrationsPanel {...props} /></MemoryRouter>); inTemplate(container); expect(screen.getByText('integrations view')).toBeInTheDocument(); expect(screen.getByText('scheduled reports').closest('[data-settings-section]')).not.toBeNull(); });
   it('Modules', () => { const { container } = render(<OrgModules />); inTemplate(container); expect(screen.getByRole('region', { name: 'Stock' })).toBeInTheDocument(); });
 });

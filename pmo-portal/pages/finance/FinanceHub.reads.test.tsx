@@ -1,7 +1,7 @@
 /** Read count (#3014 overnight round): what waits for the viewer comes from the ONE home snapshot read, never ten list reads. */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
@@ -29,7 +29,7 @@ beforeEach(resetReads);
 afterEach(cleanup);
 
 describe('Finance page reads', () => {
-  it('holds secondary finance and accounting reads until the first figures resolve', async () => {
+  it('E02-REQ-02 position, purchase and payables reads start while the figures read is held; accounting and waiting reads still wait for it', async () => {
     let release!: (result: { data: null; error: { message: string } }) => void;
     const original = countingSupabase.rpc;
     const rpc = vi.spyOn(countingSupabase, 'rpc').mockImplementation((name) => {
@@ -40,12 +40,12 @@ describe('Finance page reads', () => {
     try {
       open('Finance', true);
       await waitFor(() => expect(readLog).toContain('rpc:get_finance_hub_figures'));
-      expect(readLog).not.toContain('sales_invoices');
+      await waitFor(() => expect(readLog).toContain('sales_invoices'));
+      await waitFor(() => expect(readLog).toContain('procurements'));
       expect(readLog).not.toContain('budget_versions');
       expect(readLog).not.toContain('rpc:my_home_needs');
       release({ data: null, error: { message: 'offline' } });
       await waitFor(() => expect(readLog).toContain('rpc:my_home_needs'));
-      await waitFor(() => expect(readLog).toContain('sales_invoices'));
     } finally { rpc.mockRestore(); }
   });
 
@@ -74,4 +74,19 @@ describe('Finance page reads', () => {
     expect(readLog).not.toContain('rpc:my_home_needs');
     for (const list of WAITING_LISTS) expect(readLog, list).not.toContain(list);
   });
+  it.each(['Admin', 'Finance'])('%s sees no setup card, and only Admin gets the Administration link', async (as) => {
+    open(as);
+    await waitFor(() => expect(readLog).toContain('rpc:my_home_needs'));
+    expect(screen.queryByRole('region', { name: 'Setup workflows' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Enable setup workflows' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Work order import and opening balances' })).toBeNull();
+    const link = screen.queryByRole('link', { name: 'Set up in Administration' });
+    if (as === 'Admin') {
+      expect(link).toHaveAttribute('href', '/administration/setup-workflows');
+      // A gear icon with the visible words beside it, in the header.
+      expect(link?.querySelector('svg')).not.toBeNull();
+      expect(link).toHaveTextContent('Set up in Administration');
+    } else expect(link).toBeNull();
+  });
+
 });

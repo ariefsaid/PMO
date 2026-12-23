@@ -28,7 +28,7 @@
   },
   "error": {
     "retry": "Coba lagi",
-    "title": "Gagal memuat pekerjaan dalam tangan"
+    "title": "Pekerjaan dalam tangan tidak dapat dimuat."
   },
   "help": {
     "backlog": "Bulan backlog per baris adalah Sisa tagihan dibagi laju penagihan baris tersebut. Bulan pekerjaan dalam tangan membagi pekerjaan dalam tangan dalam mata uang organisasi dengan kapasitas bulanan dari Admin; mata uang lain tidak dikonversi atau dimasukkan.",
@@ -101,13 +101,14 @@
   "titleManaged": "Pekerjaan saya dalam tangan",
   "managedScope": "Angka ini hanya mencakup proyek yang ditugaskan kepada Anda.",
   "capacitySetting": {
+    "draftHeld": "Draf kapasitas bulanan Anda tersimpan sementara. Atur ulang atau lanjutkan saat akses kembali tersedia.",
     "title": "Kapasitas kerja bulanan",
     "helper": "Kapasitas produksi bulanan dalam {{currency}}, dipakai untuk membagi pekerjaan dalam tangan menjadi bulan. Kosongkan jika belum diatur.",
     "label": "Kapasitas bulanan ({{currency}})",
     "save": "Simpan kapasitas",
     "clear": "Hapus kapasitas",
     "saved": "Kapasitas kerja bulanan disimpan",
-    "loadError": "Gagal memuat kapasitas kerja bulanan",
+    "loadError": "Kapasitas kerja bulanan tidak dapat dimuat.",
     "invalid": "Masukkan jumlah yang valid.",
     "positive": "Kapasitas bulanan harus lebih besar dari nol.",
     "precision": "Beri kapasitas bulanan paling banyak dua angka desimal.",

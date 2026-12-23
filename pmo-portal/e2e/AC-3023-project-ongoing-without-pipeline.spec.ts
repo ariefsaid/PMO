@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { jobRoleUser } from './support/jobRole';
 import { need, ok, serviceClient, sqlAsOwner } from './support/jobFixtures';
-import { stubErpProjectSync, visibleToast } from './helpers';
+import { stubErpProjectSync, visibleToast, openProjectDetails } from './helpers';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 /**
@@ -48,6 +48,9 @@ test('AC-3023: a Project Manager in a pipeline-off organisation creates a projec
 
     // 1 — The PM creates the project (the org's own client and themselves as manager).
     await page.goto('/projects/new');
+    const bar = page.getByTestId('form-bar');
+    await expect(bar.getByRole('button', { name: /^Create project$/i })).toBeDisabled();
+    await expect(bar.getByTestId('form-bar-reason')).toBeVisible();
     await page.getByLabel(/project name/i).fill(projectName);
     await page.getByRole('combobox', { name: /client company/i }).click();
     await expect(page.getByRole('option', { name: clientName })).toBeVisible({ timeout: 20_000 });
@@ -66,7 +69,7 @@ test('AC-3023: a Project Manager in a pipeline-off organisation creates a projec
     }
     if (!proposed) await numberField.fill(`PMO-${run}`);
 
-    await page.getByRole('button', { name: /^Create project$/i }).click();
+    await bar.getByRole('button', { name: /^Create project$/i }).click();
     await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}/u, { timeout: 30_000 });
     await expect(visibleToast(page, 'Project created')).toBeVisible({ timeout: 15_000 });
     projectId = /\/projects\/([0-9a-f-]{36})/u.exec(page.url())?.[1] ?? null;
@@ -85,7 +88,7 @@ test('AC-3023: a Project Manager in a pipeline-off organisation creates a projec
 
     // 3 — Start it: the ordinary Won, Pending KoM → Ongoing Project move through the status control, which the
     // header keeps in its Project details popover.
-    await page.getByRole('button', { name: 'Project details', exact: true }).click();
+    await openProjectDetails(page);
     await page.getByRole('button', { name: /change status/i }).first().click();
     await page.getByRole('button', { name: 'Ongoing Project', exact: true }).click();
     await page.getByRole('button', { name: /Move to Ongoing/i }).click();
@@ -95,7 +98,7 @@ test('AC-3023: a Project Manager in a pipeline-off organisation creates a projec
     // The status shows in the header; the customer contract reference sits in its Project details popover.
     await page.reload();
     await expect(page.locator('body').getByText(/^Ongoing$/)).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: 'Project details', exact: true }).click();
+    await openProjectDetails(page);
     await expect(page.getByRole('dialog').getByText('CPO-3023').first()).toBeVisible({ timeout: 20_000 });
   } finally {
     // Delete exactly what this run created (the project, then the person, the client, the

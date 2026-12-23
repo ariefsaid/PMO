@@ -9,7 +9,7 @@ import { RemovableListItem } from '@/src/components/blocks/FramedList';
  */
 import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { type SubmitError, FormSection, FormGrid, useEntityForm } from '@/src/components/blocks/form';
@@ -22,13 +22,13 @@ import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { TaskPushBadge } from '@/src/components/tasks/TaskPushBadge';
 import { IDLE_PENDING_PUSH, type PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
-import { PartialTreeError, type TaskWithRefs, type TaskStatus, type TaskPriority, type TaskInput, type TaskPatch, type SubtaskDraft } from '@/src/lib/db/tasks';
+import { PartialTreeError, type ProjectTabTask, type TaskStatus, type TaskPriority, type TaskInput, type TaskPatch, type SubtaskDraft } from '@/src/lib/db/tasks';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
-import type { WithTaskGroup } from '@/src/lib/db/taskGroups';
 import { SubtaskDraftsEditor } from './SubtaskDrafts';
 import { countDrafts, namedDrafts, newDraft } from './subtaskDraftModel';
 import { STATUS_OPTIONS } from './taskViewModel';
 import { DateField } from '@/src/components/blocks/fields';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 
 // OD-INT-9 — the four task_priority enum values, for the Priority select. The first option is the
 // explicit unset (value="" → null): the column is nullable, so "no priority" must stay expressible
@@ -67,9 +67,9 @@ export interface DepDelta {
 }
 
 interface TaskFormModalProps {
-  task: TaskWithRefs | null;
+  task: ProjectTabTask | null;
   projectId: string;
-  allTasks: TaskWithRefs[];
+  allTasks: ProjectTabTask[];
   /** Pre-populated milestone id when clicking "Add task" inside a milestone group (AC-DEL-011). */
   defaultMilestoneId?: string | null;
   /** #2807: pre-populated task group when clicking "Add task" inside a group section. */
@@ -173,7 +173,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
     (workOrderId && workOrdersStatus ? { value: workOrderId, label: tTasks(`proof.${unresolvedKey}`) } : null);
 
   // PGB-025: Track phase and parent changes as part of form dirty state
-  const initialTaskGroupId = task ? (task as TaskWithRefs & WithTaskGroup).task_group_id ?? null : defaultTaskGroupId;
+  const initialTaskGroupId = task ? task.task_group_id ?? null : defaultTaskGroupId;
   const [taskGroupId, setTaskGroupId] = useState<string | null>(initialTaskGroupId);
   const phaseDirty = milestoneId !== initialMilestoneId;
   const draftsDirty = countDrafts(drafts) > (startWithSubtask ? 1 : 0) || drafts.some((d) => d.name.trim());
@@ -249,6 +249,9 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   // indistinguishable from a pristine form with data in it — so the save looks like it worked.
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
 
+  // PM-9 start: the form mounts open.
+  useEffect(() => { safeTrack(() => trackJobStarted('PM-9')); }, []);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void form.handleSubmit(async (values) => {
@@ -293,6 +296,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             ...(canStructure && taskGroupId ? { task_group_id: taskGroupId } : {}),
           }, namedDrafts(drafts));
         }
+        safeTrack(() => trackJobDone('PM-9'));
       } catch (err) {
         // `suppressCapture` only: the page's own `onError` classifies this same rejection for the
         // toast and owns the single `save_failed` event (ADR-0067).

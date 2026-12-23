@@ -9,6 +9,9 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import Procurement from './Procurement';
 import ErpPurchases from './ErpPurchases';
 
+const exportSpy = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: exportSpy, busy: false }) }));
+
 const now = Date.now();
 const daysAgo = (days: number) => new Date(now - days * 86_400_000).toISOString();
 const row = (over: Record<string, unknown> = {}) => ({
@@ -43,6 +46,9 @@ const erpState = { data: [] as unknown[], isPending: false, isError: false, refe
 const fkState = { data: [] as { value: string; label: string }[], refetch: vi.fn() };
 
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => procState, useProjectProcurements: () => procState }));
+vi.mock('@/src/hooks/useScopedPurchaseList', () => ({ useScopedPurchaseList: () => ({
+  ...procState, first: procState.isPending || procState.isError ? undefined : { rows: procState.data, total: procState.data.length, mayOrder: false, mayReadAllCases: false, totals: [] },
+}) }));
 vi.mock('@/src/hooks/useErpPurchases', () => ({
   useErpPurchases: () => erpState,
   useErpOrphans: () => erpState,
@@ -170,7 +176,16 @@ describe('Procurement list restructure', () => {
     view.unmount();
   });
 
-  it('shows the orphan export only after project names are ready', () => {
+  it('counts the accounting-system documents with their noun, plural at zero', () => {
+    roleState.role = 'Finance';
+    authState.userId = 'u-finance';
+    projectsState.data = [{ id: 'p1', name: 'Tower' }];
+    erpState.data = [];
+    renderPage('/procurement?tab=orphans');
+    expect(within(screen.getByTestId('procurement-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent(/^0 documents$/);
+  });
+
+  it('shows the orphan export in the shared header after project names are ready', async () => {
     roleState.role = 'Finance';
     authState.userId = 'u-finance';
     projectsState.data = [{ id: 'p1', name: 'Tower' }];
@@ -179,7 +194,16 @@ describe('Procurement list restructure', () => {
     renderPage('/procurement?tab=orphans');
 
     expect(screen.getByRole('row', { name: /ORPHAN-1/ })).toHaveTextContent('Tower, Project unavailable (missing-1)');
+    expect(within(screen.getByTestId('procurement-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent(/^1 document$/);
+    expect(within(screen.getByTestId('list-page-header')).queryByTestId('list-page-count')).not.toBeInTheDocument();
+    await userEvent.click(within(screen.getByTestId('list-page-header')).getByRole('button', { name: /export & import/i }));
     expect(screen.getByRole('button', { name: 'Export list' })).toBeEnabled();
+    exportSpy.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Export list' }));
+    await waitFor(() => expect(exportSpy).toHaveBeenCalledOnce());
+    expect((exportSpy.mock.calls[0] as unknown as [Array<{ id: string }>])[0].map((r) => r.id)).toEqual(['orphan-1']);
+    await userEvent.click(screen.getByRole('button', { name: 'Link ORPHAN-1' }));
+    expect(screen.getByRole('menuitem', { name: 'Link to purchase' })).toBeInTheDocument();
   });
 
   it('#1791 opens on All with the Showing x of y count even when rows need you', () => {
@@ -192,7 +216,25 @@ describe('Procurement list restructure', () => {
     renderPage();
     expect(screen.getByRole('combobox', { name: 'Procurement lists' })).toHaveValue('all');
     // #2497: the count sits once, at the end of the filter bar (as on Projects), not beside the title.
-    expect(screen.getByTestId('list-page-count')).toHaveTextContent('2');
+    expect(within(screen.getByTestId('procurement-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('2 purchases');
+    expect(screen.getByTestId('list-page-footer-count')).toHaveTextContent('2 purchases, 1 need approval');
+    expect(within(screen.getByTestId('list-page-header')).queryByTestId('list-page-count')).not.toBeInTheDocument();
+  });
+
+  it('filters and groups procurement, exports the filtered list, and opens a purchase', async () => {
+    exportSpy.mockClear();
+    roleState.role = 'Finance';
+    procState.data = [row({ id: 'target', title: 'Target supplies' }), row({ id: 'other', title: 'Other supplies', status: 'Requested' })];
+    renderPage('/procurement?tab=all&view=table');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search procurements' }), 'Target');
+    expect(screen.queryByText('Other supplies')).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /group by/i }), 'status');
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Export list' }));
+    await waitFor(() => expect(exportSpy).toHaveBeenCalledOnce());
+    expect((exportSpy.mock.calls[0] as unknown as [Array<{ id: string }>])[0].map((r) => r.id)).toEqual(['target']);
+    await userEvent.click(screen.getByRole('button', { name: 'Open Target supplies' }));
+    expect(screen.getByTestId('route-path')).toHaveTextContent('open=target');
   });
 
   it('Finance reaches Needs you from its tab with the oldest unpaid supplier invoice first', async () => {

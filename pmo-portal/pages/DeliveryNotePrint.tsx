@@ -51,7 +51,7 @@ const DeliveryNotePrintPage: React.FC = () => {
     return (
       <ListState
         variant="error"
-        title={t('detail.error', "Couldn't load this request")}
+        title={t('detail.error', 'This request could not be loaded.')}
         onRetry={() => void reqQuery.refetch()}
       />
     );

@@ -1,4 +1,32 @@
 {
+  "urlInvalid": "Masukkan alamat web lengkap, misalnya https://example.com.",
+  "purchaseDraftHeld": "Perubahan yang belum disimpan disimpan sementara hingga pengaturan ini tersedia lagi atau Anda mengatur ulang.",
+  "printSettingsConflict": "Pengaturan cetak pesanan pembelian berubah. Atur ulang untuk meninjau nilai terbaru.",
+  "listChange": {
+    "archive": "Arsipkan",
+    "restore": "Pulihkan",
+    "rename": "Ubah nama {{name}} menjadi",
+    "add": "Tambah",
+    "undo": "Urungkan",
+    "stale": "Baris ini berubah. Urungkan perubahan Anda dan periksa nilai terbaru.",
+    "apply": "Terapkan nama",
+    "cancel": "Batal"
+  },
+  "accountSettingChanged": "Pengaturan atau akses Anda berubah. Periksa nilai terbaru sebelum menyimpan lagi.",
+  "accountSettingChangedRecovery": "Pengaturan atau akses Anda berubah. Perubahan Anda tetap disimpan; muat ulang nilai tersimpan untuk membuangnya.",
+  "expenseMappingRefresh": "Muat ulang halaman dan tinjau akun sebelum mencoba lagi.",
+  "expenseMappingUnknown": "Perubahan belum dapat dikonfirmasi. Coba lagi untuk memeriksa permintaan awal.",
+  "expenseMappingChanged": "Akun ini berubah. Periksa pemetaan terbaru sebelum mencoba lagi.",
+  "accountMappingProposalStale": "Usulan ini tidak lagi sesuai. Batalkan dan tinjau usulan terbaru.",
+  "accountMappingVendorTaxAccessChanged": "Draf Anda tetap disimpan. Anda memerlukan akses Admin untuk melanjutkan, atau gunakan Reset untuk membuangnya.",
+  "budgetMapAccessChanged": "Draf Anda tetap tersimpan. Anda memerlukan akses Admin untuk melanjutkan.",
+  "ruleAccessChanged": "Draf Anda tetap tersimpan. Anda memerlukan akses Keuangan atau Admin untuk melanjutkan.",
+  "applyCostRule": "Terapkan aturan",
+  "applyExpenseAccount": "Terapkan akun",
+  "labourVerifyFailed": "Perubahan ini tidak dapat diverifikasi. Muat ulang pengaturan sebelum menyimpan.",
+  "labourIntervalOverlap": "Perubahan ini tumpang tindih. Urungkan satu perubahan, simpan perubahan lainnya, lalu buka kembali dan masukkan lagi.",
+  "labourConflict": "Batalkan pengarsipan atau tarif atau penugasan baru untuk kelas tersebut.",
+  "applyLabourChange": "Terapkan perubahan",
   "allSettings": {
     "readOnly": "Hanya lihat. Buka pengaturan untuk melihat siapa yang dapat mengubahnya."
   },
@@ -9,7 +37,7 @@
     "section": "Microsoft 365"
   },
   "orgSwitch": {
-    "loadError": "Pengaturan ini tidak dapat dimuat",
+    "loadError": "Pengaturan ini tidak dapat dimuat.",
     "adminOnly": "Hanya Admin yang dapat mengubah ini."
   },
   "onlyActiveAdmin": "Admin aktif satu-satunya tidak dapat dinonaktifkan",
@@ -115,8 +143,8 @@
       "journalChoose": "Pilih jurnal",
       "journalSave": "Simpan",
       "journalFailed": "Jurnal tidak dapat disimpan. Coba lagi.",
-      "customerAdvance": "Akun uang muka pelanggan",
-      "customerAdvanceHint": "Pilih akun untuk menampung uang muka pelanggan.",
+      "customerAdvance": "Akun uang muka klien",
+      "customerAdvanceHint": "Pilih akun untuk menampung uang muka klien.",
       "taxPrepaid": "Akun pajak dibayar di muka",
       "taxPrepaidHint": "Pilih akun aset untuk pajak yang dipotong klien.",
       "pph23": "Tambahkan pajak pemotongan PPh 23",
@@ -199,7 +227,7 @@
       "asOf": "Per {{when}}",
       "showInactive": "Tampilkan nonaktif dan terhapus",
       "empty": "Belum ada isinya",
-      "error": "Daftar ini tidak dapat dimuat",
+      "error": "Daftar ini tidak dapat dimuat.",
       "pager": "Halaman",
       "range": "{{from}}–{{to}} dari {{total}}",
       "prev": "Halaman sebelumnya",
@@ -231,7 +259,7 @@
       "attentionHint": "Tidak aktif lagi di Odoo. Pilih yang lain.",
       "acceptAll": "Terima semua",
       "saved": "Tersimpan.",
-      "loadFailed": "Usulan pengaturan tidak dapat dimuat",
+      "loadFailed": "Usulan pengaturan tidak dapat dimuat.",
       "retry": "Coba lagi"
     },
     "warehouse": {
@@ -251,7 +279,7 @@
       "planProposed": "Diusulkan: {{name}}",
       "planUseNamed": "Pakai {{name}}",
       "planNone": "Odoo belum punya rencana analitik. Tambahkan di Odoo, lalu periksa lagi.",
-      "planLoadFailed": "Rencana analitik tidak dapat dimuat",
+      "planLoadFailed": "Rencana analitik tidak dapat dimuat.",
       "censusFailed": "Proyek belum dapat diperiksa. Tekan Periksa lagi."
     },
     "send": {
@@ -277,7 +305,7 @@
       "morePlans": "Tampilkan lebih banyak rencana analitik",
       "moreAccounts": "Tampilkan lebih banyak akun biaya",
       "title": "Akun biaya Odoo",
-      "loadFailed": "Tautan Odoo tidak dapat dimuat",
+      "loadFailed": "Tautan Odoo tidak dapat dimuat.",
       "retry": "Coba lagi",
       "archived": "Akun biaya diarsipkan di Odoo.",
       "tombstoned": "Akun biaya dihapus di Odoo.",
@@ -577,7 +605,7 @@
     "col": {
       "pmo": "Invoice PMO",
       "erp": "Invoice ERP",
-      "customer": "Pelanggan",
+      "customer": "Klien",
       "amount": "Jumlah"
     },
     "acceptAll": "Hitung masing-masing sekali",
@@ -623,9 +651,9 @@
     "undoFailed": "Tidak ada yang diubah. Pasangan mungkin sudah dibatalkan; daftar telah dimuat ulang.",
     "loadFailed": {
       "lifecycle": "Status invoice ERP tidak dapat dimuat. Tinjau pasangan di bawah ini.",
-      "propose": "Invoice yang cocok gagal dimuat.",
-      "unpaired": "Invoice yang masih dihitung sebagai invoice PMO gagal dimuat.",
-      "accepted": "Invoice yang sudah dihitung sekali gagal dimuat."
+      "propose": "Invoice yang cocok tidak dapat dimuat.",
+      "unpaired": "Invoice yang masih dihitung sebagai invoice PMO tidak dapat dimuat.",
+      "accepted": "Invoice yang sudah dihitung sekali tidak dapat dimuat."
     },
     "retry": "Coba lagi"
   },
@@ -637,7 +665,6 @@
     },
     "modules": {
       "title": "Modul",
-      "intro": "Setiap modul menyalakan atau mematikan sekelompok fitur untuk semua orang di organisasi Anda. Mematikan modul menyembunyikan layar dan pengaturannya. Tidak ada yang dihapus, dan menyalakannya kembali mengembalikan semuanya.",
       "peopleCrews": {
         "label": "Orang dan kru",
         "helper": "Peran bawaan, daftar periksa izin ke lokasi, permintaan cuti, dan pinjaman kru."
@@ -722,7 +749,7 @@
       },
       "managerForm": {
         "choicesLoading": "Memuat orang…",
-        "choicesError": "Tidak dapat memuat daftar orang.",
+        "choicesError": "Daftar orang tidak dapat dimuat.",
         "choicesRetry": "Coba lagi",
         "awaitingChoices": "Tunggu daftar orang termuat sebelum menyimpan manajer.",
         "currentUnavailable": "Manajer saat ini (nama tidak tersedia)"
@@ -783,6 +810,11 @@
       }
     },
     "spendApprovers": {
+      "duplicate": "Orang ini sudah terdaftar untuk lingkup ini.",
+      "pendingAdd": "Tambahkan saat disimpan",
+      "pendingRemove": "Hapus saat disimpan",
+      "overhead": "Biaya umum",
+      "undo": "Urungkan",
       "form": {
         "personNoun": "orang",
         "personNounPlural": "orang",
@@ -805,7 +837,7 @@
     "siteCheckpoints": {
       "title": "Titik pemeriksaan harian",
       "helper": "Titik pemeriksaan dalam satu hari kerja, beserta waktu jatuh temponya. Pengawas lapangan mencatat tiap titik dengan foto; yang terlambat mengingatkan pelapor dan menandai $t(common:terms.clientWorkOrder). Tanpa titik pemeriksaan, tidak ada yang dibuat atau diingatkan.",
-      "loadError": "Titik pemeriksaan tidak dapat dimuat",
+      "loadError": "Titik pemeriksaan tidak dapat dimuat.",
       "empty": "Belum ada titik pemeriksaan. Tidak ada yang dibuat atau diingatkan sampai Anda menambahkannya.",
       "name": "Nama",
       "time": "Waktu jatuh tempo",
@@ -841,7 +873,7 @@
       "archive": "Arsipkan",
       "restore": "Pulihkan",
       "archived": "Diarsipkan",
-      "loadError": "Tidak dapat memuat jenis isu",
+      "loadError": "Jenis isu tidak dapat dimuat.",
       "saved": "Jenis isu disimpan",
       "duplicate": "Jenis itu sudah ada di daftar"
     },
@@ -860,13 +892,13 @@
       "restore": "Pulihkan",
       "archived": "Diarsipkan",
       "empty": "Belum ada isi",
-      "loadError": "Daftar tidak dapat dimuat",
+      "loadError": "Daftar tidak dapat dimuat.",
       "saved": "Daftar disimpan",
       "duplicate": "Nama itu sudah ada dalam daftar"
     },
     "hidePrices": {
       "title": "Sembunyikan harga dari peminta",
-      "loadError": "Pengaturan sembunyikan harga tidak dapat dimuat",
+      "loadError": "Pengaturan sembunyikan harga tidak dapat dimuat.",
       "saved": "Pengaturan sembunyikan harga disimpan",
       "helper": "Sembunyikan harga satuan dan jumlah dari orang yang hanya meminta barang: peran lapangan dan staf di luar pembelian dan keuangan, serta Engineer tanpa peran bawaan. Kuantitas dan status tetap terlihat. Semua orang lain melihat harga seperti sebelumnya.",
       "on": "Aktif",
@@ -877,7 +909,7 @@
     },
     "claimOverCap": {
       "title": "Klaim melebihi kuantitas yang dapat ditagih",
-      "loadError": "Pengaturan kuantitas klaim tidak dapat dimuat",
+      "loadError": "Pengaturan kuantitas klaim tidak dapat dimuat.",
       "saved": "Pengaturan kuantitas klaim disimpan",
       "helper": "Setiap baris klaim diukur terhadap kuantitas yang masih dapat ditagih pada baris perintah kerja-nya: kuantitas hasil survei bila ada, jika tidak kuantitas yang diterima (BAST), jika tidak kuantitas yang dipesan, dikurangi yang sudah diambil klaim aktif. Hanya peringatan meloloskan klaim dengan peringatan di formulir. Tolak menghentikan klaim sampai kuantitas diturunkan atau penerimaan berikutnya dikonfirmasi.",
       "warn": "Hanya peringatan",
@@ -893,13 +925,13 @@
       "helper": "PMO menempatkan setiap pembayaran dalam tahun fiskal menurut tanggalnya, dan tab Anggaran menampilkan pengeluaran per tahun. Mengubah bulan akan mengelompokkan ulang semua pembayaran sebelumnya.",
       "save": "Simpan tahun fiskal",
       "saved": "Tahun fiskal disimpan",
-      "loadError": "Tidak dapat memuat tahun fiskal",
+      "loadError": "Tahun fiskal tidak dapat dimuat.",
       "accountingSystem": "Sistem akuntansi Anda yang menetapkan tahun fiskal."
     },
     "attendanceTarget": {
       "helper": "Tingkat kehadiran yang menjadi ukuran setiap kru, dalam persen. Kosongkan agar tampilan tingkat kehadiran tidak ditawarkan.",
       "label": "Tingkat target (%)",
-      "loadError": "Tidak bisa memuat target",
+      "loadError": "Target tidak dapat dimuat.",
       "off": "Mati: tampilan tingkat kehadiran tidak ditawarkan.",
       "on": "Kru diukur terhadap target ini.",
       "precision": "Beri target paling banyak dua angka desimal.",
@@ -910,10 +942,11 @@
       "turnOff": "Matikan"
     },
     "dsrValidateRoles": {
+      "draftHeld": "Draf peran pemeriksa Anda tersimpan sementara. Atur ulang atau lanjutkan saat Anda dapat mengubah peran lagi.",
       "title": "Validasi laporan harian lokasi",
       "intro": "Admin, Keuangan, dan Manajer Proyek dari proyek terkait selalu dapat memvalidasi laporan harian lokasi orang lain. Pilih jabatan yang pemegang aktifnya juga boleh memvalidasi laporan di seluruh organisasi Anda.",
       "legend": "Jabatan yang memvalidasi laporan harian lokasi",
-      "loadError": "Peran validator laporan lokasi tidak dapat dimuat",
+      "loadError": "Peran validator laporan lokasi tidak dapat dimuat.",
       "adminOnly": "Hanya Admin yang dapat mengubah ini.",
       "viewOnly": "Keluar dari mode lihat-sebagai untuk mengubah pengaturan ini.",
       "turnOn": "Aktifkan peran bawaan di Administrasi > Orang untuk menetapkan kemampuan ini.",
@@ -929,7 +962,7 @@
       "deciderHelper": "Kosongkan untuk memakai penyetuju yang berlaku sekarang (Admin, Eksekutif, Manajer Proyek). Tidak ada yang memutuskan jam yang ia catat sendiri.",
       "save": "Simpan",
       "saved": "Peran catatan waktu disimpan",
-      "loadError": "Peran catatan waktu tidak dapat dimuat",
+      "loadError": "Peran catatan waktu tidak dapat dimuat.",
       "adminOnly": "Hanya Admin yang dapat mengubah ini."
     },
     "stageNames": {
@@ -947,7 +980,7 @@
       "saved": "Nama tahapan disimpan",
       "tooLong": "Gunakan paling banyak 40 karakter",
       "duplicate": "Tahapan lain sudah memakai nama ini",
-      "loadError": "Tahapan tidak dapat dimuat",
+      "loadError": "Tahapan tidak dapat dimuat.",
       "stage": "Tahapan",
       "inputEn": "{{stage}}, nama Inggris",
       "inputId": "{{stage}}, nama Bahasa Indonesia"
@@ -972,7 +1005,7 @@
     "readOnly": "Hanya baca"
   },
   "usage": {
-    "errorTitle": "Penggunaan tidak dapat dimuat",
+    "errorTitle": "Penggunaan tidak dapat dimuat.",
     "errorSub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi.",
     "emptyTitle": "Belum ada pemakaian",
     "emptySub": "Pemakaian agen tampil di sini setelah ruang kerja mulai menggunakan asisten.",
@@ -999,7 +1032,6 @@
     "noPromptTokens": "Tingkat cache hit memerlukan catatan token prompt.",
     "noCompletionTokens": "Porsi penalaran memerlukan catatan token penyelesaian.",
     "noRunStats": "Biaya per proses dan latensi memerlukan statistik proses.",
-    "errorTitle": "Metrik biaya agen tidak dapat dimuat",
     "emptyTitle": "Belum ada data biaya agen",
     "emptySub": "Telemetri biaya agen muncul di sini setelah ruang kerja Anda mulai memakai asisten.",
     "cacheHit": "Tingkat cache hit",
@@ -1016,10 +1048,10 @@
   },
   "projectIntegrations": {
     "link": "Hubungkan ke {{tier}}",
-    "listsFailed": "Daftar gagal dimuat",
+    "listsFailed": "Daftar tidak dapat dimuat.",
     "unreachable": "ClickUp tidak dapat dijangkau. Periksa koneksi, lalu coba lagi.",
     "bindingsFailed": "Gagal dimuat",
-    "bindingsFailedDetail": "Tautan proyek gagal dimuat",
+    "bindingsFailedDetail": "Tautan proyek tidak dapat dimuat.",
     "unlinkTitle": "Putuskan dari {{tier}}?",
     "unlinkBody": "Tugas yang sudah disinkronkan tetap ada; sinkronisasi berhenti. Anda bisa menghubungkan lagi nanti dengan pengaturan yang sama atau berbeda.",
     "unlink": "Putuskan dari {{tier}}"
@@ -1043,7 +1075,9 @@
     "codeAuto": "Diberikan otomatis jika dikosongkan",
     "jobTitle": "Jabatan",
     "user": "Pengguna aplikasi (opsional)",
-    "userUnavailable": "Nama pengguna tidak tersedia", "nameLoading": "Memuat nama…", "userPlaceholder": "Bukan pengguna aplikasi",
+    "userUnavailable": "Nama pengguna tidak tersedia",
+    "nameLoading": "Memuat nama…",
+    "userPlaceholder": "Bukan pengguna aplikasi",
     "userSearch": "Cari pengguna",
     "edit": "Ubah",
     "editLabel": "Ubah {{name}}",
@@ -1059,7 +1093,7 @@
     "dupCodeSub": "Pilih kode lain, atau kosongkan agar diberikan otomatis.",
     "dupProfile": "Pengguna itu sudah terhubung ke personel lain",
     "dupProfileSub": "Pilih pengguna lain, atau hapus tautannya.",
-    "error": "Gagal memuat daftar personel",
+    "error": "Daftar personel tidak dapat dimuat.",
     "errorSub": "Permintaan gagal. Periksa koneksi Anda lalu coba lagi.",
     "retry": "Coba lagi",
     "empty": "Belum ada personel. Tambahkan personel pertama untuk mencatat dokumennya.",
@@ -1088,9 +1122,9 @@
     "linkedNo": "Belum tertaut",
     "noJobTitle": "Tanpa jabatan",
     "groupBy": "Kelompokkan menurut",
-    "groupNone": "Kelompok: Tidak ada",
-    "groupStaff": "Kelompok: Status kepegawaian",
-    "groupJob": "Kelompok: Jabatan"
+    "groupNone": "Kelompokkan menurut: Tidak ada",
+    "groupStaff": "Kelompokkan menurut: Status kepegawaian",
+    "groupJob": "Kelompokkan menurut: Jabatan"
   },
   "roleNames": {
     "title": "Nama peran",
@@ -1170,7 +1204,15 @@
     "saveShort": "Simpan",
     "moreActions": "Tindakan lain untuk {{name}}",
     "listLabel": "Kategori dokumen",
-    "hiddenFromShort": "Disembunyikan dari"
+    "hiddenFromShort": "Disembunyikan dari",
+    "nameRequired": "Masukkan nama kategori",
+    "pendingBadge": "Baru",
+    "removeDraft": "Hapus",
+    "removeDraftLabel": "Hapus kategori baru {{name}}",
+    "pendingArchiveBadge": "Akan diarsipkan",
+    "pendingRestoreBadge": "Akan dipulihkan",
+    "undoArchive": "Batalkan arsip",
+    "undoRestore": "Batalkan pemulihan"
   },
   "documentTypes": {
     "countLine": "{{count}} jenis dokumen",
@@ -1204,11 +1246,11 @@
     "archived": "Jenis dokumen diarsipkan",
     "errName": "Isi nama jenis dokumen",
     "dupName": "Jenis dokumen dengan nama itu sudah ada",
-    "error": "Jenis dokumen tidak dapat dimuat",
+    "error": "Jenis dokumen tidak dapat dimuat.",
     "errorSub": "Permintaan gagal. Periksa koneksi Anda lalu coba lagi.",
     "retry": "Coba lagi",
     "empty": "Belum ada jenis dokumen. Tambahkan satu agar dokumen personel dan peralatan dapat dicatat.",
-    "daysLoadError": "Hari peringatan tidak dapat dimuat",
+    "daysLoadError": "Hari peringatan tidak dapat dimuat.",
     "adminOnly": "Hanya Admin yang dapat mengubah ini.",
     "daysInvalid": "Isi 1 sampai 5 bilangan bulat hari, dari 1 sampai 365, dipisahkan koma.",
     "daysLabel": "Ingatkan sekian hari sebelum kedaluwarsa",
@@ -1219,7 +1261,7 @@
   "labourCost": {
     "title": "Biaya tenaga kerja",
     "intro": "Ubah jam lembar waktu yang disetujui menjadi biaya dalam uang pada setiap $t(common:terms.clientWorkOrder), dengan tarif biaya yang Anda tetapkan untuk seseorang atau satu peran. Ini hanya biaya, bukan gaji.",
-    "loadError": "Pengaturan biaya tenaga kerja gagal dimuat",
+    "loadError": "Pengaturan biaya tenaga kerja tidak dapat dimuat.",
     "switch": "Hitung jam yang disetujui sebagai biaya dalam uang",
     "switchRow": "Biaya tenaga kerja dalam uang",
     "adminOnly": "Hanya Admin atau Keuangan yang dapat mengubah pengaturan biaya tenaga kerja.",
@@ -1253,6 +1295,7 @@
     "archiveRate": "Arsipkan tarif",
     "save": "Simpan",
     "renameTitle": "Ganti nama kelas",
+    "classCodeInvalid": "Gunakan huruf kecil, angka, dan _, paling banyak 40 karakter.",
     "classCode": "Kode (huruf kecil, angka, _)",
     "className": "Nama",
     "saveRate": "Simpan tarif",
@@ -1299,6 +1342,7 @@
       "amount": "Masukkan jumlah di atas 0 dengan maksimal 2 desimal.",
       "multiplier": "Gunakan angka 1 sampai 5.",
       "dayHours": "Gunakan 1 sampai 24 jam.",
+      "dates": "Tanggal akhir tidak boleh sebelum tanggal mulai.",
       "monthHours": "Gunakan 1 sampai 744 jam."
     },
     "unnamedPerson": "Orang tanpa nama",
@@ -1317,7 +1361,7 @@
     "savedDetail": "Panel mengikuti pengaturan baru.",
     "invalid": "Batas bawah harus antara 0 dan 1, dan batas atas di atas 1.",
     "adminOnly": "Hanya Admin yang dapat mengubah ini.",
-    "loadError": "Tidak dapat memuat pengaturan kinerja",
+    "loadError": "Pengaturan kinerja tidak dapat dimuat.",
     "on": "Aktif",
     "off": "Nonaktif"
   },
@@ -1355,13 +1399,14 @@
     "notCleared": "Belum lolos",
     "cancel": "Batal",
     "setting": {
-      "loadError": "Pengaturan ini tidak dapat dimuat"
+      "loadError": "Pengaturan ini tidak dapat dimuat."
     },
     "off": {
       "title": "Daftar periksa izin ke lokasi belum diaktifkan",
       "sub": "Admin dapat mengaktifkannya di Modul, pada Orang dan kru."
     },
     "items": {
+      "draftHeld": "Draf daftar periksa Anda tersimpan sementara. Atur ulang atau lanjutkan saat akses kembali tersedia.",
       "errName": "Isi nama butir",
       "saved": "Butir disimpan",
       "dupName": "Butir dengan nama itu sudah ada",
@@ -1375,8 +1420,9 @@
       "errTarget": "Gunakan bilangan bulat 1 sampai 365 hari, atau kosongkan.",
       "required": "Wajib agar dinyatakan lolos",
       "heading": "Butir daftar periksa",
+      "manage": "Atur butir daftar periksa",
       "add": "Tambah butir",
-      "loadError": "Butir daftar periksa tidak dapat dimuat",
+      "loadError": "Butir daftar periksa tidak dapat dimuat.",
       "emptyTitle": "Belum ada butir daftar periksa",
       "emptySub": "Daftarkan apa yang dibutuhkan seseorang sebelum ke lokasi. Admin menambahkan setiap butir sekali; setiap orang lalu mendapat daftar yang sama.",
       "requiredTag": "Wajib",
@@ -1394,7 +1440,7 @@
     },
     "people": {
       "heading": "Siapa yang lolos",
-      "loadError": "Daftar orang tidak dapat dimuat",
+      "loadError": "Daftar orang tidak dapat dimuat.",
       "emptyTitle": "Belum ada orang di daftar",
       "emptySub": "Tambahkan orang di bagian Orang terlebih dahulu; daftar periksanya lalu muncul di sini.",
       "progress": "{{done}} dari {{total}} wajib",
@@ -1409,7 +1455,7 @@
       "expiresOn": "Kedaluwarsa pada (opsional)",
       "note": "Catatan (opsional)",
       "noteHelp": "Tulis singkat saja. Jangan catat rincian medis di sini.",
-      "loadError": "Daftar periksa ini tidak dapat dimuat",
+      "loadError": "Daftar periksa ini tidak dapat dimuat.",
       "notFound": "Orang ini tidak ditemukan",
       "notFoundSub": "Mungkin sudah diarsipkan, atau Anda tidak punya akses.",
       "heading": "Daftar periksa izin ke lokasi",
@@ -1467,17 +1513,31 @@
     "date": "Tanggal berlaku",
     "save": "Simpan",
     "saved": "Pengaturan biaya stok disimpan",
-    "loadError": "Pengaturan biaya stok tidak dapat dimuat",
+    "loadError": "Pengaturan biaya stok tidak dapat dimuat.",
     "migration": "Migrasikan biaya stok yang ada sebelum mengaktifkan pengaturan ini.",
     "erp": "Pengaturan ini tersedia untuk organisasi yang menggunakan biaya pembayaran PMO."
   },
   "documentTypesNav": "Jenis dokumen",
+  "stockTransfers": {
+    "title": "Transfer dan reservasi stok"
+  },
+  "stockReceiving": {
+    "title": "Penerimaan berdasarkan pesanan",
+    "readOnly": "Hanya Admin yang dapat mengubah ini."
+  },
   "adminShell": {
+    "settingsCard": "Pengaturan",
     "navGroups": {
       "access": "Orang dan akses",
       "setup": "Penyiapan",
       "connections": "Koneksi",
-      "plan": "Paket"
+      "plan": "Paket",
+      "finance": "Keuangan",
+      "purchasing": "Pembelian",
+      "stock": "Stok",
+      "projects": "Proyek dan lokasi",
+      "equipment": "Peralatan",
+      "general": "Umum"
     },
     "settingsGroups": {
       "numberingDescription": "Atur nomor dan daftar proyek.",
@@ -1485,14 +1545,24 @@
       "workOrdersDescription": "Kelola pengaturan perintah kerja.",
       "issuesDescription": "Kelola jenis masalah dan pelaporan.",
       "accountingTax": "Pajak dan tahun buku",
-      "accountingApprovals": "Persetujuan dan pemeriksaan",
-      "accountingOrders": "Pesanan pembelian",
+      "accountingApprovals": "Persetujuan pengeluaran",
+      "accountingOrders": "Aturan pembelian",
       "accountingPosting": "Biaya dan pemetaan akun",
       "projectsNumbering": "Penomoran dan daftar proyek",
       "projectsSite": "Laporan harian lapangan",
       "projectsWorkOrders": "Perintah kerja",
       "projectsIssues": "Masalah",
       "peopleSettings": "Pengaturan"
+    },
+    "workLinks": {
+      "crewTools": "Laporan alat Kru",
+      "billingPlan": "Target dan langkah penagihan",
+      "billingSteps": "Langkah penagihan",
+      "purchaseTypes": "Jenis pembelian",
+      "materialRequests": "Permintaan material",
+      "stockTransfers": "Transfer dan reservasi stok",
+      "equipmentPlan": "Rencana peralatan bulanan",
+      "equipmentTargets": "Target peralatan"
     }
   },
   "roleChecklist": {
@@ -1512,5 +1582,53 @@
     "partialFailed": "Tidak semua pustaka dapat dimuat. Menampilkan yang sudah dimuat.",
     "partialCut": "Daftar belum lengkap. Menampilkan pustaka yang sudah dimuat."
   },
-  "taskTemplatesNav": "Templat tugas"
+  "taskTemplatesNav": "Templat tugas",
+  "pageSave": {
+    "listConflict": "Entri ini telah berubah atau dihapus. Setel ulang perubahan dan periksa daftar saat ini.",
+    "listUnavailable": "Perubahan ini tidak dapat disimpan saat daftar atau izin tidak tersedia.",
+    "pendingArchive": "Akan diarsipkan",
+    "count_one": "<strong>{{count}} perubahan</strong> belum disimpan",
+    "count_other": "<strong>{{count}} perubahan</strong> belum disimpan",
+    "saved": "Perubahan disimpan",
+    "failed": "Sebagian perubahan belum disimpan. Coba lagi.",
+    "reset": "Setel ulang",
+    "save": "Simpan perubahan",
+    "saving": "Menyimpan…",
+    "changed": "Diubah",
+    "draftHeld": "Perubahan yang belum disimpan tetap dipertahankan. Setel ulang atau lanjutkan mengedit saat akses kembali tersedia.",
+    "remoteChanged": "Pengaturan tersimpan berubah. Perubahan Anda tetap ada; setel ulang untuk memuat nilai tersimpan.",
+    "confirmTitle": "Tinggalkan halaman ini?",
+    "confirmBody_one": "{{count}} perubahan belum disimpan akan hilang.",
+    "confirmBody": "{{count}} perubahan belum disimpan akan hilang.",
+    "rowFailed": "Pengaturan ini belum tersimpan. Coba lagi.",
+    "discard": "Buang perubahan",
+    "stay": "Tetap di halaman ini"
+  },
+  "equipmentTargets": {
+    "loadError": "Target peralatan tidak dapat dimuat.",
+    "readOnly": "Hanya Admin, Manajer Peralatan, atau Manajer Proyek yang dapat mengubah target ini."
+  },
+  "setupWorkflows": {
+    "admins": "Admin: {{names}}.",
+    "title": "Impor SPK dan saldo awal",
+    "settings": "Pengaturan",
+    "label": "Impor SPK dan ringkasan saldo awal",
+    "loadError": "{{section}} tidak dapat dimuat.",
+    "loadErrorSub": "Koneksi atau server bermasalah.",
+    "on": "Aktif",
+    "off": "Nonaktif"
+  },
+  "peopleSite": {
+    "quantityLimit": "Batas perubahan kuantitas",
+    "leavePhone": "Cuti dan check-in telepon",
+    "clearance": "Izin ke lokasi"
+  },
+  "expenseMappingForbiddenDirect": "Akses Anda untuk mengubah akun pengeluaran ditolak. Periksa akses Anda dengan Admin.",
+  "expenseMappingForbidden": "Akses Anda untuk mengubah akun pengeluaran ditolak. Periksa akses Anda dengan Admin; permintaan awal mungkin masih perlu dikonfirmasi.",
+  "expenseMappingFeatureOffDirect": "Posting pengeluaran tidak aktif. Periksa Integrasi.",
+  "expenseMappingFeatureOff": "Posting pengeluaran tidak aktif. Periksa Integrasi; permintaan awal mungkin masih perlu dikonfirmasi.",
+  "expenseMappingConfigUnknown": "Posting pengeluaran belum siap. Periksa koneksi ERPNext di Integrasi; permintaan awal mungkin masih perlu dikonfirmasi.",
+  "expenseMappingChangedUnknown": "Akun tersimpan telah berubah dan permintaan awal masih belum terkonfirmasi. Coba lagi untuk memeriksanya, atau batalkan edit dan periksa nilai terbaru. Memuat ulang halaman akan menghapus permintaan yang tertunda.",
+  "expenseMappingRefreshUnknown": "Permintaan ditolak dan perubahan awal masih belum terkonfirmasi. Periksa akun tersimpan sebelum memuat ulang; memuat ulang akan menghapus permintaan yang tertunda.",
+  "expenseMappingRefusedUnknown": "Pemeriksaan status ditolak, sehingga permintaan awal masih belum terkonfirmasi. Periksa akses Anda dan coba lagi; edit Anda tetap tersimpan."
 }

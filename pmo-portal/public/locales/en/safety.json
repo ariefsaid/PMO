@@ -14,7 +14,7 @@
     "duplicate": "That entry is already in the list",
     "empty": "Nothing listed yet",
     "helper": "Daily safety records per work order. The check types, permit types and checklist items are yours: add what your sites use. Archiving hides an entry from new days; days that already use it keep it.",
-    "loadError": "Couldn't load the list",
+    "loadError": "The list could not be loaded.",
     "permitTypes": "Permit types",
     "rename": "Rename",
     "renameFor": "Name for {{name}}",
@@ -46,6 +46,7 @@
     "title": "Correct this safety day"
   },
   "day": {
+    "dateFuture": "The date cannot be after today.",
     "complete": "Complete",
     "date": "Date",
     "draft": "Draft",
@@ -81,7 +82,7 @@
   "form": {
     "back": "Back",
     "correction": "Correction: {{reason}}",
-    "error": "Couldn't load this safety day",
+    "error": "This safety day could not be loaded.",
     "notFound": "Safety day not found",
     "remove": "Remove",
     "stillNeeded": "Still needed: {{parts}}",
@@ -128,18 +129,24 @@
   },
   "section": {
     "empty": "No safety days in the last 30 days",
-    "error": "Couldn't load the safety records",
+    "error": "The safety records could not be loaded.",
     "subline": "Fitness check, toolbox talk, pre-work checklist, permit to work and the safety officer’s report, per day.",
     "summary": "Monthly summary",
     "title": "Daily safety records"
   },
   "summary": {
+    "groupOffTrack": "Off track",
+    "groupPosition": "Position",
+    "noIncidents": "No incidents recorded this month.",
+    "noOpenIncidents": "No open incidents.",
+    "allIncidents": "All incidents",
+    "openTimesheets": "Open timesheets",
     "allProjects": "All projects",
     "backToFull": "Back to the full summary",
     "clientSubtitle": "Figures for the month",
     "clientView": "Client view",
-    "detailError": "Couldn't load the rows",
-    "error": "Couldn't load the summary",
+    "detailError": "The rows could not be loaded.",
+    "error": "The summary could not be loaded.",
     "figure": {
       "completeDays": "Complete days",
       "daysWithoutRecord": "Days worked without a safety record",
@@ -163,13 +170,15 @@
     "noAttendanceHours": "no locked or approved attendance in this month",
     "noAttendanceSafe": "no locked or approved attendance to count from",
     "target": "Organisation target: {{value}}",
-    "targetError": "Could not load safety targets",
+    "targetError": "Safety targets could not be loaded.",
     "projectsLoading": "Loading projects…",
-    "projectsError": "Couldn't load the projects",
+    "projectsError": "The projects could not be loaded.",
     "projectMissing": "Project not in the list",
     "projectUnavailable": "Selected project (name unavailable)",
     "projectLoading": "Loading project…",
-    "retry": "Retry"
+    "retry": "Retry",
+    "openIncidents": "Open incidents",
+    "incidentsUnavailable": "Open incidents could not be loaded."
   },
   "toast": {
     "corrected": "Correction started",
@@ -195,7 +204,7 @@
     "visitor": "Named visitor (optional)"
   },
   "today": {
-    "title": "Today's safety record",
+    "title": "Safety today",
     "none": "Not started"
   },
   "lock": {

@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { clearOwnershipCache, setTaskOwnership } from '@/src/lib/adapterSeam/ownershipCache';
+const ap2Test = vi.hoisted(() => ({ realMutations: false, transition: vi.fn(), createPayment: vi.fn() }));
 const itemEligibility = vi.hoisted(() => ({ data: true, isPending: false, isError: false, isFetching: false, refetch: vi.fn() }));
 const recordPush = vi.hoisted(() => ({ status: 'idle' as string, error: null }));
 const linkedDocumentModule = vi.hoisted(() => ({ loaded: false }));
+vi.mock('@/src/components/history/RecordHistoryLink', () => ({ RecordHistoryLink: ({ entityType, entityId, hideAmounts }: { entityType: string; entityId: string; hideAmounts?: boolean }) => <button type="button" data-testid="history-link" data-entity={`${entityType}:${entityId}`} data-hide={String(Boolean(hideAmounts))}>History</button> }));
 vi.mock('./procurement/LinkErpDocumentsDialog', async (importOriginal) => {
   linkedDocumentModule.loaded = true;
   return importOriginal<typeof import('./procurement/LinkErpDocumentsDialog')>();
@@ -52,8 +54,10 @@ vi.mock('@/src/lib/repositories', async (importOriginal) => {
   return { repositories: { ...actual.repositories, task: { ...actual.repositories.task, findOpenForRecord: async () => null } } };
 });
 
+import { setPricesHidden } from '@/src/lib/priceReadPath';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
 // Clicks the Confirm button inside the active confirm dialog (the
@@ -105,7 +109,7 @@ vi.mock('@/src/hooks/useProcurementRecords', () => ({
     createPurchaseRequest: { mutateAsync: vi.fn(), isPending: false },
     createRfq: { mutateAsync: vi.fn(), isPending: false },
     createPurchaseOrder: { mutateAsync: mockCreatePurchaseOrder, isPending: false },
-    createPayment: { mutateAsync: vi.fn(), isPending: false },
+    createPayment: { mutateAsync: (...args: unknown[]) => ap2Test.createPayment(...args), isPending: false },
     pendingPush: recordPush,
   }),
 }));
@@ -141,9 +145,11 @@ vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
     },
   };
 });
-vi.mock('@/src/hooks/useProcurementDetail', () => ({
+vi.mock('@/src/hooks/useProcurementDetail', async (original) => {
+  const actual = await original<typeof import('@/src/hooks/useProcurementDetail')>();
+  return {
   useProcurementDetail: () => detailState,
-  useProcurementMutations: () => ({
+  useProcurementMutations: (id: string) => ap2Test.realMutations ? actual.useProcurementMutations(id) : ({
     transition: { mutateAsync: mockTransition, isPending: false, error: null },
     createQuotation: { mutateAsync: mockCreateQuotation, isPending: false, error: null },
     createReceipt: { mutateAsync: mockCreateReceipt, isPending: false, error: null },
@@ -153,7 +159,8 @@ vi.mock('@/src/hooks/useProcurementDetail', () => ({
     setEfaktur: { mutateAsync: vi.fn(), isPending: false },
     approveAmount: { mutateAsync: mockApproveAmount, isPending: false },
   }),
-}));
+};
+});
 
 // CRUD slice hooks (editing paths). Stubbed so the detail-page tests can assert
 // the affordances + delegation without a live repository.
@@ -202,6 +209,7 @@ let mockBuiltInRole: string | null = null;
 let mockRealRole: string | null = null; // null = same as the effective role
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ effectiveRole: mockEffectiveRole, realRole: mockRealRole ?? mockEffectiveRole }),
+  useOptionalRealRole: () => mockRealRole ?? mockEffectiveRole,
 }));
 
 // Toast: the IA-3 detail page emits a success toast on transition. Tabs are
@@ -245,6 +253,8 @@ vi.mock('@/src/hooks/useVendorWithholdingSlips', () => ({
 }));
 
 import ProcurementDetails from './ProcurementDetails';
+import { analyticsClient } from '@/src/lib/analytics/client';
+import { repositories } from '@/src/lib/repositories';
 
 beforeEach(() => {
   mockRealRole = null;
@@ -437,7 +447,7 @@ const renderPage = (id = 'proc-001', tab?: string, query = '', initialEntries?: 
 
 const chooseRecordKind = async (label: string) => {
   const header = screen.getByTestId('record-header');
-  await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+  await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
   await userEvent.click(await screen.findByRole('menuitem', { name: label }));
 };
 
@@ -1113,7 +1123,7 @@ describe('Action bar covers mid-flow transitions', () => {
     first.unmount();
     detailState.data = { ...baseProcurement, status: 'Requested', requested_by_id: 'u-alice' };
     renderPage('proc-001', 'files');
-    expect(screen.getAllByText('Waiting for project manager or Finance').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('procurement-holder')).toHaveTextContent('Held by project manager or Finance. Next: approve it or return it.');
     expect(screen.queryByTestId('ledger-capture-open')).not.toBeInTheDocument();
   });
 
@@ -1124,11 +1134,12 @@ describe('Action bar covers mid-flow transitions', () => {
     detailState.data = { ...baseProcurement, status, requested_by_id: 'u-other' };
     renderPage('proc-001', 'files');
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     // Finance keeps its document rights; supplier quotations start after Request quotations.
     // It is neither the requester nor a receiver, so neither stage offers a receipt.
-    const menu = await screen.findByRole('menu', { name: /record another document/i });
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(expected);
+    const menu = await screen.findByRole('menu', { name: /more procurement actions/i });
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(expect.arrayContaining([...expected]));
+    expect(within(menu).queryByRole('menuitem', { name: 'Receipt' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('menuitem', { name: 'Supplier invoice' }));
     expect(screen.getByTestId('form-create-vi')).toBeInTheDocument();
   });
@@ -1139,7 +1150,7 @@ describe('Action bar covers mid-flow transitions', () => {
     mockCreateReceipt.mockClear(); toast.mockClear();
     renderPage('proc-001', 'files');
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Receipt' }));
     await userEvent.click(screen.getByTestId('btn-save-gr'));
     // Staged, not written: nothing is created and nothing is toasted until the confirm.
@@ -1157,7 +1168,7 @@ describe('Action bar covers mid-flow transitions', () => {
     mockCreateInvoice.mockClear(); toast.mockClear();
     renderPage('proc-001', 'files');
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Supplier invoice' }));
     await userEvent.selectOptions(screen.getByTestId('vi-tax-treatment-select'), 'exclusive');
     await userEvent.type(screen.getByTestId('vi-tax-amount-input'), '0');
@@ -1175,7 +1186,7 @@ describe('Action bar covers mid-flow transitions', () => {
     mockCreateInvoice.mockClear();
     renderPage('proc-001', 'files');
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Supplier invoice' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'PPN 11%' }));
     await userEvent.click(screen.getByTestId('btn-save-vi'));
@@ -1248,7 +1259,7 @@ describe('Action bar covers mid-flow transitions', () => {
     detailState.data = { ...baseProcurement, status: 'Draft', requested_by_id: 'u-alice' };
     renderPage('proc-001', 'files');
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     expect(await screen.findByRole('menuitem', { name: 'Receipt' })).toBeInTheDocument();
     await screen.findByRole('menu');
     expect(screen.queryByRole('menuitem', { name: 'Supplier invoice' })).toBeNull();
@@ -1435,7 +1446,7 @@ describe('GR creation panel (D3, AC-816 UI support)', () => {
     detailState.data = { ...baseProcurement, status: 'Ordered', requested_by_id: 'u-other', receipts: [], invoices: [] };
     renderPage();
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     expect(await screen.findByRole('menuitem', { name: 'Receipt' })).toBeInTheDocument();
   });
 
@@ -1479,7 +1490,7 @@ describe('GR creation panel (D3, AC-816 UI support)', () => {
     detailState.data = { ...baseProcurement, status: 'Ordered', requested_by_id: 'u-alice', receipts: [], invoices: [] };
     renderPage();
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     expect(await screen.findByRole('menuitem', { name: 'Receipt' })).toBeInTheDocument();
   });
 
@@ -1488,7 +1499,7 @@ describe('GR creation panel (D3, AC-816 UI support)', () => {
     detailState.data = { ...baseProcurement, status: 'Ordered', requested_by_id: 'u-other', receipts: [], invoices: [] };
     renderPage();
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     await screen.findByRole('menu');
     expect(screen.queryByRole('menuitem', { name: 'Receipt' })).toBeNull();
   });
@@ -2204,7 +2215,7 @@ describe('AC-1404: procurement detail composition and role-safe actions', () => 
 
     detailState.data = { ...baseProcurement, requested_by_id: 'u-alice' };
     renderPage();
-    expect(screen.getAllByText(/^Waiting for project manager or Finance/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId('procurement-holder').at(-1)!).toHaveTextContent('Held by project manager or Finance. Next: approve it or return it.');
   });
 
   it('AC-1404: Engineer sees no supplier-invoice or payment amounts', () => {
@@ -2335,8 +2346,9 @@ describe('Procurement detail restructure fixes', () => {
 
     renderPage();
 
-    const band = screen.getByTestId('procurement-band');
-    expect(within(band).getByText('Waiting for project manager or Finance')).toBeInTheDocument();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByTestId('procurement-holder')).toHaveTextContent('Held by project manager or Finance. Next: approve it or return it.');
+    expect(within(header).getByTestId('procurement-holder')).toHaveTextContent('Only project manager or Finance can do this.');
     expect(screen.queryByTestId('sod-ready-hint')).toBeNull();
   });
 
@@ -2375,7 +2387,7 @@ describe('Procurement detail restructure fixes', () => {
         approvalRoute: { procurementId: 'proc-001', route: 'org', reason: 'within_budget', approvers: [{ id: 'u-ed', fullName: 'Edi Direktur' }], requestAmount: 60000000, lineBudget: null, lineUsed: null },
       };
       renderPage();
-      expect(screen.getAllByText(/Waiting for Edi Direktur, senior approver/).length).toBeGreaterThan(0);
+      expect(screen.getByTestId('procurement-holder')).toHaveTextContent('Held by Edi Direktur, senior approver. Next: approve it or return it.');
     });
 
     it('the printable purchase order is a visible action beside the order, not only inside the More menu', () => {
@@ -2407,16 +2419,24 @@ describe('Procurement detail restructure fixes', () => {
       expect(screen.queryByTestId('print-purchase-order')).toBeNull();
     });
 
-    it('AC-POP-001: when PO print is enabled and PO exists, more menu includes Print purchase order', async () => {
+    it('keeps print in the menu when an eligible state decision is primary', async () => {
+      mockEffectiveRole = 'Project Manager';
+      poSettingsMock.data = { enabled: true, signatureBlocks: [], authorisedCollectors: [] };
+      detailState.data = { ...baseProcurement, status: 'Draft', requested_by_id: 'u-alice', purchase_orders: [{ id: 'po-101', po_number: 'PO-101' } as never] };
+      renderPage('proc-001');
+      expect(screen.getByRole('button', { name: /submit for approval/i })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: /more procurement actions/i }));
+      expect(await screen.findByRole('menuitem', { name: 'Print purchase order' })).toBeVisible();
+    });
+
+    it('AC-POP-001: when PO print is enabled and no decision exists, print is primary', async () => {
       poSettingsMock.data = { enabled: true, signatureBlocks: [], authorisedCollectors: [] };
       detailState.data = {
         ...baseProcurement,
         purchase_orders: [{ id: 'po-101', po_number: 'PO-101' } as never],
       };
       renderPage('proc-001');
-      const trigger = await screen.findByRole('button', { name: /more procurement actions/i });
-      await userEvent.click(trigger);
-      expect(await screen.findByTestId('print-purchase-order')).toBeInTheDocument();
+      expect(await screen.findByTestId('print-purchase-order-inline')).toBeInTheDocument();
     });
   });
 });
@@ -2443,7 +2463,7 @@ describe('AC-WAIT-071/073: who an Ordered purchase is assigned to', () => {
     mockEffectiveRole = 'Engineer'; mockRealRole = 'Admin';
     renderPage();
     expect(receiptWaiting.calls.at(-1)).toEqual(['delivery_record', 'proc-001', false]);
-    expect(screen.queryByText(/^Waiting for /)).toBeNull();
+    expect(screen.queryByTestId('procurement-holder')).toBeNull();
     mockRealRole = null;
     mockEffectiveRole = 'Finance';
   });
@@ -2460,22 +2480,21 @@ describe('AC-WAIT-071/073: who an Ordered purchase is assigned to', () => {
       routeKind: 'delivery_record',
     };
     renderPage();
-    const line = screen.getByText(/^Waiting for Ada Admin/);
-    expect(line.textContent).toBe('Waiting for Ada Admin or Oscar Requester or Pia PM, Admin or Engineer or Project Manager');
+    expect(screen.getByTestId('procurement-holder')).toHaveTextContent('Held by Ada Admin or Oscar Requester or Pia PM, Admin or Engineer or Project Manager. Next: record the receipt.');
   });
 
   it('does not repeat the wait for the requester who already has the receipt action', () => {
     detailState.data = { ...orderedProcurement, requested_by_id: 'u-alice' };
     receiptWaiting.data = { approvers: [{ id: 'u-alice', name: 'Alice Manager', role: 'Engineer' }], routeKind: 'delivery_record' };
     renderPage();
-    expect(screen.queryByText(/^Waiting for Alice Manager/)).toBeNull();
+    expect(screen.queryByTestId('procurement-holder')).toBeNull();
   });
 
   it('says nothing while the route is still being read', () => {
     detailState.data = { ...orderedProcurement, requested_by_id: 'u-other' };
     receiptWaiting.isPending = true;
     renderPage();
-    expect(screen.queryByText(/^Waiting for/)).toBeNull();
+    expect(screen.queryByTestId('procurement-holder')).toBeNull();
   });
 
   it('says nothing rather than inventing a person when the route names nobody', () => {
@@ -2483,7 +2502,7 @@ describe('AC-WAIT-071/073: who an Ordered purchase is assigned to', () => {
     detailState.data = { ...orderedProcurement, requested_by_id: 'u-other' };
     receiptWaiting.data = { approvers: [], routeKind: 'delivery_record' };
     renderPage();
-    expect(screen.queryByText(/^Waiting for/)).toBeNull();
+    expect(screen.queryByTestId('procurement-holder')).toBeNull();
   });
 
   it('offers a retry when the route could not be read', async () => {
@@ -2491,8 +2510,8 @@ describe('AC-WAIT-071/073: who an Ordered purchase is assigned to', () => {
     detailState.data = { ...orderedProcurement, requested_by_id: 'u-other' };
     receiptWaiting.isError = true;
     renderPage();
-    const band = screen.getByTestId('procurement-band');
-    await userEvent.click(within(band).getByRole('button', { name: 'Retry' }));
+    const header = screen.getByTestId('record-header');
+    await userEvent.click(within(header).getByRole('button', { name: 'Retry' }));
     expect(receiptWaiting.refetch).toHaveBeenCalled();
   });
 });
@@ -2502,7 +2521,7 @@ it('withholds incomplete detail figures and retries failed accounting documents'
   Object.assign(detailState, { data: orderedProcurement, isPending: false, isError: false, error: null });
   linkedDocsState.isError = true;
   renderPage();
-  expect(screen.getByText("Couldn't load linked accounting documents")).toBeInTheDocument();
+  expect(screen.getByText('Linked accounting documents could not be loaded.')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
   expect(linkedDocsState.refetch).toHaveBeenCalled();
 });
@@ -2514,4 +2533,169 @@ it('withholds detail figures while linked accounting documents are loading', () 
   renderPage();
   expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
   expect(screen.queryByTestId('procurement-money-summary')).not.toBeInTheDocument();
+});
+
+describe('E13 ENG-5 a requester sees where the request stands (partly)', () => {
+  it('sends a start and a done once for the requester of a request past Draft', () => {
+    resetJobTap();
+    mockEffectiveRole = 'Engineer';
+    detailState.data = { ...baseProcurement, status: 'Requested', requested_by_id: 'u-alice' };
+    renderPage();
+    expect(jobTap()).toEqual(['started:ENG-5', 'done:ENG-5']);
+  });
+
+  it('sends nothing for a Draft, or for a person who is not the requester', () => {
+    resetJobTap();
+    mockEffectiveRole = 'Engineer';
+    detailState.data = { ...baseProcurement, status: 'Draft', requested_by_id: 'u-alice' };
+    renderPage();
+    cleanup();
+    mockEffectiveRole = 'Finance';
+    detailState.data = { ...baseProcurement, status: 'Requested', requested_by_id: 'u-other' };
+    renderPage();
+    expect(jobTap()).toEqual([]);
+  });
+});
+
+
+describe('AP-2 real payment page boundaries', () => {
+  beforeEach(() => {
+    resetJobTap();
+    ap2Test.realMutations = true;
+    ap2Test.transition.mockReset().mockResolvedValue(undefined);
+    vi.spyOn(repositories.procurement, 'transition').mockImplementation((...args) => ap2Test.transition(...args));
+    ap2Test.createPayment.mockReset().mockResolvedValue({ id: 'payment-1' });
+    detailState.isPending = false;
+    detailState.isError = false;
+    detailState.data = { ...baseProcurement, status: 'Vendor Invoiced', requested_by_id: 'u-other', approved_by_id: 'u-someone-else' };
+    mockEffectiveRole = 'Finance';
+    vi.spyOn(analyticsClient, 'capture').mockImplementation(() => {});
+  });
+  afterEach(() => { ap2Test.realMutations = false; vi.restoreAllMocks(); });
+  const events = () => vi.mocked(analyticsClient.capture).mock.calls.filter(([name, props]) => (name === 'user_job_started' || name === 'user_job_done') && (props as { job_id?: string }).job_id === 'AP-2');
+  const openConfirmation = async () => { await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: 'Record payment' })); return screen.findByRole('dialog'); };
+  const openCapture = async () => { await chooseRecordKind('Payment'); return screen.findByTestId('form-capture-payment'); };
+
+  it('starts again when the payment capture is cancelled then reopened', async () => {
+    renderPage();
+    await openCapture();
+    await userEvent.click(screen.getByTestId('payment-cancel-btn'));
+    await openCapture();
+    expect(events()).toEqual([['user_job_started', { job_id: 'AP-2' }], ['user_job_started', { job_id: 'AP-2' }]]);
+  });
+
+  it('starts again when the mark-paid dialog is cancelled then reopened', async () => {
+    renderPage();
+    const dialog = await openConfirmation();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await openConfirmation();
+    expect(events()).toEqual([['user_job_started', { job_id: 'AP-2' }], ['user_job_started', { job_id: 'AP-2' }]]);
+    expect(ap2Test.transition).not.toHaveBeenCalled();
+  });
+
+  it('starts a fresh attempt after a saved capture and cancelled confirmation', async () => {
+    renderPage();
+    await openCapture();
+    await userEvent.type(screen.getByTestId('payment-ref-input'), 'reference');
+    await userEvent.type(screen.getByTestId('payment-amount-input'), '100');
+    await userEvent.click(screen.getByTestId('payment-save-btn'));
+    await waitFor(() => expect(screen.queryByTestId('form-capture-payment')).not.toBeInTheDocument());
+    const dialog = await openConfirmation();
+    expect(events()).toHaveLength(1);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await openConfirmation();
+    expect(events()).toEqual([['user_job_started', { job_id: 'AP-2' }], ['user_job_started', { job_id: 'AP-2' }]]);
+  });
+
+  it('keeps the start and command identity when a capture save fails and is retried', async () => {
+    ap2Test.createPayment.mockRejectedValueOnce(new Error('refused'));
+    renderPage();
+    await openCapture();
+    await userEvent.type(screen.getByTestId('payment-ref-input'), 'reference');
+    await userEvent.type(screen.getByTestId('payment-amount-input'), '100');
+    await userEvent.click(screen.getByTestId('payment-save-btn'));
+    await screen.findByTestId('record-capture-error');
+    expect(events()).toEqual([['user_job_started', { job_id: 'AP-2' }]]);
+    await userEvent.click(screen.getByTestId('payment-save-btn'));
+    await waitFor(() => expect(ap2Test.createPayment).toHaveBeenCalledTimes(2));
+    expect(ap2Test.createPayment.mock.calls[0][0].intent).toEqual(ap2Test.createPayment.mock.calls[1][0].intent);
+    await waitFor(() => expect(screen.queryByTestId('form-capture-payment')).not.toBeInTheDocument());
+    const dialog = await openConfirmation();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as Paid' }));
+    await waitFor(() => expect(events()).toHaveLength(2));
+    expect(events()).toEqual([['user_job_started', { job_id: 'AP-2' }], ['user_job_done', { job_id: 'AP-2', duration_ms: expect.any(Number) }]]);
+  });
+
+  it.each([true, false])('preserves the capture start through confirmation and a successful or failed transition: %s', async (ok) => {
+    if (!ok) ap2Test.transition.mockRejectedValueOnce(new Error('refused'));
+    renderPage();
+    await openCapture();
+    await userEvent.type(screen.getByTestId('payment-ref-input'), 'reference');
+    await userEvent.type(screen.getByTestId('payment-amount-input'), '100');
+    await userEvent.click(screen.getByTestId('payment-save-btn'));
+    await waitFor(() => expect(ap2Test.createPayment).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByTestId('form-capture-payment')).not.toBeInTheDocument());
+    const dialog = await openConfirmation();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as Paid' }));
+    await waitFor(() => expect(ap2Test.transition).toHaveBeenCalledTimes(1));
+    expect(ap2Test.transition).toHaveBeenCalledWith('proc-001', 'Paid', undefined);
+    if (ok) await waitFor(() => expect(events()).toHaveLength(2));
+    else await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Mark as Paid' })).toBeEnabled());
+    expect(events()).toEqual(ok ? [['user_job_started', { job_id: 'AP-2' }], ['user_job_done', { job_id: 'AP-2', duration_ms: expect.any(Number) }]] : [['user_job_started', { job_id: 'AP-2' }]]);
+    if (!ok) {
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as Paid' }));
+      await waitFor(() => expect(ap2Test.transition).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(events()).toEqual([['user_job_started', { job_id: 'AP-2' }], ['user_job_done', { job_id: 'AP-2', duration_ms: expect.any(Number) }]]));
+    }
+  });
+});
+
+describe('procurement record header: held line, key facts, hidden figures', () => {
+  it('shows the project, supplier and total as key facts and the requester as holder of a draft', () => {
+    mockEffectiveRole = 'Finance';
+    detailState.data = { ...baseProcurement, status: 'Draft', requested_by_id: 'u-other', requested_by: { full_name: 'Rina Requester' }, total_value: 1500, currency: 'USD' };
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getByTestId('procurement-holder')).toHaveTextContent('Held by Rina Requester. Next: submit it for approval.');
+    expect(header.getByText('Project')).toBeVisible();
+    expect(header.getByText('Supplier')).toBeVisible();
+    expect(header.getByTestId('procurement-total-fact')).toHaveTextContent('1,500');
+    expect(header.queryByTestId('record-header-hidden-line')).toBeNull();
+    // The stages are a flat band with no card of their own, and the meta line joins its parts with a dot.
+    const band = screen.getByTestId('procurement-stage-row');
+    expect(band.className).not.toMatch(/border|rounded/);
+    expect(within(screen.getByTestId('record-meta')).getByText('·')).toBeInTheDocument();
+  });
+
+  it('names the supplier and total once in the hidden-figure line when the role cannot see prices, and draws neither', () => {
+    mockEffectiveRole = 'Finance';
+    detailState.data = { ...baseProcurement, status: 'Draft', requested_by_id: 'u-other', requested_by: { full_name: 'Rina Requester' } };
+    setPricesHidden(true, true);
+    try {
+      renderPage();
+      const header = within(screen.getByTestId('record-header'));
+      expect(header.getByTestId('record-header-hidden-line')).toHaveTextContent('2 figures hidden for your role: Supplier, Total value · Ask an administrator for access');
+      expect(header.queryByTestId('procurement-total-fact')).toBeNull();
+      expect(header.getByText('Project')).toBeVisible();
+    } finally { setPricesHidden(false, true); }
+  });
+
+  it('shows History in the header, reading the purchase history with amounts shown when the role may see prices', () => {
+    mockEffectiveRole = 'Finance';
+    detailState.data = { ...baseProcurement, status: 'Draft', requested_by_id: 'u-other', requested_by: { full_name: 'Rina Requester' } };
+    renderPage();
+    const link = within(screen.getByTestId('record-header')).getByTestId('history-link');
+    expect(link).toHaveAttribute('data-entity', `procurement:${baseProcurement.id}`);
+    expect(link).toHaveAttribute('data-hide', 'false');
+  });
+
+  it('keeps amounts hidden in the header History when the role may not see prices', () => {
+    mockEffectiveRole = 'Finance';
+    detailState.data = { ...baseProcurement, status: 'Draft', requested_by_id: 'u-other', requested_by: { full_name: 'Rina Requester' } };
+    setPricesHidden(true, true);
+    try {
+      renderPage();
+      expect(within(screen.getByTestId('record-header')).getByTestId('history-link')).toHaveAttribute('data-hide', 'true');
+    } finally { setPricesHidden(false, true); }
+  });
 });

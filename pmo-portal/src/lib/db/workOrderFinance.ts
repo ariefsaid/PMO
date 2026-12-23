@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { toAppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { wireValidator } from '@/src/lib/wireDoc';
 import type { CostAmountLine, CostReason, FinanceCostSource, PlanKind, PlanLine, SplitPercent } from '@/src/lib/workOrderPlanVsActual';
@@ -12,6 +12,7 @@ import type { CostAmountLine, CostReason, FinanceCostSource, PlanKind, PlanLine,
  *     of the project with its amount and the reason it is or is not summed. A role that cannot read work-order money
  *     is refused (42501); the repository turns that into "restricted", never into zero.
  *   • plan figures — `work_order_plan_lines` and one transactional form RPC (RLS: Admin, Executive, Finance, Project Manager).
+ *     A whole-order direct-budget figure that names a cost category (`category_id`, migration 3040) is a portion of the total.
  *   • the custom shared-cost split — read from `project_shared_cost_splits`, written only through its two RPCs.
  *
  * org_id is never sent: RLS, the column default and the RPCs scope everything to the caller's org.
@@ -69,11 +70,14 @@ export function costAmountRowFromWire(row: Record<string, unknown>): CostAmountR
 }
 
 /** Every cost record of one project with what it costs. A malformed row is an error, never a plausible figure. */
-export async function listProjectCostAmounts(projectId: string): Promise<CostAmountLine[]> {
-  const rows = await fetchAllPages<CostAmountRow>((from, to) =>
+export async function listProjectCostAmountRows(projectId: string): Promise<CostAmountRow[]> {
+  return fetchAllPages<CostAmountRow>((from, to) =>
     supabase.rpc('work_order_cost_amounts', { p_project_id: projectId })
       .order('record_id', { ascending: true }).order('source', { ascending: true }).range(from, to) as unknown as PromiseLike<{ data: CostAmountRow[] | null; error: { message: string; code?: string } | null }>);
-  return parseCostAmountRows(rows);
+}
+
+export async function listProjectCostAmounts(projectId: string): Promise<CostAmountLine[]> {
+  return parseCostAmountRows(await listProjectCostAmountRows(projectId));
 }
 
 export function parseCostAmountRows(rows: CostAmountRow[]): CostAmountLine[] {
@@ -108,8 +112,14 @@ export function parseCostAmountRows(rows: CostAmountRow[]): CostAmountLine[] {
   });
 }
 
-/** One plan figure as the project's read selects it (`value::text`). */
-export interface PlanRow { id: string; work_order_id: string; section_id: string | null; discipline_id: string | null; kind: string; value: string; note: string | null }
+/**
+ * One plan figure as the project's read selects it (`value::text`). `category_id` (migration 3040) is optional
+ * because the project panels bundle selects its own columns and does not carry it yet.
+ */
+export interface PlanRow {
+  id: string; work_order_id: string; section_id: string | null; discipline_id: string | null; category_id?: string | null;
+  kind: string; value: string; note: string | null;
+}
 
 /** One plan row as the panels bundle returns it: the same columns, validated field by field. */
 export function planRowFromWire(row: Record<string, unknown>): PlanRow {
@@ -118,6 +128,7 @@ export function planRowFromWire(row: Record<string, unknown>): PlanRow {
     work_order_id: v.str(row.work_order_id, 'planLine.work_order_id'),
     section_id: v.strOrNull(row.section_id, 'planLine.section_id'),
     discipline_id: v.strOrNull(row.discipline_id, 'planLine.discipline_id'),
+    category_id: v.nonEmptyStrOrNull(row.category_id, 'planLine.category_id'),
     kind: v.str(row.kind, 'planLine.kind'),
     value: v.decimal(row.value, 'planLine.value'),
     note: v.strOrNull(row.note, 'planLine.note'),
@@ -127,7 +138,7 @@ export function planRowFromWire(row: Record<string, unknown>): PlanRow {
 /** The project's plan figures (money as exact scale-two text, hours as a decimal string). */
 export async function listProjectPlanLines(projectId: string): Promise<PlanLine[]> {
   const rows = await fetchAllPages<PlanRow>((from, to) =>
-    supabase.from('work_order_plan_lines').select('id, work_order_id, section_id, discipline_id, kind, value::text, note')
+    supabase.from('work_order_plan_lines').select('id, work_order_id, section_id, discipline_id, category_id, kind, value::text, note')
       .eq('project_id', projectId).order('id', { ascending: true }).range(from, to) as unknown as PromiseLike<{ data: PlanRow[] | null; error: { message: string; code?: string } | null }>);
   return parsePlanRows(rows);
 }
@@ -136,18 +147,42 @@ export function parsePlanRows(rows: PlanRow[]): PlanLine[] {
   return rows.map((r) => {
     const kind = v.oneOf(r.kind, KINDS, 'kind');
     const value = v.money(String(r.value), 'value');
-    return { id: r.id, workOrderId: r.work_order_id, sectionId: r.section_id, disciplineId: r.discipline_id, kind, value, note: r.note };
+    // 3040: only a portion of the whole-order direct budget carries a category. A read that does not select the
+    // column returns the figure without it, which is the same as null.
+    const categoryId = v.nonEmptyStrOrNull(r.category_id, 'category_id');
+    return {
+      id: r.id, workOrderId: r.work_order_id, sectionId: r.section_id, disciplineId: r.discipline_id, kind, value, note: r.note,
+      ...(categoryId ? { categoryId } : {}),
+    };
   });
 }
 
-/** `sectionId` names a section of the work order (#2576); absent/null addresses the unsectioned figure. */
-export interface PlanChange { kind: PlanKind; value: string | null; note: string | null; sectionId?: string | null }
+/**
+ * `sectionId` names a section of the work order (#2576); absent/null addresses the unsectioned figure.
+ * `categoryId` (3040) addresses a portion of the whole-order direct budget; absent/null addresses the figure that
+ * has no category, which for `direct_budget` is the whole-order total itself.
+ */
+export interface PlanChange { kind: PlanKind; value: string | null; note: string | null; sectionId?: string | null; categoryId?: string | null }
+
+/** The `category_id` a change sends, or undefined when it addresses the figure that has no category. */
+function categoryArg(item: PlanChange): string | undefined {
+  if (item.categoryId === undefined || item.categoryId === null) return undefined;
+  // A blank id is refused here: sent as "no category" it would address the whole-order total instead of a portion.
+  if (typeof item.categoryId !== 'string' || item.categoryId.trim() === '') {
+    throw new AppError('a plan portion needs the id of its cost category', '22023');
+  }
+  return item.categoryId;
+}
 
 /** The complete form is saved by one database transaction. */
 export async function setWorkOrderPlan(projectId: string, workOrderId: string, changes: readonly PlanChange[]): Promise<void> {
   const { error } = await supabase.rpc('set_work_order_plan', {
     p_project_id: projectId, p_work_order_id: workOrderId,
-    p_changes: changes.map((item) => ({ kind: item.kind, value: item.value, note: item.note, ...(item.sectionId ? { section_id: item.sectionId } : {}) })),
+    p_changes: changes.map((item) => {
+      const categoryId = categoryArg(item);
+      return { kind: item.kind, value: item.value, note: item.note,
+        ...(item.sectionId ? { section_id: item.sectionId } : {}), ...(categoryId ? { category_id: categoryId } : {}) };
+    }),
   });
   if (error) throw toAppError(error);
 }

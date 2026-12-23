@@ -1,5 +1,4 @@
 import { FigureFrame } from '@/src/components/blocks/figures';
-import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { stockUnitCode } from "@/src/lib/i18n/stockUnitLabel";
 import React, { useMemo, useState } from 'react';
@@ -7,6 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -153,7 +153,7 @@ const StockDocumentDetail: React.FC = () => {
   };
 
   const lineCols: Column<StockDocumentLine>[] = useMemo(() => [
-    { key: 'no', header: '#', cell: (l) => <span className="tabular-nums">{l.line_no}</span>, exportValue: (l) => l.line_no },
+    { key: 'no', header: '#', size: 56, minSize: 48, cell: (l) => <span className="tabular-nums">{l.line_no}</span>, exportValue: (l) => l.line_no },
     {
       key: 'item', header: t('detail.columns.item'), rowHeader: true,
       cell: (l) => (<div className="min-w-0"><span className="block truncate record-id font-semibold text-foreground">{l.item?.code}</span><span className="block truncate text-sm text-muted-foreground">{l.item?.name}</span><StockItemTag name={l.item?.tag?.name} /></div>),
@@ -219,6 +219,17 @@ const StockDocumentDetail: React.FC = () => {
     return cols;
   }, [t, loc, currency, showCost]);
 
+  // Held line: a Draft is held by its author until it is posted. A posted or cancelled document is held by no one.
+  let holderProps: RecordHolderLineProps | undefined;
+  if (d?.status === 'Draft') {
+    holderProps = {
+      holder: d.author?.full_name,
+      next: held ? (canRelease ? t('detail.holder.nextRelease', 'release the hold.') : t('detail.holder.nextAskAdmin', 'ask an Admin to check it.')) : settling ? t('detail.holder.nextSettle', 'wait for the posting to finish.') : t('detail.holder.nextPost', 'post this document.'),
+    };
+  } else if (d?.status === 'Posted' || d?.status === 'Cancelled') {
+    holderProps = {};
+  }
+
   const run = async (fn: () => Promise<unknown>, okKey: string): Promise<boolean> => {
     try {
       await fn();
@@ -243,8 +254,18 @@ const StockDocumentDetail: React.FC = () => {
           trail={[{ label: t('tabs.documents'), href: '/stock/documents' }, { label: d.number }]}
           back={{ label: t('tabs.documents'), onBack: () => navigate('/stock/documents') }}
           header={<RecordHeader
-            name={<>{t(`kinds.${d.kind}`)} <span>{d.number}</span></>}
-            meta={<>{formatDay(d.occurred_on)}{d.work_order && <> · <StockWorkOrder order={d.work_order} /></>}</>}
+            panelInset showAllStats dockPrimaryOnMobile mobilePrimaryHidden={confirmPost || confirmCancel || confirmRelease || (d.status === 'Draft' && mine.isPending && !canPost && !canEdit)}
+            name={t(`kinds.${d.kind}`)}
+            meta={d.number}
+            holder={holderProps ? <RecordHolderLine {...holderProps} /> : undefined}
+            hiddenFix={t('detail.holder.hiddenFix', 'Ask an administrator for access')}
+            stats={[
+              { label: t('documents.columns.date'), value: formatDay(d.occurred_on) },
+              { label: t('detail.fields.warehouse'), value: <>{d.warehouse?.code}{d.to_warehouse ? ` → ${d.to_warehouse.code}` : ''}</> },
+              ...(d.project ? [{ label: t('detail.fields.project'), title: d.project.name, value: <Link className="underline" to={`/projects/${d.project_id}`}>{d.project.name}</Link> }] : []),
+              ...(d.work_order ? [{ label: t('detail.workOrder'), value: <StockWorkOrder order={d.work_order} /> }] : []),
+              ...(maySeePrices ? [] : [{ label: t('detail.columns.value'), value: null, state: 'hidden' as const }]),
+            ]}
             status={<StatusPill record="stockDocument" state={d.status === 'Draft' && held ? 'On hold' : d.status} />}
             primaryAction={canPost
               ? <Button variant="primary" size="sm" loading={m.post.isPending} onClick={() => setConfirmPost(true)}><Icon name="check" />{t('detail.post')}</Button>
@@ -262,7 +283,7 @@ const StockDocumentDetail: React.FC = () => {
           ariaLabel={t('tabs.documents')}
           idBase="stock-document"
         >
-        <div className="max-w-5xl space-y-4">
+        <div className="flex flex-col gap-[var(--space-panel-gap)]">
           {d.status === 'Draft' && settling && <StatusNotice tone="neutral" role="status">{t('detail.erp.settling')}</StatusNotice>}
           {d.status === 'Draft' && refusal && !settling && !held && (
             <StatusNotice tone="warning" role="alert">
@@ -294,15 +315,12 @@ const StockDocumentDetail: React.FC = () => {
           {d.kind === 'issue' && d.status === 'Posted' && d.project_id && <OverAllowanceNotice projectId={d.project_id} on={d.occurred_on} lines={d.lines} />}
           {writeOff && d.status === 'Draft' && isAuthor && <p className="text-sm text-muted-foreground">{t('count.anotherPerson')}</p>}
           <FigureFrame surface className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <div><dt className="text-sm text-muted-foreground">{t('detail.fields.warehouse')}</dt><dd>{d.warehouse?.code}{d.to_warehouse ? ` → ${d.to_warehouse.code}` : ''}</dd></div>
-            {d.project && <div><dt className="text-sm text-muted-foreground">{t('detail.fields.project')}</dt><dd><Link className="hover:underline" to={`/projects/${d.project_id}`}>{d.project.name}</Link></dd></div>}
             <div><dt className="text-sm text-muted-foreground">{t('detail.fields.author')}</dt><dd>{d.author?.full_name ?? ''}</dd></div>
             <div><dt className="text-sm text-muted-foreground">{t('detail.fields.created')}</dt><dd className="tabular-nums">{formatDay(d.created_at)}</dd></div>
             {d.reason && <div className="col-span-full"><dt className="text-sm text-muted-foreground">{t('detail.fields.reason')}</dt><dd>{d.reason}</dd></div>}
             {d.external_ref && <div className="col-span-full"><dt className="text-sm text-muted-foreground">{t('detail.fields.externalRef')}</dt><dd>{d.external_ref}</dd></div>}
             {d.note && <div className="col-span-full"><dt className="text-sm text-muted-foreground">{t('detail.fields.note')}</dt><dd>{d.note}</dd></div>}
           </FigureFrame>
-          {!maySeePrices && <WithheldPrice />}
           <RecordSection title={t('detail.lines')} headingId="lines-h" flush>
             <DataTable<StockDocumentLine> rows={d.lines} columns={lineCols} rowKey={(l) => l.id} tableId="stock-document-lines" accessibleName={t('detail.lines')} embedded />
             {readsLineCosts && costs.isError && (
@@ -310,7 +328,7 @@ const StockDocumentDetail: React.FC = () => {
               <div className="px-4 py-3">
                 <ListState
                   variant="error"
-                  title={t('detail.costsFailed', "Couldn't load the line costs")}
+                  title={t('detail.costsFailed', 'The line costs could not be loaded.')}
                   sub={t('states.errorSub')}
                   retryLabel={t('actions.retry')}
                   onRetry={() => void costs.refetch()}
@@ -326,7 +344,7 @@ const StockDocumentDetail: React.FC = () => {
             {entries.isError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void entries.refetch()} />}
             {entries.isPending && <ListState variant="loading" rows={2} />}
             {postedFromOdoo && <p className="text-sm text-muted-foreground">{t('detail.erp.entriesInOdoo')}</p>}
-            {!postedFromOdoo && !awaitingEvidence && !entries.isPending && !entries.isError && entryRows.length === 0 && <p className="text-sm text-muted-foreground">{t('detail.noEntries')}</p>}
+            {!postedFromOdoo && !awaitingEvidence && !entries.isPending && !entries.isError && entryRows.length === 0 && <p className="pb-4 text-sm text-muted-foreground">{t("detail.noEntries")}</p>}
             </div>
             {entryRows.length > 0 && <DataTable<StockLedgerRow> rows={entryRows} columns={entryCols} rowKey={(r) => String(r.seq)} tableId="stock-document-entries" accessibleName={t('detail.entries')} embedded />}
             {d.status === 'Posted' && !postedFromOdoo && !awaitingEvidence && <p className="px-4 py-3 text-sm"><Link className="underline" to={`/stock/ledger?document=${d.id}`}>{t('detail.openInLedger')}</Link></p>}

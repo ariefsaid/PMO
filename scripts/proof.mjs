@@ -15,7 +15,7 @@
  *            --out docs/private/proof/<name> where the page and the pictures go (default: from the route)
  *
  * Taste opens the base route using the same storage settings. Impeccable and the colour scan see the clicked state.
- *   1. the taste inspector in app mode (.claude/skills/taste/scripts/inspect.mjs --app), each FAIL blocks;
+ *   1. the taste inspector in app mode (inspect.mjs --app, including parked installs), each FAIL blocks;
  *   2. the impeccable detector on the live page (impeccable detect --cdp), each non-advisory finding blocks;
  *   3. a raw colour check: a literal colour in an inline style or an arbitrary class (bg-[#fff]) blocks.
  * The impeccable critique score is read from the newest saved critique of the route (.impeccable/critique/).
@@ -201,6 +201,17 @@ async function openFrame(page, url) {
   if (!response?.ok()) throw new Error(`Reference frame failed to load (${response?.status()})`);
 }
 
+// The inspector remains executable even when the interactive skill is parked.
+export function findInspector(root, mainRoot, exists = existsSync) {
+  for (const dir of new Set([root, mainRoot].filter(Boolean))) {
+    for (const folder of ['skills-parked', 'skills']) {
+      const file = join(dir, '.claude', folder, 'taste/scripts/inspect.mjs');
+      if (exists(file)) return file;
+    }
+  }
+  throw new Error('Taste inspector missing. Run scripts/vendor-skills.sh in the main checkout.');
+}
+
 async function main() {
   const { steps: clicks, rest: args } = takeClicks(process.argv.slice(2));
   const take = (name, def) => { const i = args.indexOf(name); if (i === -1) return def; return args.splice(i, 2)[1] ?? def; };
@@ -218,6 +229,8 @@ async function main() {
   }
   const out = resolve(outArg || join(ROOT, 'docs/private/proof', route.replace(/^\//, '').replace(/[^\w-]+/g, '-') || 'home'));
   mkdirSync(out, { recursive: true });
+  const list = spawnSync('git', ['worktree', 'list', '--porcelain', '-z'], { cwd: ROOT, encoding: 'utf8' });
+  const inspector = findInspector(ROOT, list.stdout?.split('\0')[0].replace(/^worktree /, ''));
   const origin = new URL(base).origin;
   const revision = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
   const stateName = expect || clicks.join(' → ') || 'page';
@@ -335,7 +348,7 @@ async function main() {
         await rctx.close();
       }
 
-      const t = spawnSync('node', [join(ROOT, '.claude/skills/taste/scripts/inspect.mjs'), '--app', '--json', '--widths', WIDTHS.join(','), ...(allow.length ? ['--allow', allow.join(',')] : []), '--storage-state', stateFile, '--out', join(out, `taste-${s.name}-${theme}`), base + route], { encoding: 'utf8', maxBuffer: 256 << 20 });
+      const t = spawnSync('node', [inspector, '--app', '--json', '--widths', WIDTHS.join(','), ...(allow.length ? ['--allow', allow.join(',')] : []), '--storage-state', stateFile, '--out', join(out, `taste-${s.name}-${theme}`), base + route], { encoding: 'utf8', maxBuffer: 256 << 20 });
       try {
         if (![0, 1].includes(t.status)) throw new Error('Taste inspector did not run');
         const findings = JSON.parse(t.stdout).findings;

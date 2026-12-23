@@ -1,0 +1,23 @@
+import React from 'react';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import i18next from 'i18next';
+import stockEn from '@/public/locales/en/stock.json';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
+const h = vi.hoisted(() => ({ threshold: vi.fn(), setThreshold: vi.fn() }));
+vi.mock('@/src/lib/repositories/workOrderMaterialProgress', () => ({ workOrderMaterialProgressRepository: h }));
+import { WorkOrderIssueThresholdPanel } from './WorkOrderIssueThresholdPanel';
+beforeAll(() => i18next.addResourceBundle('en', 'stock', stockEn, true, true));
+beforeEach(() => { vi.clearAllMocks(); h.threshold.mockResolvedValue(10); h.setThreshold.mockResolvedValue(undefined); });
+it('stages the threshold and retries an unsuccessful write', async () => {
+  h.setThreshold.mockRejectedValueOnce(new Error('failed'));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SettingsSaveProvider><WorkOrderIssueThresholdPanel deferred /><SettingsSaveAction /></SettingsSaveProvider></QueryClientProvider>);
+  const input = await screen.findByRole('textbox'); await waitFor(() => expect(input).toHaveValue('10'));
+  await userEvent.clear(input); await userEvent.type(input, '20{Enter}'); expect(h.setThreshold).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' })); expect(input).toHaveValue('10');
+  await userEvent.clear(input); await userEvent.type(input, '20'); await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Update failed')).toBeInTheDocument(); expect(input).toHaveValue('20');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' })); await waitFor(() => expect(h.setThreshold).toHaveBeenCalledTimes(2));
+});

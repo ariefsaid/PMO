@@ -1,3 +1,4 @@
+import { DisclosurePanel } from '@/src/components/blocks/DisclosurePanel';
 import { AttentionRow } from '@/src/components/blocks/AttentionRow';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +16,19 @@ import { PushStateBadge } from '@/src/components/timesheets/PushStateBadge';
  * caller (RLS is the only scoping authority, task 4.x). NOTHING renders when the list is empty — an
  * unflipped org, or one with no failures, sees no trace of this section (FR-TSP-173).
  */
+/** The count at the closed card's right: failed pushes in red text, held ones in muted text. Nothing when zero. */
+function PushCount({ rows }: { rows: Array<{ push_state: string }> }) {
+  const { t } = useTranslation();
+  const failed = rows.filter((row) => row.push_state === 'failed').length;
+  const held = rows.length - failed;
+  return (
+    <>
+      {held > 0 && <span data-testid="push-held-count" className="text-control font-normal tabular-nums text-muted-foreground">{t('approvalInbox:pushCount.held', '{{count}} held', { count: held })}</span>}
+      {failed > 0 && <span data-testid="push-failed-count" className="text-control font-medium tabular-nums text-destructive-text">{t('approvalInbox:pushCount.failed', '{{count}} failed', { count: failed })}</span>}
+    </>
+  );
+}
+
 export function PushAttentionSection() {
   const { t } = useTranslation();
   const { currentUser } = useAuth();
@@ -53,10 +67,8 @@ export function PushAttentionSection() {
       className="mb-4"
       aria-label={t('approvals.pushAttention.title', 'ERP pushes needing attention')}
     >
-      <h2 className="mb-2 text-control font-semibold text-muted-foreground">
-        {t('approvals.pushAttention.title', 'ERP pushes needing attention')}
-      </h2>
-      <div className="space-y-1.5">
+      <DisclosurePanel endArrow label={t('approvals.pushAttention.title', 'ERP pushes needing attention')} trailing={<PushCount rows={data} />}>
+      <div className="mt-2 space-y-1.5">
         {data.map((row) => {
           const canRetry = may('push_timesheet', 'timesheet', {
             currentUserId: currentUser?.id,
@@ -119,6 +131,7 @@ export function PushAttentionSection() {
           );
         })}
       </div>
+      </DisclosurePanel>
     </section>
   );
 }

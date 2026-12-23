@@ -1,10 +1,39 @@
 {
+  "saveToast": {
+    "none": "Tidak ada yang perlu disimpan",
+    "noneDetail": "Tidak ada perubahan sejak penyimpanan terakhir",
+    "saved": "Lembar waktu tersimpan",
+    "count_one": "{{count}} perubahan tersimpan",
+    "count_other": "{{count}} perubahan tersimpan"
+  },
+  "dailyTotal": "Total harian (jam)",
+  "totalColumn": "Total (jam)",
+  "projectColumn": "SPK dan proyek",
+  "noDiscipline": "Tanpa disiplin",
+  "editShort": "Ubah",
+  "retrySave": "Coba simpan lagi",
+  "deleteRowLabel": "Hapus",
+  "deleteColumn": "Hapus baris",
+  "rowWeekTotal": "Minggu ini {{hours}} jam",
+  "weekRowCount_other": "Minggu {{week}} · {{count}} baris",
+  "weekRowCount_one": "Minggu {{week}} · {{count}} baris",
+  "dayStrip": "Pilih hari",
+  "hoursUnit": "jam",
+  "spkRequired": "Pilih SPK. Proyek ini memakai SPK.",
+  "chooseWorkOrder": "Pilih SPK",
+  "spkUnavailable": "Muat SPK sebelum menyimpan minggu ini.",
+  "duplicateRows": "Pilih SPK atau disiplin yang berbeda untuk setiap baris.",
   "weekProjectCount": "{{count}} proyek",
   "weekProjectCount_one": "{{count}} proyek",
   "submitWeek": "Ajukan minggu ini",
   "approvalQueue": {
-    "navLink": "Persetujuan timesheet",
-    "navLinkAwaiting": "Persetujuan timesheet · {{n}} menunggu",
+    "evidenceFailure": "Bukti keputusan tidak dapat dimuat.",
+    "evidenceNotLoaded": "Bukti belum dimuat.",
+    "nextItem": "Berikutnya: {{title}}",
+    "decisionFor": "Putusan untuk {{name}}",
+    "ownSheet": "Anda yang mengajukan lembar waktu ini. Pengguna lain yang menyetujuinya.",
+    "navLink": "Persetujuan lembar waktu",
+    "navLinkAwaiting": "Persetujuan lembar waktu · {{n}} menunggu",
     "unknownProject": "Proyek tidak diketahui",
     "approved": "$t(common:terms.timesheet) disetujui",
     "approvedDetail": "Minggu {{name}} disetujui",
@@ -17,7 +46,7 @@
     "approveDescription": "Setujui minggu yang diajukan {{name}}. Orang lain harus menyetujui $t(common:terms.timesheet) Anda.",
     "returnDescription": "Kembalikan minggu {{name}} untuk diperbaiki dan diajukan ulang.",
     "returnConfirm": "Kembalikan $t(common:terms.timesheet)",
-    "loadError": "Antrean persetujuan gagal dimuat",
+    "loadError": "Antrean persetujuan tidak dapat dimuat.",
     "loadErrorSub": "$t(common:terms.timesheet) yang menunggu persetujuan gagal dimuat.",
     "heading": "Antrean persetujuan tim",
     "bulkFailedLabel": "Minggu ini tidak dapat disetujui",
@@ -48,23 +77,31 @@
   "picker": {
     "loading": "Memuat proyek…",
     "error": "Proyek tidak dapat dimuat.",
-    "retry": "Coba muat proyek lagi"
+    "retry": "Coba lagi",
+    "errorCause": "Koneksi atau server bermasalah.",
+    "loadFirst": "Muat proyek dulu untuk menambah baris."
   },
   "copyLastWeek": {
-    "button": "Salin pekan lalu",
-    "reasonNotDraft": "Pekan ini bukan lagi draf",
-    "reasonEmpty": "Tidak ada yang bisa disalin — tidak ada jam tercatat pekan lalu",
-    "reasonNothingNew": "Proyek pekan lalu sudah ada di pekan ini",
-    "toastHeadline": "Baris disalin dari pekan lalu",
-    "toastDetail": "Periksa jam yang disalin, lalu simpan pekan ini."
+    "buttonWithCount": "Salin minggu lalu ({{count}})",
+    "button": "Salin minggu lalu",
+    "reasonNotDraft": "Minggu ini bukan lagi draf",
+    "reasonEmpty": "Tidak ada yang bisa disalin — tidak ada jam tercatat minggu lalu",
+    "reasonNothingNew": "Proyek minggu lalu sudah ada di minggu ini",
+    "toastHeadline": "Baris disalin dari minggu lalu",
+    "toastDetail": "Periksa jam yang disalin, lalu simpan minggu ini."
   },
   "footer": {
-    "fixHoursToSubmit": "Perbaiki jam yang ditandai merah untuk mengajukan"
+    "fixHoursToSubmit": "Perbaiki jam bertanda merah dulu",
+    "addHoursToSubmit": "Tambah baris dan isi jam untuk mengirim",
+    "chooseSpkFirst_one": "Pilih SPK untuk {{count}} baris dulu",
+    "chooseSpkFirst_other": "Pilih SPK untuk {{count}} baris dulu"
   },
   "saveState": {
+    "stale": "Minggu ini berubah di tempat lain. Muat ulang halaman, lalu periksa perubahan Anda.",
     "saving": "Menyimpan…",
+    "savingShort": "Menyimpan",
     "invalid": "Perbaiki jam yang ditandai merah agar bisa disimpan",
-    "failed": "Gagal menyimpan. Jam Anda tetap ada: coba lagi."
+    "failed": "Gagal menyimpan. Jam Anda tetap ada."
   },
   "submitConfirm": {
     "descriptionTo": "Ini mengirim {{hours}} jam untuk {{week}} kepada {{name}} untuk disetujui. Anda tidak dapat mengubah minggu ini lagi sampai dikembalikan."
@@ -86,11 +123,11 @@
     "allProjects": "Semua proyek",
     "allPeople": "Semua orang",
     "unnamedPerson": "Orang tanpa nama",
-    "clearFilters": "Hapus filter",
-    "errorTitle": "Lembar waktu gagal dimuat",
+    "clearFilters": "Hapus semua filter",
+    "errorTitle": "Lembar waktu tidak dapat dimuat.",
     "errorSub": "Periksa sambungan Anda lalu coba lagi.",
     "empty": "Belum ada lembar waktu yang tercatat",
-    "filteredEmpty": "Tidak ada lembar waktu yang cocok dengan filter ini",
+    "filteredEmpty": "Tidak ada lembar waktu yang cocok dengan filter ini.",
     "unknownPerson": "Anggota tim",
     "hoursTotal": "{{hours}} jam",
     "showEntriesFor": "Tampilkan rincian untuk {{name}}",
@@ -102,7 +139,7 @@
     "projects": "Proyek",
     "hours": "Jam",
     "status": "Status",
-    "projectsError": "Gagal memuat proyek"
+    "projectsError": "Proyek tidak dapat dimuat."
   },
   "weekHours": {
     "project": "Proyek",
@@ -111,5 +148,16 @@
     "weekTotal": "Total minggu",
     "noHours": "Tanpa jam"
   },
-  "hoursTotal": "{{formatted}} jam"
+  "hoursTotal": "{{formatted}} jam",
+  "addRow": "Tambah baris",
+  "editAttribution": "Ubah SPK dan disiplin",
+  "cancelRow": "Batal",
+  "doneEditing": "Selesai",
+  "submitHoursWeek": "Kirim {{hours}} jam minggu {{week}}",
+  "submitWeekNamed": "Kirim minggu {{week}}",
+  "identityProjectLevel": "Tingkat proyek",
+  "identityMissingWorkOrder": "Tanpa SPK dipilih",
+  "identityNoDiscipline": "Tanpa disiplin",
+  "newRow": "Baris baru",
+  "addRowConfirm": "Tambahkan baris"
 }

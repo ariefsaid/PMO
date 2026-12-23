@@ -19,6 +19,7 @@ import { missingForKind } from '@/src/lib/adapterSeam/odoo/kinds';
 import { formatDay, formatPercent } from '@/src/lib/format';
 
 import { DataTable, SearchMini, type Column } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 const PAGE_SIZE = 50;
 const LOCATION_CAP = 1000;   // the platform's max rows per read; more than this for one page of warehouses shows a notice
 type PageKind = Exclude<DirectoryKind, 'location'>;
@@ -34,6 +35,7 @@ export default function MasterDataPage() {
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [includeInactive, setIncludeInactive] = useState(false);
 
   // Search is applied 300 ms after the last keystroke; a new term or a new kind starts at page 1.
@@ -51,7 +53,7 @@ export default function MasterDataPage() {
   const reasons = kind && conn?.capabilities ? missingForKind(kind, conn.capabilities.missing ?? []) : [];
   const enabled = Boolean(kind) && !blocked && reasons.length === 0;
   const isWarehouses = kind === 'warehouse';
-  const list = useMasterRecords({ kind: kind ?? 'product', search: search || undefined, page, pageSize: PAGE_SIZE, includeInactive }, enabled);
+  const list = useMasterRecords({ kind: kind ?? 'product', search: search || undefined, page, pageSize: pageSize, includeInactive }, enabled);
   const rows = useMemo(() => list.data?.rows ?? [], [list.data]);
   // Units name the unit column of items and the parent of units; locations nest under warehouses. Both are read for the visible page only, so nothing is cut off by a row cap.
   const unitIds = useMemo(() => [...new Set(rows.map((r) => (kind === 'uom' ? r.parent_external_id : r.attrs.uom_id)).filter((v): v is string => typeof v === 'string' && v !== ''))], [rows, kind]);
@@ -107,10 +109,10 @@ export default function MasterDataPage() {
       title={showList ? t('administration:odoo.master.title', 'Odoo directories') : `${t('administration:odoo.master.title', 'Odoo directories')} · ${tabLabels[kind]}`}
       count={count}
       // The pager block under the list (#3478): one footer, padded like every list.
-      pagination={{ page, pageSize: PAGE_SIZE, onPageChange: setPage }}
+      pagination={{ page, pageSize: pageSize, onPageChange: setPage, onPageSizeChange: (size: number) => { setPageSize(size); setPage(1); } }}
       paginationTotal={total}
       // A server page holds PAGE_SIZE rows, except the last one (the range the old pager read).
-      paginationShown={Math.max(0, Math.min(PAGE_SIZE, total - (page - 1) * PAGE_SIZE))}
+      paginationShown={Math.max(0, Math.min(pageSize, total - (page - 1) * pageSize))}
       sectionNavigation={showList ? (
         <Tabs kind="section" items={tabs} value={kind} onChange={(k) => navigate(`/master-data/${k}`)} ariaLabel={t('administration:odoo.master.tabs', 'Directories')} idBase="odoo-master" />
       ) : undefined}
@@ -180,7 +182,7 @@ export default function MasterDataPage() {
                   <div className="mt-3">
                     <DataTable<MasterRecord> rows={rows} columns={columns[kind]} rowKey={(r) => r.id} tableId={`masterdata-${kind}`} state={state} accessibleName={tabs.find((x) => x.value === kind)?.label}
                       emptyTitle={t('administration:odoo.master.empty', 'Nothing here yet')}
-                      errorTitle={t('administration:odoo.master.error', 'This list could not be loaded')} onRetry={() => void list.refetch()} />
+                      errorTitle={t('administration:odoo.master.error', 'This list could not be loaded.')} onRetry={() => void list.refetch()} />
                   </div>
                 )}
 

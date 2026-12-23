@@ -104,7 +104,7 @@
     "grouped": "Dikelompokkan",
     "board": "Papan",
     "label": "Tampilan pengadaan",
-    "groupBy": "Kelompokkan berdasarkan",
+    "groupBy": "Kelompokkan menurut",
     "groupNone": "Tidak ada",
     "groupNext": "Langkah berikutnya"
   },
@@ -152,7 +152,7 @@
   },
   "clear": "Hapus",
   "error": {
-    "title": "Pengadaan tidak dapat dimuat",
+    "title": "Pengadaan tidak dapat dimuat.",
     "sub": "Muat ulang daftar untuk mencoba lagi."
   },
   "empty": {
@@ -167,8 +167,8 @@
     "clear": "Hapus filter"
   },
   "orphans": {
-    "error": "Dokumen yang belum masuk pengadaan tidak dapat dimuat",
-    "projectsError": "Nama proyek tidak dapat dimuat",
+    "error": "Dokumen yang belum masuk pengadaan tidak dapat dimuat.",
+    "projectsError": "Nama proyek tidak dapat dimuat.",
     "projectsErrorSub": "Coba lagi sebelum meninjau referensi proyek.",
     "empty": {
       "title": "Semua dokumen sistem akuntansi sudah masuk pengadaan",

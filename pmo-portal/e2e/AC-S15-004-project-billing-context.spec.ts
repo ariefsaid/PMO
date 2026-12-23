@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { requireServiceRoleKey, signIn, waitForFonts } from './helpers';
+import { expectProjectSectionShown, requireServiceRoleKey, signIn, waitForFonts } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { overrideProfile, localePatch } from './support/profile-override';
 
@@ -213,7 +213,7 @@ test('AC-S15-004 Finance starts a work-order invoice from the project, saves the
     await expect(raiseInvoice).toBeEnabled({ timeout: 20_000 });
     await raiseInvoice.click();
     await expect(page).toHaveURL((url) => url.pathname === `/projects/${projectId}/contract` && url.search === '');
-    await expect(page.getByRole('tab', { name: localized('Contract', 'Kontrak'), selected: true })).toBeVisible();
+    await expectProjectSectionShown(page, localized('Contract', 'Kontrak'));
 
     const contractInvoice = page.getByRole('link', { name: localized('Contract invoice', 'Invoice kontrak'), exact: true });
     await expect(contractInvoice).toHaveAttribute('href', `/finance/receivables?create=1&project=${encodeURIComponent(projectId)}`);
@@ -229,7 +229,7 @@ test('AC-S15-004 Finance starts a work-order invoice from the project, saves the
     await expect(page).toHaveURL((url) => url.pathname === '/finance/receivables'
       && url.searchParams.get('create') === null
       && url.searchParams.get('project') === projectId);
-    await expect(contractForm.getByRole('combobox', { name: localized('Customer', 'Pelanggan') })).toContainText(companyName);
+    await expect(contractForm.getByRole('combobox', { name: localized('Customer', 'Klien') })).toContainText(companyName);
     await expect(contractForm.getByRole('combobox', { name: localized('Project', 'Proyek') })).toContainText(projectName);
     await expect(contractForm.getByText('€')).toBeVisible();
     if (discoverOutputDir) {
@@ -239,7 +239,7 @@ test('AC-S15-004 Finance starts a work-order invoice from the project, saves the
         // the reload closed the form; reopen it from the same entry URL the contract link uses
         await page.goto(`/finance/receivables?create=1&project=${encodeURIComponent(projectId)}`);
         await expect(contractForm).toBeVisible();
-        await expect(contractForm.getByRole('combobox', { name: localized('Customer', 'Pelanggan') })).toContainText(companyName);
+        await expect(contractForm.getByRole('combobox', { name: localized('Customer', 'Klien') })).toContainText(companyName);
         await expect(contractForm.getByRole('combobox', { name: localized('Project', 'Proyek') })).toContainText(projectName);
         await expect(contractForm.getByText('€')).toBeVisible();
         const name = `project-contract-invoice-form-${mode.width}-${mode.locale}-${mode.theme}`;

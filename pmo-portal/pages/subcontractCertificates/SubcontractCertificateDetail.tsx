@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ErrBanner } from '@/src/components/blocks/ErrBanner';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
@@ -24,8 +25,8 @@ import { useProject } from '@/src/hooks/useProjects';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
 import { useCertificateMutations, useCertificateView, useOpenBackcharges } from '@/src/hooks/useSubcontractCertificates';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
-import { formatCurrencyCents, formatDay, formatMonthYearShort } from '@/src/lib/format';
-import { waitingForText, waitingRoleLabel } from '@/src/lib/approvals/waitingFor';
+import { formatCurrencyCents, formatDay, formatMonthYearShort, parseTypedMoneyAtScale } from '@/src/lib/format';
+import { waitingRoleLabel } from '@/src/lib/approvals/waitingFor';
 import type { CertificateView, ExcludedSource, MeasuredDay } from '@/src/lib/db/subcontractCertificates';
 import { BACKCHARGE_REASON_DEFAULT, REASON_CODES, STATUS_DEFAULT, STATUS_VARIANT } from './certificateUi';
 import { useCertificateErrorText } from './useCertificateErrorText';
@@ -55,7 +56,7 @@ const SubcontractCertificateDetail: React.FC = () => {
   const goBack = () => navigate('/subcontract-certificates');
   const back = <div className="hidden max-[920px]:block"><BackBar label={backLabel} onBack={goBack} /></div>;
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
-  if (query.isError) return (<>{back}<ListState variant="error" title={t('subcontractCertificates:detail.error', "Couldn't load this certificate")} onRetry={() => void query.refetch()} /></>);
+  if (query.isError) return (<>{back}<ListState variant="error" title={t('subcontractCertificates:detail.error', 'This certificate could not be loaded.')} onRetry={() => void query.refetch()} /></>);
   if (!query.data?.certificate) return (<>{back}<ListState variant="empty" icon="reports" title={t('subcontractCertificates:detail.notFound', 'Certificate not found')} /></>);
   return <CertificateRecord key={query.data.certificate.id} view={query.data} backLabel={backLabel} onBack={goBack} />;
 };
@@ -91,9 +92,12 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
   const itemCode = useMemo(() => new Map(d.lines.map((l) => [l.boq_item_id, l.item_code])), [d.lines]);
 
   // fix-waiting item 3: who the submitted certificate waits for (1186: Admin, Executive or Finance; preparer/submitter excluded).
-  const waitingLine = c.status === 'submitted'
-    ? waitingForText({ names: [], role: waitingRoleLabel('roleFinanceExecAdmin', t) }, t)
-    : null;
+  const approvers = waitingRoleLabel('roleFinanceExecAdmin', t);
+  // The held line: the approvers hold a submitted certificate. The data names no preparer, so a draft, a returned or an
+  // approved certificate shows no line. A billed or cancelled one is held by no one.
+  const holderProps: RecordHolderLineProps | null = c.status === 'submitted'
+    ? { holder: approvers, next: t('subcontractCertificates:holder.nextDecide', 'approve it or return it.'), whoCanAct: mayApprove || mayReturn ? null : approvers }
+    : c.status === 'billed' || c.status === 'cancelled' ? {} : null;
 
   const run = async (work: () => Promise<unknown>, success: string) => {
     try { await work(); toast(success, vendor, 'success'); setDialogError(null); return true; } catch (err) {
@@ -148,10 +152,7 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
   const primaryAction = editable
     ? <Button variant="primary" size="sm" onClick={submitAction} loading={m.submit.isPending}><Icon name="arrow-up" />{t('subcontractCertificates:actions.submit', 'Submit')}</Button>
     : mayApprove
-      ? <div className="flex items-center gap-2">
-          {mayReturn && <Button variant="outline" size="sm" onClick={() => { setDialogError(null); setDialog('return'); }}><Icon name="back" />{t('subcontractCertificates:actions.return', 'Return')}</Button>}
-          <Button variant="primary" size="sm" onClick={approveAction} loading={m.approve.isPending}><Icon name="check" />{t('subcontractCertificates:actions.approve', 'Approve')}</Button>
-        </div>
+      ? <Button variant="primary" size="sm" onClick={approveAction} loading={m.approve.isPending}><Icon name="check" />{t('subcontractCertificates:actions.approve', 'Approve')}</Button>
       : mayReturn
         ? <Button variant="outline" size="sm" onClick={() => { setDialogError(null); setDialog('return'); }}><Icon name="back" />{t('subcontractCertificates:actions.return', 'Return')}</Button>
         : mayBill
@@ -162,6 +163,7 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
             : undefined;
   const live = mayPrepare && c.status !== 'cancelled' && c.status !== 'billed';
   const menuItems: RecordMenuItem[] = [
+    ...(mayApprove && mayReturn ? [{ key: 'return', label: t('subcontractCertificates:actions.return', 'Return'), onSelect: () => { setDialogError(null); setDialog('return'); } }] : []),
     ...(live ? [{ key: 'acceptance', label: t('subcontractCertificates:actions.acceptance', 'Prepare acceptance'), onSelect: () => void run(() => m.prepareAcceptance.mutateAsync(c.id), t('subcontractCertificates:toast.acceptance', 'Draft acceptance prepared')) }] : []),
     { key: 'print', label: t('subcontractCertificates:actions.print', 'Print'), onSelect: () => window.print() },
     ...(live ? [{ key: 'cancel', danger: true, label: t('subcontractCertificates:actions.cancel', 'Cancel certificate'), onSelect: () => { setDialogError(null); setDialog('cancel'); } }] : []),
@@ -211,7 +213,9 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
         ariaLabel={t('subcontractCertificates:detail.sections', 'Certificate sections')}
         idBase="subcontract-certificate"
         header={<RecordHeader
-        panelInset
+        panelInset dockPrimaryOnMobile mobilePrimaryHidden={dialog !== null}
+        holder={holderProps ? <RecordHolderLine testId="spc-waiting-for" {...holderProps} /> : undefined}
+        leading={c.status === 'returned' && c.returned_reason ? <ErrBanner title={t('subcontractCertificates:returned', 'Returned for changes')} sub={c.returned_reason} /> : undefined}
         name={`${vendor} · ${formatMonthYearShort(c.period_start)}`}
         status={<span data-testid="spc-status" data-status={c.status}><StatusPill variant={STATUS_VARIANT[c.status]}>{t(`subcontractCertificates:status.${c.status}`, STATUS_DEFAULT[c.status])}</StatusPill></span>}
         meta={project ? <Link to={`/projects/${project.id}`} className="text-primary-text hover:underline">{project.name}</Link> : undefined}
@@ -225,13 +229,9 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
         menuItems={menuItems}
         menuLabel={t('subcontractCertificates:moreActions', 'More certificate actions')}
       >
-        {waitingLine || sameApprover ? <>
-          {waitingLine && <p className="font-medium text-foreground" role="status" data-testid="spc-waiting-for">{waitingLine}</p>}
-          {sameApprover && <p role="status">{t('subcontractCertificates:errors.needsDifferentApprover', 'A certificate needs a different approver than the person who prepared and submitted it.')}</p>}
-        </> : null}
+        {sameApprover && <p role="status">{t('subcontractCertificates:errors.needsDifferentApprover', 'A certificate needs a different approver than the person who prepared and submitted it.')}</p>}
       </RecordHeader>}
       >
-      {c.status === 'returned' && c.returned_reason && <ErrBanner title={t('subcontractCertificates:returned', 'Returned for changes')} sub={c.returned_reason} />}
       {c.bill_refusal && <ErrBanner title={t('subcontractCertificates:billRefused', 'The bill was refused')} sub={c.bill_refusal} />}
       <RecordStack>
         <RecordSection flush={d.lines.length > 0} title={t('subcontractCertificates:section.lines', 'Measured work at the agreed rates')}>
@@ -335,8 +335,9 @@ const BackchargeModal: React.FC<{ certificateId: string; vendorId: string; proje
   const [code, setCode] = useState<string>('rework');
   const [text, setText] = useState('');
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
-  const value = Number(amount);
-  const valid = amount !== '' && Number.isFinite(value) && value > 0;
+  const value = parseTypedMoneyAtScale(amount, 2) ?? 0; // numeric(14,2), read in the viewer's number convention
+  const valid = value > 0;
+  const [amountSeen, setAmountSeen] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
@@ -351,7 +352,8 @@ const BackchargeModal: React.FC<{ certificateId: string; vendorId: string; proje
     <EntityFormModal open title={t('subcontractCertificates:recordBackcharge', 'Record a backcharge')} submitLabel={t('subcontractCertificates:saveBackcharge', 'Record and include')}
       onSubmit={(e) => void submit(e)} onClose={onClose} loading={m.recordBackcharge.isPending || m.setBackcharge.isPending} dirty={Boolean(amount || text)} submitDisabled={!valid} submitError={submitError}>
       <FormGrid>
-        <TextField label={t('subcontractCertificates:amount', { defaultValue: 'Amount ({{currency}})', currency })} required inputMode="decimal" value={amount} onChange={setAmount} />
+        <TextField label={t('subcontractCertificates:amount', { defaultValue: 'Amount ({{currency}})', currency })} required inputMode="decimal" value={amount} onChange={setAmount} onBlur={() => setAmountSeen(true)}
+          error={amountSeen && amount.trim() !== '' && parseTypedMoneyAtScale(amount, 2) === null ? t('subcontractCertificates:amountInvalid', "Enter an amount in your number format, with at most 2 decimals.") : undefined} />
         <SelectField label={t('subcontractCertificates:reasonLabel', 'Reason')} value={code} onChange={setCode}
           options={REASON_CODES.map((r) => ({ value: r, label: t(`subcontractCertificates:backchargeReason.${r}`, BACKCHARGE_REASON_DEFAULT[r] ?? r) }))} />
         <TextField label={t('subcontractCertificates:note', 'Note')} value={text} onChange={setText} />

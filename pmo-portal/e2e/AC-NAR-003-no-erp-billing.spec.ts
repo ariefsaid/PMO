@@ -88,9 +88,9 @@ async function invoiceRow(page: Page) {
 /** Records a receipt against this run's invoice; `startsAt` is the balance the form must start at (DD-NAR-17). */
 async function recordReceipt(page: Page, amount: string, startsAt?: RegExp) {
   await page.goto('/finance/receivables?view=payments');
-  await page.getByRole('button', { name: localized('Receive payment', 'Terima pembayaran') }).click();
+  await page.getByRole('button', { name: localized('Receive payment', 'Catat pembayaran') }).click();
   const form = page.getByRole('dialog');
-  await pickComboboxOption(form, page, /^(?:Customer|Pelanggan)/, new RegExp(`${tag} Client`), `${tag} Client`);
+  await pickComboboxOption(form, page, /^(?:Customer|Klien)/, new RegExp(`${tag} Client`), `${tag} Client`);
   await pickComboboxOption(form, page, /^(?:Sales Invoice|Invoice Penjualan)/, /INV-\d{10}/);
   if (startsAt) await expect(form.getByLabel(localized('Amount settled', 'Jumlah yang dilunasi'))).toHaveValue(startsAt);
   await form.getByLabel(localized('Amount settled', 'Jumlah yang dilunasi')).fill(amount);
@@ -105,7 +105,7 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   await page.goto('/sales-invoices');
   await page.getByRole('button', { name: localized('New Invoice', 'Invoice Baru') }).first().click();
   const form = page.getByRole('dialog');
-  await pickComboboxOption(form, page, /^(?:Customer|Pelanggan)/, new RegExp(`${tag} Client`));
+  await pickComboboxOption(form, page, /^(?:Customer|Klien)/, new RegExp(`${tag} Client`));
   await pickComboboxOption(form, page, /^(?:Project|Proyek)/, new RegExp(tag));
   await form.getByLabel(localized('Item code', 'Kode item')).fill('SVC-NAR');
   await form.getByLabel(localized('Description', 'Deskripsi')).fill('Site survey');
@@ -114,7 +114,7 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   await expect(form).toBeHidden({ timeout: 15_000 });
   let row = await invoiceRow(page);
   // #1405 copy: invoice states keep their core value and add the visible approval/due detail.
-  await expect(row.getByText(localizedExact('Draft · needs a second approver', 'Draf · perlu penyetuju kedua'))).toBeVisible({ timeout: 15_000 });
+  await expect(row.getByText(localizedExact('Needs a second approver', 'Perlu penyetuju kedua'))).toBeVisible({ timeout: 15_000 });
 
   // The draft has a stable record URL; reload keeps its project identity, and its author gets no approval action.
   await row.getByRole('button', { name: localized('Row actions', 'Tindakan baris') }).click();
@@ -130,23 +130,27 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   await page.getByRole('navigation', { name: localized('Breadcrumb', 'Jejak navigasi') }).getByRole('link', { name: localized('Receivables', 'Piutang') }).click();
   await expect(page).toHaveURL(/\/finance\/receivables\?q=/);
   await expect(page.getByLabel(localized('Search sales invoices', 'Cari invoice penjualan'))).toHaveValue(`${tag} Client`);
+  await expect(page.getByText(/^(?:Showing 1 of|Menampilkan 1 dari) \d+$/)).toBeVisible();
 
-  // A second person — an Admin — approves it from the Approvals queue.
+  // A second person — an Admin — selects it from the unified Approvals queue and approves it in preview.
   await signIn(page, 'admin@acme.test');
-  await page.goto('/approvals');
-  const queue = page.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice pelanggan yang menunggu Anda') });
+  await page.goto(`/approvals?scope=invoice&q=${encodeURIComponent(`${tag} Client`)}`);
+  const queueRow = page.getByTestId('approvals-queue-region').getByRole('button').filter({ hasText: `${tag} Client` });
+  await expect(queueRow).toBeVisible({ timeout: 15_000 });
+  await queueRow.click();
+  const preview = page.getByTestId('approvals-preview-region');
+  const queue = preview.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice klien yang menunggu Anda') });
   const item = queue.getByRole('listitem').filter({ hasText: `${tag} Client` });
   await expect(item).toBeVisible({ timeout: 15_000 });
   // I-1: the approver reads the invoice before approving it — project, customer, the line, who raised it, the total due.
-  await item.getByRole('button', { name: new RegExp(`(?:Show invoice details for|Tampilkan detail invoice untuk) ${tag} Client`, 'i') }).click();
   await expect(item.getByRole('link', { name: new RegExp(tag) })).toBeVisible();
   await expect(item.getByRole('list', { name: localized('Line items', 'Item invoice') })).toContainText('Site survey');
   await expect(item.getByRole('list', { name: localized('Line items', 'Item invoice') })).toContainText('SVC-NAR');
   await expect(item).toContainText(financeName);
   await expect(item).toContainText(/(?:Total due|Total tagihan)\s*\S*\s?1[.,]110[.,]000/i);
-  await item.getByRole('button', { name: localized('Approve', 'Setujui') }).click();
+  await page.getByTestId('decision-bar').getByRole('button', { name: localized('Approve', 'Setujui') }).click();
   await page.getByRole('button', { name: localized('Approve invoice', 'Setujui invoice') }).click();
-  await expect(item).toHaveCount(0, { timeout: 15_000 });
+  await expect(queueRow).toHaveCount(0, { timeout: 15_000 });
   row = await invoiceRow(page);
   await expect(row.getByText(localizedExact('Unpaid', 'Belum dibayar'))).toBeVisible({ timeout: 15_000 });
   await expect(row).toContainText(/INV-\d{10}/);
@@ -164,7 +168,7 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
 
   // The receipt is a readable record: follow the latest receipt to its invoice allocation, then open that invoice.
   await page.goto('/incoming-payments');
-  await page.getByLabel(localized('Search incoming payments', 'Cari pembayaran masuk')).fill(`${tag} Client`);
+  await page.getByLabel(localized('Search incoming payments', 'Cari pembayaran')).fill(`${tag} Client`);
   const receiptRow = page.getByRole('row').filter({ hasText: `${tag} Client` }).filter({ hasText: /700[.,]000/ });
   await expect(receiptRow).toBeVisible({ timeout: 15_000 });
   const openReceipt = receiptRow.getByRole('button', { name: /^Open RCV-\d{10}$/ });

@@ -539,7 +539,7 @@ describe('ProjectBudget Option A', () => {
     state.versions.data = [draft() as unknown as BudgetVersionWithItems];
     renderPage(['/projects/p-1/budget?budgetView=forecast']);
     expect(screen.queryByTestId('budget-forecast-view')).not.toBeInTheDocument();
-    expect(screen.getByText('No active budget')).toBeInTheDocument();
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('No active budget');
   });
 
   it('M11: incomplete forecast totals name categories, explain row causes, and show the ledger timestamp', async () => {
@@ -709,8 +709,8 @@ describe('ProjectBudget rulings (C4/C5/C6/F11/B1/L12)', () => {
     state.versions.data = [draft({ currency: 'EUR' })];
     renderPage();
     const tiles = screen.getByRole('region', { name: 'Budget figures' });
-    // The Budget card names the cause once; no separate row above the cards repeats it.
-    expect(within(tiles).getAllByText('No active budget')).toHaveLength(1);
+    // The page's one line names the cause once.
+    expect(screen.getByTestId('figures-hidden').textContent?.match(/No active budget/g)).toHaveLength(1);
     expect(within(tiles).queryByText('€125')).not.toBeInTheDocument();
     // The Budget card stays and reads — with a short caption, never the draft's amount.
     expect(within(tiles).getAllByText('—').length).toBeGreaterThanOrEqual(1);

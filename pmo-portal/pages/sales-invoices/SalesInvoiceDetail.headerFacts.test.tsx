@@ -98,6 +98,7 @@ it('links the project in header facts and keeps Project and Invoice date facts o
   expect(projectLink).toHaveAttribute('href', '/projects/project-1');
   expect(within(main).getAllByText('Project')).toHaveLength(1);
   expect(within(main).getAllByText('Invoice date')).toHaveLength(1);
+  expect(within(header).getByRole('button', { name: /History/ })).toBeInTheDocument();
   expect(screen.getByText('Customer PO')).toBeInTheDocument();
   expect(screen.getByTestId('record-shell-side')).toContainElement(screen.getByTestId('invoice-activity'));
   expect(screen.getByTestId('invoice-activity')).toHaveTextContent('sales_invoice:invoice-1');
@@ -191,13 +192,13 @@ it('a paid invoice no longer prompts "Ready to send" — per the status rules a 
 
   expect(screen.queryByText('Ready to send')).not.toBeInTheDocument();
   expect(screen.queryByText('Download the PDF and send it to your client yourself.')).not.toBeInTheDocument();
-  // No delivery fact and no paid summary: the band stays empty instead of repeating the paid facts.
-  expect(screen.queryByTestId('invoice-delivery-note')).not.toBeInTheDocument();
+  // No delivery fact and no paid summary: the held line says nobody holds it instead of repeating the paid facts.
+  expect(screen.getByTestId('invoice-holder')).toHaveTextContent('Held by no one. No next step.');
 });
 
 const mayDownload = ((action: string) => action === 'download_pdf') as never;
 
-it('a paid invoice without a recorded receipt keeps the approved-PDF download while never claiming "Ready to send" (#2345 follow-up)', () => {
+it('a paid invoice without a recorded receipt keeps the approved-PDF download while never claiming "Ready to send" (#2345 follow-up)', async () => {
   const paidTarget = { ...target, status: 'Paid' as const, erp_outstanding_amount: 0, received_date: null };
   render(
     <FinanceI18nTestProvider>
@@ -223,10 +224,11 @@ it('a paid invoice without a recorded receipt keeps the approved-PDF download wh
 
   expect(screen.queryByText('Ready to send')).not.toBeInTheDocument();
   expect(screen.queryByText('Download the PDF and send it to your client yourself.')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Download approved PDF' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  expect(await screen.findByRole('menuitem', { name: 'Download approved PDF' })).toBeVisible();
 });
 
-it('an unpaid invoice keeps the "Ready to send" prompt with its handoff download (#2345 follow-up baseline)', () => {
+it('an unpaid invoice keeps the "Ready to send" prompt with its handoff download (#2345 follow-up baseline)', async () => {
   render(
     <FinanceI18nTestProvider>
       <MemoryRouter>
@@ -249,9 +251,10 @@ it('an unpaid invoice keeps the "Ready to send" prompt with its handoff download
     </FinanceI18nTestProvider>,
   );
 
-  expect(screen.getByText('Ready to send')).toBeInTheDocument();
-  expect(screen.getByText('Download the PDF and send it to your client yourself.')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Download approved PDF' })).toBeInTheDocument();
+  // The held line names no person it cannot know, says so and gives the next step.
+  expect(screen.getByTestId('invoice-holder')).toHaveTextContent('No holder is named. Next: Ready to send · Download the PDF and send it to your client yourself.');
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  expect(await screen.findByRole('menuitem', { name: 'Download approved PDF' })).toBeVisible();
 });
 
 it('AC-WORP-004 opens the readable work order named by an invoice', () => {
@@ -282,7 +285,7 @@ describe('#2442 paid sales invoice wording', () => {
     expect(within(header).getByText('Payment date').parentElement).toHaveTextContent('20 Oct 2026');
     expect(within(header).getByText('Amount paid').parentElement).toHaveTextContent(/1,110,000/);
     // The client-delivery evidence survives, with its own label, in the delivery band.
-    const note = screen.getByTestId('invoice-delivery-note');
+    const note = screen.getByTestId('invoice-holder');
     expect(note).toHaveTextContent('Received by client');
     expect(note).toHaveTextContent('Client receipt was recorded for 15 Oct 2026.');
     // One fact, one place: the band never repeats the money facts.
@@ -308,7 +311,7 @@ describe('#2442 paid sales invoice wording', () => {
     expect(within(header).getByText('Not available in this view')).toBeInTheDocument();
     expect(within(header).queryByText('Amount not available')).not.toBeInTheDocument();
     // The band stays a delivery fact: no duplicated money copy and no third negative.
-    const note = screen.getByTestId('invoice-delivery-note');
+    const note = screen.getByTestId('invoice-holder');
     expect(note).toHaveTextContent('Client receipt was recorded for 15 Oct 2026.');
     expect(note).not.toHaveTextContent(/1,110,000|IDR\s*0|Paid/);
     expect(screen.queryByText('Payment details not available.')).not.toBeInTheDocument();
@@ -338,7 +341,7 @@ describe('#2442 paid sales invoice wording', () => {
     expect(within(header).getByText('Tidak tersedia di tampilan ini')).toBeInTheDocument();
     expect(within(header).queryByText('Siap dikirim')).not.toBeInTheDocument();
     // The delivery fact stays its own sentence in Bahasa too.
-    expect(screen.getByTestId('invoice-delivery-note')).toHaveTextContent('Penerimaan oleh klien tercatat pada');
+    expect(screen.getByTestId('invoice-holder')).toHaveTextContent('Penerimaan oleh klien tercatat pada');
   });
 
   it('keeps the Paid status when a receipt is awaiting ERP confirmation', () => {
@@ -359,7 +362,7 @@ describe('#2442 paid sales invoice wording', () => {
     const header = screen.getByTestId('record-header');
     expect(within(header).getByText('Payment date not available')).toBeInTheDocument();
     expect(within(header).queryByText('20 Oct 2026')).not.toBeInTheDocument();
-    expect(screen.getByTestId('invoice-delivery-note')).not.toHaveTextContent('20 Oct 2026');
+    expect(screen.getByTestId('invoice-holder')).not.toHaveTextContent('20 Oct 2026');
   });
 
   it('keeps partly paid invoices in the unpaid state', () => {
@@ -398,7 +401,7 @@ describe('#2442 paid sales invoice wording', () => {
     expect(within(header).getByText('Due date')).toBeInTheDocument();
     expect(within(header).getByText('Outstanding')).toBeInTheDocument();
     expect(within(header).queryByText('Payment date')).not.toBeInTheDocument();
-    expect(screen.getByText('Ready to send')).toBeInTheDocument();
+    expect(screen.getByTestId('invoice-holder')).toHaveTextContent('Ready to send');
     unmount();
 
     await financeTestI18n.changeLanguage('id');
@@ -428,7 +431,7 @@ describe('#2442 paid sales invoice wording', () => {
     expect(within(idHeader).getByText('Tanggal jatuh tempo')).toBeInTheDocument();
     expect(within(idHeader).getAllByText('Belum dibayar').length).toBeGreaterThanOrEqual(1);
     expect(within(idHeader).queryByText('Tanggal pembayaran')).not.toBeInTheDocument();
-    expect(screen.getByText('Siap dikirim')).toBeInTheDocument();
+    expect(screen.getByTestId('invoice-holder')).toHaveTextContent('Siap dikirim');
   });
 
   describe('fix-waiting item 3: native PMO invoice waiting-for who-next note', () => {
@@ -477,15 +480,14 @@ describe('#2442 paid sales invoice wording', () => {
       const waiting = await screen.findByTestId('invoice-waiting-for');
       await waitFor(() => expect(waiting).toHaveTextContent('Finance Three, Finance'));
       expect(waiting).toHaveTextContent('Admin Four, Admin');
-      // The old static role label is NOT the sentence any more.
-      expect(waiting).not.toHaveTextContent('Waiting for Finance or Admin');
+      expect(waiting).toHaveTextContent('Held by Finance Three, Finance or Admin Four, Admin. Next: approve it.');
       expect(routeRead.get).toHaveBeenCalledWith('invoice-1');
 
       cleanup();
       await financeTestI18n.changeLanguage('id');
       renderInvoice(nativeDraft);
       const waitingId = await screen.findByTestId('invoice-waiting-for');
-      await waitFor(() => expect(waitingId).toHaveTextContent('Menunggu Finance Three, Keuangan atau Admin Four, Admin'));
+      await waitFor(() => expect(waitingId).toHaveTextContent('Finance Three, Keuangan atau Admin Four, Admin'));
     });
 
     it('keeps the title and gross total visible while a long approval route can be expanded', async () => {
@@ -527,6 +529,17 @@ describe('#2442 paid sales invoice wording', () => {
       expect(waiting).not.toHaveTextContent('Coauthor Finance');
     });
 
+    it('shows the key facts beside the held line and no hidden-figure line for this role', async () => {
+      routeRead.get.mockResolvedValue({ routeKind: 'named', approvers: [{ id: 'u-fin', name: 'Finance Three', role: 'Finance' }] });
+      renderInvoice(nativeDraft);
+      const header = screen.getByTestId('record-header');
+      expect(within(header).getByText('Invoice total')).toBeVisible();
+      expect(within(header).getByText('Project')).toBeVisible();
+      expect(within(header).getByText('Invoice date')).toBeVisible();
+      await waitFor(() => expect(within(header).getByTestId('invoice-waiting-for')).toHaveTextContent('Held by Finance Three, Finance. Next: approve it.'));
+      expect(within(header).queryByTestId('record-header-hidden-line')).toBeNull();
+    });
+
     it('shows no waiting line — and issues no read — on external ERP draft invoices', () => {
       const erpDraft: SalesInvoiceRow = { ...target, pmo_native: false, status: 'Draft', si_number: null };
       renderInvoice(erpDraft);
@@ -543,20 +556,20 @@ describe('#2442 paid sales invoice wording', () => {
       expect(routeRead.get).not.toHaveBeenCalled();
     });
 
-    it('shows a plain, honest sentence while the route is still loading', async () => {
+    it('keeps the held line in place, as a loading state, while the route is still loading', async () => {
       routeRead.get.mockImplementation(() => new Promise(() => {}));
       renderInvoice(nativeDraft);
       const waiting = await screen.findByTestId('invoice-waiting-for');
-      expect(waiting).toHaveTextContent('Waiting for approval');
+      expect(within(waiting).getByRole('status', { name: 'Loading holder' })).toBeInTheDocument();
     });
 
     it('offers a retry on a failed route read and never shows a stale empty or invented names', async () => {
       routeRead.get.mockRejectedValue(new Error('boom'));
       renderInvoice(nativeDraft);
       const waiting = await screen.findByTestId('invoice-waiting-for');
-      await waitFor(() => expect(waiting).toHaveTextContent("Couldn't verify who can approve right now."));
+      await waitFor(() => expect(waiting).toHaveTextContent('Could not load who holds this record.'));
       expect(waiting).not.toHaveTextContent(/No other Finance|no recorded author/);
-      const retry = within(waiting).getByRole('button', { name: 'Try again' });
+      const retry = within(waiting).getByRole('button', { name: 'Retry' });
       fireEvent.click(retry);
       await waitFor(() => expect(routeRead.get.mock.calls.length).toBeGreaterThan(1));
     });
@@ -609,4 +622,36 @@ it('renders the invoice inside the record template', () => {
   const shell = screen.getByTestId('record-shell');
   expect(shell).toContainElement(screen.getByTestId('record-header'));
   expect(within(shell).queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
+});
+
+it('docks the resolved invoice decision on a phone and keeps PDF download in the header menu', async () => {
+  const previous = window.matchMedia;
+  window.matchMedia = ((media: string) => ({ media, matches: false, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() })) as typeof window.matchMedia;
+  const download = vi.fn();
+  try {
+    render(<FinanceI18nTestProvider><MemoryRouter><SalesInvoiceDetail viewTarget={target} projectName="Northwind Build" isPending={false} isError={false} data={[target]} organizationToday="2026-10-16" onBack={vi.fn()} refetch={vi.fn()}
+      recordPrimaryAction={{ key: 'recordDelivery', label: 'Record delivery', onClick: vi.fn() }} invoiceDisplayLabel={() => 'SI-2026-0001'} may={(() => true) as never} pdfDownload={{ download, inFlightIds: new Set<string>() } as never} dialogs={null} /></MemoryRouter></FinanceI18nTestProvider>);
+    expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Record delivery' })).toBeVisible();
+    const header = within(screen.getByTestId('record-header'));
+    fireEvent.click(header.getByRole('button', { name: /more actions/i }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Download approved PDF' }));
+    expect(download).toHaveBeenCalledWith(target);
+    expect(header.getByText('Customer PO')).toBeVisible();
+  } finally { window.matchMedia = previous; }
+});
+
+it('keeps the pending decision slot and disables a PDF already being prepared', async () => {
+  const download = vi.fn();
+  render(<FinanceI18nTestProvider><MemoryRouter><SalesInvoiceDetail viewTarget={target} isPending={false} isError={false} data={[target]} organizationToday="2026-10-16" onBack={vi.fn()} refetch={vi.fn()}
+    recordPrimaryAction={{ pending: true }} invoiceDisplayLabel={() => 'SI-2026-0001'} may={mayDownload} pdfDownload={{ download, inFlightIds: new Set(['invoice-1']) } as never} dialogs={null} /></MemoryRouter></FinanceI18nTestProvider>);
+  expect(screen.getByTestId('record-action-pending')).toHaveAttribute('aria-busy', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  expect(await screen.findByRole('menuitem', { name: 'Preparing PDF…' })).toHaveAttribute('aria-disabled', 'true');
+  expect(download).not.toHaveBeenCalled();
+});
+
+it('does not offer a PDF when the viewer lacks download permission', () => {
+  render(<FinanceI18nTestProvider><MemoryRouter><SalesInvoiceDetail viewTarget={target} isPending={false} isError={false} data={[target]} organizationToday="2026-10-16" onBack={vi.fn()} refetch={vi.fn()}
+    recordPrimaryAction={null} invoiceDisplayLabel={() => 'SI-2026-0001'} may={(() => false) as never} pdfDownload={{ download: vi.fn(), inFlightIds: new Set<string>() } as never} dialogs={null} /></MemoryRouter></FinanceI18nTestProvider>);
+  expect(within(screen.getByTestId('record-header')).queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
 });

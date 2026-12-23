@@ -11,7 +11,7 @@ import {
   pickComboboxOption,
   pinEnglishLocale,
   requireServiceRoleKey,
-  visibleToast,
+  visibleToast, decisionOutcome,
   waitForFonts,
 } from './helpers';
 
@@ -299,18 +299,20 @@ test('AC-TM-018 the engineer submits the rated hours for the week', async ({ pag
   await login(page, ENGINEER_EMAIL);
   await page.goto(`/timesheets?week=${weekStart}`);
   await expect(page.getByTestId('timesheets-loading')).not.toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' }).click();
   await expect(page.getByLabel('Add a project')).toBeVisible({ timeout: 10_000 });
   await page.getByRole('combobox', { name: 'Add a project' }).click();
   await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(projectName);
   await page.getByRole('listbox').getByRole('option', { name: exactly(projectName) }).first().click();
   await expect(page.getByRole('listbox')).toBeHidden({ timeout: 10_000 });
+  await page.locator('#timesheets-new-row').getByRole('button', { name: 'Add this row' }).click();
   await expect(page.getByTestId(/^tsgrid-(table|mobile)$/).getByText(projectName, { exact: true })).toBeVisible();
-  const hours = page.getByRole('textbox', { name: new RegExp(`${projectName}, ${workdayLabel} hours`, 'i') });
+  const hours = page.getByRole('textbox', { name: new RegExp(`${projectName}.*Project level.*${workdayLabel} hours`, 'i') });
   await hours.fill(String(HOURS));
   await expect(page.getByTestId('tsgrid-grand-total')).toContainText(String(HOURS));
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(visibleToast(page, /timesheet saved/i)).toBeVisible({ timeout: 15_000 });
-  await page.getByRole('button', { name: 'Submit week', exact: true }).click();
+  await page.getByTestId('timesheets-footer').getByRole('button', { name: /^submit (.* hours for )?week/i }).click();
   const submitDialog = page.getByRole('dialog');
   await expect(submitDialog).toBeVisible();
   await submitDialog.getByRole('button', { name: 'Submit week' }).click();
@@ -340,24 +342,24 @@ test('AC-TM-018 the line manager reads and approves the submitted week', async (
   expect(submitted.data.status).toBe('Submitted');
 
   await login(page, MANAGER_EMAIL);
-  await page.goto('/approvals?scope=timesheets');
+  await page.goto(`/approvals?scope=timesheets&q=${encodeURIComponent(projectName)}`);
   await expect(page.getByTestId('approvals-loading')).not.toBeVisible({ timeout: 15_000 });
   const approvalQueue = page.getByRole('region', { name: 'Approvals queue' });
   const approvalItem = approvalQueue
     .getByRole('button')
-    .filter({ hasText: ENGINEER_NAME })
-    .filter({ hasText: projectName });
+    .filter({ hasText: ENGINEER_NAME });
+  // The row names the person and the week; the project is in the preview, checked below.
   await expect(approvalItem).toBeVisible({ timeout: 15_000 });
   await approvalItem.click();
   const approvalPreview = page.getByRole('region', { name: 'Approval preview' });
   await expect(approvalPreview.getByRole('heading', { name: ENGINEER_NAME })).toBeVisible();
   await expect(approvalPreview).toContainText(projectName);
-  await approvalPreview.getByRole('button', { name: /^approve$/i }).click();
+  await page.getByTestId('decision-bar').getByRole('button', { name: /^approve$/i }).click();
   const approvalDialog = page.getByRole('dialog');
   await expect(approvalDialog).toBeVisible();
   await approvalDialog.getByRole('button', { name: /^approve$/i }).click();
   await expect(approvalDialog).not.toBeVisible({ timeout: 15_000 });
-  await expect(visibleToast(page, 'Timesheet approved')).toBeVisible({ timeout: 15_000 });
+  await expect(decisionOutcome(page, 'Timesheet approved')).toBeVisible({ timeout: 15_000 });
   await expect(approvalItem).toHaveCount(0, { timeout: 15_000 });
 
   const approved = await serviceClient.from('timesheets').select('status, approved_by').eq('id', submitted.data.id).single();
@@ -530,20 +532,22 @@ test('AC-TM-018 Finance drafts the signed-off claim invoice in PMO', async ({ pa
 test('AC-TM-018 a second person approves the claim invoice after reading its lines', async ({ page }) => {
   const billingUrl = `/projects/${projectId}/billing`;
   await prepareTmJourney('invoiced', { projectId, engineerId, weekStart, documentId, itemCode });
-  // A second person approves it from the Approvals queue, after reading the lines; the claim row then shows the invoice number.
+  // A second person selects it from the unified Approvals queue and approves it in preview, after reading the lines; the claim row then shows the invoice number.
   const clientName = `${projectName.replace('Time materials ', '')} Client`;
   await login(page, 'admin@acme.test');
-  await page.goto('/approvals');
-  const invoiceQueue = page.getByRole('region', { name: 'Customer invoices awaiting you' });
+  await page.goto(`/approvals?scope=invoice&q=${encodeURIComponent(clientName)}`);
+  const queueRow = page.getByTestId('approvals-queue-region').getByRole('button').filter({ hasText: clientName });
+  await expect(queueRow).toBeVisible({ timeout: 15_000 });
+  await queueRow.click();
+  const invoiceQueue = page.getByTestId('approvals-preview-region').getByRole('region', { name: 'Customer invoices awaiting you' });
   const invoiceItem = invoiceQueue.getByRole('listitem').filter({ hasText: clientName });
   await expect(invoiceItem).toBeVisible({ timeout: 15_000 });
-  await invoiceItem.getByRole('button', { name: new RegExp(`Show invoice details for ${clientName}`, 'i') }).click();
   const invoiceLines = invoiceItem.getByRole('list', { name: 'Line items' });
   await expect(invoiceLines).toContainText(`${LINE_LABEL} (hour)`);
   await expect(invoiceLines).toContainText(new RegExp(`${HOURS}.*50[,.]000`));
-  await invoiceItem.getByRole('button', { name: 'Approve' }).click();
+  await page.getByTestId('decision-bar').getByRole('button', { name: 'Approve' }).click();
   await page.getByRole('button', { name: 'Approve invoice' }).click();
-  await expect(invoiceItem).toHaveCount(0, { timeout: 15_000 });
+  await expect(queueRow).toHaveCount(0, { timeout: 15_000 });
 
   await page.goto(billingUrl);
   await expect(page.locator('section[aria-labelledby="tm-claims-heading"]')).toContainText(/Invoiced · INV-\d{10}/, { timeout: 20_000 });

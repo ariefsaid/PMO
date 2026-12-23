@@ -5,9 +5,8 @@ import { ROW_RETURN_STATE_KEY, useQueueBack } from '@/src/hooks/useRowReturn';
 import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
 import { cn } from '@/src/lib/ui/cn';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
-import { RecordMenu } from '@/src/components/templates/RecordMenu';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
@@ -37,6 +36,8 @@ import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 import type { MaterialRequestLine as RequestLine } from '@/src/lib/repositories/materialRequests';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
+import { JobStartOnMount } from '@/src/lib/analytics/JobStartOnMount';
 /** The current round's open step and whether it is the round's last (the one whose approver may pick the source warehouse). */
 function openStepOf(steps: Array<{ round: number; position: number; status: string }>, round: number): { position: number; isLast: boolean } | undefined {
   const live = steps.filter((s) => s.round === round && s.status !== 'superseded');
@@ -95,7 +96,7 @@ const MaterialRequestDetailPage: React.FC = () => {
   const req = q.data;
   if (q.isError || !req) return (
     <div>
-      <ListState variant="error" title={q.isError ? t('detail.error', "Couldn't load this request") : t('detail.notFound', 'Request not found')}
+      <ListState variant="error" title={q.isError ? t('detail.error', 'This request could not be loaded.') : t('detail.notFound', 'Request not found')}
         retryLabel={t('detail.retryLoad', 'Try again')} onRetry={() => void q.refetch()} />
       <Link to={fromQueue ? '/approvals' : '/material-requests'} onClick={(event) => {
         if (fromQueue && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); back(); }
@@ -163,6 +164,25 @@ const MaterialRequestDetailPage: React.FC = () => {
   const waitingLine = req.status === 'pending' && open
     ? waitingForText({ names: pinned ? [name(pinned.approverId)] : [], role: pinned ? open.label : `${open.label} · ${openRole}`, step: { n: open.position, of: last } }, tc)
     : null;
+  // The held line: the open step's approver, the requester of a draft, or the stock keeper once approved. Nobody is named otherwise.
+  const openWho = open ? (pinned ? `${name(pinned.approverId)}, ${open.label}` : `${open.label} · ${openRole}`) : '';
+  const keeper = t('holder.stockKeeper', 'the stock keeper');
+  let holderProps: RecordHolderLineProps | null = null;
+  if (req.status === 'pending' && open) {
+    holderProps = {
+      holder: openWho,
+      next: last > 1 ? t('holder.nextStep', { defaultValue: 'decide step {{n}} of {{of}}.', n: open.position, of: last }) : t('holder.nextDecide', 'decide it.'),
+      whoCanAct: canDecide ? null : openWho,
+    };
+  } else if (req.status === 'draft') {
+    holderProps = { holder: name(req.createdBy), next: t('holder.nextSend', 'edit it and send it.') };
+  } else if (waitingOnKeeper) {
+    holderProps = { holder: keeper, next: t('holder.nextSendStock', 'choose the warehouse and send the stock.') };
+  } else if (req.status === 'approved' && req.transferDocumentId && !req.transferCancelled) {
+    holderProps = { holder: keeper, next: t('holder.nextPost', 'post the transfer.') };
+  } else if (req.status === 'fulfilled' || req.status === 'rejected' || req.status === 'cancelled') {
+    holderProps = {};
+  }
   // 3103: the keeper of the transfer's source sets the manifest number; the database refuses anyone else.
   const canSetManifest = Boolean(req.transferDocumentId) && !req.transferCancelled && may('create', 'stockDocument', { record: { isKeeper: true } });
   const canPrintDeliveryNote = Boolean(dnSettings?.enabled) && (req.status === 'approved' || req.status === 'fulfilled');
@@ -179,28 +199,29 @@ const MaterialRequestDetailPage: React.FC = () => {
 
   const menuItems = [
     ...(canDecide ? [
-      { key: 'return', label: t('detail.return', 'Send back'), onSelect: () => setDialog({ kind: 'return' } as const) },
-      { key: 'reject', label: t('detail.reject', 'Reject'), onSelect: () => setDialog({ kind: 'reject' } as const) }] : []),
+      { key: 'return', label: t('detail.return', 'Send back'), onSelect: () => { safeTrack(() => { trackJobStarted('CF-AP-2'); trackJobStarted('PM-3'); }); setDialog({ kind: 'return' } as const); } },
+      { key: 'reject', label: t('detail.reject', 'Reject'), onSelect: () => { safeTrack(() => trackJobStarted('PM-3')); setDialog({ kind: 'reject' } as const); } }] : []),
     ...(canWithdraw ? [{ key: 'withdraw', label: t('detail.withdraw', 'Withdraw request'), onSelect: () => setDialog({ kind: 'withdraw' } as const) }] : []),
-    ...(canPrintDeliveryNote ? [{ key: 'printDeliveryNote', label: t('detail.printDeliveryNote', 'Print delivery note'), onSelect: () => navigate(`/material-requests/${req.id}/delivery-note`) }] : []),
+    ...(canPrintDeliveryNote && (canDecide || canEdit) ? [{ key: 'printDeliveryNote', label: t('detail.printDeliveryNote', 'Print delivery note'), onSelect: () => navigate(`/material-requests/${req.id}/delivery-note`) }] : []),
   ];
 
   return (
     <RecordShell
       parentInBreadcrumb={!fromQueue}
+      backOnPhone
       trail={[{ label: t('form.back', 'Material requests'), href: '/material-requests' }, { label: req.number }]}
       back={{ label: fromQueue ? t('detail.approvals', 'Approvals') : t('form.back', 'Material requests'), onBack: back, phoneOnly: !fromQueue, className: fromQueue ? undefined : 'hidden max-[920px]:block' }}
-      header={<RecordHeader panelInset name={req.number} status={<RequestStatusPill status={req.status} />}
-        meta={<span>{t('detail.meta', 'Raised by {{name}} · needed by {{date}}', { name: name(req.createdBy), date: formatDay(req.neededBy) })}</span>}
-        mobileActionsPersistent
-        actions={canDecide ? <MobileActionBar dock="medium" className="flex gap-2"><Button variant="primary" onClick={() => setDialog({ kind: 'approve' })}><Icon name="check" />{t('detail.approve', 'Approve')}</Button><RecordMenu items={menuItems} ariaLabel={t('detail.moreActions', 'More actions')} /></MobileActionBar>
-          // #3589: the requester's next step stays on screen on a phone too, in the same persistent bar as Approve, not in the ⋯ menu.
-          : canEdit ? <MobileActionBar dock="medium" className="flex gap-2"><Button variant="primary" onClick={() => navigate(`/material-requests/${req.id}/edit`)}><Icon name="pencil" />{t('detail.edit', 'Edit and send')}</Button></MobileActionBar>
-          : undefined}
-        primaryAction={!canDecide && !canEdit && canPrintDeliveryNote ? <Button variant="outline" onClick={() => navigate(`/material-requests/${req.id}/delivery-note`)}><Icon name="doc" />{t('detail.printDeliveryNote', 'Print delivery note')}</Button>
-          : undefined}
-        menuItems={canDecide ? [] : menuItems} menuLabel={t('detail.moreActions', 'More actions')}>
-        <p><span className="text-muted-foreground">{t('list.columns.workOrder', 'Work order')}: </span><RequestWorkOrder workOrderId={req.workOrderId} projectId={req.projectId} workOrder={req.workOrder ?? null} project={req.project ?? null} /></p>
+      header={<RecordHeader panelInset showAllStats dockPrimaryOnMobile name={req.number} status={<RequestStatusPill status={req.status} />}
+        holder={holderProps ? <RecordHolderLine testId="mrq-holder" {...holderProps} /> : undefined}
+        stats={[
+          { label: t('detail.raisedBy', 'Raised by'), value: name(req.createdBy) },
+          { label: t('form.neededBy', 'Needed by'), value: formatDay(req.neededBy) },
+          { label: t('list.columns.workOrder', 'Work order'), value: <RequestWorkOrder linkProject workOrderId={req.workOrderId} projectId={req.projectId} workOrder={req.workOrder ?? null} project={req.project ?? null} /> },
+        ]}
+        primaryAction={canDecide ? <Button variant="primary" onClick={() => setDialog({ kind: 'approve' })}><Icon name="check" />{t('detail.approve', 'Approve')}</Button>
+          : canEdit ? <Button variant="primary" onClick={() => navigate(`/material-requests/${req.id}/edit`)}><Icon name="pencil" />{t('detail.edit', 'Edit and send')}</Button>
+          : canPrintDeliveryNote ? <Button variant="primary" onClick={() => navigate(`/material-requests/${req.id}/delivery-note`)}><Icon name="doc" />{t('detail.printDeliveryNote', 'Print delivery note')}</Button> : undefined}
+        menuItems={menuItems} menuLabel={t('detail.moreActions', 'More actions')}>
         {req.note && <p>{req.note}</p>}
         <div><FollowUpTaskButton type="material_request" recordId={req.id} projectId={req.projectId} defaultName={req.number} finished={['fulfilled', 'rejected', 'cancelled'].includes(req.status)} /></div>
       </RecordHeader>}
@@ -212,6 +233,7 @@ const MaterialRequestDetailPage: React.FC = () => {
     >
 
       <RecordStack>
+        {canDecide && <JobStartOnMount id="CF-AP-1" />}
         {/* The notice reads the reservation switch itself, so it mounts only for a request that borrowed. */}
         <RequestTrace req={req} waitingLine={waitingLine} requesterName={name(req.createdBy)} />
         {req.borrowing?.borrowing && <RequestBorrowingNotice borrowing={req.borrowing} />}

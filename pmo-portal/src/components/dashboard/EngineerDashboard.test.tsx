@@ -156,7 +156,7 @@ describe('Engineer home (one question: is my week on track?)', () => {
     renderDashboard();
 
     expect(timesheetCard()).toHaveTextContent('15.5 h');
-    expect(within(tasksCard()).getByText("Couldn't load your tasks")).toBeInTheDocument();
+    expect(within(tasksCard()).getByText('Your tasks could not be loaded.')).toBeInTheDocument();
     expect(within(tasksCard()).queryByText('Finalize drawings')).not.toBeInTheDocument();
   });
 
@@ -476,7 +476,7 @@ describe('Engineer home — Overview layout', () => {
     expect(screen.getByTestId('engineer-returned')).toBeInTheDocument();
     expect(screen.queryByTestId('chart-hours-by-project')).not.toBeInTheDocument();
     await openHiddenReasons();
-    expect(await screen.findByText('no time is logged this week')).toBeInTheDocument();
+    expect(await screen.findByText(/no time is logged this week/i)).toBeInTheDocument();
   });
 
   it('an unknown stored layout is Overview; Focused keeps the strip and no project chart', () => {

@@ -1,13 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Switch } from '@/src/components/blocks/Switch';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine } from '@/src/components/templates/RecordHolderLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordDateActivity } from '@/src/components/blocks/ActivityPanel';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
@@ -16,12 +18,12 @@ import { BackBar } from '@/src/components/shell';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import {
-  useEndCosting, useEquipmentAllocations, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsageTotals,
+  useEndCosting, useEquipmentAllocations, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsage, useEquipmentUsageTotals,
 } from '@/src/hooks/useEquipment';
 import { Bar, BarChart, LabelList, ResponsiveContainer, XAxis } from 'recharts';
 import { chartTheme } from '@/src/components/blocks/figures';
 import { useProjects } from '@/src/hooks/useProjects';
-import type { EquipmentAllocationRow, EquipmentCostingRow, EquipmentUsageTotalRow } from '@/src/lib/db/equipment';
+import type { EquipmentAllocationRow, EquipmentCostingRow } from '@/src/lib/db/equipment';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { formatCurrency, formatDay, formatNumberMax2, formatMonthYear } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -35,9 +37,20 @@ import { basisLabel, driverLabel, unitLabel } from './equipmentLabels';
 import { clientPassLabel, clientPassVariant } from './clientPass';
 import { fromIso, monthStart } from './equipmentWeek';
 
+import { BreakdownQuantity, ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
 import { DataTable, type Column } from '@/src/components/templates/table';
 type T = ReturnType<typeof useTranslation>['t'];
 const rangeFor = (today: string) => ({ from: monthStart(today, -11), to: today });
+/** NFR-EQU-005: static status keys so the catalogue gate sees every label; stored statuses are capitalised. */
+const usageStatusLabel = (t: T, status: string): string => {
+  switch (status) {
+    case 'Draft': return t('equipment:status.draft', 'Draft');
+    case 'Submitted': return t('equipment:status.submitted', 'Submitted');
+    case 'Approved': return t('equipment:status.approved', 'Approved');
+    case 'Rejected': return t('equipment:status.rejected', 'Returned');
+    default: return status;
+  }
+};
 
 /** FR-EQU-044: every allocated amount exposes its inputs so it can be recomputed by hand. The server withholds what a role may not see. */
 const Calculation: React.FC<{ r: EquipmentAllocationRow; t: T; money: (n: number) => string }> = ({ r, t, money }) => {
@@ -89,7 +102,7 @@ const AllocationsCard: React.FC<{ assetId: string; today: string; projectName: (
   return (
     <RecordSection title={t('equipment:allocations.title', 'Allocations')} subline={t('equipment:recordFrame.allocations', 'Usage and costs assigned to projects.')} flush={!q.isPending && !q.isError && Boolean(q.data) && rows.length > 0}>
         {q.isPending && <ListState variant="loading" rows={3} />}
-        {!q.isPending && (q.isError || !q.data) && <ListState variant="error" title={t('equipment:allocations.error', "Couldn't load allocations")}
+        {!q.isPending && (q.isError || !q.data) && <ListState variant="error" title={t('equipment:allocations.error', 'Allocations could not be loaded.')}
           sub={t('equipment:allocations.errorSub', 'No figure is shown rather than a wrong one. Try again.')} onRetry={() => void q.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} />}
         {!q.isPending && !q.isError && q.data && (
           <>
@@ -161,7 +174,7 @@ const CostingCard: React.FC<{ asset: { id: string; name: string; default_unit: s
         </span>
       </CanWrite>}>
         {q.isPending && <ListState variant="loading" rows={2} />}
-        {!q.isPending && (q.isError || !q.data) && <ListState variant="error" title={t('equipment:costing.error', "Couldn't load the costing setting")}
+        {!q.isPending && (q.isError || !q.data) && <ListState variant="error" title={t('equipment:costing.error', 'The costing setting could not be loaded.')}
           sub={t('equipment:costing.errorSub', 'Try again.')} onRetry={() => void q.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} />}
         {!q.isPending && !q.isError && q.data && (
           <>
@@ -194,15 +207,7 @@ const UsageCard: React.FC<{ assetId: string; today: string; projectName: (id: st
   const { t } = useTranslation();
   const q = useEquipmentUsageTotals({ assetId, ...rangeFor(today) });
   const rows = useMemo(() => q.data?.rows ?? [], [q.data]);
-  const columns: Column<EquipmentUsageTotalRow>[] = [
-    { key: 'month', header: t('equipment:allocations.month', 'Month'), kind: 'text', minSize: 140, rowHeader: true, cell: (r) => formatMonthYear(fromIso(r.month)) },
-    { key: 'project', header: t('equipment:allocations.project', 'Project'), cell: (r) => projectName(r.project_id) },
-    { key: 'work', header: t('equipment:usage.kindWork', 'Work'), align: 'num', cell: (r) => <span className="whitespace-nowrap tabular-nums">{r.work_units == null ? '—' : formatNumberMax2(Number(r.work_units))} {unitLabel(t, r.unit)}</span> },
-    { key: 'standby', header: t('equipment:usage.kindStandby', 'Standby'), align: 'num', cell: (r) => <span className="whitespace-nowrap tabular-nums">{r.standby_units == null ? '—' : `${formatNumberMax2(Number(r.standby_units))} ${unitLabel(t, r.unit)}`}</span> },
-    { key: 'fuel', header: t('equipment:usage.fuel', 'Fuel (litres)'), align: 'num', cell: (r) => r.fuel_litres == null ? '—' : formatNumberMax2(Number(r.fuel_litres)) },
-    { key: 'trips', header: t('equipment:usage.trips', 'Trips'), align: 'num', cell: (r) => r.trips == null ? '—' : Number(r.trips) },
-    { key: 'waiting', header: t('equipment:usage.waiting', 'Waiting approval'), align: 'num', cell: (r) => r.submitted_count == null ? '—' : Number(r.submitted_count) },
-  ];
+  const records = useEquipmentUsage({ assetId, ...rangeFor(today) });
   // Work units per month: a trend, drawn once there are three months and one unit to add up.
   const perMonth = useMemo(() => {
     const byMonth = new Map<string, number | null>();
@@ -228,12 +233,28 @@ const UsageCard: React.FC<{ assetId: string; today: string; projectName: (id: st
           </div>
         )}
         {q.isPending && <ListState variant="loading" rows={3} />}
-        {!q.isPending && (q.isError || !q.data) && <ListState variant="error" title={t('equipment:usage.totalsError', "Couldn't load usage totals")}
+        {!q.isPending && (q.isError || !q.data) && <ListState variant="error" title={t('equipment:usage.totalsError', 'Usage totals could not be loaded.')}
           sub={t('equipment:usage.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} />}
         {/* Nothing yet is one line, not an empty table frame. */}
         {!q.isPending && !q.isError && q.data && rows.length === 0 && <p className="text-muted-foreground">{t('equipment:usage.totalsEmpty', 'No usage in the last 12 months')}</p>}
-        {!q.isPending && !q.isError && q.data && rows.length > 0 && <DataTable<EquipmentUsageTotalRow> embedded rows={rows} columns={columns}
-          rowKey={(r) => `${r.project_id}|${r.month}|${r.unit}`} tableId="equipment-usage-totals" accessibleName={t('equipment:usage.cardTitle', 'Usage')} />}
+        {!q.isPending && !q.isError && q.data?.truncated && <p role="status" className="px-[var(--panel-inset)] text-sm">{t('equipment:usage.partialTotals', 'Only some monthly totals are shown.')}</p>}
+        {!q.isPending && !q.isError && q.data && rows.length > 0 && <ExpandableBreakdown
+          title={t('equipment:usage.byMonth', 'Usage by month')} itemLabel={t('equipment:allocations.project', 'Project')}
+          categoryQuantity={<BreakdownQuantity complete={!q.data.truncated} rows={rows.map((r) => ({ unit: r.unit ? unitLabel(t, r.unit) : '', value: r.work_units }))} />}
+          quantityLabel={t('equipment:usage.kindWork', 'Work')} showAllLabel={t('equipment:usage.showAllRecords', 'Show all visible records')}
+          items={rows.map((r) => ({
+            key: `${r.project_id}|${r.month}|${r.unit}`,
+            label: `${formatMonthYear(fromIso(r.month))} · ${projectName(r.project_id)}`,
+            quantity: `${r.work_units == null ? '—' : formatNumberMax2(Number(r.work_units))} ${unitLabel(t, r.unit)}`,
+            detail: <div className="space-y-1 text-sm">
+              <p>{t('equipment:usage.kindStandby', 'Standby')}: {r.standby_units == null ? '—' : `${formatNumberMax2(Number(r.standby_units))} ${unitLabel(t, r.unit)}`}</p>
+              <p>{t('equipment:usage.fuel', 'Fuel (litres)')}: {r.fuel_litres == null ? '—' : formatNumberMax2(Number(r.fuel_litres))} · {t('equipment:usage.trips', 'Trips')}: {r.trips == null ? '—' : r.trips} · {t('equipment:usage.waiting', 'Waiting approval')}: {r.submitted_count == null ? '—' : r.submitted_count}</p>
+              <p>{records.isPending ? t('equipment:usage.loadingRecords', 'Loading visible records…') : records.isError ? t('equipment:usage.recordsError', 'Visible records could not be loaded.') : records.data?.truncated ? t('equipment:usage.partialRecords', 'Only some visible records are shown.') : t('equipment:usage.visibleRecords', 'Records visible to you; monthly totals may include other records.')}</p>
+              {records.isError && <Button variant="outline" size="sm" onClick={() => void records.refetch()}>{t('equipment:usage.retry', 'Retry')}</Button>}
+            </div>,
+            lines: (records.data?.rows ?? []).filter((entry) => entry.project_id === r.project_id && entry.work_date.slice(0, 7) === r.month.slice(0, 7) && entry.unit === r.unit).map((entry) => ({ key: entry.id, content: `${formatDay(entry.work_date)} · ${entry.kind === 'work' ? t('equipment:usage.kindWork', 'Work') : t('equipment:usage.kindStandby', 'Standby')} · ${formatNumberMax2(Number(entry.quantity))} ${unitLabel(t, entry.unit)} · ${usageStatusLabel(t, entry.status)}` })),
+          }))} />}
+
     </RecordSection>
   );
 };
@@ -265,7 +286,7 @@ const EquipmentAssetDetail: React.FC = () => {
   // The trail: the shell's breadcrumb carries it on a desktop; on a phone this is the way back (map #3277 rule 9).
   const back = <BackBar phoneOnly label={t('equipment:assets.backToList', 'Back to assets')} onBack={() => navigate('/equipment/assets')} />;
   if (assets.isPending) return <>{back}<ListState variant="loading" rows={4} /></>;
-  if (assets.isError || !assets.data) return <>{back}<ListState variant="error" title={t('equipment:assets.error', "Couldn't load equipment assets")}
+  if (assets.isError || !assets.data) return <>{back}<ListState variant="error" title={t('equipment:assets.error', 'Equipment assets could not be loaded.')}
     sub={t('equipment:assets.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void assets.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} /></>;
   // The register is paged: an asset past the loaded pages is NOT missing — say how many are loaded
   // and let the record be found with one more page.
@@ -287,19 +308,24 @@ const EquipmentAssetDetail: React.FC = () => {
       headerCard
       sidePanel={<RecordDateActivity title={t('equipment:recordActivity.title')} description={t('equipment:recordActivity.description')} label={t('equipment:recordActivity.created')} date={formatDay(asset.created_at)} />}
       parentInBreadcrumb
+      backOnPhone
       trail={[{ label: t('equipment:assets.title', 'Assets'), href: '/equipment/assets' }, { label: asset.name }]}
       back={{ label: t('equipment:assets.title', 'Assets'), onBack: () => navigate('/equipment/assets') }}
       items={[{ value: 'overview', label: t('equipment:assets.overview', 'Overview') }]} value="overview" onChange={() => undefined}
       ariaLabel={t('equipment:assets.sections', 'Asset sections')} idBase="equipment-asset"
-      header={<RecordHeader className="max-sm:[&_h1]:break-normal max-sm:[&_h1]:text-base" primaryAction={<Button variant="primary" onClick={() => navigate('/equipment/availability')}>{t('equipment:nav.availability', 'Availability')}</Button>} panelInset clampNameOnMobile statusNoShrinkOnMobile icon={<Icon name="equipment" />} name={asset.name} recordNumber={<span className="max-sm:hidden">{asset.code}</span>}
+      header={<RecordHeader holder={<RecordHolderLine />} primaryAction={<Link className={buttonClasses('primary')} to="/equipment/availability">{t('equipment:nav.availability', 'Availability')}</Link>} dockPrimaryOnMobile menuItems={[{ key: 'hours', testId: 'asset-hours-log', label: t('equipment:assets.hoursLog', 'Hours log for this machine'), onSelect: () => navigate(`/equipment?view=hours&asset=${encodeURIComponent(asset.id)}`) }]} panelInset clampNameOnMobile statusNoShrinkOnMobile icon={<Icon name="equipment" />} name={asset.name}
         status={<span className="flex items-center gap-2"><StatusPill variant="neutral">{rented ? t('equipment:assets.rented', 'Rented') : t('equipment:assets.owned', 'Owned')}</StatusPill><StatusPill variant={clientPassVariant(asset.client_pass_status)}>{clientPassLabel(t, asset.client_pass_status)}</StatusPill></span>}
         meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="sm:hidden">{asset.code}</span>
+          <span>{asset.code}</span>
           {asset.external_ref && <span>{t('equipment:assets.refLine', 'ERP reference {{ref}}', { ref: asset.external_ref })}</span>}
           {asset.client_ref && <span>{t('equipment:assets.clientRefLine', 'Client reference {{ref}}', { ref: asset.client_ref })}</span>}
         </span>}
         stats={[
-          { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: latestUsageMonth ? formatMonthYear(fromIso(latestUsageMonth)) : '—' },
+          { label: t('equipment:assets.unit', 'Default unit'), value: unitLabel(t, asset.default_unit) },
+          headerUsage.isPending ? { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: null, state: 'loading' as const }
+            : headerUsage.isError ? { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: null, state: 'failed' as const, onRetry: () => void headerUsage.refetch() }
+              : latestUsageMonth ? { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: formatMonthYear(fromIso(latestUsageMonth)) }
+                : { label: t('equipment:assets.lastUsageMonth', 'Last recorded month'), value: null, state: 'unknown' as const, caption: t('ui:recordHeader.unknown', 'Not yet known') },
           ...(asset.in_service_on ? [{ label: t('equipment:assets.inServiceSince', 'In service since'), value: formatDay(asset.in_service_on) }] : []),
         ]} />}>
       <RecordStack>

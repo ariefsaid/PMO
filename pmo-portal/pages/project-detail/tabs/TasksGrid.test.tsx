@@ -3,11 +3,15 @@
  * tasks, switches the layout, hides a column, clears filters that keep nothing, and sees the bulk
  * bar take the toolbar's place while rows are ticked. Row behaviour is proven by the TasksTab suites.
  */
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import TasksGrid, { type TasksGridProps } from './TasksGrid';
+
+const width = vi.hoisted(() => ({ desktop: true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => width.desktop }));
+beforeEach(() => { width.desktop = true; });
 
 const setup = (over: Partial<TasksGridProps> = {}) => {
   const props: TasksGridProps = {
@@ -27,8 +31,9 @@ const setup = (over: Partial<TasksGridProps> = {}) => {
 describe('TasksGrid', () => {
   it('filters by a status tab, by name, and to the person’s own tasks', async () => {
     const props = setup();
-    expect(screen.getByRole('tab', { name: /All tasks\s*4/ })).toHaveAttribute('aria-selected', 'true');
-    await userEvent.click(screen.getByRole('tab', { name: /In progress\s*1/i }));
+    const statuses = screen.getByRole('group', { name: 'Tasks by status' });
+    expect(within(statuses).getByRole('button', { name: /All tasks\s*4/ })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(statuses).getByRole('button', { name: /In progress\s*1/i }));
     expect(props.onStatus).toHaveBeenCalledWith('In Progress');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search tasks' }), 'r');
     expect(props.onSearch).toHaveBeenCalledWith('r');
@@ -46,10 +51,24 @@ describe('TasksGrid', () => {
     expect(props.onToggleColumn).toHaveBeenCalledWith('priority');
   });
 
+  it('on a phone keeps scope and layout in one row: a scope select and the Settings menu', async () => {
+    width.desktop = false;
+    const props = setup();
+    expect(screen.queryByText('contains')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Board' })).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Task scope' }), 'Mine');
+    expect(props.onScope).toHaveBeenCalledWith('mine');
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(await screen.findByRole('menuitemradio', { name: 'List' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Priority' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Board' }));
+    expect(props.onView).toHaveBeenCalledWith('board');
+  });
+
   it('offers Clear filters when the filters keep nothing', async () => {
     const props = setup({ shown: 0 });
-    expect(screen.getByText('No tasks match these filters')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('No tasks match these filters.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
     expect(props.onClearFilters).toHaveBeenCalled();
   });
 
@@ -69,6 +88,6 @@ describe('TasksGrid', () => {
     setup({ loading: true, total: 0, shown: 0, statusCounts: { 'To Do': 0, 'In Progress': 0, Blocked: 0, Done: 0 } });
     expect(screen.queryByText('0 tasks')).not.toBeInTheDocument();
     expect(screen.queryByText(/Showing 0 of 0/)).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'All tasks' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All tasks' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

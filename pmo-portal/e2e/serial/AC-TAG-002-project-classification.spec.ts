@@ -1,6 +1,6 @@
 // @e2e-isolation: serial — temporarily adds options to the org-wide project setup lists and restores them.
 import { test, expect } from '@playwright/test';
-import { login, pickComboboxOption, stubErpProjectSync, visibleToast } from '../helpers';
+import { openProjectEdit, login, pickComboboxOption, stubErpProjectSync, visibleToast, openProjectDetails } from '../helpers';
 import { addBuilderFilter, builderChip } from '../support/filter-builder';
 
 test.setTimeout(120_000);
@@ -10,9 +10,6 @@ test('AC-TAG-002 classifications persist through form, detail editing, Projects 
   const sector = `Sector-${suffix}`;
   const deal = `Classification deal ${suffix}`;
   const internal = `Classification internal ${suffix}`;
-  const openProjectDetails = async () => {
-    await page.getByRole('button', { name: 'Project details', exact: true }).click();
-  };
   const removeBuilderFilter = async (field: string) => {
     await builderChip(page, field).click();
     await page.getByRole('menuitem', { name: 'Remove filter', exact: true }).click();
@@ -29,8 +26,8 @@ test('AC-TAG-002 classifications persist through form, detail editing, Projects 
   try {
     await lines.fill(`${oldLines}\n${serviceLine}`);
     await sectors.fill(`${oldSectors}\n${sector}`);
-    await page.getByRole('button', { name: 'Save options' }).click();
-    await expect(visibleToast(page, 'Classification options saved')).toBeVisible();
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect(visibleToast(page, 'Changes saved')).toBeVisible();
     for (const [name, stage] of [[deal, 'Leads'], [internal, 'Internal Project']] as const) {
       await page.goto('/projects');
       await page.getByRole('button', { name: /new project/i }).click();
@@ -68,16 +65,16 @@ test('AC-TAG-002 classifications persist through form, detail editing, Projects 
     await expect(page.getByTestId('record-header')).toContainText(deal);
     // SUB-I: pre-win classification lives in the current Project details menu section, with the codes.
     const rail = page.getByTestId('project-detail-rail');
-    await openProjectDetails();
+    await openProjectDetails(page);
     for (const value of [serviceLine, sector, 'West Java', 'Tender', 'Consortium']) await expect(rail.getByText(value, { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: /^Edit$/ }).click();
+    await openProjectEdit(page);
     const edit = page.getByRole('dialog');
     await edit.getByLabel('Location').fill('Bali');
     await edit.getByLabel('Award type').selectOption('direct');
     await edit.getByRole('button', { name: 'Save project' }).click();
     await expect(edit).not.toBeVisible();
     await page.reload();
-    await openProjectDetails();
+    await openProjectDetails(page);
     await expect(rail.getByText('Bali', { exact: true })).toBeVisible();
     await expect(rail.getByText('Direct award', { exact: true })).toBeVisible();
     await page.goto('/projects?view=table');
@@ -95,8 +92,8 @@ test('AC-TAG-002 classifications persist through form, detail editing, Projects 
     await page.goto('/administration/projects');
     await page.getByLabel('Service lines').fill(oldLines);
     await page.getByLabel('Sectors').fill(oldSectors);
-    await page.getByRole('button', { name: 'Save options' }).click();
-    await expect(visibleToast(page, 'Classification options saved')).toBeVisible();
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect(visibleToast(page, 'Changes saved')).toBeVisible();
     for (const name of created) {
       await page.goto(name === deal ? '/sales?view=table' : '/projects?view=table');
       await page.getByText(name, { exact: true }).click();

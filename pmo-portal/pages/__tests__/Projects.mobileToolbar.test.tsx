@@ -69,6 +69,7 @@ vi.mock('@/src/components/export', async (importOriginal) => {
   };
 });
 vi.mock('@/src/hooks/useProjectListHealth', () => ({ useProjectListHealth: () => ({ data: undefined, isPending: false, isError: false, fetchStatus: 'idle', refetch: () => Promise.resolve() }) }));
+vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('../../components/ProjectStatusControl', () => ({ default: () => null }));
 vi.mock('@/src/hooks/useCompanies', () => ({
@@ -484,7 +485,7 @@ describe('AC-PRJUX-002/005 — option loading/error/empty + no-match keep All an
     clientsState.isSuccess = false;
     renderPage();
     await user.click(screen.getByRole('button', { name: /^Options/i }));
-    expect(screen.getByText(/couldn't load options/i)).toBeInTheDocument();
+    expect(screen.getByText(/Options could not be loaded/i)).toBeInTheDocument();
     expect(clientsState.refetch).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: /Retry/i }));
     expect(clientsState.refetch).toHaveBeenCalled();
@@ -512,7 +513,7 @@ describe('AC-PRJUX-002/005 — option loading/error/empty + no-match keep All an
     await user.type(screen.getByRole('searchbox', { name: /search projects/i }), 'zzz-no-match');
     expect(screen.getByText(/No projects match/i)).toBeInTheDocument();
     expect(screen.getByTestId('projects-mobile-toolbar')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Clear filters/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Clear all filters/i })).toBeInTheDocument();
   });
 });
 

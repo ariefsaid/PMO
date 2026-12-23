@@ -2,6 +2,7 @@ import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { listCountText } from '@/src/lib/ui/listCount';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -30,6 +31,7 @@ import {
 } from './list/incidentListConfig';
 
 import { DataTable, type RowMenuItem } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 /**
  * `/incidents` on the assembled list block (#3278, #3284 phase B): the block draws the header, the search, the
  * view pills, the chips, the Group control, the Columns chooser, "Showing n of N" and the pager; this module
@@ -82,6 +84,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
   const search = values.q;
   const overdueOnly = values.due === 'overdue';
   const page = Math.max(1, Number.parseInt(values.page || '1', 10) || 1);
+  const [pageSize, setPageSize] = usePageSize(INCIDENTS_PAGE_SIZE);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) =>
     setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
 
@@ -90,7 +93,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
   const isScoped = Boolean(scope?.projectId || scope?.workOrderId);
   const { list, allTotal } = useIncidentsPage({
     page,
-    pageSize: INCIDENTS_PAGE_SIZE,
+    pageSize,
     status: statusFilter || undefined,
     search: search.trim() || undefined,
     overdue: overdueOnly || undefined,
@@ -108,7 +111,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
   }, [allTotal, isPlaceholderData, onCountChange]);
   const rows = data?.rows;
   const total = data?.total ?? 0;
-  const lastPage = Math.max(1, Math.ceil(total / INCIDENTS_PAGE_SIZE));
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
   // Deleting the last row of the last page leaves an empty page behind: step back (a correction,
   // not a choice — it replaces so Back keeps the page the user actually came from). setPage's
   // identity changes every render by design (URL-backed filter setters are render-local); the
@@ -239,31 +242,23 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
       // where the tab already names the record and the plain title is the honest one.
       title={scope?.projectId && !scope?.workOrderId ? t('projectScope', 'Project incidents') : t('title', 'Incidents')}
       count={allTotal}
-      primaryAction={
-        closingReportSettings?.enabled ? (
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={() => navigate('/incidents/closing-time')}
-              data-testid="incidents-closing-report-btn"
-            >
-              <Icon name="reports" />
-              {t('viewClosingReport', 'Closing-time report')}
-            </Button>
-            {canCreate && (
-              <Button variant="primary" onClick={() => setFormTarget({ incident: null })}>
-                <Icon name="plus" />
-                {t('file', 'File incident')}
-              </Button>
-            )}
-          </div>
-        ) : canCreate ? (
-          <Button variant="primary" onClick={() => setFormTarget({ incident: null })}>
-            <Icon name="plus" />
-            {t('file', 'File incident')}
-          </Button>
-        ) : null
-      }
+      toolbarCount={!isPending && !isError && !isPlaceholderData && allTotal !== undefined
+        ? listCountText(t, { shown: total, total: allTotal, noun: t('countNoun', { count: allTotal, defaultValue_one: 'incident', defaultValue_other: 'incidents' }) })
+        : undefined}
+      // The closing-time report is a secondary action: it sits in the header beside Export on a wide screen and in
+      // Options on a phone, so the primary stays whole in the header.
+      headerSecondaryActions={closingReportSettings?.enabled ? (
+        <Button variant="outline" onClick={() => navigate('/incidents/closing-time')} data-testid="incidents-closing-report-btn">
+          <Icon name="reports" />
+          {t('viewClosingReport', 'Closing-time report')}
+        </Button>
+      ) : undefined}
+      primaryAction={canCreate ? (
+        <Button variant="primary" onClick={() => setFormTarget({ incident: null })}>
+          <Icon name="plus" />
+          {t('file', 'File incident')}
+        </Button>
+      ) : null}
       // #1991: the page holds ONE server page; Export still delivers EVERY incident matching
       // the current status/search, read at click time.
       exportImport={{
@@ -291,7 +286,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
         value: viewValue,
         onChange: onViewChange,
         ariaLabel: t('filterByStatus', 'Filter by status'),
-        semantics: 'toggle',
+        semantics: 'menu',
       }}
       filterBuilder={isScoped ? undefined : (
         <ListFilterChips
@@ -321,7 +316,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
       {state === 'error' && (
         <ListState
           variant="error"
-          title={t('error.title', "Couldn't load incidents")}
+          title={t('error.title', 'Incidents could not be loaded.')}
           sub={t('error.sub', 'The request failed. Check your connection and try again.')}
           onRetry={() => refetch()}
         />
@@ -342,7 +337,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
 
       {state === undefined && groupMode === 'workOrder' && recovery.visible && (
         <div role="status" className="flex items-center gap-2 px-1 pb-2 text-sm text-muted-foreground">
-          <span>{recovery.retrying ? t('groupBy.loading', 'Loading SPK…') : t('groupBy.loadFailed', "Couldn't load SPK names.")}</span>
+          <span>{recovery.retrying ? t('groupBy.loading', 'Loading SPK…') : t('groupBy.loadFailed', 'SPK names could not be loaded.')}</span>
           <Button variant="outline" size="sm" {...recovery.button}>
             {t('groupBy.retry', 'Retry')}
           </Button>
@@ -363,12 +358,11 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
           rowHref={(i) => `/incidents/${i.id}`}
           rowLabel={(i) => t('openRow', 'Open {{type}}', { type: i.type })}
           rowMenu={canRowWrite ? rowMenuOrNone : undefined}
-          pagination={{ page, pageSize: INCIDENTS_PAGE_SIZE, onPageChange: setPage }}
+          pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
           total={total}
           state={(rows ?? []).length === 0 ? 'empty' : undefined}
-          emptyTitle={t('empty.noMatchTitle', 'No incidents match your filters')}
-          emptySub={t('empty.noMatchSub', 'Try a different status or clear the search.')}
-          emptyAction={{ label: t('action.clearFilters', 'Clear filters'), onClick: () => clear() }}
+          recordName={t('empty.recordName', 'incidents')}
+          filteredEmpty={{ onClearFilters: () => clear() }}
           tableId="incidents"
         />
       )}

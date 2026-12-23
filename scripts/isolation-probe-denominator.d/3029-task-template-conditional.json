@@ -1,0 +1,7 @@
+{
+  "definer_functions": [
+    "archive_task_template_if_unchanged(jsonb)",
+    "set_task_template_if_unchanged(jsonb,jsonb)",
+    "task_template_assert_unchanged(jsonb)"
+  ]
+}

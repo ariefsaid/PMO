@@ -31,7 +31,8 @@ it('shows the pipeline figures and filters the sales table from Needs attention'
   page('/sales?view=table');
 
   expect(screen.getByRole('region', { name: 'Pipeline summary' })).toBeInTheDocument();
-  const attention = within(screen.getByRole('region', { name: 'Needs attention' }));
+  // The Won and Lost links sit on the pipeline summary's title line, not in the attention card.
+  const attention = within(screen.getByRole('region', { name: 'Pipeline summary' }));
   const deal = state.data.projects[0].name;
 
   expect(screen.getByText('Weighted forecast')).toBeInTheDocument();
@@ -64,7 +65,7 @@ it('UIP-004 URL-owned classification stays visible as chips on arrival and zero-
   expect(builderChips().getByText('Engineering')).toBeVisible();
   expect(builderChips().getByText('Bali')).toBeVisible();
   expect(screen.getByText('No projects match these classifications')).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
   await waitFor(() => expect(screen.getByText(state.data.projects[0].name)).toBeVisible());
 });
 
@@ -95,5 +96,5 @@ it.each(['kanban', 'table'])('UIP-004 phone %s keeps a single search/core scope,
 it.each(['loading', 'error'])('UIP-004 Pipeline preserves its explicit %s state', (kind) => {
   state.isPending = kind === 'loading'; state.isError = kind === 'error'; page();
   if (kind === 'loading') expect(screen.getAllByTestId('liststate-loading').length).toBeGreaterThan(0);
-  else expect(screen.getByText("Couldn't load the sales pipeline")).toBeVisible();
+  else expect(screen.getByText('The sales pipeline could not be loaded.')).toBeVisible();
 });

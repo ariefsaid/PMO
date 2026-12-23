@@ -184,6 +184,7 @@ const BillingBoard: React.FC = () => {
   return (
     <ListPage
       dashboard
+      bodyClassName="p-3"
       title={t('billingBoard.title', 'Billing board')}
       count={query.isSuccess ? total : undefined}
       countLine={query.isSuccess ? t('billingBoard.countLine', { count: total, defaultValue_one: '{{count}} claim', defaultValue_other: '{{count}} claims' }) : undefined}
@@ -235,7 +236,7 @@ const BillingBoard: React.FC = () => {
       showing={{ shown: total, total }}
     >
       {query.isPending && <ListState variant="loading" shape="cards" rows={3} />}
-      {query.isError && <ListState variant="error" onRetry={() => { void query.refetch(); }} title={t('billingBoard.error', 'The billing board could not be loaded')} />}
+      {query.isError && <ListState variant="error" onRetry={() => { void query.refetch(); }} title={t('billingBoard.error', 'The billing board could not be loaded.')} />}
       {query.isSuccess && columns.length === 0 && (
         <ListState variant="empty" title={t('billingBoard.empty', 'No claims to show')} sub={t('billingBoard.emptySub', 'Claims appear here once they have billing steps.')} />
       )}

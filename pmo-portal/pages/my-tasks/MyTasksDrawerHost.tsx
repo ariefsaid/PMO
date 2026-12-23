@@ -14,7 +14,7 @@ import { useTaskGroups } from '@/src/hooks/useTaskGroups';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useTask, useTaskMutations, useTasks } from '@/src/hooks/useTasks';
 import type { MyTask } from '@/src/hooks/useMyTasks';
-import type { TaskWithRefs } from '@/src/lib/db/tasks';
+import type { ProjectTabTask, TaskWithRefs } from '@/src/lib/db/tasks';
 import { recordLinkOf } from '@/src/lib/db/tasks';
 import { classifyExternalError, IDLE_PENDING_PUSH } from '@/src/lib/adapterSeam/pendingPush';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -93,7 +93,7 @@ export const MyTasksDrawerHost: React.FC<MyTasksDrawerHostProps> = ({
         ) : taskQuery.isError ? (
           <ListState
             variant="error"
-            title={tTasks('detail.loadFailed', "We couldn't load this task.")}
+            title={tTasks('detail.loadFailed', 'This task could not be loaded.')}
             onRetry={() => void taskQuery.refetch()}
           />
         ) : (
@@ -135,7 +135,7 @@ export const MyTasksDrawerHost: React.FC<MyTasksDrawerHostProps> = ({
     ? (pendingPushByTask[task.id] ?? IDLE_PENDING_PUSH)
     : IDLE_PENDING_PUSH;
 
-  const handleArchive = async (target: TaskWithRefs) => {
+  const handleArchive = async (target: ProjectTabTask) => {
     if (!canArchive || externallyOwned) return;
     try {
       await archive.mutateAsync({ id: target.id, archived: target.archived_at == null });
@@ -166,7 +166,7 @@ export const MyTasksDrawerHost: React.FC<MyTasksDrawerHostProps> = ({
     }
   };
 
-  const handleUnlink = async (target: TaskWithRefs) => {
+  const handleUnlink = async (target: ProjectTabTask) => {
     if (!canLinkTask) return;
     try {
       await update.mutateAsync({
@@ -179,7 +179,7 @@ export const MyTasksDrawerHost: React.FC<MyTasksDrawerHostProps> = ({
     }
   };
 
-  const handleMarkDone = async (target: TaskWithRefs) => {
+  const handleMarkDone = async (target: ProjectTabTask) => {
     if (!canSetStatus || target.status === 'Done') return;
     try {
       await updateStatus.mutateAsync({ id: target.id, status: 'Done' });

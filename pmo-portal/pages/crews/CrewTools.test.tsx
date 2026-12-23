@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setActiveLocale, resetActiveLocale } from '@/src/lib/locale/activeLocale';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
@@ -9,7 +10,7 @@ const h = vi.hoisted(() => ({
   lines: [] as unknown[], reports: [] as unknown[], kit: [] as unknown[],
   applyKit: vi.fn().mockResolvedValue(2), addKitItem: vi.fn().mockResolvedValue(undefined),
   settings: {} as Record<string, unknown>,
-  users: {} as Record<string, unknown>, saveSettings: vi.fn(), retrySettings: vi.fn(),
+  users: {} as Record<string, unknown>, saveSettings: vi.fn(), retrySettings: vi.fn(), mayManage: false, addLine: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string) => h.allow[action] === true }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
@@ -22,11 +23,11 @@ vi.mock('@/src/hooks/useCrewTools', () => ({
   useToolLines: () => ({ data: h.lines, isPending: false, isError: false }),
   useOpenToolReports: () => ({ data: h.reports, isPending: false, isError: false }),
   useToolSettings: () => h.settings,
-  useToolMayManage: () => false,
+  useToolMayManage: () => h.mayManage,
   useToolKit: () => ({ data: h.kit, isPending: false, isError: false, refetch: vi.fn() }),
   useToolMutations: () => ({
     report: { mutateAsync: h.report, isPending: false }, close: { mutateAsync: h.close, isPending: false },
-    correct: { mutateAsync: h.correct, isPending: false }, addLine: { mutateAsync: vi.fn(), isPending: false },
+    correct: { mutateAsync: h.correct, isPending: false }, addLine: { mutateAsync: h.addLine, isPending: false },
     updateLine: { mutateAsync: vi.fn(), isPending: false }, setSettings: { mutateAsync: h.saveSettings, isPending: false },
     applyKit: { mutateAsync: h.applyKit, isPending: false }, addKitItem: { mutateAsync: h.addKitItem, isPending: false },
     archiveKitItem: { mutateAsync: vi.fn(), isPending: false },
@@ -144,6 +145,54 @@ describe('crew tools screen', () => {
     expect(row).toHaveTextContent('Replace: Hammer x1 (Crew one)');
     expect(row).toHaveTextContent('In progress');
   });
+  describe('tool count is read in the viewer convention', () => {
+    const big = { ...hammer, held_qty: 5000, damaged_qty: 0, lost_qty: 0, usable_qty: 5000 };
+    const cases: [string, string, number | null][] = [
+      ['id', '1,5', null], ['id', '1.5', null], ['id', '1.250', 1250], ['id', '1.000', 1000], ['id', '7', 7], ['id', '', null], ['id', 'abc', null],
+      ['en', '1,5', null], ['en', '1.5', null], ['en', '1.250', null], ['en', '1.000', 1], ['en', '7', 7], ['en', '', null], ['en', 'abc', null],
+    ];
+    it.each(cases)('%s: report count "%s" sends %s', async (loc, typed, sent) => {
+      if (loc === 'id') setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+      h.lines = [big]; h.report.mockClear();
+      try {
+        const user = userEvent.setup();
+        render(<ToastProvider><CrewTools /></ToastProvider>);
+        await user.click(screen.getByRole('button', { name: 'Report a problem' }));
+        await user.selectOptions(screen.getByLabelText('What happened'), 'lost');
+        const qty = screen.getByRole('textbox', { name: /Quantity/ });
+        await user.clear(qty);
+        if (typed) await user.type(qty, typed);
+        expect(qty).toHaveValue(typed);
+        const send = screen.getByRole('button', { name: 'Send report' });
+        if (sent === null) { expect(send).toBeDisabled(); expect(h.report).not.toHaveBeenCalled(); return; }
+        await user.click(send);
+        await waitFor(() => expect(h.report).toHaveBeenCalledWith(expect.objectContaining({ qty: sent })));
+      } finally { resetActiveLocale(); h.lines = []; }
+    });
+  });
+  describe('held count is read in the viewer convention', () => {
+    const cases: [string, string, number | null][] = [
+      ['id', '1.000', 1000], ['id', '1,5', null], ['id', '1.5', null], ['id', '1.250', 1250], ['id', 'abc', null],
+      ['en', '1.000', 1], ['en', '1,5', null], ['en', '1.5', null], ['en', '1.250', null], ['en', 'abc', null],
+    ];
+    it.each(cases)('%s: held "%s" sends %s', async (loc, typed, sent) => {
+      if (loc === 'id') setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+      h.lines = []; h.addLine.mockClear();
+      try {
+        const user = userEvent.setup();
+        render(<ToastProvider><CrewTools /></ToastProvider>);
+        await user.click(screen.getAllByRole('button', { name: 'Add tool' })[0]);
+        await user.type(screen.getByRole('textbox', { name: /^Tool/ }), 'Saw');
+        const held = screen.getByRole('textbox', { name: /Held/ });
+        await user.clear(held);
+        await user.type(held, typed);
+        expect(held).toHaveValue(typed);
+        await user.click(screen.getByRole('button', { name: 'Add tool', hidden: false }).closest('form')?.querySelector('button[type="submit"]') ?? screen.getAllByRole('button', { name: 'Add tool' }).at(-1)!);
+        if (sent === null) { expect(h.addLine).not.toHaveBeenCalled(); return; }
+        await waitFor(() => expect(h.addLine).toHaveBeenCalledWith(expect.objectContaining({ held_qty: sent })));
+      } finally { resetActiveLocale(); }
+    });
+  });
   it('#3101 a crew manager adds the standard kit to the crew and is told how many tools were added', async () => {
     h.kit = [{ id: 'k1', name: 'Level', code: null, qty: 2 }];
     render(<ToastProvider><CrewTools /></ToastProvider>);
@@ -158,6 +207,25 @@ describe('crew tools screen', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Tool' }), 'Level');
     await userEvent.click(screen.getByRole('button', { name: 'Add to kit' }));
     await waitFor(() => expect(h.addKitItem).toHaveBeenCalledWith({ name: 'Level', code: null, qty: 1 }));
+  });
+  it.each(['0', '1.5', 'abc'])('a tool count typed as "%s" keeps Add tool enabled, says so at the field, moves focus there and sends nothing', async (typed) => {
+    h.mayManage = true; h.allow.manage = true;
+    try {
+      h.addLine.mockClear();
+      render(<ToastProvider><CrewTools /></ToastProvider>);
+      await userEvent.click(screen.getAllByRole('button', { name: 'Add tool' })[0]);
+      const dialog = screen.getByRole('dialog');
+      await userEvent.type(within(dialog).getByRole('textbox', { name: 'Tool' }), 'Level');
+      const held = within(dialog).getByLabelText(/^Held/);
+      await userEvent.clear(held);
+      await userEvent.type(held, typed);
+      const add = within(dialog).getByRole('button', { name: 'Add tool' });
+      expect(add).toBeEnabled();
+      await userEvent.click(add);
+      expect(held).toHaveAccessibleDescription(/whole number, 1 or more/);
+      await waitFor(() => expect(held).toHaveFocus());
+      expect(h.addLine).not.toHaveBeenCalled();
+    } finally { h.mayManage = false; }
   });
   it('#3101 the Add standard kit button stays off while the organisation has no kit', () => {
     render(<ToastProvider><CrewTools /></ToastProvider>);

@@ -35,6 +35,8 @@ test('JOB-PC18 a project administrator logs an issue with a screenshot and anoth
     await expect(dialog.getByRole('list', { name: /photos/i }).getByText('whatsapp-proof.png')).toBeVisible();
     await dialog.getByRole('button', { name: /^file incident$/i }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 20_000 });
+    await page.getByRole('searchbox', { name: 'Search incidents' }).fill(type);
+    await expect(page.getByTestId('list-page-count')).toHaveText(/^1 (of \d+ )?incidents?$/);
     await page.getByRole('link', { name: new RegExp(`open ${type}`, 'i') }).click();
     await page.getByRole('tab', { name: /^Photos(?:\s+\d+)?$/ }).click();
     await expect(page.getByTestId('incident-evidence').getByText('whatsapp-proof.png')).toBeVisible({ timeout: 20_000 });

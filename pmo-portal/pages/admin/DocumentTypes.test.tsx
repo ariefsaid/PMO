@@ -20,9 +20,11 @@ vi.mock('@/src/hooks/useDocumentExpiry', () => ({
   useAdminDocumentTypes: () => h.types,
   useDocumentWarningDays: () => h.days,
   useDocumentTypeMutations: () => ({ create: { mutateAsync: h.create }, update: { mutateAsync: h.update }, archive: { mutateAsync: h.archive, isPending: false } }),
-  useSetDocumentWarningDays: () => ({ mutate: h.setDays, isPending: false }),
+  useSetDocumentWarningDays: () => ({ mutate: h.setDays, mutateAsync: h.setDays, isPending: false }),
 }));
 import DocumentTypes from './DocumentTypes';
+import { Link, MemoryRouter } from 'react-router';
+import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import { parseWarningDays } from '@/src/lib/db/documentExpiry';
 
 const type = (over: Record<string, unknown> = {}) => ({ id: 't1', name: 'Safety passport', applies_to: 'person', is_medical: false, notify_roles: ['Admin'], notify_person: false, ...over });
@@ -273,4 +275,122 @@ it('uses translated notification role labels while saving stored role keys', asy
   await userEvent.click(screen.getByRole('checkbox', { name: 'Manajer proyek' }));
   await userEvent.click(screen.getByRole('button', { name: 'Simpan jenis dokumen' }));
   expect(h.update).toHaveBeenCalledWith(expect.objectContaining({ input: expect.objectContaining({ notify_roles: ['Admin', 'Project Manager'] }) }));
+});
+
+
+it('stages a document type until the section save', async () => {
+  h.role = 'Admin'; h.effectiveRole = null; h.builtInRole = null; h.create.mockClear();
+  h.types = { data: [type()], isPending: false, isError: false, refetch: vi.fn() };
+  h.create.mockResolvedValue(type({ id: 't2', name: 'Permit' }));
+  const user = userEvent.setup();
+  render(<MemoryRouter><AuthContext.Provider value={{ currentUser: { id: 'u1', org_id: 'org-1' }, role: 'Admin' } as never}><ToastProvider><SettingsSaveProvider administration><DocumentTypes /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></AuthContext.Provider></MemoryRouter>);
+  await user.click(screen.getByRole('button', { name: 'Add document type' }));
+  await user.type(within(screen.getByRole('dialog')).getByLabelText(/^Name/), 'Permit');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save document type' }));
+  expect(h.create).not.toHaveBeenCalled();
+  expect(screen.getByText('Permit')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(h.create).toHaveBeenCalledTimes(1);
+});
+
+
+it('holds warning days, validates and resets without writing', async () => {
+  h.role = 'Admin'; h.effectiveRole = null; h.builtInRole = null; h.setDays.mockReset();
+  h.types = { data: [type()], isPending: false, isError: false, refetch: vi.fn() };
+  h.days = { data: [30, 14, 7], isError: false, refetch: vi.fn() };
+  const user = userEvent.setup();
+  render(<MemoryRouter><AuthContext.Provider value={{ currentUser: { id: 'u1', org_id: 'org-1' }, role: 'Admin' } as never}><ToastProvider><SettingsSaveProvider administration><DocumentTypes /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></AuthContext.Provider></MemoryRouter>);
+  const field = screen.getByLabelText('Warn this many days before expiry');
+  await user.clear(field); await user.type(field, '500');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await user.clear(field); await user.type(field, '60, 30');
+  await user.type(field, '{Enter}');
+  expect(h.setDays).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(field).toHaveValue('30, 14, 7');
+  expect(h.setDays).not.toHaveBeenCalled();
+});
+
+it('retains failed creates for retry while clearing successful creates', async () => {
+  h.role = 'Admin'; h.effectiveRole = null; h.builtInRole = null;
+  h.types = { data: [type()], isPending: false, isError: false, refetch: vi.fn() };
+  h.create.mockReset().mockResolvedValueOnce(type({ id: 't2', name: 'First' })).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(type({ id: 't3', name: 'Second' }));
+  const user = userEvent.setup();
+  render(<MemoryRouter><AuthContext.Provider value={{ currentUser: { id: 'u1', org_id: 'org-1' }, role: 'Admin' } as never}><ToastProvider><SettingsSaveProvider administration><DocumentTypes /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></AuthContext.Provider></MemoryRouter>);
+  for (const name of ['First', 'Second']) {
+    await user.click(screen.getByRole('button', { name: 'Add document type' }));
+    await user.type(within(screen.getByRole('dialog')).getByLabelText(/^Name/), name);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save document type' }));
+  }
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText(/Some changes were not saved/)).toBeInTheDocument();
+  expect(screen.getByText('First')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(h.create).toHaveBeenCalledTimes(3);
+  expect(h.create.mock.calls[2][0].name).toBe('Second');
+});
+
+it('keeps a staged edit visible and blocks saving when permission is lost', async () => {
+  h.role = 'Admin'; h.effectiveRole = null; h.builtInRole = null;
+  h.types = { data: [type()], isPending: false, isError: false, refetch: vi.fn() };
+  h.update.mockReset();
+  const user = userEvent.setup();
+  const view = (role: string) => <MemoryRouter><AuthContext.Provider value={{ currentUser: { id: 'u1', org_id: 'org-1' }, role } as never}><ToastProvider><SettingsSaveProvider administration><DocumentTypes /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></AuthContext.Provider></MemoryRouter>;
+  const rendered = render(view('Admin'));
+  await user.click(screen.getByRole('button', { name: 'Edit Safety passport' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await user.clear(dialog.getByLabelText(/^Name/));
+  await user.type(dialog.getByLabelText(/^Name/), 'Revised passport');
+  await user.click(dialog.getByRole('button', { name: 'Save document type' }));
+  h.role = 'Project Manager';
+  rendered.rerender(view('Project Manager'));
+  expect(screen.getByText('Revised passport')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Edit Revised passport' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(h.update).not.toHaveBeenCalled();
+});
+
+it('stages archive and reset without writing', async () => {
+  h.role = 'Admin'; h.effectiveRole = null; h.builtInRole = null;
+  h.types = { data: [type()], isPending: false, isError: false, refetch: vi.fn() };
+  h.archive.mockReset();
+  const user = userEvent.setup();
+  render(<MemoryRouter><AuthContext.Provider value={{ currentUser: { id: 'u1', org_id: 'org-1' }, role: 'Admin' } as never}><ToastProvider><SettingsSaveProvider administration><DocumentTypes /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></AuthContext.Provider></MemoryRouter>);
+  await user.click(screen.getByRole('button', { name: 'Archive Safety passport' }));
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Archive' }));
+  expect(screen.getByText('Will be archived')).toBeInTheDocument();
+  expect(h.archive).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Will be archived')).toBeNull();
+  expect(h.archive).not.toHaveBeenCalled();
+});
+
+
+it('guards navigation while changes are held', async () => {
+  h.role = 'Admin'; h.effectiveRole = null; h.builtInRole = null;
+  h.types = { data: [type()], isPending: false, isError: false, refetch: vi.fn() };
+  h.days = { data: [30, 14, 7], isError: false, refetch: vi.fn() };
+  const user = userEvent.setup();
+  render(<MemoryRouter><AuthContext.Provider value={{ currentUser: { id: 'u1', org_id: 'org-1' }, role: 'Admin' } as never}><ToastProvider><SettingsSaveProvider administration><DocumentTypes /><SettingsSaveAction /><Link to="/elsewhere">Leave settings</Link></SettingsSaveProvider></ToastProvider></AuthContext.Provider></MemoryRouter>);
+  const field = screen.getByLabelText('Warn this many days before expiry');
+  await user.clear(field); await user.type(field, '60');
+  await user.click(screen.getByRole('link', { name: 'Leave settings' }));
+  expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+  expect(field).toHaveValue('60');
+});
+
+it('marks a staged warning-days edit and clears the mark on Reset without writing', async () => {
+  h.role = 'Admin'; h.effectiveRole = null; h.builtInRole = null; h.setDays.mockReset();
+  h.types = { data: [type()], isPending: false, isError: false, refetch: vi.fn() };
+  h.days = { data: [30, 14, 7], isError: false, refetch: vi.fn() };
+  const user = userEvent.setup();
+  render(<MemoryRouter><AuthContext.Provider value={{ currentUser: { id: 'u1', org_id: 'org-1' }, role: 'Admin' } as never}><ToastProvider><SettingsSaveProvider administration><DocumentTypes /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></AuthContext.Provider></MemoryRouter>);
+  const field = screen.getByLabelText('Warn this many days before expiry');
+  await user.clear(field); await user.type(field, '60, 30');
+  expect(screen.getByText('Changed')).toBeVisible();
+  expect(h.setDays).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+  expect(field).toHaveValue('30, 14, 7');
+  expect(h.setDays).not.toHaveBeenCalled();
 });

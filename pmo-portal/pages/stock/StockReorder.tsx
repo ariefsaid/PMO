@@ -2,6 +2,7 @@ import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useCallback, useMemo, useState } from 'react';
+import { listCountText } from '@/src/lib/ui/listCount';
 import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -20,7 +21,7 @@ import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useBelowReorder, useReorderSuggestion, useSetReorderLevel, useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
-import { formatQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useRequestPurchase } from '@/src/components/stock/useRequestPurchase';
@@ -81,7 +82,7 @@ const StockReorder: React.FC = () => {
     if (dirty && (after !== undefined || nextItem !== itemId || nextWarehouse !== warehouseId)) guardLeave(apply);
     else apply();
   };
-  const startEdit = (lv: string, qty: string | null) => { const values = { level: lv, quantity: qty ?? '' }; setLevel(values.level); setQuantity(values.quantity); setEditBaseline(values); setFormErrors({}); setSubmitError(null); setEditing(true); };
+  const startEdit = (lv: string, qty: string | null) => { const values = { level: unitCostFieldText(lv), quantity: qty ? unitCostFieldText(qty) : '' }; setLevel(values.level); setQuantity(values.quantity); setEditBaseline(values); setFormErrors({}); setSubmitError(null); setEditing(true); };
 
   const save = async (a: { level: string | null; quantity?: string | null }, okKey: 'saved' | 'cleared', target = { warehouseId, itemId }) => {
     setSubmitError(null);
@@ -100,9 +101,9 @@ const StockReorder: React.FC = () => {
 
   const submitEdit = () => {
     const errs: { level?: string; quantity?: string } = {};
-    // A decimal-comma locale types "45,5"; the RPC takes the point form.
-    const lv = normalizeDecimal(level);
-    const qty = normalizeDecimal(quantity);
+    // The typed text is read in the viewer's convention; the RPC takes the point form.
+    const lv = readQuantity(level);
+    const qty = readQuantity(quantity);
     if (!LEVEL_RE.test(lv)) errs.level = t('reorder.errors.levelInvalid');
     if (qty !== '' && !isPositive(qty)) errs.quantity = t('reorder.errors.quantityInvalid');
     setFormErrors(errs);
@@ -165,6 +166,7 @@ const StockReorder: React.FC = () => {
     <ListPage sectionNavigation={<StockTabs />}
       title={t('reorder.title')}
       count={state === undefined ? rows.length : undefined}
+      toolbarCount={unknown ? undefined : listCountText(t, { shown: rows.length, total: loaded.length, noun: t('countNoun', { count: loaded.length, defaultValue_one: 'item', defaultValue_other: 'items' }) })}
       searchConfig={{
         value: search, onChange: setSearch,
         placeholder: t('reorder.worklist.columns.item'),
@@ -192,12 +194,16 @@ const StockReorder: React.FC = () => {
     >
       {!canEdit && <p className="mb-3 text-control text-muted-foreground">{t('reorder.readOnlyHint')}</p>}
 
-      <h2 className="mb-2 text-base font-semibold">{t('reorder.worklist.title')}</h2>
+      <h2 className="mb-2 px-3 text-base font-semibold">{t('reorder.worklist.title')}</h2>
       {state === 'loading' && <ListState variant="loading" rows={4} framed />}
       {state === 'error' && (
         <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} retrying={retry.retrying} onRetry={retry.button.onClick} />
       )}
-      {state === 'empty' && <ListState variant="empty" icon="folder" title={t('reorder.worklist.emptyTitle')} sub={t('reorder.worklist.emptySub')} />}
+      {state === 'empty' && <DataTable<BelowReorderRow> rows={[]} columns={columns} rowKey={(r) => `${r.itemId}:${r.warehouseId}`} state="empty"
+        recordName={t('reorder.worklist.recordName', 'items')}
+        emptyTitle={t('reorder.worklist.emptyTitle')} emptySub={t('reorder.worklist.emptySub')}
+        filteredEmpty={loaded.length > 0 ? { onClearFilters: () => { setSearch(''); pick(itemId, ''); } } : undefined}
+        tableId="stock-below-reorder-empty" accessibleName={t('reorder.worklist.title')} />}
       {state === undefined && (
         <DataTable<BelowReorderRow>
           rows={rows}
@@ -233,7 +239,7 @@ const StockReorder: React.FC = () => {
             {/* C1: a failed suggestion is a read that can be re-run, not a bare sentence. */}
             <ListState
               variant="error"
-              title={t('reorder.panel.suggestionFailed', "Couldn't load the reorder suggestion")}
+              title={t('reorder.panel.suggestionFailed', 'The reorder suggestion could not be loaded.')}
               sub={t('states.errorSub')}
               retryLabel={t('actions.retry')}
               retrying={suggestionRetry.retrying} onRetry={suggestionRetry.button.onClick}

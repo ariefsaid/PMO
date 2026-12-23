@@ -1,7 +1,7 @@
 {
   "title": "Langkah penagihan",
   "personInactive": "Nonaktif",
-  "loadError": "Langkah penagihan tidak dapat dimuat",
+  "loadError": "Langkah penagihan tidak dapat dimuat.",
   "empty": "Tidak ada langkah penagihan untuk ditampilkan. Langkah disalin dari templat langkah penagihan bawaan organisasi saat perintah kerja diterbitkan: Admin atau petugas Keuangan memilih templat itu di templat langkah penagihan. Jika daftar ada, daftar itu tidak ditampilkan untuk peran Anda.",
   "left_one": "{{count}} langkah belum selesai. Daftar ini tidak menghalangi penagihan.",
   "left_other": "{{count}} langkah belum selesai. Daftar ini tidak menghalangi penagihan.",
@@ -31,6 +31,7 @@
   "person": "Orang pada langkah ini",
   "personNone": "Belum ada orang yang ditunjuk",
   "doneOn": "Selesai pada",
+  "doneOnFuture": "Tanggal selesai tidak boleh setelah hari ini.",
   "markDoneNamed": "Tandai {{item}} selesai",
   "markDone": "Tandai selesai",
   "skipNamed": "Lewati {{item}}",

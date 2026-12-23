@@ -1,4 +1,5 @@
 {
+  "recordPlural": "projects",
   "classification": {
     "serviceLineNoun": "service line",
     "sectorNoun": "sector"
@@ -10,7 +11,7 @@
   "chanceShort": "{{pct}} chance",
   "chanceValue": "{{pct}}%",
   "chanceBadgeAria": "Chance to win {{chance}}; % Go {{go}}, % Get {{get}}",
-  "exclusiveTaxSummary": "excl. PPN",
+  "exclusiveTaxSummary": "Amounts excl. PPN",
   "boardBasisAndChanceCaption": "Amounts excl. PPN · % = chance to win",
   "boardChanceCaption": "% = chance to win",
   "statusChange": {
@@ -33,6 +34,7 @@
     "won": "Won"
   },
   "results": {
+    "footer": "Showing {{from}}–{{to}} of {{total}}",
     "one": "{{count}} project",
     "many": "{{count}} projects",
     "showing": "Showing {{shown}} of {{total}} projects",
@@ -40,7 +42,7 @@
   },
   "wonError": {
     "sub": "Something went wrong fetching won projects.",
-    "title": "Couldn't load won projects"
+    "title": "Won projects could not be loaded."
   },
   "tableEmpty": {
     "won": {

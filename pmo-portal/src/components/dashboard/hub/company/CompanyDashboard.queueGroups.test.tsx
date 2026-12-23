@@ -184,36 +184,40 @@ describe('CompanyDashboard queue groups', () => {
     const more = within(queue).getByTestId('approval-items-more');
     expect(more).toHaveTextContent('Showing 4 of 6');
     expect(within(more).getByRole('link')).toHaveAttribute('href', '/approvals');
-    expect(more).toHaveTextContent('Open all 6 approvals');
+    expect(more).toHaveTextContent('2 more in Approvals');
   });
 
-  it('a mixed queue shows two parallel groups with their own counts, and every approval and follow-up destination stays reachable', async () => {
+  it('a mixed queue shows the entry total, the split line and two tabs; every approval and follow-up destination stays reachable', async () => {
     h.needs = { items: [followUp], approvals: [approval], availableApprovals: [approval] };
     renderDashboard('Executive');
     const queue = await screen.findByTestId('waits-on-you');
+    expect(within(queue).getByTestId('waits-total')).toHaveTextContent('8 entries in total');
+    expect(within(queue).getByTestId('waits-strip')).toHaveTextContent('1 to decide · 7 follow-up');
+    expect(within(queue).getByTestId('waits-strip')).not.toHaveTextContent('your own');
+    expect(within(queue).getByText('How this is counted')).toBeInTheDocument();
     expect(within(queue).getByRole('tab', { name: /To decide\s*1/ })).toBeInTheDocument();
     expect(within(queue).getByRole('tab', { name: /Follow-up work\s*7/ })).toBeInTheDocument();
-    expect(within(queue).getByTestId('waits-count')).toHaveTextContent('8 entries in total');
+    expect(within(queue).queryByText(/Longest waiting/)).toBeNull();
     expect(within(queue).getByRole('link', { name: /Site lighting/ })).toHaveAttribute('href', '/procurement/p1');
     expect(within(queue).getByRole('link', { name: 'All 1 approvals' })).toHaveAttribute('href', '/approvals');
     await userEvent.click(within(queue).getByRole('tab', { name: /Follow-up work/ }));
     expect(within(queue).getByRole('link', { name: /7 client invoices overdue/ })).toHaveAttribute('href', '/finance/receivables?overdue=true');
   });
 
-  it('a follow-up source still loading withholds the total and marks the group counts as at least', async () => {
+  it('a follow-up source still loading keeps the known total as a lower bound and marks the group counts as at least', async () => {
     h.needs = { items: [followUp], approvals: [approval], availableApprovals: [approval], isPending: true };
     renderDashboard('Executive');
     const queue = await screen.findByTestId('waits-on-you');
-    expect(within(queue).queryByTestId('waits-count')).toBeNull();
+    // E11-REQ-04: a missing waiting source shows the known count as a lower bound ("8+"), never a final-looking total.
     expect(within(queue).getByTestId('waits-breakdown')).toHaveTextContent('may rise');
     expect(within(queue).getByRole('tab', { name: /Follow-up work.*at least 7/ })).toBeInTheDocument();
   });
 
-  it('a failed follow-up source withholds the total too', async () => {
+  it('a failed follow-up source marks the counts as a lower bound too', async () => {
     h.needs = { items: [followUp], approvals: [approval], availableApprovals: [approval], isError: true };
     renderDashboard('Executive');
     const queue = await screen.findByTestId('waits-on-you');
-    expect(within(queue).queryByTestId('waits-count')).toBeNull();
+    expect(within(queue).getByRole('tab', { name: /To decide.*at least 1/ })).toBeInTheDocument();
   });
 
   it('a lone approval with no follow-up work is one compact list with no tabs', async () => {
@@ -222,5 +226,31 @@ describe('CompanyDashboard queue groups', () => {
     const queue = await screen.findByTestId('waits-on-you');
     expect(within(queue).queryByRole('tab')).toBeNull();
     expect(within(queue).getByRole('link', { name: /Site lighting/ })).toBeInTheDocument();
+  });
+  it('E11-REQ-04: a missing source is named in the helper line, not a generic sentence', async () => {
+    h.needs = { items: [followUp], approvals: [approval], availableApprovals: [approval], approvalsPendingKinds: ['expense'] };
+    renderDashboard('Executive');
+    const queue = await screen.findByTestId('waits-on-you');
+    const line = within(queue).getByTestId('waits-breakdown');
+    expect(line).toHaveTextContent('Expense claims not loaded yet, so the count may rise.');
+    expect(line).not.toHaveTextContent('Some sources');
+  });
+
+  it('E11-REQ-04: a failed follow-up read is named too', async () => {
+    h.needs = { items: [followUp], approvals: [approval], availableApprovals: [approval], isError: true };
+    renderDashboard('Executive');
+    const queue = await screen.findByTestId('waits-on-you');
+    expect(within(queue).getByTestId('waits-breakdown')).toHaveTextContent('Follow-up work not loaded yet, so the count may rise.');
+  });
+
+  it('E11-REQ-03: nothing waiting is one calm line with a check icon and the link to all approvals, no card', async () => {
+    h.needs = { items: [], approvals: [], availableApprovals: [] };
+    renderDashboard('Executive');
+    const line = await screen.findByTestId('waits-on-you');
+    expect(line.tagName).toBe('P');
+    expect(line).toHaveTextContent('Nothing waits on you.');
+    expect(line.querySelector('svg')).not.toBeNull();
+    expect(within(line).getByRole('link', { name: 'All approvals' })).toHaveAttribute('href', '/approvals');
+    expect(line.className).not.toMatch(/bg-waiting-surface/);
   });
 });

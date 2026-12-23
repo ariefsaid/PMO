@@ -64,7 +64,7 @@ test('AC-MIP-016 an Admin sets the threshold and the work order that is issued a
     await page.goto('/stock/setup');
     await page.getByRole('button', { name: 'Issued-versus-progress warning' }).click();
     await page.getByLabel(/Warn when issued exceeds progress by/).fill('20');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: /^Save( changes)?$/ }).click();
     await expect(page.getByText('Saved.')).toBeVisible();
 
     // Issued 60% against progress 10%: the warning shows with the figures, and the work order is still usable.

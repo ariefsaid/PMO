@@ -8,7 +8,7 @@ import { BackBar } from '@/src/components/shell';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
-import { FormFooter, FormGrid } from '@/src/components/blocks/form';
+import { FormBar, FormGrid } from '@/src/components/blocks/form';
 import { Combobox, SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -43,6 +43,7 @@ import PurchaseTypeFields from '@/src/components/procurement/PurchaseTypeFields'
 import { NO_PURCHASE_TYPE, purchaseTypePeriodErrors, type PurchaseTypeValue } from '@/src/components/procurement/purchaseTypeValue';
 import { useBudgetCategoryOptions } from './procurement/budgetCategoryOptions';
 import type { BudgetCategory } from '@/src/lib/budget/categoryAccountMap';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 
 type ProcurementHave = 'need' | 'order' | 'invoice' | 'payment';
 
@@ -155,6 +156,14 @@ export default function ProcurementCreate() {
   const [restock] = useState(() => readRestockLine(location.search));
   const [initialTitle] = useState(() => (restock ? params.get('title') ?? '' : ''));
   // A known average unit value pre-fills the line; unknown leaves the price empty, as a typed line starts.
+  // PM-4 start: the form opens (once per mount). PUR-8 starts with it when the stock route pre-filled a restock line.
+  useEffect(() => {
+    if (!formOpen) return;
+    safeTrack(() => {
+      trackJobStarted('PM-4');
+      if (restock !== null) trackJobStarted('PUR-8');
+    });
+  }, [formOpen, restock]);
   const restockPriced = restock !== null && restock.rate !== null;
   const initialLineCount = restockPriced ? 1 : 0;
   const [title, setTitle] = useState(initialTitle);
@@ -226,7 +235,10 @@ export default function ProcurementCreate() {
   const originPath = origin.path;
   const backLabel = origin.kind === 'stock' ? t('backToStock', 'Stock') : origin.kind === 'project' ? t('backToProject', 'project') : t('backToProcurement', 'Procurement');
   const backToProcurement = () => {
-    guardLeave(() => navigate(originPath));
+    guardLeave(() => {
+      if (origin.kind === 'project') safeTrack(() => trackJobDone('ENG-4'));
+      navigate(originPath);
+    });
   };
   // Discard means discard: the whole draft goes, not just the chosen type (C7). The project
   // preselected by the link is the form's starting value, not typed input, so it stays.
@@ -359,6 +371,11 @@ export default function ProcurementCreate() {
     setAttempt({ input, have: attemptHave });
     try {
       const procurement = await create.mutateAsync(input);
+      safeTrack(() => {
+        trackJobDone('PM-4');
+        if (restock !== null) trackJobDone('PUR-8');
+      });
+      if (origin.kind === 'stock') safeTrack(() => trackJobDone('ENG-6', 'STO-5', 'CF-SK-5'));
       if (linePlanningOn && attemptHave === 'need') {
         // The draft exists; set category and date per filled line. A failure leaves the request saved and is reported once.
         const filled = input.lines.filter((line) => planning[line.id]?.categoryId || planning[line.id]?.neededBy);
@@ -437,6 +454,11 @@ export default function ProcurementCreate() {
   };
   const submitLabel = submitLabels[have];
   const submitBusy = saving || create.isPending;
+  const barReason = !title.trim()
+    ? t('bar.enterTitle', 'Enter a title first')
+    : needForm && purchaseType.isRental && (!purchaseType.from || !purchaseType.to)
+      ? t('bar.enterRentalPeriod', 'Enter the rental period first')
+      : undefined;
   const changeType = () => {
     // An uncertain attempt stays intact in the chooser, with its original type locked for retry.
     if (attempt && !saving) {
@@ -453,7 +475,7 @@ export default function ProcurementCreate() {
   const cancelCreate = canCaptureDocuments && !readOrigin(location.search) ? changeType : backToProcurement;
 
   return (
-    <div className="mx-auto w-full max-w-[880px] pb-6">
+    <div className="mx-auto w-full max-w-[880px] pb-24 sm:pb-6">
       <BackBar label={backLabel} onBack={backToProcurement} />
       <form id="procurement-create-form" className="mx-auto w-full max-w-[880px]" onSubmit={submit} noValidate>
         <header className="mb-6 flex items-center justify-between gap-4 border-b border-border pb-4">
@@ -503,8 +525,8 @@ export default function ProcurementCreate() {
                 loadOptions={async () => suppliers}
                 disabled={saving || Boolean(attempt) || supplierQuery.isPending || supplierQuery.isError || supplierQuery.data === undefined}
               />
-              {(projectQuery.isPending || projectQuery.isError || projectQuery.data === undefined) && <div role="status">{projectQuery.isPending ? t('references.loadingProjects', 'Loading projects…') : <>{t('references.projectsError', "Couldn't load projects.")} <Button type="button" variant="outline" onClick={() => void projectQuery.refetch()}>{t('references.retryProjects', 'Retry projects')}</Button></>}</div>}
-              {(supplierQuery.isPending || supplierQuery.isError || supplierQuery.data === undefined) && <div role="status">{supplierQuery.isPending ? t('references.loadingSuppliers', 'Loading suppliers…') : <>{t('references.suppliersError', "Couldn't load suppliers.")} <Button type="button" variant="outline" onClick={() => void supplierQuery.refetch()}>{t('references.retrySuppliers', 'Retry suppliers')}</Button></>}</div>}
+              {(projectQuery.isPending || projectQuery.isError || projectQuery.data === undefined) && <div role="status">{projectQuery.isPending ? t('references.loadingProjects', 'Loading projects…') : <>{t('references.projectsError', 'Projects could not be loaded.')} <Button type="button" variant="outline" onClick={() => void projectQuery.refetch()}>{t('references.retryProjects', 'Retry projects')}</Button></>}</div>}
+              {(supplierQuery.isPending || supplierQuery.isError || supplierQuery.data === undefined) && <div role="status">{supplierQuery.isPending ? t('references.loadingSuppliers', 'Loading suppliers…') : <>{t('references.suppliersError', 'Suppliers could not be loaded.')} <Button type="button" variant="outline" onClick={() => void supplierQuery.refetch()}>{t('references.retrySuppliers', 'Retry suppliers')}</Button></>}</div>}
               {needForm && (
                 <CostAttributionFields idPrefix="procurement-create" projectId={selectedProject} value={attribution}
                   onChange={(next) => { attributionTouched.current = true; setAttribution(next); }} disabled={saving || Boolean(attempt)} />
@@ -532,7 +554,7 @@ export default function ProcurementCreate() {
         {needForm && (
           <>
           {orgFxContext.isError
-            ? <ListState variant="error" title={t('currencyError', "Couldn't load your organisation's currency.")} onRetry={() => void orgFxContext.refetch()} />
+            ? <ListState variant="error" title={t('currencyError', "Your organisation's currency could not be loaded.")} onRetry={() => void orgFxContext.refetch()} />
             : !currencyKnown && <p role="status" className="text-sm text-muted-foreground">{t('currencyLoading', 'Loading organisation currency…')}</p>}
           <fieldset disabled={saving || Boolean(attempt)} className="contents">
             <LineItemsSection
@@ -586,12 +608,14 @@ export default function ProcurementCreate() {
           })()}
           </>
         )}
-        {/* The ONE place for the primary action: form footer, Cancel left of the primary. */}
-        <FormFooter
+        {/* The ONE place for the primary action: shared form bar, ghost Cancel left of the primary. */}
+        <FormBar
           submitLabel={submitLabel}
           cancelLabel={t('actions.cancel', 'Cancel')}
           onCancel={cancelCreate}
+          disabled={Boolean(barReason)}
           loading={submitBusy}
+          reason={submitBusy ? undefined : barReason}
         />
       </form>
       <UnsavedChangesDialog

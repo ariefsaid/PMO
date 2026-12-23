@@ -18,7 +18,7 @@ vi.mock('@/src/hooks/useProjectNumberProposal', () => ({
     : { status: 'idle', number: null, error: null },
 }));
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -26,6 +26,8 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { AppError } from '@/src/lib/appError';
 
+const feature = vi.hoisted(() => ({ salesPipeline: true }));
+vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => feature.salesPipeline }));
 const { roleBox, createMutation, navigate, returnToList } = vi.hoisted(() => ({
   roleBox: { value: 'Project Manager' },
   createMutation: vi.fn(),
@@ -71,18 +73,90 @@ async function fillValid(name = 'Harborside Terminal') {
 
 describe('ProjectNew — one-step create page (#806)', () => {
   beforeEach(() => {
+    feature.salesPipeline = true;
     navigate.mockClear();
     returnToList.mockClear();
     createMutation.mockReset();
   });
 
-  it('renders the whole header as a page (no dialog) and writes nothing on arrival', () => {
+  it('renders the whole header as a page (no dialog) with FormBar on first paint and writes nothing on arrival', () => {
     renderPage();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /new project/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/project name/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Create project$/i })).toBeDisabled();
+    const bar = screen.getByTestId('form-bar');
+    const primary = within(bar).getByRole('button', { name: /^Create project$/i });
+    const cancel = within(bar).getByRole('button', { name: /^Cancel$/i });
+    expect(primary).toBeDisabled();
+    expect(cancel).toBeEnabled();
+    expect(cancel.className).toContain('hover:bg-muted');
+    expect(within(bar).getByTestId('form-bar-reason')).toHaveTextContent('Enter a project name first');
+    expect(primary).toHaveAccessibleDescription('Enter a project name first');
     expect(createMutation).not.toHaveBeenCalled();
+  });
+
+  it('QA PMO-010: says where a new lead is listed, on the form and after saving', async () => {
+    createMutation.mockResolvedValueOnce({ id: 'project-new', erpSetup: 'ready' });
+    renderPage();
+    expect(screen.getByLabelText(/origination stage/i)).toHaveAccessibleDescription(/A lead is listed in Sales Pipeline/);
+    await fillValid('AJO Lead');
+    await userEvent.click(screen.getByRole('button', { name: /^Create project$/i }));
+    expect(await findToastAnnouncement('status', /AJO Lead is listed in Sales Pipeline until it is won/)).toBeTruthy();
+  });
+
+  it('QA PMO-010: never names Sales Pipeline when the organisation has it off', () => {
+    feature.salesPipeline = false;
+    renderPage();
+    expect(screen.queryByText(/Sales Pipeline/)).toBeNull();
+  });
+
+  it('moves the FormBar reason through missing required fields and clears it once ready', async () => {
+    renderPage();
+    const bar = screen.getByTestId('form-bar');
+    const primary = within(bar).getByRole('button', { name: /^Create project$/i });
+    expect(within(bar).getByTestId('form-bar-reason')).toHaveTextContent('Enter a project name first');
+
+    await userEvent.type(screen.getByLabelText(/project name/i), 'Harborside Terminal');
+    expect(primary).toBeDisabled();
+    expect(within(bar).getByTestId('form-bar-reason')).toHaveTextContent('Choose a client company first');
+    expect(primary).toHaveAccessibleDescription('Choose a client company first');
+
+    await userEvent.click(screen.getByRole('combobox', { name: /client company/i }));
+    await userEvent.click(await screen.findByRole('option', { name: /Innovate Corp/i }));
+    await waitFor(() => expect(primary).toBeEnabled());
+    expect(screen.queryByTestId('form-bar-reason')).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText(/estimated value/i), '1000');
+    await waitFor(() => expect(primary).toBeDisabled());
+    expect(within(bar).getByTestId('form-bar-reason')).toHaveTextContent('Choose tax treatment and amount first');
+    expect(primary).toHaveAccessibleDescription('Choose tax treatment and amount first');
+  });
+
+  it('keeps Create project enabled on a bad estimated-value format and disables Cancel while saving', async () => {
+    let resolveCreate!: (value: { id: string; erpSetup: string }) => void;
+    createMutation.mockImplementationOnce(() => new Promise((resolve) => { resolveCreate = resolve; }));
+    renderPage();
+    await fillValid();
+    const bar = screen.getByTestId('form-bar');
+    const primary = within(bar).getByRole('button', { name: /^Create project$/i });
+
+    const valueInput = screen.getByLabelText(/estimated value/i);
+    await userEvent.type(valueInput, 'abc');
+    expect(primary).toBeEnabled();
+    expect(screen.queryByTestId('form-bar-reason')).not.toBeInTheDocument();
+
+    await userEvent.clear(valueInput);
+    await userEvent.click(primary);
+    await waitFor(() => expect(within(bar).getByTestId('button-spinner')).toBeInTheDocument());
+    expect(primary).toBeDisabled();
+    expect(within(bar).getByRole('button', { name: /^Cancel$/i })).toBeDisabled();
+    expect(screen.queryByTestId('form-bar-reason')).not.toBeInTheDocument();
+
+    resolveCreate({ id: 'project-new', erpSetup: 'ready' });
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/projects/project-new', {
+      replace: true,
+      state: { pmoListReturn: { list: 'projects' } },
+    }));
   });
 
   it('AC-PRJ-003: the origination select offers only Leads + Internal Project (never on-hand)', () => {

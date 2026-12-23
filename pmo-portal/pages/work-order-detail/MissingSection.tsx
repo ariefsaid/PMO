@@ -99,7 +99,7 @@ export const MissingSection: React.FC<MissingSectionProps> = ({ actions, project
         ? <Button variant="outline" size="sm" disabled={busy || exporting} onClick={() => void doExport()}>{t('missing.export', 'Export CSV')}</Button> : null}</>}>
       {exportError && <p role="alert">{t('missing.exportError', 'Could not export the missing items. Try again.')}</p>}
       {isPending && <ListState variant="loading" rows={2} />}
-      {!isPending && isError && <ListState variant="error" title={t('missing.error', "Couldn't load what this work order still lacks")} onRetry={retry} />}
+      {!isPending && isError && <ListState variant="error" title={t('missing.error', 'What this work order still lacks could not be loaded.')} onRetry={retry} />}
       {!isPending && !isError && rows.length === 0 && (
         <p className="text-control text-muted-foreground" data-testid="missing-empty">{(page > 0 || recon.hasMore) ? t('missing.pageEmpty', 'No missing items on this page.') : canBilling && recon.data && recon.data.every((line) => line.progressQty !== null && line.progressQty === 0) && !(scopeLines ?? []).some((line) => line.accepted > 0) ? t('missing.noProgress', 'No work quantities have been reported yet.') : t('missing.empty', 'Nothing is missing: no open steps, and every reported quantity is accepted and claimed.')}</p>
       )}

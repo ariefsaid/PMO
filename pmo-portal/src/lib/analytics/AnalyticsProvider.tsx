@@ -8,6 +8,8 @@ import { safeTrack } from './safeTrack';
 import { routeAnalyticsForPath } from './route';
 import { rejectionMessage } from './rejectionMessage';
 import { useRouteFirstData } from './useRouteFirstData';
+import { clearJobAttempts } from './jobs';
+import { syncExecutiveDecision } from './jobs/executiveDecision';
 
 const baseSuperProperties = (cfg: {
   appEnv: string;
@@ -45,6 +47,13 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       persistDemoContext(config, safeSessionStorage());
     }
   }, [config, superProperties]);
+
+  useEffect(() => {
+    syncExecutiveDecision(location.pathname, currentUser?.id && currentUser.org_id && role ? { userId: currentUser.id, orgId: currentUser.org_id, role } : null);
+  }, [location.pathname, currentUser?.id, currentUser?.org_id, role]);
+
+  // Clean up the outgoing identity before the next screen's passive start effects.
+  React.useLayoutEffect(() => clearJobAttempts, [currentUser?.id, currentUser?.org_id, role]);
 
   // Identity sync: identify on login, reset on logout
   useEffect(() => {

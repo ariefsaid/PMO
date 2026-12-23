@@ -140,7 +140,7 @@ const PayablesPage: React.FC = () => {
       key: 'supplier',
       header: t('financeHub:hub.supplier', 'Supplier'),
       kind: 'text',
-      size: 220, maxSize: 230,
+      size: 196, minSize: 190, maxSize: 196,
       rowHeader: true,
       cell: (row) => <QueueClientCell name={row.procurement.vendor?.name ?? t('financeHub:hub.unknownSupplier', 'Supplier not recorded')} project={row.procurement.project ? projectDisplayName(row.procurement.project) : null} manager={projectManagers.get(row.procurement.project_id ?? '') ?? ''} />,
       exportValue: (row) => row.procurement.vendor?.name ?? '',
@@ -149,7 +149,7 @@ const PayablesPage: React.FC = () => {
       key: 'procurement',
       header: t('financeHub:hub.fix.payables.procurement', 'Procurement'),
       kind: 'text',
-      size: 160, maxSize: 190,
+      size: 124, minSize: 110, maxSize: 140,
       cell: (row) => <div className="min-w-0 max-w-[11rem]"><div className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium" title={row.procurement.title}>{row.procurement.title}</div><div className={row.procurement.code ? 'record-id' : 'text-control text-muted-foreground'}>{procurementReference(row)}</div></div>,
       exportValue: (row) => `${row.procurement.title} · ${procurementReference(row)}`,
     },
@@ -170,7 +170,7 @@ const PayablesPage: React.FC = () => {
       header: t('procurement:paymentChannel.columnHeader', 'Payment channel'),
       keepWhenBlank: true,
       kind: 'text' as const,
-      size: 110,
+      size: 132, minSize: 132, maxSize: 140,
       cell: (row: PayableRow) => <span className="min-w-0 truncate text-muted-foreground">{channelNames.data?.[row.procurement.id] ?? '—'}</span>,
       exportValue: (row: PayableRow) => channelNames.data?.[row.procurement.id] ?? '',
     }] : []),
@@ -197,7 +197,7 @@ const PayablesPage: React.FC = () => {
         return agePending
           ? <span aria-label={t('ui.listState.loading', 'Loading…')} className="text-muted-foreground">…</span>
           : ageError
-            ? <span title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} className="text-muted-foreground">—</span>
+            ? <span title={t('financeHub:hub.positionError', 'Balance ageings could not be loaded.')} className="text-muted-foreground">—</span>
             : row.ageDays === null ? null : isLateAge
             // Late in words, not only in colour: the pill reads "100 days overdue" to a screen reader.
             ? <StatusPill variant="overdue" data-testid="payables-late-age" className={isMostUrgentLateRow(lateRows, row) ? 'font-semibold' : undefined}>{t('financeHub:hub.daysSinceInvoice', '{{count}} days', { count: row.ageDays })}<span className="sr-only">{' '}{t('financeHub:hub.overdueWord', 'overdue')}</span></StatusPill>
@@ -216,7 +216,7 @@ const PayablesPage: React.FC = () => {
       exportValue: (row) => (row.amount === null ? '' : row.amount / 100),
     },
     {
-      key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 120,
+      key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 142, minSize: 142, maxSize: 142,
       cell: (row) => <NextStepButton tone={statusOf(row) === 'scheduled' ? 'accent' : 'warning'} aria-label={t('financeHub:hub.fix.payables.reviewSupplier', 'Review: {{supplier}}', { supplier: row.procurement.vendor?.name ?? row.procurement.title })} onClick={(event) => { event.stopPropagation(); navigate(`/procurement/${row.procurement.id}`, { state: { recordContext: { origin: 'finance-payables' } } }); }}>{t('financeHub:hub.fix.payables.review', 'Review')}</NextStepButton>,
     },
   ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, statusOf, navigate]);
@@ -309,7 +309,7 @@ const PayablesPage: React.FC = () => {
         <h2 className="mb-2 text-[14px] font-semibold">{t('financeHub:hub.invoiceAge', 'Invoice age')}</h2>
         <ListState variant="loading" shape="chart" rows={1} className="p-0" loadingLabel={t('ui.listState.loading', 'Loading…')} />
       </section></div>}
-      {ageingError && !isError && !overdueFilter && <ListState variant="error" title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} onRetry={payablesPosition.retryAge} className="mb-5" />}
+      {ageingError && !isError && !overdueFilter && <ListState variant="error" title={t('financeHub:hub.positionError', 'Balance ageings could not be loaded.')} onRetry={payablesPosition.retryAge} className="mb-5" />}
       {!ageingPending && !ageingError && <div className={AGEING_PANEL}><AgeingStrip band kind="payables" flush compact payablesStatusColors heading={t('financeHub:hub.invoiceAge', 'Invoice age')} ariaLabel={t('finance:area.payablesAgeingBasis', 'Invoice age, by days')} values={payablesPosition.payablesAgeing} unknownCounts={payablesPosition.payablesUnknownAgeing} /></div>}
     </div>,
   };
@@ -324,6 +324,7 @@ const PayablesPage: React.FC = () => {
       count={isPending || isError || (overdueFilter && (agePending || ageError)) ? undefined : sortedRows.length}
       total={isPending || isError ? undefined : payablesPosition.payables.length}
       viewsConfig={{
+        compact: true,
         ariaLabel: t('financeHub:hub.payablesTitle', 'Payables'),
         value: overdueFilter ? 'overdue' : 'all',
         onChange: (value) => setFilter('overdue', value === 'overdue' ? 'true' : ''),
@@ -378,7 +379,7 @@ const PayablesPage: React.FC = () => {
       <div className="flex min-w-0 flex-col">
       {isError && <ListState
         variant="error"
-        title={t('financeHub:hub.payablesLoadError', "Couldn't load supplier invoices")}
+        title={t('financeHub:hub.payablesLoadError', 'Supplier invoices could not be loaded.')}
         onRetry={payablesPosition.retry}
         className="mb-5"
       />}
@@ -387,6 +388,15 @@ const PayablesPage: React.FC = () => {
         rows={sortedRows}
         columns={columns}
         hiddenColumns={columnVisibility.hiddenColumns}
+        mobileCardTitle={(row) => <div className="min-w-0">{columns[0].cell(row)}</div>}
+        mobileCardDetails={(row) => <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-control">
+          {columns.filter((column) => column.key !== 'supplier' && column.kind !== 'actions' && !columnVisibility.hiddenColumns.has(column.key)).map((column) => {
+            const value = column.cell(row);
+            return value == null || value === false || value === '' ? null : (
+              <div key={column.key} className={column.key === 'status' ? 'col-span-2 min-w-0' : 'min-w-0'}><dt className="text-label text-muted-foreground">{column.header}</dt><dd className={column.key === 'status' ? 'min-w-0 [&>*]:max-w-none [&_.truncate]:overflow-visible [&_.truncate]:text-clip' : 'min-w-0 [&>div]:items-start [&>div]:text-left'}>{value}</dd></div>
+            );
+          })}
+        </dl>}
         groupBy={groupBy}
         sort={sort}
         onSort={(key) => setSort((current) => cycleSort(current, key))}
@@ -407,7 +417,7 @@ const PayablesPage: React.FC = () => {
           : overdueFilter ? t('financeHub:hub.noOverduePayablesMatch', 'No supplier invoices over 90 days match the current filters.')
           : statusFilter ? t('financeHub:hub.fix.payables.noStatusMatch', 'No supplier invoices match this status.')
           : search ? t('financeHub:hub.noPayablesMatch', 'No payables match this search.') : t('financeHub:hub.noPayables', 'No supplier invoices waiting to be paid.')}
-        errorTitle={overdueFilter && ageError && !isError ? t('financeHub:hub.positionError', "Couldn't load balance ageings") : t('financeHub:hub.payablesLoadError', "Couldn't load supplier invoices")}
+        errorTitle={overdueFilter && ageError && !isError ? t('financeHub:hub.positionError', 'Balance ageings could not be loaded.') : t('financeHub:hub.payablesLoadError', 'Supplier invoices could not be loaded.')}
         onRetry={overdueFilter && ageError && !isError ? payablesPosition.retryAge : payablesPosition.retry}
         accessibleName={t('financeHub:hub.payablesTable', 'Supplier invoices waiting to be paid')}
         tableId="finance-payables-table"

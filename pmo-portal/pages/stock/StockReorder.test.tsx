@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -12,6 +12,7 @@ import { AppError } from '@/src/lib/appError';
 import stockEn from '@/public/locales/en/stock.json';
 import stockId from '@/public/locales/id/stock.json';
 import { pickOption } from '@/src/test/pickCombobox';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
 const { master, reorder } = vi.hoisted(() => ({
   master: { listWarehouses: vi.fn(), listItems: vi.fn(), listUnits: vi.fn() },
@@ -74,7 +75,28 @@ beforeEach(() => {
   reorder.setLevel.mockResolvedValue(undefined);
 });
 
+const afterTestResetLocale = () => { onTestFinished(() => resetActiveLocale()); };
+
 describe('StockReorder', () => {
+  it('filters the reorder worklist, pages forward and back, and opens a purchase request', async () => {
+    reorder.worklist.mockResolvedValue(Array.from({ length: 51 }, (_, i) => ({ ...rowBelow, itemId: `item-${i}`, itemCode: `J-${String(i).padStart(2, '0')}`, itemName: `Journey item ${String(i).padStart(2, '0')}` })));
+    renderPage();
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('searchbox', { name: 'Item' }), 'Journey');
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('row', { name: /Journey item 50/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    await user.click(screen.getByRole('button', { name: 'Request purchase for J-00' }));
+    expect(await screen.findByText('new purchase')).toBeInTheDocument();
+  });
+  it('shows the matching and total counts in the toolbar after a search', async () => {
+    reorder.worklist.mockResolvedValue([rowBelow, { ...rowBelow, itemId: 'i2', itemCode: 'PIPE', itemName: 'Pipe' }]);
+    renderPage();
+    const search = await screen.findByRole('searchbox', { name: 'Item' });
+    await userEvent.type(search, 'Cable');
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2');
+    expect(screen.getByRole('row', { name: /Cable 4mm/ })).toBeInTheDocument();
+  });
   it('C10 StockReorder.tsx:32-40: refresh restores both selectors and reads the selected pair', async () => {
     renderPage('Project Manager', null, '/reorder?keep=preserve&item=i1&warehouse=w1');
     await waitFor(() => expect(reorder.suggestion).toHaveBeenCalledWith('w1', 'i1'));
@@ -187,7 +209,9 @@ describe('StockReorder', () => {
     expect(reorder.setLevel).toHaveBeenCalledWith({ warehouseId: 'w1', itemId: 'i1', level: '45.5', quantity: '60' });
   });
 
-  it('a level and quantity typed with a decimal comma are saved with a point, and a pasted word is refused', async () => {
+  it('a level and quantity typed with a decimal comma are saved with a point in Indonesian, and a pasted word is refused', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    afterTestResetLocale();
     renderPage();
     await pickPair();
     await screen.findByText('Suggested level');
@@ -207,6 +231,46 @@ describe('StockReorder', () => {
     await userEvent.paste('60,25');
     await userEvent.click(screen.getByRole('button', { name: 'Save level' }));
     expect(reorder.setLevel).toHaveBeenCalledWith({ warehouseId: 'w1', itemId: 'i1', level: '45.5', quantity: '60.25' });
+  });
+
+  it.each([['id-ID', '1.000', '1000'], ['id-ID', '1,5', '1.5'], ['en-US', '1,000.5', '1000.5']])('%s: a level typed "%s" is saved as %s', async (numberLocale, typed, posted) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    afterTestResetLocale();
+    renderPage();
+    await pickPair();
+    await screen.findByText('Suggested level');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const level = screen.getByRole('textbox', { name: /^Reorder level/ });
+    await userEvent.clear(level);
+    await userEvent.type(level, typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Save level' }));
+    expect(reorder.setLevel).toHaveBeenCalledWith(expect.objectContaining({ level: posted }));
+  });
+
+  it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: a level typed in the other convention ("%s") is refused', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    afterTestResetLocale();
+    renderPage();
+    await pickPair();
+    await screen.findByText('Suggested level');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const level = screen.getByRole('textbox', { name: /^Reorder level/ });
+    await userEvent.clear(level);
+    await userEvent.type(level, typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Save level' }));
+    expect(reorder.setLevel).not.toHaveBeenCalled();
+  });
+
+  it('an unchanged level shown in the Indonesian convention saves the same number', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    afterTestResetLocale();
+    renderPage();
+    await pickPair();
+    await screen.findByText('Suggested level');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('textbox', { name: /^Reorder level/ })).toHaveValue('42');
+    await userEvent.click(screen.getByRole('button', { name: 'Save level' }));
+    expect(reorder.setLevel).toHaveBeenCalledWith(expect.objectContaining({ level: '42', quantity: '60' }));
   });
 
   it('asks before discarding an edited reorder level and Stay keeps both values', async () => {
@@ -338,7 +402,7 @@ describe('StockReorder', () => {
     unmount();
     reorder.worklist.mockRejectedValueOnce(new AppError('boom'));
     renderPage();
-    expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
     reorder.worklist.mockResolvedValue([rowBelow]);
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('table', { name: 'Below reorder level' })).toBeInTheDocument();
@@ -356,7 +420,7 @@ describe('StockReorder', () => {
     reorder.suggestion.mockRejectedValueOnce(new AppError('STK_NOT_FOUND: nope', 'P0001'));
     renderPage();
     await pickPair();
-    expect(await screen.findByText("Couldn't load the reorder suggestion")).toBeInTheDocument();
+    expect(await screen.findByText('The reorder suggestion could not be loaded.')).toBeInTheDocument();
     reorder.suggestion.mockResolvedValue(okSuggestion);
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Suggested level')).toBeInTheDocument();
@@ -392,9 +456,9 @@ describe('StockReorder', () => {
       retry.focus();
       await userEvent.click(retry);
       expect(retry).toHaveAttribute('aria-disabled', 'true');
-      await userEvent.click(screen.getByRole('button', { name: 'Updating…' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Trying again…' }));
       expect(reorder.worklist).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole('button', { name: 'Updating…' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Trying again…' })).toHaveFocus();
     });
 
     it('sends one request for a double suggestion retry', async () => {
@@ -405,7 +469,7 @@ describe('StockReorder', () => {
       reorder.suggestion.mockReturnValue(new Promise(() => {}));
       await userEvent.click(retry);
       expect(retry).toHaveAttribute('aria-disabled', 'true');
-      await userEvent.click(screen.getByRole('button', { name: 'Updating…' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Trying again…' }));
       expect(reorder.suggestion).toHaveBeenCalledTimes(1);
     });
 
@@ -419,4 +483,9 @@ describe('StockReorder', () => {
       expect(await screen.findByRole('table', { name: 'Below reorder level' })).toBeInTheDocument();
     });
   });
+});
+
+it('does not explain that bulk requests are unavailable', () => {
+  renderPage();
+  expect(screen.queryByText('Bulk purchase requests are unavailable. Request each item separately.')).toBeNull();
 });

@@ -7,7 +7,7 @@ import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { Role } from '@/src/auth/AuthContext';
-const overviewState = vi.hoisted(() => ({ isLoading: true }));
+const overviewState = vi.hoisted(() => ({ isLoading: true, projectPending: false, taskRead: vi.fn() }));
 vi.mock('@/src/hooks/useProjectOverviewRead', () => ({ useProjectOverviewRead: () => ({ isLoading: overviewState.isLoading }) }));
 vi.mock('../BillingMilestonesBlock', () => ({ BillingMilestonesBlock: () => null }));
 vi.mock('@/pages/project-detail/ProjectFinancesSection', () => ({ ProjectFinancesSection: () => null }));
@@ -44,6 +44,7 @@ vi.mock('@/src/hooks/useProjects', () => ({
   useProjects: () => ({ data: projData, isPending: false }),
   // #840: the detail route reads ONE project by id (any stage), never the whole list.
   useProject: (id: string) => {
+    if (overviewState.projectPending) return { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
     const l = (({ data: projData, isPending: false })) as { data?: { id: string }[] | null; isPending?: boolean; isError?: boolean; refetch?: () => void };
     return { isPending: false, isError: false, refetch: vi.fn(), ...l, data: (l.data ?? []).find((p) => p.id === id) ?? null };
   },
@@ -102,7 +103,7 @@ vi.mock('../../sales/DealBand', () => ({ default: () => <div>Pipeline</div> }));
 // ProjectDetail (the demote/lever lens) even though the tabs are stubbed, so mock the hook
 // to avoid the real useAuth dependency in this tab-selection test.
 vi.mock('@/src/hooks/useTasks', () => ({
-  useTasks: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useTasks: (id: string, options: unknown) => { overviewState.taskRead(id, options); return { data: [], isPending: false, isError: false, refetch: vi.fn() }; },
 }));
 vi.mock('@/src/hooks/useMilestones', () => ({
   useMilestones: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
@@ -127,7 +128,7 @@ vi.mock('@/src/hooks/useProjectPosition', () => ({
 }));
 vi.mock('../ProjectAttention', () => ({ ProjectAttention: () => null }));
 vi.mock('../ProjectBlocks', () => ({ CostBlock: () => null, DeliveryBlock: () => null, MoneyBlock: () => null }));
-vi.mock('../ProjectActivity', () => ({ ActivityFooter: () => null, MyOpenTasks: () => null, ProjectActivity: () => null, ProjectSideActivity: () => null, ProjectActivityDrawer: () => null }));
+vi.mock('../ProjectActivity', () => ({ MyOpenTasks: () => null, ProjectActivity: () => null, ProjectSideActivity: () => null, ProjectActivityDrawer: () => null }));
 vi.mock('../ProjectDrawdown', () => ({ default: () => null }));
 vi.mock('../ProjectSCurve', () => ({ default: () => null }));
 vi.mock('@/src/hooks/useRevenue', () => ({
@@ -170,7 +171,7 @@ const detailRoute = (realRole: Role, path: string) => (
 
 const renderAs = (realRole: Role, path: string) => render(detailRoute(realRole, path));
 
-beforeEach(() => { overviewState.isLoading = true; });
+beforeEach(() => { overviewState.isLoading = true; overviewState.projectPending = false; overviewState.taskRead.mockClear(); });
 
 describe('AC-NBR-007 project shell renders while the overview read is pending', () => {
   it('shows the header and tabs at once; only the content region is loading', async () => {
@@ -197,3 +198,11 @@ describe('AC-NBR-007 project shell renders while the overview read is pending', 
     expect(await screen.findByTestId('tab-tasks')).toBeInTheDocument();
   });
 });
+
+it.each(['Executive', 'Project Manager', 'Finance', 'Engineer', 'Admin'] as const)(
+  'starts the task tab read for %s while the project is still pending', (role) => {
+    overviewState.projectPending = true;
+    renderAs(role, '/projects/p1/tasks');
+    expect(overviewState.taskRead).toHaveBeenCalledWith('p1', { tab: true, enabled: true });
+  },
+);

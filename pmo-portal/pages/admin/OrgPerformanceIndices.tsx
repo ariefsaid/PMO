@@ -1,4 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useOptionalOrgId } from '@/src/hooks/useOrgId';
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { FieldError } from '@/src/components/blocks/form';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
 import { TextField } from '@/src/components/blocks/fields';
@@ -8,12 +11,14 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { usePerformanceSettings, useSavePerformanceSettings } from '@/src/hooks/useWorkOrderPerformance';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
 import { bandsValid } from '@/src/lib/workOrderPerformance';
+import { normalizeTypedDecimal } from '@/src/lib/format';
 
-/** Parses a band typed as 0.9 or 0,9; null when it is not a number. */
+/** Parses a band typed in the viewer's number convention (0,9 in Indonesian, 0.9 in English); null when it is not a number in that convention. */
 function parseBand(raw: string): number | null {
-  const n = Number(raw.trim().replace(',', '.'));
-  return raw.trim() !== '' && Number.isFinite(n) ? n : null;
+  const plain = raw.trim() === '' ? null : normalizeTypedDecimal(raw.trim(), 6);
+  return plain === null ? null : Number(plain);
 }
 
 /**
@@ -21,36 +26,58 @@ function parseBand(raw: string): number | null {
  * code). The panels are on for everyone (#2746) and hidden with the Site day module.
  */
 const OrgPerformanceIndicesCard: React.FC = () => {
+  const org = useOptionalOrgId();
+  return <PerformanceLimits key={org} />;
+};
+
+function PerformanceLimits() {
   const { t } = useTranslation('administration');
   const may = usePermission();
   const canManage = may('manage', 'orgPerformanceIndices');
   const { toast } = useToast();
   const query = usePerformanceSettings();
   const save = useSavePerformanceSettings();
-  const [low, setLow] = useState('0.90');
-  const [high, setHigh] = useState('1.10');
-  useEffect(() => {
-    if (query.data) {
-      setLow(query.data.bands.low);
-      setHigh(query.data.bands.high);
-    }
-  }, [query.data]);
-
+  const busy = useSettingsSaveBusy() || save.isPending;
+  const [draft, setDraft] = useState<{ low?: string; high?: string }>({});
+  const [failure, setFailure] = useState('');
+  const bands = query.data?.bands;
+  const low = draft.low ?? unitCostFieldText(bands?.low ?? '');
+  const high = draft.high ?? unitCostFieldText(bands?.high ?? '');
   const lowN = parseBand(low);
   const highN = parseBand(high);
   const valid = bandsValid(lowN, highN);
-  const dirty = query.data !== undefined && (lowN !== Number(query.data.bands.low) || highN !== Number(query.data.bands.high));
+  const lowChanged = draft.low !== undefined && lowN !== Number(bands?.low);
+  const highChanged = draft.high !== undefined && highN !== Number(bands?.high);
+  const dirty = lowChanged || highChanged;
 
+  const edit = (key: 'low' | 'high', value: string) => {
+    setFailure('');
+    setDraft(previous => ({ ...previous, [key]: value }));
+  };
+  const reset = () => { setDraft({}); setFailure(''); };
   const onSave = async () => {
-    if (!valid || lowN === null || highN === null) return;
+    if (!canManage || query.isError || !bands || !valid || lowN === null || highN === null) return;
+    setFailure('');
     try {
-      await save.mutateAsync({ low: lowN, high: highN });
-      toast(t('performanceIndices.saved', 'Performance settings saved'), t('performanceIndices.savedDetail', 'The panels follow the new settings.'), 'success');
+      await save.mutateAsync({
+        ...(!shared || lowChanged ? { low: lowN } : {}),
+        ...(!shared || highChanged ? { high: highN } : {}),
+      });
+      reset();
+      if (!shared) toast(t('performanceIndices.saved', 'Performance settings saved'), t('performanceIndices.savedDetail', 'The panels follow the new settings.'), 'success');
     } catch (error) {
       const { headline, detail } = classifyMutationError(error);
+      if (shared) {
+        setFailure(detail || headline);
+        throw error;
+      }
       toast(headline, detail, 'warning');
     }
   };
+  const shared: boolean = useSettingsSaveEntry(canManage ? {
+    dirty, reset, save: onSave, busy: save.isPending,
+    invalid: !valid || query.isError || !bands,
+  } : null);
 
   const title = t('performanceIndices.title', 'Cost and schedule performance');
   return (
@@ -60,20 +87,21 @@ const OrgPerformanceIndicesCard: React.FC = () => {
         {t('performanceIndices.description', 'Sets the limits the cost and schedule performance indices are read against on work orders.')}
       </p></div>
       <div className="max-w-md">
-        {query.isError && query.data === undefined ? (
-          <ListState variant="error" title={t('performanceIndices.loadError', "Couldn't load the performance settings")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
+        {query.isError ? (
+          <ListState variant="error" title={t('performanceIndices.loadError', 'The performance settings could not be loaded.')} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
         ) : query.data === undefined ? (
           <ListState variant="loading" rows={1} testId="org-performance-indices-loading" />
         ) : canManage ? (
           <div className="space-y-3">
-            <TextField id="org-performance-low" label={t('performanceIndices.low', 'Lower limit (below this reads as a problem)')} value={low} onChange={setLow} onBlur={() => undefined}
-              error={lowN !== null && !(lowN > 0 && lowN < 1) ? t('performanceIndices.invalid', 'Lower limit must be between 0 and 1, and the upper limit above 1.') : undefined} disabled={save.isPending} />
-            <TextField id="org-performance-high" label={t('performanceIndices.high', 'Upper limit (above this reads as ahead)')} value={high} onChange={setHigh} onBlur={() => undefined}
-              error={highN !== null && !(highN > 1) ? t('performanceIndices.invalid', 'Lower limit must be between 0 and 1, and the upper limit above 1.') : undefined}
-              helper={t('performanceIndices.helper', 'The lower limit must be above 0 and below 1; the upper limit above 1. Defaults are 0.90 and 1.10.')} disabled={save.isPending} />
-            <Button type="button" variant="primary" onClick={() => void onSave()} disabled={!valid || !dirty} loading={save.isPending}>
+            <TextField id="org-performance-low" label={t('performanceIndices.low', 'Lower limit (below this reads as a problem)')} value={low} onChange={value => edit('low', value)} onBlur={() => undefined}
+              error={lowN === null || !(lowN > 0 && lowN < 1) ? t('performanceIndices.invalid', 'Lower limit must be between 0 and 1, and the upper limit above 1.') : undefined} disabled={busy} />
+            <TextField id="org-performance-high" label={t('performanceIndices.high', 'Upper limit (above this reads as ahead)')} value={high} onChange={value => edit('high', value)} onBlur={() => undefined}
+              error={highN === null || !(highN > 1) ? t('performanceIndices.invalid', 'Lower limit must be between 0 and 1, and the upper limit above 1.') : undefined}
+              helper={t('performanceIndices.helper', 'The lower limit must be above 0 and below 1; the upper limit above 1. Defaults are 0.90 and 1.10.')} disabled={busy} />
+            {failure && <FieldError id="performance-limits-error">{failure}</FieldError>}
+            {!shared && <Button type="button" variant="primary" onClick={() => void onSave()} disabled={!valid || !dirty} loading={save.isPending}>
               {save.isPending ? t('performanceIndices.saving', 'Saving…') : t('performanceIndices.save', 'Save')}
-            </Button>
+            </Button>}
           </div>
         ) : (
           <p className="text-sm" data-testid="org-performance-indices-readonly">
@@ -84,6 +112,6 @@ const OrgPerformanceIndicesCard: React.FC = () => {
       </div>
     </section>
   );
-};
+}
 
 export default OrgPerformanceIndicesCard;

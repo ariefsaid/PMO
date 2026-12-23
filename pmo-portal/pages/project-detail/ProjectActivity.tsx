@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { skipToken, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
@@ -14,7 +13,6 @@ import { CommentComposer } from '@/src/components/comments/CommentComposer';
 import { RecordHistory } from '@/src/components/history/RecordHistory';
 import { KIND_FILTERS } from '@/src/components/history/historyFields';
 import { filterLabels } from '@/src/components/history/historyLabels';
-import { useComments } from '@/src/hooks/useComments';
 import { useTasks } from '@/src/hooks/useTasks';
 import { useAuth } from '@/src/auth/useAuth';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -130,7 +128,7 @@ export const MyOpenTasks: React.FC<{ projectId: string }> = ({ projectId }) => {
   const tasks = useTasks(projectId);
   const title = t('projectDetail.myTasks.title', 'My open tasks');
   if (tasks.isPending) return <RecordSection headingId="pd-my-tasks" title={title} subline={t('recordFrame.tasks', 'Tasks assigned to you on this project.')}><ListState variant="loading" shape="table" rows={3} /></RecordSection>;
-  if (tasks.isError) return <RecordSection headingId="pd-my-tasks" title={title} subline={t('recordFrame.tasks', 'Tasks assigned to you on this project.')}><ListState variant="error" title={t('projectDetail.myTasks.error', "Couldn't load your tasks")} onRetry={() => void tasks.refetch()} /></RecordSection>;
+  if (tasks.isError) return <RecordSection headingId="pd-my-tasks" title={title} subline={t('recordFrame.tasks', 'Tasks assigned to you on this project.')}><ListState variant="error" title={t('projectDetail.myTasks.error', 'Your tasks could not be loaded.')} onRetry={() => void tasks.refetch()} /></RecordSection>;
   const mine = (tasks.data ?? [])
     .filter((task) => task.assignee_id === currentUser?.id && task.status !== 'Done' && !task.archived_at)
     .sort((a, b) => (a.end_date ?? '9999').localeCompare(b.end_date ?? '9999'));
@@ -154,39 +152,6 @@ export const MyOpenTasks: React.FC<{ projectId: string }> = ({ projectId }) => {
         <p data-empty="" className="text-sm text-muted-foreground">{t('projectDetail.myTasks.empty', 'Nothing assigned to you here.')}</p>
       ) : null}
     </RecordSection>
-  );
-};
-
-/**
- * Activity on demand (owner, 2026-10-27): a quiet line at the foot of the Overview —
- * there when you need it, never competing with the work. It opens the conversation in a drawer.
- */
-export const ActivityFooter: React.FC<{ projectId: string; initialOpen?: boolean; openExternal?: () => void }> = ({ projectId, initialOpen = false, openExternal }) => {
-  const { t } = useTranslation('project');
-  const [open, setOpen] = useState(initialOpen);
-  const orgId = useAuth().currentUser?.org_id;
-  // The Overview read (AC-PERF-007) seeds the count; the list itself loads when the drawer opens, or here when no count was seeded.
-  // Cache-only observer: follows the current project and any refetch of the overview read.
-  const { data: seededCount } = useQuery<number>({ queryKey: ['project-comment-count', orgId, projectId], queryFn: skipToken });
-  const comments = useComments('project', projectId, { enabled: open || seededCount === undefined });
-  const count = comments.data?.length ?? seededCount ?? 0;
-  const label = t('projectDetail.activity.title', 'Activity');
-  return (
-    <>
-      {/* A heading-only panel like every other block on the page: Activity, and its count as the way in. */}
-      <RecordSection title={label} subline={t('recordFrame.activity', 'Notes and changes on this project.')} actions={(
-        <Tooltip content={t('projectDetail.activity.countTooltip', 'Count of project comments. Open Activity to read comments and recorded changes.')}>
-          <button type="button" onClick={() => openExternal ? openExternal() : setOpen(true)} aria-haspopup="dialog"
-            aria-label={`${label} · ${t('projectDetail.activity.count', '{{count}} comments', { count })}`}
-            className="touch-target inline-flex items-center rounded-sm text-sm font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            {t('projectDetail.activity.count', '{{count}} comments', { count })}
-          </button>
-        </Tooltip>
-      )} />
-      <Drawer open={open} title={label} onClose={() => setOpen(false)}>
-        <ProjectActivity projectId={projectId} />
-      </Drawer>
-    </>
   );
 };
 

@@ -269,3 +269,35 @@ describe('ReceiptRecord', () => {
     expect(screen.queryByTestId('receipt-withholding-article')).not.toBeInTheDocument();
   });
 });
+
+it('keeps all unknown receipt facts visible with no header action', () => {
+  const receipt = {
+    id: 'receipt-unknown', org_id: 'org-1', customer_id: null, customer_name: 'Example customer',
+    sales_invoice_id: null, ip_number: 'RCP-UNKNOWN', reference_number: null, date: '2026-10-01', amount: null,
+    currency: 'USD', status: 'Paid', erp_docstatus: 1, erp_modified: null, erp_amended_from: null,
+    erp_cancelled_at: null, created_at: '2026-10-01T00:00:00Z', received_amount: null, withheld_amount: null,
+  } as IncomingPaymentRow;
+  render(<MemoryRouter><ReceiptRecord receipt={receipt} allocations={null} onBack={() => {}} /></MemoryRouter>);
+  const header = within(screen.getByTestId('record-header'));
+  expect(header.getByText('Not yet applied')).toBeVisible();
+  expect(header.getAllByText('Not reported')).toHaveLength(4);
+  expect(header.queryByRole('button', { name: /show details|more actions/i })).not.toBeInTheDocument();
+});
+
+it('shows the date and payment total as key facts, names no holder it cannot know and has no hidden-figure line', () => {
+  const receipt = {
+    id: 'receipt-facts', org_id: 'org-1', customer_id: 'client-1', customer_name: 'Example customer',
+    sales_invoice_id: null, ip_number: 'RCP-FACTS', reference_number: null, date: '2026-10-01',
+    amount: 10, currency: 'USD', status: 'Paid', erp_docstatus: 1, erp_modified: null,
+    erp_amended_from: null, erp_cancelled_at: null, created_at: '2026-10-01T00:00:00Z',
+    received_amount: 10, withheld_amount: 0,
+  } as IncomingPaymentRow;
+  render(<MemoryRouter><ReceiptRecord receipt={receipt} allocations={[]} onBack={() => {}} /></MemoryRouter>);
+  const header = within(screen.getByTestId('record-header'));
+  expect(header.getByText('Date')).toBeVisible();
+  expect(header.getByText('Payment total')).toBeVisible();
+  expect(header.getByText('$10.00')).toBeVisible();
+  // A received payment has no workflow, and the data names no holder, so the held line is left out.
+  expect(header.queryByTestId('record-holder-line')).toBeNull();
+  expect(header.queryByTestId('record-header-hidden-line')).toBeNull();
+});

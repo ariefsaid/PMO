@@ -531,6 +531,14 @@ begin
  ) x(suffix,label) loop
    perform set_config('request.jwt.claims',jsonb_build_object('sub','26800000-0000-0000-0000-0000000000'||actor.suffix,'role','authenticated')::text,true);
    actual:=public.my_home_needs(); expected:=public.s23_previous_home();
+   -- 3015: the company home reads the executive dashboard itself, so the snapshot no longer carries it.
+   expected:=jsonb_set(jsonb_set(expected,'{sources}',(expected->'sources')-'dashboard'),'{failed}',
+     coalesce((select jsonb_agg(f) from jsonb_array_elements(expected->'failed') f where f<>'"dashboard"'::jsonb),'[]'::jsonb));
+   -- 3018 wraps the existing invoice rows with computed summaries; compare the rows
+   -- against the earlier snapshot while retaining parity checks for every other source.
+   if jsonb_typeof(actual->'sources'->'salesInvoices') = 'object' then
+     actual:=jsonb_set(actual,'{sources,salesInvoices}',actual->'sources'->'salesInvoices'->'rows');
+   end if;
    return next is(actual,expected,'S23 billed full snapshot parity: '||actor.label);
    if actor.suffix in ('b4','b5') then
      return next is((select array_agg(p->>'id') from jsonb_array_elements(actual->'sources'->'pmProjects') p),

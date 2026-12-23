@@ -1,3 +1,6 @@
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
+import { JobStartOnMount } from '@/src/lib/analytics/JobStartOnMount';
 import { FormPanel } from '@/src/components/blocks/form';
 import { DocumentChoice } from '@/src/components/documents/DocumentChoice';
 import BillingStepTemplatesModal from '../project-detail/tabs/BillingStepTemplatesModal';
@@ -127,6 +130,7 @@ const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId
       </li>)}
     </ul>}
     {open && <Drawer open title={step.name} subtitle={step.ownerRoleKey ? roleName(step.ownerRoleKey) : undefined} onClose={() => setOpen(false)}>
+      <JobStartOnMount id="CF-PM-5" />
       <div className="flex flex-col gap-5">
         {documents.isError && <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void documents.refetch()} />}
         {canAct && users.isError && <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void users.refetch()} />}
@@ -166,11 +170,11 @@ const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId
             value={step.assigneeId ?? null} selectedOption={personChoices.find((o) => o.value === step.assigneeId) ?? null}
             onChange={(v) => void run(() => assign.mutateAsync({ stepId: step.id, personId: v || null }))}
             loadOptions={() => Promise.resolve(personChoices)} />
-          <DateField label={t('doneOn', 'Done on')} value={doneOn} max={today} onChange={setDoneOn} />
+          <DateField label={t('doneOn', 'Done on')} value={doneOn} max={today} onChange={setDoneOn} error={doneOn > today ? t('doneOnFuture', 'The done date cannot be after today.') : undefined} />
           {missingRequired && <p className="text-control text-muted-foreground">{t('needDocs', 'Attach every required document before marking this step done.')}</p>}
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" size="sm" disabled={complete.isPending || missingRequired} aria-label={t('markDoneNamed', 'Mark {{item}} done', { item: step.name })}
-              onClick={() => void run(async () => { await complete.mutateAsync({ stepId: step.id, doneOn }); setOpen(false); })}>{t('markDone', 'Mark done')}</Button>
+              onClick={() => { if (doneOn > today) { focusFirstInvalid(); return; } void run(async () => { await complete.mutateAsync({ stepId: step.id, doneOn }); setOpen(false); }); }}>{t('markDone', 'Mark done')}</Button>
             {step.optional && <Button variant="outline" size="sm" disabled={skip.isPending} aria-label={t('skipNamed', 'Skip {{item}}', { item: step.name })}
               onClick={() => { setSkipError(null); setSkipping(true); }}>{t('skip', 'Skip')}</Button>}
           </div>
@@ -264,6 +268,7 @@ const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, pro
   const checklistEdit = useOrgSwitch('workOrderChecklist');
   const formId = useId();
   const query = useWorkOrderSteps(workOrderId);
+  const stepsHold = useHeldFailure(query.isError, query.isPending, { identity: workOrderId, fetching: query.isFetching });
   const [refusal, setRefusal] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -275,8 +280,8 @@ const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, pro
   const checklistEnabled = checklistEdit.data === true;
   const canAdd = !viewOnly && issued && checklistEnabled && mayChangeStepList({ userId: auth?.currentUser?.id ?? null, builtInRoleKey: auth?.currentUser?.built_in_role ?? null, role: realRole });
   if (status === 'Draft') return null;
-  if (query.isError) {
-    return <RecordSection title={title}><ListState variant="error" title={t('loadError', "Couldn't load the billing steps")} onRetry={() => void query.refetch()} /></RecordSection>;
+  if (stepsHold.failed) {
+    return <RecordSection title={title}><ListState variant="error" section={title} holdClass="min-h-14" retrying={stepsHold.retrying} onRetry={() => void query.refetch()} /></RecordSection>;
   }
   if (!query.data) return null;
   const steps = query.data;

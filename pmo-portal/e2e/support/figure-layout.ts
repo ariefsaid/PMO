@@ -79,11 +79,7 @@ const companyReady: Route['ready'] = async (page, _width, language) => {
 };
 const financeReady: Route['ready'] = async (page, _width, language) => {
   const areas = page.getByRole('region', { name: language === 'id' ? 'Area keuangan' : 'Finance areas' });
-  // ux/1110 recomposed the hub's area cards into one KPI row: each area is a whole-surface link
-  // ("Open Receivables") whose tile carries the figure in `.tabular` with the exact amount as the
-  // figure's title. The three doorway figures are the readiness signal; the statement tile is
-  // deliberately hidden (the IDR fixture answers `statement.unpublished`, so the page reports it in
-  // the "N figures hidden" line instead of drawing a tile).
+  // Three known balances and an unpublished statement share the same row.
   for (const [href, amount] of [
     ['/finance/receivables', FINANCE_FIXTURE.receivable],
     ['/finance/payables', FINANCE_FIXTURE.payable],
@@ -93,11 +89,12 @@ const financeReady: Route['ready'] = async (page, _width, language) => {
     await expect(tile.getByRole('status')).toHaveCount(0);
     await expectFixtureAmount(tile.locator('.tabular').first(), amount, language);
   }
-  await expect(areas.locator('.tabular')).toHaveCount(3);
-  // The statement tile is deliberately absent (the IDR fixture answers `statement.unpublished`);
-  // the page says so once, in its hidden-figures line, instead of drawing an empty tile.
+  await expect(areas.locator('.tabular')).toHaveCount(4);
+  const statement = areas.locator('a[href="/finance/statements"]').locator('xpath=..');
+  await expect(statement.locator('.tabular')).toHaveText('—');
+  await expect(statement.getByText(language === 'id' ? 'Belum diketahui' : 'Unknown', { exact: true })).toBeVisible();
   await expect(page.getByTestId('figures-hidden').first()).toContainText(
-    language === 'id' ? /angka disembunyikan/ : /figure hidden/,
+    language === 'id' ? '1 angka belum diketahui: Laba bersih' : '1 figure unknown: Net profit',
   );
 };
 const reportReady: Route['ready'] = async (page, _width, language) => {
@@ -110,12 +107,9 @@ const reportReady: Route['ready'] = async (page, _width, language) => {
   await expect(figures.getByTestId('kpi-skeleton')).toHaveCount(0);
   await expect(page.locator('main').getByTestId('liststate-loading')).toHaveCount(0);
   await page.waitForLoadState('networkidle');
-  // ux/1110 flattened the per-currency figure groups into one tile row: "Earned to date" carries the
-  // contract total (the fixture recognises 100% of it) with the exact amount as the figure's title.
-  const earned = figures
-    .getByText(language === 'id' ? 'Pendapatan sampai saat ini' : 'Earned to date', { exact: true })
-    // The label sits in the tile's head; the figure is the head's sibling, so read from the tile (shared figure family, 721d3e33c).
-    .locator('xpath=ancestor::*[@data-kpi-tile][1]');
+  // The fixture recognises the full contract in both report views.
+  const earned = figures.getByTestId('pack-figure-earnedToDate');
+  await expect(earned.getByText(language === 'id' ? 'Pendapatan diakui' : 'Recognised revenue', { exact: true })).toBeVisible();
   await expectFixtureAmount(earned.locator('.tabular').first(), FINANCE_FIXTURE.contract, language);
 };
 const ROUTES: Route[] = [

@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render as rtlRender, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
@@ -8,7 +9,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
   client: { lines: [], events: [], pickups: [] } as unknown, data: [] as unknown[], isLoading: false, isError: false, ownership: 'pmo', synced: true, wo: false,
-  sources: [] as unknown[], keeper: true, mayCreate: true, viewOnly: false, create: vi.fn(),
+  movements: null as unknown, sources: [] as unknown[], clientPending: false, keeper: true, mayCreate: true, viewOnly: false, create: vi.fn(),
 }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.wo }), useModuleOn: () => false }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.mayCreate }));
@@ -23,8 +24,9 @@ vi.mock('@/src/hooks/useStock', async (importOriginal) => {
 });
 
 const render = (ui: ReactElement) => rtlRender(ui, { wrapper: QueryClientTestProvider });
-vi.mock('@/src/hooks/useClientRequisitions', () => ({ useWorkOrderClientMaterial: () => ({ data: h.client, isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useClientRequisitions', () => ({ useWorkOrderClientMaterial: () => (h.clientPending ? { data: undefined, isPending: true, isError: false } : { data: h.client, isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useStockSiteWork', () => ({
+  useWorkOrderMovements: () => h.movements,
   useWorkOrderStockBalance: () => ({ data: h.data, isLoading: h.isLoading, isError: h.isError, refetch: vi.fn() }),
   useWorkOrderReturnSources: () => ({ data: h.sources, isLoading: false, isError: false, refetch: vi.fn() }),
 }));
@@ -39,10 +41,67 @@ const row = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe('WorkOrderStockBalance', () => {
+  it('shows balances by unit while movement detail is restricted', async () => {
+    h.data = [row(), row({ itemId: 'j', unitCode: 'kg', onSiteQty: '3' })]; h.mayCreate = false;
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    const category = within(screen.getByTestId('wo-stock-breakdown')).getByRole('row', { name: /siteWork.balance.activity/ });
+    expect(category).toHaveTextContent('2 pc');
+    expect(category).toHaveTextContent('3 kg');
+    await userEvent.click(within(category).getByRole('button'));
+    await userEvent.click(screen.getByRole('button', { name: /Valve.*pc/ }));
+    expect(screen.getByText('siteWork.balance.activityUnavailable')).toBeVisible();
+    h.mayCreate = true;
+  });
+
+  it('opens dated mixed movements without hiding the authoritative balance', async () => {
+    h.data = [row()];
+    h.movements = { data: [{ id: 'a', occurredOn: '2026-11-20', kind: 'transfer', quantity: '6', documentNumber: 'ST-1' }, { id: 'b', occurredOn: '2026-11-21', kind: 'issue', quantity: '-2', documentNumber: 'SI-2' }], isPending: false, isError: false };
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    await userEvent.click(screen.getByRole('button', { name: 'siteWork.balance.activity' }));
+    await userEvent.click(screen.getByRole('button', { name: /Valve.*YARD1/ }));
+    expect(screen.getByText(/ST-1/)).toBeVisible();
+    expect(screen.getByText(/SI-2/)).toBeVisible();
+    expect(within(screen.getByRole('table', { name: 'siteWork.balance.title' })).getByText('2')).toBeVisible();
+  });
+  it('shows transfer direction for both work-order halves', async () => {
+    h.data = [row()]; h.movements = { data: [{ id: 'out', occurredOn: '2026-11-20', kind: 'woTransferOut', quantity: '3', documentNumber: 'RET-1' }, { id: 'in', occurredOn: '2026-11-21', kind: 'woTransferIn', quantity: '3', documentNumber: 'ISS-1' }], isPending: false, isError: false };
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    await userEvent.click(screen.getByRole('button', { name: 'siteWork.balance.activity' }));
+    await userEvent.click(screen.getByRole('button', { name: /Valve.*YARD1/ }));
+    expect(screen.getByText(/RET-1/)).toHaveTextContent('siteWork.balance.movementKind.woTransferOut');
+    expect(screen.getByText(/ISS-1/)).toHaveTextContent('siteWork.balance.movementKind.woTransferIn');
+  });
+  it('shows signed adjustment movements so an increase and a decrease differ', async () => {
+    h.data = [row()]; h.movements = { data: [{ id: 'in', occurredOn: '2026-11-21', kind: 'adjustment', quantity: '3', documentNumber: 'ADJ-1' }, { id: 'out', occurredOn: '2026-11-22', kind: 'adjustment', quantity: '-2', documentNumber: 'ADJ-2' }], isPending: false, isError: false };
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    await userEvent.click(screen.getByRole('button', { name: 'siteWork.balance.activity' }));
+    await userEvent.click(screen.getByRole('button', { name: /Valve.*YARD1/ }));
+    expect(screen.getByText(/ADJ-1/)).toHaveTextContent('+3 pc');
+    expect(screen.getByText(/ADJ-2/)).toHaveTextContent('-2 pc');
+  });
+  it('distinguishes unavailable movement details from an empty result', async () => {
+    h.data = [row()]; h.movements = { data: undefined, isPending: false, isError: true };
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    await userEvent.click(screen.getByRole('button', { name: 'siteWork.balance.activity' }));
+    await userEvent.click(screen.getByRole('button', { name: /Valve.*YARD1/ }));
+    expect(screen.getByText('siteWork.balance.activityUnavailable')).toBeVisible();
+  });
+
+  it('reports no visible movement separately from a failed read', async () => {
+    h.data = [row()]; h.movements = { data: [], isPending: false, isError: false };
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    await userEvent.click(screen.getByRole('button', { name: 'siteWork.balance.activity' }));
+    await userEvent.click(screen.getByRole('button', { name: /Valve.*YARD1/ }));
+    expect(screen.getByText('siteWork.balance.activityEmpty')).toBeVisible();
+    expect(screen.queryByText('siteWork.balance.activityUnavailable')).toBeNull();
+  });
   it('shows an error rather than claiming no stock when the read fails', () => {
     h.isError = true; h.data = [];
     render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
-    expect(screen.getByText('siteWork.balance.error')).toBeTruthy();
+    // The failed table names itself and offers Retry (E02-REQ-11/12).
+    expect(screen.getByRole('alert')).toHaveTextContent('siteWork.balance.title');
+    expect(screen.getByRole('alert')).toHaveTextContent('could not be loaded');
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
     expect(screen.queryByText('siteWork.balance.empty')).toBeNull();
     h.isError = false;
   });
@@ -94,6 +153,19 @@ describe('WorkOrderStockBalance', () => {
     h.client = { lines: [], events: [], pickups: [] };
   });
 
+  it('E02-REQ-03 shows the stock rows while the client requisitions read is held, and never claims no stock meanwhile', () => {
+    h.clientPending = true;
+    h.data = [row()];
+    const { unmount } = render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    expect(within(screen.getByRole('row', { name: /Valve/ })).getByText('2')).toBeTruthy();
+    unmount();
+    h.data = [];
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    expect(screen.getByText('siteWork.balance.loading')).toBeTruthy();
+    expect(screen.queryByText('siteWork.balance.empty')).toBeNull();
+    h.clientPending = false;
+  });
+
   it('AC-SSW-011 shows the org\'s own tag name from data', () => {
     h.data = [row()];
     render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
@@ -103,7 +175,7 @@ describe('WorkOrderStockBalance', () => {
   it('shows the stock unit once beside the item in the table', () => {
     h.data = [row({ unitCode: 'LONG-UNIT' })];
     render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
-    const table = screen.getByRole('table');
+    const table = screen.getByRole('table', { name: 'siteWork.balance.title' });
     expect(table.textContent?.match(/LONG-UNIT/g)).toHaveLength(1);
   });
 
@@ -211,6 +283,34 @@ describe('WorkOrderStockBalance return flow (#3105)', () => {
       input: { kind: 'return', warehouseId: 'w', lines: [{ itemId: 'i', sourceLineId: 's1', quantity: '2' }] },
     });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  const typeReturn = async (typed: string) => {
+    h.data = [row({ issuedQty: '2000', onSiteQty: '2000' })];
+    h.sources = [{ sourceLineId: 's1', itemId: 'i', warehouseId: 'w', remainingQty: '2000' }];
+    const user = userEvent.setup();
+    rtlRender(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />, {
+      wrapper: ({ children }) => <QueryClientTestProvider><ToastProvider>{children}</ToastProvider></QueryClientTestProvider>,
+    });
+    await user.click(screen.getByRole('button', { name: 'siteWork.balance.returnAction' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('siteWork.balance.returnQty', { exact: false }), typed);
+    await user.click(within(dialog).getByRole('button', { name: 'siteWork.balance.returnSubmit' }));
+    return dialog;
+  };
+  it.each([['id-ID', '1.000', '1000'], ['id-ID', '1,5', '1.5'], ['en-US', '1,000.5', '1000.5']])('%s: a returned quantity typed "%s" is posted as %s', async (numberLocale, typed, posted) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    await typeReturn(typed);
+    await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
+    expect(h.create.mock.calls[0][0].input.lines[0].quantity).toBe(posted);
+  });
+  it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: a returned quantity typed in the other convention ("%s") is refused at the field', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    const dialog = await typeReturn(typed);
+    await waitFor(() => expect(within(dialog).getByText('siteWork.balance.returnErrQuantity')).toBeTruthy());
+    expect(h.create).not.toHaveBeenCalled();
   });
 
   it('refuses a quantity above what the balance can give back, before posting', async () => {

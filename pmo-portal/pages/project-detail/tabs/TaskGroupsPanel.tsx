@@ -19,17 +19,17 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { groupProgress, type RollupTask } from '@/src/lib/delivery/milestoneRollup';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
 import type { TaskGroupRow, WithTaskGroup } from '@/src/lib/db/taskGroups';
-import type { TaskWithRefs } from '@/src/lib/db/tasks';
+import type { ProjectTabTask } from '@/src/lib/db/tasks';
 
 interface TaskGroupsPanelProps {
   projectId: string;
-  tasks: TaskWithRefs[];
+  tasks: ProjectTabTask[];
   milestones: MilestoneWithProgress[];
   /** A manager asked for the manager from the toolbar menu; without it the panel shows only once a group exists. */
   requested?: boolean;
 }
 
-const toRollup = (t: TaskWithRefs & WithTaskGroup): RollupTask => ({
+const toRollup = (t: ProjectTabTask & WithTaskGroup): RollupTask => ({
   id: t.id,
   status: t.status,
   milestone_id: t.milestone_id ?? null,
@@ -57,7 +57,7 @@ const TaskGroupsPanel: React.FC<TaskGroupsPanelProps> = ({ projectId, tasks, mil
     [milestones],
   );
 
-  if (isError) return <ListState variant="error" title={t("projectDetail.tasks.taskGroups.loadFailed", "Could not load task groups")} onRetry={() => { void refetch(); }} />;
+  if (isError) return <ListState variant="error" title={t("projectDetail.tasks.taskGroups.loadFailed", 'Task groups could not be loaded.')} onRetry={() => { void refetch(); }} />;
   if (isPending) return <ListState variant="loading" rows={2} />;
 
   // Tasks tab stays identical for an organisation with no groups unless a manager opens the manager from the menu.

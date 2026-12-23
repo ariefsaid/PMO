@@ -94,7 +94,7 @@ describe('FIN-S2: invoice record facts', () => {
 
   it('gives the delivery help as one clause', () => {
     renderRecord();
-    expect(screen.getByText('Download the PDF and send it to your client yourself.')).toBeInTheDocument();
+    expect(screen.getByTestId('invoice-holder')).toHaveTextContent('Download the PDF and send it to your client yourself.');
     expect(screen.queryByText(/does not mean the invoice was sent/)).not.toBeInTheDocument();
   });
 });

@@ -17,15 +17,16 @@ it('AC-PB-011 reads the RLS-scoped down payment item', async () => {
   expect(h.select).toHaveBeenCalledWith('down_payment_item');
 });
 it('AC-PB-011 writes only that column to the one readable org', async () => {
-  await setOrgDownPaymentItem(' DP-ITEM-2 ');
+  await setOrgDownPaymentItem(' DP-ITEM-2 ', 'DP-ITEM');
   expect(h.update).toHaveBeenCalledWith({ down_payment_item: 'DP-ITEM-2' });
   expect(h.eq).toHaveBeenCalledWith('id', 'org-1');
+  expect(h.eq).toHaveBeenCalledWith('down_payment_item', 'DP-ITEM');
 });
 it('AC-PB-011 an item code over 140 characters makes no write', async () => {
-  await expect(setOrgDownPaymentItem('x'.repeat(141))).rejects.toThrow(/140/);
+  await expect(setOrgDownPaymentItem('x'.repeat(141), null)).rejects.toThrow(/140/);
   expect(h.update).not.toHaveBeenCalled();
 });
 it('AC-PB-011 a write RLS filtered to nothing is reported, not silently accepted', async () => {
-  h.update.mockImplementation(() => ({ eq: () => ({ select: () => Promise.resolve({ data: [], error: null }) }) }));
-  await expect(setOrgDownPaymentItem('DP-ITEM')).rejects.toThrow('Only an Admin can change the down payment item.');
+  h.update.mockImplementation(() => ({ eq: () => ({ is: () => ({ select: () => Promise.resolve({ data: [], error: null }) }) }) }));
+  await expect(setOrgDownPaymentItem('DP-ITEM', null)).rejects.toMatchObject({ code: 'ACCOUNT_SETTING_CHANGED' });
 });

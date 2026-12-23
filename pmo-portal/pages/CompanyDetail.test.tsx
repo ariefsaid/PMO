@@ -181,6 +181,28 @@ describe('CompanyDetail', () => {
     expect(within(header).getByText('Client')).toBeInTheDocument();
   });
 
+  it('shows key facts in the header from the lists the page already reads: active contacts and projects', () => {
+    contactsState.data = [{ id: 'c1', archived_at: null }, { id: 'c2', archived_at: null }, { id: 'c3', archived_at: '2026-02-01T00:00:00Z' }];
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByText('Active contacts').nextElementSibling).toHaveTextContent('2');
+    expect(within(header).getByText('Projects').nextElementSibling).toHaveTextContent('0');
+  });
+
+  it('opens the change history from the header, and keeps no History card on the page', () => {
+    renderPage();
+    expect(within(screen.getByTestId('record-header')).getByRole('button', { name: 'History' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^History$/ })).toHaveLength(1);
+  });
+
+  it('keeps a company fact as loading, never a zero, while its list is read', () => {
+    contactsState.data = undefined;
+    contactsState.isPending = true;
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByText('Active contacts').nextElementSibling).toHaveTextContent('Loading');
+  });
+
   it('CW-4b: shows the loading skeleton while the record is pending', () => {
     detailState.data = undefined;
     detailState.isPending = true;
@@ -450,5 +472,41 @@ describe('CompanyDetail tab counts answer only known reads (#3546)', () => {
     ];
     renderPage();
     expect(screen.getByRole('tab', { name: 'Contacts 2' })).toBeInTheDocument();
+  });
+});
+
+it('shows four company facts and keeps the remaining details available', () => {
+  detailState.data = { ...company, short_name: 'Cascade', client_number_segment: '123', vendor_code: 'V1', payment_terms_days: 30, address: 'Harbour Road' };
+  renderPage();
+  const header = within(screen.getByTestId('record-header'));
+  expect(header.getByText('30')).toBeVisible();
+  expect(header.getByText(/Harbour Road/)).toBeVisible();
+  expect(header.queryByRole('button', { name: /show details/i })).not.toBeInTheDocument();
+});
+
+describe('CompanyDetail record header', () => {
+  it('shows the short name, client number segment, vendor code and payment terms as key facts', () => {
+    detailState.data = { ...company, short_name: 'Cascade', client_number_segment: '123', vendor_code: 'V1', payment_terms_days: 30 };
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getByText('Short name')).toBeVisible();
+    expect(within(header.getByText('Short name').parentElement!).getByText('Cascade')).toBeVisible();
+    expect(header.getByText('Client number segment')).toBeVisible();
+    expect(header.getByText('Vendor code')).toBeVisible();
+    expect(header.getByText('Payment terms (days)')).toBeVisible();
+  });
+
+  it('keeps a real zero for payment terms instead of leaving the fact out', () => {
+    detailState.data = { ...company, short_name: null, client_number_segment: null, vendor_code: null, payment_terms_days: 0 };
+    renderPage();
+    const fact = within(screen.getByTestId('record-header')).getByText('Payment terms (days)').parentElement!;
+    expect(within(fact).getByText('0')).toBeVisible();
+  });
+
+  it('leaves out the held line because a company has no holder, and the hidden-figure line because it has no figure to hide', () => {
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.queryByTestId('record-holder-line')).toBeNull();
+    expect(header.queryByTestId('record-header-hidden-line')).toBeNull();
   });
 });

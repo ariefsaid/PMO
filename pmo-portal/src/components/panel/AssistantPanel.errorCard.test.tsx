@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { AssistantPanel } from './AssistantPanel';
@@ -42,12 +42,13 @@ describe('AssistantPanel inline error card', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The request timed out.');
     expect(alert).toHaveClass('rounded-xl', 'border-border', 'bg-card');
+    expect(alert).toHaveClass('shrink-0');
     expect(alert).not.toHaveClass('bg-destructive/10');
     await user.click(screen.getByText('Show steps'));
     expect(screen.getByText('Failed')).toBeInTheDocument();
     expect(screen.getByText('Reading work orders')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(within(alert).getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(createRun).toHaveBeenCalledTimes(2));
   });
 
@@ -90,7 +91,8 @@ describe('AssistantPanel inline error card', () => {
     await user.type(composer, 'Follow-up failed');
     await user.keyboard('{Enter}');
     await screen.findByText('The follow-up timed out.');
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    const alert = screen.getByRole('alert');
+    await user.click(within(alert).getByRole('button', { name: 'Retry' }));
 
     await waitFor(() => {
       expect(createRun).toHaveBeenCalledTimes(2);

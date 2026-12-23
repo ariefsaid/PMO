@@ -325,14 +325,13 @@ describe('ContactDetail', () => {
     expect(within(screen.getByTestId('record-header')).getByText('—')).toBeInTheDocument();
   });
 
-  it('B4 keeps Log activity and Edit visible in the header while Archive stays in the action menu', async () => {
+  it('B4 keeps Log activity primary and Edit and Archive in the action menu', async () => {
     renderPage();
     const header = screen.getByTestId('record-header');
     expect(within(header).getByRole('button', { name: /log activity/i })).toBeInTheDocument();
-    expect(within(header).getByRole('button', { name: /^edit$/i })).toBeInTheDocument();
     await openRecordActions();
     expect(screen.getByRole('menuitem', { name: /^archive$/i })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: /^edit$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /^edit$/i })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('menuitem', { name: /^archive$/i }));
     const dialog = await screen.findByRole('dialog', { name: 'Archive Jane Doe?' });
     expect(dialog).toHaveTextContent(
@@ -355,19 +354,19 @@ describe('ContactDetail', () => {
   it('B5 Admin sees Edit, Archive in the action menu, and Log activity under the real policy', async () => {
     renderPage('Admin');
     const header = screen.getByTestId('record-header');
-    expect(within(header).getByRole('button', { name: /^edit$/i })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: /log activity/i })).toBeInTheDocument();
     await openRecordActions();
+    expect(screen.getByRole('menuitem', { name: /^edit$/i })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /^archive$/i })).toBeInTheDocument();
   });
 
-  it('B5 Project Manager sees Edit and Log activity but no Archive under the real policy', () => {
+  it('B5 Project Manager sees Edit and Log activity but no Archive under the real policy', async () => {
     renderPage('Project Manager');
     const header = screen.getByTestId('record-header');
-    expect(within(header).getByRole('button', { name: /^edit$/i })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: /log activity/i })).toBeInTheDocument();
+    await openRecordActions();
+    expect(screen.getByRole('menuitem', { name: /^edit$/i })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /^archive$/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /more actions/i })).not.toBeInTheDocument();
   });
 
   it('explains an unavailable company in visible text', () => {
@@ -482,7 +481,7 @@ describe('ContactDetail', () => {
     ];
     renderPage('Admin');
     await openRecordActions();
-    await userEvent.click(screen.getByRole('button', { name: /^edit$/i }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /^edit$/i }));
     const dialog = await screen.findByRole('dialog', { name: /edit contact/i });
     const nameField = within(dialog).getByLabelText(/full name/i);
     await userEvent.clear(nameField);
@@ -519,7 +518,7 @@ describe('ContactDetail', () => {
     companiesState.isError = true;
     renderPage('Admin');
     await openRecordActions();
-    await userEvent.click(screen.getByRole('button', { name: /^edit$/i }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /^edit$/i }));
     const dialog = await screen.findByRole('dialog', { name: /edit contact/i });
     await userEvent.click(within(dialog).getByRole('button', { name: /^retry$/i }));
     expect(companiesState.refetch).toHaveBeenCalled();
@@ -529,7 +528,7 @@ describe('ContactDetail', () => {
     setTaskOwnership([{ domain: 'companies', externalTier: 'erpnext' }]);
     renderPage('Admin');
     await openRecordActions();
-    await userEvent.click(screen.getByRole('button', { name: /^edit$/i }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /^edit$/i }));
     const dialog = await screen.findByRole('dialog', { name: /edit contact/i });
     for (const label of [/full name/i, /^company/i, /^email/i, /^phone/i]) {
       expect(within(dialog).getByLabelText(label)).toBeDisabled();
@@ -542,7 +541,7 @@ describe('ContactDetail', () => {
   it('preserves unsaved contact identity edits when ownership changes', async () => {
     renderPage('Admin');
     await openRecordActions();
-    await userEvent.click(screen.getByRole('button', { name: /^edit$/i }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /^edit$/i }));
     const dialog = await screen.findByRole('dialog', { name: /edit contact/i });
     const name = within(dialog).getByLabelText(/full name/i);
     await userEvent.clear(name);
@@ -623,5 +622,40 @@ describe('JOB-CONTACT-RECORD a Project Manager works the contact record', () => 
     expect(screen.getByText('Kickoff call')).toBeInTheDocument();
     await userEvent.click(screen.getByTestId('contact-log-activity'));
     expect(await screen.findByLabelText('Subject')).toBeInTheDocument();
+  });
+});
+
+it('keeps contact edit in the menu when logging is the primary action', async () => {
+  renderPage();
+  const header = within(screen.getByTestId('record-header'));
+  expect(header.getByTestId('contact-log-activity')).toBeInTheDocument();
+  expect(header.queryByTestId('contact-edit')).not.toBeInTheDocument();
+  await userEvent.click(header.getByRole('button', { name: /more actions/i }));
+  expect(await screen.findByTestId('contact-edit')).toBeVisible();
+});
+
+it('offers edit as primary when logging activity is unavailable', () => {
+  permissionOverrides.contactActivityCreate = false;
+  renderPage('Admin');
+  const header = within(screen.getByTestId('record-header'));
+  expect(header.getByTestId('contact-edit')).toBeVisible();
+  expect(header.queryByTestId('contact-log-activity')).not.toBeInTheDocument();
+});
+
+describe('ContactDetail record header', () => {
+  it('keeps the company, email and phone as key facts, with a dash where a value is missing', () => {
+    detailState.data = { ...contact, email: null, phone: null };
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getByRole('link', { name: 'Cascade Port Authority' })).toBeVisible();
+    expect(within(header.getByText('Email').parentElement!).getByText('—')).toBeVisible();
+    expect(within(header.getByText('Phone').parentElement!).getByText('—')).toBeVisible();
+  });
+
+  it('leaves out the held line because a contact has no holder, and the hidden-figure line because it has no figure to hide', () => {
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.queryByTestId('record-holder-line')).toBeNull();
+    expect(header.queryByTestId('record-header-hidden-line')).toBeNull();
   });
 });

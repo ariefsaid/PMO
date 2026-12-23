@@ -436,7 +436,7 @@ describe('AssistantPanel', () => {
     await user.type(textarea, 'show projects');
     await user.keyboard('{Enter}');
 
-    await user.click((await screen.findAllByText('1 tool call'))[0]);
+    await user.click(screen.getByText('1 tool call'));
     expect(within(screen.getByRole('list', { name: 'Tool calls' })).getByText('projects')).toBeInTheDocument();
 
     // Should not be an assistant bubble
@@ -547,10 +547,10 @@ describe('AssistantPanel', () => {
     });
   });
 
-  it('AC-AP-017 empty transcript → empty state heading + ≥2 example chips', () => {
+  it('AC-AP-017 empty transcript shows compact suggestions without a heading', () => {
     renderPanel();
 
-    expect(screen.getByText(/ask your agent/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Assistant' })).toHaveClass('sr-only');
     // Find all buttons that look like chips (not control buttons)
     const chips = screen.getAllByRole('button').filter(
       (b) =>
@@ -772,13 +772,16 @@ describe('AssistantPanel', () => {
     act(toggle);
     const panel = screen.getByRole('complementary', { name: /agent assistant/i });
     expect(panel).not.toHaveAttribute('inert');
-    expect(screen.getByText(/ask your agent/i)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Which of my projects are behind schedule?' })).toBeVisible();
     await user.type(screen.getByRole('textbox', { name: /ask a question/i }), 'How many active projects do I have?{Enter}');
     try {
       expect(await screen.findByRole('button', { name: /stop generating/i })).toBeVisible();
     } finally { release(); }
-    await user.click((await screen.findAllByText('1 tool call'))[0]);
-    expect(within(screen.getByRole('list', { name: 'Tool calls' })).getByText('projects')).toBeVisible();
+    const reasoning = await screen.findByTestId('turn-summary');
+    await user.click(reasoning.querySelector('summary') as HTMLElement);
+    const toolTrace = screen.getByRole('list', { name: 'Tool calls' });
+    expect(within(toolTrace).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(toolTrace).getByText('projects')).toBeVisible();
     expect(await screen.findByText(/5 active projects/i)).toBeVisible();
     await waitFor(() => expect(screen.getByRole('button', { name: /^send$/i })).toBeVisible());
     expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();
@@ -884,7 +887,7 @@ describe('AssistantPanel', () => {
 
     // Transcript should be cleared — empty state visible
     expect(screen.queryByText(/First conversation answer/)).not.toBeInTheDocument();
-    expect(screen.getByText(/ask your agent/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Assistant' })).toHaveClass('sr-only');
   });
 
   it('offers panel display options from the conversation header', async () => {
@@ -1367,7 +1370,7 @@ describe('AssistantPanel', () => {
   it('opens conversation history with one request in Strict Mode', async () => {
     const user = userEvent.setup();
     renderPanel({ strict: true });
-    await user.click(screen.getByRole('button', { name: /history/i }));
+    await user.click(screen.getByRole('tab', { name: /history/i }));
     await screen.findByRole('tablist', { name: /recent conversations/i });
     expect(listAgentThreadsMock).toHaveBeenCalledTimes(1);
   });
@@ -1378,7 +1381,7 @@ describe('AssistantPanel', () => {
     listAgentThreadsMock.mockResolvedValueOnce(Array.from({ length: 50 }, (_, i) => thread(i)))
       .mockResolvedValueOnce([thread(50)]);
     renderPanel();
-    await user.click(screen.getByRole('button', { name: /history/i }));
+    await user.click(screen.getByRole('tab', { name: /history/i }));
     expect(await screen.findByText('Conversation 0')).toBeInTheDocument();
     expect(listAgentThreadsMock).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: /load older conversations/i }));
@@ -1394,7 +1397,7 @@ describe('AssistantPanel', () => {
     listAgentThreadsMock.mockResolvedValueOnce(Array.from({ length: 50 }, (_, i) => thread(i)))
       .mockRejectedValueOnce(new Error('temporary error')).mockResolvedValueOnce([thread(50)]);
     renderPanel();
-    await user.click(screen.getByRole('button', { name: /history/i }));
+    await user.click(screen.getByRole('tab', { name: /history/i }));
     await user.click(await screen.findByRole('button', { name: /load older conversations/i }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.getByText('Conversation 0')).toBeInTheDocument();
@@ -1403,7 +1406,7 @@ describe('AssistantPanel', () => {
     expect(listAgentThreadsMock).toHaveBeenLastCalledWith(50);
   });
 
-  it('renders a History toggle that expands to a ThreadList region', async () => {
+  it('renders a History tab that activates the ThreadList region', async () => {
     const user = userEvent.setup();
     listAgentThreadsMock.mockResolvedValueOnce([
       {
@@ -1421,7 +1424,7 @@ describe('AssistantPanel', () => {
     ]);
     renderPanel();
 
-    const toggle = screen.getByRole('button', { name: /history/i });
+    const toggle = screen.getByRole('tab', { name: /history/i });
     await user.click(toggle);
 
     await waitFor(() => {
@@ -1454,7 +1457,7 @@ describe('AssistantPanel', () => {
     ]);
     renderPanel();
 
-    await user.click(screen.getByRole('button', { name: /history/i }));
+    await user.click(screen.getByRole('tab', { name: /history/i }));
     const threadBtn = await screen.findByRole('tab', { name: /resume me/i });
     await user.click(threadBtn);
 
@@ -1516,7 +1519,7 @@ describe('AssistantPanel', () => {
     ]);
     renderPanel();
 
-    await user.click(screen.getByRole('button', { name: /history/i }));
+    await user.click(screen.getByRole('tab', { name: /history/i }));
     const threadBtn = await screen.findByRole('tab', { name: /resume me/i });
     await user.click(threadBtn);
 
@@ -1545,7 +1548,7 @@ describe('AssistantPanel', () => {
     ]);
     renderPanel();
 
-    await user.click(screen.getByRole('button', { name: /history/i }));
+    await user.click(screen.getByRole('tab', { name: /history/i }));
     const threadBtn = await screen.findByRole('tab', { name: /never sent/i });
     await user.click(threadBtn);
 
@@ -1567,7 +1570,7 @@ describe('AssistantPanel', () => {
     );
     renderPanel();
 
-    await user.click(screen.getByRole('button', { name: /history/i }));
+    await user.click(screen.getByRole('tab', { name: /history/i }));
     expect(screen.getByText(/loading conversations/i)).toBeInTheDocument();
 
     resolveThreads([]);
@@ -1581,9 +1584,9 @@ describe('AssistantPanel', () => {
     listAgentThreadsMock.mockRejectedValueOnce(new Error('denied'));
     renderPanel();
 
-    await user.click(screen.getByRole('button', { name: /history/i }));
+    await user.click(screen.getByRole('tab', { name: /history/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/couldn.t load your conversations/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Your conversations could not be loaded/i);
     // The empty-list ThreadList must not also render alongside the error.
     expect(screen.queryByRole('list', { name: /recent conversations/i })).not.toBeInTheDocument();
   });

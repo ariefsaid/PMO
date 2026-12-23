@@ -1,3 +1,4 @@
+import './timesheetInternalProjects';
 /**
  * AC-W3-B1 — Timesheet: Rejected → Draft rework has no UI (lifecycle rework dead-end fix).
  *
@@ -76,6 +77,7 @@ vi.mock('@/src/hooks/useProjects', () => ({
 }));
 
 import Timesheets from '../Timesheets';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 
 /** A Rejected sheet owned by u-owner for the current pinned week. */
 function rejectedSheet(userId = 'u-owner'): TimesheetWithEntries[] {
@@ -182,5 +184,28 @@ describe('AC-W3-B1: Timesheet Rejected → Draft rework action', () => {
     tsState.isPending = false; tsState.isError = false;
     renderPage();
     expect(screen.queryByRole('button', { name: /revise this week/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('E13 ENG-2 start at the reopen', () => {
+  beforeEach(() => resetJobTap());
+
+  it('starts ENG-2 once when the reopen succeeds, and sends no done there', async () => {
+    tsState.data = rejectedSheet('u-owner');
+    tsState.isPending = false; tsState.isError = false;
+    reopenMutate.mockImplementation((_vars: unknown, opts?: { onSuccess?: () => void }) => opts?.onSuccess?.());
+    renderPage();
+    expect(jobTap()).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: /revise this week/i }));
+    expect(jobTap()).toEqual(['started:ENG-2']);
+  });
+
+  it('sends no ENG-2 start when the reopen fails', async () => {
+    tsState.data = rejectedSheet('u-owner');
+    tsState.isPending = false; tsState.isError = false;
+    reopenMutate.mockImplementation((_vars: unknown, opts?: { onError?: (e: unknown) => void }) => opts?.onError?.(new Error('refused')));
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: /revise this week/i }));
+    expect(jobTap()).toEqual([]);
   });
 });

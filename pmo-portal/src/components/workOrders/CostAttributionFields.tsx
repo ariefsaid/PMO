@@ -4,6 +4,7 @@ import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import type { CostAttribution } from '@/src/lib/repositories/workOrderCosts';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 
 /**
  * The work-order and discipline pickers every cost form shares (#2517, ADR-0104).
@@ -25,11 +26,20 @@ export interface CostAttributionFieldsProps {
   itemClassName?: string;
   /** When the project has exactly one open work order and none is chosen, choose it (a person picking from a list of one is a wasted step). */
   preselectSingle?: boolean;
+  /** New timesheet rows default only when the project has exactly one selectable order. */
+  preselectSoleWorkOrder?: boolean;
   /** Delay the picker reads until their enclosing screen is ready. */
   enabled?: boolean;
+  /** Timesheet-only rule: do not offer a project-level clear when an order is required. */
+  requireWorkOrder?: boolean;
+  /** Draw one picker only, e.g. each in its own grid cell. The discipline-only picker never changes the work order. */
+  only?: 'workOrder' | 'discipline';
+  /** Keep the picker names for assistive technology only, e.g. inside a grid row under its column header. */
+  hideLabels?: boolean;
 }
 
-export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle, enabled = true }: CostAttributionFieldsProps) {
+export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle, preselectSoleWorkOrder, enabled = true, requireWorkOrder = false, only, hideLabels }: CostAttributionFieldsProps) {
+  const ownsWorkOrder = only !== 'discipline';
   const { t } = useTranslation('workOrderCost');
   const workOrders = useProjectWorkOrders(projectId ?? '', enabled);
   const disciplines = useCostDisciplines(enabled);
@@ -40,11 +50,19 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
       .map((wo) => ({ value: wo.id, label: wo.wo_number ?? wo.title, sub: wo.wo_number ? wo.title : undefined, searchTerms: [wo.title, wo.client_po_number ?? ''] })),
     [workOrders.data],
   );
+  // Keep the saved assignment visible without adding it to the selectable options.
+  const cancelled = enabled && projectId && !workOrders.isError
+    ? workOrders.data?.find(wo => wo.id === value.workOrderId && wo.status === 'Cancelled')
+    : undefined;
+  const selectedOrder = cancelled
+    ? { value: cancelled.id, label: t('workOrderCost:cancelledOrder', '{{order}} (cancelled)', { order: cancelled.wo_number ?? cancelled.title }) }
+    : workOrderOptions.find(o => o.value === value.workOrderId) ?? null;
   const disciplineOptions: ComboboxOption[] = useMemo(
     () => (disciplines.data ?? []).map((d) => ({ value: d.id, label: d.name, sub: d.code, searchTerms: [d.code] })),
     [disciplines.data],
   );
   const loadWorkOrders = useCallback(async () => workOrderOptions, [workOrderOptions]);
+  const selectedDiscipline = disciplineOptions.find((o) => o.value === value.disciplineId);
   const loadDisciplines = useCallback(async () => disciplineOptions, [disciplineOptions]);
 
   // Candidates for automatic preselection: exactly one OPEN/Issued order.
@@ -57,41 +75,44 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
   // Only the first load preselects: once the person clears or changes the work order, their choice stands.
   const preselected = useRef<string | null>(null);
   useEffect(() => {
-    if (!enabled || !preselectSingle || !projectId || disabled || workOrders.isLoading) return;
+    if (!ownsWorkOrder || !enabled || (!preselectSingle && !preselectSoleWorkOrder) || !projectId || disabled || workOrders.isLoading) return;
     if (preselected.current === projectId) return;
-    if (openCandidates.length === 1) {
+    const candidate = preselectSoleWorkOrder
+      ? workOrders.data?.length === 1 && workOrders.data[0].status !== 'Cancelled' ? workOrders.data[0] : undefined
+      : openCandidates.length === 1 ? openCandidates[0] : undefined;
+    if (candidate) {
       preselected.current = projectId;
-      if (!value.workOrderId) onChange({ ...value, workOrderId: openCandidates[0].id });
+      if (!value.workOrderId) onChange({ ...value, workOrderId: candidate.id });
     } else if (workOrders.data) {
       preselected.current = projectId;
     }
-  }, [enabled, preselectSingle, projectId, disabled, workOrders.isLoading, workOrders.data, openCandidates, value, onChange]);
+  }, [ownsWorkOrder, enabled, preselectSingle, preselectSoleWorkOrder, projectId, disabled, workOrders.isLoading, workOrders.data, openCandidates, value, onChange]);
 
   // A work order belongs to one project: drop it when the project changes.
   const lastProject = useRef(projectId);
   useEffect(() => {
     if (lastProject.current !== projectId) {
       lastProject.current = projectId;
-      if (value.workOrderId) onChange({ ...value, workOrderId: null });
+      if (ownsWorkOrder && value.workOrderId) onChange({ ...value, workOrderId: null });
     }
-  }, [projectId, value, onChange]);
+  }, [ownsWorkOrder, projectId, value, onChange]);
 
   const noProject = !projectId;
   const item = (node: React.ReactNode) => (itemClassName ? <div className={itemClassName}>{node}</div> : node);
   return (
     <>
-      {item(<Combobox searchSurface="work-order-picker" module="workOrders"
+      {only !== 'discipline' && item(<Combobox searchSurface="work-order-picker" module="workOrders"
         id={`${idPrefix}-work-order`}
         label={t('workOrderCost:workOrder', 'Work order')}
         value={value.workOrderId}
-        selectedOption={workOrderOptions.find((o) => o.value === value.workOrderId) ?? null}
+        selectedOption={selectedOrder}
         loadOptions={loadWorkOrders}
         statusOverride={workOrders.isLoading && !noProject ? 'loading' : workOrders.isError ? 'error' : undefined}
         onRetry={() => void workOrders.refetch()}
-        onChange={(v) => onChange({ ...value, workOrderId: v || null })}
-        clearable
+        onChange={(v) => { safeTrack(() => trackJobStarted('CF-PM-2')); onChange({ ...value, workOrderId: v || null }); }}
+        clearable={!requireWorkOrder}
         onClear={() => onChange({ ...value, workOrderId: null })}
-        placeholder={t('workOrderCost:projectLevel', 'Project level')}
+        placeholder={requireWorkOrder ? t('timesheets:chooseWorkOrder', 'Choose a work order') : t('workOrderCost:projectLevel', 'Project level')}
         searchPlaceholder={t('workOrderCost:searchWorkOrders', 'Search work orders…')}
         noun={t('workOrderCost:workOrderNoun', 'work order')}
         nounPlural={t('workOrderCost:workOrderNounPlural', 'work orders')}
@@ -99,16 +120,17 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         helper={noProject ? t('workOrderCost:needsProject', 'Choose a project to pick one of its work orders.') : undefined}
         disabled={disabled || noProject || !enabled}
         compact={compact}
+        hideLabel={hideLabels}
       />)}
-      {item(<Combobox searchSurface="discipline-picker" module="workOrders"
+      {only !== 'workOrder' && item(<Combobox searchSurface="discipline-picker" module="workOrders"
         id={`${idPrefix}-discipline`}
         label={t('workOrderCost:discipline', 'Discipline')}
         value={value.disciplineId}
-        selectedOption={disciplineOptions.find((o) => o.value === value.disciplineId) ?? null}
+        selectedOption={selectedDiscipline ? { value: selectedDiscipline.value, label: selectedDiscipline.label } : null}
         loadOptions={loadDisciplines}
         statusOverride={disciplines.isLoading ? 'loading' : disciplines.isError ? 'error' : undefined}
         onRetry={() => void disciplines.refetch()}
-        onChange={(v) => onChange({ ...value, disciplineId: v || null })}
+        onChange={(v) => { safeTrack(() => trackJobStarted('CF-PM-2')); onChange({ ...value, disciplineId: v || null }); }}
         clearable
         onClear={() => onChange({ ...value, disciplineId: null })}
         placeholder={t('workOrderCost:noDiscipline', 'No discipline')}
@@ -118,6 +140,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         emptyMessage={t('workOrderCost:noDisciplines', 'Your organisation has no disciplines yet. An Admin adds them in Administration, Project setup.')}
         disabled={disabled || !enabled}
         compact={compact}
+        hideLabel={hideLabels}
       />)}
     </>
   );

@@ -97,6 +97,12 @@ beforeEach(() => { h.versionsError = false;
 });
 
 describe('quantity change request record', () => {
+  it('places the returned reason before the record title', () => {
+    h.detail = make('returned', { return_reason: 'Revise this' });
+    renderPage();
+    expect(screen.getByTestId('qcr-returned').compareDocumentPosition(screen.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('renders inside the record template', () => {
     h.detail = make('draft');
     renderPage();
@@ -142,7 +148,8 @@ describe('quantity change request record', () => {
   it('AC-QCR-011 a different approver is offered Approve and Return, and Approve calls the server', async () => {
     h.detail = make('pending_approval');
     renderPage();
-    expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Request actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Return' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(h.m.approve.mutateAsync).toHaveBeenCalledWith('q1');
   });
@@ -268,3 +275,40 @@ describe('quantity change request record', () => {
 });
 
 it("offers retry when quantity version history cannot be read", async () => { h.detail = make("draft"); h.versionsError = true; renderPage(); await userEvent.click(screen.getByRole("button", {name: "Version history"})); expect(screen.queryByText("No versions")).toBeNull(); expect(screen.getByRole("button", {name: /retry/i})).toBeInTheDocument(); });
+
+describe('quantity change request record header (held line, key facts, hidden figures)', () => {
+  const header = () => within(screen.getByTestId('record-header'));
+  it('names the author as the holder of a draft and shows the value change as a key fact', () => {
+    h.detail = make('draft');
+    renderPage();
+    expect(header().getByTestId('qcr-holder')).toHaveTextContent('Held by Pat PM. Next: submit it for approval.');
+    expect(header().getByText('Value change')).toBeVisible();
+    expect(header().getByTestId('qcr-total-change')).toHaveTextContent('5,000,000.00');
+  });
+  it('names the approvers as the holder of a pending request and says who can act when the viewer cannot', () => {
+    h.detail = make('pending_approval');
+    h.userId = 'fin1';
+    h.approval = { can_approve: false, reason: 'editor', eligible_approver_exists: true };
+    renderPage();
+    expect(header().getByTestId('qcr-holder')).toHaveTextContent('Held by Finance, Executive, or Admin. Next: approve it or return it.');
+    expect(header().getByTestId('qcr-holder')).toHaveTextContent('Only Finance, Executive, or Admin can do this.');
+  });
+  it('names the client as the holder of a sent request, leaves the line out when approved and says no one holds a finished one', () => {
+    h.detail = make('sent_to_client');
+    const { unmount } = renderPage();
+    expect(header().getByTestId('qcr-holder')).toHaveTextContent('Held by the client. Next: accept or decline it.');
+    unmount();
+    h.detail = make('approved');
+    const second = renderPage();
+    expect(screen.queryByTestId('qcr-holder')).toBeNull();
+    second.unmount();
+    h.detail = make('client_accepted');
+    renderPage();
+    expect(header().getByTestId('qcr-holder')).toHaveTextContent('Held by no one. No next step.');
+  });
+  it('has no hidden figure, so the hidden-figure line never shows', () => {
+    h.detail = make('draft');
+    renderPage();
+    expect(screen.queryByTestId('record-header-hidden-line')).toBeNull();
+  });
+});

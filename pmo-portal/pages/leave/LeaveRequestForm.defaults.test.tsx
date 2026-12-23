@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -86,6 +86,22 @@ describe('LeaveRequestForm person default', () => {
     await user.selectOptions(screen.getByLabelText(/^Type/), 't1');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     expect(h.submit).toHaveBeenCalledWith(expect.objectContaining({ person_id: 'p-29' }));
+  });
+
+  it('a last day before the first day: the press is not stopped by the browser, the message is at the field, focus is there and nothing is sent', async () => {
+    h.people = [{ id: 'p-1', name: 'Person 1', is_self: true }];
+    h.submit.mockClear();
+    mount();
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByLabelText(/^Type/), 't1');
+    const last = screen.getByLabelText(/^Last day/);
+    await user.type(last, '2000-01-01');
+    const send = screen.getByRole('button', { name: 'Send request' });
+    expect(send.closest('form')).toHaveAttribute('novalidate');
+    await user.click(send);
+    expect(last).toHaveAccessibleDescription(/Choose a date on or after/);
+    await waitFor(() => expect(last).toHaveFocus());
+    expect(h.submit).not.toHaveBeenCalled();
   });
 
   it('a login that can file leave for no one says so, instead of a form that cannot be sent', () => {

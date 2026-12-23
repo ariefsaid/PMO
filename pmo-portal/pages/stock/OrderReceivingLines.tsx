@@ -4,7 +4,7 @@ import { TextField } from '@/src/components/blocks/fields';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ReceiptQualityFields } from '@/src/components/stock/ReceiptQualityFields';
 import type { QualityProblem, QualityValue } from '@/src/lib/receiptQuality';
-import { formatQuantity, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, isPositiveDecimal, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import type { ReceivingLine } from '@/src/lib/db/orderReceiving';
 import { RECEIVING_VARIANT } from './receivingStatus';
@@ -17,10 +17,12 @@ import { DataTable, type Column, type RowMenuItem } from '@/src/components/templ
  * counts blind and never sees those columns. Lines whose counted item needs a quality check get their
  * passed / rejected fields in a block under the table.
  */
-export function OrderReceivingLines({ lines, quantities, onChange, checks, onCheck, problems = {}, disabled = false, purchaser = false, mapping, rowMenu }: {
+export function OrderReceivingLines({ lines, quantities, onChange, checks, onCheck, problems = {}, errors = {}, disabled = false, purchaser = false, mapping, rowMenu }: {
   lines: ReceivingLine[]; quantities: Record<string, string>; onChange: (id: string, value: string) => void;
   /** D4: the quality check of each counted line whose item is flagged for one. */
   checks: Record<string, QualityValue>; onCheck: (id: string, value: QualityValue) => void; problems?: Record<string, QualityProblem | null>; disabled?: boolean;
+  /** A wrong format shows beside its field after the press; it never disables the record button. */
+  errors?: Record<string, string>;
   /** Purchasing reads the order's position per line. */
   purchaser?: boolean;
   /** Purchasing's stock-item cell (the mapping control, or the mapped item's name). */
@@ -53,20 +55,20 @@ export function OrderReceivingLines({ lines, quantities, onChange, checks, onChe
       cell: (line) => line.stock_item_id
         ? <span className="inline-flex flex-nowrap items-center justify-end gap-2 align-middle">
           <TextField id={`count-${line.id}`} hideLabel label={`${t('receiving.counted')} · ${line.stock_name ?? line.name} (${line.unit ?? ''})`}
-            value={quantities[line.id] ?? ''} onChange={(value) => onChange(line.id, value)} inputMode="decimal" disabled={disabled}
+            value={quantities[line.id] ?? ''} onChange={(value) => onChange(line.id, value)} inputMode="decimal" disabled={disabled} error={errors[line.id]}
             wrapperClassName="w-24" className="text-right tabular-nums" />
           <span className="w-8 shrink-0 text-left text-control text-muted-foreground">{line.unit}</span>
         </span>
         : <span className="inline-flex items-center justify-end gap-2"><span className="w-24 text-right text-muted-foreground">—</span><span className="w-8" aria-hidden="true" /></span>,
     },
   ];
-  const checked = lines.filter((line) => line.stock_item_id && line.needs_quality_check && isPositiveDecimal(normalizeDecimal(quantities[line.id] ?? '')));
+  const checked = lines.filter((line) => line.stock_item_id && line.needs_quality_check && isPositiveDecimal(readQuantity(quantities[line.id] ?? '')));
   return <div className="space-y-6">
     <DataTable<ReceivingLine> rows={lines} columns={columns} rowKey={(line) => line.id} tableId="order-receiving-lines" accessibleName={t('receiving.lines')} embedded cardValuesEnd rowMenu={rowMenu} />
     {checked.length > 0 && <section className="space-y-4" aria-label={t('receiving.qualityTitle')}>
       <h2 className="text-base font-semibold">{t('receiving.qualityTitle')}</h2>
       {checked.map((line) => <div key={line.id} className="space-y-2">
-        <h3 className="text-control font-medium">{line.stock_name ?? line.name} · {qty(normalizeDecimal(quantities[line.id] ?? ''))} {line.unit}</h3>
+        <h3 className="text-control font-medium">{line.stock_name ?? line.name} · {qty(readQuantity(quantities[line.id] ?? ''))} {line.unit}</h3>
         <ReceiptQualityFields idPrefix={`check-${line.id}`} value={checks[line.id] ?? { passed: '', rejected: '', reason: '' }}
           onChange={(value) => onCheck(line.id, value)} problem={problems[line.id]} />
       </div>)}

@@ -59,6 +59,8 @@ const { budgetPositionsBox } = vi.hoisted(() => ({ budgetPositionsBox: { data: {
 const { financeBox } = vi.hoisted(() => ({
   financeBox: {
     isPending: false,
+    isError: false,
+    refetch: vi.fn(),
     data: {
       actuals: {
         currency: 'USD', total: '1800000.00', excludes_restricted_rows: false,
@@ -67,7 +69,7 @@ const { financeBox } = vi.hoisted(() => ({
     },
   },
 }));
-vi.mock('@/src/hooks/useProjectFinances', () => ({ useProjectFinances: () => ({ ...financeBox, isError: false }) }));
+vi.mock('@/src/hooks/useProjectFinances', () => ({ useProjectFinances: () => ({ ...financeBox }) }));
 vi.mock('@/src/hooks/useBudget', () => ({
   useProjectBudget: () => budgetBox,
 }));
@@ -167,23 +169,20 @@ afterEach(() => resetActiveLocale());
 it('loads project detail actions only when the details popover opens', async () => {
   render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} compact menuContent={<span>Details</span>} /></ToastProvider></MemoryRouter>);
   expect(detailLoads).toEqual({ status: 0, erp: 0, approvals: 0 });
-  await userEvent.click(screen.getByRole('button', { name: 'Project details' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Project details' }));
   expect(await screen.findByTestId('detail-erp')).toBeVisible();
   expect(await screen.findByTestId('detail-approvals')).toBeVisible();
   expect(detailLoads).toEqual({ status: 1, erp: 1, approvals: 1 });
 });
 
 describe('ProjectDetailHeader — content', () => {
-  it('R2-P1b #14 flags an unfinished project past its end date in organization days', () => {
+  it('R2-P1b #14 keeps one status pill; the days past the end date show under the dates in the facts row', () => {
     const pastEnd = { ...onHand, end_date: '2026-06-30' } as ProjectWithRefs;
-    const first = renderHeader('Project Manager', pastEnd);
+    renderHeader('Project Manager', pastEnd);
 
-    expect(screen.getByText('134 days past end date')).toBeInTheDocument();
     expect(screen.getByText('Ongoing')).toBeInTheDocument();
-    first.unmount();
-
-    renderHeader('Project Manager', { ...pastEnd, status: 'Close Out' } as ProjectWithRefs);
-    expect(screen.queryByText(/Past end date/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/past end date/i)).not.toBeInTheDocument();
   });
 
   it('#1339: the status pill names the project status in the viewer\'s language', () => {
@@ -518,6 +517,51 @@ describe('ProjectDetailHeader — contract_value SoD treatment', () => {
     expect(screen.queryByText('On-hand margin')).not.toBeInTheDocument();
   });
 
+  describe('QA PMO-012: a lead keeps an editable estimated value', () => {
+    const lead = (role: string, project = preWin) => {
+      roleBox.value = role;
+      return render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={project} compact commitmentSource="not-tracked" ledgerBasis="erp" /></ToastProvider></MemoryRouter>);
+    };
+    const openMenu = async () => userEvent.click(screen.getByRole('button', { name: /project actions|more/i }));
+
+    it('a project manager changes it from the menu, with its tax basis and no audit confirm', async () => {
+      projectMutations.setContractValue.mutateAsync.mockResolvedValue(undefined);
+      lead('Project Manager');
+      await openMenu();
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit estimated value' }));
+      const value = screen.getByRole('textbox', { name: 'Estimated value' });
+      expect(value).toHaveValue('5,000,000');
+      await userEvent.clear(value);
+      await userEvent.type(value, '6000000');
+      const save = screen.getByRole('button', { name: 'Save estimate' });
+      expect(save).toBeDisabled();
+      await userEvent.selectOptions(screen.getByLabelText(/tax treatment/i), 'exclusive');
+      await userEvent.type(screen.getByLabelText(/tax amount/i), '660000');
+      await userEvent.click(save);
+      expect(projectMutations.setContractValue.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1', value: 6000000, taxTreatment: 'exclusive', taxAmount: 660000 }));
+      expect(await findToastAnnouncement('status', /Estimated value updated/)).toBeInTheDocument();
+    });
+
+    it('a request from the page opens the editor and puts the cursor in it', async () => {
+      roleBox.value = 'Project Manager';
+      render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={preWin} compact editValueRequest={1} commitmentSource="not-tracked" ledgerBasis="erp" /></ToastProvider></MemoryRouter>);
+      expect(await screen.findByRole('textbox', { name: 'Estimated value' })).toHaveFocus();
+    });
+
+    it.each(['Finance', 'Engineer'])('%s gets no way to change it', async (role) => {
+      lead(role);
+      const menu = screen.queryByRole('button', { name: /project actions|more/i });
+      if (menu) await userEvent.click(menu);
+      expect(screen.queryByRole('menuitem', { name: 'Edit estimated value' })).not.toBeInTheDocument();
+    });
+
+    it('a lost deal keeps its value as it was', async () => {
+      lead('Project Manager', { ...preWin, status: 'Loss Tender' } as ProjectWithRefs);
+      await openMenu();
+      expect(screen.queryByRole('menuitem', { name: 'Edit estimated value' })).not.toBeInTheDocument();
+    });
+  });
+
   it('CMP-010: route leave warns on changed contract value and tax basis, and Stay keeps both drafts', async () => {
     setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' });
     roleBox.value = 'Finance';
@@ -777,11 +821,28 @@ describe('ProjectDetailHeader — Actual tile derives from mapped project financ
       render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} committedSpend={2_100_000}
         commitmentSource="pmo" ledgerBasis="pmo" /></ToastProvider></MemoryRouter>);
       const actual = Array.from(document.querySelectorAll('[data-testid="stat-tile"]')).find((tile) => tile.textContent?.includes('Actual'));
-      expect(actual).toHaveTextContent('Loading Actual…');
+      expect(within(actual as HTMLElement).getByTestId('stat-skeleton')).toBeInTheDocument();
       expect(actual).not.toHaveTextContent('$1,800,000');
       expect(actual).not.toHaveTextContent('$2,100,000');
     } finally {
       financeBox.isPending = false;
+    }
+  });
+
+  it('a failed project-finances read shows Retry on the Actual tile and no number', async () => {
+    roleBox.value = 'Finance';
+    financeBox.isError = true;
+    financeBox.isPending = false;
+    financeBox.data = undefined as unknown as typeof financeBox.data;
+    try {
+      renderHeader('Finance', onHand, 2_100_000, 'not-tracked');
+      const actual = Array.from(document.querySelectorAll('[data-testid="stat-tile"]')).find((tile) => tile.textContent?.includes('Actual')) as HTMLElement;
+      expect(actual).toHaveTextContent('Could not be loaded');
+      expect(actual).not.toHaveTextContent('$1,800,000');
+      await userEvent.click(within(actual).getByRole('button', { name: 'Retry' }));
+      expect(financeBox.refetch).toHaveBeenCalled();
+    } finally {
+      financeBox.isError = false;
     }
   });
 
@@ -985,14 +1046,12 @@ describe('OD-TAX-4 / #856: the project VAT flag in the contract-value editor', (
 
 // ── AC-RD-HDR-001 (PD-A): compact strip, no prose in figure slots ─────────────────────
 describe('ProjectDetailHeader — compact strip (AC-RD-HDR-001)', () => {
-  it('loads the hidden phone facts only when Project details opens', async () => {
+  it('shows phone facts without opening a menu', () => {
     desktopBox.value = false;
     const factReads = vi.fn();
     const Fact = () => { factReads(); return <span>Phone project fact</span>; };
     render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} compact facts={<Fact />} /></ToastProvider></MemoryRouter>);
-    expect(factReads).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Project details' }));
-    expect(await screen.findByText('Phone project fact')).toBeVisible();
+    expect(screen.getByText('Phone project fact')).toBeVisible();
     expect(factReads).toHaveBeenCalled();
   });
   it('keeps inline facts at the small-screen breakpoint even before desktop layout', () => {
@@ -1004,24 +1063,26 @@ describe('ProjectDetailHeader — compact strip (AC-RD-HDR-001)', () => {
   const tileLabels = () => screen.getAllByTestId('stat-tile').map((tile) => tile.firstElementChild?.textContent);
   const tileFor = (label: string) => screen.getAllByTestId('stat-tile').find((tile) => tile.firstElementChild?.textContent === label)!;
 
-  it('AC-TH-007: keyboard opening project details does not open a nested tooltip, and Escape restores the trigger', async () => {
+  it('AC-TH-007: keyboard opening project details keeps tooltips closed and Escape restores the menu trigger', async () => {
     desktopBox.value = false;
     render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} compact
-      facts={<Tooltip content="Phase weights explain progress"><span tabIndex={0}>Progress</span></Tooltip>}
+      menuContent={<Tooltip content="Explanation"><span tabIndex={0}>Details</span></Tooltip>}
       /></ToastProvider></MemoryRouter>);
-    const trigger = screen.getByRole('button', { name: 'Project details' });
+    const trigger = screen.getByRole('button', { name: 'Project actions' });
     trigger.focus();
     await userEvent.keyboard('{Enter}');
-    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const item = await screen.findByRole('menuitem', { name: 'Project details' });
+    await userEvent.click(item);
+    expect(await screen.findByText('Details')).toBeVisible();
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
-    expect(trigger).toHaveFocus();
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it('AC-1402-M2: the compact project details menu does not repeat the contract-value edit rule', async () => {
     render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} compact /></ToastProvider></MemoryRouter>);
-    await userEvent.click(screen.getByRole('button', { name: 'Project details' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Project details' }));
     expect(screen.queryByTestId('contract-value-read-explanation')).not.toBeInTheDocument();
     expect(screen.queryByText(/Contract value · read-only/i)).not.toBeInTheDocument();
   });
@@ -1094,4 +1155,37 @@ describe('ProjectDetailHeader — compact strip (AC-RD-HDR-001)', () => {
     expect(screen.getByText('Innovate Corp')).toBeInTheDocument();
     expect(screen.getByText(`PO CPO-2026-001 (${formatDay('2026-01-10')})`)).toBeInTheDocument();
   });
+});
+
+it('places project facts in the phone header and Edit in its menu, with no bar over the page', async () => {
+  desktopBox.value = false;
+  render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} compact onEditProject={vi.fn()} facts={<span>Project facts visible</span>} menuContent={<span>Sales history</span>} /></ToastProvider></MemoryRouter>);
+  expect(within(screen.getByTestId('record-header')).getByText('Project facts visible')).toBeVisible();
+  expect(screen.queryByTestId('record-mobile-primary')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+  expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
+});
+
+it('opens the project details from the project action menu', async () => {
+  render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} compact menuContent={<span>Sales history</span>} /></ToastProvider></MemoryRouter>);
+  await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Project details' }));
+  expect(await screen.findByText('Sales history')).toBeVisible();
+});
+
+it('does not show an empty phone bar when the state action resolves to nothing and Edit is unavailable', () => {
+  desktopBox.value = false;
+  roleBox.value = 'Engineer';
+  render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} compact primaryAction={<></>} /></ToastProvider></MemoryRouter>);
+  expect(screen.getByTestId('record-mobile-primary')).not.toBeVisible();
+});
+
+it('docks the actual state action on phone and keeps Edit in the menu', async () => {
+  desktopBox.value = false;
+  const edit = vi.fn();
+  render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} compact onEditProject={edit} primaryAction={<button type="button">Chase payment</button>} /></ToastProvider></MemoryRouter>);
+  expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Chase payment' })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+  expect(edit).toHaveBeenCalledOnce();
 });

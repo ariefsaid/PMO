@@ -311,13 +311,12 @@ describe('version selection (AC-BD)', () => {
   it('DD-MONEY-4 with only a Draft, the page says there is no Active budget and never presents the Draft as the budget', () => {
     state.versions.data = [DRAFT];
     renderPage();
-    expect(screen.getByText('No active budget')).toBeInTheDocument();
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('No active budget');
     const figures = screen.getByRole('region', { name: 'Budget figures' });
     expect(within(figures).queryByText(/125/)).not.toBeInTheDocument();
     // Draft amounts never fill the active-budget or budget-used tiles.
     expect(figures.textContent).not.toMatch(/125/);
     expect(figures.textContent).not.toMatch(/\d+%/);
-    expect(screen.queryByTestId('figures-hidden')).not.toBeInTheDocument();
   });
 
   it('B1 New version (list state) confirms before writing and the confirm names the entered version', async () => {

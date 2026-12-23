@@ -60,7 +60,8 @@ insert into work_order_revenue_plan (org_id, project_id, work_order_id, plan_dat
 -- ── the oracle: each section as the panel's own read returns it ────────────────────────────────────────────────
 -- A table select is the FE's repository read (`eq('project_id')`, `.is('archived_at', null)`) plus the wire projection
 -- its parser consumes; an RPC/view section calls the same object the panel calls. The filters are the READ's, not the
--- bundle's, so a changed filter in the bundle cannot ride along.
+-- bundle's, so a changed filter in the bundle cannot ride along. Since 3040/3042 the plan read selects category_id, so
+-- the page can tell a category portion from the direct budget total.
 create function pg_temp.panel_reads(p_project uuid) returns jsonb language sql stable as $$
   select jsonb_build_object(
     'workOrders', (select coalesce(jsonb_agg(jsonb_build_object('id', w.id, 'wo_number', w.wo_number, 'title', w.title,
@@ -71,7 +72,8 @@ create function pg_temp.panel_reads(p_project uuid) returns jsonb language sql s
     'costAmounts', (select coalesce(jsonb_agg(to_jsonb(c) order by c.record_id, c.source), '[]'::jsonb)
       from public.work_order_cost_amounts(p_project) c),
     'planLines', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'work_order_id', x.work_order_id,
-        'section_id', x.section_id, 'discipline_id', x.discipline_id, 'kind', x.kind, 'value', x.value::text, 'note', x.note)
+        'section_id', x.section_id, 'discipline_id', x.discipline_id, 'category_id', x.category_id, 'kind', x.kind,
+        'value', x.value::text, 'note', x.note)
         order by x.id), '[]'::jsonb)
       from public.work_order_plan_lines x where x.project_id = p_project),
     'sharedSplit', (select coalesce(jsonb_agg(jsonb_build_object('work_order_id', s.work_order_id, 'percent', s.percent)
@@ -212,5 +214,45 @@ set local role anon;
 select throws_ok($$select public.project_work_order_panels('29570000-0000-0000-0000-0000000000c1', true, true, true)$$,
   '42501', null, 'AC-PERF-3249-D Anonymous is refused at the function, not only inside a table read');
 reset role;
+
+-- ── #3643: pin the function calls made by one panels read ──────────────────────────────────────────────────────
+-- The panels read calls project finances once directly, and unrounded cost amounts calls it once more for actuals.
+-- Transaction statistics count both the direct and nested calls, so the expected total is two.
+-- The billing view is no function. The billing section reads it with the caller's rights, and earned versus billed reads
+-- it again inside its own definer function, with every billing line. Merging the two would change how earned versus
+-- billed is defined, so that second read stays. The last two tests pin it at two reads: each body names the view once,
+-- and earned versus billed runs once.
+set local track_functions = 'all';
+create function pg_temp.calls(p text) returns bigint language sql as $$
+  select coalesce(sum(calls), 0)::bigint from pg_stat_xact_user_functions where schemaname = 'public' and funcname = p $$;
+create function pg_temp.runs_during_panels(p_sub uuid) returns jsonb language plpgsql as $$
+declare
+  names constant text[] := array['get_project_finances', 'work_order_cost_amounts', 'project_work_order_earned_billed'];
+  before jsonb := (select jsonb_object_agg(n, pg_temp.calls(n)) from unnest(names) n);
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', p_sub, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  perform public.project_work_order_panels('29570000-0000-0000-0000-0000000000c1', true, true, true);
+  execute 'reset role';
+  return (select jsonb_object_agg(n, pg_temp.calls(n) - (before->>n)::bigint) from unnest(names) n);
+end $$;
+select is(pg_temp.runs_during_panels('00000000-0000-0000-0000-0000000000a3'),
+  '{"get_project_finances": 2, "work_order_cost_amounts": 1, "project_work_order_earned_billed": 1}'::jsonb,
+  '#3643 Finance: one panels read includes one direct and one nested finances call');
+select is(pg_temp.runs_during_panels('00000000-0000-0000-0000-0000000000a2'),
+  '{"get_project_finances": 2, "work_order_cost_amounts": 1, "project_work_order_earned_billed": 1}'::jsonb,
+  '#3643 PM own project: one panels read includes one direct and one nested finances call');
+select is((select regexp_count(prosrc, 'public\.get_project_finances\M') from pg_proc
+  where oid = 'public.project_work_order_panels(uuid,boolean,boolean,boolean)'::regprocedure), 1,
+  '#3643: the panels function calls project finances once directly');
+select is((select regexp_count(prosrc, 'public\.get_project_finances\M') from pg_proc
+  where oid = 'public.work_order_cost_amounts_unrounded(uuid)'::regprocedure), 1,
+  '#3643: the unrounded cost amounts function calls project finances once');
+select is((select regexp_count(prosrc, 'public\.work_order_billing\M') from pg_proc
+  where oid = 'public.project_work_order_panels(uuid,boolean,boolean,boolean)'::regprocedure), 1,
+  '#3643: the panels read names the billing view once, in its billing section');
+select is((select regexp_count(prosrc, 'public\.work_order_billing\M') from pg_proc
+  where oid = 'public.project_work_order_earned_billed(uuid)'::regprocedure), 1,
+  '#3643: earned versus billed names the billing view once');
 select * from finish();
 rollback;

@@ -22,6 +22,14 @@ export interface DsrStockStatus {
   documentNumber: string | null; lines: DsrStockLine[];
 }
 export interface SiteLocationOption { id: string; code: string; name: string; kind: string }
+export interface DsrStockPreviewFacts {
+  project: { status: string; archived_at: string | null } | null;
+  siteLocation: { id: string; name: string; archivedAt: string | null } | null;
+  workOrderLines: { id: string; boqItemId: string }[];
+  items: { id: string; code: string; name: string; consumable: boolean }[];
+  /** On-hand quantities at the open site location, keyed by item; absent items read as zero. */
+  onHand: { itemId: string; qtyOnHand: string }[];
+}
 
 const OFF: DsrStockSettings = { enabled: false, items: 'all' };
 const FLAGGED: DsrStockLineState[] = ['short', 'no_location', 'no_work_item', 'failed'];
@@ -46,6 +54,14 @@ export async function getDsrStockSettings(): Promise<DsrStockSettings> {
   } catch {
     return OFF;
   }
+}
+
+/** Administration must not offer edits against a failed or missing read. */
+export async function getDsrStockSettingsStrict(): Promise<DsrStockSettings> {
+  const { data, error } = await readOrgColumnsStrict(['dsr_stock_issue', 'dsr_stock_issue_items'], { limit: true });
+  if (error) throw toAppError(error);
+  if (!data) throw new Error('Stock issue settings are unavailable');
+  return { enabled: data.dsr_stock_issue === true, items: data.dsr_stock_issue_items === 'consumables' ? 'consumables' : 'all' };
 }
 
 /** Admin only (the database refuses anyone else). */
@@ -78,6 +94,58 @@ export async function listDsrStockFlags(reportIds: string[]): Promise<Set<string
   const rows = await fetchAllPages<{ report_id: string }>((from, to) =>
     supabase.from('dsr_stock_postings').select('report_id').in('report_id', reportIds).in('state', ['partial', 'flagged']).is('reversed_at', null).order('id').range(from, to));
   return new Set(rows.map((r) => r.report_id));
+}
+
+/** Read-only inputs for the pre-validation stock preview; derives from the same tables and quantity read the posting uses. */
+export async function getDsrStockPreviewFacts(input: { projectId: string; workOrderId: string; itemIds: string[] }): Promise<DsrStockPreviewFacts> {
+  const itemIds = [...new Set(input.itemIds)].sort();
+  const [projectRes, workOrderRes, lineRows, itemRows] = await Promise.all([
+    supabase.from('projects').select('status, archived_at').eq('id', input.projectId).maybeSingle(),
+    supabase.from('work_orders').select('site_warehouse_id').eq('id', input.workOrderId).maybeSingle(),
+    fetchAllPages<{ id: string; boq_item_id: string }>((from, to) =>
+      supabase.from('work_order_lines').select('id, boq_item_id').eq('work_order_id', input.workOrderId).order('id').range(from, to)),
+    itemIds.length === 0 ? Promise.resolve([] as Array<{ id: string; code: string; name: string; consumable: boolean }>)
+      : fetchAllPages<{ id: string; code: string; name: string; consumable: boolean }>((from, to) =>
+        supabase.from('stock_items').select('id, code, name, consumable').in('id', itemIds).order('id').range(from, to)),
+  ]);
+  if (projectRes.error) throw toAppError(projectRes.error);
+  if (workOrderRes.error) throw toAppError(workOrderRes.error);
+  const projectRow = projectRes.data as { status: string; archived_at: string | null } | null;
+  const warehouseId = (workOrderRes.data as { site_warehouse_id: string | null } | null)?.site_warehouse_id ?? null;
+  let siteLocation: DsrStockPreviewFacts['siteLocation'] = null;
+  if (warehouseId) {
+    const { data, error } = await supabase.from('stock_warehouses').select('id, name, archived_at').eq('id', warehouseId).maybeSingle();
+    if (error) throw toAppError(error);
+    const warehouse = data as { id: string; name: string; archived_at: string | null } | null;
+    if (warehouse) siteLocation = { id: warehouse.id, name: warehouse.name, archivedAt: warehouse.archived_at };
+  }
+  let onHand: DsrStockPreviewFacts['onHand'] = [];
+  if (siteLocation && siteLocation.archivedAt === null && itemIds.length > 0) {
+    // One site read per preview. Exclude zero balances and retain only requested quantities.
+    const { data, error } = await supabase.rpc('get_stock_on_hand', {
+      p_warehouse_id: siteLocation.id,
+      ...(itemIds.length === 1 ? { p_item_id: itemIds[0] } : {}),
+      p_include_zero: false,
+    });
+    if (error) throw toAppError(error);
+    if (!Array.isArray(data)) throw new Error('Stock quantities unavailable');
+    const quantities = new Map<string, string>();
+    for (const row of data) {
+      if (!row || typeof row !== 'object' || Array.isArray(row) || typeof row.item_id !== 'string' ||
+          (typeof row.qty_on_hand !== 'string' && typeof row.qty_on_hand !== 'number')) {
+        throw new Error('Stock quantities unavailable');
+      }
+      quantities.set(row.item_id, String(row.qty_on_hand));
+    }
+    onHand = itemIds.map((itemId) => ({ itemId, qtyOnHand: quantities.get(itemId) ?? '0' }));
+  }
+  return {
+    project: projectRow ? { status: projectRow.status, archived_at: projectRow.archived_at } : null,
+    siteLocation,
+    workOrderLines: lineRows.map((row) => ({ id: row.id, boqItemId: row.boq_item_id })),
+    items: itemRows.map((row) => ({ id: row.id, code: row.code, name: row.name, consumable: row.consumable === true })),
+    onHand,
+  };
 }
 
 export async function listSiteLocations(projectId: string): Promise<SiteLocationOption[]> {

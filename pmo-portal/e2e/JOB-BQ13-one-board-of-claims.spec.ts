@@ -9,6 +9,7 @@ import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { createJobRoleUser } from './support/jobRoleUser';
 import { inDays } from './support/jobJourney';
 import { cleanupBilling, createBillingFixture, type BillingFixture } from './support/billingFixture';
+import { showFollowUp } from './support/waitsOnYou';
 
 test.setTimeout(180_000);
 
@@ -95,11 +96,8 @@ test('JOB-BQ13 each claim sits in its step column with its age, and the step own
     const needsYou = async () => {
       await page.goto('/');
       const pointer = page.getByRole('link', { name: /\d+ billing steps waiting on your role/i });
-      // With decisions and follow-up work both waiting, Home groups them in tabs (6b5568a32): the billing steps sit under "Follow-up work".
-      const followUp = page.getByRole('tab', { name: /^Follow-up work/ });
-      await expect(pointer.or(followUp)).toBeVisible({ timeout: 15_000 });
-      if (!(await pointer.isVisible())) await followUp.click();
-      await expect(pointer).toBeVisible({ timeout: 15_000 });
+      // Decisions and follow-up work are two tabs: the billing steps sit in "Follow-up work".
+      await showFollowUp(page, pointer);
       // The list counts the whole organisation's waiting steps, so it holds at least these three claims' steps.
       const count = Number(((await pointer.textContent()) ?? '').match(/(\d+) billing steps/)?.[1]);
       expect(count).toBeGreaterThanOrEqual(3);

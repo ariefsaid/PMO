@@ -1,6 +1,5 @@
 import React from 'react';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
@@ -171,10 +170,9 @@ describe('Finance hub', () => {
     expect(screen.getByTestId('finance-hub-claims-board-link')).toHaveAttribute('href', '/finance/billing-board');
   });
 
-  it('keeps billing destinations together in the chart header', async () => {
+  it('keeps billing destinations together after the figures', () => {
     renderHub();
-    const chart = await screen.findByTestId('finance-revenue-trend');
-    const navigation = within(chart).getByRole('navigation', { name: 'Billing and work' });
+    const navigation = screen.getByRole('navigation', { name: 'Billing and work' });
     expect(within(navigation).getByRole('link', { name: /Claims board/ })).toHaveAttribute('href', '/finance/billing-board');
     expect(within(navigation).getByRole('link', { name: 'Work in hand' })).toHaveAttribute('href', '/finance/work-in-hand');
   });
@@ -210,7 +208,7 @@ describe('Finance hub', () => {
     expect(within(payablesTile).getByText('IDR 62.4M')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Receivables' })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Payables' })).toBeInTheDocument();
-    expect(screen.getAllByText("Couldn't load balance ageings").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/could not be loaded/).length).toBeGreaterThan(0);
   });
 
   it('keeps receivables visible when the procurement read fails on the payables side', () => {
@@ -224,7 +222,7 @@ describe('Finance hub', () => {
     expect(payablesTile).not.toHaveTextContent('IDR 0');
     expect(screen.getByRole('region', { name: 'Receivables' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Payables' })).not.toBeInTheDocument();
-    expect(screen.getAllByText("Couldn't load balance ageings").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/could not be loaded/).length).toBeGreaterThan(0);
   });
 
   it('lets receivables finish while linked supplier invoices are still loading', async () => {
@@ -248,7 +246,7 @@ describe('Finance hub', () => {
     expect(payablesTile).not.toHaveTextContent('IDR 0');
     expect(payablesTile).not.toHaveTextContent('IDR 62.4M');
     expect(screen.getByRole('region', { name: 'Receivables' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Ageing' })).toHaveTextContent("Couldn't load balance ageings");
+    expect(screen.getByRole('region', { name: 'Ageing' })).toHaveTextContent('could not be loaded');
   });
 
   it('I2 mounts the invoice pair review on the page Finance lands on, handing it the caller org', async () => {
@@ -308,9 +306,9 @@ describe('Finance hub', () => {
     };
     render(<MemoryRouter><FinanceHub /></MemoryRouter>);
 
-    expect(screen.queryByRole('link', { name: 'Open Receivables' })).not.toBeInTheDocument();
-    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
-    expect(screen.getByText(/invoice balances unknown/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Receivables' }).parentElement).toHaveTextContent('—');
+    expect(screen.getByRole('link', { name: 'Open Receivables' }).parentElement).toHaveTextContent('Unknown');
+    expect(screen.getByText(/invoice balances unknown/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'See invoices' })).toHaveAttribute('href', '/finance/receivables');
     expect(screen.getByRole('region', { name: /Receivables/ })).toHaveTextContent('1 balance unknown');
     const unbilled = screen.getByRole('link', { name: 'Open Reports' }).parentElement as HTMLElement;
@@ -341,8 +339,8 @@ describe('Finance hub', () => {
     const earned = screen.getByRole('link', { name: 'Open Reports' }).parentElement as HTMLElement;
     expect(within(earned).getByText('Done, not yet billed')).toBeInTheDocument();
     const areas = screen.getByRole('region', { name: 'Finance areas' });
-    expect(areas).toHaveClass('min-[900px]:grid-cols-3'); // three tiles keep the width of three cells in the four-cell strip, like Home's
-    expect(areas.children).toHaveLength(3);
+    expect(areas).toHaveClass('min-[900px]:grid-cols-4');
+    expect(areas.children).toHaveLength(4);
   });
 
   it('L6: each overdue and supplier figure is shown once on the hub', () => {
@@ -380,18 +378,20 @@ describe('Finance hub', () => {
     const ageing = screen.getByRole('region', { name: 'Ageing' });
     expect(ageing.parentElement).toBe(trend.parentElement);
     expect(trend.compareDocumentPosition(ageing) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(ageing.compareDocumentPosition(screen.getByTestId('finance-hub-claims-board-link')) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(screen.getByRole('region', { name: 'Receivables' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Payables' })).toBeInTheDocument();
     expect(screen.getAllByTestId('ageing-bar-IDR')).toHaveLength(2);
     expect(screen.getByRole('heading', { name: /Waiting on Finance/ })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Finance areas' }).children).toHaveLength(3);
+    expect(screen.getByRole('region', { name: 'Finance areas' }).children).toHaveLength(4);
     const firstRow = screen.getByTestId('finance-hub-first-row');
-    const [left, right] = Array.from(firstRow.children) as HTMLElement[];
+    const [left] = Array.from(firstRow.children) as HTMLElement[];
     const attention = screen.getByRole('region', { name: 'Finance attention' });
+    const waiting = screen.getByTestId('finance-hub-waiting');
+    expect(waiting.compareDocumentPosition(attention) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(left).toContainElement(attention);
     expect(screen.getByRole('region', { name: 'Finance areas' }).compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    expect(right).toContainElement(trend);
-    expect(right).toContainElement(ageing);
+    expect(firstRow.compareDocumentPosition(trend) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(ageing.parentElement).toBe(trend.parentElement);
     expect(attention).toHaveClass('gap-0');
     expect(within(trend).getByText('Invoiced, excl. tax')).toBeInTheDocument();
@@ -410,24 +410,21 @@ describe('Finance hub', () => {
   it('AC-1405-HUB-006: no statement catalogue states the reason once, shows no placeholder value, and does not spin', async () => {
     renderHub();
 
-    // C4: "Not available yet" is never a value: the tile is hidden and ONE page line says why, once.
-    expect(screen.queryByRole('link', { name: 'Open Statements' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Statements' }).parentElement).toHaveTextContent('—');
+    expect(screen.getByRole('link', { name: 'Open Statements' }).parentElement).toHaveTextContent('Unknown');
     expect(screen.queryByText('Not available yet')).not.toBeInTheDocument();
     const hidden = screen.getByTestId('figures-hidden');
-    expect(hidden).toHaveTextContent('1 figure hidden');
-    await userEvent.click(within(hidden).getByRole('button', { name: 'Why' }));
-    expect(screen.getAllByText(/accounting disconnected/)).toHaveLength(1);
+    expect(hidden).toHaveTextContent('1 figure');
+    expect(screen.getAllByText(/accounting disconnected/i)).toHaveLength(1);
   });
 
   it('C4: with no statement yet, an Admin gets the link to where statements are set up', async () => {
     renderHub('Admin');
-    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
     expect(screen.getByRole('link', { name: 'Set up' })).toHaveAttribute('href', '/administration/integrations');
   });
 
   it('C4: with no statement yet, Finance gets no link to a setup page it cannot open', async () => {
     renderHub('Finance');
-    await userEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
     expect(screen.queryByRole('link', { name: 'Set up' })).not.toBeInTheDocument();
   });
 

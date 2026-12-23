@@ -18,6 +18,34 @@ function viewport(desktop: boolean) {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('list frame', () => {
+  it('draws no card of its own for a list inside another list\'s card, so no square corner shows over the rounded one', () => {
+    viewport(true);
+    const { container } = render(
+      <ListPage title="Outer" forceFrame>
+        <ListPage title="Inner" hideHeader forceFrame><div>rows</div></ListPage>
+      </ListPage>,
+    );
+    const cards = Array.from(container.querySelectorAll('[data-slot=card]'));
+    expect(cards).toHaveLength(2);
+    expect(cards[0].className).not.toContain('bg-transparent');
+    expect(cards[1].className).toContain('bg-transparent');
+    expect(cards[1].className).toContain('rounded-none');
+    // Desktop keeps the nested table frame as it is; a phone squares it (only its dividing line stays).
+    expect(cards[1].className).not.toContain('border-x-0');
+  });
+
+  it('squares the nested list table frame on a phone, so only its dividing line shows inside the outer card', () => {
+    viewport(false);
+    const { container } = render(
+      <ListPage title="Outer" forceFrame>
+        <ListPage title="Inner" hideHeader forceFrame><div>rows</div></ListPage>
+      </ListPage>,
+    );
+    const cards = Array.from(container.querySelectorAll('[data-slot=card]'));
+    expect(cards[1].className).toContain('border-x-0');
+    expect(cards[1].className).toContain('border-b-0');
+  });
+
   it('uses a neutral singular for a single result and preserves the supplied count line', () => {
     viewport(true);
     const example = (count?: number, countLine?: string) => (
@@ -69,8 +97,8 @@ describe('list frame', () => {
     viewport(true);
     render(<ListPage title="Orders" groupConfig={{ label: 'Group by', value: 'none', onChange: vi.fn(), options: [{ value: 'none', label: 'Group by: None' }] }} />);
     const toolbar = screen.getByTestId('list-page-toolbar');
-    expect(within(toolbar).getByRole('combobox', { name: 'Group by' })).toHaveTextContent('Group by: None');
-    expect(within(toolbar).queryByText('Group by', { exact: true })).not.toBeInTheDocument();
+    expect(within(toolbar).getByRole('combobox', { name: 'Group by' })).toHaveTextContent(/^Group by$/);
+    expect(within(toolbar).getAllByText('Group by', { exact: true })).toHaveLength(1);
   });
 
   it('keeps an applied manager filter removable in the toolbar', async () => {
@@ -92,7 +120,7 @@ describe('list frame', () => {
     expect(within(toolbar).queryByRole('button', { name: /Manager/ })).not.toBeInTheDocument();
     await userEvent.click(within(toolbar).getByRole('button', { name: /Options/ }));
     expect(within(toolbar).getByRole('button', { name: /Manager/ })).toBeInTheDocument();
-    expect(within(toolbar).getByRole('combobox', { name: 'Group by' })).toHaveTextContent('Group by: None');
+    expect(within(toolbar).getByRole('combobox', { name: 'Group by' })).toHaveTextContent(/^Group by$/);
   });
   it('shows the number of active phone filters while the options panel is closed', async () => {
     viewport(false);

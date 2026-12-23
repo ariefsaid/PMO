@@ -20,15 +20,30 @@ const redesign = (o = {}) => ({
   before: 'b.png', after: 'a.png', phone: 'p.png', reference: 'https://reui.io/x',
   retained: [{ name: 'filter', result: 'passed' }], audit: audit(), ...o,
 });
-const fields = (c) => ({ module: c.module, surface: c.surface, state: c.state, role: c.role, requirement: c.requirement });
+const design = { target: 'reference.png', approvalRef: 'decision-7', capabilities: ['filter'] };
+const fields = (c) => ({ ...(c.kind === 'redesign' ? { design } : {}), module: c.module, surface: c.surface, state: c.state, role: c.role, requirement: c.requirement });
 // The expected set is authoritative, so a helper run expects exactly what it claims unless a case says otherwise.
 const run = (claims, input = {}, e = env()) => validate({ claims, expected: claims.map(fields), ...input }, e);
 const reasons = (out) => out.results.flatMap((r) => r.reasons);
 
-test('complete current evidence passes with no owner, review or signature field, for a redesign too', () => {
+test('the approved scope is independent of the builder’s redesign claim', () => {
   const c = claim({ kind: 'redesign', redesign: redesign() });
   assert.deepEqual(Object.keys(c).filter((k) => /owner|review|signature|approv|exception/i.test(k)), []);
   assert.equal(run([c]).ok, true);
+});
+
+test('redesign proof requires the approved target and every capability from the original inventory', () => {
+  const c = claim({ kind: 'redesign', redesign: redesign() });
+  const check = (d, e) => run([c], { expected: [{ ...fields(c), design: d }] }, e);
+  assert.equal(check(undefined).ok, false);
+  assert.equal(check({ ...design, approvalRef: true }).ok, false);
+  assert.equal(check({ ...design, approvalRef: 'TBD' }).ok, false);
+  assert.equal(check(design, env({ fileOk: f => f !== design.target })).ok, false);
+  assert.equal(check({ ...design, capabilities: [] }).ok, false);
+  const omitted = check({ ...design, capabilities: ['filter', 'column chooser', 'page size'] });
+  assert.ok(reasons(omitted).includes('retained_function_missing:column chooser'));
+  assert.ok(reasons(omitted).includes('retained_function_missing:page size'));
+  assert.equal(run([claim({ kind: 'visual' })], { expected: [fields(c)] }).ok, false);
 });
 
 test('valid nonvisual claim passes', () => {
@@ -384,6 +399,7 @@ test('a picker wired to the wrong value, source, behaviour, role or options cann
 
 test('missing, duplicate, stale and unproven scan results fail closed', () => {
   for (const change of [
+    x=>x.expected[1].design=design,
     x=>x.scan.rows.pop(), x=>x.scan.rows.push({...x.scan.rows[0]}),
     x=>x.shared.picker='v2', x=>x.claims[0].result='failed', x=>x.scan.evidence='',
     x=>delete x.expected[1].binding, x=>x.claims[0].part.stored='label',

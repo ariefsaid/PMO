@@ -10,7 +10,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { formatDay, formatNumberExact, formatTableMoney, formatUtcMonthYear } from '@/src/lib/format';
 import type { ProgressClaimWithInvoice } from '@/src/lib/db/progressBilling';
 import { claimNet } from '@/src/lib/progressBilling';
-import { statusLabel } from '@/src/lib/status/statusMap';
+import { statusLabel, statusVariantOf } from '@/src/lib/status/statusMap';
 import { invoiceBalanceFigures, MoneyFigure, type InvoiceWithWorkOrder } from './workOrdersTabFigures';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
@@ -81,7 +81,7 @@ const WorkOrdersClaimsCard: React.FC<{
     { key: 'invoice', header: t('projectDetail.billing.claims.column.invoice', 'Invoice'), size: 176, cell: (claim) => {
       const invoiceId = claim.invoice ? claim.id : null;
       const label = claim.withdrawn_at ? t('projectDetail.billing.claims.withdrawn', 'Withdrawn') : claim.invoice ? statusLabel('salesInvoice', claim.invoice.status, t) : t('projectDetail.billing.claims.notRaised', 'Not raised');
-      const variant: StatusVariant = claim.withdrawn_at ? 'lost' : claim.invoice?.status === 'Paid' ? 'won' : claim.invoice?.status === 'Unpaid' || claim.invoice?.status === 'Submitted' ? 'warn' : 'neutral';
+      const variant: StatusVariant = claim.withdrawn_at ? 'lost' : claim.invoice ? statusVariantOf('salesInvoice', claim.invoice.status) : 'neutral';
       // A claim ready to bill shows its one action in place of "Not raised": the same gate and handler as the row menu's Raise invoice.
       if (!claim.withdrawn_at && !claim.invoice && canBill && canRaiseClaim(claim) && (claim.evidence?.length ?? 0) > 0) {
         return <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={() => onRaiseClaim(claim)}>{t('projectDetail.billing.claims.raise', 'Raise invoice')}</Button>;
@@ -142,7 +142,7 @@ const WorkOrdersClaimsCard: React.FC<{
           state={claimsRead.isPending ? 'loading' : claimsRead.isError ? 'error' : claimRows.length === 0 ? 'empty' : undefined}
           emptyTitle={t('projectDetail.billing.claims.empty', 'No billing claims yet')}
           emptySub={emptySub}
-          errorTitle={t('projectDetail.billing.claims.error', 'Couldn’t load the billing claims')}
+          errorTitle={t('projectDetail.billing.claims.error', 'The billing claims could not be loaded.')}
           errorSub={t('projectDetail.billing.claims.errorSub', 'Retry, or reopen the project.')}
           onRetry={() => void claimsRead.refetch()}
           cardBelow={1000}
@@ -208,8 +208,8 @@ export const WorkOrdersOrderlessInvoices: React.FC<{
       cell: (invoice) => invoice.amount === null ? null : <Tooltip content={t('projectDetail.cascade.source.invoiceAmount', 'Source: invoice amount mirrored from accounting.')}><span className="cursor-help tabular-nums">{formatTableMoney(invoice.amount, invoice.currency || currency)}</span></Tooltip>,
       exportValue: (invoice) => invoice.amount ?? '' },
     { key: 'status', header: t('projectDetail.cascade.invoiceStatus', 'Status'), kind: 'status',
-      cell: (invoice) => <StatusPill variant={invoice.status === 'Paid' ? 'won' : invoice.status === 'Unpaid' || invoice.status === 'Submitted' ? 'warn' : invoice.status === 'Cancelled' ? 'lost' : 'neutral'}>{statusLabel('salesInvoice', invoice.status, t)}</StatusPill>,
-      exportValue: (invoice) => invoice.status },
+      cell: (invoice) => <StatusPill variant={statusVariantOf('salesInvoice', invoice.status)}>{statusLabel('salesInvoice', invoice.status, t)}</StatusPill>,
+      exportValue: (invoice) => statusLabel('salesInvoice', invoice.status, t) },
     { key: 'paid', header: t('projectDetail.cascade.paid', 'Paid'), kind: 'money', align: 'num',
       cell: (invoice) => {
         const notApplicable = invoice.status === 'Draft' || invoice.status === 'Cancelled';
@@ -233,7 +233,7 @@ export const WorkOrdersOrderlessInvoices: React.FC<{
           </p>
         ) : invoicesRead.isError ? (
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="alert">
-            <span>{t('projectDetail.cascade.invoiceError', "Couldn't load invoice figures.")}</span>
+            <span>{t('projectDetail.cascade.invoiceError', 'Invoice figures could not be loaded.')}</span>
             <button type="button" className="touch-target min-h-8 rounded-sm text-primary-text underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" onClick={() => void invoicesRead.refetch()}>{t('common.retry', 'Retry')}</button>
           </p>
         ) : <>

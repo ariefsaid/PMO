@@ -23,10 +23,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useLocation } from 'react-router';
 import { UnsavedChangesDialog, ConfirmDialog } from '@/src/components/blocks/dialogs';
-import { FormGrid, FormSection } from '@/src/components/blocks/form';
+import { FormBar, FormGrid, FormSection } from '@/src/components/blocks/form';
 import { TextField, TextArea, SelectField, type SelectOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useUserView, useUserViewMutations } from '@/src/hooks/useUserViews';
@@ -371,7 +370,7 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
     return (
       <ListState
         variant="error"
-        title={t('viewBuilder:viewLoadError', 'Could not load this view.')}
+        title={t('viewBuilder:viewLoadError', 'This view could not be loaded.')}
         sub={t('viewBuilder:viewLoadErrorDescription', 'Check your connection and retry.')}
         onRetry={() => {
           setUseCachedView(false);
@@ -399,9 +398,19 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
   const pageTitle = mode === 'create'
     ? t('viewBuilder.newView', 'New View')
     : (existingView?.name ? t('viewBuilder.editView', '{{name}}', { name: existingView.name }) : t('viewBuilder.newView', 'New View'));
+  const barReason = isSaving
+    ? undefined
+    : saveBlockedByCachedViewError
+      ? t('viewBuilder:bar.refreshBeforeSaving', 'Retry loading the view or continue with the last loaded version')
+      : nameIsEmpty
+        ? t('viewBuilder:bar.enterName', 'Enter a view name first')
+        : noPanel
+          ? t('viewBuilder:bar.addPanel', 'Add at least one panel first')
+          : undefined;
 
   return (
     <div className="min-w-0">
+      <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
       {/* Page header */}
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
@@ -414,24 +423,6 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
               </span>
             )}
           </div>
-        </div>
-        <div className="flex flex-nowrap gap-2">
-          <Button
-            variant="ghost"
-            onClick={() => {
-              guardLeave(() => navigate('/views'));
-            }}
-          >
-            <Icon name="x" />{t('viewBuilder.cancel', 'Cancel')}
-          </Button>
-          <Button
-            variant="primary"
-            disabled={saveDisabled || saveBlockedByCachedViewError}
-            aria-disabled={saveDisabled || saveBlockedByCachedViewError}
-            onClick={handleSave}
-          >
-            <Icon name="check" />{mode === 'create' ? t('viewBuilder.saveView', 'Save view') : t('viewBuilder.updateView', 'Update view')}
-          </Button>
         </div>
       </div>
 
@@ -559,6 +550,21 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
             <ViewPreview spec={spec} />
           </FormSection>
         </div>
+      </div>
+
+      </div>
+      <FormBar
+        placement="card"
+        submitLabel={mode === 'create' ? t('viewBuilder.saveView', 'Save view') : t('viewBuilder.updateView', 'Update view')}
+        cancelLabel={t('viewBuilder.cancel', 'Cancel')}
+        onCancel={() => {
+          guardLeave(() => navigate('/views'));
+        }}
+        onSubmit={handleSave}
+        disabled={saveDisabled || saveBlockedByCachedViewError}
+        loading={isSaving}
+        reason={barReason}
+      />
       </div>
 
       {/* Panel editor modal */}

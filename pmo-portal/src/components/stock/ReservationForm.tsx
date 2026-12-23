@@ -9,7 +9,7 @@ import { useProjectWorkOrdersForStock } from '@/src/hooks/useStockWorkOrderTrans
 import { useReservationRefresh } from '@/src/hooks/useStockReservations';
 import { stockReservationsRepository as repo } from '@/src/lib/repositories/stockReservations';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
-import { formatQuantity, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, isPositiveDecimal, readQuantity } from '@/src/lib/stockFormat';
 import { useStockErrorText } from './useStockErrorText';
 
 interface Props { itemId: string; itemLabel: string; warehouseId: string; warehouseLabel: string; freeQty?: string; unitCode?: string; onClose: () => void }
@@ -39,7 +39,7 @@ export const ReservationForm: React.FC<Props> = ({ itemId, itemLabel, warehouseI
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
-    const q = normalizeDecimal(quantity);
+    const q = readQuantity(quantity);
     const next: Record<string, string> = {};
     if (!workOrderId) next.workOrder = t('reservations.form.errWorkOrder');
     if (!isPositiveDecimal(q)) next.quantity = t('reservations.form.errQuantity');

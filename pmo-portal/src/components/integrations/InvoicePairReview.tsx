@@ -70,9 +70,9 @@ export function InvoicePairReview({ orgId }: { orgId?: string }) {
   const done = allAccepted.filter((d) => d.erpCancelled === false);
   // A failed read is never shown as an empty or complete list: unresolved duplicates would vanish while totals double count.
   const failed = [
-    { query: proposals, text: t('invoicePairs.loadFailed.propose', 'Could not load the matching invoices.') },
-    { query: unpaired, text: t('invoicePairs.loadFailed.unpaired', 'Could not load the invoices still counted as PMO invoices.') },
-    { query: accepted, text: t('invoicePairs.loadFailed.accepted', 'Could not load the invoices that already count once.') },
+    { query: proposals, text: t('invoicePairs.loadFailed.propose', 'The matching invoices could not be loaded.') },
+    { query: unpaired, text: t('invoicePairs.loadFailed.unpaired', 'The invoices still counted as PMO invoices could not be loaded.') },
+    { query: accepted, text: t('invoicePairs.loadFailed.accepted', 'The invoices that already count once could not be loaded.') },
   ].filter((f) => f.query.isError && (pairingOpen || f.query === accepted));
   if (allAccepted.some((pair) => pair.lifecycleReadFailed)) {
     failed.push({ query: accepted, text: t('invoicePairs.loadFailed.lifecycle', 'Could not load ERP invoice status. Review the pairs below.') });

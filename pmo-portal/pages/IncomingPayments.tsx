@@ -9,6 +9,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ExportButton } from '@/src/components/export';
@@ -23,7 +24,7 @@ import {
   formatDay,
 } from '@/src/lib/format';
 import type { IncomingPaymentRow } from '@/src/lib/db/revenue';
-import { incomingPaymentStatusVariant, salesInvoiceStatusVariant } from '@/src/lib/status/statusVariants';
+import { statusVariantOf } from '@/src/lib/status/statusMap';
 import { useRevenueMode } from '@/src/hooks/useRevenueMode';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { useOdooUnreachable } from '@/src/hooks/useOdooPurchase';
@@ -66,6 +67,7 @@ interface IncomingPaymentsProps {
 
 const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, secondaryAction: _secondaryAction, selectedKeys, onSelectionChange, onPaidFromInvoice }) => {
   const { t } = useTranslation();
+  const isDesktop = useIsDesktop();
   const may = usePermission();
   const { realRole } = useEffectiveRole();
   const navigate = useNavigate();
@@ -335,7 +337,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
           </Button>
           <ListState
             variant="error"
-            title={t('financeCopy.incomingPaymentsLoadFailed', "Couldn't load incoming payments")}
+            title={t('financeCopy.incomingPaymentsLoadFailed', 'Incoming payments could not be loaded.')}
             onRetry={() => void refetch()}
             retryLabel={t('ui.listState.retry', 'Retry')}
           />
@@ -409,33 +411,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
     ? <BulkBar count={effectiveSelectedKeys.size} onClear={() => handleSelectionChange(new Set())} />
     : undefined;
 
-  return (
-    <ListPage
-      title={receiptId ? t('financeHub:nav.paymentRecord', 'Payment record') : embedded ? t('finance:area.paymentsList', 'Payments received') : t('financeCopy.incomingPayments', "Incoming Payments")}
-      count={data ? filtered.length : undefined}
-      total={data ? all.length : undefined}
-      headingLevel={embedded ? 2 : 1}
-      hideHeader={embedded}
-      searchConfig={state !== 'loading' ? {
-        value: search,
-        onChange: (value) => setQueryValue('q', value),
-        placeholder: t('financeCopy.searchPayments', 'Search payments…'),
-        ariaLabel: t('financeCopy.searchIncomingPayments', 'Search incoming payments'),
-        searchSurface: 'incoming-payments-list',
-        module: 'incomingPayments',
-        resultCount: displayed.length,
-      } : undefined}
-      viewsConfig={state !== 'loading' && mode !== undefined ? {
-        options: statusFilters.map((f) => ({ value: f, label: incomingPaymentStatusLabel(f, t) })),
-        value: statusFilter,
-        onChange: (v) => {
-          setStatusFilter(v as StatusFilter);
-          trackFilterApplied('status', statusFilters.length, 'incomingPayments');
-        },
-        ariaLabel: t('financeCopy.filterByStatus', 'Filter by status'),
-        semantics: 'tabs',
-      } : undefined}
-      filterBuilder={state !== 'loading' ? (
+  const paymentFilters = (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {filtersPendingNode}
           <ListFilterChips
@@ -457,7 +433,38 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
             testId="incoming-payments-filters"
           />
         </div>
-      ) : undefined}
+  );
+
+  return (
+    <ListPage
+      title={receiptId ? t('financeHub:nav.paymentRecord', 'Payment record') : embedded ? t('finance:area.paymentsList', 'Payments received') : t('financeCopy.incomingPayments', "Incoming Payments")}
+      count={data ? filtered.length : undefined}
+      toolbarCount={!embedded && !receiptId && data && !isError && !isPending ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: filtered.length, total: all.length }) : undefined}
+      total={data ? all.length : undefined}
+      headingLevel={embedded ? 2 : 1}
+      hideHeader={embedded}
+      viewsOwnRow={embedded}
+      searchConfig={state !== 'loading' ? {
+        value: search,
+        onChange: (value) => setQueryValue('q', value),
+        placeholder: t('financeCopy.searchPayments', 'Search payments…'),
+        ariaLabel: t('financeCopy.searchIncomingPayments', 'Search incoming payments'),
+        searchSurface: 'incoming-payments-list',
+        module: 'incomingPayments',
+        resultCount: displayed.length,
+      } : undefined}
+      viewsConfig={state !== 'loading' && mode !== undefined ? {
+        options: statusFilters.map((f) => ({ value: f, label: incomingPaymentStatusLabel(f, t) })),
+        value: statusFilter,
+        onChange: (v) => {
+          setStatusFilter(v as StatusFilter);
+          trackFilterApplied('status', statusFilters.length, 'incomingPayments');
+        },
+        ariaLabel: t('financeCopy.filterByStatus', 'Filter by status'),
+        semantics: 'tabs',
+      } : undefined}
+      filterBuilder={state !== 'loading' && !(embedded && !isDesktop) ? paymentFilters : undefined}
+      mobilePrimaryFilter={state !== 'loading' && embedded && !isDesktop ? paymentFilters : undefined}
       groupConfig={state !== 'loading' ? {
         label: t('finance:receivables.groupBy', 'Group by'),
         value: groupMode,
@@ -484,7 +491,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
       {/* Body */}
       {invoiceListError && <ListState
         variant="error"
-        title={t('finance:financeCopy.invoiceNumbersLoadFailed', "Couldn't load invoice numbers")}
+        title={t('finance:financeCopy.invoiceNumbersLoadFailed', 'Invoice numbers could not be loaded.')}
         onRetry={() => void refetchInvoiceList()}
       />}
       {state === 'loading' && (
@@ -494,7 +501,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
       {state === 'error' && (
         <ListState
           variant="error"
-          title={t('financeCopy.incomingPaymentsLoadFailed', "Couldn't load incoming payments")}
+          title={t('financeCopy.incomingPaymentsLoadFailed', 'Incoming payments could not be loaded.')}
           sub={t('financeCopy.theRequestFailedCheckYourConnectionAndTryAgain', "The request failed. Check your connection and try again.")}
           onRetry={() => refetch()}
         />
@@ -527,13 +534,12 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
           rowLabel={embedded ? (payment) => t('table.openRow', 'Open {{name}}', { name: receiptNumber(payment) ?? payment.customer_name ?? payment.id }) : undefined}
           mobileCardTitle={embedded ? (payment) => <span className="flex min-w-0 flex-col gap-0.5">
             <span className="min-w-0 truncate text-control font-semibold">{payment.customer_name ?? '—'}</span>
-            <span className="min-w-0 truncate record-id">{receiptNumber(payment) ?? '—'}</span>
-            <span className="text-control text-muted-foreground">{displayAllocations(payment, (id) => invoiceNumberById.get(id) ?? null)?.map((a) => a.invoice_number).join(' · ') || (payment.sales_invoice_id ? invoiceNumberById.get(payment.sales_invoice_id) : null) || '—'}</span>
+            <span data-testid="payment-card-code" className="min-w-0 truncate record-id text-xs font-normal text-muted-foreground">{receiptNumber(payment) ?? '—'}</span>
+            <span data-testid="payment-card-invoice" className="text-xs font-normal text-muted-foreground">{t('finance:receivables.invoiceColumn', 'Invoice')} {displayAllocations(payment, (id) => invoiceNumberById.get(id) ?? null)?.map((a) => a.invoice_number).join(' · ') || (payment.sales_invoice_id ? invoiceNumberById.get(payment.sales_invoice_id) : null) || '—'}</span>
           </span> : undefined}
           mobileCardDetails={embedded ? (payment) => {
-            const cancelled = displayStatus(payment) === 'Cancelled';
-            const statusLabel = incomingPaymentStatusLabel(displayStatus(payment), t);
-            const fallbackStatus = <StatusPill variant={cancelled ? salesInvoiceStatusVariant('Cancelled') : incomingPaymentStatusVariant(payment.status)}>{statusLabel}</StatusPill>;
+            const state = displayStatus(payment);
+            const fallbackStatus = <StatusPill dot variant={statusVariantOf('receipt', state)}>{incomingPaymentStatusLabel(state, t)}</StatusPill>;
             const receivedAmount = payment.received_amount ?? payment.amount;
             const total = payment.amount;
             // ponytail: wrap instead of overlap, same as the invoice cards.
@@ -659,8 +665,8 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
         </span> : undefined}
         icon={<Icon name="dollar" />}
         status={panelPayment ? odoo
-          ? <OdooReceiptStatus receipt={panelPayment} fallback={<StatusPill variant={displayStatus(panelPayment) === 'Cancelled' ? salesInvoiceStatusVariant('Cancelled') : incomingPaymentStatusVariant(panelPayment.status)}>{incomingPaymentStatusLabel(displayStatus(panelPayment), t)}</StatusPill>} />
-          : <StatusPill variant={displayStatus(panelPayment) === 'Cancelled' ? salesInvoiceStatusVariant('Cancelled') : incomingPaymentStatusVariant(panelPayment.status)}>{incomingPaymentStatusLabel(displayStatus(panelPayment), t)}</StatusPill>
+          ? <OdooReceiptStatus receipt={panelPayment} fallback={<StatusPill variant={statusVariantOf('receipt', displayStatus(panelPayment))}>{incomingPaymentStatusLabel(displayStatus(panelPayment), t)}</StatusPill>} />
+          : <StatusPill variant={statusVariantOf('receipt', displayStatus(panelPayment))}>{incomingPaymentStatusLabel(displayStatus(panelPayment), t)}</StatusPill>
           : undefined}
         headerActions={panelPayment ? <>
           <Button type="button" variant="outline" size="sm" onClick={openFullPayment}>{t('finance:receivables.openFullRecord', 'Open full page')}</Button>

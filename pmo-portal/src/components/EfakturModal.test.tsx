@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { openingFocusDone } from '@/test/openingFocus';
 import { describe, expect, it, vi } from 'vitest';
 import { EfakturModal } from './EfakturModal';
 import userEvent from '@testing-library/user-event';
@@ -27,7 +28,7 @@ describe('EfakturModal', () => {
     }));
   });
 
-  it('AC-EFK-004 accepts an empty e-Faktur on non-VAT documents and prevents future dates', () => {
+  it('AC-EFK-004 accepts an empty e-Faktur on non-VAT documents and prevents future dates', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(
       <EfakturModal
@@ -43,12 +44,33 @@ describe('EfakturModal', () => {
     expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
       'Record the number and its date together, or leave both empty for a non-VAT document.',
     );
+    await openingFocusDone();
     const date = screen.getByLabelText('e-Faktur date');
     const future = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);  // the organisation's (UTC) tomorrow
     fireEvent.change(screen.getByLabelText('e-Faktur number'), { target: { value: '010-01' } });
     fireEvent.change(date, { target: { value: future } });
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    // A wrong date is a format fault: Save stays on, and a press shows the message and moves focus to the field.
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
     expect(onSave).not.toHaveBeenCalled();
+    expect(date).toHaveAccessibleDescription(expect.stringContaining('cannot be in the future'));
+    await waitFor(() => expect(date).toHaveFocus());
+  });
+
+  it('a wrong number format keeps Save on; a press refuses it before any save and focuses the number', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<EfakturModal recordContext={<span>VI-1</span>} number={null} date={null} loading={false} onClose={vi.fn()} onSave={onSave} />);
+    await openingFocusDone();
+    const number = screen.getByLabelText('e-Faktur number');
+    fireEvent.change(number, { target: { value: 'ABC-1' } });
+    fireEvent.change(screen.getByLabelText('e-Faktur date'), { target: { value: '2026-10-01' } });
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(number).toHaveAccessibleDescription(expect.stringContaining('Use up to 32 digits'));
+    await waitFor(() => expect(number).toHaveFocus());
   });
 
   it('AC-EFK-004 bounds the controls: number at 32 characters, date picker at the organisation day', async () => {

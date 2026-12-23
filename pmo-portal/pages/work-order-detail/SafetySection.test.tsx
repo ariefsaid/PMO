@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 
 /** #2596 AC-DSF-018 (off = invisible) and FR-DSF-008 (a day worked without a record is flagged on the work-order page). */
-const h = vi.hoisted(() => ({ enabled: false, role: 'Engineer', days: [] as unknown[], args: [] as unknown[][] }));
+const h = vi.hoisted(() => ({ enabled: false, role: 'Engineer', days: [] as unknown[], args: [] as unknown[][], createDay: vi.fn() }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.enabled, isPending: false }) }));
 vi.mock('@/src/hooks/useSafetyDays', () => ({
   useSafetyWorkOrderDays: (...a: unknown[]) => ({ data: (h.args.push(a), h.days), isPending: false, isError: false, refetch: vi.fn() }),
-  useSafetyMutations: () => ({ createDay: { mutateAsync: vi.fn(), isPending: false } }),
+  useSafetyMutations: () => ({ createDay: { mutateAsync: h.createDay, isPending: false } }),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
 
@@ -89,6 +89,21 @@ describe('SafetySection', () => {
   });
 });
 
+describe('recording a safety day for a date after today', () => {
+  it('keeps the button on; a press shows the message at the field, focuses it and starts nothing', async () => {
+    h.enabled = true; h.role = 'Engineer';
+    renderIt();
+    const date = screen.getByLabelText('Date');
+    fireEvent.change(date, { target: { value: '2099-01-01' } });
+    const record = screen.getByTestId('safety-new-day');
+    expect(record).toBeEnabled();
+    fireEvent.click(record);
+    expect(h.createDay).not.toHaveBeenCalled();
+    expect(screen.getAllByText('The date cannot be after today.').length).toBeGreaterThan(0);
+    await waitFor(() => expect(date).toHaveFocus());
+  });
+});
+
 describe('SafetyTodayLink', () => {
   const today = formatCalendarDayInTimeZone(new Date(), getActiveLocale().timezone);
   const renderLink = () => render(
@@ -102,7 +117,17 @@ describe('SafetyTodayLink', () => {
     h.enabled = true;
     h.days = [{ work_date: today, day_id: 'd9', status: 'draft', version: 1, workers_present: 0, missing: [], complete: false }];
     renderLink();
-    expect(screen.getByTestId('safety-today')).toHaveTextContent("Today's safety record");
-    expect(screen.getByTestId('safety-today-open')).toHaveTextContent('Open');
+    expect(screen.getByTestId('safety-today')).toHaveTextContent("Safety today");
+    expect(screen.getByTestId('safety-today-open')).toHaveTextContent("Safety today");
+  });
+
+  it('draws the strip as one muted link, not a bordered card, and the link still opens or starts the record', () => {
+    h.enabled = true;
+    h.days = [{ work_date: today, day_id: 'd9', status: 'draft', version: 1, workers_present: 0, missing: [], complete: false }];
+    renderLink();
+    const strip = screen.getByTestId('safety-today');
+    expect(strip).not.toHaveAttribute('data-slot', 'card');
+    expect(strip).toContainElement(screen.getByTestId('safety-today-open'));
+    expect(screen.getByTestId('safety-today-open')).toHaveAccessibleName(/Draft/);
   });
 });

@@ -8,6 +8,7 @@ import { roleJobUser } from './support/roleJobUser';
 import { need, ok, ORG_ID, projectWithWorkOrders, runId, serviceClient } from './support/jobFixtures';
 import { inDays, orgToday } from './support/jobJourney';
 import { openWorkOrderArea } from './support/workOrderArea';
+import { openCostLedgerIfOffered } from './costLedger';
 
 test.setTimeout(120_000);
 const ENGINEER_ID = '00000000-0000-0000-0000-0000000000a4';
@@ -90,6 +91,7 @@ test('JOB-PC9 a project control manager rosters a crew and logs crane hours on a
   await page.getByTestId('wo-area-scope').locator('[data-near-viewport]').nth(1).scrollIntoViewIfNeeded();
   await expect(page.getByTestId('wo-crews-today')).toContainText(`${run} crew`, { timeout: 20_000 });
   await openWorkOrderArea(page, 'cost');
+  await openCostLedgerIfOffered(page);
   // Each cost record is one row: the machine's usage line, not its #3163 total row.
   const equipment = page.locator('tr', { hasText: run }).filter({ hasNotText: /: total/ });
   await expect(equipment).toContainText(run, { timeout: 20_000 });

@@ -106,7 +106,7 @@ describe('Work orders dashboard', () => {
     expect(entity).toBe('WorkOrders');
   });
 
-  it('AC-WOD-003 lists each work order with progress, direct cost against budget, billed and late, and opens it', () => {
+  it('AC-WOD-003 lists each work order with progress, direct cost against budget, billed and late, and opens it', async () => {
     h.state = { ...h.state, rows: [row({ late: 2, openSteps: 3 }), row({ id: 'w2', wo_number: 'WO-2', title: 'Fencing', status: 'Draft', project_name: 'Yard', progress: null, billing: null, cost: null })] };
     renderPage();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Work order');
@@ -114,10 +114,16 @@ describe('Work orders dashboard', () => {
     expect(within(first).getByText('40%')).toBeInTheDocument();
     expect(within(first).getByText(/Over budget by \$100/)).toBeInTheDocument();
     expect(within(first).getByTestId('wo-billed-w1')).toHaveTextContent('$1,000');
-    expect(within(first).getByText('$5,000')).toBeInTheDocument();
+    expect(within(first).queryByText('$5,000')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /columns/i }));
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Order value' }));
+    expect(within(rowFor('WO-1')).getByText('$5,000')).toBeInTheDocument();
     expect(within(first).getByTestId('wo-missing-w1')).toHaveTextContent('2 late');
-    expect(within(first).getByRole('link', { name: /Open WO-1/ })).toHaveAttribute('href', '/work-orders/w1');
+    await userEvent.keyboard('{Escape}');
     expect(within(rowFor('WO-2')).getByText('Draft')).toBeInTheDocument();
+    await userEvent.click(within(rowFor('WO-1')).getByRole('button', { name: 'Open WO-1 · Pipe laying' }));
+    const preview = await screen.findByRole('dialog', { name: 'Pipe laying' });
+    expect(within(preview).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', '/work-orders/w1');
   });
 
   it('AC-WOD-004 a role without the invoice or plan right sees no billed or cost figure', () => {
@@ -126,7 +132,9 @@ describe('Work orders dashboard', () => {
     expect(screen.queryByRole('columnheader', { name: 'Billed' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Direct cost' })).toBeNull();
     expect(screen.queryByText(/\$/)).toBeNull();
-    expect(screen.getByRole('tab', { name: 'Late' })).toBeInTheDocument();
+    // This role reads only some billing steps, so a late count would be a wrong number. The hidden line names it instead.
+    expect(screen.queryByTestId('work-orders-tile-late')).toBeNull();
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('6 figures hidden: order value, billed, left to bill, over budget, late, still missing.');
     expect(screen.queryByRole('button', { name: /over budget/ })).toBeNull();
   });
 
@@ -142,7 +150,7 @@ describe('Work orders dashboard', () => {
     h.state = { ...h.state, rows: [row({ wo_number: null, title: 'Unnumbered fencing' })] };
     renderPage();
     const first = rowFor('Unnumbered fencing');
-    expect(within(first).getByRole('link', { name: 'Open Unnumbered fencing' })).toBeInTheDocument();
+    expect(within(first).getByRole('button', { name: 'Open Unnumbered fencing' })).toBeInTheDocument();
     expect(within(first).queryByText(/not numbered/i)).toBeNull();
   });
 
@@ -163,11 +171,11 @@ describe('Work orders dashboard', () => {
 
   it('says so when there is none, and offers a retry on error', () => {
     const { unmount } = renderPage();
-    expect(screen.getByText('You have no work orders yet')).toBeInTheDocument();
+    expect(screen.getByText('No work orders yet.')).toBeInTheDocument();
     unmount();
     h.state = { ...h.state, isError: true };
     renderPage();
-    expect(screen.getByText("Couldn't load your work orders")).toBeInTheDocument();
+    expect(screen.getByText("Work orders couldn't load.")).toBeInTheDocument();
   });
 });
 

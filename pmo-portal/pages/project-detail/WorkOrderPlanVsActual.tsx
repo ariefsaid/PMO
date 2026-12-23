@@ -17,6 +17,8 @@ import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import {
   hoursVariance,
   planVariance,
+  wholeOrderPlanFigures,
+  isPlanPortion,
   type CostAmountLine,
   type PvaWorkOrder,
   type WorkOrderFigures,
@@ -81,7 +83,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
         <CardHead level={2} className="text-base">{title}</CardHead>
         <CardPad className="pt-0">
           {query.isError
-            ? <ListState variant="error" title={t('loadError', "Couldn't load plan vs actual")} retryLabel={t('retry', 'Try again')} onRetry={() => void query.refetch()} />
+            ? <ListState variant="error" title={t('loadError', 'Plan vs actual could not be loaded.')} retryLabel={t('retry', 'Try again')} onRetry={() => void query.refetch()} />
             : <ListState variant="loading" rows={3} />}
         </CardPad>
       </Card>
@@ -263,7 +265,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
     ({ text: marginText(m, currency), testId, tone: m.amount === null ? 'words' : m.amount.startsWith('-') && !/^-0(\.0+)?$/.test(m.amount) ? 'over' : undefined });
   const planShort = t('col.planShort', 'Plan');
   const actualShort = t('col.actualShort', 'Actual');
-  const diffShort = t('col.difference', 'Left or over');
+  const diffShort = t('col.difference', 'Difference');
   const legColumns = (leg: string) => [
     { key: `${leg}-plan`, label: planShort }, { key: `${leg}-actual`, label: actualShort }, { key: `${leg}-diff`, label: diffShort },
   ];
@@ -441,7 +443,8 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
         <WorkOrderPlanModal
           projectId={projectId}
           workOrder={planFor}
-          plans={data.plans.filter((p) => p.workOrderId === planFor.id && p.disciplineId === null && (p.sectionId ?? null) === null)}
+          plans={wholeOrderPlanFigures(data.plans, planFor.id)}
+          portions={data.plans.filter((p) => p.workOrderId === planFor.id && isPlanPortion(p))}
           onClose={() => setPlanFor(null)}
         />
       )}

@@ -32,6 +32,7 @@ delete it.
 | A brief's facts come from the tracker, and a decision ticket is not dispatched | `scripts/brief.mjs` |
 | A browser test run holds the shared lock | `.claude/hooks/browser-run-gate.sh` refuses a bare `playwright test` |
 | A reply does not end on work it could do now | The owner's stop hooks: a phrase check and a second reader (local to the owner's machine) |
+| A redesign covers the approved inventory | `scripts/check-ux-evidence.mjs` checks the target file, approval reference and every named capability. The independent reviewer verifies the actual decision. |
 | A redesign reaches the owner with its reference and its list | `scripts/screen-gallery.mjs` refuses a screen folder that lacks one |
 | Data goes through a typed repository | `check:typed-dals`, `check:shadow-types` |
 | New words on a screen are in both languages | `check:i18n`, `check:plain-words`, `check:locale-terms` |
@@ -44,10 +45,10 @@ delete it.
 
 | Rule | Who reads |
 |---|---|
-| A redesign visibly follows its reference | The chief of staff looks at the gallery, then the owner does |
+| A redesign visibly follows its reference | The owner approves the target picture before implementation. A fresh `bmad-review` compares it with the working screen |
 | A red test has a named cause before its fix | The reviewer of the diff (`code-review-and-quality`) |
 | Sign-in, permissions, RLS, tenancy and money get a security review | A fresh reviewer on the diff, and the change ships alone |
-| A role's job has a browser test that does the job | The chief of staff runs it before the work is reported |
+| A role's job has a browser test that does the job | The coordinator arranges test-box proof as the job role |
 | Dropping something from a screen needs the owner's words | The owner, on the keep/move/drop list |
 
 ## Rules that are text only

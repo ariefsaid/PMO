@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -22,6 +23,7 @@ const h = vi.hoisted(() => {
     ] as { id: string; name: string; code: string; project_manager_id: string }[],
     over: [] as OverContractRow[],
     list: { rows: [] as QcrListRow[], hasMore: false },
+    fixtureRows: null as QcrListRow[] | null,
     listArgs: { filter: {} as Record<string, string>, page: 0 },
     limit: null as number | null,
     builtInRoles: true,
@@ -35,7 +37,8 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/hooks/useQuantityChanges', () => ({
   useQuantityChangeRequests: (filter: Record<string, string>, page: number) => {
     h.listArgs = { filter, page };
-    return { ...h.listState, data: h.list };
+    const data = h.fixtureRows ? { rows: h.fixtureRows.slice(page * 50, (page + 1) * 50), hasMore: h.fixtureRows.length > (page + 1) * 50 } : h.list;
+    return { ...h.listState, data };
   },
   useOverContract: () => ({ ...h.overState, data: h.over }),
   useQuantityChangeLimit: () => ({ data: h.limit }),
@@ -58,6 +61,7 @@ vi.mock('./RaiseQuantityChangeDialog', () => ({
 
 import { removeBuilderFilter } from '../__tests__/projectFilterBuilder.helpers';
 import QuantityChanges from './QuantityChanges';
+import { pickView } from '@/src/test/pickView';
 
 const overRow = (o: Partial<OverContractRow> = {}): OverContractRow => ({
   boq_item_id: 'b1', item_code: 'EXC', description: 'Excavation', unit: 'm3', rate: 50000, earning_basis: 'unit_rate',
@@ -88,6 +92,7 @@ beforeEach(() => {
   h.approverState = { isError: false, isPending: false, refetch: vi.fn() };
   h.over = [];
   h.list = { rows: [], hasMore: false };
+  h.fixtureRows = null;
   h.limit = null;
   h.listState = { isPending: false, isError: false, refetch: vi.fn() };
   h.overState = { isPending: false, isError: false, refetch: vi.fn() };
@@ -95,6 +100,21 @@ beforeEach(() => {
 });
 
 describe('QuantityChanges hub', () => {
+  it('filters requests, pages forward and back, and opens a request', async () => {
+    h.fixtureRows = Array.from({ length: 51 }, (_, i) => listRow({ id: `q${i}`, status: 'approved', work_order_label: `Journey ${String(i).padStart(2, '0')}` }));
+    render(<QueryClientProvider client={qc()}><MemoryRouter initialEntries={['/quantity-changes']}><ToastProvider><Routes>
+      <Route path="/quantity-changes" element={<QuantityChanges />} />
+      <Route path="/quantity-changes/:id" element={<p>Request record</p>} />
+    </Routes></ToastProvider></MemoryRouter></QueryClientProvider>);
+    const user = userEvent.setup();
+    await pickView(/^Status$/, 'Approved');
+    await waitFor(() => expect(h.listArgs.filter).toEqual({ status: 'approved' }));
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('link', { name: 'Journey 50' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    await user.click(screen.getByRole('link', { name: 'Journey 00' }));
+    expect(screen.getByText('Request record')).toBeInTheDocument();
+  });
   it('explains that saved reviewer roles are inactive while built-in roles are off', () => {
     h.role = 'Admin';
     h.builtInRoles = false;
@@ -109,14 +129,15 @@ describe('QuantityChanges hub', () => {
   it('a role that may not raise sees no New request button and no limit section', () => {
     h.role = 'Engineer';
     view();
+    expect(screen.queryByText('Bulk decisions are unavailable. Review each item separately.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New request' })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('qcr-limit')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Request limit' })).not.toBeInTheDocument();
   });
 
   it('a Finance sees New request; only an Admin sees the request limit', () => {
     view();
     expect(screen.getByRole('button', { name: 'New request' })).toBeInTheDocument();
-    expect(screen.queryByTestId('qcr-limit')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Request limit' })).not.toBeInTheDocument();
   });
 
   it('opening New request offers the raise dialog wired to navigate to the new draft', async () => {
@@ -188,7 +209,11 @@ describe('QuantityChanges hub', () => {
     const save = screen.getByRole('button', { name: 'Save forecast' });
     expect(save).toBeDisabled();
     await user.type(screen.getByLabelText(/Expected final quantity/), '0');
-    expect(save).toBeDisabled();
+    expect(save).toBeEnabled(); // a wrong format never disables the primary: the press shows the message and sends nothing
+    await user.click(save);
+    expect(screen.getByLabelText(/Expected final quantity/)).toHaveAccessibleDescription(/Enter a quantity above 0/);
+    await waitFor(() => expect(screen.getByLabelText(/Expected final quantity/)).toHaveFocus());
+    expect(h.m.recordForecast.mutateAsync).not.toHaveBeenCalled();
     await user.clear(screen.getByLabelText(/Expected final quantity/));
     await user.type(screen.getByLabelText(/Expected final quantity/), '1050.5');
     await user.type(screen.getByLabelText('Note'), 'Rain delay');
@@ -197,7 +222,9 @@ describe('QuantityChanges hub', () => {
     expect(screen.queryByText('Forecast quantity at completion')).not.toBeInTheDocument();
   });
 
-  it('the forecast dialog takes a decimal comma, names a pasted word as invalid and saves the corrected figure', async () => {
+  it('the forecast dialog takes a decimal comma in Indonesian, names a pasted word as invalid and saves the corrected figure', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
     h.over = [overRow()];
     const user = userEvent.setup();
     view('/quantity-changes?project=p1');
@@ -205,12 +232,37 @@ describe('QuantityChanges hub', () => {
     const field = screen.getByLabelText(/Expected final quantity/);
     await user.click(field);
     await user.paste('about 1050');
-    expect(screen.getByRole('button', { name: 'Save forecast' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save forecast' })).toBeEnabled();
     expect(screen.getByText(/Enter a quantity above 0, up to 3 decimals/)).toBeInTheDocument();
     await user.clear(field);
     await user.paste('1050,5');
     await user.click(screen.getByRole('button', { name: 'Save forecast' }));
     await waitFor(() => expect(h.m.recordForecast.mutateAsync).toHaveBeenCalledWith({ boqItemId: 'b1', quantity: '1050.5', note: null }));
+  });
+
+  it.each([['id-ID', '1.050', '1050'], ['id-ID', '1.050,5', '1050.5'], ['en-US', '1,050.5', '1050.5']])('%s: a forecast typed "%s" is sent as %s', async (numberLocale, typed, sent) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    h.over = [overRow()];
+    const user = userEvent.setup();
+    view('/quantity-changes?project=p1');
+    await user.click(screen.getByRole('button', { name: 'Record forecast' }));
+    await user.type(screen.getByLabelText(/Expected final quantity/), typed);
+    await user.click(screen.getByRole('button', { name: 'Save forecast' }));
+    await waitFor(() => expect(h.m.recordForecast.mutateAsync).toHaveBeenCalledWith({ boqItemId: 'b1', quantity: sent, note: null }));
+  });
+
+  it.each([['id-ID', '1050.5'], ['en-US', '1.050,5']])('%s: a forecast typed in the other convention ("%s") is refused', async (numberLocale, typed) => {
+    setActiveLocale({ locale: numberLocale === 'id-ID' ? 'id' : 'en', numberLocale, timezone: 'Asia/Jakarta' });
+    onTestFinished(() => resetActiveLocale());
+    h.over = [overRow()];
+    const user = userEvent.setup();
+    view('/quantity-changes?project=p1');
+    await user.click(screen.getByRole('button', { name: 'Record forecast' }));
+    await user.type(screen.getByLabelText(/Expected final quantity/), typed);
+    await user.click(screen.getByRole('button', { name: 'Save forecast' }));
+    expect(screen.getByText('Enter a quantity above 0, up to 3 decimals.')).toBeInTheDocument();
+    expect(h.m.recordForecast.mutateAsync).not.toHaveBeenCalled();
   });
 
   it('a refused forecast shows the classifier words in the dialog', async () => {
@@ -233,6 +285,12 @@ describe('QuantityChanges hub', () => {
     expect(screen.getByTestId('qcr-list')).toHaveTextContent('Pat PM');
   });
 
+  it('places the settled request count in the shared toolbar', () => {
+    h.list = { rows: [listRow()], hasMore: false };
+    view();
+    expect(within(screen.getByTestId('qcr-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('1 request');
+  });
+
   it('no requests yet shows the empty sentence', () => {
     view();
     expect(screen.getByText('No quantity change requests yet')).toBeInTheDocument();
@@ -242,7 +300,7 @@ describe('QuantityChanges hub', () => {
     h.listState = { isPending: false, isError: true, refetch: vi.fn() };
     const user = userEvent.setup();
     view();
-    expect(screen.getByText("Couldn't load requests")).toBeInTheDocument();
+    expect(screen.getByText('Requests could not be loaded.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(h.listState.refetch).toHaveBeenCalledTimes(1);
   });
@@ -258,10 +316,9 @@ describe('QuantityChanges hub', () => {
   });
 
   it('the status pills narrow the list query', async () => {
-    const user = userEvent.setup();
     view();
     // The block's view pills are toggle buttons (no tabpanel behind them).
-    await user.click(screen.getByRole('button', { name: /^Approved/i }));
+    await pickView(/^Status$/, 'Approved');
     await waitFor(() => expect(h.listArgs.filter).toEqual({ status: 'approved' }));
   });
 
@@ -273,41 +330,11 @@ describe('QuantityChanges hub', () => {
     await waitFor(() => expect(h.listArgs.filter).toEqual({}));
   });
 
-  it('the Admin limit refuses a non-positive number in place and saves a valid one', async () => {
+  it('offers the Admin a link to the request limit settings', () => {
     h.role = 'Admin';
-    const user = userEvent.setup();
     view();
-    const save = screen.getByRole('button', { name: 'Save limit' });
-    expect(save).toBeDisabled();
-    await user.type(screen.getByLabelText('Limit per work order'), '0');
-    expect(screen.getByText('A whole number of 1 or more')).toBeInTheDocument();
-    expect(save).toBeDisabled();
-    await user.clear(screen.getByLabelText('Limit per work order'));
-    await user.type(screen.getByLabelText('Limit per work order'), '5');
-    await user.click(save);
-    await waitFor(() => expect(h.m.setLimit.mutateAsync).toHaveBeenCalledWith(5));
-  });
-
-  it('clearing the field saves the null limit', async () => {
-    h.role = 'Admin';
-    h.limit = 5;
-    const user = userEvent.setup();
-    view();
-    const field = screen.getByLabelText('Limit per work order');
-    expect(field).toHaveValue('5');
-    await user.clear(field);
-    await user.click(screen.getByRole('button', { name: 'Save limit' }));
-    await waitFor(() => expect(h.m.setLimit.mutateAsync).toHaveBeenCalledWith(null));
-  });
-
-  it('a refused limit save warns through the classifier', async () => {
-    h.role = 'Admin';
-    h.m.setLimit.mutateAsync.mockRejectedValue(new Error('boom'));
-    const user = userEvent.setup();
-    view();
-    await user.type(screen.getByLabelText('Limit per work order'), '5');
-    await user.click(screen.getByRole('button', { name: 'Save limit' }));
-    expect(await screen.findAllByText('Update failed').then((x) => x.length)).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'Request limit' })).toHaveAttribute('href', '/administration/quantity-limit');
+    expect(screen.getByTestId('qcr-limit-link')).toContainElement(screen.getByRole('link', { name: 'Request limit' }));
   });
 
   it('AC-CHR-010 the Admin ticks a reviewer role and saves the list; a non-Admin sees no control', async () => {
@@ -345,4 +372,9 @@ describe('QuantityChanges hub', () => {
     expect(screen.queryByRole('button', { name: 'Save reviewer roles' })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Executive' })).not.toBeInTheDocument();
   });
+});
+
+it('draws no bulk decision line on a list whose rows cannot be selected', () => {
+  view();
+  expect(screen.queryByText('Bulk decisions are unavailable. Review each item separately.')).not.toBeInTheDocument();
 });

@@ -58,7 +58,7 @@ describe('StockDocuments (AC-STK-032)', () => {
     unmount();
     documents.list.mockRejectedValueOnce(new AppError('boom'));
     renderPage();
-    expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
     documents.list.mockResolvedValue([doc(1)]);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByText('ISS-1')).toBeInTheDocument();
@@ -124,7 +124,7 @@ describe('StockDocuments (AC-STK-032)', () => {
     renderPage();
     await screen.findByText('ISS-1');
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(await screen.findByText("Couldn't load more documents")).toBeInTheDocument();
+    expect(await screen.findByText('More documents could not be loaded.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('ISS-51')).toBeInTheDocument();
   });

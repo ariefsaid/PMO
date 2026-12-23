@@ -12,18 +12,19 @@ import { Avatar } from '@/src/components/blocks/Avatar';
 import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { useProcurementItemEligibility } from '@/src/hooks/useProcurementItemEligibility';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
+import { safeTrack, trackJobDone, trackJobStarted, trackJobStartedOnce, cancelJobStarted } from '@/src/lib/analytics';
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FigureScope } from '@/src/components/blocks/figures';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
-import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
 import { CompanyNameLink } from '@/src/components/blocks/CompanyNameLink';
-import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
+import { metaLine } from '@/src/lib/ui/metaLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
-import { RecordMenu, type RecordMenuItem } from '@/src/components/templates/RecordMenu';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
+import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { Combobox, TextArea } from '@/src/components/blocks/fields';
@@ -45,8 +46,7 @@ import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import RentalCheckHistory from './equipment/RentalCheckHistory';
 import RentalPanel from '@/src/components/procurement/RentalPanel';
 import { mayDecideRoutedApproval, approvalRouteNote, approverName } from '@/src/lib/procurement/approvalRoute';
-import { waitingForText } from '@/src/lib/approvals/waitingFor';
-import { useOperationalWaitingRoute, operationalWaitingForText } from '@/src/hooks/useOperationalWaitingRoute';
+import { useOperationalWaitingRoute } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { withTabSwitchNavState } from '@/src/lib/tabSwitchNav';
 import { useAuth } from '@/src/auth/useAuth';
@@ -83,10 +83,10 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useAgentContextPublisher } from '@/src/lib/agent/context/useAgentContext';
 import { useListReturn } from '@/src/hooks/useListReturn';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
+import { RecordHistoryLink } from '@/src/components/history/RecordHistoryLink';
 import { RecordHistory } from '@/src/components/history/RecordHistory';
 import { ProcurementOverview } from './procurement/ProcurementOverview';
 import { PanelCard } from '@/src/components/blocks/PanelCard';
-import { Card, CardContent } from '@/src/components/shadcn/card';
 import { RecordCaptureForm, type CreateRecordInput, type RecordKind } from './procurement/RecordCaptureForm';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
 import { PANEL_VISIBLE_STATUSES } from '@/src/lib/procurement/computeBudgetSignal';
@@ -150,6 +150,9 @@ const RunOnMount: React.FC<{ run: () => void }> = ({ run }) => {
 
 
 type TimelineWithOrdersProps = React.ComponentProps<typeof ProcurementTimeline>;
+/** ENG-5 (partly): a requester sees their request past Draft. Start and done in one step. */
+const trackRequestSeen = () => safeTrack(() => { trackJobStarted('ENG-5'); trackJobDone('ENG-5'); });
+
 const TimelineWithOrders: React.FC<TimelineWithOrdersProps> = (props) => {
   const p = props.procurement;
   const records = [...(p.purchase_requests ?? []), ...(p.purchase_orders ?? []), ...(p.receipts ?? []), ...(p.invoices ?? [])];
@@ -251,7 +254,6 @@ const ProcurementDetails: React.FC = () => {
   const [showCreateVI, setShowCreateVI] = useState(false);
   const [captureKind, setCaptureKind] = useState<RecordKind | null>(null);
   const [autoOpenFirstDocument, setAutoOpenFirstDocument] = useState<RecordKind | null>(null);
-  const isNarrow = useIsNarrow();
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(tabParam === 'history');
   const quoteAutoOpen = useRef(false);
@@ -275,6 +277,14 @@ const ProcurementDetails: React.FC = () => {
   useEffect(() => {
     if (captureKind === null && !showCreateGR && !showCreateVI && !showVICapture) setCaptureDirty(false);
   }, [captureKind, showCreateGR, showCreateVI, showVICapture]);
+  // Job starts: PUR-1 RFQ capture, PUR-3 purchase order capture, PUR-4 goods receipt form, PUR-5 invoice capture.
+  useEffect(() => {
+    if (captureKind === 'payment') safeTrack(() => trackJobStartedOnce('AP-2'));
+    if (captureKind === 'rfq') safeTrack(() => trackJobStarted('PUR-1'));
+    if (captureKind === 'purchase_order') safeTrack(() => trackJobStarted('PUR-3'));
+  }, [captureKind]);
+  useEffect(() => { if (showCreateGR) safeTrack(() => trackJobStarted('PUR-4')); }, [showCreateGR]);
+  useEffect(() => { if (showVICapture || showCreateVI) safeTrack(() => trackJobStarted('PUR-5')); }, [showVICapture, showCreateVI]);
   const erpOrphanQuery = useErpOrphans(undefined, { enabled: linkDialogOpen });
 
   // FR-AXP-021 (Track C): publish the loaded record to the live agent context so a
@@ -331,7 +341,11 @@ const ProcurementDetails: React.FC = () => {
     guardHistory: true,
     onBlocked: (leave) => setPendingCaptureLeave(() => leave),
   });
+  const paymentCaptureSaved = useRef(false);
+  useEffect(() => () => { safeTrack(() => cancelJobStarted('AP-2')); }, [procurementId]);
   const closeCapture = () => {
+    if (captureKind === 'payment' && !paymentCaptureSaved.current) safeTrack(() => cancelJobStarted('AP-2'));
+    paymentCaptureSaved.current = false;
     setCaptureDirty(false);
     setCaptureKind(null);
   };
@@ -428,7 +442,7 @@ const ProcurementDetails: React.FC = () => {
         <BackBar label={t('procurementDetail.backToProcurement', 'Procurement')} phoneOnly onBack={goBack} />
         <ListState
           variant="error"
-          title={t('procurementDetail.error.title', "Couldn't load procurement")}
+          title={t('procurementDetail.error.title', 'Procurement could not be loaded.')}
           sub={t('procurementDetail.error.sub', 'Something went wrong fetching the procurement details.')}
           onRetry={() => detailQuery.refetch()}
         />
@@ -519,26 +533,31 @@ const ProcurementDetails: React.FC = () => {
   // role allows it, this project's own manager, an Admin) — not every Finance/Executive. The viewer who can record it
   // already has that action, so the line is for everyone else. Pending says nothing; a failed read offers a retry.
   const canReceiveHere = receives;
-  const receiptWaitingNote = p.status === 'Ordered' && !canReceiveHere
-    ? receiptWaiting.isError
-      ? <button type="button" onClick={() => void receiptWaiting.refetch()} className="font-medium text-primary-text hover:underline">
-          {t('ui.listState.retry', 'Retry')}
-        </button>
-      : operationalWaitingForText(receiptWaiting.data, t, { roleLabel, empty: 'none' })
-    : null;
-  const waitingNote = p.status === 'Requested' && isRequester
-    ? waitingForText({
-        names: (requestedRoute?.approvers ?? []).map((approver) => approverName(approver, t)),
-        role: requestedRoute?.route === 'admin' ? t('waitingList:waitingFor.roleAdmin', 'Admin')
-          : requestedRoute?.route === 'org' ? t('waitingList:waitingFor.roleOrg', 'senior approver')
-          : requestedRoute?.route === 'project' ? t('waitingList:waitingFor.roleProject', 'project approver')
-          : t('waitingList:waitingFor.roleFlat', 'project manager or Finance'),
-      }, t)
-    : p.status === 'Ordered'
-      ? receiptWaitingNote
-      : p.status === 'Vendor Invoiced' && !actionFor('Paid')
-        ? t('procurementRecord:waiting.payment', 'Payment: waiting for Finance')
-        : null;
+  // The held line: the people the database names for the open step (the route for a request, the receipt list for an ordered
+  // purchase), the requester of a draft, Finance for a bill waiting for payment. No other state names a holder, so none shows a line.
+  const orJoin = t('waitingList:waitingFor.or', ' or ');
+  const holderPeople = (names: string[], role?: string | null) => [names.join(orJoin), role].filter(Boolean).join(', ');
+  const receiptNames = [...new Set((receiptWaiting.data?.approvers ?? []).map((person) => person.name.trim()).filter(Boolean))];
+  const receiptRoles = [...new Set((receiptWaiting.data?.approvers ?? []).map((person) => (person.role ? roleLabel(person.role) : '')).filter(Boolean))];
+  let holderProps: RecordHolderLineProps | null = null;
+  if (p.status === 'Draft' && p.requested_by?.full_name) {
+    holderProps = { holder: p.requested_by.full_name, next: t('procurementRecord:holder.nextSubmit', 'submit it for approval.') };
+  } else if (p.status === 'Requested') {
+    const route = requestedRoute;
+    const who = holderPeople((route?.approvers ?? []).map((approver) => approverName(approver, t)),
+      route?.route === 'admin' ? t('waitingList:waitingFor.roleAdmin', 'Admin')
+        : route?.route === 'org' ? t('waitingList:waitingFor.roleOrg', 'senior approver')
+        : route?.route === 'project' ? t('waitingList:waitingFor.roleProject', 'project approver')
+        : t('waitingList:waitingFor.roleFlat', 'project manager or Finance'));
+    holderProps = { holder: who, next: t('procurementRecord:holder.nextDecide', 'approve it or return it.'), whoCanAct: routeAllows ? null : who };
+  } else if (p.status === 'Ordered' && !canReceiveHere) {
+    holderProps = receiptWaiting.isError ? { state: 'failed', onRetry: () => void receiptWaiting.refetch() }
+      : receiptNames.length > 0 ? { holder: holderPeople(receiptNames, receiptRoles.join(orJoin)), next: t('procurementRecord:holder.nextReceive', 'record the receipt.') } : null;
+  } else if (p.status === 'Vendor Invoiced' && !actionFor('Paid')) {
+    holderProps = { holder: t('procurementRecord:holder.finance', 'Finance'), next: t('procurementRecord:holder.nextPay', 'pay it.') };
+  } else if (p.status === 'Paid' || p.status === 'Cancelled') {
+    holderProps = {};
+  }
   // AC-IXD-PROC-004 (PROC-004): the chosen quote that backs the "Selected quote" tile + the
   // QuotationsSection row pill. Centralized in components/procurement.ts so the binding holds
   // from the `Quote Selected` state onward through Paid — preferring the RPC's is_selected flag,
@@ -672,11 +691,23 @@ const ProcurementDetails: React.FC = () => {
   // over the shared name links' own font-medium). From sm up each item is whole and carries its own
   // aria-hidden '·' BEFORE it (never after), so a wrapped line can't end on a dot; below sm items stack.
   const meta = [
-    p.project?.name ? <ProjectNameLink key="proj" projectId={p.project_id} name={projectDisplayName(p.project)} legalName={p.project.name} className="text-primary-text underline underline-offset-4" /> : null,
-    !maySeePrices ? null : p.vendor?.name ? <CompanyNameLink key="supplier" companyId={p.vendor_id} name={p.vendor.name} /> : <span key="supplier-missing" className="inline-flex items-center gap-1.5">{t('procurementRecord:status.supplierNotChosen', 'Supplier not chosen yet')}
-      {canSetVendorAsBuyer && <Button variant="outline" size="sm" data-testid="buyer-set-supplier" onClick={() => { setTab('files'); setSelectedVendorId(null); setVendorPickerOpen(true); }}>{t('bupot.setVendor', 'Set supplier')}</Button>}</span>,
     p.requested_by?.full_name ? <span key="req" className="inline-flex items-center gap-1.5"><Avatar name={p.requested_by.full_name} decorative /><span>{t('procurementRecord:meta.raisedBy', 'Raised by')} {p.requested_by.full_name}</span></span> : null,
   ].filter((part): part is React.ReactElement => part !== null);
+
+  // The key facts of the header: the project, the supplier and the total. A figure the viewer's role cannot see is not drawn
+  // and is named once in the hidden-figure line.
+  const keyFacts: PageStat[] = [
+    ...(p.project?.name ? [{ label: t('procurementRecord:facts.project', 'Project'), value: <ProjectNameLink projectId={p.project_id} name={projectDisplayName(p.project)} legalName={p.project.name} className="text-primary-text underline underline-offset-4" /> }] : []),
+    !maySeePrices
+      ? { label: t('procurementRecord:facts.supplier', 'Supplier'), value: null, state: 'hidden' as const }
+      : { label: t('procurementRecord:facts.supplier', 'Supplier'), value: p.vendor?.name ? <CompanyNameLink companyId={p.vendor_id} name={p.vendor.name} /> : <span className="inline-flex flex-wrap items-center gap-1.5">{t('procurementRecord:status.supplierNotChosen', 'Supplier not chosen yet')}
+        {canSetVendorAsBuyer && <Button variant="outline" size="sm" data-testid="buyer-set-supplier" onClick={() => { setTab('files'); setSelectedVendorId(null); setVendorPickerOpen(true); }}>{t('bupot.setVendor', 'Set supplier')}</Button>}</span> },
+    !maySeePrices
+      ? { label: t('procurementRecord:facts.total', 'Total value'), value: null, state: 'hidden' as const }
+      : p.total_value == null
+        ? { label: t('procurementRecord:facts.total', 'Total value'), value: null, state: 'unknown' as const }
+        : { label: t('procurementRecord:facts.total', 'Total value'), figure: true, value: <span data-testid="procurement-total-fact">{formatCurrency(Number(p.total_value), p.currency)}</span> },
+  ];
 
   const detailRows = procurementDetailRows(p, t, linkedDocs.length);
 
@@ -714,7 +745,7 @@ const ProcurementDetails: React.FC = () => {
     if (captureKind === 'purchase_request') return recordMutations.createPurchaseRequest.mutateAsync(input as Parameters<typeof recordMutations.createPurchaseRequest.mutateAsync>[0]);
     if (captureKind === 'rfq') return recordMutations.createRfq.mutateAsync(input as Parameters<typeof recordMutations.createRfq.mutateAsync>[0]);
     if (captureKind === 'purchase_order') return recordMutations.createPurchaseOrder.mutateAsync(input as Parameters<typeof recordMutations.createPurchaseOrder.mutateAsync>[0]);
-    if (captureKind === 'payment') return recordMutations.createPayment.mutateAsync(input as Parameters<typeof recordMutations.createPayment.mutateAsync>[0]);
+    if (captureKind === 'payment') return recordMutations.createPayment.mutateAsync(input as Parameters<typeof recordMutations.createPayment.mutateAsync>[0]).then((result) => { paymentCaptureSaved.current = true; return result; });
     return Promise.resolve(undefined);
   };
   const busyCapturing = captureKind === 'purchase_request' ? recordMutations.createPurchaseRequest.isPending
@@ -781,7 +812,8 @@ const ProcurementDetails: React.FC = () => {
   ];
   const cancelAction = actionFor('Cancelled');
   const moreMenuItems: RecordMenuItem[] = [
-    ...(isNarrow ? recordMenuItems : []),
+    ...recordMenuItems,
+    ...(mainAction && poPrintEnabled && primaryPo ? [{ key: 'print-po', label: t('procurement:purchaseOrderPrint.printAction', 'Print purchase order'), onSelect: () => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`), testId: 'print-purchase-order' }] : []),
     ...(canEditHeader ? [{ key: 'edit-header', testId: 'edit-header', label: t('procurementRecord:editDetails', 'Edit details'), onSelect: () => setHeaderEditOpen(true) }] : []),
     { key: 'history', label: t('procurementRecord:timeline.fullHistory', 'Full history'), onSelect: () => { setHistoryOpen(true); setTab('overview'); } },
     ...secondaryTransitionActions.map((action) => ({ key: `to-${action.to}`, label: action.label, onSelect: () => onActionClick(action) })),
@@ -798,7 +830,6 @@ const ProcurementDetails: React.FC = () => {
   const approvalNote = mainAction?.to === 'Approved' && <TextArea key="approval-note" label={t('procurementRecord:approval.note', 'Approval note (optional)')} data-testid="procurement-notes-input" value={notesInput} onChange={setNotesInput} rows={2} wrapperClassName="max-w-xl" />;
   const headerNotes = [
     mutationError && <StatusNotice tone="error" subtle role="alert" key="error" data-testid="procurement-mutation-error">{mutationError}</StatusNotice>,
-    waitingNote && <p key="waiting" data-testid="procurement-waiting" className="text-control text-muted-foreground">{waitingNote}</p>,
     !decidesHere && approverLimitLine && <p key="limit" className="font-medium">{approverLimitLine}</p>,
     !decidesHere && decisionContextNote && <p key="sod" data-testid="sod-ready-hint">{decisionContextNote}</p>,
     isDraft && p.items.length === 0 && mainAction?.to === 'Requested' && <p key="gate" data-testid="line-items-gate">{t('procurementRecord:gate.addLineItem', 'Add at least one line item before submitting.')}</p>,
@@ -818,7 +849,6 @@ const ProcurementDetails: React.FC = () => {
         <span>{decisionLine.map((part, i) => <React.Fragment key={i}>{i > 0 && ' · '}<span>{part}</span></React.Fragment>)}</span>
       </p>}
       {approvalNote}
-      {!isNarrow && returnAction && <Button variant="outline" size="sm" onClick={() => onActionClick(returnAction)}><Icon name="back" />{returnAction.label}</Button>}
     </div>
   ) : null;
   const budgetImpact = maySeePrices && p.total_value != null && requestStage && p.project_id ? <DecisionSupportPanel
@@ -836,7 +866,7 @@ const ProcurementDetails: React.FC = () => {
     <div data-first-content="ready">
       <RecordHeader name={p.title} status={<ProcurementStatusPill status={p.status} />} />
       {linkedErpQuery.isError
-        ? <ListState variant="error" title={t('procurement:linkedDocuments.error', "Couldn't load linked accounting documents")} onRetry={() => void linkedErpQuery.refetch()} />
+        ? <ListState variant="error" title={t('procurement:linkedDocuments.error', 'Linked accounting documents could not be loaded.')} onRetry={() => void linkedErpQuery.refetch()} />
         : <ListState variant="loading" rows={4} />}
     </div>
   );
@@ -860,9 +890,10 @@ const ProcurementDetails: React.FC = () => {
     <RecordShell
       headerCard
       parentInBreadcrumb
+      backOnPhone
       trail={trail}
-      header={<RecordHeader panelInset name={p.title} status={<ProcurementStatusPill status={p.status} />} meta={<>{maySeePrices ? p.vendor?.name : null}{' '}<time dateTime={p.updated_at}>{t('ui:recordShell.updated', 'Updated {{when}}', { when: formatRelativeTime(p.updated_at) })}</time></>}>
-        {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
+      header={<RecordHeader panelInset name={p.title} status={<ProcurementStatusPill status={p.status} />} meta={<>{p.code && <span className="record-id">{p.code} </span>}{maySeePrices ? p.vendor?.name : null}{' '}<time dateTime={p.updated_at}>{t('ui:recordShell.updated', 'Updated {{when}}', { when: formatRelativeTime(p.updated_at) })}</time></>}>
+        {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} hideSupplierName={!maySeePrices} />}
       </RecordHeader>}
       items={procTabs.filter((item) => item.value === 'overview' || item.value === 'files')}
       value={inspectionTab}
@@ -895,7 +926,7 @@ const ProcurementDetails: React.FC = () => {
         ) : (
           <RecordStack>
             <TimelineWithOrders procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer={isEngineer} canWriteFiles={false} uploadedById={currentUserId} onFullHistory={() => setHistoryOpen((open) => !open)} />
-            {historyOpen && <RecordSection title={t('procurementRecord:timeline.fullHistory', 'Full history')}><RecordHistory entityType="procurement" entityId={p.id} includeChildren /></RecordSection>}
+            {historyOpen && <RecordSection title={t('procurementRecord:timeline.fullHistory', 'Full history')}><RecordHistory entityType="procurement" entityId={p.id} includeChildren hideAmounts={!maySeePrices} /></RecordSection>}
           </RecordStack>
         )}
       </div>
@@ -904,44 +935,32 @@ const ProcurementDetails: React.FC = () => {
 
   // The header is compact, as its models are: name, status, one meta line and the actions. Everything else that used to
   // sit inside it now sits under it (the stage row, the notes that gate its actions, the decision) or in the side column.
-  const followUp = <FollowUpTaskButton type="procurement" recordId={p.id} projectId={p.project_id} defaultName={p.po_number ?? p.pr_number ?? p.title} finished={p.status === 'Paid' || p.status === 'Cancelled'} />;
   const procurementHeader = (
-    <RecordHeader
-      panelInset
-      icon={null}
-      name={p.title}
-      recordNumber={p.code}
-      statusBelowMetaOnMobile
-      status={
-        <span data-testid="procurement-status-badge" data-status={p.status}>
-          <ProcurementStatusPill status={p.status} />
-        </span>
-      }
-      // Each later item carries its dot before it in a fixed 16px slot; the row is shifted left by one slot inside a
-      // clipping wrapper, so the dot that starts a wrapped line falls outside it and no line begins with "·".
-      meta={meta.length ? <span className="block overflow-hidden"><span data-testid="record-meta" className="flex flex-col gap-y-1 sm:-ml-4 sm:flex-row sm:flex-wrap sm:items-center [&_a]:font-normal">{meta.map((part, i) => <span key={part.key} className={i === 0 ? 'sm:whitespace-nowrap sm:pl-4' : 'sm:whitespace-nowrap'}>{i > 0 && <span data-meta-dot aria-hidden="true" className="hidden w-4 text-center text-muted-foreground sm:inline-block">·</span>}{part}</span>)}</span></span> : undefined}
-      actions={!isNarrow ? <>
-        {poPrintEnabled && primaryPo && <span data-testid="procurement-po-print"><span data-testid="print-purchase-order"><Button variant={mainAction ? "outline" : "primary"} size="sm" data-testid="print-purchase-order-inline" onClick={() => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`)}>{t('procurement:purchaseOrderPrint.printAction', 'Print purchase order')}</Button></span></span>}
-        {followUp}
-        <RecordMenu items={recordMenuItems} label={t('procurementRecord:recordAnother', 'Record another document')} ariaLabel={t('procurementRecord:recordMenu', 'Record another document')} />
-      </> : undefined}
-      // B4: below 640px the phone action bar owns the one filled main action and the menu.
-      // Approval evidence and the optional note remain in the decision band.
-      primaryAction={mainAction && !isNarrow ? (
-        <Button variant="primary" size="sm" disabled={mainAction.to === 'Requested' && p.items.length === 0} onClick={clickMainAction}><Icon name={mainActionIcon(mainAction.to)} />{mainAction.label}</Button>
-      ) : undefined}
-      menuItems={mainAction && isNarrow ? undefined : moreMenuItems}
-      menuLabel={t('procurementRecord:moreActions', 'More procurement actions')}
-    >
-      {/* A phone has no room beside the name: the follow-up action sits under the meta line, inside the header. */}
-      {isNarrow ? <div>{followUp}{poPrintEnabled && primaryPo && <span data-testid="procurement-po-print"><span data-testid="print-purchase-order"><Button variant={mainAction ? "outline" : "primary"} size="sm" data-testid="print-purchase-order-inline" onClick={() => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`)}>{t('procurement:purchaseOrderPrint.printAction', 'Print purchase order')}</Button></span></span>}</div> : null}
-      {primaryPo && !poPrintEnabled && <p data-testid="procurement-po-print"><span data-testid="po-print-off">{t('procurement:purchaseOrderPrint.off', 'Printing the purchase order is off. An Admin turns it on in Administration, Accounting, Purchase order printing.')}</span></p>}
-    </RecordHeader>
+    <FollowUpTaskButton type="procurement" recordId={p.id} projectId={p.project_id} defaultName={p.po_number ?? p.pr_number ?? p.title} finished={p.status === 'Paid' || p.status === 'Cancelled'}
+      renderAction={(followUp) => <RecordHeader
+        panelInset showAllStats dockPrimaryOnMobile
+        icon={null}
+        holder={holderProps ? <RecordHolderLine testId="procurement-holder" {...holderProps} /> : undefined}
+        holderEnd={<RecordHistoryLink entityType="procurement" entityId={p.id} includeChildren hideAmounts={!maySeePrices} />}
+        stats={keyFacts}
+        hiddenFix={t('procurementRecord:facts.hiddenFix', 'Ask an administrator for access')}
+        name={p.title}
+        status={<span data-testid="procurement-status-badge" data-status={p.status}><ProcurementStatusPill status={p.status} /></span>}
+        meta={metaLine([p.code && <span className="record-id">{p.code}</span>, ...meta], 'record-meta')}
+        primaryAction={mainAction ? <Button variant="primary" size="sm" disabled={mainAction.to === 'Requested' && p.items.length === 0} onClick={clickMainAction}><Icon name={mainActionIcon(mainAction.to)} />{mainAction.label}</Button>
+          : poPrintEnabled && primaryPo ? <Button variant="primary" size="sm" data-testid="print-purchase-order-inline" onClick={() => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`)}>{t('procurement:purchaseOrderPrint.printAction', 'Print purchase order')}</Button> : undefined}
+        menuItems={[...moreMenuItems.filter((item) => !item.danger), ...(followUp ? [{ key: 'follow-up', ...followUp }] : []), ...moreMenuItems.filter((item) => item.danger)]}
+        menuLabel={t('procurementRecord:moreActions', 'More procurement actions')}
+      >
+        {primaryPo && !poPrintEnabled && <p data-testid="procurement-po-print"><span data-testid="po-print-off">{t('procurement:purchaseOrderPrint.off', 'Printing the purchase order is off. An Admin turns it on in Administration, Accounting, Purchase order printing.')}</span></p>}
+      </RecordHeader>}
+    />
   );
 
   // Under the header: the stage row, then the decision waiting on this viewer, the notes that speak about the header's
   // actions, the supplier risk note, the follow-up task action, and what the accounting system has not settled.
-  const stageRow = <Card className="mb-4 py-3"><CardContent><ProcurementStageTracker procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} /></CardContent></Card>;
+  // A flat band between the facts and the tabs, with no border or corners of its own (the record header picture).
+  const stageRow = <div data-testid="procurement-stage-row" className="px-4 pb-3"><ProcurementStageTracker procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} /></div>;
   const procurementBand = (
     <div data-testid="procurement-band" className="mb-4 flex flex-col gap-4 empty:hidden">
       {decidesHere && decisionAside && (
@@ -952,7 +971,7 @@ const ProcurementDetails: React.FC = () => {
       {(headerNotes.length > 0 || p.vendor_id) && (
         <div data-testid="procurement-notes" className="flex flex-col gap-1 text-xs text-muted-foreground empty:hidden">
           {headerNotes}
-          {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
+          {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} hideSupplierName={!maySeePrices} />}
         </div>
       )}
       <OdooCaseStatus procurementId={p.id} />
@@ -980,6 +999,7 @@ const ProcurementDetails: React.FC = () => {
         actions and the notes that gate them; the tabs directly under it; every section a panel on the same inset. */}
     <RecordShell
       parentInBreadcrumb
+      backOnPhone
       trail={trail}
       header={procurementHeader}
       headerCard
@@ -996,6 +1016,7 @@ const ProcurementDetails: React.FC = () => {
         <>
           {procurementBand}
           {handoffTarget && <RunOnMount run={runHandoff} />}
+          {isRequester && p.status !== 'Draft' && <RunOnMount key={p.id} run={trackRequestSeen} />}
       {/* The header edit form opens as a panel under the header, before the tabs. */}
       <div className="mb-3 flex flex-col gap-3 empty:hidden [&>*]:mb-0!">
       {/* Draft-header edit (requester while Draft/Rejected) — opened from the header Edit action */}
@@ -1043,7 +1064,7 @@ const ProcurementDetails: React.FC = () => {
         data-testid={`procurement-tabpanel-${tab}`}
       >
         {tab === 'overview' && <ProcurementOverview p={p} detailRows={detailRows} onAddLine={canEditItems ? () => setTab('items') : undefined}>
-          {historyOpen && <RecordSection data-testid="procurement-full-history" title={t('procurementRecord:timeline.fullHistory', 'Full history')} actions={<Button variant="outline" size="sm" onClick={() => setHistoryOpen(false)}>{t('procurementRecord:close', 'Close')}</Button>}><RecordHistory entityType="procurement" entityId={p.id} includeChildren /></RecordSection>}
+          {historyOpen && <RecordSection data-testid="procurement-full-history" title={t('procurementRecord:timeline.fullHistory', 'Full history')} actions={<Button variant="outline" size="sm" onClick={() => setHistoryOpen(false)}>{t('procurementRecord:close', 'Close')}</Button>}><RecordHistory entityType="procurement" entityId={p.id} includeChildren hideAmounts={!maySeePrices} /></RecordSection>}
         </ProcurementOverview>}
 
         {tab === 'items' && <RecordStack><ItemsTabWithStock readOnly={readOnlyDecision} p={p} ownership={ownership} ownershipReady={ownershipReady} casePushInFlight={casePushInFlight} canEditItems={canEditItems} canEditItemValues={canEditItemValues} itemEligibility={itemEligibility} erpItems={erpItems} crud={crud} onMutationError={onMutationError} currentUserId={currentUserId} managerId={managerId} /><OrderReceivingProgress orderId={primaryPo?.id} />
@@ -1113,7 +1134,7 @@ const ProcurementDetails: React.FC = () => {
                   placeholder={t('bupot.selectVendor', 'Select a supplier…')}
                   compact
                 />
-                {!vendorReferencesReady && <div role="status">{vendorQuery.isPending ? t('procurementCreate:references.loadingSuppliers', 'Loading suppliers…') : <>{t('procurementCreate:references.suppliersError', "Couldn't load suppliers.")} <Button type="button" variant="outline" onClick={() => void vendorQuery.refetch()}>{t('procurementCreate:references.retrySuppliers', 'Retry suppliers')}</Button></>}</div>}
+                {!vendorReferencesReady && <div role="status">{vendorQuery.isPending ? t('procurementCreate:references.loadingSuppliers', 'Loading suppliers…') : <>{t('procurementCreate:references.suppliersError', 'Suppliers could not be loaded.')} <Button type="button" variant="outline" onClick={() => void vendorQuery.refetch()}>{t('procurementCreate:references.retrySuppliers', 'Retry suppliers')}</Button></>}</div>}
                 <Button
                   variant="primary"
                   size="sm"
@@ -1207,17 +1228,6 @@ const ProcurementDetails: React.FC = () => {
         mutations={mutations}
       />}
 
-      {mainAction && isNarrow && (
-        <MobileActionBar dock="phone">
-          <div className="mx-auto flex max-w-3xl gap-2">
-            {returnAction && mainAction.to === 'Approved' && (
-              <Button variant="outline" className="min-h-11 flex-1" onClick={() => onActionClick(returnAction)}>{returnAction.label}</Button>
-            )}
-            <Button variant="primary" className="min-h-11 flex-1" disabled={mainAction.to === 'Requested' && p.items.length === 0} onClick={clickMainAction}>{mainAction.label}</Button>
-            <RecordMenu items={moreMenuItems} side="top" ariaLabel={t('procurementRecord:moreActions', 'More procurement actions')} triggerClassName="min-h-11" />
-          </div>
-        </MobileActionBar>
-      )}
       {linkDialogOpen && <Suspense fallback={null}><LinkErpDocumentsDialog
         docs={(erpOrphanQuery.data ?? []) as ErpPurchaseRow[]}
         projectId={p.project_id ?? undefined}
@@ -1294,7 +1304,10 @@ const ProcurementDetails: React.FC = () => {
         }
         loading={confirmInFlight}
         error={mutationError}
-        onCancel={() => setPendingConfirm(null)}
+        onCancel={() => {
+          if (pendingConfirm?.kind === 'transition' && pendingConfirm.to === 'Paid') safeTrack(() => cancelJobStarted('AP-2'));
+          setPendingConfirm(null);
+        }}
         onConfirm={() => void commitConfirm()}
       />
 

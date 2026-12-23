@@ -62,13 +62,22 @@ describe('useCompanies', () => {
     const { result } = renderHook(() => useCompanies(), { wrapper: wrap(freshClient()) });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.[0].name).toBe('Cascade Port Authority');
-    expect(company.list).toHaveBeenCalledWith(undefined);
+    expect(company.list).toHaveBeenCalledWith(undefined, expect.any(AbortSignal));
   });
 
   it('AC-CO-001: passes a type filter through to the repository', async () => {
     const { result } = renderHook(() => useCompanies('Vendor'), { wrapper: wrap(freshClient()) });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(company.list).toHaveBeenCalledWith({ type: 'Vendor' });
+    expect(company.list).toHaveBeenCalledWith({ type: 'Vendor' }, expect.any(AbortSignal));
+  });
+
+  it('E01-REQ-09: leaving cancels the unfinished whole-org company read', () => {
+    company.list.mockClear().mockReturnValueOnce(new Promise(() => {}));
+    const { unmount } = renderHook(() => useCompanies(), { wrapper: wrap(freshClient()) });
+    const signal = company.list.mock.calls[0]?.[1] as AbortSignal | undefined;
+    expect(signal?.aborted).toBe(false);
+    unmount();
+    expect(signal?.aborted).toBe(true);
   });
 });
 

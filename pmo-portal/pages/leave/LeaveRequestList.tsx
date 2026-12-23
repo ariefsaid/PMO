@@ -1,5 +1,9 @@
-import React, { useState } from 'react';
+import { useDecisionSuccess, useQueueReasonCopy } from '@/src/components/blocks/decisionOutcomeContext';
+import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DecisionBar } from '@/src/components/blocks/DecisionBar';
+import { useDecisionEvidenceBlocked } from '@/src/components/blocks/decisionBarContext';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -25,10 +29,13 @@ const range = (r: LeaveRequestRow) => (r.start_date === r.end_date ? formatDay(r
  * reason, who decides or decided, the decision note and the actions. `decide` lists requests waiting on the viewer: Approve and
  * Reject sit on the row. The actions are those the database says the viewer may take (`can_decide`, `is_mine`). UX only: the RPC decides.
  */
-export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: string; decide?: boolean; emptyAction?: { label: string; onClick: () => void } }> = ({ rows, tableId, decide: deciding = false, emptyAction }) => {
+export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: string; decide?: boolean; emptyAction?: { label: string; onClick: () => void }; onDecided?: () => string | void; decisionInBar?: boolean; decisionDisabled?: boolean }> = ({ rows, tableId, decide: deciding = false, emptyAction, onDecided, decisionInBar = false, decisionDisabled = false }) => {
   const { t } = useTranslation('crews');
+  const sourceBlocked = useDecisionEvidenceBlocked();
+  const blocked = decisionDisabled || sourceBlocked;
   const writeError = useLeaveErrorText();
   const { toast } = useToast();
+  const outcome = useDecisionSuccess();
   const { decide, cancel } = useLeaveMutations();
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
@@ -37,12 +44,15 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
   const canDecide = may('decide', 'leaveRequest', { record });
   const canCancel = may('cancel', 'leaveRequest', { record });
   const [rejecting, setRejecting] = useState<LeaveRequestRow | null>(null);
+  const reasonCopy = useQueueReasonCopy('reject', rejecting?.person_name ?? '');
   const [openId, setOpenId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => { if (blocked) setRejecting(null); }, [blocked]);
   const open = rows.find((r) => r.id === openId) ?? null;
-  const run = async (fn: () => Promise<unknown>, done: string) => {
+  const run = async (fn: () => Promise<unknown>, done: string, decided?: LeaveRequestRow) => {
+    if (decided && (blocked || (decisionInBar && decided.is_mine))) return;
     setProblem(null);
-    try { await fn(); toast(done, undefined, 'success'); } catch (err) { setProblem(writeError(err)); }
+    try { await fn(); const next = decided ? onDecided?.() : undefined; const detail = decided ? [decided.person_name, decided.type_name, next ? t('crews:leave.nextItem', 'Next: {{title}}', { title: next }) : null].filter(Boolean).join(' · ') : undefined; if (decided) outcome(done, detail); else toast(done, detail, 'success'); } catch (err) { setProblem(writeError(err)); }
   };
   const statusLabel: Record<LeaveRequestRow['status'], string> = {
     Pending: t('crews:leave.status.pending', 'Pending'), Approved: t('crews:leave.status.approved', 'Approved'),
@@ -50,7 +60,7 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
   };
   const mayDecide = (r: LeaveRequestRow) => r.can_decide && canDecide;
   const mayCancel = (r: LeaveRequestRow) => r.is_mine && r.status === 'Pending' && canCancel;
-  const approve = (r: LeaveRequestRow) => void run(() => decide.mutateAsync({ id: r.id, decision: 'Approved', note: null }), t('crews:leave.approved', 'Leave approved'));
+  const approve = (r: LeaveRequestRow) => void run(() => decide.mutateAsync({ id: r.id, decision: 'Approved', note: null }), t('crews:leave.approved', 'Leave approved'), r);
   const cancelRequest = (r: LeaveRequestRow) => void run(() => cancel.mutateAsync(r.id), t('crews:leave.cancelled', 'Request cancelled'));
   // Who the request is with: the deciders while pending, the decider once decided.
   const decider = (r: LeaveRequestRow) => {
@@ -59,8 +69,8 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
   };
   const decideButtons = (r: LeaveRequestRow) => (mayDecide(r) ? (
     <span className="inline-flex gap-2">
-      <Button variant="outline" size="sm" onClick={() => setRejecting(r)}>{t('crews:leave.reject', 'Reject')}</Button>
-      <Button variant="primary" size="sm" onClick={() => approve(r)}>{t('crews:leave.approve', 'Approve')}</Button>
+      <Button variant="outline" size="sm" disabled={blocked || (decisionInBar && r.is_mine)} onClick={() => setRejecting(r)}>{t('crews:leave.reject', 'Reject')}</Button>
+      <Button variant="primary" size="sm" disabled={blocked || (decisionInBar && r.is_mine)} onClick={() => approve(r)}>{t('crews:leave.approve', 'Approve')}</Button>
     </span>
   ) : null);
   const columns: Column<LeaveRequestRow>[] = [
@@ -75,10 +85,11 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
           { key: 'status', header: t('crews:statusHeader', 'Status'), kind: 'status' as const,
             cell: (r: LeaveRequestRow) => <StatusPill variant={PILL[r.status]}>{statusLabel[r.status]}</StatusPill> },
         ]),
-    ...(deciding ? [{ key: 'decide', header: <span className="sr-only">{t('crews:leave.decision', 'Decision')}</span>, kind: 'actions' as const, cell: decideButtons }] : []),
+    ...(deciding && !decisionInBar ? [{ key: 'decide', header: <span className="sr-only">{t('crews:leave.decision', 'Decision')}</span>, kind: 'actions' as const, cell: decideButtons }] : []),
   ];
   return (
     <>
+      {deciding && !decisionInBar && <IndividualDecisionNotice />}
       {problem && <p role="alert" className="px-4 py-2 text-sm text-destructive-text">{problem}</p>}
       <AutoPagedDataTable<LeaveRequestRow> embedded rows={rows} columns={columns} rowKey={(r) => r.id} tableId={`leave-requests-${tableId}`}
         pageKey={deciding ? 'waitingPage' : 'page'} state={rows.length === 0 ? 'empty' : undefined}
@@ -86,14 +97,15 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
         onActivate={(r) => setOpenId(r.id)}
         rowLabel={(r) => t('crews:leave.openRow', 'Open the leave of {{name}}', { name: r.person_name })}
         rowMenu={rows.some(mayCancel) ? (r) => (mayCancel(r) ? [{ label: t('crews:leave.cancel', 'Cancel request'), onClick: () => cancelRequest(r) }] : []) : undefined} />
+      {decisionInBar && rows.length === 1 && <DecisionBar><div className="flex w-full flex-wrap items-center justify-end gap-2">{decisionDisabled && !sourceBlocked && <span role="status" className="text-control text-muted-foreground">{t('crews:leave.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}{rows[0].is_mine && <span role="status" className="text-control text-muted-foreground">{t('crews:leave.ownRequest', 'You submitted this leave request. Another user must approve it.')}</span>}{decideButtons(rows[0])}</div></DecisionBar>}
       <Drawer open={open !== null} onClose={() => setOpenId(null)}
         title={open ? `${open.person_name} ·\u00a0${open.type_name}` : ''}
         status={open ? <StatusPill variant={PILL[open.status]}>{statusLabel[open.status]}</StatusPill> : undefined}
         footer={open && (mayDecide(open) || mayCancel(open)) ? (
           <div className="flex flex-wrap justify-end gap-2">
             {mayCancel(open) && <Button variant="ghost" onClick={() => { cancelRequest(open); setOpenId(null); }}>{t('crews:leave.cancel', 'Cancel request')}</Button>}
-            {mayDecide(open) && <Button variant="outline" onClick={() => setRejecting(open)}>{t('crews:leave.reject', 'Reject')}</Button>}
-            {mayDecide(open) && <Button variant="primary" onClick={() => { approve(open); setOpenId(null); }}>{t('crews:leave.approve', 'Approve')}</Button>}
+            {mayDecide(open) && <Button variant="outline" disabled={blocked || (decisionInBar && open.is_mine)} onClick={() => setRejecting(open)}>{t('crews:leave.reject', 'Reject')}</Button>}
+            {mayDecide(open) && <Button variant="primary" disabled={blocked || (decisionInBar && open.is_mine)} onClick={() => { approve(open); setOpenId(null); }}>{t('crews:leave.approve', 'Approve')}</Button>}
           </div>
         ) : undefined}>
         {open && (
@@ -119,13 +131,13 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
           </dl>
         )}
       </Drawer>
-      <ReasonDialog open={rejecting !== null} kind="reject" subject={t('crews:leave.subject', 'leave request')}
+      <ReasonDialog open={rejecting !== null} kind="reject" {...reasonCopy} subject={t('crews:leave.subject', 'leave request')}
         loading={decide.isPending} onCancel={() => setRejecting(null)}
         onConfirm={(note) => {
           const r = rejecting;
           setRejecting(null);
           setOpenId(null);
-          if (r) void run(() => decide.mutateAsync({ id: r.id, decision: 'Rejected', note }), t('crews:leave.rejected', 'Leave rejected'));
+          if (r) void run(() => decide.mutateAsync({ id: r.id, decision: 'Rejected', note }), t('crews:leave.rejected', 'Leave rejected'), r);
         }} />
     </>
   );

@@ -8,7 +8,10 @@ import { Drawer } from './Drawer';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Tabs, type TabItem } from '@/src/components/blocks/Tabs';
 import { Card } from '@/src/components/shadcn/card';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { tabId } from '@/src/lib/ui/tabIds';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { RecordSectionPicker } from './RecordSectionPicker';
 
 export interface RecordTrailPart {
   label: string;
@@ -48,6 +51,8 @@ interface RecordPageShellProps<V extends string> extends RecordShellBaseProps {
   variant?: 'page';
   /** The route supplies the same parent as a link in the application breadcrumb. */
   parentInBreadcrumb?: boolean;
+  /** With `parentInBreadcrumb`: still show the 44px back link on a phone, as the record header picture draws it. */
+  backOnPhone?: boolean;
   items: TabItem<V>[];
   value: V;
   onChange: (value: V) => void;
@@ -75,6 +80,10 @@ interface RecordPageShellProps<V extends string> extends RecordShellBaseProps {
   afterHeader?: React.ReactNode;
   /** Content that belongs to the record header band and must precede the section navigation. */
   beforeTabs?: React.ReactNode;
+  /** A control at the end of the section navigation row. */
+  tabsEnd?: React.ReactNode;
+  /** Opt in: below 640 px the tab strip becomes one button that opens a bottom sheet of the sections. */
+  phonePicker?: { title: string; position: (index: number, total: number) => string };
   onTabIntent?: (event: React.PointerEvent<HTMLDivElement> | React.FocusEvent<HTMLDivElement>) => void;
 }
 
@@ -112,6 +121,7 @@ function renderHeader(header: HeaderRenderer, variant: HeaderVariant): React.Rea
 export function RecordShell<V extends string = string>(props: RecordShellProps<V>) {
   const { t } = useTranslation();
   const location = useLocation();
+  const isWide = useIsDesktop(640);
   const trailLabel = props.trailLabel ?? t('ui:recordShell.trail', 'Record trail');
   if (props.variant === 'panel') {
     const panel = props.panel;
@@ -169,8 +179,12 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
           onPointerDown={handleIntent}
           onFocusCapture={handleIntent}
         >
-          <div data-testid={props.mobileSelectorTestId}>
-            <Tabs
+          <div className="flex min-w-0 items-center gap-2">
+          <div className="min-w-0 flex-1" data-testid={props.mobileSelectorTestId}>
+            {props.phonePicker && !isWide ? (
+              <RecordSectionPicker items={items} value={props.value} onChange={props.onChange} title={props.phonePicker.title}
+                position={props.phonePicker.position} id={tabId(props.idBase, props.value)} className="mb-3" />
+            ) : <Tabs
               kind="section"
               items={items}
               value={props.value}
@@ -179,29 +193,33 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
               idBase={props.idBase}
               cueSurface={headerCard ? 'card' : 'canvas'}
               className={props.tabListClassName}
-            />
+            />}
+          </div>
+          {props.tabsEnd && <div className="shrink-0">{props.tabsEnd}</div>}
           </div>
         </div>
       )}
     </>
   );
   const sideColumn = Boolean(props.sidePanel || props.sideTop);
+  // The breadcrumb carries the way back on a wide screen. A page that opts in keeps the back link on a phone.
+  const hideBack = Boolean(props.parentInBreadcrumb) && !props.backOnPhone;
 
   return (
     <div data-testid="record-shell" className={cn('@container min-w-0', props.className)}>
       {items.length === 1 && <span id={tabId(props.idBase, items[0].value)} hidden>{items[0].label}</span>}
-      {props.back && <div data-testid={props.back.testId} hidden={props.parentInBreadcrumb} style={props.parentInBreadcrumb ? { display: 'none' } : undefined} className={cn(props.back.phoneOnly === false ? undefined : 'sm:hidden', props.back.className)}>
+      {props.back && <div data-testid={props.back.testId} hidden={hideBack} style={hideBack ? { display: 'none' } : undefined} className={cn(props.back.phoneOnly === false && !(props.parentInBreadcrumb && props.backOnPhone) ? undefined : 'sm:hidden', props.back.className)}>
         <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
       </div>}
       {headerCard ? <Card data-testid="record-shell-header-card" className="mb-[var(--space-panel-gap)] gap-0 overflow-hidden py-0 [&_[data-testid=record-header]]:mb-0 [&_[data-testid=record-header]]:rounded-none [&_[data-testid=record-header]]:ring-0 [&_[data-slot=record-shell-tabs]>div>div>div]:mb-0">
         {renderHeader(props.header, 'page')}
         {props.afterHeader}
         {/* The tab strip keeps the card inset under it too, as on the project page. */}
-        {hasSections && <div className="px-4 pb-4">{navigation}</div>}
+        {hasSections && <div className="px-4">{navigation}</div>}
       </Card> : <>{renderHeader(props.header, 'page')}{props.afterHeader}{navigation}</>}
       {sideColumn ? (
         // Narrow: evidence then body and side panel. Wide: body left, evidence and side panel right.
-        <div className="grid gap-4 @6xl:grid-cols-[minmax(0,1fr)_19rem] @6xl:grid-rows-[auto_1fr] @6xl:items-start">
+        <div className="grid gap-[var(--space-panel-gap)] @6xl:grid-cols-[minmax(0,1fr)_19rem] @6xl:grid-rows-[auto_1fr] @6xl:items-start">
           {props.sideTop && <aside data-testid="record-shell-evidence" className="min-w-0 @6xl:col-start-2 @6xl:row-start-1">{props.sideTop}</aside>}
           <div className="min-w-0 @6xl:col-start-1 @6xl:row-span-2 @6xl:row-start-1">{props.beforeTabs}{props.children}</div>
           {props.sidePanel && <aside data-testid="record-shell-side" className={cn('min-w-0 @6xl:col-start-2', props.sideTop ? '@6xl:row-start-2' : '@6xl:row-start-1')}>{props.sidePanel}</aside>}
@@ -212,3 +230,37 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
 }
 
 RecordShell.displayName = 'RecordShell';
+
+/**
+ * The silhouette of a whole record while it loads: the header card with its title, identity line, held line, four
+ * facts and the tab row, so the page does not jump when the record arrives. The caller renders its own back link.
+ */
+export function RecordShellSkeleton({ facts = 4, className }: { facts?: number; className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <div data-testid="record-shell-skeleton" aria-busy="true" className={cn('@container min-w-0', className)}>
+      <span role="status" className="sr-only">{t('ui:recordShell.loading', 'Loading this record…')}</span>
+      <Card aria-hidden="true" className="mb-[var(--space-panel-gap)] gap-0 overflow-hidden px-4 py-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton data-part="title" className="h-7 w-2/3" />
+            <Skeleton className="h-4 w-1/3" />
+          </div>
+          <Skeleton className="h-9 w-28 max-sm:w-9" />
+        </div>
+        <div className="mt-3 border-t border-border pt-3"><Skeleton className="h-4 w-1/2" /></div>
+        <div className="mt-3 grid gap-x-4 gap-y-3 max-sm:grid-cols-2 sm:grid-cols-4">
+          {Array.from({ length: facts }).map((_, i) => (
+            <div key={i} className="space-y-1.5">
+              <Skeleton className="h-3 w-12" />
+              <Skeleton data-part="fact" className="h-5 w-2/3" />
+            </div>
+          ))}
+        </div>
+        <div data-part="tabs" className="mt-4 flex gap-4 border-t border-border pt-3">
+          {[24, 20, 16, 20].map((w, i) => <Skeleton key={i} className="h-5" style={{ width: `${w}%` }} />)}
+        </div>
+      </Card>
+    </div>
+  );
+}

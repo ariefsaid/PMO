@@ -223,12 +223,25 @@ describe('ViewBuilderPage — guard states', () => {
     expect(previewSpecs.at(-1)).toBe(initialSpec);
   });
 
-  it('AC-VB-001: opens empty (no panels, add-panel button, save disabled, name empty)', () => {
+  it('AC-VB-001: opens empty with FormBar, ghost Cancel, disabled Save view, and next-step reason', async () => {
     renderCreate();
     expect(screen.getByRole('textbox', { name: /view name/i })).toHaveValue('');
     expect(screen.getByRole('button', { name: /add panel/i })).toBeInTheDocument();
-    const saveBtn = screen.getByRole('button', { name: /save view/i });
+    const bar = screen.getByTestId('form-bar');
+    const saveBtn = within(bar).getByRole('button', { name: /save view/i });
+    const cancelBtn = within(bar).getByRole('button', { name: /cancel/i });
+    expect(screen.getAllByRole('button', { name: /save view/i })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^cancel$/i })).toHaveLength(1);
     expect(saveBtn).toBeDisabled();
+    expect(cancelBtn).toBeEnabled();
+    expect(cancelBtn.className).toContain('hover:bg-muted');
+    expect(within(bar).getByTestId('form-bar-reason')).toHaveTextContent('Enter a view name first');
+    expect(saveBtn).toHaveAccessibleDescription('Enter a view name first');
+
+    await userEvent.type(screen.getByRole('textbox', { name: /view name/i }), 'Ops overview');
+    expect(saveBtn).toBeDisabled();
+    expect(within(bar).getByTestId('form-bar-reason')).toHaveTextContent('Add at least one panel first');
+    expect(saveBtn).toHaveAccessibleDescription('Add at least one panel first');
   });
 
   it('AC-VB-010: save disabled when name is empty (even with panels)', () => {
@@ -298,13 +311,13 @@ describe('ViewBuilderPage — guard states', () => {
     mockUseUserView.mockReturnValue({ data: null, isPending: false, isError: true, refetch });
     renderEdit('v1');
 
-    expect(screen.getByRole('alert')).toHaveTextContent(/could not load this view/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/This view could not be loaded/i);
     expect(screen.queryByText(/view not found/i)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the discard and browser-exit guards active while a save is pending', async () => {
+  it('keeps the discard and browser-exit guards active while a save is pending and disables Cancel in FormBar', async () => {
     let rejectCreate!: (error: Error) => void;
     mockCreate.mockReturnValue(new Promise((_resolve, reject) => {
       rejectCreate = reject;
@@ -312,14 +325,17 @@ describe('ViewBuilderPage — guard states', () => {
     renderCreate([PANEL_A]);
     await userEvent.type(screen.getByRole('textbox', { name: /view name/i }), 'Pending view');
 
-    await userEvent.click(screen.getByRole('button', { name: /save view/i }));
+    const bar = screen.getByTestId('form-bar');
+    await userEvent.click(within(bar).getByRole('button', { name: /save view/i }));
     expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(within(bar).getByTestId('button-spinner')).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: /cancel/i })).toBeDisabled();
 
     const beforeUnload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(beforeUnload);
     expect(beforeUnload.defaultPrevented).toBe(true);
 
-    await userEvent.click(screen.getByRole('button', { name: /cancel/i }));
+    await userEvent.click(screen.getByRole('link', { name: /my views/i }));
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /keep editing/i }));
     expect(screen.getByRole('textbox', { name: /view name/i })).toHaveValue('Pending view');
@@ -328,7 +344,7 @@ describe('ViewBuilderPage — guard states', () => {
       rejectCreate(new Error('request failed'));
     });
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-    await userEvent.click(screen.getByRole('button', { name: /cancel/i }));
+    await userEvent.click(within(bar).getByRole('button', { name: /cancel/i }));
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   });
 
@@ -358,13 +374,16 @@ describe('ViewBuilderPage — guard states', () => {
     const name = screen.getByRole('textbox', { name: /view name/i });
     await userEvent.clear(name);
     await userEvent.type(name, 'Updated from cached version');
-    const updateButton = screen.getByRole('button', { name: /update view/i });
+    const bar = screen.getByTestId('form-bar');
+    const updateButton = within(bar).getByRole('button', { name: /update view/i });
     expect(updateButton).toBeDisabled();
+    expect(updateButton).toHaveAccessibleDescription(/retry loading the view or continue with the last loaded version/i);
     await userEvent.click(updateButton);
     expect(mockUpdate).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('button', { name: /continue with last loaded version/i }));
     expect(updateButton).not.toBeDisabled();
+    expect(screen.queryByTestId('form-bar-reason')).not.toBeInTheDocument();
     await userEvent.click(updateButton);
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate.mock.calls[0][0].input.name).toBe('Updated from cached version');

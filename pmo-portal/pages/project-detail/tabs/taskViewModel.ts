@@ -5,7 +5,7 @@
  * selection and mutation callbacks (ADR-0016/0056); this module only localizes what those
  * views share so their behavior tests have one home. Pure module — no React.
  */
-import type { TaskWithRefs, TaskStatus, TaskPatch } from '@/src/lib/db/tasks';
+import type { ProjectTabTask, TaskStatus, TaskPatch } from '@/src/lib/db/tasks';
 import { compareTaskUrgency, type TaskRollup } from '@/src/lib/tasks/taskTree';
 
 // ── Status vocabulary ───────────────────────────────────────────────────────
@@ -37,11 +37,78 @@ export function daysLate(dueDate: string, today: string): number {
 }
 
 /** The one late mark: an open task due before today (org-timezone `today`). */
-export function isOverdue(task: Pick<TaskWithRefs, 'status' | 'end_date'>, today: string): boolean {
+export function isOverdue(task: Pick<ProjectTabTask, 'status' | 'end_date'>, today: string): boolean {
   return task.status !== 'Done' && !!task.end_date && task.end_date < today;
 }
 
 export { orderedTasks } from '@/src/lib/tasks/taskTree';
+
+type Ordered = Pick<ProjectTabTask, 'sort_order'>;
+/** Tasks placed by hand come first, in their order. 0 = neither, or both in the same place. */
+const compareManual = (a: Ordered, b: Ordered): number =>
+  a.sort_order == null || b.sort_order == null
+    ? Number(a.sort_order == null) - Number(b.sort_order == null)
+    : a.sort_order - b.sort_order;
+
+/** Order of siblings in the list: finished last, then the manual order, then the due date. */
+export function compareTaskOrder(a: ProjectTabTask, b: ProjectTabTask): number {
+  return Number(a.status === 'Done') - Number(b.status === 'Done') || compareManual(a, b) || compareTaskUrgency(a, b);
+}
+
+/** Order of the cards in a board column: the manual order, then as read. */
+export const boardOrder = (tasks: ProjectTabTask[]): ProjectTabTask[] => [...tasks].sort(compareManual);
+
+export interface TaskMoves {
+  /** The task shown directly above (-1) or below (1) in the same place, if there is one. */
+  neighbour: (id: string, step: -1 | 1) => string | undefined;
+  /** Every id to renumber, in the new order, when `id` moves one step. */
+  order: (id: string, step: -1 | 1) => string[];
+}
+
+/**
+ * QA PMO-009: Move up / Move down. `placeOf` names the place a task may move inside (same parent and section, or same
+ * board column). A move steps over the next VISIBLE task, but it numbers every task of the place: a task hidden by a
+ * filter would otherwise lose its turn. Tasks placed elsewhere keep their order among themselves.
+ */
+export function taskMoves(
+  all: ProjectTabTask[],
+  visible: ReadonlySet<string>,
+  placeOf: (task: ProjectTabTask) => string,
+  compare: (a: ProjectTabTask, b: ProjectTabTask) => number,
+): TaskMoves {
+  const places = new Map<string, ProjectTabTask[]>();
+  const placeById = new Map<string, ProjectTabTask[]>();
+  for (const task of all) {
+    const key = placeOf(task);
+    const rows = places.get(key) ?? [];
+    if (!rows.length) places.set(key, rows);
+    rows.push(task);
+    placeById.set(task.id, rows);
+  }
+  const next = new Map<string, string>();
+  const previous = new Map<string, string>();
+  for (const rows of places.values()) {
+    rows.sort(compare);
+    const shown = rows.filter((task) => visible.has(task.id));
+    shown.forEach((task, i) => {
+      if (i > 0) { previous.set(task.id, shown[i - 1].id); next.set(shown[i - 1].id, task.id); }
+    });
+  }
+  const neighbour = (id: string, step: -1 | 1) => (step === -1 ? previous : next).get(id);
+  return {
+    neighbour,
+    order: (id, step) => {
+      const target = neighbour(id, step);
+      const ids = [
+        ...all.filter((task) => task.sort_order != null).sort(compareManual),
+        ...(placeById.get(id) ?? []).filter((task) => task.sort_order == null),
+      ].map((task) => task.id).filter((x) => x !== id);
+      if (!target) return [];
+      ids.splice(ids.indexOf(target) + (step === 1 ? 1 : 0), 0, id);
+      return ids;
+    },
+  };
+}
 
 /**
  * #2807 outline: the visible rows of one list section in tree order. Roots (a task whose parent is not in `tasks`)
@@ -49,27 +116,27 @@ export { orderedTasks } from '@/src/lib/tasks/taskTree';
  * A collapsed parent hides its descendants. `depths` covers every task in `tasks`, shown or hidden.
  */
 export function outlineRows(
-  tasks: TaskWithRefs[],
+  tasks: ProjectTabTask[],
   rollups: Map<string, TaskRollup>,
   collapsed: ReadonlySet<string>,
-): { roots: TaskWithRefs[]; rowsUnder: (root: TaskWithRefs) => TaskWithRefs[]; depths: Map<string, number> } {
+): { roots: ProjectTabTask[]; rowsUnder: (root: ProjectTabTask) => ProjectTabTask[]; depths: Map<string, number> } {
   const present = new Set(tasks.map((t) => t.id));
-  const kids = new Map<string, TaskWithRefs[]>();
-  const roots: TaskWithRefs[] = [];
+  const kids = new Map<string, ProjectTabTask[]>();
+  const roots: ProjectTabTask[] = [];
   for (const t of tasks) {
     if (t.parent_task_id && present.has(t.parent_task_id)) kids.set(t.parent_task_id, [...(kids.get(t.parent_task_id) ?? []), t]);
     else roots.push(t);
   }
-  const shown = (t: TaskWithRefs): TaskWithRefs => {
+  const shown = (t: ProjectTabTask): ProjectTabTask => {
     const r = rollups.get(t.id);
     return r ? { ...t, status: r.status, end_date: r.end } : t;
   };
-  const sort = (rows: TaskWithRefs[]) => rows
+  const sort = (rows: ProjectTabTask[]) => rows
     .map((task, index) => ({ task, index, key: shown(task) }))
-    .sort((a, b) => compareTaskUrgency(a.key, b.key) || a.index - b.index)
+    .sort((a, b) => compareTaskOrder(a.key, b.key) || a.index - b.index)
     .map(({ task }) => task);
   const depths = new Map<string, number>();
-  const walk = (t: TaskWithRefs, depth: number, out: TaskWithRefs[] | null, seen: Set<string>) => {
+  const walk = (t: ProjectTabTask, depth: number, out: ProjectTabTask[] | null, seen: Set<string>) => {
     if (seen.has(t.id)) return;
     seen.add(t.id);
     depths.set(t.id, depth);
@@ -78,14 +145,14 @@ export function outlineRows(
     for (const k of sort(kids.get(t.id) ?? [])) walk(k, depth + 1, open ? out : null, seen);
   };
   const sortedRoots = sort(roots);
-  const cache = new Map<string, TaskWithRefs[]>();
+  const cache = new Map<string, ProjectTabTask[]>();
   for (const r of sortedRoots) {
     // Most large project lists are flat. A leaf needs no cached one-item tree.
     if (!kids.has(r.id)) {
       depths.set(r.id, 0);
       continue;
     }
-    const out: TaskWithRefs[] = [];
+    const out: ProjectTabTask[] = [];
     walk(r, 0, out, new Set());
     cache.set(r.id, out);
   }
@@ -93,7 +160,7 @@ export function outlineRows(
 }
 
 /** The status a row shows: a parent's roll-up, else its own. */
-export const shownStatus = (task: TaskWithRefs, rollups: Map<string, TaskRollup>): string =>
+export const shownStatus = (task: ProjectTabTask, rollups: Map<string, TaskRollup>): string =>
   rollups.get(task.id)?.status ?? task.status;
 
 /**

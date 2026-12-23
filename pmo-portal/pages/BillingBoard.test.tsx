@@ -50,6 +50,11 @@ describe('BillingBoard', () => {
     expect(screen.getByRole('region', { name: 'Claim steps' })).toHaveAttribute('tabindex', '0');
   });
 
+  it('keeps the board off the edges of the list frame', () => {
+    setRows([row({})]);
+    renderBoard();
+    expect(screen.getByRole('region', { name: 'Claim steps' }).parentElement).toHaveClass('p-3');
+  });
   it('shows the count of claims even when the board is empty', () => {
     renderBoard();
     expect(screen.getByTestId('billing-claim-count')).toHaveTextContent('0');
@@ -82,7 +87,7 @@ describe('BillingBoard', () => {
   it('AC-BBD-012 error state says so (not an empty board); empty state; truncated notice', () => {
     state.all = { isPending: false, isError: true, isSuccess: false, data: undefined, refetch: vi.fn() };
     const { unmount } = renderBoard();
-    expect(screen.getByText('The billing board could not be loaded')).toBeTruthy();
+    expect(screen.getByText('The billing board could not be loaded.')).toBeTruthy();
     expect(screen.queryByText('No claims to show')).toBeNull();
     unmount();
     setRows([]);

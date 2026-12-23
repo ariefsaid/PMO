@@ -293,7 +293,7 @@ describe('CompanyDashboard work orders entry (JOB-NAV-WO, Defect 4)', () => {
       };
       renderDashboard('Executive');
       const tile = screen.getByTestId('work-orders-tile');
-      expect(within(tile).getByText("Couldn't load your work orders")).toBeInTheDocument();
+      expect(within(tile).getByText(/could not be loaded/i)).toBeInTheDocument();
 
       const retryBtn = within(tile).getByRole('button', { name: 'Retry' });
       await userEvent.click(retryBtn);

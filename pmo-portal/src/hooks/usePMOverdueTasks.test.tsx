@@ -33,7 +33,7 @@ describe('usePMOverdueTasks', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(state.listDueRows).toHaveBeenCalledOnce();
-    expect(state.listDueRows).toHaveBeenCalledWith(['p1', 'p2']);
+    expect(state.listDueRows).toHaveBeenCalledWith(['p1', 'p2'], expect.any(AbortSignal));
     expect(queryClient.getQueryState(['pm-overdue-tasks', 'org-1', ['p1', 'p2']])?.data).toEqual([
       { id: 'task-1', project_id: 'p1' },
     ]);

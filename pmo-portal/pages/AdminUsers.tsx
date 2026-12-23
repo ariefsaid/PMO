@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import type { SubmitError } from '@/src/components/templates/EntityFormModal';
@@ -347,6 +348,7 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
           'success',
         );
       }
+      if (outcome !== 'already_invited') safeTrack(() => trackJobDone('ADM-1', 'CF-HR-6'));
       setInviteOpen(false);
     } catch (err) {
       const code = (err as { code?: string } | null)?.code;
@@ -448,7 +450,7 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
         embedded={embedded}
         note={isExecReadOnly ? t('admin.users.execReadOnly', 'View only. An Admin adds, edits or disables users.') : undefined}
         actions={canInvite ? (
-          <Button variant="primary" onClick={() => { setInviteError(null); setInviteOpen(true); }}>
+          <Button variant="primary" onClick={() => { setInviteError(null); safeTrack(() => trackJobStarted('ADM-1', 'CF-HR-6')); setInviteOpen(true); }}>
             <Icon name="plus" />
             {t('admin.users.invite', 'Invite user')}
           </Button>

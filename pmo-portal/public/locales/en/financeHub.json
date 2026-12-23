@@ -64,9 +64,9 @@
     "noPayablesMatch": "No payables match this search.",
     "noOverduePayablesMatch": "No supplier invoices over 90 days match the current filters.",
     "noPayables": "No supplier invoices waiting to be paid.",
-    "payablesLoadError": "Couldn't load supplier invoices",
+    "payablesLoadError": "Supplier invoices could not be loaded.",
     "payablesTable": "Supplier invoices waiting to be paid",
-    "positionError": "Couldn't load balance ageings",
+    "positionError": "Balance ageings could not be loaded.",
     "fix": {
       "ageingBarLabel": "{{currency}} balance distribution by age",
       "area": {
@@ -193,7 +193,10 @@
     "payablesHelp": "Invoice age is counted from the supplier invoice date.",
     "workInHand": "Work in hand",
     "waitingForYou": "Waiting for your decision",
-    "waitingError": "Couldn't load what is waiting for you",
+    "figures": "Finance figures",
+    "groupOffTrack": "Off track",
+    "groupLinks": "Links",
+    "waitingAllBare": "All approvals",
     "waitingNone": "Nothing is waiting for your decision.",
     "waitingAll_one": "All {{count}} approval",
     "waitingAll_other": "All {{count}} approvals",
@@ -224,6 +227,8 @@
     "overview": "Overview"
   },
   "managementPack": {
+    "projectCount_one": "{{count}} project",
+    "projectCount_other": "{{count}} projects",
     "basisEarned": "Earned value",
     "search": "Search projects",
     "projectManager": "Project manager",
@@ -244,8 +249,8 @@
       "calculationHelp": "How this figure is calculated",
       "doneNotYetBilled": "Done, not yet billed",
       "doneNotYetBilledHelp": "Earned to date minus invoiced to date, using the report’s revenue recognition basis.",
-      "earnedToDate": "Earned to date",
-      "earnedToDateHelp": "Cumulative recognized revenue through the as-at month; the caption shows this month’s change.",
+      "earnedToDate": "Recognised revenue",
+      "earnedToDateHelp": "Cumulative recognised revenue through the as-at month. The caption names the basis.",
       "billedWorkInPeriod": "Invoiced in period",
       "billedWorkInPeriodHelp": "Invoice value dated inside the selected months, before tax.",
       "invoicedToDate": "Invoiced to date",
@@ -255,6 +260,28 @@
       "invoiceCount": "{{count}} invoices",
       "invoiceCount_one": "{{count}} invoice",
       "invoiceCount_other": "{{count}} invoices",
+      "doneNotYetBilledCaption": "Recognised less invoiced",
+      "billedAhead": "Billed ahead",
+      "billedAheadHelp": "Invoiced to date minus recognised revenue. Billing is ahead of the revenue recognised.",
+      "billedAheadCaption": "Invoiced exceeds recognised revenue",
+      "basisMixed": "Progress or invoiced basis",
+      "basisProgress": "By progress, {{month}}",
+      "basisEarned": "By earned value, {{month}}",
+      "basisInvoiced": "Follows invoiced amount",
+      "billedWorkInPeriodCaption": "Invoices {{from}} – {{to}}",
+      "invoicedToDateCaption": "All history to {{month}}",
+      "openingCaption": "Invoices before {{month}}",
+      "openingZeroCaption": "No invoices before {{month}}",
+      "leftToBillCaption": "Contract less invoiced",
+      "doneNotYetBilledZeroCaption": "Recognised equals invoiced",
+      "billedWorkInPeriodZeroCaption": "No invoices in period",
+      "invoicedToDateZeroCaption": "No invoices yet",
+      "leftToBillZeroCaption": "Contract fully invoiced",
+      "zeroMixed": "Nothing recognised yet",
+      "zeroProgress": "By progress 0%, {{month}}",
+      "zeroEarned": "Earned value 0",
+      "leftToBillCaveat": "unreconciled foreign-currency invoices are not included",
+      "unpricedCaveat": "an invoice with no amount yet is not included",
       "thisMonthDelta": "This month {{amount}}",
       "leftToBill": "Left to bill",
       "leftToBillHelp": "Signed contract value minus invoiced to date; unavailable if a foreign-currency invoice needs reconciliation.",
@@ -266,7 +293,7 @@
     "col": {
       "period": "Period",
       "progress": "Progress",
-      "earned": "Recognised",
+      "earned": "Recognised revenue",
       "invoices": "Invoices",
       "doneNotYetBilled": "Done, not yet billed",
       "leftToBill": "Left to bill"
@@ -340,7 +367,7 @@
     "title": "Opening balances",
     "setupDisabled": "Opening balances are turned off for this organisation. Ask an Admin to enable setup workflows.",
     "loading": "Loading opening balances",
-    "error": "Couldn't load opening balances",
+    "error": "Opening balances could not be loaded.",
     "retry": "Try again",
     "empty": "No opening balances are loaded",
     "help": {
@@ -385,10 +412,9 @@
     "noAccessDescription": "Opening balances are available to Finance and Admin roles."
   },
   "setupWorkflows": {
-    "title": "Setup workflows",
-    "label": "Enable setup workflows",
-    "help": "Allow work-order imports and show the opening balances overview for this organisation.",
+    "help": "When on: work-order import from a file and the opening balances overview in Finance.",
     "loading": "Checking setup workflow access",
-    "error": "Could not load or save this setting. Try again."
+    "error": "Could not load or save this setting. Try again.",
+    "configure": "Set up in Administration"
   }
 }

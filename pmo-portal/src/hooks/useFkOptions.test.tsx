@@ -44,11 +44,20 @@ describe('useVendorOptions — vendor FK picker', () => {
     ]);
     const { result } = renderHook(() => useVendorOptions(), { wrapper: wrapper() });
     await waitFor(() => expect(result.current.data).toBeDefined());
-    expect(repo.company.listOptions).toHaveBeenCalledWith();
+    expect(repo.company.listOptions).toHaveBeenCalledWith(expect.any(AbortSignal));
     expect(result.current.data).toEqual([
       { value: 'v1', label: 'Apex Supply' },
       { value: 'v2', label: 'Bolt Co' },
     ]);
+  });
+
+  it('E01-REQ-09: leaving cancels the unfinished vendor options read', () => {
+    repo.company.listOptions.mockClear().mockReturnValueOnce(new Promise(() => {}));
+    const { unmount } = renderHook(() => useVendorOptions(), { wrapper: wrapper() });
+    const signal = repo.company.listOptions.mock.calls[0]?.[0] as AbortSignal | undefined;
+    expect(signal?.aborted).toBe(false);
+    unmount();
+    expect(signal?.aborted).toBe(true);
   });
 
   it('is disabled (no fetch) until the org is known', () => {

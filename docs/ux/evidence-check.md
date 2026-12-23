@@ -50,7 +50,7 @@ included, so a changed dependency makes each consumer stale.
 
 ## Shared evidence for #3551
 
-Test the shared part once. Use a single browser journey per role job and one coordinator-reviewed
+Test the shared part once. Use a single browser journey per role job and one independently reviewed
 comparison against live ReUI per screen type. Store the representative as a visual or redesign
 claim. The use scan replaces individual reports for equivalent bindings only.
 
@@ -79,8 +79,24 @@ integrity) from 0 to 4, a matching `total`, findings with impact, severity and s
 and `retest` of `done` or `not needed`. An open P0 or P1 is rejected. A failed retained function is
 rejected whatever the total. The check does not judge the design. A person does that.
 
-**No owner step for conforming work.** A claim with complete current evidence passes with no owner response,
-review field or signature. Only a waiver of an actual requirement needs the exception below.
+**Approved design.** Before implementation, the designer records the approved target and
+the original capabilities to preserve on the matching `expected` entry. Keep that entry
+independent of the builder's `claims`. Attach the actual decision reference. For example,
+
+```json
+{"module":"Users","surface":"list","state":"default","role":"Admin","requirement":"R9",
+ "design":{"target":"reference.png","approvalRef":"decision-7",
+           "capabilities":["filters","column chooser","rows per page"]}}
+```
+
+Each redesign needs this entry. Put the approved picture in the target file. Keep the live
+library URL in `redesign.reference`. The check requires the picture, a decision reference and
+a nonempty inventory. Each name needs a passing `redesign.retained` result. A visual claim
+cannot replace a required redesign. Keep moved items in the inventory and exercise their
+destinations. Record an explicitly authorised removal separately before changing the inventory.
+A fresh reviewer checks the actual approval, original scope, rendered result and the job.
+This check cannot authenticate a decision or judge placement. Approval of the target grants
+no waiver. Reuse shared evidence within the approved scope.
 
 **Development budgets.** Set `assets.stage` to `development` and omit the four timing fields
 `test`, `pairs`, `coldP95` and `repeatP95` from `measured`. All byte, script and read limits

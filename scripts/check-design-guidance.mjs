@@ -16,8 +16,8 @@ const files = [
   'docs/ux/screen-rules.md',
   'docs/ui-catalog.md',
   'docs/ux/screen-workflow.md',
-  '.claude/skill-overrides/restructure/SKILL.md',
-  '.claude/skill-overrides/chief-of-staff/ux-delivery.md',
+  'docs/ux/lessons.md',
+  'docs/ux/evidence-check.md',
 ];
 
 function fail(message) {
@@ -121,10 +121,7 @@ function check(root) {
   const contentByPath = new Map(files.map((file) => [file, read(root, file)]));
   for (const [file, content] of contentByPath) checkLinks(root, file, content);
 
-  const currentGuidance = [...contentByPath.entries()]
-    .filter(([file]) => file !== '.claude/skill-overrides/chief-of-staff/ux-delivery.md')
-    .map(([, content]) => content)
-    .join('\n');
+  const currentGuidance = [...contentByPath.values()].join('\n');
 
   for (const retired of [
     /repair in small moves/i,
@@ -151,6 +148,9 @@ function check(root) {
     'route imports remain scoped',
   ]);
   requireText(contentByPath.get('docs/ux/screen-workflow.md') ?? '', 'docs/ux/screen-workflow.md', [
+    'bmad-agent-ux-designer',
+    'bmad-build',
+    'bmad-review',
     'For a known defect, make a focused correction',
     'For a redesign, compose the whole screen once',
     '#3526',
@@ -166,6 +166,7 @@ function check(root) {
       'docs/ux/screen-rules.md',
       'docs/ui-catalog.md',
       'docs/ux/screen-workflow.md',
+      'docs/ux/lessons.md',
     ]);
   }
   requireText(contentByPath.get('PRODUCT.md') ?? '', 'PRODUCT.md', ['docs/ux/screen-workflow.md']);

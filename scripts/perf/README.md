@@ -42,7 +42,9 @@ and replay them with `load-run.mjs --fixture <file> --users N`; keep the capture
 
 ## Installed-app open times (#3027)
 
-`node scripts/perf/serve-dist.mjs <dist> <port>` serves a production build with `public/_headers` applied;
+`node scripts/perf/serve-dist.mjs <dist> <port>` serves a production build over HTTP/2 with `public/_headers` applied.
+Use the `https://127.0.0.1:<port>` address it prints as `PERF_URL` or the base URL. Add `--http1` for the old plain HTTP/1.1 server.
+
 `node scripts/perf/app-file-cache.mjs <label> <base url> <runs> <out.json> <route>...` measures first, second,
 second-with-HTTP-cache-evicted and no-signal opens on the slow-device profile and prints medians. Local stack only.
 

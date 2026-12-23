@@ -150,6 +150,17 @@ describe('DataTable — mobile card-reflow (AC-IXD-MOBILE-W4-C1)', () => {
     ]);
   });
 
+  it('lays a card out in two columns, each label over its value', () => {
+    mockViewport(false);
+    render(<DataTable<Row> rows={rows} columns={columns} rowKey={(r) => r.id} />);
+    const card = screen.getAllByRole('listitem')[0];
+    const list = card.querySelector('dl') as HTMLElement;
+    expect(list.className).toContain('grid-cols-2');
+    const label = within(card).getByText('Status');
+    expect(label.tagName).toBe('DT');
+    expect(label.nextElementSibling?.tagName).toBe('DD');
+    expect(label.parentElement?.tagName).toBe('DIV');
+  });
   it('a column whose cell renders nothing for a row is left out of THAT card (no orphan label), kept on the others', () => {    mockViewport(false);
     const sparse: Column<Row>[] = [
       ...columns,
@@ -525,7 +536,7 @@ describe('DataTable accessible structure name', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     const mobileList = screen.getByRole('list', { name: 'Perbandingan laba rugi' });
     expect(mobileList).toHaveAttribute('data-testid', 'dt-card-branch');
-    expect(mobileList.querySelector('dt')).toHaveClass('self-start');
+    expect(mobileList.querySelector('dt')).toHaveClass('text-label');
     expect(mobileList.querySelectorAll(':scope > li')).toHaveLength(rows.length);
     expect(screen.getAllByText('Alpha Corp')).toHaveLength(1);
     expect(screen.getAllByText('Beta Ltd')).toHaveLength(1);

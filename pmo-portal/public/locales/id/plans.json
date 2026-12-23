@@ -25,7 +25,7 @@
     "enterpriseFallback": "Enterprise",
     "deniedTitle": "Paket Anda",
     "deniedBody": "Paket Anda terlihat oleh administrator organisasi.",
-    "loadFailed": "Paket Anda tidak dapat dimuat",
+    "loadFailed": "Paket Anda tidak dapat dimuat.",
     "loadFailedBody": "Coba lagi; jika terus gagal, hubungi administrator Anda.",
     "group": {
       "crm": "CRM",
@@ -102,7 +102,7 @@
     "globalOffBody": "Semua organisasi kehilangannya, apa pun paket atau penimpaannya.",
     "limitsSaved": "Batas disimpan",
     "limitsSavedBody": "Organisasi baru pada paket ini mewarisinya.",
-    "loadFailed": "Registri paket tidak dapat dimuat",
+    "loadFailed": "Registri paket tidak dapat dimuat.",
     "loadFailedBody": "Tidak ada yang diubah. Coba lagi; jika terus gagal, pembacaan registri tidak tersedia.",
     "globalConfirmTitle": "Nonaktifkan untuk semua organisasi?",
     "globalConfirmBody": "{{feature}} akan nonaktif untuk semua organisasi, apa pun paket atau penimpaannya. Data tetap disimpan; mengaktifkannya kembali akan memulihkannya.",

@@ -130,6 +130,7 @@ test('JOB-PC12 the project manager issues a work order whose three checks are do
   const workOrderId = await checksFixture.draft();
   await checksFixture.checks(workOrderId, 'Done');
   // 4. The project manager sees all three done and issues the work order.
+  await page.setViewportSize({ width: 390, height: 844 });
   await signInJourneyActor(page, pm.email, pm.password);
   await page.goto(`/work-orders/${workOrderId}`);
   for (const o of owners)
@@ -138,7 +139,7 @@ test('JOB-PC12 the project manager issues a work order whose three checks are do
     ).toContainText('Done', { timeout: 20_000 });
   await expect(page.getByTestId('wo-checks')).toContainText('All 3 done');
   await expect(page.getByTestId('wo-checks-open')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Issue', exact: true }).click();
+  await page.getByTestId('record-mobile-primary').getByRole('button', { name: 'Issue work order', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Issue work order' }).click();
   await expect(page.getByTestId('wo-checks')).toHaveCount(0, { timeout: 20_000 });
   await expect
@@ -175,9 +176,23 @@ test('JOB-PC12 the issuer cancels a second Draft with a readable reason', async 
     .fill('The client withdrew this scope before award');
   await reason.getByRole('button', { name: 'Cancel work order' }).click();
   await page.reload();
-  await expect(page.getByTestId('wo-cancel-reason')).toHaveText(
-    'Cancelled because: The client withdrew this scope before award',
-    { timeout: 20_000 },
-  );
+  await expect(page.getByTestId('record-header').getByRole('status').filter({ hasText: 'The client withdrew this scope before award' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('record-header').getByText(`${run} withdrawn scope`, { exact: true })).toBeVisible();
+});
+
+test('a project manager cancels a draft on a phone and reads the decision', async ({ page, checksFixture }) => {
+  const { run, pm } = checksFixture;
+  const workOrderId = await checksFixture.draft();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInJourneyActor(page, pm.email, pm.password);
+  await page.goto(`/work-orders/${workOrderId}`);
+  await page.getByTestId('record-header').getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Cancel work order' }).click();
+  const dialog = page.getByRole('alertdialog');
+  await dialog.getByLabel(/Reason for cancelling/).fill('The client withdrew this scope');
+  await dialog.getByRole('button', { name: 'Cancel work order' }).click();
+  const banner = page.getByTestId('record-header').getByRole('status').filter({ hasText: 'The client withdrew this scope' });
+  await expect(banner).toContainText(`${run}-pm`, { timeout: 20_000 });
+  await expect(banner).toContainText('Cancelled');
+  await expect(banner).toContainText(/\b20\d{2}/);
 });

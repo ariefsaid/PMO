@@ -115,7 +115,7 @@ describe('AC-OCI-090/091 review fixes', () => {
     mount();
     expect(h.evidenceEnabled.every((enabled) => enabled === false)).toBe(true);
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByText(/Couldn't load the invoice lines/)).toBeNull();
+    expect(screen.queryByText(/The invoice lines from the accounting system could not be loaded/)).toBeNull();
   });
 
   it('says once that Odoo is unreachable', () => {

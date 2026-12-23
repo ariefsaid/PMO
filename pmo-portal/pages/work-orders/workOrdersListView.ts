@@ -24,6 +24,16 @@ import { formatBandMoney, formatCurrency } from '@/src/lib/format';
 /** Per-person, per-list key for the column chooser (and the sort, once saved). */
 export const WORK_ORDERS_LIST_ID = 'work-orders';
 
+/** The page sizes the SPK list offers (owner ruling 2026-12-20): 25 is the default. */
+export const WORK_ORDER_PAGE_SIZES = [25, 50, 100] as const;
+export const DEFAULT_WORK_ORDER_PAGE_SIZE = 25;
+
+/** A `pageSize` address value as one of the offered sizes; anything else is the default. */
+export function parseWorkOrderPageSize(raw: string): number {
+  const n = Number.parseInt(raw, 10);
+  return (WORK_ORDER_PAGE_SIZES as readonly number[]).includes(n) ? n : DEFAULT_WORK_ORDER_PAGE_SIZE;
+}
+
 /** The status views, in the order the bar reads them: what is off track leads. */
 export const WORK_ORDER_STATUSES: readonly WorkOrderStatus[] = ['Draft', 'Issued', 'Closed', 'Cancelled'];
 /** The two exception views. They are not statuses, so they carry no pill colour. */
@@ -31,6 +41,8 @@ export const LATE_VIEW = 'late';
 export const OVER_VIEW = 'over';
 /** No view chosen: every row the reader may see. */
 export const ALL_VIEW = '';
+// The chip builder reserves an empty value for an unfinished rule.
+export const ALL_STATUS_OPTION = 'all';
 
 /** The URL parameters this list owns (`q` is the search). */
 export const WORK_ORDER_FILTER_KEYS = ['q', 'status', 'project', 'discipline', 'wo'] as const;
@@ -100,11 +112,15 @@ export function workOrderFilterDefs(
     projects: readonly [string, string][];
     disciplines: readonly { id: string; name: string }[];
     showProject: boolean;
+    statusOptions?: readonly { value: string; label: string; count?: number }[];
     orders?: readonly [string, string][];
     showOrder?: boolean;
   },
 ): ListFilterDef[] {
   return [
+    ...(options.statusOptions ? [{ key: 'status', label: t('common:projects.columns.status', 'Status'), kind: 'select' as const, options: options.statusOptions.map(({ value, label, count }) => ({
+      value: value || ALL_STATUS_OPTION, label: count == null ? label : `${label} ${count}`,
+    })) }] : []),
     ...(options.showProject && options.projects.length > 1
       ? [{
         key: 'project',
@@ -135,6 +151,7 @@ export function workOrderFilterDefs(
 /** The chips' values for the filters in force. */
 export function workOrderFilterValues(state: WorkOrderListViewState): ListFilterValues {
   const values: ListFilterValues = {};
+  if (state.status) values.status = state.status;
   if (state.project) values.project = state.project;
   if (state.discipline) values.discipline = state.discipline;
   if (state.wo) values.wo = state.wo;
@@ -154,8 +171,8 @@ export function workOrderGroupOptions(
     { value: 'status', label: t('projects:groupBy.status', 'Group by: Status') },
     ...(options.showProject ? [{ value: 'project' as const, label: t('workOrders:all.filter.project', 'Project') }] : []),
     ...(options.showDiscipline ? [{ value: 'discipline' as const, label: t('workOrders:all.filter.discipline', 'Discipline') }] : []),
-    ...(options.showArea ? [{ value: 'area' as const, label: t('projectDetail.workOrders.groupBy.area', 'Area') }] : []),
-    ...(options.showGroup ? [{ value: 'group' as const, label: t('projectDetail.workOrders.groupBy.group', 'Group') }] : []),
+    ...(options.showArea ? [{ value: 'area' as const, label: t('workOrders:projectBoard.groupBy.area', 'Area') }] : []),
+    ...(options.showGroup ? [{ value: 'group' as const, label: t('workOrders:projectBoard.groupBy.group', 'Group') }] : []),
   ];
 }
 
@@ -192,10 +209,17 @@ export function workOrderSummaryConfig(
   options: {
     canBilling: boolean;
     costShown: boolean;
+    exceptionTone?: boolean;
+    /** The reader cannot see every step, so a late count would be a wrong number: the figure is left out. */
+    lateHidden?: boolean;
     exceptionPending?: boolean;
     costPending?: boolean;
     exceptionError?: boolean;
     costError?: boolean;
+    /** The billing read failed: the money figures keep their labels and offer Retry. */
+    billingError?: boolean;
+    /** One recovery for every failed strip figure (E09-REQ-27). */
+    onRetryFigures?: () => void;
     /** The view in force, so the figure that is applied reads as pressed. */
     activeView: string;
     onView: (view: string) => void;
@@ -207,17 +231,18 @@ export function workOrderSummaryConfig(
     billed.reduce((total, billing) => total + pick(billing), 0);
 
   const context = t('workOrders:all.tile.ofWorkOrders', { count: rows.length, defaultValue_one: 'of {{count}} work order', defaultValue_other: 'of {{count}} work orders' });
-  const billedContext = t('workOrders:all.tile.ofWorkOrders', { count: billed.length, defaultValue_one: 'of {{count}} work order', defaultValue_other: 'of {{count}} work orders' });
+  // The money figures carry the short caption so it stays on the figure's own line in a longer language.
+  const billedContext = t('workOrders:all.tile.ofCount', { count: billed.length, defaultValue: 'of {{count}}' });
   const figures = options.canBilling && currency && !billed.some((b) => b.currency !== currency)
     ? [
-      { label: t('workOrders:all.tile.orderValue', 'Order value'), value: formatBandMoney(sum((b) => b.orderNet), currency), exactValue: formatCurrency(sum((b) => b.orderNet), currency, { precision: 'minor' }), sub: billedContext },
-      { label: t('workOrders:all.tile.billed', 'Billed'), value: formatBandMoney(sum((b) => b.invoiced), currency), exactValue: formatCurrency(sum((b) => b.invoiced), currency, { precision: 'minor' }), sub: billedContext },
-      { label: t('workOrders:all.tile.toBill', 'Left to bill'), value: formatBandMoney(sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency), exactValue: formatCurrency(sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency, { precision: 'minor' }), sub: billedContext },
+      { label: t('workOrders:all.tile.orderValue', 'Order value'), value: options.billingError ? undefined : formatBandMoney(sum((b) => b.orderNet), currency), exactValue: options.billingError ? undefined : formatCurrency(sum((b) => b.orderNet), currency, { precision: 'minor' }), sub: billedContext, error: Boolean(options.billingError), ...(options.billingError && options.onRetryFigures ? { onRetry: options.onRetryFigures } : {}) },
+      { label: t('workOrders:all.tile.billed', 'Billed'), value: options.billingError ? undefined : formatBandMoney(sum((b) => b.invoiced), currency), exactValue: options.billingError ? undefined : formatCurrency(sum((b) => b.invoiced), currency, { precision: 'minor' }), sub: billedContext, error: Boolean(options.billingError), ...(options.billingError && options.onRetryFigures ? { onRetry: options.onRetryFigures } : {}) },
+      { label: t('workOrders:all.tile.toBill', 'Left to bill'), value: options.billingError ? undefined : formatBandMoney(sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency), exactValue: options.billingError ? undefined : formatCurrency(sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency, { precision: 'minor' }), sub: billedContext, error: Boolean(options.billingError), ...(options.billingError && options.onRetryFigures ? { onRetry: options.onRetryFigures } : {}) },
     ]
     : [];
 
   const exceptions = [
-    { key: 'late', label: t('workOrders:all.tile.late', 'Late'), value: rows.filter((row) => row.late > 0).length, view: LATE_VIEW },
+    ...(options.lateHidden ? [] : [{ key: 'late', label: t('workOrders:all.tile.late', 'Late'), value: rows.filter((row) => row.late > 0).length, view: LATE_VIEW }]),
     ...(options.costShown
       ? [{ key: 'over', label: t('workOrders:all.tile.over', 'Over budget'), value: rows.filter(isOverBudget).length, view: OVER_VIEW }]
       : []),
@@ -226,8 +251,11 @@ export function workOrderSummaryConfig(
     const error = figure.key === 'late' ? options.exceptionError : options.costError;
     return {
       key: figure.key,
+      tone: options.exceptionTone && !pending && !error && figure.value > 0 ? 'destructive' as const : 'default' as const,
       label: figure.label,
-      value: pending ? '…' : error ? '—' : figure.value,
+      value: pending ? '…' : error ? undefined : figure.value,
+      error: Boolean(error),
+      ...(error && options.onRetryFigures ? { onRetry: options.onRetryFigures } : {}),
       sub: context,
       testId: `work-orders-tile-${figure.key}`,
       active: options.activeView === figure.view,
@@ -238,7 +266,22 @@ export function workOrderSummaryConfig(
     };
   });
 
-  return { exceptions, figures };
+  return { exceptions, figures, oneLineCaptions: true };
+}
+
+/**
+ * The strip while the rows load: the same labels with grey blocks, so the toolbar and the table do not
+ * jump down when the figures arrive (picture state 4).
+ */
+export function workOrderLoadingSummary(t: TFunction, options: { canBilling: boolean; costShown: boolean; lateShown: boolean }): ListSummaryConfig {
+  const exceptions = [
+    ...(options.lateShown ? [{ key: 'late', label: t('workOrders:all.tile.late', 'Late') }] : []),
+    ...(options.costShown ? [{ key: 'over', label: t('workOrders:all.tile.over', 'Over budget') }] : []),
+  ].map((figure) => ({ ...figure, value: '', testId: `work-orders-tile-${figure.key}` }));
+  const figures = options.canBilling
+    ? [t('workOrders:all.tile.orderValue', 'Order value'), t('workOrders:all.tile.billed', 'Billed'), t('workOrders:all.tile.toBill', 'Left to bill')].map((label) => ({ label, value: '' }))
+    : [];
+  return { pending: true, exceptions, figures, oneLineCaptions: true };
 }
 
 /**
@@ -274,6 +317,7 @@ export function workOrderSortValue(row: DashboardRow, key: string): string | num
       const variance = planVariance(row.cost.plan, row.cost.direct);
       return variance.state === 'over' ? unitsOrNull(variance.by) : unitsOrNull(row.cost.plan);
     }
+    case 'budget': return unitsOrNull(row.cost?.plan);
     case 'value': return row.billing?.orderNet ?? null;
     case 'billed': return row.billing?.invoiced ?? null;
     case 'missing': return row.openSteps + row.late;

@@ -67,6 +67,8 @@ vi.mock('@/src/lib/repositories', () => ({
     revenue: { listInvoices: () => Promise.resolve([]), listOverdueInvoiceFacts: () => Promise.resolve([]) },
     expenseClaim: { list: () => Promise.resolve({ rows: [] }), routes: () => Promise.resolve([]) },
     task: { list: () => Promise.resolve([]) },
+    // The at-risk facts come from the page's executive dashboard read, not the snapshot.
+    dashboard: { executive: () => Promise.resolve({ projects_at_risk: 0 }) },
   },
 }));
 

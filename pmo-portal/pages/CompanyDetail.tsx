@@ -1,13 +1,14 @@
 import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { useCompanyPartyMappings } from '@/src/hooks/useCompanyPartyMappings';
-import { HistorySection } from '@/src/components/history/HistorySection';
+import { RecordHistoryLink } from '@/src/components/history/RecordHistoryLink';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
-import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
+import { RecordStack } from '@/src/components/blocks/RecordSection';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -170,7 +171,7 @@ const CompanyDetail: React.FC = () => {
         <BackBar label={t('companyDetail.backToCompanies', 'Companies')} phoneOnly onBack={goBack} />
         <ListState
           variant="error"
-          title={t('companyDetail.error.title', "Couldn't load company")}
+          title={t('companyDetail.error.title', 'Company could not be loaded.')}
           sub={t('companyDetail.error.sub', 'Something went wrong fetching this company.')}
           onRetry={() => query.refetch()}
         />
@@ -233,52 +234,69 @@ const CompanyDetail: React.FC = () => {
     ...(procurementTabVisible ? [{ value: 'procurement' as const, label: t('companyDetail.relatedProcurement.heading', 'Procurement'), count: answered(procurementOfCompany) ? procurementOfCompany.data?.length ?? 0 : undefined }] : []),
   ];
   const knownTab: CompanyTab = tabs.some((item) => item.value === tabParam) ? (tabParam as CompanyTab) : 'overview';
+  const countFact = <Row,>(label: string, read: { data?: Row[]; isPending: boolean; isError: boolean; refetch?: () => unknown }, count: (rows: Row[]) => number): PageStat =>
+    read.isError ? { label, value: null, state: 'failed', onRetry: read.refetch ? () => void read.refetch?.() : undefined }
+      : !answered(read) ? { label, value: null, state: 'loading' }
+        : { label, value: String(count(read.data ?? [])) };
   const goTab = (next: string) => navigate(`/companies/${company.id}${next === 'overview' ? '' : `/${next}`}`);
 
   return (
     <RecordShell
       headerCard
-      sidePanel={knownTab === 'overview' ? <div className="pt-4 md:pt-6"><AccountActivityCard companyId={company.id} onAddContact={canCreateContact ? () => setAddContactOpen(true) : undefined} /></div> : undefined}
+      sidePanel={knownTab === 'overview' ? <div><AccountActivityCard companyId={company.id} onAddContact={canCreateContact ? () => setAddContactOpen(true) : undefined} /></div> : undefined}
       parentInBreadcrumb={canOpenBreadcrumbParent('/companies', breadcrumbRole)}
+      backOnPhone
       trail={[{ label: t('companyDetail.backToCompanies', 'Companies'), href: '/companies' }, { label: companyDisplayName(company) }]}
       back={{ label: t('companyDetail.backToCompanies', 'Companies'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
+        // The record's change history opens from the header (#719), at the end of the held row.
+        holderEnd={<RecordHistoryLink entityType="company" entityId={company.id} />}
         panelInset
+        showAllStats
+        dockPrimaryOnMobile
         meta={<><span>{t('crm:companyRecord.caption', 'Company')}</span><PrimaryContactField companyId={company.id} /></>}
         stats={[
+          // Key facts from the two lists this page already reads. A list still loading or failed never shows as zero.
+          countFact(t('crm:companyRecord.facts.contacts', 'Active contacts'), contactsInCompany, (rows) => rows.filter((c) => c.archived_at === null).length),
+          countFact(t('crm:companyRecord.facts.projects', 'Projects'), projectsOfCompany, (rows) => rows.length),
           ...(company.short_name ? [{ label: t('companies.form.shortName.label', 'Short name'), value: company.short_name }] : []),
           ...(company.client_number_segment ? [{ label: t('companyDetail.field.clientNumberSegment', 'Client number segment'), value: <span className="record-id text-foreground">{company.client_number_segment}</span> }] : []),
           // #3025: the PMO-native vendor master data, shown when the record carries it.
           ...(company.vendor_code ? [{ label: t('companies.form.vendorCode.label', 'Vendor code'), value: <span className="record-id text-foreground">{company.vendor_code}</span> }] : []),
           ...(company.payment_terms_days != null ? [{ label: t('companies.form.paymentTermsDays.label', 'Payment terms (days)'), value: String(company.payment_terms_days) }] : []),
-          ...(company.address ? [{ label: t('companyDetail.field.address', 'Address'), value: company.address }] : []),
-          ...(isVendor && taxNumber ? [{ label: t('companyDetail.field.taxNumber', 'Tax number'), value: <span className="record-id text-foreground">{taxNumber}</span> }] : []),
         ]}
         name={companyDisplayName(company)}
         icon={(companyDisplayName(company).trim().charAt(0) || '•').toUpperCase()}
         status={<StatusPill variant={companyTypeVariant(company.type)}>{typeLabels(t)[company.type]}</StatusPill>}
         primaryAction={canEdit ? (
-          <Button variant="outline" size="sm" data-testid="company-edit" onClick={() => setEditOpen(true)}>
+          <Button variant="primary" size="sm" data-testid="company-edit" onClick={() => setEditOpen(true)}>
             <Icon name="pencil" />{t('companyDetail.edit', 'Edit')}
           </Button>
         ) : undefined}
         menuItems={canArchive ? [{ key: 'archive', testId: 'company-archive', label: t('companyDetail.archive', 'Archive'), onSelect: () => setArchiveOpen(true) }] : undefined}
-      />}
+      >
+        {(company.address || (isVendor && taxNumber)) && <div aria-label={t('crm:companyRecord.details', 'Company details')} className="mt-2 text-sm">
+          <div className="font-semibold">{t('crm:companyRecord.details', 'Company details')}</div>
+          {company.address && <div>{t('companyDetail.field.address', 'Address')}: {company.address}</div>}
+          {isVendor && taxNumber && <div>{t('companyDetail.field.taxNumber', 'Tax number')}: <span className="record-id">{taxNumber}</span></div>}
+        </div>}
+      </RecordHeader>}
       items={tabs}
       value={knownTab}
       onChange={goTab}
       ariaLabel={t('crm:companyRecord.tabs.label', 'Company sections')}
       idBase="company-detail"
     >
+      <RecordStack>
       <div
         role="tabpanel"
         id={tabPanelId('company-detail', knownTab)}
         aria-labelledby={tabId('company-detail', knownTab)}
         data-testid={`company-tabpanel-${knownTab}`}
-        className="pt-4 md:pt-6"
+        className="flex flex-col gap-[var(--space-panel-gap)] empty:hidden"
       >
 
-      {!ownershipReady && <p className="mb-3 text-sm text-muted-foreground">{ownership.mode === 'error' ? t('crm:ownershipError', 'Ownership could not be loaded. Try again.') : t('crm:ownershipChecking', 'Checking ownership…')}{ownership.mode === 'error' && <Button variant="ghost" size="sm" onClick={ownership.retry}>{t('crm:retry', 'Retry')}</Button>}</p>}
+      {!ownershipReady && <p className="text-sm text-muted-foreground">{ownership.mode === 'error' ? t('crm:ownershipError', 'Ownership could not be loaded. Try again.') : t('crm:ownershipChecking', 'Checking ownership…')}{ownership.mode === 'error' && <Button variant="ghost" size="sm" onClick={ownership.retry}>{t('crm:retry', 'Retry')}</Button>}</p>}
       {knownTab === 'overview' && (
         <>
       {/* #876 slice 2 (OD-VWH-1): the vendor's default tax treatment pre-fills its bills. */}
@@ -287,7 +305,7 @@ const CompanyDetail: React.FC = () => {
       {company.type === 'Vendor' && <SupplyRiskCard company={company} />}
 
       {/* The customer's aging doorway belongs to the account, not to a collection of its own. */}
-      {company.type === 'Client' && canViewSalesInvoices && <CompanyCollections companyId={company.id} />}
+      {company.type === 'Client' && canViewSalesInvoices && <div className="[&>section]:mb-0"><CompanyCollections companyId={company.id} /></div>}
 
         </>
       )}
@@ -320,8 +338,7 @@ const CompanyDetail: React.FC = () => {
 
       </div>
 
-      {/* #719 (spec D5): read-only change history — record-wide, so it sits under the tabs on every one. */}
-      <HistorySection entityType="company" entityId={company.id} />
+      </RecordStack>
 
       {/* T14: Add contact modal — the ONE shared contact form in its locked-company mode
           (PGA02-005/OE02R01-002): company_id pre-filled and locked to this record. */}

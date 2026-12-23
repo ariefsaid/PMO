@@ -11,14 +11,15 @@ import { setPricesHidden } from '@/src/lib/priceReadPath';
 import { AppError } from '@/src/lib/appError';
 import stockEn from '@/public/locales/en/stock.json';
 
-const { master, reports, reorder } = vi.hoisted(() => ({
+const { master, reports, reorder, pageSpy } = vi.hoisted(() => ({
+  pageSpy: vi.fn(),
   master: { listWarehouses: vi.fn(), listMyDefaultKept: vi.fn(), listKeepers: vi.fn() },
   reports: { onHand: vi.fn() },
   reorder: { worklist: vi.fn() },
 }));
 vi.mock('@/src/lib/repositories', async () => {
   const { onHandPageOver } = await import('./onHandPageDouble');
-  return { repositories: { stock: { master, reports: { ...reports, onHandPage: onHandPageOver((f) => reports.onHand(f)) }, reorder } } };
+  return { repositories: { stock: { master, reports: { ...reports, onHandPage: (f: Parameters<ReturnType<typeof onHandPageOver>>[0]) => { pageSpy(f); return onHandPageOver((g) => reports.onHand(g))(f); } }, reorder } } };
 });
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
@@ -88,13 +89,21 @@ afterEach(() => {
 // C18 (item first, then location, codes compared numerically) is the server's order now: proven in supabase/tests/2879_stock_on_hand_page.test.sql.
 
 describe('stock balance identity', () => {
+  it('opens without the below-reorder filter on one page read and no full on-hand read', async () => {
+    renderPage();
+    await screen.findByRole('table');
+    expect(pageSpy).toHaveBeenCalledTimes(1);
+    // The double answers the page read through reports.onHand, so a second call would be the full read.
+    expect(reports.onHand).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the code link and item name without a second name action on desktop and phone', async () => {
     reports.onHand.mockResolvedValue([row]);
     const desktop = renderPage();
     const table = await screen.findByRole('table');
     const desktopRow = within(table).getByRole('row', { name: /CEM/ });
     const desktopIdentity = within(desktopRow).getByRole('rowheader');
-    const desktopCode = within(desktopIdentity).getByRole('link', { name: 'CEM' });
+    const desktopCode = within(desktopIdentity).getByRole('link', { name: 'Cement 50kg' });
     expect(desktopCode).toHaveAttribute('href', '/stock/ledger?item=i1');
     expect(desktopIdentity).toHaveTextContent('Cement 50kg');
     expect(within(desktopIdentity).queryByRole('button', { name: /Cement 50kg/ })).not.toBeInTheDocument();
@@ -107,7 +116,7 @@ describe('stock balance identity', () => {
     renderPage();
     const cards = await screen.findByTestId('dt-card-branch');
     const phoneCard = within(cards).getAllByRole('listitem')[0];
-    const phoneCode = within(phoneCard).getByRole('link', { name: 'CEM' });
+    const phoneCode = within(phoneCard).getByRole('link', { name: 'Cement 50kg' });
     expect(phoneCode).toHaveAttribute('href', '/stock/ledger?item=i1');
     expect(phoneCard).toHaveTextContent('Cement 50kg');
     expect(within(phoneCard).queryByRole('button', { name: /Cement 50kg/ })).not.toBeInTheDocument();
@@ -121,7 +130,7 @@ describe('stock balance identity', () => {
     renderPage();
     const cards = await screen.findByTestId('dt-card-branch');
     const phoneCard = within(cards).getAllByRole('listitem')[0];
-    const phoneCode = within(phoneCard).getByRole('link', { name: 'CEM' });
+    const phoneCode = within(phoneCard).getByRole('link', { name: 'Cement 50kg' });
 
     expect(phoneCode).toHaveClass('min-h-11');
   });
@@ -195,7 +204,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
   it('AC-STK-032 error shows a retry, never a zero', async () => {
     reports.onHand.mockRejectedValueOnce(new AppError('boom'));
     renderPage();
-    expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
     reports.onHand.mockResolvedValue([row]);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByText('CEM')).toBeInTheDocument();
@@ -206,7 +215,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     const failedScreen = async (path: string, role: Role = 'Engineer') => {
       realRole = role; effectiveRole = null;
       renderAt(path);
-      expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+      expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
       await waitFor(() => expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument());
       const before = calls();
       await userEvent.click(screen.getByRole('button', { name: /retry/i }));
@@ -308,7 +317,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     })));
     const desktop = renderRouted();
     await screen.findByText('CEM');
-    const codeLink = screen.getByRole('link', { name: 'CEM' });
+    const codeLink = screen.getByRole('link', { name: 'Cement 50kg' });
     expect(codeLink).toHaveAttribute('href', '/stock/ledger?item=i1');
     const balanceRow = within(screen.getByRole('table')).getByRole('row', { name: /CEM/ });
     await userEvent.click(within(balanceRow).getByText('Site A'));
@@ -321,7 +330,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     })));
     renderRouted();
     await screen.findByText('CEM');
-    const phoneCodeLink = screen.getByRole('link', { name: 'CEM' });
+    const phoneCodeLink = screen.getByRole('link', { name: 'Cement 50kg' });
     phoneCodeLink.focus();
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByText('ledger page')).toBeInTheDocument();

@@ -94,7 +94,7 @@ test('AC-WRP-013 a month plan entered on the work order shows the same plan to d
       const adminPage = await adminContext.newPage();
       await pinEnglishLocale(adminPage);
       await signIn(adminPage, 'admin@acme.test');
-      await adminPage.goto('/administration/projects');
+      await adminPage.goto('/administration/projects#revenue-plan-settings');
       const card = adminPage.locator('#revenue-plan-settings');
       await expect(card).toBeVisible({ timeout: 15_000 });
       await shots(adminPage, card, 'admin-revenue-plan-settings');

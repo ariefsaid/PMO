@@ -113,10 +113,26 @@ describe('ExpenseClaims page', () => {
     expect(within(row).queryByText('$13')).not.toBeInTheDocument();
   });
 
+  it('repeats the number under the title only where the Number column is hidden', () => {
+    renderPage();
+    const row = screen.getByRole('row', { name: /Site visit/ });
+    const copies = within(row).getAllByText(/EXP-2610060001/);
+    expect(copies).toHaveLength(2);
+    expect(copies.filter((el) => el.closest('[class~="2xl:hidden"]'))).toHaveLength(1);
+  });
+
+  it('shows the claim type under the title only where the Type column is hidden', () => {
+    renderPage();
+    const row = screen.getByRole('row', { name: /Site visit/ });
+    const copies = within(row).getAllByText(/Expense claim/);
+    expect(copies).toHaveLength(2);
+    expect(copies.filter((el) => el.closest('[class~="xl:hidden"]'))).toHaveLength(1);
+  });
+
   it('AC-EXP-060 lists records with number, claimant, project, amount and status', () => {
     renderPage();
     const row = screen.getByRole('row', { name: /Site visit/ });
-    expect(within(row).getByText('EXP-2610060001')).toBeInTheDocument();
+    expect(within(row).getAllByText('EXP-2610060001').length).toBeGreaterThan(0);
     expect(within(row).getByText('Budi Field')).toBeInTheDocument();
     expect(within(row).getByText('Harbour Upgrade')).toBeInTheDocument();
     expect(within(row).getByText(money(750000, 'IDR'))).toBeInTheDocument();
@@ -187,14 +203,14 @@ describe('ExpenseClaims page', () => {
     h.dynamicFilters = true;
     renderPage('/expenses?status=Rejected');
 
-    const clear = screen.getByRole('button', { name: 'Clear filters' });
+    const clear = screen.getByRole('button', { name: 'Clear all filters' });
     clear.focus();
     expect(clear).toHaveFocus();
     await userEvent.keyboard('{Enter}');
 
     expect(await screen.findByRole('row', { name: /Site visit/ })).toBeInTheDocument();
     expect(h.listSpy).toHaveBeenLastCalledWith({});
-    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear all filters' })).not.toBeInTheDocument();
   });
 
   it('move 2: hides table headers until expense rows exist', () => {
@@ -322,4 +338,9 @@ describe('#design-1115 phone list reads one claim per row', () => {
       vi.unstubAllGlobals();
     }
   });
+});
+
+it('draws no bulk decision line on a list whose rows cannot be selected', () => {
+  renderPage();
+  expect(screen.queryByText('Bulk decisions are unavailable. Review each item separately.')).not.toBeInTheDocument();
 });

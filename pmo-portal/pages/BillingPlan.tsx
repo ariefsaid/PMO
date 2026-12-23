@@ -1,4 +1,4 @@
-import { InsetSection } from '@/src/components/blocks/RecordSection';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -89,6 +89,9 @@ const BillingPlan: React.FC = () => {
   const unacceptedFiltered = useBillingUnacceptedProgress(projectId, managementViewsEnabled && projectId !== null);
   const query = projectId ? filtered : all;
   const unacceptedQuery = projectId ? unacceptedFiltered : unacceptedAll;
+  // A section that failed before it loaded keeps its failure, marked as retrying, while Retry re-reads.
+  const planHold = useHeldFailure(query.isError, query.isPending, { identity: projectId ?? '', fetching: query.isFetching });
+  const unacceptedHold = useHeldFailure(unacceptedQuery.isError, unacceptedQuery.isPending, { identity: projectId ?? '', fetching: unacceptedQuery.isFetching });
   const rows = useMemo(() => query.data?.rows ?? [], [query.data]);
   const allGroups = useMemo(() => groupByProject(rows), [rows]);
   const ordered = useMemo(() => allGroups.flatMap((group) => group.candidates), [allGroups]);
@@ -169,7 +172,7 @@ const BillingPlan: React.FC = () => {
       )}
     >
       <div className="min-w-0 p-3">
-      <InsetSection variant="surface" compact radius="compact" aria-label={t('billingPlan.summary', 'Month summary')} data-testid="billing-plan-summary" className="sticky top-0 z-10 mb-4">
+      <section aria-label={t('billingPlan.summary', 'Month summary')} data-testid="billing-plan-summary" className="sticky top-0 z-10 mb-4 bg-background">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="sm" onClick={() => setOffset((o) => o - 1)} aria-label={t('billingPlan.prevMonth', 'Previous month')}>‹</Button>
@@ -178,8 +181,8 @@ const BillingPlan: React.FC = () => {
           </div>
           <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())} disabled={picked.size === 0}>{t('billingPlan.clear', 'Clear picks')}</Button>
         </div>
-        <ListFigureBand framed className="mt-2" items={[
-          { key: 'target', label: t('billingPlan.target', 'Target'), value: target ? fmt(target.amount, target.currency) : t('billingPlan.noTarget', 'No target set'), valueTestId: 'billing-plan-target' },
+        <ListFigureBand className="mt-2" items={[
+          { key: 'target', label: t('billingPlan.target', 'Target'), value: target ? fmt(target.amount, target.currency) : <span className="block min-w-0 whitespace-normal break-words text-base">{t('billingPlan.noTarget', 'No target set')}</span>, valueTestId: 'billing-plan-target' },
           { key: 'picked', label: t('billingPlan.pickedTotal', { defaultValue: 'Picked ({{count}})', count: totals.pickedCount }), value: fmt(totals.counted, totals.countedCurrency), valueTestId: 'billing-plan-picked' },
           { key: 'remaining', label: totals.aboveTarget ? t('billingPlan.aboveTarget', 'Above target by') : t('billingPlan.leftToTarget', 'Left to target'), value: totals.remaining === null ? '—' : fmt(Math.abs(totals.remaining), totals.countedCurrency), valueTestId: 'billing-plan-remaining' },
         ]} />
@@ -193,7 +196,7 @@ const BillingPlan: React.FC = () => {
             {t('billingPlan.otherCurrency', { defaultValue: '{{amount}} picked in {{currency}}, not counted toward the target.', amount: formatCurrency(o.total, o.currency), currency: o.currency })}
           </p>
         ))}
-      </InsetSection>
+      </section>
 
       <div className="mb-4 max-w-sm">
         <Combobox searchSurface="project-picker" module="billing"
@@ -209,8 +212,8 @@ const BillingPlan: React.FC = () => {
         />
       </div>
 
-      {query.isPending && <ListState variant="loading" shape="cards" rows={3} />}
-      {query.isError && <ListState variant="error" onRetry={() => { void query.refetch(); }} title={t('billingPlan.error', 'The billing plan could not be loaded')} />}
+      {planHold.pending && <ListState variant="loading" shape="cards" rows={3} section={t('billingPlan.title', 'Billing plan')} holdClass="min-h-28" />}
+      {planHold.failed && <ListState variant="error" section={t('billingPlan.title', 'Billing plan')} holdClass="min-h-28" retrying={planHold.retrying || query.isFetching} onRetry={() => { void query.refetch(); }} />}
       {query.isSuccess && rows.length === 0 && (!managementViewsEnabled || (unacceptedQuery.isSuccess && unacceptedRows.length === 0)) && (
         <ListState variant="empty" title={t('billingPlan.empty', 'No candidates to show')} sub={t('billingPlan.emptySub', 'Work appears here once it is accepted and not yet claimed.')} />
       )}
@@ -243,8 +246,8 @@ const BillingPlan: React.FC = () => {
       )}
       {managementViewsEnabled && <section aria-labelledby="billing-plan-unaccepted-title" data-testid="billing-plan-unaccepted-group" className="mt-5">
         <h2 id="billing-plan-unaccepted-title" className="mb-3 text-[16px] font-semibold">{t('billingPlan.unacceptedTitle', 'Progress not yet accepted by the client')}</h2>
-        {unacceptedQuery.isPending && <ListState variant="loading" shape="rows" rows={2} />}
-        {unacceptedQuery.isError && <ListState variant="error" onRetry={() => { void unacceptedQuery.refetch(); }} title={t('billingPlan.unacceptedError', 'Unaccepted progress could not be loaded')} />}
+        {unacceptedHold.pending && <ListState variant="loading" shape="rows" rows={2} section={t('billingPlan.unacceptedTitle', 'Progress not yet accepted by the client')} holdClass="min-h-[120px]" />}
+        {unacceptedHold.failed && <ListState variant="error" section={t('billingPlan.unacceptedTitle', 'Progress not yet accepted by the client')} holdClass="min-h-[120px]" retrying={unacceptedHold.retrying || unacceptedQuery.isFetching} onRetry={() => { void unacceptedQuery.refetch(); }} />}
         {unacceptedQuery.isSuccess && unacceptedQuery.data.truncated && (
           <p role="status" data-testid="billing-plan-unaccepted-truncated" className="mb-3 text-control text-muted-foreground">
             {t('billingPlan.unacceptedTruncated', { defaultValue: 'Showing the {{count}} largest quantities. Filter by project to see the rest.', count: PLAN_LIMIT })}

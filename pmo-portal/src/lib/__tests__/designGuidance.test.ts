@@ -20,11 +20,8 @@ const checkedFiles = [
   'docs/ux/field-bindings.md',
   'docs/ux/record-selection.md',
   'docs/ui-catalog.md',
-  '.claude/skill-overrides/restructure/SKILL.md',
-  '.claude/skill-overrides/restructure/references/compose.md',
-  '.claude/skill-overrides/restructure/references/craft.md',
-  '.claude/skill-overrides/restructure/references/checks.md',
-  '.claude/skill-overrides/chief-of-staff/ux-delivery.md',
+  'docs/burst.md',
+  'docs/ux/lessons.md',
   'pmo-portal/index.css',
 ];
 

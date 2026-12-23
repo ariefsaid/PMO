@@ -1,7 +1,6 @@
-import { Avatar } from '@/src/components/blocks/Avatar';
 import React from 'react';
 import type { TFunction } from 'i18next';
-import { ProgressBar, TaxBasisLabel } from '@/src/components/blocks/figures';
+import { TaxBasisLabel } from '@/src/components/blocks/figures';
 import { Badge, StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatCurrency, formatPercent } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -16,6 +15,8 @@ import {
 import { type Column } from '@/src/components/templates/table';
 export interface BuildPipelineColumnsOptions {
   t: TFunction | ((key: string, fallback?: string, options?: Record<string, unknown>) => string);
+  /** The list says once that amounts exclude PPN, so exclusive rows carry no label of their own. */
+  hideExclusiveTaxBasis?: boolean;
 }
 
 export interface PipelineColumnsResult {
@@ -30,6 +31,7 @@ export interface PipelineColumnsResult {
  */
 export function buildPipelineColumns({
   t,
+  hideExclusiveTaxBasis = false,
 }: BuildPipelineColumnsOptions): PipelineColumnsResult {
   const identifiers = (r: PipelineProject) =>
     [r.pmo_project_number, r.code].filter((v): v is string => Boolean(v));
@@ -47,7 +49,8 @@ export function buildPipelineColumns({
       key: 'opp',
       header: t('sales.column.project', 'Project'),
       kind: 'primary',
-      size: 280,
+      size: 180,
+      minSize: 180,
       cell: (r) => <span title={r.name}>{projectDisplayName(r)}</span>,
       primaryTitle: (r) => r.name,
       secondaryCell: (r) =>
@@ -62,7 +65,8 @@ export function buildPipelineColumns({
       key: 'customer',
       header: t('sales.column.customer', 'Customer'),
       kind: 'text',
-      size: 160,
+      size: 134,
+      minSize: 134,
       cell: (r) => (
         <span className="block min-w-0">
           <span className="block truncate" title={r.client_name ?? undefined}>
@@ -81,9 +85,10 @@ export function buildPipelineColumns({
       key: 'stage',
       header: t('sales.column.stage', 'Stage'),
       kind: 'status',
-      size: 132,
+      size: 167,
+      minSize: 167,
       cell: (r) => (
-        <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span className="flex min-w-0 max-w-[135px] flex-wrap items-center gap-1.5 [&>*]:max-w-full">
           <StatusPill record="project" state={r.status} />
           {isStaleBid(r) && (
             <Badge role="status" data-testid={`stale-bid-${r.id}`}>
@@ -98,18 +103,19 @@ export function buildPipelineColumns({
       key: 'value',
       header: t('sales.column.value', 'Value'),
       kind: 'money',
-      size: 184,
+      size: 110,
+      minSize: 110,
       align: 'num',
       cell: (r) => (
         <span className="inline-flex items-baseline gap-1.5">
           {r.contract_value == null ? '—' : formatCurrency(r.contract_value, r.currency)}
-          <TaxBasisLabel
+          {!(hideExclusiveTaxBasis && r.tax_treatment === 'exclusive') && <TaxBasisLabel
             treatment={r.tax_treatment}
             taxRate={r.tax_rate}
             taxBaseNumerator={r.tax_base_numerator}
             taxBaseDenominator={r.tax_base_denominator}
             showDetails={false}
-          />
+          />}
         </span>
       ),
       exportValue: (r) => r.contract_value,
@@ -118,7 +124,8 @@ export function buildPipelineColumns({
       key: 'weighted',
       header: t('sales.column.weighted', 'Weighted'),
       kind: 'money',
-      size: 152,
+      size: 110,
+      minSize: 110,
       align: 'num',
       cell: (r) => (
         <span className="text-muted-foreground">{r.contract_value == null || (r.go_probability ?? r.win_probability) == null ? '—' : formatCurrency(weightedValue(r), r.currency)}</span>
@@ -129,18 +136,13 @@ export function buildPipelineColumns({
       key: 'go',
       header: t('sales:column.goPct', '% Go'),
       kind: 'percent',
-      size: 96,
+      size: 64,
+      minSize: 64,
       align: 'num',
       cell: (r) => {
         const pct = Math.round((r.go_probability ?? r.win_probability) * 100);
         return (
-          <ProgressBar
-            value={pct}
-            tone="primary"
-            showValue
-            aria-label={`${t('sales:goProbability', '% Go')} ${formatPercent(pct / 100, 0)}`}
-            className="ml-auto"
-          />
+          <span aria-label={`${t('sales:goProbability', '% Go')} ${formatPercent(pct / 100, 0)}`} role="img" className="tabular-nums">{formatPercent(pct / 100, 0)}</span>
         );
       },
       exportValue: (r) => Math.round((r.go_probability ?? r.win_probability) * 100),
@@ -149,18 +151,13 @@ export function buildPipelineColumns({
       key: 'get',
       header: t('sales:column.getPct', '% Get'),
       kind: 'percent',
-      size: 96,
+      size: 64,
+      minSize: 64,
       align: 'num',
       cell: (r) => {
         const pct = Math.round((r.get_probability ?? 1) * 100);
         return (
-          <ProgressBar
-            value={pct}
-            tone="primary"
-            showValue
-            aria-label={`${t('sales:getProbability', '% Get')} ${formatPercent(pct / 100, 0)}`}
-            className="ml-auto"
-          />
+          <span aria-label={`${t('sales:getProbability', '% Get')} ${formatPercent(pct / 100, 0)}`} role="img" className="tabular-nums">{formatPercent(pct / 100, 0)}</span>
         );
       },
       exportValue: (r) => Math.round((r.get_probability ?? 1) * 100),
@@ -169,7 +166,8 @@ export function buildPipelineColumns({
       key: 'owner',
       header: t('sales.column.owner', 'Owner'),
       kind: 'meta',
-      size: 128,
+      size: 104,
+      minSize: 104,
       cell: (r) => {
         if (!r.pm_name) {
           return (
@@ -179,18 +177,16 @@ export function buildPipelineColumns({
           );
         }
         return (
-          <span className="flex items-center gap-1.5">
-            <Avatar name={r.pm_name} size="xs" decorative />
-            <span className="whitespace-normal leading-tight">{r.pm_name}</span>
-          </span>
+          <span className="line-clamp-2 break-words leading-tight" title={r.pm_name}>{r.pm_name}</span>
         );
       },
       exportValue: (r) => r.pm_name ?? '',
     },
     {
       key: 'last_touch',
-      header: t('sales.column.lastTouch', 'Last touch'),
-      size: 104,
+      header: <span className="inline-block whitespace-normal leading-tight">{t('sales.column.lastTouch', 'Last touch')}</span>,
+      size: 90,
+      minSize: 90,
       align: 'num',
       cell: (r) => {
         const days = daysSinceLatestTouch(r);
@@ -206,7 +202,7 @@ export function buildPipelineColumns({
         }
         const stale = days >= ATTENTION_THRESHOLD_DAYS;
         const label =
-          days === 0
+          days <= 0
             ? t('sales.lastTouch.today', 'today')
             : days === 1
               ? t('sales.lastTouch.oneDayAgo', '1 day ago')
@@ -229,14 +225,15 @@ export function buildPipelineColumns({
       exportValue: (r) => {
         const days = daysSinceLatestTouch(r);
         if (days === null) return '';
-        return days === 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`;
+        return days <= 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`;
       },
     },
   ];
 
   const exportColumns: Column<PipelineProject>[] = [];
   for (const col of tableColumns) {
-    exportColumns.push(col);
+    // The download header stays plain text: the table heading is a wrapping element.
+    exportColumns.push(col.key === 'last_touch' ? { ...col, header: t('sales.column.lastTouch', 'Last touch') } : col);
     if (col.key === 'customer') {
       exportColumns.push({
         key: 'end-customer',

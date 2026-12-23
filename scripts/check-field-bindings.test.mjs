@@ -311,6 +311,13 @@ test('job role fields reject free text, transformed writes, and an alternative o
   }
 });
 
+test('order role keys reach both the standalone and the section save', () => {
+  for (const call of ['write(current, false)', 'write(keys, true)', 'save.mutateAsync(value)']) {
+    const result = scanJobs({ [JOB_ORDER]: (source) => replaceSource(source, call, call.replace(/current|keys|value/, '[]')) });
+    assert.equal(result.records.find((r) => r.file === JOB_ORDER && r.boundedChoice)?.rule, 'wrong-bounded-choice-value');
+  }
+});
+
 test('job role tiers, disabled headings, and exclusion filters are part of the field contract', () => {
   for (const [file, search, replacement, rule] of [
     [JOB_ORDER, "['manager', 'officer']", "['manager', 'officer', 'field']", 'wrong-bounded-choice-scope'],
@@ -342,6 +349,15 @@ const FILTER_EDITORS = 'pmo-portal/src/components/reui/filters/filters-editors.t
 const filterFiles = [FLOATS, MATERIALS, REVIEW, ON_HAND];
 const scanReadFilters = (edits) => scanPreferences(edits, filterFiles);
 const provedFilters = (result) => result.records.filter((r) => r.usage === 'read-filter');
+
+test('a filter writer with tracking still forwards the selected ID unchanged', () => {
+  const record = () => provedFilters(scanReadFilters()).find((r) => r.file === ON_HAND);
+  assert.equal(record()?.status, 'ok');
+  const changed = provedFilters(scanReadFilters({
+    [ON_HAND]: (source) => replaceSource(source, "warehouse: next.warehouse ?? ''", "warehouse: next.kind ?? ''"),
+  })).find((r) => r.file === ON_HAND);
+  assert.equal(changed?.rule, 'wrong-filter-value');
+});
 
 test('four configured fields prove the shared searchable renderer and retain their URL filter IDs', () => {
   const result = scanReadFilters();

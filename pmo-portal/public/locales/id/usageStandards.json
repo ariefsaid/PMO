@@ -70,7 +70,7 @@
   },
   "plan": {
     "title": "Bahan habis pakai",
-    "error": "Rencana bahan habis pakai tidak dapat dimuat",
+    "error": "Rencana bahan habis pakai tidak dapat dimuat.",
     "generate": "Buat rencana",
     "regenerate": "Buat ulang",
     "addItem": "Tambah barang",
@@ -153,10 +153,21 @@
       "requested": "Diminta",
       "remaining": "Sisa",
       "source": "Sumber"
-    }
+    },
+    "activity": "Aktivitas permintaan bahan habis pakai",
+    "activityLoading": "Memuat permintaan…",
+    "activityUnavailable": "Rincian permintaan tidak tersedia.",
+    "activityCoverage": "Permintaan yang terlihat hanya sebagian; total permintaan juga mencakup pergerakan stok, dan beberapa permintaan mungkin sudah dipenuhi.",
+    "activityEmpty": "Tidak ada permintaan yang dapat dilihat.",
+    "activityShowAll": "Tampilkan semua permintaan",
+    "activityStatus": {
+      "pending": "Menunggu",
+      "approved": "Disetujui"
+    },
+    "activityNeededBy": "Diperlukan pada {{date}}"
   },
   "countsFailed": {
-    "title": "Jumlah kecocokan tidak dapat dimuat",
+    "title": "Jumlah kecocokan tidak dapat dimuat.",
     "sub": "Anda tetap dapat meninjau standar di bawah ini.",
     "retry": "Coba lagi jumlah kecocokan"
   }

@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
+import { RecordNameCell } from '@/src/components/blocks/RecordNameCell';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { parsePageParam } from '@/src/hooks/usePageParam';
@@ -24,7 +26,7 @@ import { offerablePeople } from '@/src/lib/assignablePeople';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useCrewErrorText } from './crewErrors';
 
-import { DataTable, type Column } from '@/src/components/templates/table';
+import { DataTable, SearchMini, type Column } from '@/src/components/templates/table';
 interface RoleDraft { name: string; headcount: string }
 
 /** Create a crew with its standard roles (FR-CRW-001). */
@@ -138,7 +140,10 @@ const PlacePersonModal: React.FC<{ crew: CrewRow; onClose: () => void }> = ({ cr
     initialValues: { worker: '', newName: '', role: '', from: today, to: '' },
     idPrefix: 'crew-place',
     requiredFields: ['from'],
-    validate: (v) => (!v.worker && (!canCreatePerson || !v.newName.trim()) ? { worker: t('crews:personRequired', 'Choose a person or type a new name') } : {}),
+    validate: (v) => ({
+      ...(!v.worker && (!canCreatePerson || !v.newName.trim()) ? { worker: t('crews:personRequired', 'Choose a person or type a new name') } : {}),
+      ...(v.to && v.from && v.to < v.from ? { to: t('crews:endBeforeStart', 'The end date cannot be before the start date.') } : {}),
+    }),
   });
   // ONE field: pick someone in the register, or type a name and add them as a new person (Admin and Project Manager only).
   const NEW = 'new:';
@@ -158,6 +163,8 @@ const PlacePersonModal: React.FC<{ crew: CrewRow; onClose: () => void }> = ({ cr
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
+    // An end before the start: the message is at the field, focus moves there and nothing is sent.
+    if (form.values.to && form.values.from && form.values.to < form.values.from) { void form.handleSubmit(() => undefined); focusFirstInvalid(); return; }
     void form.handleSubmit(async (v) => {
       try {
         const placement = { crew_id: crew.id, standard_role_id: v.role || null, valid_from: v.from, valid_to: v.to || null };
@@ -180,7 +187,7 @@ const PlacePersonModal: React.FC<{ crew: CrewRow; onClose: () => void }> = ({ cr
   return (
     <EntityFormModal open title={t('crews:placeTitle', 'Add a person to {{crew}}', { crew: crew.name })}
       submitLabel={t('crews:place', 'Add person')} onSubmit={submit} onClose={onClose} loading={form.isSubmitting}
-      dirty={form.isDirty} submitDisabled={!form.isComplete} submitError={submitError}>
+      dirty={form.isDirty} appValidates submitDisabled={!form.isComplete} submitError={submitError}>
       <FormGrid>
         <Combobox searchSurface="person-picker" module="crews" id="crew-place-worker" label={t('crews:person', 'Person')} value={chosen || null} selectedOption={selectedOption}
           serverSearch={{ options: workerOptions, status: workers.isPending || workers.isFetching ? 'loading' : workers.isError ? 'error' : 'ready', onQueryChange: setQuery, onRetry: () => void workers.refetch() }}
@@ -195,7 +202,7 @@ const PlacePersonModal: React.FC<{ crew: CrewRow; onClose: () => void }> = ({ cr
         <SelectField label={t('crews:roleName', 'Crew role')} value={form.values.role} onChange={(v) => form.setValue('role', v)}
           options={[{ value: '', label: t('crews:noRole', 'Not set yet') }, ...(roles.data ?? []).map((r) => ({ value: r.id, label: r.name }))]} />
         <DateField label={t('crews:from', 'From')} required value={form.values.from} onChange={(v) => form.setValue('from', v)} />
-        <DateField label={t('crews:to', 'To')} value={form.values.to} onChange={(v) => form.setValue('to', v)} min={form.values.from} />
+        <DateField label={t('crews:to', 'To')} value={form.values.to} onChange={(v) => form.setValue('to', v)} min={form.values.from} error={form.errors.to} />
       </FormGrid>
     </EntityFormModal>
   );
@@ -272,7 +279,7 @@ const CrewMembersCard: React.FC<{ crew: CrewRow; canPlace: boolean; onClose: () 
       <div className="space-y-3">
         {problem && <p role="alert" className="text-sm text-destructive-text">{problem}</p>}
         {members.isPending ? <ListState variant="loading" shape="table" rows={3} /> : members.isError ? (
-          <ListState variant="error" title={t('crews:membersError', "Couldn't load this crew's people")} onRetry={() => void members.refetch()}
+          <ListState variant="error" title={t('crews:membersError', "This crew's people could not be loaded.")} onRetry={() => void members.refetch()}
             retryLabel={t('crews:retry', 'Retry')} />
         ) : (
           <DataTable<CrewMemberRow> rows={members.data ?? []} columns={columns} rowKey={(m) => m.id} tableId="crew-members-table"
@@ -318,8 +325,11 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
   const [selected, setSelected] = useState<string | null>(null);
   const [archiving, setArchiving] = useState<CrewRow | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const rows = crews.data ?? [];
-  const selectedCrew = rows.find((c) => c.id === selected) ?? null;
+  const [crewQuery, setCrewQuery] = useState('');
+  const allRows = crews.data ?? [];
+  const needle = crewQuery.trim().toLowerCase();
+  const rows = needle ? allRows.filter((c) => `${c.name} ${c.code}`.toLowerCase().includes(needle)) : allRows;
+  const selectedCrew = allRows.find((c) => c.id === selected) ?? null;
   const controllerName = (id: string | null) => (id ? users.data?.find((u) => u.id === id)?.full_name ?? '—' : '—');
   const archive = async () => {
     const c = archiving;
@@ -333,8 +343,8 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
     } catch (err) { setProblem(writeError(err)); }
   };
   const columns: Column<CrewRow>[] = [
-    { key: 'code', header: t('crews:code', 'Code'), kind: 'primary', rowHeader: true, cell: (c) => <span className="record-id font-semibold text-foreground">{c.code}</span> },
-    { key: 'name', header: t('crews:name', 'Name'), cell: (c) => c.name },
+    { key: 'name', header: t('crews:name', 'Name'), kind: 'primary', rowHeader: true, primaryTitle: (c) => c.name, cell: (c) => <RecordNameCell name={c.name} code={c.code} strong />, exportValue: (c) => c.name },
+    { key: 'code', header: t('crews:code', 'Code'), defaultHidden: true, cell: (c) => <span className="record-id">{c.code}</span>, sortValue: (c) => c.code, exportValue: (c) => c.code },
     { key: 'kind', header: t('crews:kind', 'Crew type'), size: 150, cell: (c) => (c.kind === 'vendor' ? t('crews:kindVendor', 'Vendor crew') : t('crews:kindOwn', 'Own staff')) },
     { key: 'controller', header: t('crews:controller', 'Field controller'), minSize: 190, cell: (c) => controllerName(c.field_controller_id) },
   ];
@@ -343,16 +353,23 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
       {problem && <p role="alert" className="mb-3 text-sm text-destructive-text">{problem}</p>}
       {crews.isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!crews.isPending && crews.isError && (
-        <ListState variant="error" title={t('crews:error', "Couldn't load crews")} onRetry={() => void crews.refetch()} retryLabel={t('crews:retry', 'Retry')} />
+        <ListState variant="error" title={t('crews:error', 'Crews could not be loaded.')} onRetry={() => void crews.refetch()} retryLabel={t('crews:retry', 'Retry')} />
       )}
       {!crews.isPending && !crews.isError && (
-        <DataTable<CrewRow> rows={rows} columns={columns} paginateRows total={rows.length} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }} rowKey={(c) => c.id} tableId="crews-table"
+        <DataTable<CrewRow> rows={rows} columns={columns} showColumnChooser
+          toolbarStart={<SearchMini value={crewQuery} onChange={(e) => setCrewQuery(e.target.value)} placeholder={t('crews:search', 'Search crews')} aria-label={t('crews:search', 'Search crews')} containerClassName="w-64" />} paginateRows total={rows.length} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }} rowKey={(c) => c.id} tableId="crews-table"
+          mobileCardDetails={(c) => <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-control">
+            {columns.filter((column) => !['name', 'code'].includes(column.key)).map((column) => {
+              const value = column.cell(c);
+              return value == null || value === false ? null : <div key={column.key} className="min-w-0"><dt className="text-label text-muted-foreground">{column.header}</dt><dd className="min-w-0">{value}</dd></div>;
+            })}
+          </dl>}
           onActivate={(c) => setSelected(c.id)}
           rowLabel={(c) => t('crews:rowLabel', 'Show the people in {{name}}', { name: c.name })}
           rowMenu={(c) => (canManage ? [{ label: t('crews:archive', 'Archive'), onClick: () => setArchiving(c) }] : [])}
-          state={rows.length === 0 ? 'empty' : undefined}
-          emptyTitle={t('crews:empty', 'No crews yet')}
-          emptyAction={canCreate ? { label: t('crews:new', 'New crew'), onClick: onCreate } : undefined}
+          state={allRows.length === 0 ? 'empty' : rows.length === 0 ? 'empty' : undefined}
+          emptyTitle={allRows.length > 0 ? t('crews:noMatch', 'No crew matches this search.') : t('crews:empty', 'No crews yet')}
+          emptyAction={canCreate && allRows.length === 0 ? { label: t('crews:new', 'New crew'), onClick: onCreate } : undefined}
           emptyActionVariant="outline" />
       )}
       {selectedCrew && <CrewMembersCard key={selectedCrew.id} crew={selectedCrew} canPlace={canPlace} onClose={() => setSelected(null)} />}

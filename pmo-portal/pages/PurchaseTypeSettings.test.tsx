@@ -1,14 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { Link, MemoryRouter } from 'react-router';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
-const h = vi.hoisted(() => ({ role: 'Engineer', enabled: true, upsert: vi.fn(), setActive: vi.fn(), setEnabled: vi.fn() }));
+const h = vi.hoisted(() => ({ role: 'Engineer', enabled: true, empty: false, upsert: vi.fn(), setActive: vi.fn(), setEnabled: vi.fn() }));
 const ok = { isPending: false, isError: false, refetch: vi.fn() };
 vi.mock('@/src/hooks/usePurchaseTypes', () => ({
   usePurchaseTypesEnabled: () => ({ ...ok, data: h.enabled }),
-  usePurchaseTypes: () => ({ ...ok, data: [
+  usePurchaseTypes: () => ({ ...ok, data: h.empty ? [] : [
     { id: 't1', name: 'Goods', nameId: 'Barang', isRental: false, position: 1, active: true },
     { id: 't2', name: 'Hire', nameId: null, isRental: true, position: 2, active: false },
   ] }),
@@ -20,12 +21,12 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1'
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
 vi.mock('@/src/components/shell', () => ({ BackBar: () => null }));
 
-import PurchaseTypeSettingsPage from './PurchaseTypeSettings';
+import PurchaseTypeSettingsPage, { PurchaseTypeSettingsContent } from './PurchaseTypeSettings';
 
 const renderPage = () => render(<MemoryRouter><ToastProvider><PurchaseTypeSettingsPage /></ToastProvider></MemoryRouter>);
 
 describe('purchase type settings (#2697)', () => {
-  beforeEach(() => { h.role = 'Admin'; h.enabled = true; h.upsert.mockReset(); h.setActive.mockReset(); h.setEnabled.mockReset(); });
+  beforeEach(() => { h.role = 'Admin'; h.enabled = true; h.empty = false; h.upsert.mockReset(); h.setActive.mockReset(); h.setEnabled.mockReset(); });
 
   it('AC-PTR-016 a non-Admin sees no save, add or retire control', () => {
     h.role = 'Engineer';
@@ -33,6 +34,29 @@ describe('purchase type settings (#2697)', () => {
     expect(screen.getByText('Only an Admin can change purchase types.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add type' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retire' })).not.toBeInTheDocument();
+  });
+
+  it('an empty list says there are no purchase types yet and offers one add button, not an open form', async () => {
+    h.empty = true;
+    renderPage();
+    expect(screen.getByText('No purchase types yet.')).toBeInTheDocument();
+    expect(screen.queryByTestId('purchase-type-new')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Name (English)')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add purchase type' }));
+    expect(screen.getByLabelText('Name (English)')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add purchase type' })).not.toBeInTheDocument();
+  });
+
+  it('an empty list offers a non-Admin no add button', () => {
+    h.empty = true; h.role = 'Engineer';
+    renderPage();
+    expect(screen.getByText('No purchase types yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add purchase type' })).not.toBeInTheDocument();
+  });
+
+  it('no sentence under the title explains the list', () => {
+    renderPage();
+    expect(screen.queryByText(/These are your own types/)).not.toBeInTheDocument();
   });
 
   it('AC-PTR-016 an Admin lists the types as data, with a retired one marked and restorable', () => {
@@ -49,8 +73,36 @@ describe('purchase type settings (#2697)', () => {
     const fresh = screen.getByTestId('purchase-type-new');
     await userEvent.type(fresh.querySelector('input[type="text"], input:not([type])') as HTMLElement, 'Plant hire');
     await userEvent.click(within(fresh).getByText('This type has a rental period'));
-    await userEvent.click(screen.getByRole('button', { name: 'Add type' }));
+    expect(h.upsert).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(h.upsert).toHaveBeenCalledWith({ id: null, name: 'Plant hire', nameId: null, isRental: true, position: 3 });
+  });
+
+  it('holds activation until save and retains a failed change for retry', async () => {
+    h.setActive.mockRejectedValueOnce(new Error('failure')).mockResolvedValueOnce(undefined);
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Retire' }));
+    expect(h.setActive).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.setActive).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Some changes were not saved. Try again.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.setActive).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not repeat a successful rename when activation fails', async () => {
+    h.upsert.mockResolvedValue(undefined);
+    h.setActive.mockRejectedValueOnce(new Error('failure')).mockResolvedValueOnce(undefined);
+    renderPage();
+    const row = screen.getAllByTestId('purchase-type-row')[0];
+    await userEvent.clear(within(row).getByLabelText('Name (English)'));
+    await userEvent.type(within(row).getByLabelText('Name (English)'), 'Revised goods');
+    await userEvent.click(within(row).getByRole('button', { name: 'Retire' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Some changes were not saved. Try again.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.upsert).toHaveBeenCalledTimes(1);
+    expect(h.setActive).toHaveBeenCalledTimes(2);
   });
 
   it('AC-PTR-016 a refusal from the server is shown in words, not swallowed', async () => {
@@ -74,9 +126,39 @@ describe('purchase type settings (#2697)', () => {
     expect(screen.getByRole('region', { name: 'Types' })).toBeVisible();
   });
 
+  it('guards an Administration draft when switching sections', async () => {
+    render(<MemoryRouter><ToastProvider><SettingsSaveProvider administration><PurchaseTypeSettingsContent /><SettingsSaveAction /><Link to="/administration/users">Users</Link></SettingsSaveProvider></ToastProvider></MemoryRouter>);
+    const field = within(screen.getAllByTestId('purchase-type-row')[0]).getByLabelText('Name (English)');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Changed');
+    await userEvent.click(screen.getByRole('link', { name: 'Users' }));
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Stay on this page' }));
+    expect(field).toHaveValue('Changed');
+    expect(h.upsert).not.toHaveBeenCalled();
+  });
+
   it('AC-PTR-013 the type list is not offered while purchase types are off', () => {
     h.enabled = false;
     renderPage();
     expect(screen.queryByTestId('purchase-type-row')).not.toBeInTheDocument();
+  });
+
+  it('marks staged type fields and the retire toggle until Reset without writing', async () => {
+    renderPage();
+    const row = screen.getAllByTestId('purchase-type-row')[0];
+    const name = within(row).getByLabelText('Name (English)');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Revised goods');
+    expect(within(row).getByText('Changed')).toBeVisible();
+    await userEvent.click(within(row).getByRole('button', { name: 'Retire' }));
+    expect(within(row).getAllByText('Changed')).toHaveLength(2);
+    expect(h.upsert).not.toHaveBeenCalled();
+    expect(h.setActive).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+    expect(name).toHaveValue('Goods');
+    expect(h.upsert).not.toHaveBeenCalled();
+    expect(h.setActive).not.toHaveBeenCalled();
   });
 });

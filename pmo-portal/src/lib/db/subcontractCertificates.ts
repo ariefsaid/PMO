@@ -130,7 +130,7 @@ export interface OpenBackchargeScope {
 
 export interface SubcontractPoOption { po_id: string; po_number: string | null; title: string; project_id: string | null; vendor_id: string | null; work_order_id: string | null; currency: string }
 
-export interface CertificateFilters { status?: CertificateStatus | ''; offset?: number }
+export interface CertificateFilters { status?: CertificateStatus | ''; offset?: number; pageSize?: number }
 export const CERTIFICATE_PAGE_SIZE = 50;
 
 interface RpcErrorLike { message: string; code?: string; details?: string | null }
@@ -143,15 +143,16 @@ const CERT_COLUMNS = 'id, po_id, procurement_id, project_id, work_order_id, vend
 /** One bounded page (stable order, newest period first); `hasMore` tells the screen to offer the next page. */
 export async function listCertificates(filters: CertificateFilters = {}): Promise<{ rows: CertificateRow[]; hasMore: boolean }> {
   const offset = filters.offset ?? 0;
+  const pageSize = filters.pageSize ?? CERTIFICATE_PAGE_SIZE;
   let query = supabase.from('subcontract_certificates').select(CERT_COLUMNS);
   if (filters.status) query = query.eq('status', filters.status);
   const { data, error } = await query
     .order('period_start', { ascending: false }).order('id', { ascending: false })
-    .range(offset, offset + CERTIFICATE_PAGE_SIZE);
+    .range(offset, offset + pageSize);
   if (error) throwRpc(error);
   // `status` is a text column whose domain the database CHECK owns; the generated type says `string`.
   const rows = (data ?? []).map((r) => ({ ...r, status: r.status as CertificateStatus }));
-  return { rows: rows.slice(0, CERTIFICATE_PAGE_SIZE), hasMore: rows.length > CERTIFICATE_PAGE_SIZE };
+  return { rows: rows.slice(0, pageSize), hasMore: rows.length > pageSize };
 }
 
 export async function getCertificateView(id: string): Promise<CertificateView> {
@@ -301,8 +302,21 @@ export async function listSubcontractPos(): Promise<SubcontractPoOption[]> {
 }
 
 export const SUBCONTRACT_PO_SEARCH_PAGE_SIZE = 25;
-/** Most procurement ids a typed title can match; a broader word narrows by typing more of it. */
-const SUBCONTRACT_PO_TITLE_MATCH_LIMIT = 200;
+
+// Match PostgreSQL timestamptz ordering across offsets without losing sub-millisecond precision.
+function instantMicros(value: string): number {
+  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!m) return Date.parse(value) * 1000;
+  return Date.parse(`${m[1]}T${m[2]}${m[4]}`) * 1000 + Number((m[3] ?? '').padEnd(6, '0').slice(0, 6));
+}
+
+// Two UUID filters share the URL budget, one for projects and one for title matches.
+const FILTER_IDS = 64;
+function idChunks(ids: string[]): string[][] {
+  const parts: string[][] = [];
+  for (let i = 0; i < ids.length; i += FILTER_IDS) parts.push(ids.slice(i, i + FILTER_IDS));
+  return parts;
+}
 
 /**
  * One server-searched page of the subcontract purchase-order picker: the same select and scope as
@@ -317,28 +331,56 @@ export async function searchSubcontractPos(
 ): Promise<{ rows: SubcontractPoOption[]; hasMore: boolean }> {
   if (input.projectIds !== undefined && input.projectIds.length === 0) return { rows: [], hasMore: false };
   const term = input.query.trim();
-  let q = supabase.from(priceSource('purchase_orders') as 'purchase_orders')
-    .select(maskSelection(SUBCONTRACT_PO_SELECT))
-    .eq('procurements.is_subcontract', true);
-  if (input.projectIds !== undefined) q = q.in('procurements.project_id', [...input.projectIds]);
-  if (term) {
-    // PostgREST cannot OR a column of the order with a column of its embedded procurement, so the title match is
-    // read first as a bounded list of the subcontract procurements' ids and joined to the number match by id.
-    const pattern = likeAny(term);
-    let pq = supabase.from(priceSource('procurements') as 'procurements').select('id').eq('is_subcontract', true).ilike('title', likeContains(term));
-    if (input.projectIds !== undefined) pq = pq.in('project_id', [...input.projectIds]);
-    const { data: titled, error: titleError } = await pq.limit(SUBCONTRACT_PO_TITLE_MATCH_LIMIT);
-    if (titleError) throwRpc(titleError);
-    const ids = ((titled ?? []) as Array<{ id: string }>).map((r) => r.id);
-    q = q.or(ids.length ? `po_number.ilike.${pattern},procurement_id.in.(${ids.join(',')})` : `po_number.ilike.${pattern}`);
+  const scopes = input.projectIds ? idChunks([...new Set(input.projectIds)]) : [undefined];
+  const titleIds: string[][] = [];
+  for (const scope of scopes) {
+    const matches = term ? await fetchAllRowsByKeyset<{ id: string }>((afterId, limit) => {
+      let titles = supabase.from(priceSource('procurements') as 'procurements').select('id')
+        .eq('is_subcontract', true).ilike('title', likeContains(term))
+        .order('id', { ascending: true });
+      if (scope) titles = titles.in('project_id', scope);
+      if (afterId !== null) titles = titles.gt('id', afterId);
+      return titles.limit(limit);
+    }) : [];
+    titleIds.push(matches.map(({ id }) => id));
   }
-  const { data, error } = await q
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: true })
-    .range(input.offset, input.offset + SUBCONTRACT_PO_SEARCH_PAGE_SIZE);
-  if (error) throwRpc(error);
-  const rows = mapSubcontractPoRows(data);
-  return { rows: rows.slice(0, SUBCONTRACT_PO_SEARCH_PAGE_SIZE), hasMore: rows.length > SUBCONTRACT_PO_SEARCH_PAGE_SIZE };
+
+  // A single query can page directly. With multiple filters the global page may
+  // come entirely from one group, so read each prefix through the extra row.
+  const merge = scopes.length > 1 || titleIds[0].length > FILTER_IDS;
+  const start = merge ? 0 : input.offset;
+  const end = input.offset + SUBCONTRACT_PO_SEARCH_PAGE_SIZE;
+  const rows = new Map<string, SubcontractPoReadRow & { created_at: string }>();
+  for (const [index, scope] of scopes.entries()) {
+    const groups = idChunks(titleIds[index]);
+    if (!groups.length) groups.push([]);
+    for (const [part, ids] of groups.entries()) {
+      for (let from = start; from <= end; from += 500) {
+        const to = Math.min(end, from + 499);
+        let q = supabase.from(priceSource('purchase_orders') as 'purchase_orders')
+          .select(maskSelection('created_at, ' + SUBCONTRACT_PO_SELECT))
+          .eq('procurements.is_subcontract', true);
+        if (scope) q = q.in('procurements.project_id', scope);
+        if (term && part === 0) {
+          const number = `po_number.ilike.${likeAny(term)}`;
+          q = q.or(ids.length ? `${number},procurement_id.in.(${ids.join(',')})` : number);
+        } else if (part > 0) {
+          q = q.in('procurement_id', ids);
+        }
+        const { data, error } = await q.order('created_at', { ascending: false })
+          .order('id', { ascending: true }).range(from, to);
+        if (error) throwRpc(error);
+        const page = (data ?? []) as unknown as Array<SubcontractPoReadRow & { created_at: string }>;
+        for (const row of page) rows.set(row.id, row);
+        if (page.length < to - from + 1) break;
+      }
+    }
+  }
+  const ordered = [...rows.values()];
+  if (merge) ordered.sort((a, b) =>
+    instantMicros(b.created_at) - instantMicros(a.created_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const page = ordered.slice(input.offset - start, end - start + 1);
+  return { rows: mapSubcontractPoRows(page.slice(0, SUBCONTRACT_PO_SEARCH_PAGE_SIZE)), hasMore: page.length > SUBCONTRACT_PO_SEARCH_PAGE_SIZE };
 }
 
 /** One bounded read of a subcontract PO by id, with the picker's same select, so a chosen PO stays named off the current page. */

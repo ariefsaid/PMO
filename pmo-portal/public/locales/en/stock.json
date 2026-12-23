@@ -1,4 +1,6 @@
 {
+  "countNoun_one": "item",
+  "countNoun_other": "items",
   "nav": "Stock",
   "setup": {
     "unitsCount_one": "{{count}} unit",
@@ -100,7 +102,7 @@
         "needsHeatNumber": "Needs a heat number on receipt",
         "needsHeatNumberHelp": "A receipt of this item records the heat number from its mill certificate before the stock is accepted.",
         "unitLoading": "Loading units…",
-        "unitLoadError": "Couldn't load units.",
+        "unitLoadError": "Units could not be loaded.",
         "unitsEmpty": "No units are set up yet. An Admin adds units in Stock setup."
       },
       "warehouse": {
@@ -125,7 +127,7 @@
       }
     },
     "states": {
-      "errorTitle": "Couldn't load stock setup",
+      "errorTitle": "Stock setup could not be loaded.",
       "errorSub": "The request failed. Check your connection and try again.",
       "emptyUnits": {
         "title": "No units yet",
@@ -163,7 +165,7 @@
       "title": "Keepers",
       "subtitle": "Keepers post receipts, transfers and issues for this warehouse.",
       "empty": "No active members to assign.",
-      "error": "Couldn't load warehouse keepers",
+      "error": "Warehouse keepers could not be loaded.",
       "loading": "Loading keepers…",
       "unavailable": "Unavailable",
       "waiting": "Loading…",
@@ -206,7 +208,7 @@
     "retry": "Retry"
   },
   "states": {
-    "errorTitle": "Couldn't load stock",
+    "errorTitle": "Stock could not be loaded.",
     "errorSub": "Check your connection and try again. Nothing was changed."
   },
   "tabs": {
@@ -294,7 +296,7 @@
       "noMatchYet": "No matches in the documents loaded so far",
       "noMatchYetSub": "More documents are available. Load the next page to keep looking."
     },
-    "loadMoreFailed": "Couldn't load more documents",
+    "loadMoreFailed": "More documents could not be loaded.",
     "countUnavailable": "Document count unavailable",
     "search": "Search document number"
   },
@@ -306,6 +308,13 @@
     },
     "backToList": "Back to documents",
     "keepersError": "Could not load stock keepers, so Post is unavailable.",
+    "holder": {
+      "nextPost": "post this document.",
+      "nextSettle": "wait for the posting to finish.",
+      "nextAskAdmin": "ask an Admin to check it.",
+      "nextRelease": "release the hold.",
+      "hiddenFix": "Ask an administrator for access"
+    },
     "fields": {
       "warehouse": "Warehouse",
       "project": "Project",
@@ -342,7 +351,7 @@
       "confirm": "Cancel draft"
     },
     "overAllowanceFailed": "Could not check whether this issue is over its work-item allowance.",
-    "costsFailed": "Couldn't load the line costs",
+    "costsFailed": "The line costs could not be loaded.",
     "erp": {
       "settling": "This document is being posted in Odoo. It cannot be changed until that finishes.",
       "heldNoReason": "Odoo needs a person to look at this transfer.",
@@ -415,8 +424,8 @@
       "noSearchMatch": "No entries match your search",
       "noSearchMatchSub": "Check the spelling or search another document, item or warehouse."
     },
-    "loadMoreFailed": "Couldn't load more entries",
-    "lookupFailed": "Couldn't load the item and warehouse choices",
+    "loadMoreFailed": "More entries could not be loaded.",
+    "lookupFailed": "The item and warehouse choices could not be loaded.",
     "searchNoneLoaded_one": "No match in this entry",
     "searchNoneLoaded_other": "No matches in the {{count}} entries loaded so far",
     "searchNoneLoadedSub": "Older entries are available."
@@ -439,10 +448,46 @@
       "issue": "Post issue",
       "return": "Post stock return"
     },
+    "bar": {
+      "pickOrder": "Choose an order first",
+      "pickSourceWarehouse": "Choose a source warehouse first",
+      "pickDestinationWarehouse": "Choose a destination warehouse first",
+      "pickProject": "Choose a project first",
+      "pickSourceWorkOrder": "Choose a source work order first",
+      "pickDestinationWorkOrder": "Choose a destination work order first",
+      "pickLocation": "Choose a location first",
+      "pickIssueLine": "Choose an issue line first",
+      "pickWorkItem": "Choose a work item first",
+      "enterCount": "Enter the counted quantity first",
+      "enterReason": "Enter a reason first",
+      "addPaper": "Attach the signed paper first",
+      "enterDate": "Choose a date first",
+      "enterValidQuantity": "Enter a valid quantity",
+      "loadDetails": "Wait for the details to load",
+      "retryDetails": "Retry loading the details"
+    },
+    "receiveBar": {
+      "connectionLost": "Connection lost. We could not confirm whether the receipt was saved.",
+      "inputKept": "Your input is kept.",
+      "disabled": "Receive items",
+      "submit_one": "Receive {{count}} item",
+      "submit_other": "Receive {{count}} items",
+      "pickWarehouse": "Choose a warehouse first",
+      "pickItem": "Choose an item first",
+      "enterQuantity": "Enter quantity first",
+      "enterUnitCost": "Enter unit cost first",
+      "linesLoading": "Items are still loading",
+      "linesFailed": "Items have not loaded",
+      "notKeeper": "Only a keeper of this warehouse can post",
+      "notSaved": "The receipt was not saved.",
+      "cause": "The connection or the server has a problem."
+    },
     "sections": {
       "where": "Where",
       "lines": "Lines",
-      "details": "Details"
+      "details": "Details",
+      "linesName": "the item list",
+      "linesFailed": "The item list could not be loaded."
     },
     "warehouse": "Warehouse",
     "fromWarehouse": "From warehouse",
@@ -455,7 +500,7 @@
     "itemSearch": "Search by name, code or specification",
     "unitUnavailable": "unit unavailable",
     "itemLoading": "Loading item…",
-    "itemLoadFailed": "This item could not be loaded",
+    "itemLoadFailed": "This item could not be loaded.",
     "itemLoadFailedHelp": "The saved item is kept. ",
     "itemMissing": "This item is no longer available",
     "itemRetry": "Try again",
@@ -469,7 +514,7 @@
     "citeSearch": "Search by material, issue number or code",
     "citeNoun": "issue line",
     "sourceLoading": "Loading issue line…",
-    "sourceLoadFailed": "This issue line could not be loaded",
+    "sourceLoadFailed": "This issue line could not be loaded.",
     "sourceMissing": "This issue line is no longer available",
     "sourceStale": "This issue line is no longer available to return. Choose another.",
     "sourceKept": "The chosen line is kept. ",
@@ -481,6 +526,8 @@
     "issuedHelper": "Issued: {{qty}} {{unit}}",
     "quantity": "Quantity",
     "unitCost": "Unit cost",
+    "unitPlaceholder": "unit",
+    "unitCostBlindHelper": "You will not see this cost again.",
     "unitCostBlind": "Unit cost (you will not see it again)",
     "occurredOn": "Date",
     "occurredOnHelp": "Leave empty for today.",
@@ -488,7 +535,7 @@
     "addLine": "Add another line",
     "removeLine": "Remove line",
     "loading": "Loading…",
-    "loadFailed": "Couldn't load the options",
+    "loadFailed": "The options could not be loaded.",
     "posted": "Posted",
     "viewOnly": "You are viewing as another role, so nothing can be posted.",
     "notKeeper": "Only a keeper of this warehouse can post here.",
@@ -532,7 +579,15 @@
     "itemAskToAdd": "You cannot add items. Ask someone who manages materials to add it. This form stays as it is.",
     "itemRequestAsk": "Ask for \"{{name}}\" to be added",
     "itemRequestSent": "Sent. The people who maintain the catalogue were told. This form stays as it is.",
-    "itemRequestNobody": "Nobody in your organisation can add materials yet. Ask an administrator."
+    "itemRequestNobody": "Nobody in your organisation can add materials yet. Ask an administrator.",
+    "submitCount": {
+      "transfer_one": "Post stock transfer of {{count}} item",
+      "transfer_other": "Post stock transfer of {{count}} items",
+      "issue_one": "Post issue of {{count}} item",
+      "issue_other": "Post issue of {{count}} items",
+      "return_one": "Post stock return of {{count}} item",
+      "return_other": "Post stock return of {{count}} items"
+    }
   },
   "count": {
     "sections": {
@@ -566,7 +621,7 @@
     "post": "Post count",
     "saved": "Draft saved",
     "editDraft": "Edit draft",
-    "onHandFailed": "Couldn't load the quantities on hand",
+    "onHandFailed": "The quantities on hand could not be loaded.",
     "notEditable": {
       "title": "This document can't be edited",
       "sub": "Only a draft adjustment or count can be reopened."
@@ -593,7 +648,9 @@
     "workOrderNoun": "work order",
     "workOrderNounPlural": "work orders",
     "workOrderEmpty": "This project has no open work orders.",
-    "workOrderHelp": "Optional: book any counted difference to this work order."
+    "workOrderHelp": "Optional: book any counted difference to this work order.",
+    "postCount_one": "Post count of {{count}} item",
+    "postCount_other": "Post count of {{count}} items"
   },
   "consumption": {
     "from": "From month",
@@ -608,7 +665,7 @@
     "noMonths": "Nothing issued in these months.",
     "empty": "No material issued to this project in these months",
     "emptySub": "Issues to this project's work items appear here, month by month.",
-    "errorTitle": "Consumption could not be loaded",
+    "errorTitle": "Consumption could not be loaded.",
     "errorSub": "The figures are not shown rather than shown wrong. Try again.",
     "columns": {
       "month": "Month",
@@ -624,7 +681,17 @@
       "value": "Value",
       "issuedBy": "Issued by"
     },
-    "rangeReversed": "The first month is after the last month. Choose a start month on or before the end month."
+    "rangeReversed": "The first month is after the last month. Choose a start month on or before the end month.",
+    "activity": "Material activity",
+    "activityLoading": "Loading movements…",
+    "activityUnavailable": "Movement details are unavailable.",
+    "activityCoverage": "These are visible stock movements; other sources can also contribute to the monthly total.",
+    "activityEmpty": "No visible stock movements.",
+    "activityMore": "Show more movements",
+    "activityKind": {
+      "issue": "Issue",
+      "return": "Return"
+    }
   },
   "allowance": {
     "action": "Material allowance",
@@ -671,10 +738,11 @@
       "cancel": "Cancel",
       "clear": "Clear level",
       "setManually": "Set a level",
-      "suggestionFailed": "Couldn't load the reorder suggestion"
+      "suggestionFailed": "The reorder suggestion could not be loaded."
     },
     "worklist": {
       "title": "Below reorder level",
+      "recordName": "items",
       "emptyTitle": "Nothing is below its reorder level",
       "emptySub": "Items appear here when stock at a warehouse falls to its level.",
       "columns": {
@@ -779,7 +847,7 @@
       "remove": "Remove",
       "reason": "Reason for archiving",
       "loading": "Loading attachments…",
-      "loadError": "Could not load attachments.",
+      "loadError": "Attachments could not be loaded.",
       "error": "Could not change the attachment."
     },
     "tags": {
@@ -792,7 +860,7 @@
       "paper": "Paper required",
       "add": "Add tag",
       "save": "Save tag",
-      "loadError": "Could not load stock tags.",
+      "loadError": "Stock tags could not be loaded.",
       "loading": "Loading stock tags…"
     },
     "balance": {
@@ -822,7 +890,24 @@
       "returnPosted": "Leftover material returned",
       "returnNothing": "Nothing issued to this work order can still be returned.",
       "returnErrQuantity": "Enter a quantity above zero.",
-      "returnErrExceeds": "Enter no more than {{qty}}."
+      "returnErrExceeds": "Enter no more than {{qty}}.",
+      "activity": "Stock movement activity",
+      "activityUnavailable": "Movement details are unavailable.",
+      "activityCoverage": "Only visible posted documents are shown; quantities are from each document.",
+      "showAllActivity": "Show all movements",
+      "movementKind": {
+        "issue": "Issue",
+        "return": "Return",
+        "transfer": "Transfer",
+        "receipt": "Receipt",
+        "adjustment": "Adjustment",
+        "count": "Count",
+        "receive": "Receipt",
+        "opening": "Opening stock",
+        "woTransferOut": "Moved to another work order",
+        "woTransferIn": "Received from another work order"
+      },
+      "activityEmpty": "No movements are visible for this item and location."
     }
   },
   "atRisk": {
@@ -857,6 +942,18 @@
     "scopeNoCost": "Locations holding stock. Your role does not display value or cover; stock below its reorder level is in Reorder."
   },
   "transfers": {
+    "noteHelp": "Use for anything outside the document: a special reason or an exception. Example: pipe for work order 12, taken before the letter was issued.",
+    "reference": {
+      "label": "Reference document (optional)",
+      "noun": "document",
+      "placeholder": "Select a document",
+      "search": "Search number or title",
+      "help": "Search the number or title of a letter in the project documents. Only Issued or Approved documents.",
+      "empty": "No matching document. Write the reference in Note.",
+      "failed": "The document list could not load. You can still send without a reference.",
+      "detail": "Reference document",
+      "line": "Reference document: {{document}}"
+    },
     "storesFailed": "Warehouse names could not be loaded.",
     "proofFailed": "Delivery evidence status could not be loaded.",
     "title": "Stock transfers",
@@ -904,7 +1001,7 @@
     },
     "lineDetails": {
       "loading": "Loading item and unit details",
-      "failedTitle": "Couldn't load item or unit details",
+      "failedTitle": "Item or unit details could not be loaded.",
       "failedSub": "Quantities and units may be missing until they load. Your draft is kept.",
       "retry": "Retry loading item details",
       "missing": "An item or unit on a line is not in the list"
@@ -917,10 +1014,17 @@
     "detailTitle": "Stock transfer",
     "back": "Back to stock transfers",
     "summary": "Summary",
+    "sentFact": "Sent by and time",
+    "addressedFact": "Addressed to",
     "sentBy": "Sent by {{name}} on {{at}}",
     "addressedTo": "Addressed to {{name}}",
     "receivedBy": "Received by {{name}} on {{at}}",
     "recalled": "Recalled: {{reason}}",
+    "holder": {
+      "or": " or ",
+      "nextReceive": "receive and count the delivery.",
+      "nextShortfall": "settle the shortfall."
+    },
     "receiveTitle": "Count what arrived",
     "sentQty": "Sent {{qty}}",
     "counted": "Counted",
@@ -1018,7 +1122,7 @@
     "recorded": "Handover confirmations",
     "none": "No confirmation recorded yet.",
     "loading": "Loading handover confirmations.",
-    "loadFailed": "Handover confirmations could not load.",
+    "loadFailed": "Handover confirmations could not be loaded.",
     "guestBadge": "no account",
     "stage": {
       "send": "Sending",
@@ -1053,7 +1157,7 @@
     }
   },
   "transferSettings": {
-    "loadError": "Couldn't load stock transfer settings",
+    "loadError": "Stock transfer settings could not be loaded.",
     "manage": "Stock transfers and proof",
     "mode": "How stock transfers are made",
     "oneStep": "One step: post at once",
@@ -1259,7 +1363,7 @@
     "counted": "Counted quantity",
     "unmapped": "Service or direct use: use the existing receipt path.",
     "retry": "Retry",
-    "loadError": "Could not load receiving.",
+    "loadError": "Receiving could not be loaded.",
     "order": "Purchase order",
     "chooseOrder": "Choose an order",
     "orderNoun": "purchase order",
@@ -1302,7 +1406,9 @@
     "lines": "Order lines",
     "qualityTitle": "Quality check",
     "receipts": "Receipts",
-    "countedColumn": "Counted"
+    "countedColumn": "Counted",
+    "recordCount_one": "Record receipt of {{count}} line",
+    "recordCount_other": "Record receipt of {{count}} lines"
   },
   "materialCompletion": {
     "title": "Material completion",
@@ -1362,11 +1468,11 @@
       "label": "Search materials"
     },
     "states": {
-      "errorTitle": "Couldn't load the materials"
+      "errorTitle": "The materials could not be loaded."
     },
     "table": {
-      "emptyTitle": "No materials match your filters",
-      "clear": "Clear filters"
+      "emptyTitle": "No materials match these filters.",
+      "clear": "Clear all filters"
     },
     "pager": {
       "label": "Pages",
@@ -1398,7 +1504,7 @@
     "siteLoading": "loading site",
     "siteUnknown": "site not loaded",
     "siteMissing": "site not available",
-    "siteErrorHelp": "Couldn't load the site names.",
+    "siteErrorHelp": "The site names could not be loaded.",
     "retry": "Retry"
   }
 }

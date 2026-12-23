@@ -51,7 +51,7 @@ export function useWorkOrderDecision(
   };
 
   const primaryAction = canTransition && isDraft && eligible
-    ? <Button variant="primary" onClick={() => setIssueOpen(true)}><Icon name="arrow-up" />{t('project:projectDetail.workOrders.action.issue', 'Issue')}</Button>
+    ? <Button variant="primary" onClick={() => setIssueOpen(true)}><Icon name="arrow-up" />{t('decision.issue', 'Issue work order')}</Button>
     : undefined;
   const menuItems: RecordMenuItem[] = [
     ...(canTransition && (isDraft || row?.status === 'Issued')

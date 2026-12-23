@@ -9,6 +9,8 @@ export interface WaitingForInput {
   alternativeRoles?: readonly string[];
   /** Which step of how many this is; omitted for a single decision. */
   step?: { n: number; of: number } | null;
+  /** Word the role in brackets after the name: "Ani (line manager)". Off by default: "Ani, line manager". */
+  roleInBrackets?: boolean;
 }
 
 export type WaitingForRoleKey =
@@ -60,10 +62,10 @@ export function waitingForText(input: WaitingForInput, t: TFunction): string {
   const orSeparator = t('waitingList:waitingFor.or', ' or ');
   const names = input.names.filter((name) => name.trim() !== '');
   const role = input.role?.trim() || null;
-  const primaryWho = [
-    names.length > 0 ? names.join(orSeparator) : null,
-    role,
-  ].filter(Boolean).join(', ');
+  const nameText = names.length > 0 ? names.join(orSeparator) : null;
+  const primaryWho = input.roleInBrackets && nameText && role
+    ? `${nameText} (${role})`
+    : [nameText, role].filter(Boolean).join(', ');
 
   const rawAlts = input.alternativeRoles ?? [];
   const seenRoles = new Set<string>();

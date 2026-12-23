@@ -141,7 +141,7 @@ describe('stock on hand floor controls', () => {
   it('floor: the item code opens the ledger for that item', async () => {
     renderRouted();
     await screen.findByText('CEM');
-    await userEvent.click(screen.getByRole('link', { name: 'CEM' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Cement 50kg' }));
     expect(await screen.findByText('ledger for i1')).toBeInTheDocument();
   });
 

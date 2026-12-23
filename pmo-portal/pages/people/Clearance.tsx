@@ -16,7 +16,7 @@ const ClearancePage: React.FC = () => {
   const may = usePermission();
   if (!may('view', 'personClearance')) {
     return (
-      <ListPage title={t('clearance.title', 'Clearance')}>
+      <ListPage forceFrame title={t('clearance.title', 'Clearance')}>
         <GateNotice variant="blocked">
           {t('clearance.denied', 'Clearance is kept by the people team and the approvers. You do not have access.')}
         </GateNotice>
@@ -24,7 +24,7 @@ const ClearancePage: React.FC = () => {
     );
   }
   return (
-    <ListPage title={t('clearance.title', 'Clearance')}>
+    <ListPage forceFrame title={t('clearance.title', 'Clearance')}>
       <Clearance />
     </ListPage>
   );

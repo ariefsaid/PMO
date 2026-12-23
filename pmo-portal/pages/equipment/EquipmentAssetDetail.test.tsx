@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { setActiveLocale, setActiveOrgTimezone, resetActiveLocale } from '@/src/lib/locale/activeLocale';
@@ -9,7 +9,7 @@ import { setActiveLocale, setActiveOrgTimezone, resetActiveLocale } from '@/src/
 const ok = (data: unknown) => ({ data, isPending: false, isError: false, refetch: vi.fn() });
 const h = vi.hoisted(() => ({
   role: 'Finance' as string, viewAs: null as string | null,
-  assets: null as unknown, costing: null as unknown, allocations: null as unknown, totals: null as unknown,
+  assets: null as unknown, costing: null as unknown, allocations: null as unknown, totals: null as unknown, usage: null as unknown,
   preview: vi.fn(), save: vi.fn(), end: vi.fn(), fetchAssetPage: vi.fn(),
   costingArgs: [] as unknown[], totalsArgs: [] as unknown[],
 }));
@@ -23,6 +23,7 @@ vi.mock('@/src/hooks/useEquipment', () => ({
   useEquipmentAssetPages: () => h.assets,
   useEquipmentCosting: (history?: boolean) => { h.costingArgs.push(history); return h.costing; },
   useEquipmentAllocations: () => h.allocations,
+  useEquipmentUsage: () => h.usage,
   useEquipmentUsageTotals: (a: unknown) => { h.totalsArgs.push(a); return h.totals; },
   usePreviewCosting: () => ({ mutateAsync: h.preview, isPending: false }),
   useSaveCosting: () => ({ mutateAsync: h.save, isPending: false }),
@@ -55,9 +56,10 @@ const alloc = (over: Record<string, unknown> = {}) => ({
   status: 'allocated', reason: null, driver: 'units', work_units: null, standby_units: null, work_rate: null, standby_rate: null, pool: 800, driver_value: 6,
   driver_total: 8, share: 0.75, amount: 600, category: 'Equipment', line_count: 2, entry_count: 3, unit: 'hours', ...over,
 });
+const SearchProbe = () => <output data-testid="equipment-search">{useLocation().search}</output>;
 const renderPage = () => render(
   <MemoryRouter initialEntries={['/equipment/assets/a1']}><ToastProvider>
-    <Routes><Route path="/equipment/assets/:assetId" element={<EquipmentAssetDetail />} /></Routes>
+    <Routes><Route path="/equipment/assets/:assetId" element={<EquipmentAssetDetail />} /><Route path="/equipment" element={<SearchProbe />} /></Routes>
   </ToastProvider></MemoryRouter>,
 );
 
@@ -70,10 +72,80 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     h.assets = assetPages([{ id: 'a1', code: 'EQU-1', name: 'Loader 1', default_unit: 'hours', external_ref: 'AST-1', external_tier: 'erp', archived_at: null }]);
     h.costing = ok([setting()]);
     h.allocations = ok({ rows: [alloc()], truncated: false });
+    h.usage = ok({ rows: [{ id: 'u1', asset_id: 'a1', project_id: 'pj1', work_date: '2026-10-02', quantity: 2, unit: 'hours', kind: 'work', status: 'Approved' }], truncated: true });
     h.totals = ok({ rows: [{ asset_id: 'a1', project_id: 'pj1', project_name: 'EQU P1', month: '2026-10-01', work_units: 6, standby_units: 0, fuel_litres: 0, trips: 0, unit: 'hours', entry_count: 3, submitted_count: 1, asset_code: 'EQU-1', asset_name: 'Loader 1' }], truncated: false });
     h.preview = vi.fn().mockResolvedValue([{ project_id: 'pj1', month: '2026-10-01', category: 'Equipment', basis: 'actual_cost', amount: 600, driver_total: 8, entry_count: 3 }]);
     h.save = vi.fn().mockResolvedValue({ setting_key: 'sk1', version: 3, changed: true });
     h.end = vi.fn().mockResolvedValue(undefined);
+  });
+
+  it('keeps monthly work in hours and days separate in the collapsed category', () => {
+    h.totals = ok({ rows: [
+      { project_id: 'pj1', month: '2026-10-01', work_units: 6, unit: 'hours' },
+      { project_id: 'pj2', month: '2026-10-01', work_units: 2, unit: 'days' },
+    ], truncated: false });
+    renderPage();
+    const category = within(screen.getByRole('region', { name: 'Usage' })).getByRole('row', { name: /Usage by month/ });
+    expect(category).toHaveTextContent('6 hours');
+    expect(category).toHaveTextContent('2 days');
+  });
+
+  it('does not turn an unknown monthly figure into zero or a partial sum', () => {
+    h.totals = ok({ rows: [
+      { project_id: 'pj1', month: '2026-10-01', work_units: 6, unit: 'hours' },
+      { project_id: 'pj2', month: '2026-10-01', work_units: null, unit: 'hours' },
+    ], truncated: false });
+    renderPage();
+    const category = within(screen.getByRole('region', { name: 'Usage' })).getByRole('row', { name: /Usage by month/ });
+    expect(category).toHaveTextContent('—');
+    expect(category).not.toHaveTextContent('6 hours');
+  });
+
+  it('does not present a partial monthly list as a total', () => {
+    h.totals = ok({ rows: [{ project_id: 'pj1', month: '2026-10-01', work_units: 6, unit: 'hours' }], truncated: true });
+    renderPage();
+    const usage = screen.getByRole('region', { name: 'Usage' });
+    const category = within(usage).getByRole('row', { name: /Usage by month/ });
+    expect(category).toHaveTextContent('—');
+    expect(category).not.toHaveTextContent('6 hours');
+  });
+
+  it('expands authoritative monthly usage and labels partial source records', async () => {
+    renderPage();
+    const usage = screen.getByRole('region', { name: 'Usage' });
+    const user = userEvent.setup();
+    await user.click(within(usage).getByRole('button', { name: 'Usage by month' }));
+    expect(within(usage).getByRole('row', { name: /EQU P1/ })).toHaveTextContent('6 hours');
+    await user.click(within(usage).getByRole('button', { name: /EQU P1/ }));
+    expect(within(usage).getByText(/2 hours/)).toBeInTheDocument();
+    expect(within(usage).getByText(/Only some visible records are shown/)).toBeInTheDocument();
+  });
+
+  it('expands a rejected usage record with its shipped status label, not the raw status', async () => {
+    h.usage = ok({ rows: [{ id: 'u1', asset_id: 'a1', project_id: 'pj1', work_date: '2026-10-02', quantity: 2, unit: 'hours', kind: 'work', status: 'Rejected' }], truncated: false });
+    renderPage();
+    const usage = screen.getByRole('region', { name: 'Usage' });
+    const user = userEvent.setup();
+    await user.click(within(usage).getByRole('button', { name: 'Usage by month' }));
+    await user.click(within(usage).getByRole('button', { name: /EQU P1/ }));
+    const line = within(usage).getByText(/2 hours/);
+    expect(line).toHaveTextContent('Returned');
+    expect(line).not.toHaveTextContent(/\bRejected\b/);
+  });
+
+  it('shows the code on the identity line and links to availability', () => {
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByRole('link', { name: 'Availability' })).toHaveAttribute('href', '/equipment/availability');
+    expect(within(header).getByText('EQU-1').parentElement).toHaveTextContent('ERP reference AST-1');
+  });
+
+  it('keeps Availability as the one primary and puts this machine\'s hours log in the action menu', async () => {
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    await userEvent.click(within(header).getByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Hours log for this machine' }));
+    expect(screen.getByTestId('equipment-search')).toHaveTextContent('?view=hours&asset=a1');
   });
 
   it('renders inside the record template with the register in the top bar', () => {
@@ -119,6 +191,7 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     h.allocations = ok({ rows: [alloc({ basis: 'hire_rate', work_units: null, work_rate: null })], truncated: false });
     h.totals = ok({ rows: [{ asset_id: 'a1', project_id: 'pj1', month: '2026-10-01', work_units: null, standby_units: null, fuel_litres: null, trips: null, submitted_count: null, unit: 'hours' }], truncated: false });
     renderPage();
+    await userEvent.setup().click(within(screen.getByRole('region', { name: 'Usage' })).getByRole('button', { name: 'Usage by month' }));
     expect(screen.getByRole('region', { name: 'Usage' })).toHaveTextContent('—');
     expect(screen.getByRole('region', { name: 'Costing' })).toHaveTextContent('—');
     await userEvent.setup().click(screen.getByRole('button', { name: /how this was calculated/i }));
@@ -262,5 +335,41 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     renderPage();
     await userEvent.setup().click(screen.getByRole('button', { name: /retry/i }));
     expect((h.allocations as { refetch: unknown }).refetch).toHaveBeenCalled();
+  });
+
+  describe('record header key facts', () => {
+    it('shows the default unit, the last recorded month and the in-service date as key facts', () => {
+      h.assets = assetPages([{ id: 'a1', code: 'EQU-1', name: 'Loader 1', default_unit: 'hours', in_service_on: '2024-03-05', archived_at: null }]);
+      renderPage();
+      const header = screen.getByTestId('record-header');
+      expect(within(header).getByText('Default unit')).toBeVisible();
+      expect(within(header).getByText('hours')).toBeVisible();
+      expect(within(header).getByText('Last recorded month')).toBeVisible();
+      expect(within(header).getByText('In service since')).toBeVisible();
+    });
+
+    it('keeps the last recorded month in place as loading, failed or unknown, never as a dash that reads as zero', () => {
+      h.totals = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+      const { unmount } = renderPage();
+      expect(within(within(screen.getByTestId('record-header')).getByText('Last recorded month').parentElement!).getByRole('status')).toHaveTextContent('Loading');
+      unmount();
+      const refetch = vi.fn();
+      h.totals = { data: undefined, isPending: false, isError: true, refetch };
+      const second = renderPage();
+      expect(within(screen.getByTestId('record-header')).getByText('Could not load')).toBeVisible();
+      second.unmount();
+      h.totals = ok({ rows: [], truncated: false });
+      renderPage();
+      const fact = within(screen.getByTestId('record-header')).getByText('Last recorded month').parentElement!;
+      expect(within(fact).getByText('Not yet known')).toBeVisible();
+    });
+
+    it('says plainly that no one holds an asset, and draws no hidden-figure line', () => {
+      h.role = 'Engineer';
+      renderPage();
+      const header = screen.getByTestId('record-header');
+      expect(within(header).getByTestId('record-holder-line')).toHaveTextContent('Held by no one. No next step.');
+      expect(within(header).queryByTestId('record-header-hidden-line')).toBeNull();
+    });
   });
 });

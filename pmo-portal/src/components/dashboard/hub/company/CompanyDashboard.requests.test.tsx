@@ -128,7 +128,7 @@ describe('company dashboard procurement reads (PERF-FIN-1)', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     const homeReads = h.procurementList.mock.calls.filter(([filter]) => (filter as { homeReadyToPay?: boolean } | undefined)?.homeReadyToPay);
     expect(homeReads).toHaveLength(1);
-    expect(homeReads[0][0]).toEqual({ homeReadyToPay: true });
+    expect(homeReads[0][0]).toEqual({ signal: expect.any(AbortSignal), homeReadyToPay: true });
     expect(h.procurementList.mock.calls.some(([filter]) => (filter as { lean?: boolean } | undefined)?.lean)).toBe(false);
   });
 
@@ -136,7 +136,7 @@ describe('company dashboard procurement reads (PERF-FIN-1)', () => {
     h.supplierTotals.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue([]);
     renderExec('Executive');
     const suppliers = await screen.findByTestId('owed-to-suppliers');
-    expect(await within(suppliers).findByText("Couldn't load invoices")).toBeInTheDocument();
+    expect(await within(suppliers).findByText('Invoices could not be loaded.')).toBeInTheDocument();
     await waitFor(() => expect(h.supplierTotals).toHaveBeenCalledTimes(1));
     await userEvent.click(within(suppliers).getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(h.supplierTotals).toHaveBeenCalledTimes(2));
@@ -163,7 +163,7 @@ describe('company dashboard layout stability (CLS) and loading gates', () => {
     const band = screen.getByRole('region', { name: 'Company figures' });
     expect(within(band).queryAllByTestId('kpi-skeleton')).toHaveLength(0);
     expect(within(screen.getByTestId('owed-to-suppliers')).getAllByTestId('liststate-loading').length).toBeGreaterThan(0);
-    expect(within(screen.getByTestId('waits-on-you')).getByText(/Procurement.*Loading/)).toBeInTheDocument();
+    expect(within(screen.getByTestId('waits-on-you')).getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'true');
     expect(within(screen.getByTestId('waits-on-you')).queryByText('Nothing waits on you.')).toBeNull();
   });
 });

@@ -269,7 +269,7 @@ describe('SalesInvoices — a paired PMO copy by direct link (ECA-5 M10)', () =>
   it('a failed by-id read is an error, never "not found"', async () => {
     hoisted.getInvoice.mockRejectedValue(new Error('network'));
     renderAt('/sales-invoices/inv-paired');
-    expect(await screen.findByText("Couldn't load sales invoices")).toBeInTheDocument();
+    expect(await screen.findByText('Sales invoices could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('Invoice not found')).not.toBeInTheDocument();
   });
   it('a record address reads its one invoice by id and leaves the whole list unread', async () => {
@@ -513,7 +513,7 @@ describe('SalesInvoices — deep link (#787)', () => {
     expect(screen.getByText('Due date')).toBeInTheDocument();
     expect(screen.getByText('31 Jul 2026')).toBeInTheDocument();
     expect(screen.getByText('77 days overdue')).toBeInTheDocument();
-    expect(screen.getByText('Partly paid')).toBeInTheDocument();
+    expect(screen.getByText('Partly paid · 77 days overdue')).toBeInTheDocument();
     expect(screen.getByText('Acme Energy')).toBeInTheDocument();
     // D4 ruling (owner #1437 exception): a transaction screen shows minor units — USD cents.
     expect(screen.getByText('$5,000.00')).toBeInTheDocument();
@@ -569,15 +569,15 @@ describe('SalesInvoices — deep link (#787)', () => {
     expect(screen.queryByText('$0.00')).not.toBeInTheDocument();
   });
 
-  it('UX-053 offers the approved PDF as a manual handoff and keeps delivery separate from receipt', () => {
+  it('UX-053 offers the approved PDF as a manual handoff and keeps delivery separate from receipt', async () => {
     salesInvoicesState.data[0] = {
       ...SEED_INVOICES[0], status: 'Submitted', pmo_native: false, erp_docstatus: 1,
       invoice_date: '2026-10-01', received_date: null,
     };
     renderAt('/sales-invoices/inv-1');
-    expect(screen.getByText('Ready to send')).toBeInTheDocument();
-    expect(screen.getByText('Download the PDF and send it to your client yourself.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Download approved PDF' })).toBeInTheDocument();
+    expect(screen.getByTestId('invoice-holder')).toHaveTextContent('Ready to send · Download the PDF and send it to your client yourself.');
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Download approved PDF' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Record delivery' })).toBeInTheDocument();
     expect(screen.queryByText('Sent')).not.toBeInTheDocument();
   });
@@ -599,7 +599,7 @@ describe('SalesInvoices — deep link (#787)', () => {
     salesInvoicesState.data[0] = { ...SEED_INVOICES[0], pmo_native: false, status: 'Unpaid' };
     invoiceEvidenceState.isError = true;
     renderAt('/sales-invoices/inv-1');
-    expect(screen.getByText("Couldn't load the invoice lines from the accounting system.")).toBeInTheDocument();
+    expect(screen.getByText("Invoice lines could not be loaded.")).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry invoice evidence' }));
     expect(invoiceEvidenceState.refetch).toHaveBeenCalled();
   });
@@ -610,8 +610,7 @@ describe('SalesInvoices — deep link (#787)', () => {
       received_date: '2026-10-10',
     };
     renderAt('/sales-invoices/inv-1');
-    expect(screen.getByText('Received by client')).toBeInTheDocument();
-    expect(screen.getByText('Client receipt was recorded for 10 Oct 2026.')).toBeInTheDocument();
+    expect(screen.getByTestId('invoice-holder')).toHaveTextContent('Received by client · Client receipt was recorded for 10 Oct 2026.');
     expect(screen.queryByRole('button', { name: 'Download approved PDF' })).not.toBeInTheDocument();
   });
 
@@ -638,7 +637,7 @@ describe('SalesInvoices — deep link (#787)', () => {
     hoisted.getInvoice.mockRejectedValue(new Error('network'));
     salesInvoicesState.data = undefined as unknown as SalesInvoiceRow[]; // a record address does not read the list
     renderAt('/sales-invoices/inv-1');
-    expect(await screen.findByText("Couldn't load sales invoices")).toBeInTheDocument();
+    expect(await screen.findByText('Sales invoices could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('Invoice not found')).not.toBeInTheDocument();
     const reads = hoisted.getInvoice.mock.calls.length;
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));

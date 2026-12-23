@@ -81,19 +81,20 @@ interface ErrorCardProps {
 const ErrorCard: React.FC<ErrorCardProps> = ({ onRetry, reason, activityTrail = [] }) => {
   const { t } = useTranslation('assistantPanel');
   return (
-    <div role="alert" aria-live="assertive" className="mx-4 my-2 rounded-xl border border-border bg-card px-3 py-3 text-sm shadow-sm">
+    <div role="alert" aria-live="assertive" className="mx-3 my-2 shrink-0 overflow-hidden rounded-xl border border-border bg-card text-panel shadow-xs">
+      <div className="bg-status-danger-surface px-3 py-1.5 text-xs font-medium text-destructive-text">{t('errorTitle', 'Something went wrong')}</div>
+      <div className="p-3">
       <div className="flex items-start gap-2.5">
         <Icon name="alert" aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive-text" />
         <div className="min-w-0 flex-1">
-          <p className="font-medium text-foreground">{t('errorTitle', "Something went wrong")}</p>
-          <p className="mt-0.5 text-sm text-muted-foreground">
+          <p className="text-panel text-muted-foreground">
             {reason || t('errorBody', "Couldn't get an answer. Retry sends your question again.")}
           </p>
           <button
             type="button"
             onClick={onRetry}
             aria-label={t('retry', "Retry")}
-            className="mt-2 min-h-9 rounded-md border border-border px-3 py-1 text-sm font-medium text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="mt-2 min-h-8 rounded-md border border-border px-3 py-1 text-panel font-medium text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11"
           >
             {t('retry', "Retry")}
           </button>
@@ -101,13 +102,14 @@ const ErrorCard: React.FC<ErrorCardProps> = ({ onRetry, reason, activityTrail = 
       </div>
       {activityTrail.length > 0 && (
         <details className="group mt-2 border-t border-border pt-2">
-          <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-sm text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-panel text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
             <Icon name="chev" aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
             {t('error.showSteps', 'Show steps')}
           </summary>
           <ActivityTrail items={activityTrail} />
         </details>
       )}
+      </div>
     </div>
   );
 };
@@ -149,11 +151,11 @@ const OutOfCreditsCard: React.FC = () => {
   <div
     role="status"
     aria-live="polite"
-    className="mx-4 my-2 rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm"
+    className="mx-3 my-2 shrink-0 overflow-hidden rounded-xl border border-border bg-muted text-panel"
   >
-    <p className="font-medium text-foreground">
+    <div className="border-t border-border bg-card p-3 text-panel text-muted-foreground">
       {t('outOfCredits', "You've used up your assistant credits for now — contact your admin to request more.")}
-    </p>
+    </div>
   </div>
   );
 };
@@ -520,6 +522,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
 
   const handleNewConversation = useCallback(() => {
     newConversation();
+    setHistoryOpen(false);
     setActiveThreadId(null);
     setComposerValue('');
     setPendingAttachmentIds([]);
@@ -564,19 +567,15 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
   const panelClasses = isDesktop
     ? mode === 'overlay'
       ? [
-          'fixed right-0 top-0 z-[40] flex flex-col bg-card',
-          'border-l border-border',
-          'shadow-[0_4px_24px_hsl(240_10%_8%/0.12),0_1px_4px_hsl(240_10%_8%/0.06)]',
-          'h-full',
+          'fixed right-2 top-2 bottom-2 z-[40] flex flex-col rounded-card border border-border bg-card shadow-lg',
         ].join(' ')
       : [
           // Docked: in-flow sibling, no fixed/inset overlay positioning.
-          'relative flex flex-col bg-card',
-          'border-l border-border',
+          'relative flex flex-col rounded-card border border-border bg-card shadow-xs',
           'h-full',
         ].join(' ')
     : [
-        'fixed inset-0 z-[60] flex flex-col bg-card',
+        'fixed inset-0 z-[60] flex flex-col bg-card pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
       ].join(' ');
 
   const panelStyle: React.CSSProperties | undefined = isDesktop ? { width } : undefined;
@@ -646,36 +645,40 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
         )}
 
         {/* ── Header ───────────────────────────────────────────────────── */}
-        <div
-          className="flex flex-shrink-0 items-center justify-between border-b border-border px-4"
-          style={{ height: 'var(--header-h, 56px)' }}
-        >
-          <h2
-            id={titleId}
-            className="text-[18px] font-semibold text-foreground"
-          >
-            {t('panelTitle', "Assistant")}
-          </h2>
+        <div className="flex h-10 flex-shrink-0 items-center justify-between border-b border-border px-2 py-1.5 max-[1279px]:h-12">
           <div className="flex items-center gap-1">
-            {/* ADR-0043 (FR-AGP-020): History toggle — expands the ThreadList region. */}
+            <h2 id={titleId} className="sr-only">{t('panelTitle', 'Assistant')}</h2>
+            <div className="flex items-center gap-1" role="tablist" aria-label={t('panelTabs', 'Assistant views')} onKeyDown={(event) => {
+              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+              event.preventDefault();
+              const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]'));
+              const current = tabs.indexOf(event.target as HTMLElement);
+              const next = tabs[(current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+              next?.focus();
+              next?.click();
+            }}>
+            <button id="assistant-chat-tab" type="button" role="tab" aria-controls="assistant-chat-panel" tabIndex={historyOpen ? -1 : 0} aria-selected={!historyOpen} onClick={() => setHistoryOpen(false)} className={`min-h-7 rounded-badge px-2.5 py-1 text-panel font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 ${!historyOpen ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+              {t('chat', 'Chat')}
+            </button>
             <button
               type="button"
-              onClick={toggleHistory}
+              id="assistant-history-tab"
+              role="tab"
+              aria-controls="assistant-history-panel"
+              tabIndex={historyOpen ? 0 : -1}
+              aria-selected={historyOpen}
+              onClick={() => { if (!historyOpen) toggleHistory(); }}
               aria-label={t('history', 'History')}
               data-testid="assistant-history"
               aria-expanded={historyOpen}
-              className="touch-target grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-[17px]"
+              className={`min-h-7 rounded-badge px-2.5 py-1 text-panel font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 ${historyOpen ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
             >
-              <Icon name="clock" />
+              {t('history', 'History')}
             </button>
-            {/* New conversation */}
-            <button
-              type="button"
-              onClick={handleNewConversation}
-              aria-label={t('newConversation', 'New conversation')}
-              title={t('newConversation', 'New conversation')}
-              className="touch-target grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-[17px]"
-            >
+            </div>
+          </div>
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={handleNewConversation} aria-label={t('newConversation', 'New conversation')} title={t('newConversation', 'New conversation')} className="grid size-7 place-items-center rounded-badge text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11">
               <Icon name="plus" />
             </button>
             <div
@@ -684,48 +687,20 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
                 if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOptionsOpen(false);
               }}
             >
-              <button
-                type="button"
-                onClick={() => setOptionsOpen((value) => !value)}
-                aria-label={t('options', 'Options')}
-                aria-expanded={optionsOpen}
-                aria-controls="assistant-panel-options"
-                className="touch-target grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-[17px]"
-              >
-                <Icon name="menu" aria-hidden="true" />
-              </button>
+              <button type="button" onClick={() => setOptionsOpen((value) => !value)} aria-label={t('options', 'Options')} aria-expanded={optionsOpen} aria-controls="assistant-panel-options" className="grid size-7 place-items-center rounded-badge text-panel text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11">···</button>
               {optionsOpen && (
-                <div
-                  id="assistant-panel-options"
-                  role="group"
-                  aria-label={t('panelOptions', 'Assistant options')}
-                  className="absolute right-0 top-full z-20 mt-1 min-w-44 rounded-md border border-border bg-card p-1 shadow-sm"
-                >
-                  {isDesktop && (
-                    <button
-                      type="button"
-                      onClick={() => { handleToggleMode(); setOptionsOpen(false); }}
-                      aria-pressed={mode === 'docked'}
-                      className="flex min-h-10 w-full items-center rounded px-2 text-left text-sm text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {mode === 'overlay' ? t('dock', 'Dock') : t('overlay', 'Overlay')}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => { setOptionsOpen(false); closePanel(); }}
-                    className="flex min-h-10 w-full items-center rounded px-2 text-left text-sm text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {t('close', 'Close assistant')}
-                  </button>
+                <div id="assistant-panel-options" role="group" aria-label={t('panelOptions', 'Assistant options')} className="absolute right-0 top-full z-20 mt-1 min-w-44 rounded-md border border-border bg-card p-1 shadow-sm">
+                  {isDesktop && <button type="button" onClick={() => { handleToggleMode(); setOptionsOpen(false); }} aria-pressed={mode === 'docked'} className="flex min-h-10 w-full items-center rounded px-2 text-left text-panel text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">{mode === 'overlay' ? t('dock', 'Dock') : t('overlay', 'Overlay')}</button>}
+                  <button type="button" onClick={() => { setOptionsOpen(false); closePanel(); }} className="flex min-h-10 w-full items-center rounded px-2 text-left text-panel text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t('close', 'Close assistant')}</button>
                 </div>
               )}
             </div>
+            <button type="button" onClick={closePanel} aria-label={t('close', 'Close assistant')} title={t('close', 'Close assistant')} className="grid size-7 place-items-center rounded-badge text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11"><Icon name="x" aria-hidden="true" /></button>
           </div>
         </div>
-
         {/* ── History region (collapsible ThreadList, FR-AGP-020/AC-AGP-019) ── */}
         {historyOpen && (
+          <div id="assistant-history-panel" role="tabpanel" aria-labelledby="assistant-history-tab" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <>
             {threadsLoading && (
               <div className="border-b border-border px-4 py-2">
@@ -733,29 +708,30 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
               </div>
             )}
             {threadsError && (
-              <p role="alert" className="border-b border-border px-4 py-2 text-sm text-destructive-text">
-                {t('loadConversationsError', "Couldn't load your conversations.")}
+              <p role="alert" className="border-b border-border px-4 py-2 text-panel text-destructive-text">
+                {t('loadConversationsError', 'Your conversations could not be loaded.')}
               </p>
             )}
             {!threadsLoading && !threadsError && (
               <>
                 <ThreadList threads={threads} activeThreadId={activeThreadId} onOpen={handleOpenThread} />
-                {threadsMoreError && <p role="alert" className="px-4 py-2 text-sm text-destructive-text">{t('loadConversationsError', "Couldn't load your conversations.")}</p>}
+                {threadsMoreError && <p role="alert" className="px-4 py-2 text-panel text-destructive-text">{t('loadConversationsError', 'Your conversations could not be loaded.')}</p>}
                 {threadsHaveMore && (
-                  <button type="button" onClick={loadOlderThreads} disabled={threadsLoadingMore} className="min-h-10 px-4 py-2 text-sm text-foreground hover:bg-accent disabled:opacity-50">
+                  <button type="button" onClick={loadOlderThreads} disabled={threadsLoadingMore} className="min-h-10 rounded-sm px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50 max-sm:min-h-11">
                     {threadsLoadingMore ? t('loadingConversations', 'Loading conversations…') : t('loadOlderConversations', 'Load older conversations')}
                   </button>
                 )}
               </>
             )}
           </>
+          </div>
         )}
 
         {/* ── Chat region ────────────────────────────────────────── */}
         {/* The Chat always renders its role="log" aria-live="polite" container so
             the live region is always present in the DOM (AC-AP-021; NFR-AP-A11Y-003).
             EmptyState is rendered inside Chat when transcript is empty. */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div id="assistant-chat-panel" role="tabpanel" aria-labelledby="assistant-chat-tab" className={`min-h-0 flex-1 flex-col overflow-hidden ${historyOpen ? 'hidden' : 'flex'}`}>
           {/* ADR-0043 (FR-AGP-022): stuck-run banner, keyed on the hook's heartbeat-
               staleness derivation — independent of SSE liveness. */}
           {isStuck && runId && (
@@ -779,6 +755,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
             onDeny={handleDeny}
             onAnswer={handleAnswer}
             onRate={handleRate}
+            onRetry={handleRetry}
             trailing={trailing}
           />
 
@@ -789,7 +766,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
               role="status"
               aria-live="polite"
               aria-atomic="true"
-              className="px-4 py-1 text-sm text-muted-foreground"
+              className="px-4 py-1 text-panel text-muted-foreground"
             >
               {t('approvalAwaiting', 'A write action awaits your decision')}
             </div>
@@ -803,7 +780,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
               role="status"
               aria-live="polite"
               aria-atomic="true"
-              className="px-4 py-1 text-sm text-muted-foreground"
+              className="px-4 py-1 text-panel text-muted-foreground"
             >
               {t('questionAwaiting', 'A question awaits your answer')}
             </div>
@@ -817,7 +794,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
           <div
             role={attachments.error ? 'alert' : 'status'}
             aria-live={attachments.error ? 'assertive' : 'polite'}
-            className="border-t border-border px-3 py-2 text-sm text-muted-foreground"
+            className="shrink-0 border-t border-border px-3 py-2 text-panel text-muted-foreground"
           >
             {attachments.error
               ? attachmentErrorText(attachments.error, t)

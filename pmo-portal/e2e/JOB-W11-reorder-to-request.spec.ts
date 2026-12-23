@@ -32,6 +32,10 @@ test('JOB-W11 storekeeper raises a purchase request from a low-stock item with t
     await storekeeper.signIn(page);
     await page.goto('/stock/reorder');
     await expect(page.getByRole('row').filter({ hasText: item.code })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: /Request selected|Ajukan yang dipilih/i })).toHaveCount(0);
+    await page.getByRole('searchbox', { name: 'Item' }).fill(item.code);
+    await expect(page.getByTestId('list-page-count')).toHaveText(/^1 (of \d+ )?items?$/);
+    await expect(page.getByRole('row').filter({ hasText: item.code })).toBeVisible();
 
     // 2. From that same Reorder list it raises the purchase request.
     await page.getByRole('button', { name: `Request purchase for ${item.code}` }).click();

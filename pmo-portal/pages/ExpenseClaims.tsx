@@ -32,6 +32,7 @@ import { EXPENSE_CLAIMS_LIST_ID } from './my-work/expenseClaimsList';
 import { ListFilterChips } from './lists/ListFilterChips';
 
 import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { usePageSize } from '@/src/hooks/usePageSize';
 /**
  * Expenses — claims and cash advances (#775, FR-EXP-060..062). Reads are RLS-scoped: an Engineer sees their own,
  * approval rank sees the org's. Filters are server-side; the list pages 200 at a time and reads "Showing x of y" (#843).
@@ -56,13 +57,14 @@ const ExpenseClaims: React.FC = () => {
   // A changed filter is a different result set: it starts again at page 1 (#843).
   const setKind = (next: string) => setFilters({ kind: next, page: '' });
   const page = parsePageParam(values.page);
+  const [pageSize, setPageSize] = usePageSize(EXPENSE_PAGE_SIZE);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) => setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
   const filters = useMemo<ExpenseClaimFilters>(
     () => expensePageFilters({ status, kind, category, search }),
     [status, kind, category, search],
   );
-  const { data, total, isPending, isError, refetch } = useExpenseClaimPages(filters, page);
-  useClampPage(page, total, EXPENSE_PAGE_SIZE, setPage);
+  const { data, total, isPending, isError, refetch } = useExpenseClaimPages(filters, page, ...(pageSize === EXPENSE_PAGE_SIZE ? [] : [pageSize] as const));
+  useClampPage(page, total, pageSize, setPage);
   const listFailed = isError || !data;
   const { create } = useExpenseClaimMutations();
   const [formKind, setFormKind] = useState<ExpenseKind | null>(null);
@@ -72,23 +74,23 @@ const ExpenseClaims: React.FC = () => {
   // Memoised (#2102): the table's row memo keys on this array's identity, so a toast, a menu or
   // any unrelated re-render must not rebuild it. Only a language change can.
   const columns = useMemo<Column<ExpenseClaimListRow>[]>(() => [
-    { key: 'title', header: t('expenses.columns.title', 'Title'), kind: 'primary',
+    { key: 'title', header: t('expenses.columns.title', 'Title'), kind: 'primary', minSize: 170,
       lead: () => <RecordHeaderIcon variant="quiet"><Icon name="expenses" /></RecordHeaderIcon>,
-      cell: (r) => <span className="block min-w-0 break-words"><span className="block font-semibold" title={r.title}>{r.title}</span><span className="block text-xs font-normal text-muted-foreground">{[r.claim_number, expenseKindLabel(r.kind, t)].filter(Boolean).join(' · ')}</span></span>, exportValue: (r) => r.title, sortValue: (r) => r.title },
-    { key: 'claim_number', header: t('expenses.columns.number', 'Number'), colClassName: 'hidden xl:table-cell',
+      cell: (r) => <span className="block min-w-0 break-words"><span className="block font-semibold" title={r.title}>{r.title}</span><span className="block text-xs font-normal text-muted-foreground">{r.claim_number && <span className="2xl:hidden">{r.claim_number}</span>}{r.claim_number && <span className="xl:hidden 2xl:hidden"> · </span>}<span className="xl:hidden">{expenseKindLabel(r.kind, t)}</span></span></span>, exportValue: (r) => r.title, sortValue: (r) => r.title },
+    { key: 'claim_number', header: t('expenses.columns.number', 'Number'), colClassName: 'hidden 2xl:table-cell', minSize: 100, maxSize: 112,
       cell: (r) => <span className="whitespace-nowrap">{r.claim_number ?? '—'}</span>,
       exportValue: (r) => r.claim_number ?? '', sortValue: (r) => r.claim_number },
-    { key: 'kind', header: t('expenses.columns.kind', 'Type'), colClassName: 'hidden xl:table-cell', cell: (r) => expenseKindLabel(r.kind, t), exportValue: (r) => r.kind, sortValue: (r) => r.kind },
-    { key: 'claimant', header: t('expenses.columns.claimant', 'Claimant'),
+    { key: 'kind', header: t('expenses.columns.kind', 'Type'), colClassName: 'hidden xl:table-cell', minSize: 84, cell: (r) => expenseKindLabel(r.kind, t), exportValue: (r) => r.kind, sortValue: (r) => r.kind },
+    { key: 'claimant', header: t('expenses.columns.claimant', 'Claimant'), minSize: 96,
       cell: (r) => r.claimant?.full_name ?? '—', exportValue: (r) => r.claimant?.full_name ?? '', sortValue: (r) => r.claimant?.full_name },
-    { key: 'project', header: t('expenses.columns.project', 'Project'),
+    { key: 'project', header: t('expenses.columns.project', 'Project'), minSize: 120, maxSize: 160,
       cell: (r) => r.project ? <span title={r.project.name}>{projectDisplayName(r.project)}</span> : t('expenses.overhead', 'Overhead'), exportValue: (r) => r.project?.name ?? '', sortValue: (r) => r.project?.name ?? t('expenses.overhead', 'Overhead') },
-    { key: 'budget_category', header: t('expenses.columns.category', 'Budget category'),
+    { key: 'budget_category', header: t('expenses.columns.category', 'Budget category'), minSize: 100, maxSize: 130,
       cell: (r) => (r.budget_category ? budgetCategoryLabel(r.budget_category, t) : '—'), exportValue: (r) => r.budget_category ?? '', sortValue: (r) => r.budget_category },
-    { key: 'amount', header: t('expenses.columns.amount', 'Amount'), align: 'num',
+    { key: 'amount', header: t('expenses.columns.amount', 'Amount'), align: 'num', minSize: 90,
       cell: (r) => <span className="tabular-nums">{formatCurrency(Number(r.amount), r.currency, { precision: 'minor' })}</span>,
       exportValue: (r) => Number(r.amount), sortValue: (r) => Number(r.amount) },
-    { key: 'status', header: t('expenses.columns.status', 'Status'),
+    { key: 'status', header: t('expenses.columns.status', 'Status'), minSize: 120,
       cell: (r) => <StatusPill record="expense" state={r.status} />,
       exportValue: (r) => r.status, sortValue: (r) => r.status },
   ], [t]);
@@ -121,7 +123,7 @@ const ExpenseClaims: React.FC = () => {
           </Link>
         )
       }
-      headerSecondaryActions={canCreate && <Button variant="outline" onClick={() => setFormKind('advance')}><Icon name="plus" />{t('expenses.actions.requestAdvance', 'Request advance')}</Button>}
+      headerSecondaryActions={canCreate && <Button variant="outline" onClick={() => setFormKind('advance')}><Icon name="plus" />{t('expenseClaims:actions.requestAdvance', 'Request advance')}</Button>}
       summary={<AdvanceAgingCard />}
       searchConfig={{
         value: search,
@@ -165,7 +167,7 @@ const ExpenseClaims: React.FC = () => {
       {!isPending && listFailed && (
         <ListState
           variant="error"
-          title={t('expenses.states.errorTitle', "Couldn't load expenses")}
+          title={t('expenses.states.errorTitle', 'Expenses could not be loaded.')}
           sub={t('expenses.states.errorSub', 'The request failed. Check your connection and try again.')}
           onRetry={() => void refetch()}
         />
@@ -180,11 +182,11 @@ const ExpenseClaims: React.FC = () => {
                 variant="empty"
                 actionVariant="outline"
                 title={hasActiveFilters
-                  ? t('expenseClaims:list.filteredEmptyTitle', 'No expenses match these filters')
+                  ? t('expenseClaims:list.filteredEmptyTitle', 'No expenses match these filters.')
                   : t('expenses.table.emptyTitle', 'No expenses here yet')}
                 sub={hasActiveFilters ? (
                   <Button variant="ghost" size="sm" className="text-primary-text underline underline-offset-2" onClick={clearFilters}>
-                    {t('expenseClaims:actions.clearFilters', 'Clear filters')}
+                    {t('expenseClaims:actions.clearFilters', 'Clear all filters')}
                   </Button>
                 ) : undefined}
                 action={canCreate ? {
@@ -231,7 +233,7 @@ const ExpenseClaims: React.FC = () => {
                 </div>
               )}
               total={total}
-              pagination={{ page, pageSize: EXPENSE_PAGE_SIZE, onPageChange: setPage }}
+              pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
             />
           )}
         </>

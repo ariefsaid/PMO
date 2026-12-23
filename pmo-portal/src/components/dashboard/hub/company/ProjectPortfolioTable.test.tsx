@@ -49,7 +49,7 @@ describe('ProjectPortfolioTable', () => {
     );
     expect(screen.queryByText('No active delivery projects')).toBeNull();
     rerender(<MemoryRouter><ProjectPortfolioTable rows={[]} pending={false} error={true} retry={retry} /></MemoryRouter>);
-    expect(screen.getByText("Couldn't load the project portfolio")).toBeInTheDocument();
+    expect(screen.getByText('The project portfolio could not be loaded.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledOnce();
     rerender(<MemoryRouter><ProjectPortfolioTable rows={[]} pending={false} error={false} retry={retry} /></MemoryRouter>);

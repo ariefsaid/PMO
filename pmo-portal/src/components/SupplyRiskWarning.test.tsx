@@ -7,7 +7,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 const h = vi.hoisted(() => ({ warnings: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { supplyRisk: { warnings: h.warnings } } }));
 import { queryClient } from '@/src/lib/queryClient';
-import { WorkOrderSupplyWarning } from './SupplyRiskWarning';
+import { SupplierRiskNote, WorkOrderSupplyWarning } from './SupplyRiskWarning';
+import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
 import { I18nextProvider } from 'react-i18next';
 import { supplyRiskTestI18n, supplyRiskTestI18nReady } from '../../test/supplyRiskI18nTestInstance';
 
@@ -61,4 +62,13 @@ describe('WorkOrderSupplyWarning (AC-VSR-013)', () => {
     expect(h.warnings).toHaveBeenCalledWith({ workOrderId: 'wo-1' });
     expect(h.warnings).not.toHaveBeenCalledWith({ projectId: 'p1' });
   });
+});
+
+it('keeps the risk warning without exposing a supplier identity when hidden', () => {
+  render(<I18nextProvider i18n={supplyRiskTestI18n}><QueryClientProvider client={queryClient}><MemoryRouter><AuthContext.Provider value={{} as AuthContextValue}>
+    <SupplierRiskNote supplierId="s1" supplier={{ name: 'Apex Supply', supply_risk_status: 'at_risk' }} hideSupplierName />
+  </AuthContext.Provider></MemoryRouter></QueryClientProvider></I18nextProvider>);
+  expect(screen.getByTestId('supply-risk-purchase-warning')).toHaveTextContent(/at risk/i);
+  expect(screen.queryByText('Apex Supply')).not.toBeInTheDocument();
+  expect(screen.queryByRole('link')).not.toBeInTheDocument();
 });

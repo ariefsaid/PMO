@@ -1,5 +1,6 @@
 import { instantToZonedDatetimeLocal, zonedDatetimeLocalToInstant } from '@/src/lib/format';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormSection, FormGrid, useEntityForm } from '@/src/components/blocks/form';
@@ -87,6 +88,9 @@ export const IncidentFormModal: React.FC<IncidentFormModalProps> = ({
   const [uploadFailed, setUploadFailed] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const isEdit = !!incident;
+  useEffect(() => {
+    if (!isEdit) safeTrack(() => trackJobStarted('ENG-9', 'CF-FC-3'));
+  }, [isEdit]);
   const validate = (v: FormValues): Errors => {
     const errors: Errors = {};
     if (!v.incident_date.trim()) errors.incident_date = t('form.dateRequired', 'Incident date is required.');
@@ -187,7 +191,10 @@ export const IncidentFormModal: React.FC<IncidentFormModalProps> = ({
         }
         // File: save the record once, then the photos; a retry after a failed upload skips the record.
         const current = saved ?? { row: await onCreate(input), input };
-        if (!saved) setSaved(current);
+        if (!saved) {
+          setSaved(current);
+          safeTrack(() => trackJobDone('ENG-9', 'CF-FC-3'));
+        }
         const remaining = [...photos];
         try {
           while (remaining.length > 0) {

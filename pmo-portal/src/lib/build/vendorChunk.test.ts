@@ -11,7 +11,7 @@ describe('shared route modules', () => {
     expect(sharedChunkFor('/repo/pmo-portal/src/lib/repositories/projects.ts')).toBeUndefined();
     expect(sharedChunkFor('/repo/node_modules/src/components/blocks/Tabs.tsx')).toBeUndefined();
     expect(sharedChunkFor('C:\\repo\\pmo-portal\\src\\components\\blocks\\Tabs.tsx')).toBe('app-shared-core');
-    const group = codeSplittingGroups().at(-1);
+    const group = codeSplittingGroups()[4]; // after vendor, entry, startup and routes (#3617)
     expect(typeof group?.name).toBe('function');
     if (typeof group?.name === 'function') expect(group.name('/repo/pmo-portal/src/hooks/useProjects.ts')).toBe('app-shared-core');
   });

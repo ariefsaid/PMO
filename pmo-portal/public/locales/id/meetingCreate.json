@@ -6,7 +6,10 @@
   "minutesFailed": "Notulen tidak dapat disimpan.",
   "partialSaveFailed": "Rapat tersimpan, tetapi beberapa rincian belum tersimpan. Simpan lagi untuk mencoba kembali.",
   "duplicateGuest": "Tamu ini sudah ada di daftar.",
-  "save": "Simpan",
+  "save": "Simpan rapat",
+  "bar": {
+    "enterTitle": "Isi judul rapat dulu"
+  },
   "time": "Jam",
   "projectSearch": {
     "found_one": "{{count}} proyek ditemukan",

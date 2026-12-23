@@ -10,6 +10,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useOverContract, useQuantityChangeMutations, useWorkOrderAllocatedLines, useWorkOrderRequestBudget } from '@/src/hooks/useQuantityChanges';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
+import { quantityText, readQuantity } from '@/src/lib/stockFormat';
 import { limitReached, overLinesOnWorkOrder, validateRequestedQuantity, type RequestedQuantityError } from '@/src/lib/quantityChangeRules';
 import { useRequestedQuantityErrorText } from './requestedQuantityError';
 
@@ -60,7 +61,7 @@ export const RaiseQuantityChangeDialog: React.FC<{
   const errorFor = (r: (typeof eligible)[number]): RequestedQuantityError | 'required' | null => {
     const d = lines[r.boq_item_id];
     if (!d || d.quantity.trim() === '') return null;
-    const bad = validateRequestedQuantity(d.quantity, r.contract_quantity, figureOf(r));
+    const bad = validateRequestedQuantity(readQuantity(d.quantity), r.contract_quantity, figureOf(r));
     if (bad) return bad;
     return d.reason.trim() === '' ? 'required' : null;
   };
@@ -71,7 +72,7 @@ export const RaiseQuantityChangeDialog: React.FC<{
     setLines((prev) => ({ ...prev, [id]: { ...(prev[id] ?? { quantity: '', reason: '' }), ...patch } }));
   const errorText = (e: RequestedQuantityError | 'required' | null, r: (typeof eligible)[number]) => {
     if (!e || !showErrors) return undefined;
-    return errorWords(e, { contract: r.contract_quantity, figure: figureOf(r) });
+    return errorWords(e, { contract: quantityText(r.contract_quantity), figure: quantityText(figureOf(r)) });
   };
 
   const submit = async (ev: React.FormEvent) => {
@@ -82,7 +83,7 @@ export const RaiseQuantityChangeDialog: React.FC<{
     try {
       const id = await raise.mutateAsync({
         workOrderId, clientRequestId: requestId.current, note: note.trim() || null,
-        lines: chosen.map((r) => ({ boqItemId: r.boq_item_id, requestedQuantity: lines[r.boq_item_id].quantity.trim(), reason: lines[r.boq_item_id].reason.trim() })),
+        lines: chosen.map((r) => ({ boqItemId: r.boq_item_id, requestedQuantity: readQuantity(lines[r.boq_item_id].quantity), reason: lines[r.boq_item_id].reason.trim() })),
       });
       onCreated(id);
     } catch (err) {
@@ -135,7 +136,7 @@ export const RaiseQuantityChangeDialog: React.FC<{
             <p className="text-muted-foreground">
               {t('raise.lineHelp', {
                 defaultValue: '{{kind}} {{figure}} against a contract quantity of {{contract}} {{unit}}',
-                kind: t(`over.kind.${r.over_progress ? 'progress' : 'forecast'}`), figure: figureOf(r), contract: r.contract_quantity, unit: r.unit,
+                kind: t(`over.kind.${r.over_progress ? 'progress' : 'forecast'}`), figure: quantityText(figureOf(r)), contract: quantityText(r.contract_quantity), unit: r.unit,
               })}
             </p>
             <TextField label={t('raise.requested', { defaultValue: 'Requested total quantity ({{unit}})', unit: r.unit })} inputMode="decimal"

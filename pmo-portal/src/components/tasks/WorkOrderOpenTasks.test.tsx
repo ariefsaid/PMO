@@ -37,7 +37,7 @@ describe('AC-TWOP-009 a project SPK card links to its open task count', () => {
     await userEvent.click(link);
     expect(screen.getByTestId('route-probe')).toHaveTextContent('/projects/p1/tasks?wo=wo-1');
     expect(screen.queryByText('Pour slab')).not.toBeInTheDocument();
-    expect(h.list).toHaveBeenCalledWith('wo-1');
+    expect(h.list).toHaveBeenCalledWith('wo-1', expect.any(AbortSignal));
   });
 
   it('keeps a zero count available as a link to the SPK task filter', async () => {

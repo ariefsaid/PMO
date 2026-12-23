@@ -15,10 +15,15 @@
       "anySharing": "Semua jenis berbagi",
       "private": "Pribadi"
     },
-    "noViewsMatch": "Tidak ada tampilan yang cocok dengan filter ini",
-    "clearFilters": "Hapus filter"
+    "noViewsMatch": "Tidak ada tampilan yang cocok dengan filter ini.",
+    "clearFilters": "Hapus semua filter"
   },
   "editUnavailable": "Anda tidak dapat mengedit tampilan ini.",
+  "bar": {
+    "enterName": "Isi nama tampilan dulu",
+    "addPanel": "Tambahkan minimal satu panel dulu",
+    "refreshBeforeSaving": "Coba muat ulang tampilan atau lanjutkan dengan versi terakhir"
+  },
   "viewLoadError": "Tampilan ini tidak dapat dimuat.",
   "viewLoadErrorDescription": "Periksa koneksi Anda lalu coba lagi.",
   "cachedViewLoadError": "Tampilan ini tidak dapat diperbarui. Versi terakhir yang dimuat mungkin sudah usang; menggunakannya dapat menimpa perubahan yang lebih baru.",
@@ -68,7 +73,7 @@
     "searchRows": "Cari hasil",
     "resultCount_one": "{{count}} hasil",
     "resultCount_other": "{{count}} hasil",
-    "loadErrorTitle": "Tampilan ini tidak bisa dimuat.",
+    "loadErrorTitle": "Tampilan ini tidak dapat dimuat.",
     "loadErrorSub": "Terjadi gangguan jaringan atau server. Coba lagi.",
     "notFoundTitle": "Tampilan ini tidak ditemukan.",
     "notFoundSub": "Tampilan mungkin sudah dihapus, atau Anda tidak punya akses.",

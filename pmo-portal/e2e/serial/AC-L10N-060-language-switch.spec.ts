@@ -8,7 +8,7 @@ import { signIn } from '../helpers';
 // override in afterEach, keeping the spec retry-safe and un-poisoning later serial tests.
 const PROJECT_ID = '40000000-0000-0000-0000-000000000001';
 
-// P001's Contract figure is its BoQ total once the seed carries BoQ lines (#1512 S5: 1200*18 + 800*32 + 2500*6 + 6000*2.1 = 74,800),
+// P001's contract items total, from the seed's BoQ lines (#1512 S5: 1200*18 + 800*32 + 2500*6 + 6000*2.1 = 74,800),
 // not the 5,000,000 header contract_value. The goal here is the locale shape of a money figure, not which basis it sums.
 const P001_CONTRACT_USD = 74_800;
 
@@ -70,17 +70,19 @@ test('AC-L10N-060: switching to Bahasa Indonesia re-renders money and dates, and
   //    Indonesian convention (AC-L10N-060's goal oracle). ux/1110 recomposed the header: the
   //    secondary project context (details rail incl. the start date) now lives in ONE
   //    "Project details" popover in the header (formerly the S-13 details/actions disclosure),
-  //    so open that before checking the start date rather than weakening the visibility assertion.
+  //    opened from the header's actions menu, so open that before checking the start date rather than weakening the visibility assertion.
   await page.goto(`/projects/${PROJECT_ID}`);
   await expect(page.locator('main')).toBeVisible();
-  await expect(page.getByText(MONEY_ID, { exact: true }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Detail proyek', exact: true }).click();
+  // The items are below the approved contract, so the Money panel states their total inside a sentence.
+  await expect(page.getByText(MONEY_ID).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Tindakan proyek', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Detail proyek', exact: true }).click();
   await expect(page.getByText(DATE_ID, { exact: true }).first()).toBeVisible();
   // Close the popover the way a user does before moving on, and wait for the close to settle —
   // its dismiss/exit window swallows an immediately-following outside click (the afterEach's
   // account-menu open), which would leave the locale restoration without its menu.
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Detail proyek', exact: true })).not.toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('project-detail-rail')).toBeHidden();
 });
 
 test.afterEach(async ({ page }) => {

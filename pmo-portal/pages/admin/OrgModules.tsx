@@ -1,7 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { OrgSwitchSetting } from '@/src/components/admin/OrgSwitchSetting';
-import { TransferModeSettings } from '@/src/components/stock/TransferModeSettings';
 import { DoneNotClaimedReminder } from '@/src/components/finance/DoneNotClaimedReminder';
 import IdleCostScopeField from './IdleCostScopeField';
 import { ApproverInboxSetting } from '../materialRequests/ApproverInboxSetting';
@@ -27,7 +26,7 @@ export default function OrgModules() {
   );
   return (
     <div className="min-w-0 space-y-4">
-      <SettingsSection title={t('admin.modules.title', 'Modules')} hideTitle description={t('admin.modules.intro', 'Each module switches a group of features on or off for everyone in your organisation. Turning a module off hides its screens and settings. Nothing is deleted, and turning it back on brings everything back.')}
+      <SettingsSection title={t('admin.modules.title', 'Modules')} hideTitle
         notice={!canManage && <SettingsReadOnlyNotice>{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}>
       <SettingSlot><section id="management-views" tabIndex={-1} className="scroll-mt-4"><OrgSwitchSetting setting="managementViews" label={t('admin.modules.managementViews.label', 'Management views')} helper={t('admin.modules.managementViews.helper', 'Show the project portfolio and progress not yet accepted by the client.')} controlPosition="end" deferSave showReadOnlyNotice={false} /></section></SettingSlot>
       {card('modulePeopleCrews', 'module-people-crews', t('admin.modules.peopleCrews.label', 'People and crews'),
@@ -38,7 +37,6 @@ export default function OrgModules() {
         t('admin.modules.stock.helper', 'Work-order transfers, stock reservations and borrowing, two-step transfers and the approvals inbox for material requests.'),
         <div className="mt-3 space-y-4 border-t border-border pt-3">
           <h3 className="text-control font-semibold">{t('admin.modules.stock.stepsHeading', 'Steps and notices (off until you choose)')}</h3>
-          <TransferModeSettings />
           <ApproverInboxSetting />
         </div>)}
       {card('modulePurchasingExtras', 'module-purchasing-extras', t('admin.modules.purchasingExtras.label', 'Purchasing extras'),

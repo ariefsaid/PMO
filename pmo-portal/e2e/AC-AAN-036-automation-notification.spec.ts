@@ -283,9 +283,9 @@ test.describe('AC-AAN-036: create automation, simulated fire, notification, seco
     annNotificationId = notification.id;
 
     // ── 3. Then: a new run exists under A, an in-app notification appears, bell badge increments. ──
-    // The panel rebuild moved Close into the header's Options menu.
+    // Use the menu action even when the header also has a close button.
     await panel.getByRole('button', { name: 'Options' }).click();
-    await panel.getByRole('button', { name: 'Close assistant' }).click();
+    await panel.getByRole('group', { name: 'Assistant options' }).getByRole('button', { name: 'Close assistant' }).click();
     await expect(panel).not.toBeVisible({ timeout: 5_000 });
 
     await page.reload();
@@ -322,7 +322,7 @@ test.describe('AC-AAN-036: create automation, simulated fire, notification, seco
     const resumedPanel = page.getByTestId('assistant-panel');
     await expect(resumedPanel).toBeVisible({ timeout: 5_000 });
     await resumedPanel.getByRole('button', { name: 'Options' }).click();
-    await resumedPanel.getByRole('button', { name: 'Close assistant' }).click();
+    await resumedPanel.getByRole('group', { name: 'Assistant options' }).getByRole('button', { name: 'Close assistant' }).click();
     await expect(resumedPanel).not.toBeVisible({ timeout: 5_000 });
 
     // ── 4. Second user cannot see it ────────────────────────────────────────────────────────────

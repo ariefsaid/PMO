@@ -8,18 +8,18 @@ import type { ProjectTaskTabRead } from '@/src/lib/db/projectTaskTab';
 export interface TaskRepository {
   listTab(projectId: string): Promise<ProjectTaskTabRead>;
   /** Per-project tasks with assignee + dependency edges. */
-  list(projectId: string, opts?: { workOrderId?: string | 'none' }): Promise<TaskWithRefs[]>;
+  list(projectId: string, opts?: { workOrderId?: string | 'none'; signal?: AbortSignal }): Promise<TaskWithRefs[]>;
   /** #2531: the open (not Done, not archived) tasks of one work order, with assignee and due date. */
-  listOpenByWorkOrder(workOrderId: string): Promise<TaskWithRefs[]>;
+  listOpenByWorkOrder(workOrderId: string, signal?: AbortSignal): Promise<TaskWithRefs[]>;
   /** #3282: how many live (not archived) tasks name one work order — the SPK Tasks tab's count. */
   countByWorkOrder(workOrderId: string): Promise<number>;
   /** Status + due date of live tasks across projects, one batched read (dashboard overdue counts). */
-  listDueRows(projectIds: readonly string[]): Promise<TaskDueRow[]>;
+  listDueRows(projectIds: readonly string[], signal?: AbortSignal): Promise<TaskDueRow[]>;
   /** Dated live tasks due in [from, to), org-wide or one project — the calendar views (one read). */
   listCalendar(opts: { from: string; to: string; projectId?: string }): Promise<CalendarTask[]>;
   /** Tasks minuted out of one meeting (the /action seam, migration 0206). */
-  listByMeeting(meetingId: string): Promise<TaskWithRefs[]>;
-  listByAssignee(userId: string): Promise<MyTask[]>;
+  listByMeeting(meetingId: string, signal?: AbortSignal): Promise<TaskWithRefs[]>;
+  listByAssignee(userId: string, signal?: AbortSignal): Promise<MyTask[]>;
   /** A single task by id, or null when not found / not readable. */
   get(id: string): Promise<TaskWithRefs | null>;
   /** Several tasks by id in ONE read (#2106): the minutes' action items. Unreadable ids are simply absent. */
@@ -36,6 +36,8 @@ export interface TaskRepository {
   /** Update structure fields (name/assignee/dates/status) — managers. */
   update(id: string, patch: TaskPatch, projectId?: string): Promise<void>;
   /** Move a task and its whole branch in one all-or-nothing write; `patch` holds parent_task_id / milestone_id / task_group_id. */
+  /** Sets the manual order: every id given takes its position in the array. */
+  reorder(ids: string[]): Promise<void>;
   moveBranch(id: string, patch: Pick<TaskPatch, 'parent_task_id' | 'milestone_id' | 'task_group_id'>): Promise<void>;
   /** Update ONLY the status column — the assignee (Engineer own-task) path. */
   updateStatus(id: string, status: TaskStatus, projectId?: string | null): Promise<void>;

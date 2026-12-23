@@ -9,7 +9,7 @@ import { login } from '../helpers';
 
 test('AC-PLP-009 line planning is on for everyone (#2746) with starter categories, and a line carries a category and a date', async ({ page }) => {
   await login(page, 'admin@acme.test');
-  await page.goto('/administration/accounting');
+  await page.goto('/administration/accounting#line-planning-heading');
   await expect(page.getByTestId('line-category-list')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('Project', { exact: true })).toBeVisible();
 

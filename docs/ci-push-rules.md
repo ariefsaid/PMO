@@ -6,14 +6,20 @@ fourth CI round on one branch is refused without the owner's quoted OK.
 
 | Step | Command | What it does |
 |---|---|---|
-| Fast checks | `scripts/prove.sh` | Runs guards, typecheck and both lints. Every step runs after a red, and the end lists every red. Unit tests: the worker runs its own, CI runs them all. |
+| Fast checks | `scripts/prove.sh` | Runs guards, typecheck and both lints unless the agent tooling rule below applies. Every step runs after a red, and the end lists every red. Unit tests: the worker runs its own, CI runs them all. |
 | Affected browser and schema proof | `PROVE_BASE=<pre-merge-dev-sha> scripts/prove.sh --box` | On the pinned merged dev revision, compares with the recorded pre-merge dev SHA. Pushes its own `box/` branch without CI. This affected subset is not the full integrated browser suite. |
+
+For a batch that changes only known agent tools and accompanying Markdown, local proof
+runs the agent tests, gallery, design guidance, mirror check, installer syntax and script lint.
+The allowlist lives in `agent_tooling_only` in `scripts/prove.sh`. Mixed changes, deletions,
+file type changes, unknown scripts and custom bases use the ordinary checks. The commit
+stamp, hooks and full PR CI still apply.
 
 The release agent commissions the full integrated browser suite on a pushed ref pinned to the
 merged dev SHA, with matching schema and all applicable browser lanes. Record that ref and
 the result separately from affected checks. Never use the updated `origin/dev` as the diff
 base for post-merge affected proof: that would compare dev with itself and select no checks.
-The helper's older suggestion to start box proof with CI is advisory; the merge rule below governs.
+Run new journeys before dev and the integrated suite after the merge.
 
 1. **Every round shows every red.** Each CI step runs after an earlier red. Let the CI round finish,
    diagnose the complete failure list, then fix it in one push. An independent browser run does
@@ -32,8 +38,8 @@ The helper's older suggestion to start box proof with CI is advisory; the merge 
    failure is rejected. Then ask what else the same cause, or the same unrun step, could hide, and prove that too.
 6. **Second red run on one branch, any cause:** the change that keeps failing comes out of the batch. Do not
    patch a third time.
-7. **One branch open to `dev` at a time.** New work joins the open branch or waits for the next batch
-   (`docs/burst.md`); the hook refuses a second one without the owner's quoted OK.
+7. **One branch open to `dev` at a time.** Only fixes for the pushed batch join the open branch. New work waits for the next batch
+   (`docs/burst.md`). The hook refuses a second one without the owner's quoted OK.
 8. **One push per round.** Never push while the branch's CI is running. Batch fixes; no rerun without a change.
 9. **A new test is proven like code:** it has run and passed where CI runs it, or it is not ready.
 

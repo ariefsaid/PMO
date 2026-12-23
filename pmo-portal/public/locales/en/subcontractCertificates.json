@@ -1,5 +1,14 @@
 {
   "loadedCount": "{{count}} certificates loaded, more available",
+  "groupBy": "Group by",
+  "group": {
+    "none": "Group: None",
+    "status": "Group: Status",
+    "vendor": "Group: Subcontractor"
+  },
+  "views": {
+    "all": "All certificates"
+  },
   "actions": {
     "acceptance": "Prepare acceptance",
     "approve": "Approve",
@@ -52,8 +61,11 @@
     "vendor": "Subcontractor"
   },
   "created": "Certificate prepared",
+  "holder": {
+    "nextDecide": "approve it or return it."
+  },
   "detail": {
-    "error": "Couldn't load this certificate",
+    "error": "This certificate could not be loaded.",
     "notFound": "Certificate not found",
     "overview": "Overview",
     "sections": "Certificate sections"
@@ -62,7 +74,7 @@
   "effectiveTo": "Until",
   "empty": "No certificates yet",
   "emptyFiltered": "No certificates in this status",
-  "error": "Couldn't load certificates",
+  "error": "Certificates could not be loaded.",
   "errors": {
     "alreadyBilled": "This certificate is already submitted or billed.",
     "alreadyCertified": "Some of this work or backcharge is already in another live certificate.",
@@ -108,7 +120,7 @@
     "loadingName": "Loading purchase order…",
     "missing": "Purchase order not available",
     "nameError": "Purchase order name not loaded",
-    "nameErrorHelp": "Couldn't load this purchase order's name.",
+    "nameErrorHelp": "This purchase order's name could not be loaded.",
     "retry": "Retry"
   },
   "prepare": "Prepare certificate",
@@ -117,8 +129,10 @@
   "rate": "Rate",
   "rateCard": "Rate card",
   "rateEmpty": "No rates set yet",
-  "rateError": "Couldn't load the rate card",
+  "rateError": "The rate card could not be loaded.",
   "rateHelper": "Per {{unit}}, {{currency}}. The purchase order rate is {{po}}.",
+  "rateInvalid": "Enter a rate in your number format, with at most 2 decimals.",
+  "amountInvalid": "Enter an amount in your number format, with at most 2 decimals.",
   "rateSaved": "Rate saved",
   "rateTitle": "Set a rate",
   "reason": {

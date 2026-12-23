@@ -1,6 +1,8 @@
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -47,7 +49,7 @@ it('AC-WHT-004: an Admin can configure the tax-prepaid account used by receipt d
   await user.click(await screen.findByRole('combobox', { name: 'Default account' }));
   await user.click(await screen.findByRole('option', { name: /Tax Prepaid - DEMO/ }));
   await user.click(screen.getByRole('button', { name: 'Save account' }));
-  expect(h.set).toHaveBeenCalledWith(only('Tax Prepaid - DEMO'));
+  expect(h.set).toHaveBeenCalledWith(only('Tax Prepaid - DEMO'), NONE);
 });
 it('AC-WHT-004: Finance can read the account but has no setting writer', async () => {
   h.canManage = false; h.get.mockResolvedValue(only('Tax Prepaid - DEMO'));
@@ -73,13 +75,13 @@ it('AC-WHT-004: clearing an existing account explicitly disables receipt withhol
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Clear default account' }));
   await user.click(screen.getByRole('button', { name: 'Save account' }));
-  expect(h.set).toHaveBeenCalledWith(NONE);
+  expect(h.set).toHaveBeenCalledWith(NONE, only('Tax Prepaid - DEMO'));
 });
 it('AC-WHT-004: a failed account read can be retried without offering a setting write', async () => {
   h.get.mockRejectedValueOnce(new Error('Temporary read failure')).mockResolvedValue(only('Tax Prepaid - DEMO'));
   renderSetting();
   const user = userEvent.setup();
-  expect(await screen.findByText("Couldn't load the tax-prepaid account")).toBeInTheDocument();
+  expect(await screen.findByText('The tax-prepaid account could not be loaded.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Save account' })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: /retry|try again/i }));
   expect(await screen.findByRole('combobox', { name: 'Default account' })).toHaveTextContent('Tax Prepaid - DEMO');
@@ -101,7 +103,7 @@ it('AC-S11-002: an Admin explicitly chooses an Asset account before saving recei
 
   expect(h.set).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Save account' }));
-  expect(h.set).toHaveBeenCalledWith(only('1120 - Tax Credit'));
+  expect(h.set).toHaveBeenCalledWith(only('1120 - Tax Credit'), NONE);
 });
 
 it('AC-S11-002: a saved value missing from the catalogue stays visible until an Admin replaces it and saves', async () => {
@@ -119,7 +121,7 @@ it('AC-S11-002: a saved value missing from the catalogue stays visible until an 
   expect(h.set).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole('button', { name: 'Save account' }));
-  expect(h.set).toHaveBeenCalledWith(only('Tax Prepaid - DEMO'));
+  expect(h.set).toHaveBeenCalledWith(only('Tax Prepaid - DEMO'), only('Legacy Account - DEMO'));
 });
 
 it('AC-S11-002: an Admin draft survives a remote setting refresh and can explicitly reload the saved choice', async () => {
@@ -154,7 +156,7 @@ it('AC-S11-002: without an active ERPNext binding the chart is not queried and t
 
   await user.click(screen.getByRole('button', { name: 'Clear default account' }));
   await user.click(screen.getByRole('button', { name: 'Save account' }));
-  expect(h.set).toHaveBeenCalledWith(NONE);
+  expect(h.set).toHaveBeenCalledWith(NONE, only('Tax Prepaid - DEMO'));
 });
 
 it('AC-S11-002: an unknown binding status stays unknown and can be checked again', async () => {
@@ -212,7 +214,7 @@ it('AC-V24P-001: a removed unsaved receipt account stays visible with a clear co
   await user.click(await screen.findByRole('option', { name: /1130 - Tax Prepaid/ }));
   await user.click(screen.getByRole('button', { name: 'Save account' }));
   expect(h.set).toHaveBeenCalledTimes(1);
-  expect(h.set).toHaveBeenCalledWith(only('1130 - Tax Prepaid'));
+  expect(h.set).toHaveBeenCalledWith(only('1130 - Tax Prepaid'), NONE);
 });
 
 const PPH_ACCOUNTS = { accounts: [
@@ -231,7 +233,7 @@ it('AC-WHA-001: an Admin chooses a PPh 23 and a PPh 4(2) prepaid account from As
   await user.click(await screen.findByRole('option', { name: /1152 - PPh 4\(2\) Prepaid/ }));
   expect(h.set).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Save account' }));
-  expect(h.set).toHaveBeenCalledWith({ defaultAccount: null, pph23Account: '1151 - PPh 23 Prepaid', pph42Account: '1152 - PPh 4(2) Prepaid' });
+  expect(h.set).toHaveBeenCalledWith({ defaultAccount: null, pph23Account: '1151 - PPh 23 Prepaid', pph42Account: '1152 - PPh 4(2) Prepaid' }, NONE);
 });
 
 it('AC-WHA-001: a non-Admin sees the three accounts read-only', async () => {
@@ -250,4 +252,60 @@ it('AC-WHA-001: the three Clear buttons carry distinct names, one per account fi
   renderSetting();
   const names = (await screen.findAllByRole('button', { name: /^Clear / })).map((b) => b.getAttribute('aria-label'));
   expect(names).toEqual(['Clear default account', 'Clear PPh 23 account', 'Clear PPh 4(2) account']);
+});
+
+it('stages withholding until section save and keeps refreshed untouched accounts', async () => {
+  h.get.mockResolvedValue(only('LEGACY'));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter>
+    <SettingsSaveProvider administration><OrgWithholdingAccount /><SettingsSaveAction /></SettingsSaveProvider>
+  </MemoryRouter></ToastProvider></QueryClientProvider>);
+  const user = userEvent.setup();
+  const clear = await screen.findByRole('button', { name: 'Clear default account' });
+  const form = clear.closest('form')!;
+  await user.click(clear);
+  fireEvent.submit(form);
+  expect(h.set).not.toHaveBeenCalled();
+  client.setQueryData(['org-withholding-account', 'fixture-org'], { ...only('LEGACY'), pph23Account: 'Updated' });
+  expect(await screen.findByText('Updated')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Save account' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.set).toHaveBeenCalledWith({ ...NONE, pph23Account: 'Updated' }, { ...only('LEGACY'), pph23Account: 'Updated' }));
+});
+
+it('blocks repeated save after ACCOUNT_SETTING_CHANGED even when refresh returns the same values', async () => {
+  h.get.mockResolvedValue(only('LEGACY'));
+  h.set.mockRejectedValueOnce({ code: 'ACCOUNT_SETTING_CHANGED' });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter>
+    <SettingsSaveProvider administration><OrgWithholdingAccount /><SettingsSaveAction /></SettingsSaveProvider>
+  </MemoryRouter></ToastProvider></QueryClientProvider>);
+  const user = userEvent.setup();
+  const field = await screen.findByRole('combobox', { name: 'Default account' });
+  await user.click(field);
+  await user.click(await screen.findByRole('option', { name: /Tax Prepaid - DEMO/ }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText(/The setting or your access changed/)).toBeVisible();
+  expect(screen.queryByText(/The saved account changed/)).not.toBeInTheDocument();
+  expect(field).toHaveTextContent('Tax Prepaid - DEMO');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(h.set).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(field).toHaveTextContent('LEGACY');
+  expect(screen.queryByText(/The setting or your access changed/)).not.toBeInTheDocument();
+});
+
+it('keeps edits and Reset reachable when refresh fails after ACCOUNT_SETTING_CHANGED', async () => {
+  h.get.mockResolvedValueOnce(only('LEGACY')).mockRejectedValueOnce(new Error('Network error'));
+  h.set.mockRejectedValueOnce({ code: 'ACCOUNT_SETTING_CHANGED' });
+  renderSetting();
+  const user = userEvent.setup();
+  const field = await screen.findByRole('combobox', { name: 'Default account' });
+  await user.click(field);
+  await user.click(await screen.findByRole('option', { name: /Tax Prepaid - DEMO/ }));
+  await user.click(screen.getByRole('button', { name: 'Save account' }));
+  expect(await screen.findByText(/The setting or your access changed/)).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Default account' })).toHaveTextContent('Tax Prepaid - DEMO');
+  expect(screen.getByRole('button', { name: 'Save account' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Reload saved value' })).toBeEnabled();
 });

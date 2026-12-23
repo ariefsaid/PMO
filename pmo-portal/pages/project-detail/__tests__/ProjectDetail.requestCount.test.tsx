@@ -17,7 +17,7 @@
  * then removes the read — green), so the file is the running before/after record of the fan-out work.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -26,6 +26,8 @@ import { AuthContext, type AuthContextValue, type Role } from '@/src/auth/AuthCo
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { orgSwitchKey } from '@/src/lib/routeQueries/useOrgSwitch';
+import { preloadProjectHeader, preloadProjectOverview } from '@/src/lib/routeData';
+import { setHidePricesActive, setPricesHidden } from '@/src/lib/priceReadPath';
 
 const stub = vi.hoisted(() => {
   type Endpoint = { kind: 'table' | 'write' | 'rpc'; label: string };
@@ -147,6 +149,8 @@ const stub = vi.hoisted(() => {
         actuals: { currency: null, as_of: null, total: '0.00', excludes_restricted_rows: true, categories: [] },
       },
       billing: null,
+      survey_figures: [],
+      budget_positions: [],
       boq_items: [],
       budget_versions: [],
       committed_spend: [],
@@ -159,7 +163,36 @@ const stub = vi.hoisted(() => {
     }],
   };
 
+  const setProjectManager = (id: string | null) => { Object.assign(PROJECT_ROW, { project_manager_id: id }); };
+  const originalOverview = RPC_RESULTS.get_project_overview_read;
+  const originalBilling = RPC_RESULTS.get_project_billing;
+  const originalPositions = RPC_RESULTS.project_budget_positions;
+  const configureFigures = (rollback = false) => {
+    const allocation = { work_order_id: 'w1', boq_item_id: 'b1', quantity: 10, claimed_quantity: 0, accepted_quantity: 0, final: false };
+    const billing = { currency: 'USD', contract_net: 100, work_billed: 0, dp_billed: 0, dp_recovered: 0, not_submitted: 0, assessment: null, earned_value: 0,
+      boq: [{ boq_item_id: 'b1', claimed_quantity: 0, assessed_quantity: null, earning_basis: 'unit_rate', ordered_quantity: 10, accepted_quantity: 0, closed_final: 0, earned_quantity: 0, contract_balance: 10, allocations: [allocation] }] };
+    const positions = [{ project_id: PROJECT_ID, ledger_basis: 'pmo', currency: 'USD', budget_currency: 'USD', active_budget_amount: '100', spent: '50', open_commitment: '40', consumption: '90', complete: true, used_ratio: '0.9', used_percent: '90', risk_eligible: true, at_risk: false }];
+    const survey = [{ work_order_id: 'w1', boq_item_id: 'b1', certified_quantity: 4, quality_ready_quantity: 3 }];
+    RPC_RESULTS.get_project_billing = billing;
+    RPC_RESULTS.project_budget_positions = positions;
+    TABLE_ROWS.survey_certified_lines = survey;
+    const row: Record<string, unknown> = { ...(originalOverview as Record<string, unknown>[])[0], billing, survey_figures: survey, budget_positions: positions };
+    // One active budget of 100 with a line, so the Overview's Budget block has a budget to compare with.
+    const budgetRows = [{
+      version_id: 'bv-1', version_no: 1,
+      version_row: { id: 'bv-1', project_id: PROJECT_ID, version: 1, name: 'Version 1', status: 'Active', budget_mode: 'per_year', currency: 'USD', created_at: '2026-01-01T00:00:00Z' },
+      line_items: [{ id: 'line-1', budget_version_id: 'bv-1', category: 'Labor', description: 'Project team', budgeted_amount: 100 }],
+      editor_ids: [], total: 100,
+    }];
+    row.budget_versions = budgetRows;
+    RPC_RESULTS.budget_version_read = budgetRows;
+    if (rollback) { delete row.survey_figures; delete row.budget_positions; }
+    RPC_RESULTS.get_project_overview_read = [row];
+  };
+  const resetFigures = () => { RPC_RESULTS.get_project_overview_read = originalOverview; RPC_RESULTS.get_project_billing = originalBilling; RPC_RESULTS.project_budget_positions = originalPositions; TABLE_ROWS.survey_certified_lines = []; };
+
   const endpoints: Endpoint[] = [];
+  const rpcArgs: Array<{ fn: string; args: unknown }> = [];
   let readGate: Promise<void> | null = null;
   let releaseGate: (() => void) | null = null;
   let holdProject = true;
@@ -270,7 +303,7 @@ const stub = vi.hoisted(() => {
 
   const client = {
     from: (table: string) => tableBuilder(table, 'read'),
-    rpc: (fn: string) => rpcBuilder(fn),
+    rpc: (fn: string, args: unknown) => { rpcArgs.push({ fn, args }); return rpcBuilder(fn); },
     // The mount path never touches auth/functions/channels (auth comes from AuthContext), but the
     // client must not explode if a surface reaches for them.
     auth: { getSession: async () => ({ data: { session: null }, error: null }) },
@@ -279,12 +312,15 @@ const stub = vi.hoisted(() => {
     removeChannel: () => {},
   };
 
-  return { endpoints, client, IO: NeverNearIntersectionObserver, blockFirstReads, releaseFirstReads, setBudgetRows: (rows: unknown[]) => { RPC_RESULTS.budget_version_read = rows; } };
+  return { configureFigures, resetFigures, setProjectManager, endpoints, rpcArgs, client, IO: NeverNearIntersectionObserver, blockFirstReads, releaseFirstReads, setBudgetRows: (rows: unknown[]) => { RPC_RESULTS.budget_version_read = rows; } };
 });
 
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: stub.client }));
 
 import ProjectDetail from '../ProjectDetail';
+
+/** The Overview's Budget block: spending against the active budget. Orders (40) never count as spending. */
+const budgetCard = () => screen.queryByRole('region', { name: 'Budget' });
 
 /** The finance-lens user the plan counts (Admin/Exec/Finance/PM all land on the money lens). */
 const financeAuth = {
@@ -312,11 +348,11 @@ const financeAuth = {
 } as unknown as AuthContextValue;
 
 let activeClient: QueryClient;
-function renderProjectDetail(tab = "", role: Role = 'Finance', performanceEnabled = false): QueryClient {
+function renderProjectDetail(tab = "", role: Role = 'Finance', performanceEnabled = false, prefetchedClient?: QueryClient): QueryClient {
   // Mirror the app's shared client (src/lib/queryClient.ts, ADR-0005): staleTime 30s is what
   // dedupes a read shared by several mount points into ONE request. Only `retry` differs: a
   // retried failed read would double-count endpoints in the log, so the harness retries never.
-  const client = new QueryClient({
+  const client = prefetchedClient ?? new QueryClient({
     defaultOptions: {
       queries: { staleTime: 30_000, gcTime: 300_000, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false },
       mutations: { retry: false },
@@ -368,6 +404,9 @@ async function settleRequests(): Promise<void> {
 
 beforeEach(() => {
   stub.endpoints.length = 0;
+  stub.rpcArgs.length = 0;
+  stub.resetFigures();
+  stub.setProjectManager(null);
   stub.setBudgetRows([]);
   // Fresh observer bookkeeping per test: the static instance array would otherwise hand the
   // intersect test a STALE (disconnected) observer from the previous render.
@@ -382,7 +421,7 @@ afterEach(() => {
 const endpointLabels = (): string[] => stub.endpoints.map((e) => e.label);
 
 describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', () => {
-  it('fires exactly the measured endpoint set on Overview mount, total 9 (including the statement binding read at mount)', async () => {
+  it('fires exactly the measured endpoint set on Overview mount, total 8 (including the statement binding read at mount)', async () => {
     vi.stubGlobal('IntersectionObserver', stub.IO);
     renderProjectDetail();
     await settleRequests();
@@ -411,7 +450,6 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
         'read:sales_invoices',
         'read:procurements',
         'read:tasks', // Phase progress and its actions must be available on open.
-        'rpc:project_budget_positions', // Added by S04: one shared read supplies the header, Overview and Budget figures.
         // #2057: the ERP match-review context (a second projects read + the org binding check) now loads when
         // the header's Project details popover opens, not on mount.
         'rpc:resolved_org_features', // Overview-foot survey eligibility
@@ -421,7 +459,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
         'read:organizations',
       ].sort(),
     );
-    expect(endpointLabels()).toHaveLength(9);
+    expect(endpointLabels()).toHaveLength(8);
     for (const endpoint of ['read:sales_invoices', 'read:procurements', 'read:tasks', 'read:organizations']) {
       expect(endpointLabels().filter((label) => label === endpoint)).toHaveLength(1);
     }
@@ -485,14 +523,127 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     expect(endpointLabels()).toContain('read:tasks');
   });
 
-  it('starts the shared budget position in the initial batch while project and overview reads are pending', async () => {
+  it.each([['', 'Finance'], ['', 'Admin'], ['', 'Executive']] as const)('renders the recorded budget figure on %s for %s without extra reads', async (tab, role) => {
+    stub.configureFigures();
+    renderProjectDetail(tab, role);
+    await settleRequests();
+    expect(budgetCard()).toHaveTextContent('Spent $50 of $100');
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+    expect(endpointLabels()).not.toContain('read:survey_certified_lines');
+  });
+
+  it('shows the same budget figure to the assigned project manager', async () => {
+    stub.configureFigures();
+    stub.setProjectManager('user-1');
+    renderProjectDetail('', 'Project Manager');
+    await settleRequests();
+    expect(budgetCard()).toHaveTextContent('Spent $50 of $100');
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+  });
+
+  it('does not render budget figures to the delivery role', async () => {
+    stub.configureFigures();
+    renderProjectDetail('', 'Engineer');
+    await settleRequests();
+    expect(budgetCard()).toBeNull();
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+  });
+
+  it.each([['hidden prices', true], ['no budget right', false]] as const)(
+    'keeps the same header before and after the read for %s', async (_label, hidden) => {
+      setHidePricesActive(hidden);
+      setPricesHidden(hidden, true);
+      stub.configureFigures(true);
+      renderProjectDetail('', 'Engineer');
+      await settleRequests();
+      const before = screen.getByTestId('project-facts-line').textContent;
+      expect(budgetCard()).toBeNull();
+      expect(before).not.toContain('50%');
+      cleanup();
+      stub.configureFigures(false);
+      renderProjectDetail('', 'Engineer');
+      await settleRequests();
+      expect(screen.getByTestId('project-facts-line').textContent).toBe(before);
+      expect(budgetCard()).toBeNull();
+      expect(screen.getByTestId('project-facts-line')).not.toHaveTextContent('50%');
+      const overviewCalls = stub.rpcArgs.filter(({ fn }) => fn === 'get_project_overview_read');
+      expect(overviewCalls).toHaveLength(2);
+      for (const call of overviewCalls) expect(call.args).toMatchObject({ p_include_money: false, p_include_budget: false });
+      setHidePricesActive(false);
+      setPricesHidden(false, true);
+    },
+  );
+
+  it('falls back through the real page after a database-only rollback', async () => {
+    stub.configureFigures(true);
+    renderProjectDetail();
+    await settleRequests();
+    await waitFor(() => expect(budgetCard()).toHaveTextContent('Spent $50 of $100'));
+    expect(endpointLabels()).toContain('rpc:project_budget_positions');
+    expect(endpointLabels()).toContain('read:survey_certified_lines');
+  });
+
+  it('reuses an already prefetched overview when opening contract', async () => {
+    stub.configureFigures();
+    setHidePricesActive(false); setPricesHidden(false, true);
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false } } });
+    preloadProjectOverview(client, 'org-1', '6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f', { may: () => true, realRole: 'Finance' });
+    renderProjectDetail('/contract', 'Finance', false, client);
+    await settleRequests();
+    // The header carries the contract value here; budget use is read on Overview.
+    expect(screen.getByTestId('contract-value-amount')).toBeInTheDocument();
+    expect(endpointLabels().filter((label) => label === 'rpc:get_project_overview_read')).toHaveLength(1);
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+  });
+
+  it('reuses a prefetched contract project without prefetching a separate position', async () => {
+    stub.configureFigures();
+    setHidePricesActive(false); setPricesHidden(false, true);
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false } } });
+    preloadProjectHeader(client, 'org-1', '6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f', { may: () => true, realRole: 'Finance' }, false);
+    renderProjectDetail('/contract', 'Finance', false, client);
+    await settleRequests();
+    // The header carries the contract value here; budget use is read on Overview.
+    expect(screen.getByTestId('contract-value-amount')).toBeInTheDocument();
+    expect(endpointLabels().filter((label) => label === 'rpc:get_project_overview_read')).toHaveLength(1);
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+  });
+
+  it('uses the contract batch for the header without a separate position read', async () => {
+    stub.blockFirstReads(false);
+    renderProjectDetail('/contract');
+    await screen.findByRole('tablist', { name: /project sections/i });
+    await waitFor(() => expect(endpointLabels()).toContain('rpc:get_project_overview_read'));
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+    stub.releaseFirstReads();
+    await settleRequests();
+    expect(endpointLabels().filter((label) => label === 'rpc:get_project_overview_read')).toHaveLength(1);
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+    expect(stub.rpcArgs.find(({ fn }) => fn === 'get_project_overview_read')?.args).toMatchObject({ p_include_money: true, p_include_commitments: false, p_include_budget: false });
+  });
+
+  it('waits for overview facts when the project resolves first', async () => {
+    stub.configureFigures();
+    stub.blockFirstReads(false);
+    const client = renderProjectDetail();
+    await screen.findByRole('tablist', { name: /project sections/i });
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+    stub.releaseFirstReads();
+    await settleRequests();
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+    expect(endpointLabels()).not.toContain('read:survey_certified_lines');
+    expect(budgetCard()).toHaveTextContent('Spent $50 of $100');
+    expect(client.getQueryData(['project-billing', 'org-1', '6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f'])).toMatchObject({ contractLines: [{ allocations: [{ surveyedQuantity: 4, qualityReadyQuantity: 3 }] }] });
+  });
+
+  it('waits for the overview to supply the shared budget position', async () => {
     stub.blockFirstReads();
     renderProjectDetail();
     await act(async () => { await vi.dynamicImportSettled(); });
     await waitFor(() => {
       expect(endpointLabels()).toContain('read:projects');
       expect(endpointLabels()).toContain('rpc:get_project_overview_read');
-      expect(endpointLabels()).toContain('rpc:project_budget_positions');
+      expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
     });
     expect(screen.queryByRole('tablist', { name: /project sections/i })).not.toBeInTheDocument();
     stub.releaseFirstReads();
@@ -519,7 +670,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     await screen.findByRole('region', { name: 'Budget figures' }, { timeout: 10_000 });
     await waitFor(() => expect(client.getQueryState(key)?.fetchStatus).toBe('idle'));
     expect(screen.getByRole('tab', { name: /^Budget$/u })).toHaveAttribute('aria-selected', 'true');
-    expect(endpointLabels().filter((label) => label === 'rpc:project_budget_positions')).toHaveLength(1);
+    expect(endpointLabels().filter((label) => label === 'rpc:project_budget_positions')).toHaveLength(0);
   });
 
   it('AC-PERF-003: the work-order reads fire exactly once when the block nears the viewport', async () => {
@@ -551,7 +702,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     renderProjectDetail('', 'Project Manager');
     await settleRequests();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Update phases' }));
+    await userEvent.click(within(screen.getByTestId('record-header-actions')).getByRole('button', { name: 'Update phases' }));
     await userEvent.click(screen.getByRole('button', { name: 'Plan delivery phases' }));
     expect(await screen.findByRole('dialog', { name: 'New phase' })).toBeInTheDocument();
   });
@@ -567,6 +718,8 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
 
     stub.releaseFirstReads();
     await settleRequests();
+    // The indices are one closed row under Budget: open it to read them.
+    await userEvent.click(within(screen.getByTestId('project-performance')).getByRole('button', { name: /^Cost and schedule performance/ }));
     expect(screen.getByTestId('project-performance-cpi-value')).toHaveTextContent('1.20');
     expect(screen.getByTestId('project-performance-spi-value')).toHaveTextContent('0.80');
     expect(endpointLabels().filter((label) => label === 'rpc:get_work_order_performance')).toHaveLength(1);

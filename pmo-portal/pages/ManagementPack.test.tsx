@@ -6,12 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ManagementPack } from '@/src/lib/reports/managementPack';
 
-const state = vi.hoisted(() => ({ pack: null as ManagementPack | null, deliveryArgs: [] as string[][], progressModalLoaded: false }));
+const state = vi.hoisted(() => ({ pack: null as ManagementPack | null, deliveryArgs: [] as string[][], refetch: vi.fn(), progressModalLoaded: false, isError: false }));
 
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: null }) }));
 vi.mock('@/src/hooks/useManagementPack', () => ({
-  useManagementPack: () => ({ data: state.pack, isPending: false, isError: false, error: null, refetch: vi.fn() }),
+  useManagementPack: () => ({ data: state.pack, isPending: false, isError: state.isError, error: null, refetch: state.refetch }),
 }));
 vi.mock('@/src/hooks/useProjectsDelivery', () => ({ useProjectsDelivery: (ids: string[]) => { state.deliveryArgs.push(ids); return { data: {} }; } }));
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportTable: vi.fn(), busy: false }) }));
@@ -36,6 +36,7 @@ const report = (): ManagementPack => ({
   totals: [{ currency: 'USD', months: [{ month, planned: 10_000, recognised: 10_000, invoiced: 10_000, invoiceCount: 0,
     recognisedToDate: 10_000, invoicedToDate: 10_000, invoiceCountToDate: 0, unbilled: 0, remainingWork: null, leftToBill: null, leftToBillNoValue: 0 }] }],
   undatedInvoiceCount: 0,
+  invoiceCounts: new Map(),
 });
 
 beforeEach(() => { state.pack = report(); state.deliveryArgs = []; });
@@ -58,6 +59,33 @@ describe('Management pack money display (#1260, #1437)', () => {
     expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toBeNull();
     expect(screen.getByTestId('management-pack-table-card')).toContainElement(table);
   });
+  it('a failed read keeps the six figures in place, each with Retry and no number', async () => {
+    state.pack = null;
+    state.isError = true;
+    try {
+      renderPage();
+      const figures = screen.getByRole('region', { name: 'Report figures' });
+      expect(within(figures).getAllByText('Could not be loaded')).toHaveLength(6);
+      expect(figures.textContent).not.toMatch(/\d|—/);
+      await userEvent.click(within(figures).getAllByRole('button', { name: 'Retry' })[0]);
+      expect(state.refetch).toHaveBeenCalled();
+    } finally {
+      state.isError = false;
+    }
+  });
+
+  it('the table heading has the same 16 px side padding as the filters above it', () => {
+    renderPage();
+    expect(screen.getByRole('heading', { name: /Projects as at/ })).toHaveClass('px-4');
+  });
+
+  it('on a phone the figures sit under the title, before the table', () => {
+    renderPage();
+    const figures = screen.getByRole('region', { name: 'Report figures' });
+    expect(figures.parentElement).not.toHaveClass('max-sm:order-1');
+    expect(screen.getByTestId('management-pack-table-card').parentElement).not.toHaveClass('max-sm:order-first');
+  });
+
   it('leaves the earned-and-billed reads to their section below the table (read when it comes near or the browser is idle)', () => {
     vi.mocked(useManagementPackEarned).mockClear();
     state.pack = null;
@@ -73,59 +101,51 @@ describe('Management pack money display (#1260, #1437)', () => {
     expect(state.deliveryArgs.every((ids) => ids.length === 0)).toBe(true);
   });
 
-  it('AC-MONEY-DISPLAY: keeps unknown backlog separate from known zero unbilled and links to invoice review in Why', async () => {
+  it('AC-MONEY-DISPLAY: keeps unknown backlog separate from known zero unbilled and links to invoice review', async () => {
     renderPage();
 
     const figures = screen.getByRole('region', { name: 'Report figures' });
-    // Unknown is not a value: the backlog tile is hidden and one page line says why, with its fix link.
-    expect(within(figures).queryByText('Left to bill')).not.toBeInTheDocument();
+    // Unknown stays on its tile as a dash, and one page line explains it with a fix link.
+    expect(screen.getByTestId('pack-figure-leftToBill')).toHaveTextContent('—');
     const hiddenLine = screen.getByTestId('figures-hidden');
-    expect(hiddenLine).toHaveTextContent('2 figures hidden · Why');
-    expect(within(figures).queryByRole('status')).not.toBeInTheDocument();
+    expect(hiddenLine).toHaveTextContent('1 figure unknown: Left to bill');
     // The known zero is in USD; no home-currency amount was supplied.
     expect(within(figures).getAllByText('USD 0', { exact: true }).length).toBeGreaterThan(0);
     expect(within(figures).queryByText('IDR 0', { exact: true })).not.toBeInTheDocument();
     expect(screen.queryByText('Unavailable')).not.toBeInTheDocument();
 
-    await userEvent.click(within(hiddenLine).getByRole('button', { name: 'Why' }));
-    expect(await screen.findByText('Left to bill excludes unreconciled foreign-currency invoices; their amounts are unknown.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Review invoices' })).toHaveAttribute('href', '/finance/receivables');
+    expect(hiddenLine).toHaveTextContent('A foreign-currency invoice needs reconciliation before this amount can be known.');
+    expect(within(hiddenLine).getByRole('link', { name: 'Review invoices' })).toHaveAttribute('href', '/finance/receivables');
   });
 
-  it('reports missing progress and undated-invoice figures in the shared Why line', async () => {
+  it('shows the invoiced basis and reports undated invoices', async () => {
     state.pack = { ...report(), undatedInvoiceCount: 2 };
     renderPage();
 
     const line = await screen.findByTestId('figures-hidden');
-    expect(line).toHaveTextContent('Why');
-    expect(line).not.toHaveTextContent('Without progress assessments, earned revenue follows invoiced revenue.');
-    await userEvent.click(within(line).getByRole('button', { name: 'Why' }));
-    expect(await screen.findByText('Without progress assessments, earned revenue follows invoiced revenue.')).toBeInTheDocument();
-    expect(screen.getByText('2 undated invoices are excluded')).toBeInTheDocument();
+    expect(screen.getByTestId('pack-figure-earnedToDate')).toHaveTextContent('Follows invoiced amount');
+    expect(line).toHaveTextContent('2 undated invoices are not included');
   });
 
-  it('AC-2201-02: an invoice with no amount hides the billed figures it falls in and says why, never showing zero', async () => {
+  it('AC-2201-02: an invoice with no amount shows unknown billed figures and says why, never showing zero', async () => {
     state.pack = { ...report(), unpricedInvoices: [{ currency: 'USD', month, invoiceCount: 1 }], unpricedInvoiceCount: 1 };
     renderPage();
 
     const figures = await screen.findByLabelText('Report figures');
-    expect(within(figures).queryByText('Invoiced in period')).not.toBeInTheDocument();
-    expect(within(figures).queryByText('Invoiced to date')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pack-figure-billedWorkInPeriod')).toHaveTextContent('—');
+    expect(screen.getByTestId('pack-figure-invoicedToDate')).toHaveTextContent('—');
     expect(within(figures).getByText('Opening invoiced')).toBeInTheDocument();
     const line = await screen.findByTestId('figures-hidden');
-    await userEvent.click(within(line).getByRole('button', { name: 'Why' }));
-    const reasons = (await screen.findAllByRole('listitem')).map((item) => item.textContent);
-    expect(reasons).toContain('An invoice in this period has no amount yet.');
-    expect(reasons).not.toContain('a foreign-currency invoice needs reconciliation');
+    expect(line).toHaveTextContent('An invoice in this period has no amount yet.');
   });
 
-  it('AC-2201-02: a home-currency invoice with no amount hides the period tile even when another currency has a series', async () => {
+  it('AC-2201-02: a home-currency invoice with no amount leaves billed figures unknown even when another currency has a series', async () => {
     state.pack = { ...report(), unpricedInvoices: [{ currency: 'IDR', month, invoiceCount: 1 }], unpricedInvoiceCount: 1 };
     renderPage();
 
     const figures = await screen.findByLabelText('Report figures');
-    expect(within(figures).queryByText('Invoiced in period')).not.toBeInTheDocument();
-    expect(within(figures).queryByText('Invoiced to date')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pack-figure-billedWorkInPeriod')).toHaveTextContent('—');
+    expect(screen.getByTestId('pack-figure-invoicedToDate')).toHaveTextContent('—');
     expect(within(figures).getByText('Opening invoiced')).toBeInTheDocument();
   });
 

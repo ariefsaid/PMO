@@ -32,6 +32,7 @@ test('JOB-W19 storekeeper sends a transfer to a field user who confirms handover
   let destId = '';
   let receiptId = '';
   let transferId = '';
+  let countId = '';
   let modeChanged = false;
   try {
     const item = await makeItem(admin, sfx, 'W19');
@@ -49,8 +50,21 @@ test('JOB-W19 storekeeper sends a transfer to a field user who confirms handover
     expect(mode.error).toBeNull();
     modeChanged = true;
 
-    // 1. Storekeeper sends 1 unit addressed to the field user.
+    // The same storekeeper saves and posts an unchanged count from the form bar.
     await storekeeper.signIn(page);
+    await page.goto('/stock/new/count');
+    await pickComboboxOption(page, page, /^Warehouse/, exactly(source.name), source.code);
+    await page.getByRole('button', { name: 'Fill from stock on hand' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Replace lines' }).click();
+    await page.getByLabel(/^Counted/).fill('5');
+    await page.getByTestId('form-bar').getByRole('button', { name: 'Save draft' }).click();
+    await expect(page).toHaveURL(/\/stock\/documents\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+    countId = page.url().split('/').pop() ?? '';
+    await page.getByRole('button', { name: 'Edit draft' }).click();
+    await page.getByTestId('form-bar').getByRole('button', { name: 'Post count' }).click();
+    await expect(page.getByText('Posted', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+
+    // 1. Storekeeper sends 1 unit addressed to the field user.
     await page.goto('/stock/transfers/new');
     await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
     await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
@@ -59,12 +73,15 @@ test('JOB-W19 storekeeper sends a transfer to a field user who confirms handover
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
     await page.getByRole('option', { name: new RegExp(item.code) }).click();
     await page.getByRole('textbox', { name: /^Quantity/ }).fill('1');
-    await page.getByRole('button', { name: 'Send stock transfer' }).click();
+    // QA PMO-014: the storekeeper names the document the transfer follows (seeded, Issued).
+    await pickComboboxOption(page, page, /Reference document/, /SP2401-ENG-002/, 'eng-002 meridian');
+    await page.getByTestId('form-bar').getByRole('button', { name: 'Send stock transfer' }).click();
     const confirm = page.getByRole('dialog', { name: 'Send this transfer?' });
-    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText('Reference document: SP2401-ENG-002');
     await confirm.getByRole('button', { name: 'Send transfer', exact: true }).click();
     await expect(page.getByText('In transit').first()).toBeVisible({ timeout: 20_000 });
     transferId = page.url().split('/').pop() ?? '';
+    await expect(page.getByTestId('record-header').getByRole('link', { name: /SP2401-ENG-002/ })).toHaveAttribute('href', /\/documents\?open=/);
     expect(transferId).toMatch(/^[0-9a-f-]{36}$/);
 
     // 2. Field user signs in on a phone, lands on /my, and opens the delivery addressed to them.
@@ -98,6 +115,9 @@ test('JOB-W19 storekeeper sends a transfer to a field user who confirms handover
         delete from stock_transfer_lines where transfer_id = '${transferId}';
         delete from stock_transfers where id = '${transferId}';
       `);
+    }
+    if (countId) {
+      sqlAsOwner(`delete from stock_ledger where document_id = '${countId}'; delete from stock_document_lines where document_id = '${countId}'; delete from stock_documents where id = '${countId}';`);
     }
     if (itemId) {
       sqlAsOwner(`

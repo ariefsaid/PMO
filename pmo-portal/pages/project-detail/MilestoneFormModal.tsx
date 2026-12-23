@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -7,6 +7,7 @@ import { TextField } from '@/src/components/blocks/fields';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { MilestoneWithProgress, MilestoneInput, MilestonePatch } from '@/src/lib/db/milestones';
 import { DateField } from '@/src/components/blocks/fields';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 
 // ── Form shape ─────────────────────────────────────────────────────────────────
 
@@ -29,6 +30,9 @@ const validate = (
   const w = v.weight.trim() !== '' ? Number(v.weight) : 1;
   if (isNaN(w) || w < 0) {
     errors.weight = t('projectDetail.milestoneForm.errors.weight', 'Relative weight must be 0 or greater');
+  }
+  if (v.sort_order.trim() !== '' && !/^-?\d+$/.test(v.sort_order.trim())) {
+    errors.sort_order = t('projectDetail.pipeline.milestonePositionWhole', 'Position must be a whole number.');
   }
   if (v.input_pct.trim() !== '') {
     const p = Number(v.input_pct);
@@ -95,6 +99,7 @@ const MilestoneFormModal: React.FC<MilestoneFormModalProps> = ({
   const errorSummary = (() => {
     const items: { fieldId: string; message: string }[] = [];
     if (form.errors.name) items.push({ fieldId: nameField.id, message: form.errors.name });
+    if (form.errors.sort_order) items.push({ fieldId: sortField.id, message: form.errors.sort_order });
     if (form.errors.weight) items.push({ fieldId: weightField.id, message: form.errors.weight });
     if (form.errors.input_pct) items.push({ fieldId: pctField.id, message: form.errors.input_pct });
     return items.length > 0 ? items : undefined;
@@ -104,6 +109,9 @@ const MilestoneFormModal: React.FC<MilestoneFormModalProps> = ({
   // auto-dismisses after 4s, ~700px from where the user is looking, after which the modal is
   // indistinguishable from a pristine form with data in it — so the save looks like it worked.
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
+
+  // PM-9 start: the form mounts open.
+  useEffect(() => { safeTrack(() => trackJobStarted('PM-9')); }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,6 +138,7 @@ const MilestoneFormModal: React.FC<MilestoneFormModalProps> = ({
           const input: MilestoneInput = { name, sort_order, target_date, weight };
           await onCreate(input);
         }
+        safeTrack(() => trackJobDone('PM-9'));
       } catch (err) {
         // `suppressCapture` only: the page's own `onError` classifies this same rejection for the
         // toast and owns the single `save_failed` event (ADR-0067).
@@ -157,6 +166,7 @@ const MilestoneFormModal: React.FC<MilestoneFormModalProps> = ({
       submitError={saveError}
       onClose={onClose}
       loading={form.isSubmitting}
+      appValidates
       dirty={form.isDirty}
       submitDisabled={!form.isComplete}
       errorSummary={errorSummary}

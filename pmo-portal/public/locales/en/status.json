@@ -237,6 +237,12 @@
     "reasonRequired": "Enter a reason."
   },
   "figures": {
+    "hiddenNamed_one": "{{count}} figure hidden: {{figures}}. {{reason}}",
+    "hiddenNamed_other": "{{count}} figures hidden: {{figures}}. {{reason}}",
+    "caveat": "{{figures}}: {{reason}}",
+    "unknownCaption": "Unknown",
+    "unknown_one": "{{count}} figure unknown: {{figures}}. {{reason}}",
+    "unknown_other": "{{count}} figures unknown: {{figures}}. {{reason}}",
     "hidden_one": "{{count}} figure hidden: {{reason}}",
     "hidden_other": "{{count}} figures hidden: {{reason}}",
     "hiddenCount_one": "{{count}} figure hidden",

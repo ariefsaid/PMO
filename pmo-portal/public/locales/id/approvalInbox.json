@@ -1,8 +1,111 @@
 {
-  "countLine": "{{count}} persetujuan menunggu",
-  "countLine_one": "{{count}} persetujuan menunggu",
+  "ownInvoice": "Anda ikut menyiapkan invoice ini. Pengguna lain yang menyetujuinya.",
+  "evidenceFailureTitle": "Bukti keputusan tidak dapat dimuat.",
+  "decisionBar": "Bilah keputusan",
+  "openRecord": "Buka catatan",
+  "nextItem": "Berikutnya: {{title}}",
+  "countLine": "{{count}} menunggu keputusan Anda",
+  "countLine_one": "{{count}} menunggu keputusan Anda",
+  "waitingCountLabel": "Menunggu keputusan Anda",
+  "sortCaption": "Terlama menunggu, lalu terbesar",
   "search": {
     "label": "Cari persetujuan",
     "placeholder": "Cari persetujuan…"
+  },
+  "chips": {
+    "more": "Lainnya",
+    "moreAria": "Jenis persetujuan lainnya"
+  },
+  "row": {
+    "selectItem": "Pilih {{title}}",
+    "reviewReceipt": "Klaim biaya diputuskan satu per satu. Bukti klaim diperiksa dulu pada tiap klaim.",
+    "bulkUnavailable": "Keputusan massal tidak tersedia. Tinjau setiap item satu per satu.",
+    "bulkPurchaseUnavailable": "Permintaan pembelian massal tidak tersedia. Ajukan setiap item satu per satu.",
+    "reviewIndividually": "Tinjau setiap pengajuan satu per satu.",
+    "today": "Hari ini",
+    "waitingDays": "{{count}} hari",
+    "waitingDays_one": "{{count}} hari",
+    "unknownRequester": "Pemohon tidak diketahui",
+    "invoiceFallback": "Invoice klien",
+    "ownClaim": "Anda yang mengajukan",
+    "you": "Anda"
+  },
+  "pagination": {
+    "showing": "Menampilkan {{from}}–{{to}} dari {{total}}",
+    "previous": "Sebelumnya",
+    "next": "Berikutnya",
+    "label": "Halaman antrean",
+    "page": "Halaman {{page}}",
+    "position": "{{page}} / {{pages}}"
+  },
+  "queue": {
+    "emptyFiltered": "Tidak ada persetujuan yang cocok dengan filter saat ini.",
+    "emptyScope": "Tidak ada item menunggu pada jenis ini.",
+    "waitingOnYou": "menunggu keputusan Anda",
+    "waitingShort": "menunggu"
+  },
+  "bulk": {
+    "selectAll": "Pilih semua item yang dapat disetujui",
+    "eligible": "{{count}} dapat disetujui",
+    "label": "Setujui massal",
+    "selected": "{{count}} dipilih",
+    "clear": "Kosongkan",
+    "approve": "Setujui {{count}} item",
+    "selectedOf": "{{selected}} dari {{total}} dipilih",
+    "independent": "Tiap item diputuskan sendiri. Yang gagal tidak menahan yang lain.",
+    "and": "dan"
+  },
+  "evidence": {
+    "requestedBy": "Diajukan oleh",
+    "amount": "Jumlah",
+    "waiting": "Menunggu",
+    "since": "sejak {{date}}",
+    "factsLabel": "Fakta keputusan",
+    "open": {
+      "procurement": "Buka pengadaan",
+      "expense": "Buka klaim",
+      "invoice": "Buka invoice"
+    },
+    "project": "Proyek"
+  },
+  "openHistory": "Buka riwayat disetujui",
+  "outcome": {
+    "dismiss": "Tutup"
+  },
+  "decisionFor": "Putusan untuk <b>{{title}}</b>",
+  "reason": {
+    "returnTitle": "Kembalikan {{name}}",
+    "rejectTitle": "Tolak {{name}}",
+    "returnLabel": "Alasan pengembalian",
+    "rejectLabel": "Alasan penolakan",
+    "placeholder": "Pemohon akan membaca alasan ini."
+  },
+  "recordBar": {
+    "onRecordPage": "Keputusan diambil pada halaman catatan.",
+    "open": "Buka {{record}}",
+    "recordFallback": "catatan",
+    "names": {
+      "material": "permintaan material",
+      "daily_report": "laporan harian",
+      "work_order_issue": "perintah kerja",
+      "delivery_record": "pengiriman",
+      "work_order_acceptance": "BAST klien",
+      "transfer_receipt": "transfer stok",
+      "quantity_change": "perubahan kuantitas",
+      "certificate": "sertifikat",
+      "equipment_plan": "rencana peralatan",
+      "check_in": "absen masuk",
+      "stock_writeoff": "dokumen stok",
+      "attendance_decision": "laporan lapangan",
+      "order_receiving": "penerimaan",
+      "imprest": "kas lapangan"
+    }
+  },
+  "ownRequestRule": "Persetujuan sendiri tidak diizinkan.",
+  "evidenceReload": "Bukti belum dimuat. Muat ulang sebelum memutuskan.",
+  "ownExpense": "Anda yang mengajukan klaim ini. Pengguna lain yang menyetujuinya.",
+  "pushCount": {
+    "failed": "{{count}} gagal",
+    "held": "{{count}} ditahan"
   }
 }

@@ -55,6 +55,8 @@ interface DataTableMobileCardProps<Row> {
   selectionLabel: (row: Row, primaryColumn?: Column<Row>) => string;
   mobileCardTitle?: (row: Row) => React.ReactNode;
   mobileCardDetails?: (row: Row) => React.ReactNode;
+  rowExpander?: (row: Row) => React.ReactNode;
+  rowDetail?: (row: Row, card: boolean) => React.ReactNode;
   cardValuesEnd?: boolean;
   cardFootColumn?: string;
   /** Cards: pin the row menu in the card's top-right corner so it adds no height; the first line leaves room for it. Default off. */
@@ -88,6 +90,8 @@ function mobileCardPropsEqual<Row>(a: Readonly<DataTableMobileCardProps<Row>>, b
     && a.canActivate === b.canActivate
     && Boolean(a.onActivate) === Boolean(b.onActivate)
     && Boolean(a.rowMenu) === Boolean(b.rowMenu)
+    && Boolean(a.rowExpander) === Boolean(b.rowExpander)
+    && Boolean(a.rowDetail) === Boolean(b.rowDetail)
     && a.onRowMenuOpenChange === b.onRowMenuOpenChange
     && Boolean(a.selection) === Boolean(b.selection);
 }
@@ -111,6 +115,8 @@ function DataTableMobileCardInner<Row>({
   selectionLabel,
   mobileCardTitle,
   mobileCardDetails,
+  rowExpander,
+  rowDetail,
   cardValuesEnd,
   cardFootColumn,
   cardMenuCorner,
@@ -190,6 +196,7 @@ function DataTableMobileCardInner<Row>({
             </LeadSlot>
           </div>
         </div>
+        {rowExpander && <div className="shrink-0">{rowExpander(row)}</div>}
         {/* rowMenu ⋯ — top-right of the card, .touch-target for ≥44px on coarse pointer */}
         {hasMenu && menuItems.length > 0 && (
           <div className={cn('shrink-0', cardMenuCorner && 'absolute end-1 top-1')}>
@@ -206,13 +213,13 @@ function DataTableMobileCardInner<Row>({
           (null/undefined/false — e.g. a fact that only one record type carries) is left out of
           the card: a label with no value is noise, and a <dt> without its <dd> is invalid. */}
       {mobileCardDetails ? mobileCardDetails(row) : dlCols.length > 0 && (
-        <dl className="grid grid-cols-[minmax(6.5rem,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
           {dlCols.map((col) => {
             const content = col.cell(row);
             if (isBlankCell(content)) return null;
             return (
-              <React.Fragment key={col.key}>
-                <dt className={cn('text-control font-semibold text-muted-foreground self-start', stripHiddenClasses(col.colClassName))}>
+              <div key={col.key} className="min-w-0">
+                <dt className={cn('text-label font-normal text-muted-foreground', stripHiddenClasses(col.colClassName))}>
                   {col.header}
                 </dt>
                 <dd
@@ -233,11 +240,12 @@ function DataTableMobileCardInner<Row>({
                 >
                   {content}
                 </dd>
-              </React.Fragment>
+              </div>
             );
           })}
         </dl>
       )}
+      {rowDetail?.(row, true)}
       {/* The foot column as one bounded line under the card body (#3403): its own edge, off the
           card's centre, so the record's tap area stays the card and the cell's own control (a
           linked work-order number) stays clearly its own target. */}
@@ -281,6 +289,8 @@ export interface DataTableMobileProps<Row> {
   totals?: Array<{ key: string; label: React.ReactNode; values?: Record<string, React.ReactNode> }>;
   mobileCardTitle?: (row: Row) => React.ReactNode;
   mobileCardDetails?: (row: Row) => React.ReactNode;
+  rowExpander?: (row: Row) => React.ReactNode;
+  rowDetail?: (row: Row, card: boolean) => React.ReactNode;
   cardValuesEnd?: boolean;
   cardFootColumn?: string;
   /** Cards: pin the row menu in the card's top-right corner so it adds no height; the first line leaves room for it. Default off. */
@@ -314,6 +324,8 @@ export function DataTableMobile<Row>({
   totals,
   mobileCardTitle,
   mobileCardDetails,
+  rowExpander,
+  rowDetail,
   cardValuesEnd,
   cardFootColumn,
   cardMenuCorner,
@@ -375,7 +387,7 @@ export function DataTableMobile<Row>({
       ) : (
         groupedRows.map((entry, entryIndex) => {
           if (entry.type === 'heading' && !complete && shown >= limit) return null;
-          if (entry.type === 'heading') return <li key={`group-${entry.label}-${entryIndex}`} className="flex min-h-[var(--table-row-min-height)] flex-nowrap items-center justify-between gap-x-3 [&>button]:min-w-0 [&>button]:overflow-hidden [&>button]:text-left [&>*:last-child]:shrink-0 bg-secondary/40 px-[var(--table-cell-inset)] py-3 max-sm:py-2 text-control font-semibold text-foreground">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</li>;
+          if (entry.type === 'heading') return <li key={`group-${entry.label}-${entryIndex}`} className="flex min-h-[var(--table-row-min-height)] flex-nowrap items-center justify-between gap-x-3 [&>button]:min-w-0 [&>button]:overflow-hidden [&>button]:text-ellipsis [&>button]:text-left [&>*:last-child]:shrink-0 bg-secondary/40 px-[var(--table-cell-inset)] py-3 max-sm:py-2 text-control font-semibold text-foreground">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</li>;
           if (entry.group && collapsedGroups.has(entry.group)) return null;
           if (shown++ >= limit) return null;
           const modelRow = entry.modelRow;
@@ -401,6 +413,8 @@ export function DataTableMobile<Row>({
               contentKey={rowContentKey(modelRow.original, { onActivate, rowHref, rowMenu, accessibleRowLabel, selectionLabel, rowTarget }, columns[0])}
               mobileCardTitle={mobileCardTitle}
               mobileCardDetails={mobileCardDetails}
+              rowExpander={rowExpander}
+              rowDetail={rowDetail}
               cardValuesEnd={cardValuesEnd}
               cardFootColumn={cardFootColumn}
               cardMenuCorner={cardMenuCorner}

@@ -9,7 +9,7 @@ import { DateField } from '@/src/components/blocks/fields';
 import { TextField } from '@/src/components/blocks/fields';
 import { useRetentionReleases } from '@/src/hooks/useBillingStages';
 import { useDocuments } from '@/src/hooks/useDocuments';
-import { formatIsoDay, formatTableMoney } from '@/src/lib/format';
+import { formatIsoDay, formatMoneyInputValue, formatTableMoney, parseTypedMoneyAtScale } from '@/src/lib/format';
 
 /** `unscheduled`: the retention not yet scheduled for release; the amount starts there (#3138). */
 export const RetentionReleases: React.FC<{ claimId: string; projectId: string; currency: string; today: string; withdrawn: boolean; unscheduled?: number }> = ({ claimId, projectId, currency, today, withdrawn, unscheduled = 0 }) => {
@@ -17,8 +17,10 @@ export const RetentionReleases: React.FC<{ claimId: string; projectId: string; c
   const may = usePermission();
   const { releases, schedule, release, cancel } = useRetentionReleases(claimId, projectId);
   const documents = useDocuments(projectId);
-  const prefill = (n: number) => (n > 0 ? String(Math.round(n * 100) / 100) : '');
+  const prefill = (n: number) => (n > 0 ? formatMoneyInputValue(Math.round(n * 100) / 100) : '');
   const [amount, setAmount] = useState(prefill(unscheduled));
+  const [amountSeen, setAmountSeen] = useState(false);
+  const scheduledAmount = parseTypedMoneyAtScale(amount, 2) ?? 0; // numeric(18,2), read in the viewer's number convention
   // #3138 review L2: after a release is scheduled (or cancelled) the claim's unscheduled retention changes; the amount follows it.
   const [prefilledFor, setPrefilledFor] = useState(unscheduled);
   if (prefilledFor !== unscheduled) {
@@ -73,9 +75,10 @@ export const RetentionReleases: React.FC<{ claimId: string; projectId: string; c
     {canSchedule && releases.data?.some(row => !row.releasedOn) && documents.isPending && <p role="status" className="text-sm text-muted-foreground">{t('projectDetail.billing.releases.documentsLoading', 'Loading proof documents…')}</p>}
     {canSchedule && releases.data?.some(row => !row.releasedOn) && documents.isError && <div role="alert" className="text-sm"><p>{t('projectDetail.billing.releases.documentsError', 'Proof documents could not be loaded.')}</p><Button variant="outline" size="sm" onClick={() => void documents.refetch()}>{t('projectDetail.billing.releases.retryDocuments', 'Retry documents')}</Button></div>}
     {canSchedule && <div className="mt-3 flex flex-wrap items-end gap-2">
-      <TextField label={t('projectDetail.billing.releases.amount', 'Amount')} inputMode="decimal" value={amount} onChange={setAmount} />
+      <TextField label={t('projectDetail.billing.releases.amount', 'Amount')} inputMode="decimal" value={amount} onChange={setAmount} onBlur={() => setAmountSeen(true)}
+        error={amountSeen && amount.trim() !== '' && parseTypedMoneyAtScale(amount, 2) === null ? t('projectDetail.billing.releases.amountInvalid', "Enter an amount in your number format, with at most 2 decimals.") : undefined} />
       <DateField compact label={t('projectDetail.billing.releases.dueDate', 'Due date')} value={dueOn} onChange={setDueOn} />
-      <Button variant="outline" size="sm" disabled={schedule.isPending || !dueOn || !/^\d+(?:[.,]\d{1,2})?$/.test(amount) || Number(amount.replace(',', '.')) <= 0} onClick={() => void run(() => schedule.mutateAsync({ claimId, amount: Number(amount.replace(',', '.')), dueOn, note: null })).then(ok => { if (ok) setAmount(''); })}>{t('projectDetail.billing.releases.schedule', 'Schedule release')}</Button>
+      <Button variant="outline" size="sm" disabled={schedule.isPending || !dueOn || !(scheduledAmount > 0)} onClick={() => void run(() => schedule.mutateAsync({ claimId, amount: scheduledAmount, dueOn, note: null })).then(ok => { if (ok) setAmount(''); })}>{t('projectDetail.billing.releases.schedule', 'Schedule release')}</Button>
     </div>}
     {error && !recordFor && !cancelFor && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
     {pendingRecord && pendingDraft && <ConfirmDialog open title={t('projectDetail.billing.releases.recordTitle', 'Record this release?')} description={t('projectDetail.billing.releases.recordDescription', 'Record {{amount}} as released on {{date}}. This record cannot be changed later.', { amount: formatTableMoney(pendingRecord.amount, currency) ?? '', date: formatIsoDay(pendingDraft.releasedOn) })} confirmLabel={t('projectDetail.billing.releases.confirmRecord', 'Confirm release')} confirmDisabled={!documentsReady} error={error} loading={release.isPending} onConfirm={() => void run(() => release.mutateAsync({ releaseId: pendingRecord.id, releasedOn: pendingDraft.releasedOn, reference: pendingDraft.reference.trim() || null, documentId: pendingDraft.documentId || null })).then(ok => { if (ok) setRecordFor(null); })} onCancel={() => setRecordFor(null)} />}

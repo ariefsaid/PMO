@@ -322,7 +322,7 @@ insert into la_table_allow values
   ('purchase_order_revisions', 'the existing policy joins a parent whose own rows a field account cannot read'),
   ('rate_catalogue_stage_weights', 'the existing policy joins a parent whose own rows a field account cannot read'),
   ('rate_catalogue_variants', 'the existing policy names management roles the light seats never hold'),
-  ('record_changes', 'the existing policy joins a parent whose own rows a field account cannot read'),
+  ('record_changes_store', 'clients have no storage grants and the record_changes view checks parent visibility'),
   ('revenue_erp_mirror', 'the existing policy names management roles the light seats never hold'),
   ('scheduled_report_runs', 'written and read by definers only: the signed-in role holds no SELECT grant'),
   ('scheduled_reports', 'the existing policy names management roles the light seats never hold'),

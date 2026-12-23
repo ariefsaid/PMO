@@ -149,9 +149,10 @@ describe('useRouteFirstData', () => {
     expect(capture.mock.calls[0][1]).toMatchObject({ route: '/projects/:projectId', abandoned: true, duration_ms: 2_000 });
     expect(capture.mock.calls[1][1]).toMatchObject({ route: '/companies', abandoned: true });
     await advance(20_000);
-    // hung query still blocks /projects: it times out once, nothing else leaks
+    // the hung read belongs to the first page: /projects counts it as left over and settles on its own reads
     expect(capture).toHaveBeenCalledTimes(3);
-    expect(capture.mock.calls[2][1]).toMatchObject({ route: '/projects', timed_out: true });
+    expect(capture.mock.calls[2][1]).toMatchObject({ route: '/projects', reads_left_over: 1, reads_in_flight: 0 });
+    expect(capture.mock.calls[2][1].timed_out).toBeUndefined();
   });
 
   it('settled navigation sends no abandoned event on leave', async () => {
@@ -360,5 +361,93 @@ describe('useRouteFirstData', () => {
       abandoned: true,
       duration_ms: 1_200,
     });
+  });
+
+  it('E01-REQ-10: records content time when the first-content marker shows, not when the last read ends', async () => {
+    const client = new QueryClient();
+    const marker = document.createElement('main');
+    marker.innerHTML = '<h1 data-first-content="pending">Project</h1>';
+    document.body.appendChild(marker);
+    try {
+      mount(client);
+      const release = controllable(client, 'slow-side-read');
+      await advance(250);
+      act(() => { marker.querySelector('h1')!.setAttribute('data-first-content', 'ready'); });
+      await advance(750);
+      act(() => release());
+      await advance(50);
+      expect(capture).toHaveBeenCalledTimes(1);
+      const props = capture.mock.calls[0][1];
+      expect(props.content_ms).toBe(250);
+      expect(props.duration_ms).toBeGreaterThanOrEqual(1_000);
+    } finally {
+      marker.remove();
+    }
+  });
+
+  it.each(['display:none', 'visibility:hidden'])('E01-REQ-10: ignores a ready copy inside %s until revealed', async (style) => {
+    const root = document.createElement('main');
+    root.innerHTML = `<div style="${style}"><h1 data-first-content="ready">Desktop</h1></div>
+      <div data-first-content="pending">Phone</div>`;
+    document.body.appendChild(root);
+    try {
+      mount();
+      await advance(600);
+      expect(capture).not.toHaveBeenCalled();
+      act(() => { root.firstElementChild!.removeAttribute('style'); });
+      await advance(10);
+      expect(capture).toHaveBeenCalledTimes(1);
+      expect(capture.mock.calls[0][1].content_ms).toBe(600);
+    } finally {
+      root.remove();
+    }
+  });
+
+  it('E01-REQ-10: a pending marker holds the event until it shows, even after reads settle', async () => {
+    const marker = document.createElement('main');
+    marker.innerHTML = '<h1 data-first-content="pending">Project</h1>';
+    document.body.appendChild(marker);
+    try {
+      mount();
+      await advance(600);
+      expect(capture).not.toHaveBeenCalled();
+      act(() => { marker.querySelector('h1')!.setAttribute('data-first-content', 'ready'); });
+      await advance(10);
+      expect(capture).toHaveBeenCalledTimes(1);
+      expect(capture.mock.calls[0][1].content_ms).toBe(600);
+    } finally {
+      marker.remove();
+    }
+  });
+
+  it('E01-REQ-11: a read the previous page left running is counted only in the left-over field', async () => {
+    const client = new QueryClient();
+    mount(client);
+    await advance(400);
+    expect(capture).toHaveBeenCalledTimes(1);
+    controllable(client, 'previous-page-read');
+    act(() => nav('/companies'));
+    await advance(400);
+    expect(capture).toHaveBeenCalledTimes(2);
+    const props = capture.mock.calls[1][1];
+    expect(props.route).toBe('/companies');
+    expect(props.reads_left_over).toBe(1);
+    expect(props.reads_started).toBe(0);
+    expect(props.reads_in_flight).toBe(0);
+    expect(props.pending_reads).toBeUndefined();
+  });
+
+  it('E01-REQ-10: an error result on the marker counts as content shown', async () => {
+    const marker = document.createElement('main');
+    marker.innerHTML = '<section data-first-content="error">Could not load</section>';
+    document.body.appendChild(marker);
+    try {
+      mount();
+      await advance(400);
+      expect(capture).toHaveBeenCalledTimes(1);
+      expect(capture.mock.calls[0][1].content_ms).toBe(0);
+    } finally {
+      marker.remove();
+    }
   });
 });

@@ -3,10 +3,12 @@ import { optionNames } from '@/src/test/pickCombobox';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
   revoke: vi.fn(),
+  cutoff: vi.fn(),
   setDeliveryNoteSettings: vi.fn().mockResolvedValue(undefined),
   role: 'Engineer',
   dnSettings: { data: { enabled: false, signatureBlocks: ['Dispatched by', 'Delivered by', 'Received by'] }, isPending: false, isError: false, refetch: vi.fn() },
@@ -25,7 +27,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useStandIns: () => ({ ...ok, data: h.standIns }),
   useUsageInstalledSource: () => ({ data: 'site_reports', refetch: vi.fn() }),
   useMaterialRequestMutations: () => ({
-    setChain: { mutateAsync: vi.fn(), isPending: false }, setCutoff: { mutateAsync: vi.fn(), isPending: false }, setMinLead: { mutateAsync: vi.fn(), isPending: false },
+    setChain: { mutateAsync: vi.fn(), isPending: false }, setCutoff: { mutateAsync: h.cutoff, isPending: false }, setMinLead: { mutateAsync: vi.fn(), isPending: false },
     setDeliveryNoteSettings: { mutateAsync: h.setDeliveryNoteSettings, isPending: false },
     setStandIn: { mutateAsync: vi.fn(), isPending: false }, revokeStandIn: { mutateAsync: h.revoke },
   }),
@@ -39,13 +41,15 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 vi.mock('@/src/components/shell', () => ({ BackBar: () => null }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: false }), useModuleOn: () => true }));
 
-import MaterialRequestSettingsPage from './MaterialRequestSettings';
+import MaterialRequestSettingsPage, { MaterialRequestSettingsContent } from './MaterialRequestSettings';
 
 describe('material request approval settings', () => {
   it('a refused stand-in revoke is shown, not swallowed', async () => {
     h.revoke.mockRejectedValueOnce(new Error('MRQ_STAND_IN: no'));
     render(<MemoryRouter initialEntries={['/?section=stand-ins']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
     await userEvent.click(screen.getByRole('button', { name: 'End' }));
+    expect(h.revoke).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/stand-in is not allowed/)).toBeInTheDocument();
   });
 
@@ -63,6 +67,31 @@ describe('material request approval settings', () => {
     expect(screen.getByRole('heading', { name: 'Daily cut-off' })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Time$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
+  it('retains a failed cut-off and saves it on retry', async () => {
+    h.role = 'Admin';
+    h.cutoff.mockReset().mockRejectedValueOnce(new Error('failure')).mockResolvedValueOnce(undefined);
+    render(<MemoryRouter initialEntries={['/?section=cutoff']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+    await userEvent.type(screen.getByLabelText('Time'), '15:30');
+    expect(h.cutoff).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Some changes were not saved. Try again.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Time')).toHaveValue('15:30');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.cutoff).toHaveBeenCalledTimes(2);
+    expect(h.cutoff).toHaveBeenLastCalledWith('15:30');
+  });
+
+  it('saves the Administration cut-off through the shared bar', async () => {
+    h.role = 'Admin';
+    h.cutoff.mockReset().mockResolvedValue(undefined);
+    render(<MemoryRouter><ToastProvider><SettingsSaveProvider administration><MaterialRequestSettingsContent /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></MemoryRouter>);
+    await userEvent.type(screen.getByLabelText('Time'), '16:30');
+    expect(h.cutoff).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(h.cutoff).toHaveBeenCalledWith('16:30');
+    expect((await screen.findAllByText('Changes saved')).length).toBeGreaterThan(0);
   });
 
   it('#3098 an Admin sees the earliest request day; a non-Admin does not', () => {
@@ -103,6 +132,8 @@ describe('material request approval settings', () => {
 
       // Change a block, then save
       await userEvent.type(screen.getAllByRole('textbox', { name: /Signature block 3/i })[0], ' (site)');
+      expect(screen.getByText('Changed')).toBeVisible();
+      expect(h.setDeliveryNoteSettings).not.toHaveBeenCalled();
       const saveBtn = screen.getByRole('button', { name: 'Save' });
       await userEvent.click(saveBtn);
 
@@ -137,5 +168,17 @@ describe('material request approval settings', () => {
       { id: 'u2', full_name: 'Dua', status: 'active' },
     ];
     h.standIns = [{ id: 's1', delegatorId: 'u1', standInId: 'u2', startsOn: '2026-11-20', endsOn: '2026-11-22', revokedAt: null }];
+  });
+
+  it('marks staged request settings and clears the mark on Reset without writing', async () => {
+    h.role = 'Admin';
+    h.cutoff.mockReset().mockResolvedValue(undefined);
+    render(<MemoryRouter initialEntries={['/?section=cutoff']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+    await userEvent.type(screen.getByLabelText('Time'), '16:30');
+    expect(screen.getByText('Changed')).toBeVisible();
+    expect(h.cutoff).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+    expect(h.cutoff).not.toHaveBeenCalled();
   });
 });

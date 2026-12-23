@@ -11,10 +11,10 @@ const useClient = () => useContext(QueryClientContext) ?? IDLE;
 const useOrg = () => useContext(AuthContext)?.currentUser?.org_id;
 const key = (orgId: string | undefined, ...rest: unknown[]) => ['dsr-stock-issue', orgId, ...rest] as const;
 
-export function useDsrStockSettings(enabled = true) {
+export function useDsrStockSettings(enabled = true, strict = false) {
   const orgId = useOrg();
   const qc = useClient();
-  return useQuery({ queryKey: key(orgId, 'settings'), queryFn: dal.getDsrStockSettings, enabled: Boolean(orgId) && enabled, staleTime: 60_000, retry: false }, qc);
+  return useQuery({ queryKey: key(orgId, strict ? 'settings-strict' : 'settings'), queryFn: strict ? dal.getDsrStockSettingsStrict : dal.getDsrStockSettings, enabled: Boolean(orgId) && enabled, staleTime: 60_000, retry: false }, qc);
 }
 export function useDsrStockStatus(reportId: string, enabled: boolean) {
   const orgId = useOrg();
@@ -35,6 +35,19 @@ export function useConsumableFlags(enabled: boolean) {
   const orgId = useOrg();
   const qc = useClient();
   return useQuery({ queryKey: key(orgId, 'consumable-flags'), queryFn: dal.listConsumableFlags, enabled: Boolean(orgId) && enabled, retry: false }, qc);
+}
+/** Pre-validation preview facts: read-only and org-scoped; the query runs only while the validation-area preview is shown. */
+export function useDsrStockPreviewFacts(input: { projectId: string; workOrderId: string; itemIds: string[] }, enabled: boolean) {
+  const orgId = useOrg();
+  const qc = useClient();
+  const itemIds = [...new Set(input.itemIds)].sort();
+  return useQuery({
+    queryKey: key(orgId, 'preview-facts', input.projectId, input.workOrderId, itemIds),
+    queryFn: () => dal.getDsrStockPreviewFacts({ projectId: input.projectId, workOrderId: input.workOrderId, itemIds }),
+    enabled: Boolean(orgId) && enabled && Boolean(input.projectId) && Boolean(input.workOrderId),
+    staleTime: 30_000,
+    retry: false,
+  }, qc);
 }
 export function useDsrStockMutations() {
   const qc = useClient();

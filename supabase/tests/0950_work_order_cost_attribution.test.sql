@@ -11,7 +11,7 @@
 -- Every denial asserts the errcode AND the message, so a different gate moving in front cannot pass it.
 begin;
 create extension if not exists pgtap;
-select plan(52);
+select plan(53);
 
 -- ── Fixtures: org A (several roles), org B (another tenant). Written as the table owner. ─────────────────
 insert into organizations (id, name, default_currency) values
@@ -103,6 +103,17 @@ select is((select count(*)::int from information_schema.columns
   'AC-WCA-001 the seven cost sources each carry work_order_id and discipline_id');
 
 -- AC-WCA-006 (before): project totals as Finance sees them, captured before any attribution.
+-- Test-only fixture adapter supplies the observed row to the guarded RPC.
+create function pg_temp.attribute_timesheet(p_source text, p_ids uuid[], p_work_order uuid, p_discipline uuid)
+returns integer language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_entries jsonb;
+begin
+  select jsonb_agg(jsonb_build_object('id',e.id,'timesheet_id',e.timesheet_id,
+    'project_id',e.project_id,'entry_date',e.entry_date,'hours',e.hours,'notes',e.notes,
+    'work_order_id',e.work_order_id,'discipline_id',e.discipline_id)) into v_entries
+  from public.timesheet_entries e where e.id = any(p_ids);
+  return public.set_timesheet_attribution_guarded(v_entries,p_work_order,p_discipline);
+end $$;
 set local role authenticated;
 select pg_temp.act_as('25170000-0000-0000-0000-0000000000a2');
 insert into wca_snap select 'committed_before', coalesce(jsonb_agg(to_jsonb(c) order by c.currency), '[]')
@@ -119,7 +130,7 @@ select is(public.set_cost_attribution('goods_receipt', array['25170000-0000-0000
   '25170000-0000-0000-0000-000000000401', '25170000-0000-0000-0000-000000000501'), 1, 'AC-WCA-001 a goods receipt takes a work order and discipline');
 select is(public.set_cost_attribution('vendor_bill', array['25170000-0000-0000-0000-000000000614']::uuid[],
   '25170000-0000-0000-0000-000000000401', '25170000-0000-0000-0000-000000000501'), 1, 'AC-WCA-001 a vendor bill takes a work order and discipline');
-select is(public.set_cost_attribution('timesheet_entry', array['25170000-0000-0000-0000-000000000712']::uuid[],
+select is(pg_temp.attribute_timesheet('timesheet_entry', array['25170000-0000-0000-0000-000000000712']::uuid[],
   '25170000-0000-0000-0000-000000000401', '25170000-0000-0000-0000-000000000501'), 1, 'AC-WCA-001 an approved timesheet line takes a work order (Finance correction)');
 select is(public.set_cost_attribution('stock_document', array['25170000-0000-0000-0000-000000000811']::uuid[],
   '25170000-0000-0000-0000-000000000401', '25170000-0000-0000-0000-000000000501'), 1, 'AC-WCA-010 a posted stock issue takes a work order');
@@ -132,7 +143,7 @@ select is((select work_order_id from public.procurement_invoices where id = '251
 select throws_ok($$ select public.set_cost_attribution('purchase_request', array['25170000-0000-0000-0000-000000000611']::uuid[],
   '25170000-0000-0000-0000-000000000402', null) $$, '23514', 'COST_WO_PROJECT: the work order belongs to another project',
   'AC-WCA-002 a work order of another project of the same org is refused');
-select throws_ok($$ select public.set_cost_attribution('timesheet_entry', array['25170000-0000-0000-0000-000000000712']::uuid[],
+select throws_ok($$ select pg_temp.attribute_timesheet('timesheet_entry', array['25170000-0000-0000-0000-000000000712']::uuid[],
   '25170000-0000-0000-0000-000000000409', null) $$, '23514', 'COST_WO_PROJECT: the work order belongs to another project',
   'AC-WCA-002 a work order of another org is refused');
 select throws_ok($$ select public.set_cost_attribution('equipment_usage', array['25170000-0000-0000-0000-000000000911']::uuid[],
@@ -179,10 +190,11 @@ select is((select coalesce(jsonb_agg(to_jsonb(a) order by a.category), '[]') fro
 
 -- AC-WCA-008: an Engineer changes only their own editable records.
 select pg_temp.act_as('25170000-0000-0000-0000-0000000000a4');
-select is(public.set_cost_attribution('timesheet_entry', array['25170000-0000-0000-0000-000000000711']::uuid[],
+select is(pg_temp.attribute_timesheet('timesheet_entry', array['25170000-0000-0000-0000-000000000711']::uuid[],
   '25170000-0000-0000-0000-000000000401', '25170000-0000-0000-0000-000000000501'), 1, 'AC-WCA-008 an Engineer attributes a line of their own draft timesheet');
-select lives_ok($$ update public.timesheet_entries set work_order_id = null where id = '25170000-0000-0000-0000-000000000711' $$, 'FR-WCA-034 owner can directly change an editable line');
-select throws_ok($$ select public.set_cost_attribution('timesheet_entry', array['25170000-0000-0000-0000-000000000712']::uuid[], null, null) $$,
+-- Migration 3044: a draft week may lack its work order, but only the week save may clear it. 3024 covers both rules.
+select throws_ok($$ update public.timesheet_entries set work_order_id = null where id = '25170000-0000-0000-0000-000000000711' $$, '42501', 'Reload the week before changing this entry.', 'A direct update cannot clear the attribution of a draft line');
+select throws_ok($$ select pg_temp.attribute_timesheet('timesheet_entry', array['25170000-0000-0000-0000-000000000712']::uuid[], null, null) $$,
   '42501', 'you cannot change the work order or discipline of this record', 'AC-WCA-008 an Engineer cannot change another person''s timesheet line');
 select is(public.set_cost_attribution('stock_document', array['25170000-0000-0000-0000-000000000811']::uuid[],
   '25170000-0000-0000-0000-000000000401', '25170000-0000-0000-0000-000000000501'), 1,
@@ -190,20 +202,21 @@ select is(public.set_cost_attribution('stock_document', array['25170000-0000-000
 select is(public.set_cost_attribution('equipment_usage', array['25170000-0000-0000-0000-000000000911']::uuid[], null, null), 1,
   'AC-WCA-008 an Engineer clears the attribution of their own draft equipment entry');
 
--- AC-WCA-015 (0952): the week save carries a line's work order and discipline; a line that names neither keeps them.
+-- The week save carries attribution, and older edits now fail closed on an occupied cell.
 select lives_ok($$ select public.save_timesheet_week('25170000-0000-0000-0000-000000000701', '2026-11-16',
   '[{"project_id":"25170000-0000-0000-0000-0000000000d1","entry_date":"2026-11-17","hours":2,"notes":null,
      "work_order_id":"25170000-0000-0000-0000-000000000401","discipline_id":"25170000-0000-0000-0000-000000000501"}]'::jsonb) $$,
   'AC-WCA-015 an Engineer saves a timesheet line with a work order and discipline');
 select is((select work_order_id from public.timesheet_entries where timesheet_id = '25170000-0000-0000-0000-000000000701' and entry_date = '2026-11-17'),
   '25170000-0000-0000-0000-000000000401'::uuid, 'AC-WCA-015 the saved line names the work order');
-select public.save_timesheet_week('25170000-0000-0000-0000-000000000701', '2026-11-16',
-  '[{"project_id":"25170000-0000-0000-0000-0000000000d1","entry_date":"2026-11-17","hours":3,"notes":null}]'::jsonb);
+select throws_ok($$ select public.save_timesheet_week('25170000-0000-0000-0000-000000000701', '2026-11-16',
+  '[{"project_id":"25170000-0000-0000-0000-0000000000d1","entry_date":"2026-11-17","hours":3,"notes":null}]'::jsonb) $$,
+  '40001', null, 'An older unkeyed edit cannot overwrite an existing cell');
 select is((select work_order_id::text || '/' || hours::text from public.timesheet_entries
             where timesheet_id = '25170000-0000-0000-0000-000000000701' and entry_date = '2026-11-17'),
-  '25170000-0000-0000-0000-000000000401/3.00', 'AC-WCA-015 a re-save that names no work order keeps it and changes the hours');
+  '25170000-0000-0000-0000-000000000401/2.00', 'The older unkeyed edit leaves the original attribution and hours');
 select throws_ok($$ select public.save_timesheet_week('25170000-0000-0000-0000-000000000701', '2026-11-16',
-  '[{"project_id":"25170000-0000-0000-0000-0000000000d1","entry_date":"2026-11-17","hours":3,"notes":null,
+  '[{"is_new":true,"project_id":"25170000-0000-0000-0000-0000000000d1","entry_date":"2026-11-17","hours":3,"notes":null,
      "work_order_id":"25170000-0000-0000-0000-000000000402","discipline_id":null}]'::jsonb) $$,
   '23514', 'COST_WO_PROJECT: the work order belongs to another project', 'AC-WCA-015 the week save refuses a work order of another project');
 
@@ -216,7 +229,7 @@ select is((select count(*)::int from public.work_orders where id = '25170000-000
   'AC-WORP-002 control: a caller reads an order in their org');
 -- AC-WCA-007: org B reads nothing of org A and changes nothing.
 select pg_temp.act_as('25170000-0000-0000-0000-0000000000b1');
-select throws_ok($$ select public.set_cost_attribution('timesheet_entry', array['25170000-0000-0000-0000-000000000711']::uuid[], null, null) $$,
+select throws_ok($$ select pg_temp.attribute_timesheet('timesheet_entry', array['25170000-0000-0000-0000-000000000711']::uuid[], null, null) $$,
   'P0002', 'record not found', 'AC-WCA-007 another org''s record reads as absent');
 select is((select count(*)::int from public.work_orders where id = '25170000-0000-0000-0000-000000000401'), 0,
   'AC-WORP-002 a foreign order is unreadable');
@@ -257,7 +270,7 @@ select throws_ok($$ update public.procurements set project_id = '25170000-0000-0
   'AC-WCA-011 a purchase whose records name a work order cannot move project');
 select throws_ok($$ update public.stock_warehouses set project_id = '25170000-0000-0000-0000-0000000000d2' where id = '25170000-0000-0000-0000-000000000802' $$, '23514', 'COST_WO_PROJECT_MOVE: transfers to this warehouse name a work order of its project', 'FR-WCA-020 a warehouse cannot move away from an attributed transfer');
 -- Audit and ACL.
-select is((select count(*)::int from public.audit_events where action = 'cost_attribution.set' and entity_id = '25170000-0000-0000-0000-000000000711'), 2, 'FR-WCA-034 direct changes are audited as well as RPC changes');
+select is((select count(*)::int from public.audit_events where action = 'cost_attribution.set' and entity_id = '25170000-0000-0000-0000-000000000711'), 1, 'FR-WCA-034 successful attribution changes are audited');
 select ok(exists (select 1 from public.audit_events a join public.timesheet_entries e on e.id = a.entity_id where a.action = 'cost_attribution.set' and e.timesheet_id = '25170000-0000-0000-0000-000000000701' and e.entry_date = '2026-11-17'), 'FR-WCA-034 week save audits attribution changes');
 select ok((select count(*) from public.audit_events where action = 'cost_attribution.set'
             and entity_id = '25170000-0000-0000-0000-000000000611') = 1, 'set_cost_attribution writes one audit row per record');

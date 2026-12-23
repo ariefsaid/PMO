@@ -1,3 +1,4 @@
+import { conditionalListWrite, type ListPreimage, type ListPatch } from './conditionalListWrite';
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
@@ -283,3 +284,6 @@ export async function getSummaryDetail(kind: SafetyDetailKind, projectId: string
   // `get_safety_summary_detail` is declared `returns jsonb`: its rows are stated here, not by the compiler.
   return (data ?? []) as unknown as SafetyDetailRow[];
 }
+
+export const conditionalUpdateListItem = (expected: ListPreimage, patch: ListPatch) =>
+  conditionalListWrite('safety_list_items', expected, patch);

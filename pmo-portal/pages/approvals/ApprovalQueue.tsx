@@ -1,66 +1,89 @@
-import { SelectableTile } from '@/src/components/blocks/SelectableTile';
-import React from 'react';
+import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SelectableTile } from '@/src/components/blocks/SelectableTile';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
-import { Badge } from '@/src/components/blocks/StatusPill';
-import { ListState } from '@/src/components/blocks/ListState';
-import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
-import { ageInDays, urgencyOf } from '@/src/lib/selectors/approvalUrgency';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { cn } from '@/src/components/shadcn/cn';
+import { formatNumberWhole } from '@/src/lib/format';
+import { NativeSelect } from '@/src/components/shadcn/native-select';
+import { PAGE_SIZE_CHOICES } from '@/src/hooks/usePageSize';
 import { weekLabel, type BulkController } from '../timesheets/TimesheetBulkApprove';
 import type { ProcurementBulkController } from './useProcurementBulkApprove';
-import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
-import type { TimesheetAwaitingApproval } from '@/src/lib/db/timesheetTransition';
+import type { DecisionQueueItem, DecisionQueueKind } from './decisionQueueItems';
+import { isBulkKind } from './isBulkKind';
 
-/** The queue's discriminated row: which pane renders, and what the preview needs. */
-export type QueueItem =
-  | { key: string; kind: 'procurement'; row: ProcurementWithRefs }
-  | { key: string; kind: 'timesheets'; row: TimesheetAwaitingApproval };
-
-function sumHours(sheet: TimesheetAwaitingApproval): number {
-  return sheet.entries.reduce((sum, e) => sum + e.hours, 0);
-}
-
-export function QueueButton({
-  item,
-  selected,
-  onSelect,
-  emphasizeWait,
-  bulk,
-  procurementBulk,
-}: {
-  item: QueueItem;
+export interface DecisionQueueRowProps {
+  item: DecisionQueueItem;
   selected: boolean;
   onSelect: () => void;
   emphasizeWait: boolean;
   bulk?: BulkController;
   procurementBulk?: ProcurementBulkController;
-}) {
+  /** Id of the one rule line above a single-kind view; the row then shows no rule line of its own. */
+  ruleId?: string;
+}
+
+/** A flat row: the chosen one has a tint and a left accent line, the others a divider from their list. */
+// The accent is a selection mark the approved picture draws on the chosen row, not a status stripe on a card.
+const rowShell = (selected: boolean) => cn('relative flex items-center gap-2 pl-2', selected && 'bg-primary/10 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary');
+
+export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
+  item,
+  selected,
+  onSelect,
+  bulk,
+  procurementBulk,
+  ruleId: sharedRuleId,
+}) => {
   const { t } = useTranslation();
-  if (item.kind === 'procurement') {
-    const row = item.row;
-    const canSelect = procurementBulk?.approvableIds.has(row.id) ?? false;
-    const waitingDays = ageInDays(row.created_at);
-    const overdue = emphasizeWait && urgencyOf(row.created_at) === 'overdue';
-    const rowButton = (
-      <SelectableTile fullWidth selected={selected} onClick={onSelect}>
-        <div className="min-w-0">
-          <div className="line-clamp-2 break-words text-sm font-medium" title={row.title}>{row.title}</div>
-          {/* Every row here is awaiting a decision, so no status pill repeats it; only the wait is shown. */}
-          {waitingDays > 0 && <div className="mt-1"><span className={overdue ? 'text-control font-medium text-destructive-text' : 'text-control text-muted-foreground'}>{t('procurement:approvalQueue.waitingDays', { count: waitingDays, defaultValue_one: '{{count}} day waiting', defaultValue_other: '{{count}} days waiting' })}</span></div>}
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-control text-muted-foreground">
-            <span>{row.requested_by?.full_name ?? t('approvals.unknownRequester', 'Unknown requester')}</span>
-            {/* The purchase's own number; a record without one shows none rather than an internal id. */}
-            {(row.code ?? row.pr_number) && <><span>·</span><span className="record-id">{row.code ?? row.pr_number}</span></>}
-          </div>
-        </div>
-        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-control text-muted-foreground">
-          <span className="min-w-0 break-words">{row.project?.name ?? t('approvals.noProjectLinked', 'No project linked')}</span>
-          <span className="ml-auto break-words text-right tabular text-foreground">{formatTableMoney(row.total_value, row.currency) ?? '—'}</span>
-        </div>
-      </SelectableTile>
-    );
-    return procurementBulk?.selecting && canSelect ? (
-      <div className="flex items-center gap-2">
+  const ruleId = React.useId();
+  const ageText = item.ageDays === null
+    ? '—'
+    : item.ageDays === 0
+      ? t('approvalInbox:row.today', 'Today')
+      : t('approvalInbox:row.waitingDays', {
+          count: item.ageDays,
+          defaultValue_one: '{{count}} day',
+          defaultValue_other: '{{count}} days',
+        });
+
+  const requesterText = item.own ? t('approvalInbox:row.ownClaim', 'You submitted this claim') : item.requester
+    ?? (item.kind === 'procurement' ? t('approvalInbox:row.unknownRequester', 'Unknown requester') : null);
+  const metaParts = [requesterText].filter(Boolean);
+
+  const rowButton = (
+    <SelectableTile
+      fullWidth
+      selected={selected}
+      onClick={onSelect}
+      className="rounded-none border-0 bg-transparent px-3 py-2.5 hover:border-0 hover:bg-transparent"
+      data-queue-key={item.key}
+      data-queue-kind={item.kind}
+    >
+      <div data-testid="queue-row-head" className="flex min-w-0 items-baseline justify-between gap-3">
+        <span className="line-clamp-2 min-w-0 break-words text-sm font-medium text-foreground" title={item.title}>{item.title}</span>
+        <span data-testid="queue-row-amount" className="shrink-0 text-right text-sm tabular-nums text-foreground">
+          {item.amountLabel ?? '—'}
+        </span>
+      </div>
+      <div data-testid="queue-row-meta" className="mt-0.5 flex min-w-0 items-baseline justify-between gap-3 text-xs text-muted-foreground">
+        <span className="min-w-0 truncate" title={[metaParts.join(' · '), item.code, item.kindLabel].filter(Boolean).join(' · ')}>
+          <span data-testid="queue-row-requester">{metaParts.length > 0 ? metaParts.join(' · ') : '—'}</span>
+          {item.code && !item.own && <>{' · '}<span data-testid="queue-row-code" className="record-id text-xs">{item.code}</span></>}
+          {' · '}<span data-testid="queue-row-kind">{item.kindLabel}</span>
+        </span>
+        <span data-testid="queue-row-age" className="shrink-0 tabular-nums">
+          {ageText}
+        </span>
+      </div>
+    </SelectableTile>
+  );
+
+  if (item.payload.kind === 'procurement' && procurementBulk && procurementBulk.approvableIds.has(item.payload.row.id)) {
+    const row = item.payload.row;
+    return (
+      <div className={rowShell(selected)}>
         <Checkbox
           checked={procurementBulk.selected.has(row.id)}
           onChange={() => procurementBulk.toggleSelected(row.id)}
@@ -69,111 +92,152 @@ export function QueueButton({
         />
         {rowButton}
       </div>
-    ) : rowButton;
+    );
   }
 
-  const row = item.row;
-  const canSelect = bulk?.approvableIds.has(row.id) ?? false;
-  const rowButton = (
-    <SelectableTile selected={selected} onClick={onSelect}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-medium">
-            {row.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown')}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-control text-muted-foreground">
-            <span>{weekLabel(row.week_start_date, t)}</span>
-            <span>·</span>
-            <span>{row.entries[0]?.project?.name ?? t('approvals.noProjectLinked', 'No project linked')}</span>
-          </div>
-        </div>
-      </div>
-      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-control text-muted-foreground">
-        <span>
-          {row.entries.length}{' '}
-          {row.entries.length === 1
-            ? t('approvals.entryOne', 'entry')
-            : t('approvals.entryOther', 'entries')}
-        </span>
-        <span className="ml-auto text-right tabular text-foreground">{t('timesheets:hoursTotal', '{{count}} hours', { count: sumHours(row), formatted: formatNumberExact(sumHours(row)) })}</span>
-      </div>
-    </SelectableTile>
-  );
-  return bulk?.selecting && canSelect ? (
-    <div className="flex items-center gap-2">
-      <Checkbox checked={bulk.selected.has(row.id)} onChange={() => bulk.toggleSelected(row.id)} label={t('approvals.bulk.rowSelect', "Select {{owner}}'s {{week}}", { owner: row.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown'), week: weekLabel(row.week_start_date, t) })} />
-      {rowButton}
-    </div>
-  ) : rowButton;
-}
-
-export function QueueGroup({
-  title,
-  count,
-  items,
-  selectedKey,
-  onSelect,
-  isPending,
-  isError,
-  onRetry,
-  emptyTitle,
-  bulk,
-  procurementBulk,
-  hideWhenEmpty = false,
-}: {
-  title: string;
-  count: number;
-  items: QueueItem[];
-  selectedKey: string | null;
-  onSelect: (key: string) => void;
-  isPending: boolean;
-  isError: boolean;
-  onRetry: () => void;
-  emptyTitle: string;
-  bulk?: BulkController;
-  procurementBulk?: ProcurementBulkController;
-  /** Another group already has rows: an empty group is left out instead of drawing its own box. */
-  hideWhenEmpty?: boolean;
-}) {
-  const { t } = useTranslation();
-  if (hideWhenEmpty && !isPending && !isError && items.length === 0) return null;
-  return (
-    <section>
-      <div className="mb-2 flex items-center justify-between gap-2 pr-3">
-        <h2 className="text-control font-semibold text-muted-foreground">
-          {title}
-        </h2>
-        <Badge>{count}</Badge>
-      </div>
-
-      {isPending ? (
-        <ListState variant="loading" rows={2} framed="compact" />
-      ) : isError ? (
-        <ListState
-          variant="error"
-          title={t('approvals.queue.loadError', "Couldn't load {{queue}}", {
-            queue: title.toLowerCase(),
+  if (item.payload.kind === 'timesheets' && bulk && bulk.approvableIds.has(item.payload.row.id)) {
+    const row = item.payload.row;
+    return (
+      <div className={rowShell(selected)}>
+        <Checkbox
+          checked={bulk.selected.has(row.id)}
+          onChange={() => bulk.toggleSelected(row.id)}
+          disabled={bulk.running}
+          label={t('approvals.bulk.rowSelect', "Select {{owner}}'s {{week}}", {
+            owner: row.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown'),
+            week: weekLabel(row.week_start_date, t),
           })}
-          sub={t('approvals.queue.loadErrorSub', 'Try again to refresh this queue.')}
-          onRetry={onRetry}
         />
-      ) : items.length === 0 ? (
-        <p className="py-2 text-control text-muted-foreground">{emptyTitle}</p>
-      ) : (
-        <div className="space-y-1.5">
-          {items.map((item, index) => (
-            <QueueButton
-              key={item.key}
-              item={item}
-              selected={selectedKey === item.key}
-              onSelect={() => onSelect(item.key)}
-              emphasizeWait={index === 0}
-              bulk={bulk}
-              procurementBulk={procurementBulk}
-            />
-          ))}
-        </div>
-      )}
-    </section>
+        {rowButton}
+      </div>
+    );
+  }
+
+  if (isBulkKind(item.kind)) return <div className={rowShell(selected)}>{rowButton}</div>;
+
+  const describedBy = sharedRuleId ?? ruleId;
+  const rule = bulkRuleText(item.kind, t);
+  return (
+    <div className={rowShell(selected)}>
+      <Tooltip content={rule}>
+        <Checkbox
+          disabled
+          checked={false}
+          onChange={() => undefined}
+          label={t('approvalInbox:row.selectItem', 'Select {{title}}', { title: item.title })}
+          describedBy={describedBy}
+        />
+      </Tooltip>
+      {/* Without a shared line above the rows, the sentence is the box's description and tooltip. */}
+      {!sharedRuleId && <span id={ruleId} className="sr-only">{rule}</span>}
+      <div className="min-w-0 flex-1">{rowButton}</div>
+    </div>
   );
+};
+
+type RuleTranslate = (key: string, fallback: string) => string;
+const bulkRuleText = (kind: DecisionQueueKind, t: RuleTranslate) => kind === 'expense'
+  ? t('approvalInbox:row.reviewReceipt', 'Expense claims are decided one by one. Each claim’s receipt is checked first.')
+  : t('approvalInbox:row.reviewIndividually', 'Review each item separately.');
+
+/** The one line that names the rule when the queue shows a single kind that is not decided in bulk. */
+export const DecisionKindRule: React.FC<{ id: string; kind: DecisionQueueKind }> = ({ id, kind }) => {
+  const { t } = useTranslation();
+  return <p id={id} data-testid="decision-kind-rule" className="border-b border-border px-2 py-2 text-control text-muted-foreground">{bulkRuleText(kind, t)}</p>;
+};
+
+export interface QueuePaginationProps {
+  page: number;
+  pageCount: number;
+  from: number;
+  to: number;
+  total: number;
+  onPageChange: (page: number) => void;
+  /** The rows-per-page choice. Without a handler the queue keeps its fixed size. */
+  pageSize?: number;
+  defaultPageSize?: number;
+  onPageSizeChange?: (pageSize: number) => void;
 }
+
+export const QueuePagination: React.FC<QueuePaginationProps> = ({
+  page,
+  pageCount,
+  from,
+  to,
+  total,
+  onPageChange,
+  pageSize,
+  defaultPageSize,
+  onPageSizeChange,
+}) => {
+  const { t } = useTranslation('approvalInbox');
+  const { t: tUi } = useTranslation('ui');
+  const navRef = useRef<HTMLElement | null>(null);
+  // One page at the list's own size has nothing to page. A chosen size stays reachable so it can be changed back.
+  if (total <= 0 || (pageCount <= 1 && (pageSize === undefined || pageSize === defaultPageSize))) return null;
+
+  const changePage = (nextPage: number, focusActiveAfter = false) => {
+    onPageChange(nextPage);
+    if (focusActiveAfter) {
+      requestAnimationFrame(() => {
+        navRef.current?.querySelector<HTMLButtonElement>('button[aria-current="page"]')?.focus();
+      });
+    }
+  };
+
+  return (
+    <div
+      data-testid="approvals-queue-pagination"
+      className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 border-t border-border px-2 py-3"
+    >
+      <p
+        role="status"
+        data-testid="approvals-queue-pagination-summary"
+        className="text-xs tabular-nums text-muted-foreground"
+      >
+        {t('pagination.showing', 'Showing {{from}} to {{to}} of {{total}}', {
+          from: formatNumberWhole(from),
+          to: formatNumberWhole(to),
+          total: formatNumberWhole(total),
+        })}
+      </p>
+      {pageCount > 1 && <nav
+        ref={navRef}
+        aria-label={t('pagination.label', 'Queue pages')}
+        className="ml-auto flex items-center gap-1"
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={page <= 1}
+          onClick={() => changePage(page - 1, page - 1 <= 1)}
+          className="min-h-11 px-2 sm:min-h-8"
+        >
+          {t('pagination.previous', 'Previous')}
+        </Button>
+        <span data-testid="approvals-queue-pagination-position" aria-current="page" className="px-1 text-xs tabular-nums text-muted-foreground">
+          {t('pagination.position', '{{page}} / {{pages}}', { page: formatNumberWhole(page), pages: formatNumberWhole(pageCount) })}
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={page >= pageCount}
+          onClick={() => changePage(page + 1, page + 1 >= pageCount)}
+          className="min-h-11 px-2 sm:min-h-8"
+        >
+          {t('pagination.next', 'Next')}
+        </Button>
+      </nav>}
+      {onPageSizeChange && pageSize !== undefined && (
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="sr-only">{tUi('listPage.rowsPerPage', 'Rows per page')}</span>
+          <NativeSelect size="sm" value={pageSize} title={tUi('listPage.rowsPerPage', 'Rows per page')} aria-label={tUi('listPage.rowsPerPage', 'Rows per page')} onChange={(event) => onPageSizeChange(Number(event.target.value))}>
+            {PAGE_SIZE_CHOICES.map((size) => <option key={size} value={size}>{size}</option>)}
+          </NativeSelect>
+        </label>
+      )}
+    </div>
+  );
+};

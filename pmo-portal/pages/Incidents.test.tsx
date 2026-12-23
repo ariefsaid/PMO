@@ -76,6 +76,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1'
 import Incidents from './Incidents';
 import { IncidentsList } from './incidents/IncidentsList';
 import { formatDayYear } from '@/src/lib/format';
+import { pickView, expectView } from '@/src/test/pickView';
 
 const seed = [
   {
@@ -156,6 +157,24 @@ beforeEach(() => {
 });
 
 describe('Incidents index — shared ListPage shell (CW-5)', () => {
+  it('filters incidents, pages forward and back, and opens an incident', async () => {
+    listState.data = Array.from({ length: 51 }, (_, i) => ({ ...seed[0], id: `i${i}`, type: `Journey ${String(i).padStart(2, '0')}` }));
+    renderPage('Project Manager');
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('searchbox', { name: 'Search incidents' }), 'Journey');
+    await waitFor(() => expect(pageCalls.at(-1)?.search).toBe('Journey'));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('link', { name: /open journey 50/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    await user.click(screen.getByRole('link', { name: /open journey 00/i }));
+    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-pathname', '/incidents/i0');
+  });
+  it('shows the matching and total counts beside the incident search', async () => {
+    renderPage();
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search incidents' }), 'Spill');
+    await waitFor(() => expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 3'));
+    expect(screen.getByRole('link', { name: /open spill/i })).toHaveAttribute('href', '/incidents/i3');
+  });
   it('renders on the shared ListPage shell: header + canonical toolbar', () => {
     renderPage();
     expect(screen.getByTestId('list-page-header')).toBeInTheDocument();
@@ -195,7 +214,7 @@ describe('Project Issues list (AC-3283)', () => {
       </ToastProvider>,
     );
 
-    expect(screen.getByRole('button', { name: 'Overdue' })).toHaveAttribute('aria-pressed', 'true');
+    expectView(/filter by status/i, 'Overdue');
     expect(screen.queryByRole('button', { name: /^Add filter$/i })).not.toBeInTheDocument();
     await waitFor(() => expect(pageCalls.at(-1)?.overdue).toBe(true));
   });
@@ -234,7 +253,7 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
   it('AC-IN-001: the status filter narrows the visible rows', async () => {
     renderPage();
     // The block's view pills are toggle buttons (no tabpanel behind them).
-    await userEvent.click(screen.getByRole('button', { name: /^Investigating$/ }));
+    await pickView(/filter by status/i, 'Investigating');
     expect(screen.queryByText('Near Miss')).not.toBeInTheDocument();
     expect(screen.getByText('Equipment Damage')).toBeInTheDocument();
   });
@@ -255,7 +274,7 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
 
   it('AC-SIL-011: the Overdue filter asks the server for overdue issues only', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /^Overdue$/ }));
+    await pickView(/filter by status/i, 'Overdue');
     expect(pageCalls.at(-1)).toMatchObject({ overdue: true });
   });
   it('keeps all ten intermediate search terms out of the server query', async () => {
@@ -279,21 +298,21 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
   it('#1991: the status and the (debounced) search go to the server, and a new filter starts at page 1', async () => {
     renderPage();
     expect(pageCalls.at(-1)).toMatchObject({ page: 1, pageSize: 50, status: undefined, search: undefined });
-    await userEvent.click(screen.getByRole('button', { name: /^Closed$/ }));
+    await pickView(/filter by status/i, 'Closed');
     expect(pageCalls.at(-1)).toMatchObject({ page: 1, status: 'Closed' });
     await userEvent.type(screen.getByLabelText(/Search incidents/i), 'spill');
     await waitFor(() => expect(pageCalls.at(-1)).toMatchObject({ page: 1, status: 'Closed', search: 'spill' }));
   });
 
-  it('#1991: the toolbar keeps the "Showing x of y" count against the unfiltered total', async () => {
+  it('#1991: the toolbar keeps the "x of y incidents" count against the unfiltered total', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /^Investigating$/ }));
-    expect(screen.getByText('Showing 1 of 3')).toBeInTheDocument();
+    await pickView(/filter by status/i, 'Investigating');
+    expect(screen.getByText('1 of 3 incidents')).toBeInTheDocument();
   });
 
   it('the status pills and the search round-trip through the URL, and clearing them restores the whole list', async () => {
     renderPage('Admin', '/incidents');
-    await userEvent.click(screen.getByRole('button', { name: /^Investigating$/ }));
+    await pickView(/filter by status/i, 'Investigating');
     await waitFor(() =>
       expect(screen.getByTestId('location-probe').dataset.search).toContain('status=Investigating'),
     );
@@ -305,7 +324,7 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
     });
     // The block has no separate Clear-all bar: each control clears itself — the pill back to All,
     // the search box empty — and the address returns to the unfiltered list.
-    await userEvent.click(screen.getByRole('button', { name: /^All incidents$/ }));
+    await pickView(/filter by status/i, 'All incidents');
     await userEvent.clear(screen.getByLabelText(/Search incidents/i));
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
   });
@@ -314,7 +333,7 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
     listState.data = Array.from({ length: 120 }, (_, n) => ({ ...seed[0], id: `p${n}`, type: `Row ${n}` }));
     exportAll.mockResolvedValue([]);
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /^Open$/ }));
+    await pickView(/filter by status/i, 'Open');
     // Typing cost is covered above; this journey owns the full-set export contract.
     fireEvent.change(screen.getByLabelText(/Search incidents/i), { target: { value: 'Row 1' } });
     await waitFor(() => expect(pageCalls.at(-1)).toMatchObject({ search: 'Row 1' }));

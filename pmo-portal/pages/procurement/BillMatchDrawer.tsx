@@ -14,6 +14,7 @@ import { useApproveBillMatchException, useBillMatches } from '@/src/hooks/useThr
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatDay, formatNumberExact } from '@/src/lib/format';
 import type { BillMatchLine, BillMatchLineReason, BillMatchReason, BillMatchStatus } from '@/src/lib/repositories/threeWayMatch';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 
 /**
  * #2622 (FR-TWM-005/006/008/009, OQ-TWM-3): one vendor bill's three-way match — per line what was ordered, received and
@@ -91,12 +92,12 @@ export const BillMatchDrawer: React.FC<BillMatchDrawerProps> = ({ invoiceId, bil
     <Drawer open width="lg" onClose={onClose} nestedOpen={confirming}
       title={t('procurement:threeWayMatch.title', 'Three-way match · {{bill}}', { bill: billLabel })}
       status={match ? <StatusPill variant={STATUS_VARIANT[match.status]}>{statusText[match.status]}</StatusPill> : undefined}
-      headerActions={canApprove ? <Button variant="primary" size="sm" onClick={() => { setApproveError(null); setConfirming(true); }}>
+      headerActions={canApprove ? <Button variant="primary" size="sm" onClick={() => { setApproveError(null); setConfirming(true); safeTrack(() => trackJobStarted('CF-AP-3', 'CF-FIN-4')); }}>
         {t('procurement:threeWayMatch.approve', 'Approve exception')}
       </Button> : undefined}>
       <div className="space-y-4 p-4 text-sm" data-testid="bill-match">
         {query?.isError ? (
-          <ListState variant="error" title={t('procurement:threeWayMatch.loadError', "Couldn't load this bill's match")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
+          <ListState variant="error" title={t('procurement:threeWayMatch.loadError', "This bill's match could not be loaded.")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
         ) : !match ? (
           <ListState variant="loading" rows={3} />
         ) : <>

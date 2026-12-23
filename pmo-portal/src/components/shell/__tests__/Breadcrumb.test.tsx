@@ -22,6 +22,22 @@ describe('Breadcrumb', () => {
     },
   );
 
+  it('shows only the last level on a phone, where the back link names the parent', () => {
+    render(<Breadcrumb parts={[{ label: 'Projects', href: '/projects' }, { label: 'Pump install' }]} />);
+    expect(screen.getByText('Projects')).toHaveClass('max-sm:hidden');
+    expect(screen.getByText('Pump install')).not.toHaveClass('max-sm:hidden');
+  });
+
+  it('keeps the parent crumb on a phone for a form route, which has no back link of its own', () => {
+    render(<Breadcrumb parts={breadcrumbForPath('/projects/new')} />);
+    expect(screen.getByRole('link')).not.toHaveClass('max-sm:hidden');
+  });
+
+  it('keeps the phone parent crumb at its own width so the arrow follows it closely', () => {
+    const css = readFileSync(join(process.cwd(), 'index.css'), 'utf8');
+    expect(css).toMatch(/\.route-labels > \.truncate:not\(\[aria-current\]\)\s*\{\s*flex:\s*0 1 auto/);
+  });
+
   it('keeps unpredictable record names and deeper paths bounded', () => {
     const parts = breadcrumbForPath('/projects/new');
     const { rerender } = render(<Breadcrumb parts={[parts[0], { label: 'A'.repeat(120) }]} />);
@@ -196,5 +212,17 @@ describe('BackBar — localized accessible name (AC-LRC-013)', () => {
   it('AC-LRC-013: reads "Kembali ke Perusahaan" in Bahasa Indonesia — no English left in the name', async () => {
     await renderIn('id', 'Perusahaan');
     expect(screen.getByRole('button', { name: 'Kembali ke Perusahaan' })).toBeInTheDocument();
+  });
+});
+
+describe('Breadcrumb: an incident record crumb', () => {
+  it('shows the stored type word in the reader language, like the page title', async () => {
+    const file = (lng: string) => JSON.parse(readFileSync(join(process.cwd(), `public/locales/${lng}/incidents.json`), 'utf8'));
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'common', resources: { en: { incidents: file('en') }, id: { incidents: file('id') } } });
+    window.history.pushState({}, '', '/incidents/abc');
+    render(<I18nextProvider i18n={i18n}><Breadcrumb parts={[{ label: 'Incidents', href: '/incidents' }, { label: 'Incident' }]} /></I18nextProvider>);
+    expect(screen.getByText('Insiden')).toBeInTheDocument();
+    window.history.pushState({}, '', '/');
   });
 });

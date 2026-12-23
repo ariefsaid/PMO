@@ -28,3 +28,46 @@ describe('AC-TAG-001 organization classification options', () => {
   expect(screen.getByRole('button', { name: 'Save options' })).toBeDisabled();
  });
 });
+
+it('registers classification drafts with the Administration save bar and resets them', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const { MemoryRouter } = await import('react-router');
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider><SettingsSaveProvider administration><OrgProjectClassificationOptions /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  await userEvent.type(screen.getByLabelText('Service lines'), 'X');
+  expect(screen.getByText('Changed')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  expect(h.save).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Changed')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Service lines')).toHaveValue('Engineering');
+});
+
+it('guards navigation away from a classification draft and discards it on request', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const { MemoryRouter, Link, useLocation } = await import('react-router');
+  function Groups() {
+    const { hash } = useLocation();
+    return <><Link to="#site">Site group</Link><div hidden={hash === '#site'}><OrgProjectClassificationOptions /></div><div hidden={hash !== '#site'}>Site content</div><SettingsSaveAction /></>;
+  }
+  render(<MemoryRouter initialEntries={['/administration/projects#numbering']}><QueryClientProvider client={new QueryClient()}><ToastProvider><SettingsSaveProvider administration><Groups /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  await userEvent.type(screen.getByLabelText('Service lines'), 'X');
+  await userEvent.click(screen.getByRole('link', { name: 'Site group' }));
+  expect(screen.getByRole('alertdialog')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  expect(screen.getByText('Site content')).toBeVisible();
+  expect(screen.getByLabelText('Service lines')).toHaveValue('Engineering');
+  expect(h.save).not.toHaveBeenCalled();
+});
+
+it('retains a failed classification draft for retry', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const { MemoryRouter } = await import('react-router');
+  h.save.mockRejectedValueOnce(new Error('Save refused'));
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}><ToastProvider><SettingsSaveProvider administration><OrgProjectClassificationOptions /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  await userEvent.type(screen.getByLabelText('Service lines'), 'X');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Some changes were not saved. Try again.')).toBeVisible();
+  expect(screen.getByLabelText('Service lines')).toHaveValue('EngineeringX');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.save).toHaveBeenCalledTimes(2));
+});

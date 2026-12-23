@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { trackFormOutcome, trackFormRetried, trackFormValidationFailed } from '@/src/lib/analytics';
+import { safeTrack, trackFormOutcome, trackFormRetried, trackFormValidationFailed, trackJobStarted } from '@/src/lib/analytics';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
+import type { MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
+import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
@@ -18,8 +19,8 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
-import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { useAuth } from '@/src/auth/useAuth';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
 import { useWorkOrderSectionRollup } from '@/src/hooks/useWorkOrderSections';
@@ -48,9 +49,10 @@ import { SiteReportPhotos } from './SiteReportPhotos';
 import { SiteReportWho } from './SiteReportWho';
 import { SiteCheckpoints } from './SiteCheckpoints';
 import SiteReportPeopleHours from './SiteReportPeopleHours';
-import { SiteReportStock } from './SiteReportStock';
+import { SiteReportStock, SiteReportStockPreviewView } from './SiteReportStock';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
-import { useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
+import { useDsrStockSettings, useDsrStockPreviewFacts } from '@/src/hooks/useDsrStockIssue';
+import { previewDsrStock } from './stockPreview';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { useSiteReportPickerPages, useSiteReportPickerSearch } from './useSiteReportPickerSearch';
 
@@ -147,7 +149,7 @@ const SiteReportDetail: React.FC = () => {
   const navigate = useNavigate();
   const back = <div className="hidden max-[920px]:block"><BackBar label={t('title', 'Site reports')} onBack={() => navigate('/site-reports')} /></div>;
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
-  if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', "Couldn't load this report")} onRetry={() => void query.refetch()} /></>);
+  if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', 'This report could not be loaded.')} onRetry={() => void query.refetch()} /></>);
   if (!query.data) return (<>{back}<ListState variant="empty" icon="reports" title={t('detail.notFound', 'Report not found')} /></>);
   return <SiteReportScope detail={query.data} />;
 };
@@ -167,9 +169,9 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const { t } = useTranslation(['siteReport', 'status', 'waitingList']);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const narrow = useIsNarrow();
   const currentUser = useAuth().currentUser;
   const userId = currentUser?.id ?? null;
+  const profileNames = useProfileNames();
   const builtInRoleKey = currentUser?.built_in_role ?? null;
   const dailyReportValidateRoles = useDailyReportValidateRoles().data;
   const { realRole } = useEffectiveRole();
@@ -188,6 +190,10 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const sections = useWorkOrderSectionRollup(showsSections ? report.work_order_id : undefined, showsSections);
   const mayWithdraw = report.status === 'submitted' && report.author_id === userId;
   const mayValidate = report.status === 'submitted' && can('approve', 'dailySiteReport', ctx);
+  // CF-AP-5 starts once per mount: the report shows with validate rights.
+  useEffect(() => {
+    if (mayValidate) safeTrack(() => trackJobStarted('CF-AP-5'));
+  }, [mayValidate]);
   const mayCorrect = report.status === 'validated' && !report.superseded_at && can('revise', 'dailySiteReport', ctx);
   const seeRevenue = can('view', 'dailySiteReportRevenue', ctx);
   const seeWorkOrderRevenue = can('view', 'dailySiteReportRevenue', { ...ctx, record: { ...ctx.record, qs_report_revenue_enabled: false } });
@@ -221,11 +227,48 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         ? dsrWaitingForText(knownRoute, t, waitingLabels)
         : null;
 
+  // Held line: the author holds a draft or a returned report, the validators hold a submitted one, nobody holds a validated one.
+  let holderProps: RecordHolderLineProps | null = null;
+  // The author's name comes from the org name list; until it answers the line says "the author".
+  const authorName = profileNames.data?.find((p) => p.id === report.author_id)?.full_name?.trim();
+  const authorHolder = authorName ? { holder: authorName, role: t('holder.authorRole', 'author') } : { holder: t('holder.author', 'the author') };
+  if (report.status === 'draft') holderProps = { ...authorHolder, next: t('holder.nextSend', 'send the report.') };
+  else if (report.status === 'returned') holderProps = { ...authorHolder, next: t('holder.nextFix', 'fix the report and send it again.') };
+  else if (report.status === 'submitted') holderProps = waitingLine ? { unavailable: /[.!?]$/.test(waitingLine) ? waitingLine : `${waitingLine}.`, next: t('holder.nextValidate', 'validate the report.') } : null;
+  else if (report.status === 'validated') holderProps = {};
+
   const lookups = useDsrLookups(report.work_order_id, report.id, { idle: editable || detail.idle.length > 0, weather: editable || Boolean(report.weather_id), items: false });
   const revenue = useDailySiteReportRevenue(report.id, seeRevenue);
   const woRevenue = useWorkOrderValidatedRevenue(report.work_order_id, seeWorkOrderRevenue);
   const m = useDailySiteReportMutations(report.project_id);
-  const stockOn = useDsrStockSettings().data?.enabled === true;
+  const checkStock = mayValidate && detail.consumables.length > 0;
+  const settingsRead = useDsrStockSettings(true, checkStock);
+  const stockSettings = settingsRead.data;
+  const stockOn = stockSettings?.enabled === true;
+  const stockPreviewOn = stockOn && checkStock;
+  const stockFacts = useDsrStockPreviewFacts({
+    projectId: report.project_id,
+    workOrderId: report.work_order_id,
+    itemIds: detail.consumables.map((c) => c.stock_item_id),
+  }, stockPreviewOn);
+  const readableItems = stockPreviewOn && stockFacts.data
+    ? new Set(stockFacts.data.items.map((item) => item.id))
+    : null;
+  const stockUnavailable = checkStock && (settingsRead.isError || (stockOn && (
+    !report.project_id || !report.work_order_id || stockFacts.isError ||
+    (stockFacts.data && !stockFacts.data.project?.status) ||
+    (readableItems && detail.consumables.some((line) => !readableItems.has(line.stock_item_id)))
+  )));
+  const stockPreview = stockPreviewOn && !stockUnavailable && stockFacts.data ? previewDsrStock({
+    settings: { enabled: stockOn, items: stockSettings?.items === 'consumables' ? 'consumables' : 'all' },
+    project: stockFacts.data.project,
+    siteLocation: stockFacts.data.siteLocation,
+    workOrderLines: stockFacts.data.workOrderLines,
+    items: stockFacts.data.items,
+    onHand: stockFacts.data.onHand,
+    consumables: detail.consumables,
+    progress: detail.progress,
+  }) : null;
 
   const qc = useQueryClient();
   const { form, update, dirty, restored, revision, markSaved, discard, rebase } = useSiteReportDraft({ orgId: currentUser?.org_id, userId, reportId: report.id, editable, detail });
@@ -471,10 +514,12 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const equipmentHours = lookups.hours.data?.equipment ?? [];
   const lastReturn = [...detail.events].reverse().find((e) => e.action === 'returned');
 
+  const primaryDecision = decisionActions.find((a) => a.key === 'submit' || a.key === 'validate');
   const recordName = detail.workOrder?.label ?? t('detail.title', 'Site report');
   return (
     <RecordShell
       parentInBreadcrumb
+      backOnPhone
       className="max-sm:pb-[var(--mobile-action-bar-height,0px)]"
       trail={[{ label: t('title', 'Site reports'), href: '/site-reports' }, { label: recordName }]}
       back={{ label: t('title', 'Site reports'), onBack: () => navigate('/site-reports'), testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
@@ -484,37 +529,58 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         panelInset
         actionsOnTitleRow
         clampNameOnMobile
+        statusNoShrinkOnMobile
         name={recordName}
         status={<span data-testid="dsr-status" data-status={report.status}><StatusPill record="siteReport" state={report.status} /></span>}
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{formatDay(report.work_date)}</span>
-            {project && <Link to={`/projects/${project.id}`} className="text-primary-text hover:underline">{project.name}</Link>}
             {report.version > 1 && <span>{t('detail.version', { defaultValue: 'Version {{n}}', n: report.version })}</span>}
           </span>
         }
-        stats={seeRevenue ? [
-          { label: t('revenue.day', 'Day revenue'), value: ratesReady ? <span data-testid="dsr-total">{money(lineRevenue.total)}</span> : revenue.isError ? t("common:ui.errorBoundary.title", "Something went wrong") : t("common:ui.listState.loading", "Loading…") },
-          ...(seeWorkOrderRevenue && woRevenue.data !== undefined && detail.workOrder ? [{ label: t('revenue.toDate', 'Validated to date'), value: `${money(woRevenue.data)} / ${money(detail.workOrder.orderValue)}` }] : []),
-        ] : undefined}
-        actions={narrow ? undefined : (
-          <div className="flex flex-wrap gap-2">
-            {decisionActions.map((a) => (
-              <React.Fragment key={a.key}>
-                {/* The reason Validate is off sits beside it, where the eye already is. */}
-                {a.key === 'validate' && a.disabled && <span className="self-center text-sm text-muted-foreground" data-testid="dsr-validate-why">{t('detail.needsPhoto', 'A photo of the paper form is needed to validate')}</span>}
-                <Button variant={a.variant ?? 'primary'} onClick={a.onSelect} loading={a.loading} disabled={a.disabled}><Icon name={decisionIcon(a.key)} />{a.label}</Button>
-              </React.Fragment>
-            ))}
-          </div>
-        )}
+        leading={report.status === 'returned' ? <DecisionNotice tone="returned" data-testid="dsr-returned"
+          title={<>{t('status:siteReport.returned', 'Returned')}{lastReturn ? ` · ${formatDay(lastReturn.at)}` : ''}</>}
+          reason={report.returned_reason} /> : undefined}
+        holder={holderProps ? <RecordHolderLine testId="dsr-waiting-for" {...holderProps} /> : undefined}
+        hiddenFix={t('holder.hiddenFix', 'Ask an administrator for access')}
+        showAllStats
+        stats={[
+          ...(project ? [{ label: t('holder.project', 'Project'), title: project.name, value: <Link to={`/projects/${project.id}`} className="text-primary-text hover:underline">{project.name}</Link> }] : []),
+          seeRevenue
+            ? ratesReady ? { label: t('revenue.day', 'Day revenue'), figure: true, value: <span data-testid="dsr-total">{money(lineRevenue.total)}</span> }
+              : revenue.isError ? { label: t('revenue.day', 'Day revenue'), value: null, state: 'failed' as const, onRetry: () => void revenue.refetch() }
+                : { label: t('revenue.day', 'Day revenue'), value: null, state: 'loading' as const }
+            : { label: t('revenue.day', 'Day revenue'), value: null, state: 'hidden' as const },
+          ...(detail.workOrder
+            ? [seeWorkOrderRevenue
+              ? woRevenue.data !== undefined
+                ? { label: t('revenue.toDate', 'Validated to date'), figure: true, value: `${money(woRevenue.data)} / ${money(detail.workOrder.orderValue)}` }
+                : null
+              : { label: t('revenue.toDate', 'Validated to date'), value: null, state: 'hidden' as const }].filter((x): x is NonNullable<typeof x> => x !== null)
+            : []),
+        ]}
+        dockPrimaryOnMobile mobilePrimaryHidden={dialog !== null || confirmDiscard}
+        primaryAction={primaryDecision && <Button variant={primaryDecision.variant ?? 'primary'} onClick={primaryDecision.onSelect} loading={primaryDecision.loading} disabled={primaryDecision.disabled}><Icon name={decisionIcon(primaryDecision.key)} />{primaryDecision.label}</Button>}
+        menuItems={decisionActions.filter((a) => a !== primaryDecision).map((a) => ({ key: a.key, label: a.label, onSelect: a.onSelect, disabled: a.disabled || a.loading }))}
+        menuLabel={t('actions.label', 'Report actions')}
       >
-        {waitingLine && <p className="font-medium text-foreground" role="status" data-testid="dsr-waiting-for">{waitingLine}</p>}
+        {stockUnavailable ? (
+          <p role="alert" className="text-control text-warning-foreground">
+            {t('stock.preview.unavailable', 'Stock could not be checked. You can still validate the report. Check Stock afterward to confirm any deductions.')}
+          </p>
+        ) : checkStock && (settingsRead.isPending || (stockOn && stockFacts.isPending)) ? (
+          <p role="status">{t('stock.preview.checking', 'Checking stock before validation…')}</p>
+        ) : null}
+        {stockPreview && stockPreview.blocked.length > 0 && (
+          <p className="font-medium text-foreground" role="status" data-testid="dsr-stock-preview-note">
+            {t('stock.preview.validationNote', { count: stockPreview.blocked.length, defaultValue: '{{count}} material lines will not post a stock issue. You can still validate this report. See Stock for details.' })}
+          </p>
+        )}
         {report.status === 'submitted' && route.isError && (
           <Button variant="outline" size="sm" onClick={() => void route.refetch()}>{t('common:ui.listState.retry', 'Retry')}</Button>
         )}
-        {editable && !hasPaperForm && <p className="text-foreground" role="status" data-testid="dsr-author-needs-photo">{t('detail.needsPhotoAuthor', 'Add a photo of the paper form before you send. The validator cannot accept the report without it.')}</p>}
-        {narrow && mayValidate && !hasPaperForm && <p className="text-foreground">{t('detail.needsPhoto', 'A photo of the paper form is needed to validate')}</p>}
+        {editable && !hasPaperForm && <p className="text-sm text-muted-foreground" role="status" data-testid="dsr-author-needs-photo">{t('detail.needsPhotoAuthor', 'Add a photo of the paper form before you send. The validator cannot accept the report without it.')}</p>}
+        {mayValidate && !hasPaperForm && <p className="text-sm text-muted-foreground" data-testid="dsr-validate-why">{t('detail.needsPhoto', 'A photo of the paper form is needed to validate')}</p>}
         {report.superseded_at && <p className="text-foreground">{t('detail.superseded', 'Replaced by a correction')}</p>}
         {report.correction_reason && <p className="text-foreground">{t('detail.correction', { defaultValue: 'Correction: {{reason}}', reason: report.correction_reason })}</p>}
       </RecordHeader>}>
@@ -552,17 +618,12 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
             {dirty && <Button variant="ghost" size="sm" onClick={() => setConfirmDiscard(true)}>{t('detail.discard', 'Discard changes')}</Button>}
           </div>
         )}
-        {report.status === 'returned' && (
-          <DecisionNotice tone="returned" data-testid="dsr-returned"
-            title={<>{t('status:siteReport.returned', 'Returned')}{lastReturn ? ` · ${formatDay(lastReturn.at)}` : ''}</>}
-            reason={report.returned_reason} />
-        )}
 
         {selectedIds.length > 0 && itemNameRetry.visible && (
           <p role={itemNameRetry.retrying ? 'status' : 'alert'} className="flex flex-wrap items-center gap-x-2">
             {itemNameRetry.retrying
               ? t('progress.loadingItem', 'Loading contract item…')
-              : t('progress.savedItemsError', "Couldn't load saved contract items.")}
+              : t('progress.savedItemsError', 'Saved contract items could not be loaded.')}
             <Button variant="ghost" size="sm" {...itemNameRetry.button}>{t('common:ui.listState.retry', 'Retry')}</Button>
           </p>
         )}
@@ -586,7 +647,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
               const unit = item?.unit || (saved && saved.work_order_line_id === line.workOrderLineId ? saved.unit : undefined);
               const hasSection = (sections.data ?? []).some(s => s.sectionId) || Boolean(line.sectionId);
               return (
-                <li key={i} className={`grid gap-2 sm:items-end ${hasSection ? 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]' : 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]'}`}>
+                <li key={i} className={`grid grid-cols-[minmax(0,1fr)] gap-2 sm:items-end ${hasSection ? 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]' : 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]'}`}>
                   {editable ? (
                     <>
                       <ContractItemPicker scope={itemScope} workOrderId={workOrderId} kind="progress"
@@ -716,7 +777,9 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           )}
         </RecordSection>}
 
-        {report.status === 'validated' && <SiteReportStock reportId={report.id} workOrderId={report.work_order_id} enabled={stockOn} />}
+        {report.status === 'validated'
+          ? <SiteReportStock reportId={report.id} workOrderId={report.work_order_id} enabled={stockOn} />
+          : stockPreview && <SiteReportStockPreviewView preview={stockPreview} workOrderId={report.work_order_id} />}
 
         <RecordSection title={t('equipment.title', 'Equipment hours')} data-testid="dsr-equipment"
           actions={editable ? <Link to="/equipment" className="text-primary-text hover:underline">{t('equipment.add', 'Add usage')}</Link> : undefined}>
@@ -758,8 +821,6 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           </ol>
         </RecordSection>
       </RecordStack>
-
-      {narrow && decisionActions.length > 0 && <MobileDecisionBar actions={decisionActions} label={t('actions.label', 'Report actions')} />}
 
       <ConfirmDialog
         open={confirmDiscard}

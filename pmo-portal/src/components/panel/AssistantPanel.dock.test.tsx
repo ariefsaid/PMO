@@ -105,7 +105,7 @@ describe('AssistantPanel dock/overlay toggle', () => {
       expect(panel).toHaveAttribute('data-panel-mode', 'overlay');
     });
     expect(panel.className).toMatch(/fixed/);
-    expect(panel.className).toMatch(/right-0/);
+    expect(panel.className).toMatch(/right-2/);
 
     expect(localStorage.getItem(MODE_KEY)).toBe('overlay');
   });

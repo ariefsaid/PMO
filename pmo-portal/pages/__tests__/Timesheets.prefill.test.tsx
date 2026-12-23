@@ -1,3 +1,4 @@
+import './timesheetInternalProjects';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -133,14 +134,14 @@ beforeEach(() => {
 describe('Timesheets — ?project= prefill (AC-IFW-TASKS-02)', () => {
   it('warns before leaving an invalid raw hour buffer that cannot be saved and Stay keeps it', async () => {
     renderAtUrl('/timesheets?project=p-solar-1');
-    const rawHours = await screen.findByRole('textbox', { name: /^Meridian Solar Phase 1, Mon hours$/ });
+    const rawHours = await screen.findByRole('textbox', { name: /^Meridian Solar Phase 1.*Mon hours$/ });
     await userEvent.type(rawHours, '8h');
     expect(rawHours).toHaveValue('8h');
 
     await userEvent.click(screen.getByRole('link', { name: 'Continue' }));
     const discard = await screen.findByRole('alertdialog', { name: 'Discard your changes?' });
     await userEvent.click(within(discard).getByRole('button', { name: 'Keep editing' }));
-    expect(screen.getByRole('textbox', { name: /^Meridian Solar Phase 1, Mon hours$/ })).toHaveValue('8h');
+    expect(screen.getByRole('textbox', { name: /^Meridian Solar Phase 1.*Mon hours$/ })).toHaveValue('8h');
     expect(screen.queryByText('Next page')).not.toBeInTheDocument();
   });
 

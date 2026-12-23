@@ -1,4 +1,5 @@
-import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,6 +14,8 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { usePermission } from '@/src/auth/usePermission';
 import { EMAIL_EVENTS, type EmailEvent, type EmailEventSetting, type EmailLocale } from '@/src/lib/db/emailNotifications';
 import { NOTIFY_ROLES } from '@/src/lib/db/documentExpiry';
+import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { ScheduledReportsSetting } from './ScheduledReportsSetting';
 
 const KEY = ['emailNotificationSettings'] as const;
@@ -22,8 +25,8 @@ const KEY = ['emailNotificationSettings'] as const;
  * Admin edits; everyone else is not shown the card's controls (the Administration page itself is Admin/Operator).
  * UX only: set_email_event_setting / set_email_locale (1223) re-check the Admin role.
  */
-export const EmailNotificationsSetting: React.FC = () => {
-  const { t } = useTranslation('emailNotifications');
+export const EmailNotificationsSetting: React.FC<{ showScheduled?: boolean }> = ({ showScheduled = true }) => {
+  const { t } = useTranslation(['emailNotifications', 'administration']);
   const { toast } = useToast();
   const qc = useQueryClient();
   const canManage = usePermission()('manage', 'orgEmailNotifications');
@@ -53,107 +56,132 @@ export const EmailNotificationsSetting: React.FC = () => {
 
   const [draftEvents, setDraftEvents] = React.useState<Partial<Record<EmailEvent, { event: EmailEvent; enabled: boolean; extraRoles: string[] }>>>({});
   const [draftLocale, setDraftLocale] = React.useState<EmailLocale | null>(null);
-  const pageSave = useSettingsSaveEntry(canManage ? {
-    dirty: Object.keys(draftEvents).length > 0 || draftLocale !== null,
+  const saving = useSettingsSaveBusy();
+  const count = Object.keys(draftEvents).length + Number(draftLocale !== null);
+  const access = React.useRef(false);
+  React.useLayoutEffect(() => {
+    access.current = canManage;
+    return () => { access.current = false; };
+  }, [canManage]);
+  const requireReady = () => {
+    // A mutation awaits invalidation. Read the cache before React renders the refresh.
+    const current = qc.getQueryState(KEY);
+    if (!access.current || current?.status !== 'success' || !current.data ||
+        current.fetchStatus !== 'idle' || current.isInvalidated) {
+      throw new Error('Email settings unavailable');
+    }
+  };
+  const pageSave = useSettingsSaveEntry(canManage || count > 0 ? {
+    dirty: count > 0,
+    count,
+    invalid: !canManage || !query.isSuccess || !query.data || query.fetchStatus !== 'idle',
     busy: eventMutation.isPending || localeMutation.isPending,
     reset: () => { setDraftEvents({}); setDraftLocale(null); },
     save: async () => {
       for (const [event, draft] of Object.entries(draftEvents)) {
+        requireReady();
         await eventMutation.mutateAsync(draft);
         setDraftEvents((all) => { const next = { ...all }; delete next[event as EmailEvent]; return next; });
       }
-      if (draftLocale !== null) { await localeMutation.mutateAsync(draftLocale); setDraftLocale(null); }
+      if (draftLocale !== null) {
+        requireReady();
+        await localeMutation.mutateAsync(draftLocale);
+        setDraftLocale(null);
+      }
     },
   } : null);
   const changeEvent = (v: { event: EmailEvent; enabled: boolean; extraRoles: string[] }) => {
-    if (pageSave) setDraftEvents((all) => ({ ...all, [v.event]: v })); else eventMutation.mutate(v);
+    if (pageSave) {
+      const original = query.data?.events.find((event) => event.event === v.event);
+      setDraftEvents((all) => {
+        const next = { ...all };
+        if (original && original.enabled === v.enabled && original.extraRoles.length === v.extraRoles.length && original.extraRoles.every((role) => v.extraRoles.includes(role))) delete next[v.event];
+        else next[v.event] = v;
+        return next;
+      });
+    } else eventMutation.mutate(v);
   };
+  const intro = t('intro', 'Send an email as well as the in-app notification. Every event is off until you turn it on. Each person can opt out in their profile.');
   return (
-    <section className="mt-4 rounded-card border border-border bg-card px-4 py-3" aria-labelledby="email-notifications-title">
-      <h3 id="email-notifications-title" className="text-control font-medium">{t('title', 'Email notifications')}</h3>
-      <p className="mt-1 text-control text-muted-foreground">
-        {t('intro', 'Send an email as well as the in-app notification. Every event is off until you turn it on. Each person can opt out in their profile.')}
-      </p>
-      {query.isPending ? (
-        <p role="status" className="mt-3 text-control text-muted-foreground">{t('loading', 'Loading email settings')}</p>
-      ) : query.isError || !query.data ? (
-        <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 text-control">
+    <SettingsSection className="mt-4" id="email-notifications" headingId="email-notifications-title" title={t('administration:adminShell.settingsCard', 'Settings')} description={intro}
+      notice={<>
+        {!canManage && count > 0 && <p role="status" className="text-control text-muted-foreground">{t('heldChanges', 'Your changes are on hold. You can reset them or save when you have edit access again.')}</p>}
+        {query.isPending && <p role="status" className="text-control text-muted-foreground">{t('loading', 'Loading email settings')}</p>}
+        {!query.isPending && (query.isError || !query.data) && <div role="alert" className="flex flex-wrap items-center gap-3 text-control">
           <span>{t('loadError', 'Email settings could not be loaded.')}</span>
           <Button variant="outline" onClick={() => void query.refetch()}>{t('retry', 'Try again')}</Button>
-        </div>
-      ) : (
+        </div>}
+      </>}>
+      {!query.isPending && !query.isError && query.data && (
         <>
-          <ul className="mt-3 divide-y divide-border">
-            {EMAIL_EVENTS.map((event) => {
-              const s = draftEvents[event] ?? query.data.events.find((e: EmailEventSetting) => e.event === event)!;
-              const titleId = `email-event-${event}`;
-              const title = copy[event].title;
-              return (
-                <li key={event} className="py-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <span id={titleId} className="text-control font-medium">{title}</span>
-                      <p className="text-control text-muted-foreground">{copy[event].description}</p>
-                    </div>
-                    {canManage ? (
-                      <Switch
-                        checked={s.enabled}
-                        labelledBy={titleId}
-                        disabled={eventMutation.isPending}
-                        onChange={(next) => changeEvent({ event, enabled: next, extraRoles: s.extraRoles })}
-                      />
-                    ) : (
-                      <StatusPill variant={s.enabled ? 'won' : 'neutral'}>{s.enabled ? t('on', 'On') : t('off', 'Off')}</StatusPill>
-                    )}
-                  </div>
-                  {s.enabled && canManage ? (
-                    <fieldset className="mt-2">
-                      <legend className="text-control text-muted-foreground">{t('extraRoles', 'Also email these roles')}</legend>
-                      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                        {NOTIFY_ROLES.map((role) => {
-                          const id = `email-${event}-${role}`;
-                          const checked = s.extraRoles.includes(role);
-                          return (
-                            <label key={role} className="flex min-h-8 items-center gap-2 text-control">
-                              <Checkbox
-                                checked={checked}
-                                labelledBy={id}
-                                label={role}
-                                disabled={eventMutation.isPending}
-                                onChange={(next) =>
-                                  changeEvent({
-                                    event, enabled: true,
-                                    extraRoles: next ? [...s.extraRoles, role] : s.extraRoles.filter((r: string) => r !== role),
-                                  })}
-                              />
-                              <span id={id}>{role}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
+          {EMAIL_EVENTS.map((event) => {
+            const s = (canManage ? draftEvents[event] : undefined) ?? query.data.events.find((e: EmailEventSetting) => e.event === event)!;
+            const title = copy[event].title;
+            return (
+              <SettingRow key={event} label={title} help={copy[event].description}>
+                <div className="flex min-h-11 items-center gap-3">
+                  {canManage ? (
+                    <Switch
+                      checked={s.enabled}
+                      label={title}
+                      disabled={saving || eventMutation.isPending}
+                      onChange={(next) => changeEvent({ event, enabled: next, extraRoles: s.extraRoles })}
+                    />
                   ) : null}
-                </li>
-              );
-            })}
-          </ul>
+                  {canManage ? <span className="text-control text-foreground">{s.enabled ? t('on', 'On') : t('off', 'Off')}</span> : <StatusPill variant={s.enabled ? 'won' : 'neutral'}>{s.enabled ? t('on', 'On') : t('off', 'Off')}</StatusPill>}
+                  <SettingsChangedMark changed={canManage && pageSave && !!draftEvents[event]} />
+                </div>
+                {s.enabled && canManage ? (
+                  <fieldset>
+                    <legend className="text-control text-muted-foreground">{t('extraRoles', 'Also email these roles')}</legend>
+                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                      {NOTIFY_ROLES.map((role) => {
+                        const id = `email-${event}-${role}`;
+                        const checked = s.extraRoles.includes(role);
+                        return (
+                          <label key={role} className="flex min-h-8 items-center gap-2 text-control">
+                            <Checkbox
+                              checked={checked}
+                              labelledBy={id}
+                              label={role}
+                              disabled={saving || eventMutation.isPending}
+                              onChange={(next) =>
+                                changeEvent({
+                                  event, enabled: true,
+                                  extraRoles: next ? [...s.extraRoles, role] : s.extraRoles.filter((r: string) => r !== role),
+                                })}
+                            />
+                            <span id={id}>{role}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ) : null}
+              </SettingRow>
+            );
+          })}
           {canManage ? (
-            <div className="mt-2 max-w-xs">
-              <SelectField
-                label={t('language', 'Email language')}
-                value={draftLocale ?? query.data.locale}
-                disabled={localeMutation.isPending}
-                onChange={(value) => pageSave ? setDraftLocale(value as EmailLocale) : localeMutation.mutate(value as EmailLocale)}
-                options={[
-                  { value: 'en', label: t('languageEn', 'English') },
-                  { value: 'id', label: t('languageId', 'Indonesian') },
-                ]}
-              />
-            </div>
+            <SettingRow label={t('language', 'Email language')}>
+              <div className="max-w-xs">
+                <SelectField
+                  label={t('language', 'Email language')}
+                  hideLabel
+                  value={draftLocale ?? query.data.locale}
+                  disabled={saving || localeMutation.isPending}
+                  onChange={(value) => pageSave ? setDraftLocale(value === query.data.locale ? null : value as EmailLocale) : localeMutation.mutate(value as EmailLocale)}
+                  options={[
+                    { value: 'en', label: t('languageEn', 'English') },
+                    { value: 'id', label: t('languageId', 'Indonesian') },
+                  ]}
+                />
+                <SettingsChangedMark changed={pageSave && draftLocale !== null} />
+              </div>
+            </SettingRow>
           ) : null}
-          <ScheduledReportsSetting />
+          {showScheduled && <ScheduledReportsSetting />}
         </>
       )}
-    </section>
+    </SettingsSection>
   );
 };

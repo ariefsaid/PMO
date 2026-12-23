@@ -12,7 +12,7 @@ import { useListReturn } from '@/src/hooks/useListReturn';
 import { parseListWorkingSet } from '@/src/lib/listWorkingSet';
 import { activeClassificationCount } from '@/src/lib/projectClassification';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
-import { SALES_COLUMNS, openOpportunity, type OpenFunnelStage } from '../../components/salesPipeline';
+import { SALES_COLUMNS, canSummarizeExclusiveTaxBasis, openOpportunity, type OpenFunnelStage } from '../../components/salesPipeline';
 import { DEAL_SCOPES, filterPipelineBoard, filterPipelineTable, type DealScope } from '../sales-pipeline/pipelineListModel';
 import { OPEN_COLUMNS, projectFunnelModel } from '../sales-pipeline/pipelineFunnelModel';
 import { buildPipelineColumns } from '../sales-pipeline/pipelineColumns';
@@ -76,9 +76,11 @@ export function useSalesModel() {
     const col = status === 'Declined' ? undefined : SALES_COLUMNS.find((c) => c.statuses.includes(status));
     return col ? stageLabel(col) : projectStatusLabel(status);
   };
+  // The table says once that amounts exclude PPN when every priced deal, open, won or lost, has a known basis.
+  const tableSummarizesExclusiveTaxBasis = canSummarizeExclusiveTaxBasis(allDeals);
   const { tableColumns, exportColumns } = useMemo(
-    () => buildPipelineColumns({ t }),
-    [t],
+    () => buildPipelineColumns({ t, hideExclusiveTaxBasis: tableSummarizesExclusiveTaxBasis }),
+    [t, tableSummarizesExclusiveTaxBasis],
   );
 
   const [classificationResetToken, setClassificationResetToken] = useState(0);
@@ -107,8 +109,10 @@ export function useSalesModel() {
     q.isPending ? 'pending' : q.isError ? 'error' : 'ready';
   const wonState = sourceState(wonQ);
   const lostState = sourceState(lostQ);
-  const resultsComplete = (scope !== 'All' && scope !== 'Won' || wonState === 'ready')
-    && (scope !== 'All' && scope !== 'Lost' && scope !== 'Needs attention' || lostState === 'ready');
+  const needsWon = scope === 'All' || scope === 'Won';
+  const needsLost = scope === 'All' || scope === 'Lost' || scope === 'Needs attention';
+  const resultsComplete = (!needsWon || wonState === 'ready') && (!needsLost || lostState === 'ready');
+  const resultsPending = (needsWon && wonState === 'pending') || (needsLost && lostState === 'pending');
   const allResultsComplete = wonState === 'ready' && lostState === 'ready';
   // "Nothing here" still concludes from all three reads having settled.
   const allSettledEmpty = wonState === 'ready' && lostState === 'ready'
@@ -131,11 +135,11 @@ export function useSalesModel() {
 
   return {
     t, isDesktop, navigate, canViewSales, canCreate, orgCurrency,
-    open, lostQ, wonQ, state, wonState, lostState, resultsComplete, allResultsComplete,
+    open, lostQ, wonQ, state, wonState, lostState, resultsComplete, resultsPending, allResultsComplete,
     workingSet, setWorkingSet, search, setSearch, openRecord,
     scope, setScope, scopeLabels, DEAL_SCOPES, view, setView,
     selectedStatus, stageIndex, selectStage,
-    openProjects, won, lost, allDeals, stages,
+    openProjects, won, lost, allDeals, stages, tableSummarizesExclusiveTaxBasis,
     scopeRows, filtered, boardRows, funnel,
     tableColumns, exportColumns, stageLabel, stageName,
     classificationResetToken, classificationsActive, hasClassification, filtersActive, narrowedWithinScope, clearFilters,

@@ -1,7 +1,13 @@
 {
+  "recordPlural": "proyek",
+  "workOrderRateHint": "SPK memerlukan tarif pajak nominal. Masukkan 0 jika tarifnya nol. Jika tarif dikosongkan, Anda harus mengisinya di proyek sebelum membuat SPK.",
+  "listCount_one": "{{count}} proyek",
+  "listCount_other": "{{count}} proyek",
+  "listCountFiltered_one": "{{matching}} dari {{total}} proyek",
+  "listCountFiltered_other": "{{matching}} dari {{total}} proyek",
   "listPage": {
     "loadedMoreAvailable": "{{count}} dimuat, masih ada lagi",
-    "showingRange": "Menampilkan {{from}} sampai {{to}} dari {{total}}"
+    "showingRange": "Menampilkan {{from}}-{{to}} dari {{total}}"
   },
   "coverage": {
     "hiddenNotLinked": "pengeluaran belum terhubung",
@@ -12,7 +18,14 @@
   "actual": {
     "restrictedTag": "Dikecualikan (terbatas)"
   },
+  "empty": {
+    "leadsElsewhere": "Prospek dan tender tidak ada di daftar ini. Cari di <1>Pipeline Penjualan</1>."
+  },
+  "actions": {
+    "viewTasks": "Lihat tugas"
+  },
   "create": {
+    "leadListed": "{{name}} tampil di Pipeline Penjualan sampai dimenangkan.",
     "accessDenied": "Anda tidak dapat membuat proyek",
     "leave": "Keluar",
     "stay": "Tetap di sini",
@@ -40,6 +53,7 @@
   "table": {
     "selectRow": "Pilih {{row}}",
     "selectAllRows": "Pilih semua baris",
+    "sortBy": "Urutkan menurut {{name}}",
     "emptyDefault": "Belum ada data"
   },
   "groupBy": {
@@ -87,7 +101,7 @@
     "atLeast": "minimal",
     "atMost": "maksimal",
     "status": "Status",
-    "customer": "Pelanggan",
+    "customer": "Klien",
     "endCustomer": "Pelanggan akhir",
     "manager": "Manajer proyek",
     "startDate": "Tanggal mulai",
@@ -110,9 +124,13 @@
     "contractInline": "{{amount}} kontrak",
     "spentInline": "{{amount}} terpakai"
   },
-  "contractBasisNote": "Nilai kontrak {{basis}}.",
+  "contractBasisNote": "Kontrak {{basis}}",
   "sharedManagerNote": "Manajer proyek: {{name}}",
   "projectForm": {
+    "stage": {
+      "helper": "Prospek tampil di Pipeline Penjualan sampai dimenangkan. Proyek internal tampil di Proyek."
+    },
+    "valueNote": "Nilai kontrak diubah dari Tindakan proyek, Ubah nilai kontrak. Kuantitas dan harga satuan diubah di tab Kontrak, Ubah baris.",
     "deputy": {
       "label": "Wakil manajer",
       "placeholder": "Tetapkan wakil…",
@@ -120,10 +138,12 @@
     },
     "endDateBeforeStart": "Tanggal selesai yang diharapkan harus pada atau setelah tanggal mulai.",
     "client": {
+      "new": "Perusahaan baru",
       "nounPlural": "perusahaan"
     },
     "clientCode": {
-      "helper": "Kode opsional yang digunakan organisasi Anda untuk proyek klien ini."
+      "helper": "Kode opsional yang digunakan organisasi Anda untuk proyek klien ini.",
+      "duplicate": "Proyek lain sudah memakai Kode Proyek Klien {{code}}. Masukkan kode lain."
     },
     "projectNumber": {
       "assignedOnChooseClient": "Terisi otomatis setelah Anda memilih klien.",
@@ -133,7 +153,15 @@
       "nounPlural": "perusahaan",
       "helper": "Opsional. Perusahaan yang akhirnya menerima pekerjaan; kosongkan bila sama dengan klien."
     },
-    "inactive": "Nonaktif"
+    "inactive": "Nonaktif",
+    "bar": {
+      "enterName": "Isi nama proyek dulu",
+      "pickClient": "Pilih perusahaan klien dulu",
+      "proposingNumber": "Tunggu nomor proyek dibuat",
+      "retryNumber": "Pilih klien lagi untuk membuat nomor proyek",
+      "enterNumber": "Isi nomor proyek PMO dulu",
+      "enterTax": "Pilih perlakuan dan jumlah pajak dulu"
+    }
   },
   "health": {
     "atRiskLabel": "Anggaran berisiko",
@@ -144,6 +172,8 @@
     "lateFilter": "Terlambat",
     "statusOverBudget": "{{status}} · melebihi anggaran",
     "statusAtRisk": "{{status}} · berisiko",
+    "lineOverBudget": "Melebihi anggaran",
+    "lineAtRisk": "Berisiko",
     "pastEnd_one": "{{count}} hari lewat tenggat",
     "pastEnd_other": "{{count}} hari lewat tenggat",
     "ofProjects_one": "dari {{count}} proyek",
@@ -158,7 +188,7 @@
     "noBudget": "belum ada anggaran"
   },
   "listOptions": "Opsi",
-  "exportImport": "Ekspor dan impor",
+  "exportImport": "Ekspor & impor",
   "pagination": {
     "label": "Halaman",
     "previous": "Sebelumnya",
@@ -170,5 +200,27 @@
   "calendar": {
     "startAria": "{{project}} — mulai",
     "endAria": "{{project}} — selesai"
+  },
+  "tree": {
+    "show": "Tampilkan tugas {{name}}",
+    "hide": "Sembunyikan tugas {{name}}",
+    "title": "Pekerjaan di proyek ini",
+    "region": "Tugas {{name}}",
+    "section": "Tugas",
+    "count": "{{count}} tugas",
+    "late": "{{count}} terlambat",
+    "blocked": "{{count}} terhambat",
+    "viewAll": "Lihat semua tugas",
+    "viewAllN": "Lihat semua {{count}} tugas",
+    "showing": "Menampilkan {{shown}} dari {{total}} tugas",
+    "collapse": "Lipat subtugas {{name}}",
+    "expand": "Buka subtugas {{name}}",
+    "empty": "Belum ada tugas di proyek ini.",
+    "openTasks": "Buka tugas proyek",
+    "failed": "Tugas tidak dapat dimuat.",
+    "failedWhy": "Koneksi atau server bermasalah.",
+    "loaded": "{{count}} tugas dimuat",
+    "count_one": "{{count}} tugas",
+    "loaded_one": "{{count}} tugas dimuat"
   }
 }

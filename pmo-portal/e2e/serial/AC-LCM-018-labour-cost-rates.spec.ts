@@ -34,8 +34,13 @@ test('AC-LCM-018 Admin switches labour cost on and adds a role rate', async ({ p
   const section = page.getByTestId('labour-cost-settings');
   const toggle = section.getByRole('checkbox', { name: 'Cost approved hours in money' });
   await expect(toggle).not.toBeChecked();
-  // The switch flips after the save round-trip (a controlled checkbox), so click and wait for the saved state.
   await toggle.click();
+  await expect(toggle).toBeChecked();
+  await expect(section.getByRole('button', { name: 'Add rate' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(toggle).toBeChecked();
   await expect(section.getByRole('button', { name: 'Add rate' })).toBeVisible();
   await expect(section.getByTestId('labour-classes').getByText('Direct', { exact: true })).toBeVisible();
@@ -46,8 +51,10 @@ test('AC-LCM-018 Admin switches labour cost on and adds a role rate', async ({ p
   await dialog.getByLabel('Amount').fill('55000');
   await dialog.getByLabel('Overtime multiplier').fill('1.5');
   await dialog.getByLabel(/^From/).fill('2031-01-01');
-  await dialog.getByRole('button', { name: 'Save rate' }).click();
+  await dialog.getByRole('button', { name: 'Apply change' }).click();
   await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reset', exact: true })).toBeHidden();
   const row = section.getByTestId('labour-rates').getByRole('row').filter({ hasText: '2031-01-01' });
   await expect(row).toContainText('Overtime ×1.5');
 

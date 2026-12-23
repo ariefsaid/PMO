@@ -549,7 +549,7 @@ function DataTableTableBodyInner<Row>({
           if (entry.type === 'heading') return (
             <tr key={`group-${entry.label}-${entryIndex}`} className={GROUP_ROW_CLASS}>
               {selection && <td className="px-2" />}
-              <th scope="row" colSpan={groupHeaderSpan ? columns.length : undefined} className="px-[var(--table-cell-inset)] text-left text-control font-semibold text-foreground"><div className="flex flex-wrap items-center justify-between gap-x-4">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</div></th>
+              <th scope="row" colSpan={groupHeaderSpan ? columns.length : undefined} className="px-[var(--table-cell-inset)] text-left text-control font-semibold text-foreground"><div className="flex flex-wrap items-center justify-between gap-x-4 [&>button]:text-left">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</div></th>
               {!groupHeaderSpan && columns.slice(1).map((column) => <td key={column.key} className={cn('px-[var(--table-cell-inset)]', columnAlignmentClass(column), numericColumnClass(column))} />)}
               {rowMenu && <td className={cn(ROW_MENU_STICKY_CLASS, 'bg-inherit')} />}
             </tr>
@@ -949,7 +949,7 @@ export function DataTableDesktop<Row>({
         {totals && totals.length > 0 && <tfoot>
           {totals.map((total) => <tr key={total.key} className="h-[var(--table-row-min-height)] border-t-[1.5px] border-border bg-secondary font-semibold tabular">
             {selection && <td />}
-            {columns.map((column, index) => <td key={column.key} className={cn('px-[var(--table-cell-inset)] py-2 align-middle', column.stickyLeft && 'sticky left-0 z-[1] bg-secondary', columnAlignmentClass(column), numericColumnClass(column))}>
+            {columns.map((column, index) => <td key={column.key} className={cn('px-[var(--table-cell-inset)] py-2 align-middle', column.stickyLeft && 'sticky left-0 z-[1] bg-secondary', columnAlignmentClass(column), numericColumnClass(column), column.colClassName)}>
               {total.values?.[column.key] ?? (index === 0 ? total.label : null)}
             </td>)}
             {rowMenu && <td className={cn(ROW_MENU_STICKY_CLASS, 'bg-secondary')} />}

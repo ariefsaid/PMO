@@ -36,6 +36,7 @@ export const SEARCH_SURFACE_MODULES = {
   'purchase-picker': ['finance', 'journals', 'procurement'],
   'receiving-order-picker': 'stock',
   'rate-item-picker': 'projects',
+  'reference-document-picker': 'stock',
   'sales-invoice-picker': 'incomingPayments',
   'sales-item-picker': 'time_and_materials',
   'site-report-work-order-picker': 'site-reports',

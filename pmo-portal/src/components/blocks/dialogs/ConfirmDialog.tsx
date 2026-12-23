@@ -48,6 +48,8 @@ export interface ConfirmDialogProps {
   confirmDisabled?: boolean;
   /** Put the safe cancel action before confirm in the mobile sheet. */
   cancelFirstOnMobile?: boolean;
+  /** Phone only: Cancel and the confirm sit side by side at the right, as on a wide screen, instead of stacked at full width. */
+  actionsInlineOnMobile?: boolean;
   /** Where focus lands on open: Cancel (default, the safe choice) or a field the dialog hosts (ReasonDialog's reason box). */
   initialFocus?: () => HTMLElement | null;
   /** Consumer-owned focus destination if the opener is removed while the dialog is open. */
@@ -81,6 +83,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   error,
   confirmDisabled = false,
   cancelFirstOnMobile = false,
+  actionsInlineOnMobile = false,
   initialFocus,
   restoreFocusFallback,
   onConfirm,
@@ -140,7 +143,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     onCancel();
   };
 
-  const buttonClass = isDesktop ? 'touch-target' : 'touch-target h-11 w-full text-control';
+  const buttonClass = isDesktop ? 'touch-target' : actionsInlineOnMobile ? 'touch-target h-11 text-control' : 'touch-target h-11 w-full text-control';
   const cancelButton = (
     <Button
       ref={setCancelRef}
@@ -213,14 +216,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               <FieldError id={errorId} className="mt-3">{error}</FieldError>
             </div>
             <div className={overlayFooterClassName}>
-              <div data-testid="confirm-action-row" className={cn('flex gap-2', !isDesktop && 'w-full flex-col')}>
+              <div data-testid="confirm-action-row" className={cn('flex gap-2', !isDesktop && (actionsInlineOnMobile ? 'w-full justify-end' : 'w-full flex-col'))}>
                 {isDesktop ? (
                   <>
                     {cancelButton}
                     {confirmButton}
                   </>
                 ) : (
-                  cancelFirstOnMobile ? (
+                  cancelFirstOnMobile || actionsInlineOnMobile ? (
                     <>
                       {cancelButton}
                       {confirmButton}

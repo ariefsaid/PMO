@@ -2,9 +2,53 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 import { RecordHeader, RecordHeaderIcon } from '../RecordHeader';
+import { MemoryRouter, Link } from 'react-router';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 describe('RecordHeader', () => {
+  it('puts the end control at the right of the facts when no held line is drawn, with no line of its own', () => {
+    render(<RecordHeader name="C" status="Klien" stats={[{ label: 'Kontak', value: '2' }]} holderEnd={<button>Riwayat</button>} />);
+    const facts = screen.getByText('Kontak').closest('[data-layout-ignore]')!;
+    expect(facts.parentElement).toContainElement(screen.getByRole('button', { name: 'Riwayat' }));
+    expect(screen.getByRole('button', { name: 'Riwayat' }).parentElement).toHaveClass('shrink-0');
+  });
+
+  it('places a ready-made facts row after the held line, and leaves the single dot to the pill', () => {
+    render(<RecordHeader name="P" status={<span data-slot="badge">Berjalan</span>} holder={<p>Held by A</p>} factsRow={<div>Facts here</div>} />);
+    const held = screen.getByText('Held by A');
+    const facts = screen.getByText('Facts here');
+    expect(held.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('Berjalan').parentElement?.className).not.toContain('before:rounded-full');
+  });
+
+  it('lets a long fact take the whole row on a phone and stay one column on a wide screen', () => {
+    render(<RecordHeader name="WO" status="Draft" stats={[{ label: 'Project', value: 'A long project name', wide: true }, { label: 'Client', value: 'ACME' }]} />);
+    const wide = screen.getByText('Project').parentElement!;
+    expect(wide).toHaveClass('max-sm:col-span-full');
+    expect(screen.getByText('Client').parentElement).not.toHaveClass('max-sm:col-span-full');
+  });
+
+  it('docks the primary on a phone and leaves the menu at the top', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+    try {
+      render(<RecordHeader name="Draft" status="Draft" dockPrimaryOnMobile primaryAction={<button>Issue</button>} menuItems={[{ key: 'cancel', label: 'Cancel', onSelect: vi.fn(), danger: true }]} />);
+      expect(screen.getByTestId('record-mobile-primary')).toContainElement(screen.getByRole('button', { name: 'Issue' }));
+      expect(screen.getByTestId('record-header-actions')).toContainElement(screen.getByRole('button', { name: 'More actions' }));
+    } finally { window.matchMedia = original; }
+  });
+
+  it('sizes a docked link primary for the phone action bar', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+    try {
+      render(<MemoryRouter><RecordHeader name="Pump" status="Owned" dockPrimaryOnMobile primaryAction={<Link to="/equipment/availability">Availability</Link>} /></MemoryRouter>);
+      const bar = screen.getByTestId('record-mobile-primary');
+      expect(bar).toContainElement(screen.getByRole('link', { name: 'Availability' }));
+      expect(bar).toHaveClass('[&_a]:min-h-11', '[&_a]:w-full');
+    } finally { window.matchMedia = original; }
+  });
+
   it('renders a quiet decorative icon for a record identity', () => {
     const { container } = render(<RecordHeaderIcon variant="quiet">C</RecordHeaderIcon>);
     expect(container.firstElementChild).toHaveClass('size-8', 'rounded-md', 'border', 'bg-card');
@@ -207,5 +251,10 @@ describe('RecordHeader', () => {
     const amount = screen.getByText('$244.50');
     expect(amount).toHaveAttribute('data-figure-tier', 'header');
     expect(amount).toHaveClass('text-group', 'font-semibold', 'tabular-nums');
+  });
+
+  it('puts the end link on its own line above the facts on a phone when no held line carries it', () => {
+    render(<RecordHeader name="C" status={null} stats={[{ label: 'Email', value: 'a@b.c' }]} holderEnd={<button type="button">History</button>} />);
+    expect(screen.getByRole('button', { name: 'History' }).parentElement?.parentElement?.className).toContain('max-sm:flex-col-reverse');
   });
 });

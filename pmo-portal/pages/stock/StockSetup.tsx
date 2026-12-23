@@ -1,9 +1,11 @@
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import { ToolbarPanel, ToolbarRow } from '@/src/components/templates/ToolbarRow';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
+import { unitCostFieldText } from '@/src/lib/stockFormat';
 import { stockUnitName } from '@/src/lib/i18n/stockUnitLabel';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -48,6 +50,7 @@ import type {
 import { type Column, type RowMenuItem } from '@/src/components/templates/table';
 import { RowMenu } from '@/src/components/templates/table/RowMenu';
 import { SettingsRecordList } from '@/src/components/templates/table/SettingsRecordList';
+import { normalizeTypedDecimal } from '@/src/lib/format';
 type Tab = 'units' | 'warehouses';
 type Table = 'stock_units' | 'stock_warehouses';
 const TABLE: Record<Tab, Table> = { units: 'stock_units', warehouses: 'stock_warehouses' };
@@ -360,6 +363,7 @@ interface Values { code: string; name: string; wholeOnly: boolean; kind: 'centra
 
 const MasterFormModal: React.FC<FormProps> = ({ which, row, projects, onClose, onDone }) => {
   const { t } = useTranslation('stock');
+  React.useEffect(() => { safeTrack(() => trackJobStarted('ADM-4')); }, []);
   const m = useStockMasterMutations();
   const vendors = useCompanyOptions({ enabled: which === 'warehouses' }, 'Vendor');
   const errorCopy = useErrorCopy();
@@ -372,14 +376,14 @@ const MasterFormModal: React.FC<FormProps> = ({ which, row, projects, onClose, o
     const e: Partial<Record<keyof Values, string>> = {};
     if (!v.code.trim()) e.code = t(`setup.form.${k}.codeRequired`);
     if (!v.name.trim()) e.name = t(`setup.form.${k}.nameRequired`);
-    if (which === 'warehouses' && v.cover.trim() && !/^\d+(\.\d{1,2})?$/.test(v.cover.trim())) e.cover = t('setup.form.warehouse.coverInvalid');
+    if (which === 'warehouses' && v.cover.trim() && !/^\d+(\.\d{1,2})?$/.test(normalizeTypedDecimal(v.cover.trim(), 2) ?? '?')) e.cover = t('setup.form.warehouse.coverInvalid');
     return e;
   };
   const form = useEntityForm<Values>({
     initialValues: {
       code: row ? (row as { code: string }).code : '', name: row ? (row as { name: string }).name : '',
       wholeOnly: unitRow?.whole_only ?? false, kind: (whRow?.kind as Values['kind'] | undefined) ?? 'site', projectId: whRow?.project_id ?? '', vendorCompanyId: whRow?.vendor_company_id ?? '',
-      cover: whRow?.cover_value == null ? '' : String(whRow.cover_value),
+      cover: whRow?.cover_value == null ? '' : unitCostFieldText(String(whRow.cover_value)),
     },
     validate,
     idPrefix: `stock-${k}-form`,
@@ -403,9 +407,10 @@ const MasterFormModal: React.FC<FormProps> = ({ which, row, projects, onClose, o
           const input: StockUnitInput = { code: v.code, name: v.name, wholeOnly: v.wholeOnly };
           if (row) await m.updateUnit.mutateAsync({ id: row.id, input }); else await m.createUnit.mutateAsync(input);
         } else {
-          const input: StockWarehouseInput = { code: v.code, name: v.name, kind: v.kind, projectId: v.kind === 'vendor' ? null : v.projectId || null, coverValue: v.cover.trim() ? v.cover.trim() : null, ...(v.kind === 'vendor' ? { vendorCompanyId: v.vendorCompanyId || null } : whRow?.kind === 'vendor' ? { vendorCompanyId: null } : {}) };
+          const input: StockWarehouseInput = { code: v.code, name: v.name, kind: v.kind, projectId: v.kind === 'vendor' ? null : v.projectId || null, coverValue: v.cover.trim() ? normalizeTypedDecimal(v.cover.trim(), 2) : null, ...(v.kind === 'vendor' ? { vendorCompanyId: v.vendorCompanyId || null } : whRow?.kind === 'vendor' ? { vendorCompanyId: null } : {}) };
           if (row) await m.updateWarehouse.mutateAsync({ id: row.id, input }); else await m.createWarehouse.mutateAsync(input);
         }
+        safeTrack(() => trackJobDone('ADM-4'));
         onDone(isEdit);
       } catch (err) {
         setSaveError(errorCopy(err, isEdit ? 'update' : 'create'));

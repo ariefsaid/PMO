@@ -29,6 +29,17 @@ describe('buildSettingsPaletteItems (AC-OSM-034)', () => {
     expect(navigate).toHaveBeenCalledWith('/administration/all-settings');
   });
 
+  it.each([
+    ['setupWorkflows', 'setup-workflows'],
+    ['purchaseTypes', 'purchase-types'],
+    ['materialRequests', 'material-requests'],
+  ])('opens the Administration editor for %s', (key, section) => {
+    const navigate = vi.fn();
+    const items = buildSettingsPaletteItems(tEn, instance, 'Admin', navigate);
+    items.find((item) => item.id === `setting-${key}`)!.run();
+    expect(navigate).toHaveBeenCalledWith(`/administration/${section}`);
+  });
+
   it('matches by the English name and by the Bahasa name whichever language the interface is in', () => {
     const inEnglish = buildSettingsPaletteItems(tEn, instance, 'Admin', vi.fn()).find((i) => i.id === 'setting-crewLoans')!;
     expect(inEnglish.title).toBe('Crew loans');
@@ -53,7 +64,7 @@ describe('buildSettingsPaletteItems (AC-OSM-034)', () => {
     expect(entry.title).toBe(siteReportId.revenue.qsAccess);
     expect(entry.searchCodes).toEqual([siteReportEn.revenue.qsAccess, siteReportId.revenue.qsAccess]);
     entry.run();
-    expect(navigate).toHaveBeenCalledWith('/administration/projects');
+    expect(navigate).toHaveBeenCalledWith('/administration/projects#projects-site');
     const qsAccessLevel = baseLevelOf('quantity_surveyor');
     expect(qsAccessLevel).toBe('Engineer');
     expect(buildSettingsPaletteItems(tEn, instance, qsAccessLevel ?? undefined, vi.fn()).map((i) => i.id)).not.toContain('setting-qsReportRevenue');
@@ -67,4 +78,15 @@ describe('buildSettingsPaletteItems (AC-OSM-034)', () => {
     expect(buildSettingsPaletteItems(tEn, instance, 'Engineer', vi.fn())).toEqual([]);
     expect(buildSettingsPaletteItems(tEn, instance, undefined, vi.fn())).toEqual([]);
   });
+});
+
+it.each([
+  ['dsrStockIssue', '/administration/stock-transfers'],
+  ['equipmentPlan', '/administration/equipment-plan'],
+  ['equipmentTargets', '/administration/equipment-targets'],
+])('opens the section editor for %s from the Admin palette', (key, path) => {
+  const navigate = vi.fn();
+  const items = buildSettingsPaletteItems(tEn, instance, 'Admin', navigate);
+  items.find(item => item.id === 'setting-' + key)!.run();
+  expect(navigate).toHaveBeenCalledWith(path);
 });

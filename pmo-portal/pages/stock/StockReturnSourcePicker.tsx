@@ -50,7 +50,7 @@ export const StockReturnSourcePicker: React.FC<Props> = ({ label, projectId, val
   const row = picked?.id === value ? picked : chosen.data?.find((r) => r.id === value) ?? null;
   const missing = Boolean(value) && !row && !chosen.isError && !chosen.isPending && !chosen.isFetching;
   const selectedOption = !value ? null : row ? issueLineOption(row)
-    : { value, label: chosen.isError ? t('form.sourceLoadFailed', 'This issue line could not be loaded')
+    : { value, label: chosen.isError ? t('form.sourceLoadFailed', 'This issue line could not be loaded.')
       : missing ? t('form.sourceMissing', 'This issue line is no longer available') : t('form.sourceLoading', 'Loading issue line…') };
   const noneAtAll = !search && found.isSuccess && rows.length === 0 && !found.hasNextPage;
 

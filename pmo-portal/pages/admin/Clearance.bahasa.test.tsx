@@ -50,7 +50,8 @@ describe('Clearance in Bahasa', () => {
   it('translates the section', async () => {
     wrap(<Clearance />);
     expect(await screen.findByText('Belum ada butir daftar periksa')).toBeInTheDocument();
-    expect(screen.getByText('Tambah butir')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Atur butir daftar periksa' })).toHaveAttribute('href', '/administration/site-clearance');
+    expect(screen.queryByText('Tambah butir')).not.toBeInTheDocument();
   });
   it('translates the person checklist', async () => {
     wrap(<PersonClearance />, '/administration/clearance/p1');

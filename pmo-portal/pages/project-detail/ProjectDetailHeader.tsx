@@ -1,4 +1,5 @@
 import { InsetSection } from '@/src/components/blocks/RecordSection';
+import { useTaxTreatmentOptions } from '@/src/hooks/useTaxTreatmentOptions';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -17,8 +18,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
-import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn/popover';
-import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { Popover, PopoverContent } from '@/src/components/shadcn/popover';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -35,8 +35,6 @@ import { projectVatRefusal } from '@/src/lib/projectVatRefusal';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { currencySymbol, formatCurrency, formatDay, formatMoneyInputValue, formatNumber, parseMoneyInputAtScale } from '@/src/lib/format';
 import {
-  TAX_TREATMENT_OPTIONS,
-  TAX_TREATMENT_PLACEHOLDER,
   CONTRACT_TAX_REQUIRED_HINT,
 } from '@/src/lib/taxTreatment';
 import type { ProjectWithRefs, TaxTreatment } from '@/src/lib/db/projects';
@@ -46,8 +44,6 @@ import { OtherCurrencyCommitments } from './OtherCurrencyCommitments';
 import { ON_HAND_STATUSES, projectStatusGroup } from '@/src/lib/db/projectTransitions';
 import { projectIconColor } from '../../components/projects';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
-import { useOrgToday } from '@/src/hooks/useOrgToday';
-import { projectLateDays } from '@/src/lib/projects/projectHealth';
 
 const ProjectStatusControl = React.lazy(() => import('../../components/ProjectStatusControl'));
 const ProjectErpLink = React.lazy(() => import('./ProjectErpLink').then((m) => ({ default: m.ProjectErpLink })));
@@ -113,12 +109,20 @@ export interface ProjectDetailHeaderProps {
   /** Place compact canonical budget figures beside the desktop project facts when the page owns that row. */
   /** Increment to open the contract-value editor from elsewhere on the page. */
   editValueRequest?: number;
+  /** Opens the phase planner on the Overview; absent on a deal, which has no running phases. */
+  onUpdatePhases?: () => void;
+  /** The project's incident register, offered in the header menu when the organisation has incidents. */
+  incidentsHref?: string;
+  /** Who holds the record now, from the data the page reads. Omit when no one is named. */
+  holder?: React.ReactNode;
   /** Extra quiet action beside Edit (the Activity drawer button). */
   secondaryAction?: React.ReactNode;
   /** Existing project detail content mounted from the header's single overflow menu. */
   menuContent?: React.ReactNode;
   /** The key-facts row (manager, dates, progress, updated), rendered inside the header band. */
   facts?: React.ReactNode;
+  /** Existing phone-only facts which are loaded on opening project details. */
+  detailsFacts?: React.ReactNode;
 }
 
 interface FinancialSummaryProps extends Pick<ProjectDetailHeaderProps, 'project' | 'committedSpend' | 'committedOtherCurrencies' | 'commitmentSource' | 'ledgerBasis' | 'commitmentPending' | 'commitmentError'> {
@@ -241,6 +245,8 @@ const ProjectFinancialSummary: React.FC<FinancialSummaryProps> = ({
         }]
       : []),
     { label: t('projectDetail.header.tile.actual', 'Actual'), value: actualFigure,
+      loading: moneyPosition.headlineState === 'loading',
+      error: financeQuery.isError && moneyPosition.headlineState === 'unavailable', onRetry: () => { void financeQuery.refetch(); }, retrying: financeQuery.isFetching,
       sub: actualPosition.complete
         ? <>{actualCoverage}{actualPosition.asOf && <span className="block">{t('uxs01.updated', 'Updated {{date}}', { date: formatDay(actualPosition.asOf) })}</span>}
           {attributedActual && actualPosition.currency && <span className="block" data-testid="actual-attributed-note">
@@ -305,9 +311,13 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   primaryAction,
   compact = false,
   editValueRequest = 0,
+  onUpdatePhases,
+  incidentsHref,
+  holder,
   secondaryAction,
   menuContent,
   facts,
+  detailsFacts,
 }) => {
   const { t } = useTranslation('project');
 
@@ -317,10 +327,10 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   const { archive, remove, setContractValue } = useProjectMutations();
   const navigate = useNavigate();
   const isDesktopHeader = useIsDesktop();
-  const showInlineFacts = useIsDesktop(640);
+  const phone = !useIsDesktop(640);
   const detailsPopupRef = useRef<HTMLDivElement>(null);
-  // Below this width the actions leave the name too little room beside its status, so the status drops under the name.
-  const isWideHeader = useIsDesktop(1280);
+  const headerAnchorRef = useRef<HTMLDivElement>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   // The page's state verb (Raise invoice, Chase payment) can render nothing: only a button that is actually
   // there takes the one filled slot; otherwise Edit does.
@@ -329,12 +339,12 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   useEffect(() => {
     const slot = primarySlotRef.current;
     if (!slot) { setPrimaryRendered(false); return; }
-    const check = () => setPrimaryRendered(slot.querySelector('button') !== null);
+    const check = () => setPrimaryRendered(slot.querySelector('button, [data-testid=primary-action]') !== null);
     check();
     const observer = new MutationObserver(check);
     observer.observe(slot, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, [primaryAction]);
+  }, [primaryAction, isDesktopHeader]);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   // contract_value inline-edit state.
@@ -371,6 +381,9 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // figures live in the DealBand (Value / Win probability / Weighted) instead.
   const group = projectStatusGroup(project.status as never);
   const isDelivery = group === 'onHand' || group === 'internal';
+  // QA PMO-012: a lead's value is an estimate. The same editor and database rule change it; only the words differ.
+  const isLead = group === 'pipeline';
+  const taxTreatmentOptions = useTaxTreatmentOptions();
 
   // D15 (OD-W5-C3-A): delivery-forward roles (Engineer) have the finance strip and SoD row
   // relocated to the Overview "Financial summary" aside. Finance-forward roles (Admin·Exec·Finance·PM)
@@ -401,7 +414,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // an overflow-hidden box, so the dot of whichever item starts a line falls in the clipped gutter.
   const identityItem = 'relative min-w-0 break-words pl-4 before:absolute before:left-[5px] before:text-muted-foreground before:content-["·"]';
   const identityLine = customerName ? (
-    <span data-testid="project-identity-line" className="block min-w-0 overflow-hidden text-control text-foreground">
+    <span data-testid="project-identity-line" className="block min-w-0 overflow-hidden text-control text-muted-foreground">
       <span className="-ml-4 flex min-w-0 flex-wrap items-baseline">
         {customerName && (
           <span title={customerName} className={identityItem}>
@@ -465,6 +478,11 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     if (editValueRequest > 0) beginValueEdit();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a request counter, not a dependency
   }, [editValueRequest]);
+  // The request comes from further down the page: focus brings the editor into view.
+  const valueEditorRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (valueEditing && editValueRequest > 0) valueEditorRef.current?.querySelector('input')?.focus();
+  }, [valueEditing, editValueRequest]);
 
   const cancelValueEditNow = () => {
     setValueEditing(false);
@@ -511,7 +529,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     try {
       await setContractValue.mutateAsync({ id: project.id, ...next });
       toast(
-        t('projectDetail.header.toast.contractValueUpdated', 'Contract value updated'),
+        isLead ? t('projectDetail.header.estimatedValueUpdated', 'Estimated value updated') : t('projectDetail.header.toast.contractValueUpdated', 'Contract value updated'),
         formatCurrency(next.value, project.currency),
         'success',
       );
@@ -565,7 +583,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     }
   };
 
-  const canChangeValue = isDelivery && canEditValue && isFinanceForward;
+  const canChangeValue = (isDelivery || isLead) && canEditValue && isFinanceForward;
   // Compact/drawer header: the same quiet lock-icon button as the full header's Contract tile
   // (ux/1110 option C — accessible name only, no visible words), in the action row.
   const showCompactContractLock = compact && isDelivery && isOnHand && isFinanceForward && !canEditValue && !valueEditing;
@@ -581,39 +599,43 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // The state's own verb (Raise invoice, Chase payment) is the primary action when the page offers one;
   // otherwise Edit is. Edit stays one click away either way.
   // Phone keeps the header to one row: Edit moves into the menu there.
-  const editInMenu = canEdit && ((compact && !isDesktopHeader) || primaryRendered);
+  // A delivery project's own verb is "Update phases" (owner, 2026-12-23): it takes the filled slot, and Edit the menu.
+  const phasesButton = canEdit && onUpdatePhases && !primaryRendered ? (
+    <Button variant="primary" size="sm" className="touch-target w-full sm:w-auto" onClick={onUpdatePhases}>
+      <Icon name="pencil" />{t('projectDetail.delivery.manage', 'Update phases')}
+    </Button>
+  ) : undefined;
+  const editInMenu = canEdit && (primaryRendered || Boolean(onUpdatePhases) || (compact && phone));
   const editButton = canEdit && !editInMenu ? (
-    <Button variant="outline" size="sm" className="touch-target" onClick={onEditProject}>
+    <Button variant="primary" size="sm" className="touch-target" onClick={onEditProject}>
       <Icon name="pencil" />{t('projectDetail.header.action.edit', 'Edit')}
     </Button>
   ) : undefined;
-  const primarySlot = primaryAction ? <span ref={primarySlotRef} className="inline-flex">{primaryAction}</span> : null;
-  const headerPrimary = primarySlot ?? editButton;
-  const extraEdit = primaryAction ? editButton : undefined;
+  // Keep the state action mounted even when it resolves to nothing, so the fallback can change with its reads.
+  const headerPrimary = primaryAction ? <><span ref={primarySlotRef} className="inline-flex w-full sm:w-auto">{primaryAction}</span>{phasesButton ?? editButton}</> : phasesButton ?? editButton;
   const menuItems: RecordMenuItem[] = [
     ...(compact ? [{ key: 'copy-link', label: t('projectDetail.header.copyLink', 'Copy link'), onSelect: () => void copyProjectLink() }] : []),
+    ...(canEdit && onUpdatePhases && primaryRendered ? [{ key: 'phases', label: t('projectDetail.delivery.manage', 'Update phases'), onSelect: onUpdatePhases }] : []),
     ...(editInMenu ? [{ key: 'edit', label: t('projectDetail.header.action.edit', 'Edit'), onSelect: () => onEditProject?.() }] : []),
-    ...(compact && canChangeValue ? [{ key: 'change-value', label: t('projectDetail.header.changeContractValue', 'Change contract value'), onSelect: () => beginValueEdit() }] : []),
+    ...(compact && (menuContent || (canViewMoney && project.tax_treatment) || showCompactContractLock) ? [{ key: 'details', label: t('projectDetail.header.projectDetails', 'Project details'), onSelect: () => setDetailsOpen(true) }] : []),
+    ...(compact && canChangeValue ? [{ key: 'change-value', label: isLead ? t('projectDetail.header.changeEstimatedValue', 'Edit estimated value') : t('projectDetail.header.changeContractValue', 'Change contract value'), onSelect: () => beginValueEdit() }] : []),
+    ...(incidentsHref ? [{ key: 'incidents', label: t('projectDetail.projectIncidents', 'Project incidents'), onSelect: () => navigate(incidentsHref) }] : []),
     ...(canArchive ? [{ key: 'archive', label: t('projectDetail.header.action.archive', 'Archive'), onSelect: () => setArchiveOpen(true) }] : []),
     ...(canDelete ? [{ key: 'delete', label: t('projectDetail.header.action.delete', 'Delete'), onSelect: () => setDeleteOpen(true), danger: true }] : []),
   ];
   const taxLabel = canViewMoney && project.tax_treatment;
-  const orgToday = useOrgToday();
-  // The Projects list's "late" reads this same rule (projectLateDays).
-  const pastEndDays = projectLateDays(project, orgToday);
-  const phoneLockNote = compact && !isDesktopHeader && showCompactContractLock;
+  const phoneLockNote = showCompactContractLock;
   const hasDetails = compact && Boolean(menuContent || taxLabel || phoneLockNote);
   // Focus the details surface on opening, so its first fact does not automatically open a nested tooltip.
   // Tab still reaches each fact and control; Escape dismisses the details and restores its trigger.
   // The project's codes, status control and accounting link: a Base UI popover, not part of the action menu.
   const detailsPanel = hasDetails ? (
-    <Popover>
-      <PopoverTrigger className={`${buttonClasses('ghost', 'sm', 'touch-target')} shrink-0 whitespace-nowrap`}>
-        <Icon name="info" />
-        {t('projectDetail.header.projectDetails', 'Project details')}
-      </PopoverTrigger>
-      <PopoverContent ref={detailsPopupRef} initialFocus={detailsPopupRef} align="end" className="max-h-[min(80vh,36rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto p-1">
-        {!isDesktopHeader && facts && <div className="border-b border-border px-3 py-3">{facts}</div>}
+    <Popover open={detailsOpen} onOpenChange={(open) => {
+      setDetailsOpen(open);
+      if (!open) requestAnimationFrame(() => headerAnchorRef.current?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')?.focus());
+    }}>
+      <PopoverContent anchor={headerAnchorRef} ref={detailsPopupRef} initialFocus={detailsPopupRef} align="end" className="max-h-[min(80vh,36rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto p-1">
+        {detailsFacts && <div className="border-b border-border px-3 py-3">{detailsFacts}</div>}
         {menuContent && (
           <>
             <div id="project-menu-details" className="border-b border-border px-2 py-3">{menuContent}</div>
@@ -647,51 +669,15 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     </Popover>
   ) : undefined;
   const statusPill = <StatusPill record="project" state={status} />;
-  const statusWithEndDate = (
-    <span className="flex min-w-0 flex-wrap items-center gap-2">
-      {statusPill}
-      {pastEndDays !== null && pastEndDays > 0 && (
-        <StatusPill variant="warn">{t('projectDetail.header.pastEnd', { count: pastEndDays, defaultValue_one: '{{count}} day past end date', defaultValue_other: '{{count}} days past end date' })}</StatusPill>
-      )}
-    </span>
-  );
-  // The name leads the card on every width (no top bar carries it). Where the row is too narrow for the name
-  // beside its status, the status tags drop under the name; the identity and facts lines follow in that order.
-  const onPhone = compact && !isDesktopHeader;
-  const statusUnderName = compact && !isWideHeader;
-  const compactLock = showCompactContractLock && !onPhone ? (
-        <button type="button" title={t('projectDetail.header.contractLocked', 'Contract value is locked for your role')} aria-label={t('projectDetail.header.contractLocked', 'Contract value is locked for your role')} aria-expanded={lockReasonOpen}
-          aria-controls="contract-value-lock-reason" onClick={() => setLockReasonOpen(open => !open)}
-          className="grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          <Icon name="lock" className="size-3.5" />
-        </button>
-  ) : null;
-  // One band (#design-1115): [status tags], identity line and facts line sit under the name, inside the header.
-  // Phone: Project details sits at the end of the identity line (no row of its own), and the lock's words live inside it.
-  const compactMeta = (
-    <div className="flex min-w-0 flex-col gap-1">
-      {statusUnderName && statusWithEndDate}
-      {onPhone && detailsPanel ? (
-        <span className="flex w-full items-center justify-between gap-2">
-          {identityLine}
-          <span className="-my-3 -mr-1.5 ml-auto shrink-0">{detailsPanel}</span>
-        </span>
-      ) : identityLine}
-      {showInlineFacts && <div className="max-sm:hidden">{facts}</div>}
-    </div>
-  );
-  const actions = compact ? (
-    <>
-      {secondaryAction}
-      {!onPhone && detailsPanel}
-      {!onPhone && compactLock}
-      {extraEdit}
-    </>
-  ) : extraEdit;
-
+  // The days past the end date sit under the project's dates in the facts row, not in a second pill.
+  const statusWithEndDate = statusPill;
+  const compactMeta = <div className="flex min-w-0 flex-col gap-1">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && !(phone && !facts) && <span>{orderReference}</span>}</div>
+  </div>;
   /** Existing explicit editor + role explanation; the idle value lives only in the metric. */
-  const sodRow = isDelivery ? (
+  const sodRow = isDelivery || (isLead && canEditValue) ? (
     <div
+      ref={valueEditorRef}
       data-testid="contract-value-sod"
       className={`flex flex-wrap items-center gap-3 ${valueEditing ? 'py-1' : ''}`}
     >
@@ -699,7 +685,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         <div className="flex flex-wrap items-end gap-2">
           <div className="w-[180px]">
             <NumberField
-              label={t('projectDetail.header.contractValue', 'Contract value')}
+              label={isLead ? t('projectDetail.header.estimatedValue', 'Estimated value') : t('projectDetail.header.contractValue', 'Contract value')}
               prefix={currencySymbol(project.currency)}
               value={valueDraft}
               onChange={setValueDraft}
@@ -717,8 +703,8 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
               label={t('projectDetail.header.taxTreatment', 'Tax treatment')}
               value={taxTreatmentDraft}
               onChange={setTaxTreatmentDraft}
-              placeholder={TAX_TREATMENT_PLACEHOLDER}
-              options={TAX_TREATMENT_OPTIONS}
+              placeholder={taxTreatmentOptions.placeholder}
+              options={taxTreatmentOptions.options}
               data-testid="contract-tax-treatment"
             />
           </div>
@@ -777,7 +763,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
             disabled={stagedValue === null}
             loading={setContractValue.isPending}
           >
-            {t('projectDetail.header.action.save', 'Save')}
+            {isLead ? t('projectDetail.header.saveEstimate', 'Save estimate') : t('projectDetail.header.action.save', 'Save')}
           </Button>
           <Button variant="ghost" size="sm" onClick={cancelValueEdit}>
             {t('projectDetail.header.action.cancel', 'Cancel')}
@@ -787,7 +773,9 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
               data-testid="contract-tax-required-hint"
               className="basis-full text-sm text-muted-foreground"
             >
-              {CONTRACT_TAX_REQUIRED_HINT}
+              {isLead
+                ? t('projectDetail.header.estimateTaxHint', 'State the tax treatment and the tax amount for this estimate. Enter 0 if there is no tax.')
+                : t('common:projectForm.taxRequiredHint', CONTRACT_TAX_REQUIRED_HINT)}
             </p>
           )}
         </div>
@@ -806,32 +794,29 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
 
   return (
     <>
-      <RecordHeader
+      <div ref={headerAnchorRef}><RecordHeader
         clampNameOnMobile
         // The header's text starts on the panels' inset (one left edge), as on the claim record.
         panelInset
         icon={compact ? null : (projectDisplayName(project).trim().charAt(0) || '•').toUpperCase()}
         iconColor={projectIconColor()}
         name={<span title={project.name}>{projectDisplayName(project)}</span>}
-        recordNumber={project.code}
-        status={statusUnderName ? undefined : statusWithEndDate}
-        statusBelowMetaOnMobile
+        recordNumber={compact ? undefined : project.code}
+        status={statusWithEndDate}
         meta={compact ? compactMeta : plainMeta}
         metaFullWidth={compact}
-        actionsOnTitleRow={onPhone}
-        actions={actions}
+        actionsOnTitleRow
+        dockPrimaryOnMobile={compact}
+        mobilePrimaryHidden={compact && !primaryRendered && !phasesButton}
+        actions={compact ? undefined : secondaryAction}
         primaryAction={headerPrimary}
         menuItems={menuItems}
         menuLabel={t('projectDetail.header.projectActions', 'Project actions')}
-      />
-
-      {showCompactContractLock && (
-        <div data-testid="contract-value-lock-lane" className="mb-1" hidden={!lockReasonOpen}>
-          <p id="contract-value-lock-reason" data-testid="contract-value-lock-reason" className="text-control text-muted-foreground">
-            {t('projectDetail.header.sodLockedNote', 'Once a project is won, the contract value is locked for your role. Only Executive or Finance can change it, and the change is recorded.')}
-          </p>
-        </div>
-      )}
+        holder={holder}
+        factsRow={compact ? facts : undefined}
+      /></div>
+      {detailsPanel}
+      {compact && secondaryAction}
 
       {/* UIP-006: one compact read strip, with the explicit edit/lock next to Contract.
           The editor and its confirm remain unchanged; no finance or authority changes. */}

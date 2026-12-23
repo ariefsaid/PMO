@@ -87,10 +87,10 @@ describe('Equipment availability screen', () => {
     expect(screen.getAllByText('Rows per page')).toHaveLength(1);
   });
   it('lets the person change the page size of the equipment list', async () => {
-    h.assets = Array.from({ length: 12 }, (_, i) => asset(`a${i}`, `EQU-${i}`));
+    h.assets = Array.from({ length: 26 }, (_, i) => asset(`a${i}`, `EQU-${i}`));
     renderPage();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rows per page' }), '10');
-    expect(screen.getByText('Showing 1 to 10 of 12')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rows per page' }), '25');
+    expect(screen.getByText('Showing 1 to 25 of 26')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next page' })).toBeEnabled();
   });
   it('shows an escalated machine before the others', () => {
@@ -207,12 +207,12 @@ describe('Equipment availability screen', () => {
 
   it('does not show an empty register when loading assets fails', () => {
     h.assets = []; h.assetsError = true; renderPage();
-    expect(screen.getByText("Couldn't load equipment")).toBeInTheDocument();
+    expect(screen.getByText('Equipment could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('No equipment yet')).not.toBeInTheDocument();
   });
   it('warns when status data could not be loaded', () => {
     h.statusError = true; renderPage();
-    expect(screen.getByText('Could not load statuses')).toHaveAttribute('role', 'alert');
+    expect(screen.getByText('Statuses could not be loaded.')).toHaveAttribute('role', 'alert');
   });
 
   it('shows a rented machine’s existing rate and dates before a change', async () => {
@@ -306,7 +306,7 @@ describe('Equipment availability next-page failure', () => {
   const failNext = () => { h.assets = Array.from({ length: 50 }, (_, i) => asset(`n${i}`, `EQU-N${i}`)); h.hasNext = true; h.continuationError = true; };
   it('keeps the loaded page usable and explains the interrupted continuation', () => {
     failNext(); renderPage();
-    expect(screen.getByText("Couldn't load more assets")).toBeInTheDocument();
+    expect(screen.getByText('More assets could not be loaded.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'EQU-N0' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Status of EQU-N0' })).toBeInTheDocument();
   });
@@ -345,4 +345,50 @@ describe('Equipment availability next-page failure', () => {
     expect(h.fetchNext).toHaveBeenCalledTimes(2);
   });
   it('does not retry by itself', () => { failNext(); renderPage(); expect(h.fetchNext).not.toHaveBeenCalled(); });
+});
+
+describe('E13 CF-EQ-1 and CF-EQ-2 job events', () => {
+  type Tap = { event: string; properties: Record<string, unknown> };
+  const tapWin = window as unknown as { __pmoAnalyticsTap?: Tap[] };
+  const jobTap = () => (tapWin.__pmoAnalyticsTap ?? []).filter((e) => e.event.startsWith('user_job_')).map((e) => `${e.event}:${e.properties.job_id}`);
+  beforeEach(async () => {
+    (await import('@/src/lib/analytics/jobs')).__resetJobsForTests();
+    tapWin.__pmoAnalyticsTap = [];
+  });
+
+  it('CF-EQ-1 starts at the first pick, once, and finishes when the bulk save resolves', async () => {
+    renderPage();
+    expect(jobTap()).toEqual(['user_job_started:CF-EQ-2']);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status of EQU-1' }), 'broken');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status of EQU-2' }), 'ready');
+    expect(jobTap()).toEqual(['user_job_started:CF-EQ-2', 'user_job_started:CF-EQ-1']);
+    await userEvent.click(screen.getByRole('button', { name: 'Save statuses' }));
+    await waitFor(() => expect(jobTap()).toContain('user_job_done:CF-EQ-1'));
+  });
+
+  it('CF-EQ-1 a second save in the same mount starts and finishes again', async () => {
+    renderPage();
+    for (const status of ['broken', 'ready']) {
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status of EQU-1' }), status);
+      await userEvent.click(screen.getByRole('button', { name: 'Save statuses' }));
+      await waitFor(() => expect(jobTap().filter((e) => e === 'user_job_done:CF-EQ-1')).toHaveLength(status === 'broken' ? 1 : 2));
+    }
+    expect(jobTap().filter((e) => e === 'user_job_started:CF-EQ-1')).toHaveLength(2);
+  });
+
+  it('CF-EQ-1 sends no done when the bulk save rejects', async () => {
+    h.bulk = vi.fn().mockRejectedValue(new Error('refused'));
+    renderPage();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status of EQU-1' }), 'broken');
+    await userEvent.click(screen.getByRole('button', { name: 'Save statuses' }));
+    await waitFor(() => expect(h.bulk).toHaveBeenCalledTimes(1));
+    expect(jobTap()).not.toContain('user_job_done:CF-EQ-1');
+  });
+
+  it('CF-EQ-2 (partly) finishes at the first change of the metric interval', async () => {
+    h.role = 'Finance';
+    renderPage();
+    await userEvent.selectOptions(screen.getByLabelText('Metric interval'), 'week');
+    expect(jobTap()).toEqual(['user_job_started:CF-EQ-2', 'user_job_done:CF-EQ-2']);
+  });
 });

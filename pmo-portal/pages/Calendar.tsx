@@ -132,7 +132,7 @@ const CalendarPage: React.FC = () => {
       {tasks.isError ? (
         <ListState
           variant="error"
-          title={t('error.title', 'Could not load the calendar')}
+          title={t('error.title', 'The calendar could not be loaded.')}
           sub={t('error.sub', 'Check your connection and try again.')}
           onRetry={() => void tasks.refetch()}
         />

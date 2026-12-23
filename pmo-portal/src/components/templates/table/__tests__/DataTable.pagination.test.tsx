@@ -90,4 +90,28 @@ describe('DataTable pagination (#843)', () => {
     await userEvent.keyboard('{Enter}');
     expect(onPageChange).toHaveBeenCalledWith(3);
   });
+
+  it('offers 25, 50 and 100 rows by default, keeping any caller size (E09-REQ-04)', () => {
+    const withSizes = (pageSizes?: number[]) => {
+      const view = render(
+        <DataTable rows={mk(10)} columns={columns} rowKey={(r: Row) => r.id}
+          total={120} pagination={{ page: 1, pageSize: 25, onPageChange: vi.fn(), onPageSizeChange: vi.fn(), ...(pageSizes ? { pageSizes } : {}) }} />,
+      );
+      const offered = within(screen.getByRole('combobox', { name: 'Rows per page' })).getAllByRole('option').map((o) => o.textContent);
+      view.unmount();
+      return offered;
+    };
+    expect(withSizes()).toEqual(['25', '50', '100']);
+    expect(withSizes([10, 25, 50])).toEqual(['10', '25', '50']);
+  });
+
+  it('shows visible Previous and Next text beside the accessible page names (E09-REQ-03)', () => {
+    renderPaged(3);
+    const nav = screen.getByRole('navigation', { name: 'Pagination' });
+    // The accessible name stays "Previous page"/"Next page" (Label in Name) while the visible word is Previous/Next.
+    expect(within(nav).getByRole('button', { name: 'Previous page' })).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: 'Next page' })).toBeInTheDocument();
+    expect(within(nav).getByText('Previous')).toBeInTheDocument();
+    expect(within(nav).getByText('Next')).toBeInTheDocument();
+  });
 });

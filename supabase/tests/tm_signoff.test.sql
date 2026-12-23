@@ -57,7 +57,6 @@ insert into timesheet_entries (org_id, timesheet_id, project_id, entry_date, hou
   ('15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000d5', '15140000-0000-0000-0000-0000000000c1', '2026-10-12', 8);
 -- Week of 2 Nov: four days, assembled in different claims below.
 insert into timesheet_entries (id, org_id, timesheet_id, project_id, entry_date, hours) values
-  ('15140000-0000-0000-0000-000000000e10', '15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000da', '15140000-0000-0000-0000-0000000000c1', '2026-11-03', 8),
   ('15140000-0000-0000-0000-000000000e11', '15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000da', '15140000-0000-0000-0000-0000000000c1', '2026-11-04', 8),
   ('15140000-0000-0000-0000-000000000e12', '15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000da', '15140000-0000-0000-0000-0000000000c1', '2026-11-05', 8),
   ('15140000-0000-0000-0000-000000000e13', '15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000da', '15140000-0000-0000-0000-0000000000c1', '2026-11-06', 8);
@@ -73,6 +72,10 @@ insert into project_documents (id, org_id, project_id, category, title, status, 
 insert into work_orders (id, org_id, project_id, title, status, wo_number, order_value, tax_treatment, tax_amount, currency) values
   ('15140000-0000-0000-0000-0000000000f3', '15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000c1', 'TM WO small', 'Issued', 'WO-TM-3', 5000000, 'exclusive', 0, 'IDR'),
   ('15140000-0000-0000-0000-0000000000f4', '15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000c1', 'TM WO large', 'Issued', 'WO-TM-4', 10000000, 'exclusive', 0, 'IDR');
+
+-- The sign-off race edits this hour after assembly. Attribute it to an issued order from the start.
+insert into timesheet_entries (id, org_id, timesheet_id, project_id, entry_date, hours, work_order_id) values
+  ('15140000-0000-0000-0000-000000000e10', '15140000-0000-0000-0000-0000000000a1', '15140000-0000-0000-0000-0000000000da', '15140000-0000-0000-0000-0000000000c1', '2026-11-03', 8, '15140000-0000-0000-0000-0000000000f4');
 
 -- A work-order quality document also serves later time-and-materials claims.
 insert into project_documents (id, org_id, project_id, category, title, status, author_id, file_path)

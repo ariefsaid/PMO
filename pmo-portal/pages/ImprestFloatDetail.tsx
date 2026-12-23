@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import { orgToday } from '@/src/lib/checklistDue';
 import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import { ReturnedBanner } from '@/src/components/blocks/ReturnedBanner';
@@ -6,7 +7,9 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useQueueBack } from '@/src/hooks/useRowReturn';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
-import { RecordHeader } from '@/src/components/templates/RecordHeader';
+import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
+import { RecordHolderLine } from '@/src/components/templates/RecordHolderLine';
+import { metaLine } from '@/src/lib/ui/metaLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordDateActivity } from '@/src/components/blocks/ActivityPanel';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
@@ -15,7 +18,7 @@ import { TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
-import { Figure as MoneyFigure } from '@/src/components/blocks/figures';
+import { Figure as MoneyFigure, StatTiles } from '@/src/components/blocks/figures';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useAuth } from '@/src/auth/useAuth';
@@ -52,14 +55,6 @@ type Dialog =
   | { kind: 'count' }
   | null;
 const REP_TO = { approveReplenishment: 'Approved', rejectReplenishment: 'Rejected', payReplenishment: 'Paid', cancelReplenishment: 'Cancelled' } as const;
-
-const PositionFigure: React.FC<{ label: string; value: React.ReactNode; id: string; lead?: boolean; note?: React.ReactNode }> = ({ label, value, id, lead, note }) => (
-  <div data-testid={`figure-${id}`} className={lead ? 'col-span-full' : 'max-sm:last:col-span-2'}>
-    <dt className={lead ? 'text-control font-medium text-foreground' : 'text-control text-muted-foreground'}>{label}</dt>
-    <dd><MoneyFigure>{value}</MoneyFigure></dd>
-    {note && <dd className="text-control text-muted-foreground">{note}</dd>}
-  </div>
-);
 
 /** `/imprest/:floatId` (FR-IMP-071): position, month plan, plans, receipts, replenishments and counts. The RPCs decide; this hides. */
 const ImprestFloatDetail: React.FC = () => {
@@ -98,7 +93,7 @@ const ImprestFloatDetail: React.FC = () => {
   if (floats.isPending) return <><BackBar label={backLabel} phoneOnly onBack={goBack} /><ListState variant="loading" shape="detail" rows={5} /></>;
   if (floats.isError) {
     return <><BackBar label={backLabel} phoneOnly onBack={goBack} />
-      <ListState variant="error" title={t('imprest:detail.errorTitle', "Couldn't load this site cash")} onRetry={() => void floats.refetch()} /></>;
+      <ListState variant="error" title={t('imprest:detail.errorTitle', 'This site cash could not be loaded.')} onRetry={() => void floats.refetch()} /></>;
   }
   const flt = floats.data;
   if (!flt) {
@@ -119,7 +114,7 @@ const ImprestFloatDetail: React.FC = () => {
   // USD shows cents, rupiah has none, owner 15 Nov).
   const money = (v: number | string) => formatCurrency(Number(v), cur);
   const moneyCents = (v: number | string) => formatCurrency(Number(v), cur, { precision: 'minor' });
-  const pos = position.data ?? null;
+  const pos = !position.isPending && !position.isError ? position.data ?? null : null;
   const repRows = reps.data?.rows ?? [];
   // A receipt is replenished only once the replenishment it was swept into is Paid (the position's receipts-waiting rule).
   const settlement = (repId: string | null): 'paid' | 'requested' | 'waiting' => {
@@ -140,6 +135,11 @@ const ImprestFloatDetail: React.FC = () => {
   const planLines = (pos?.plan_lines ?? []) as unknown as PlanLineUsage[];
   // A proposed limit still waiting for its approver: said beside the Limit figure, so "IDR 0" is not read as the agreed limit.
   const pendingLimit = (limitChanges.data?.rows ?? []).find((c) => c.status === 'Proposed') ?? null;
+  const headerActions = [
+    ...(floatActions.includes('requestReplenishment') ? [{ key: 'requestReplenishment', label: t('imprest:actions.requestReplenishment', 'Request top-up'), onSelect: () => setDialog({ kind: 'request', as: 'replenishment' }) }] : []),
+    ...(floatActions.includes('requestFunding') ? [{ key: 'requestFunding', label: t('imprest:actions.requestFunding', 'Request funding'), onSelect: () => setDialog({ kind: 'request', as: 'funding' }) }] : []),
+    ...(floatActions.includes('recordCount') ? [{ key: 'recordCount', label: t('imprest:actions.recordCount', 'Record count'), onSelect: () => setDialog({ kind: 'count' }) }] : []),
+  ];
   const books = pos ? booksState(pos) : null;
   // N9: the waiting lines (Requested/Approved top-up, Submitted plan, Proposed limit) ask their routes in ONE read.
   const routeAsks: ImprestRouteAsk[] = [
@@ -191,7 +191,7 @@ const ImprestFloatDetail: React.FC = () => {
     { key: 'actions', header: <span className="sr-only">{t('imprest:rep.actions', 'Actions')}</span>, cell: (r) => {
       const acts = availableReplenishmentActions({ userId, realRole, custodianId: flt.custodian_id, rep: r, builtInRoleKey });
       const btn = (a: ImprestAction, label: string, variant: 'primary' | 'outline' | 'ghost') => acts.includes(a) &&
-        <Button variant={variant} size="sm" onClick={() => setDialog({ kind: 'rep', rep: r, action: a as never })}>{label}</Button>;
+        <Button variant={variant} size="sm" onClick={() => { if (a === 'payReplenishment') safeTrack(() => trackJobStarted('AP-5', 'CF-FIN-5')); setDialog({ kind: 'rep', rep: r, action: a as never }); }}>{label}</Button>;
       return <span className="flex flex-wrap gap-1">
         {btn('rejectReplenishment', t('imprest:actions.reject', 'Reject'), 'outline')}
         {btn('approveReplenishment', t('imprest:actions.approve', 'Approve'), 'primary')}
@@ -242,6 +242,11 @@ const ImprestFloatDetail: React.FC = () => {
     } : {}),
   }));
 
+  // The four cash facts keep their places while the position loads or fails (the approved figure states).
+  const factLabels = [t('imprest:position.cash', 'Cash in hand'), t('imprest:position.float', 'Limit'), t('imprest:position.advancesOut', 'Advances given'), t('imprest:position.receiptsWaiting', 'Receipts waiting')];
+  const factStates: PageStat[] | undefined = position.isPending ? factLabels.map((label) => ({ label, value: null, state: 'loading' as const }))
+    : position.isError ? factLabels.map((label) => ({ label, value: null, state: 'failed' as const, onRetry: () => void position.refetch() })) : undefined;
+
   return (
     <RequesterRoutesScope asks={routeAsks}>
     {/* One record, one anatomy (map #3277 rule 10): the trail from its data, then the header, then its panels.
@@ -250,16 +255,26 @@ const ImprestFloatDetail: React.FC = () => {
       headerCard
       sidePanel={<RecordDateActivity title={t('imprest:recordActivity.title')} description={t('imprest:recordActivity.description')} label={t('imprest:recordActivity.created')} date={formatDay(flt.created_at)} />}
       parentInBreadcrumb={canOpenBreadcrumbParent('/imprest', breadcrumbRole)}
+      backOnPhone
       trail={[{ label: t('imprest:list.title', 'Site cash'), href: '/imprest' }, { label: flt.project?.name ?? t('imprest:detail.unknownProject', 'Site cash') }]}
       back={{ label: backLabel, onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
-      header={<RecordHeader panelInset name={<>{flt.project?.name ?? '—'}<span className="ml-2 text-control font-normal text-muted-foreground">{t('imprest:detail.floatRef', 'Ref. {{id}}', { id: flt.id.slice(0, 8) })}</span></>}
+      header={<RecordHeader panelInset showAllStats dockPrimaryOnMobile name={flt.project?.name ?? '—'}
+        holder={<RecordHolderLine testId="imprest-holder" {...(flt.archived_at || !flt.custodian?.full_name ? (flt.archived_at ? {} : { unavailable: t('imprest:holder.unavailable', 'The custodian is not available to show.') }) : { holder: flt.custodian.full_name })} />}
+        primaryAction={headerActions[0] ? <Button variant="primary" size="sm" onClick={headerActions[0].onSelect}>{headerActions[0].label}</Button> : undefined}
+        menuItems={headerActions.slice(1)}
+        stats={pos ? [
+          { label: t('imprest:position.cash', 'Cash in hand'), value: <span data-testid="figure-cash">{money(pos.cash_book)}</span>, figure: true },
+          { label: t('imprest:position.float', 'Limit'), value: <span data-testid="figure-float">{money(pos.float_amount)}{pendingLimit && <span className="block text-control font-normal text-muted-foreground" data-testid="limit-waiting-for">{money(pendingLimit.proposed_amount)}<RequesterRouteNote kind="limit_change" recordId={pendingLimit.id} testId="limit-waiting-route" prefix=" · " expectAction="approve" /></span>}</span>, figure: true },
+          { label: t('imprest:position.advancesOut', 'Advances given'), value: <span data-testid="figure-advances">{money(pos.advances_out)}</span>, figure: true },
+          { label: t('imprest:position.receiptsWaiting', 'Receipts waiting'), value: <span data-testid="figure-receipts">{money(pos.receipts_waiting)}</span>, figure: true },
+        ] : factStates}
         status={flt.archived_at
           ? <StatusPill variant="neutral">{t('imprest:detail.archived', 'Archived')}</StatusPill>
           : <StatusPill record="imprest" state="Active" />}
-        meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>{t('imprest:detail.custodian', 'Custodian: {{name}}', { name: flt.custodian?.full_name ?? '—' })}</span>
-          {flt.erp_cash_account_ref && <span data-testid="cash-account">{t('imprest:cash.title', 'ERP cash account')}: <span className="font-medium text-foreground">{flt.erp_cash_account_ref}</span> {t('imprest:cash.fixed', '· set once, cannot be changed')}</span>}
-        </span>}>
+        meta={metaLine([
+          <span>{t('imprest:detail.floatRef', 'Ref. {{id}}', { id: flt.id.slice(0, 8) })}</span>,
+          flt.erp_cash_account_ref && <span data-testid="cash-account">{t('imprest:cash.title', 'ERP cash account')}: <span className="font-medium text-foreground">{flt.erp_cash_account_ref}</span> {t('imprest:cash.fixed', '· set once, cannot be changed')}</span>,
+        ])}>
         {/* Nothing for a viewer who can bind it to act on: one muted line in the header, not a panel of its own. */}
         {!flt.erp_cash_account_ref && !mayBindCash && <p>{t('imprest:cash.unset', 'Not linked to an accounting cash account yet, so these movements stay in PMO.')}</p>}
       </RecordHeader>}
@@ -270,43 +285,29 @@ const ImprestFloatDetail: React.FC = () => {
       idBase="imprest-float"
     >
       <RecordStack>
-      {position.isPending && <ListState variant="loading" rows={3} />}
+      {position.isPending && (
+        <RecordSection title={t('imprest:detail.position', 'Position')}>
+          <StatTiles columns={3} tiles={[
+            { label: t('imprest:position.inFlight', 'Top-up on its way'), value: null, loading: true },
+            { label: t('imprest:position.gap', 'Still needed'), value: null, loading: true },
+          ]} />
+        </RecordSection>
+      )}
       {!position.isPending && (position.isError || !pos) && (
-        <ListState variant="error" title={t('imprest:detail.positionError', "Couldn't load the cash position")}
+        <ListState variant="error" section={t('imprest:detail.position', 'Position')}
           sub={t('imprest:detail.positionErrorSub', 'No figure is shown and actions are paused until the position loads.')}
           onRetry={() => void position.refetch()} />
       )}
       {pos && (
-        <RecordSection
-          title={t('imprest:detail.position', 'Position')}
-          actions={floatActions.length > 0 && (
-            <>
-              {/* One filled action: the state's job (top-up when receipts wait, else funding when it is short). */}
-              {floatActions.includes('requestReplenishment') && <Button variant="primary" size="sm" onClick={() => setDialog({ kind: 'request', as: 'replenishment' })}>{t('imprest:actions.requestReplenishment', 'Request top-up')}</Button>}
-              {floatActions.includes('requestFunding') && <Button variant={floatActions.includes('requestReplenishment') ? 'outline' : 'primary'} size="sm" onClick={() => setDialog({ kind: 'request', as: 'funding' })}>{t('imprest:actions.requestFunding', 'Request funding')}</Button>}
-              {floatActions.includes('recordCount') && <Button variant={floatActions.some((a) => a === 'requestReplenishment' || a === 'requestFunding') ? 'outline' : 'primary'} size="sm" onClick={() => setDialog({ kind: 'count' })}>{t('imprest:actions.recordCount', 'Record count')}</Button>}
-            </>
-          )}
-        >
-          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {/* The custodian's one question first: how much cash is in hand. */}
-            <PositionFigure id="cash" lead label={t('imprest:position.cash', 'Cash in hand')} value={money(pos.cash_book)} />
-            <PositionFigure id="float" label={t('imprest:position.float', 'Limit')} value={money(pos.float_amount)}
-              note={pendingLimit ? (
-                <span data-testid="limit-waiting-for">
-                  {money(pendingLimit.proposed_amount)}
-                  <RequesterRouteNote kind="limit_change" recordId={pendingLimit.id} testId="limit-waiting-route" prefix=" · " expectAction="approve" />
-                </span>
-              ) : undefined} />
-            <PositionFigure id="advances" label={t('imprest:position.advancesOut', 'Advances given')} value={money(pos.advances_out)} />
-            <PositionFigure id="receipts" label={t('imprest:position.receiptsWaiting', 'Receipts waiting')} value={money(pos.receipts_waiting)} />
-            <PositionFigure id="in-flight" label={t('imprest:position.inFlight', 'Top-up on its way')} value={money(pos.replenishment_in_flight)} />
-            <PositionFigure id="gap" label={t('imprest:position.gap', 'Still needed')} value={
+        <RecordSection title={t('imprest:detail.position', 'Position')}>
+          <StatTiles columns={3} tiles={[
+            { testId: 'figure-in-flight', label: t('imprest:position.inFlight', 'Top-up on its way'), value: money(pos.replenishment_in_flight) },
+            { testId: 'figure-gap', label: t('imprest:position.gap', 'Still needed'), value:
               books?.kind === 'broken' ? <span role="status" className="text-destructive-text"><span>{t('imprest:position.gapFlag', 'Books do not balance')}</span> ({money(books.short)})</span>
-              : books?.kind === 'unfunded' ? <span className="font-normal text-muted-foreground">{t('imprest:position.notFunded', 'Not funded yet')}</span>
+              : books?.kind === 'unfunded' ? <span className="whitespace-normal text-control font-normal text-muted-foreground">{t('imprest:position.notFunded', 'Not funded yet')}</span>
               : books?.kind === 'topUp' ? money(books.due)
-              : money(0)} />
-          </dl>
+              : money(0) },
+          ]} />
           {pos.last_count_at && (
             <p className="mt-4 text-control text-muted-foreground">
               {t('imprest:position.lastCount', 'Last count {{date}}: difference {{variance}}', { date: formatDay(pos.last_count_at), variance: pos.last_count_variance == null ? '—' : moneyCents(pos.last_count_variance) })}
@@ -353,12 +354,12 @@ const ImprestFloatDetail: React.FC = () => {
       <RecordSection title={t('imprest:rep.title', 'Top-ups')} flush={!noReps && !reps.isError}>
         <div className={noReps || reps.isError || postings.isError || postings.data?.truncated ? 'px-[var(--panel-inset)] pb-[var(--panel-inset)]' : undefined}>
           {postings.isError
-            ? <ListState variant="error" title={t('imprest:posting.error', "Couldn't load the ERP posting status")} retryLabel={t('ui.listState.retry', 'Retry')} onRetry={() => void postings.refetch()} />
+            ? <ListState variant="error" title={t('imprest:posting.error', 'The ERP posting status could not be loaded.')} retryLabel={t('ui.listState.retry', 'Retry')} onRetry={() => void postings.refetch()} />
             : null}
           {postings.data?.truncated && <p role="status" className="mb-2 text-sm text-muted-foreground">
             {t('imprest:posting.truncated', 'Showing posting status for the first {{count}} movements only.', { count: LIST_LIMIT })}
           </p>}
-          {reps.isError ? <ListState variant="error" title={t('imprest:rep.error', "Couldn't load top-ups")} onRetry={() => void reps.refetch()} />
+          {reps.isError ? <ListState variant="error" title={t('imprest:rep.error', 'Top-ups could not be loaded.')} onRetry={() => void reps.refetch()} />
             : noReps
               ? <p className="text-sm text-muted-foreground">{t('imprest:history.noReplenishments', 'No top-ups yet')}</p>
               : <DataTable<ImprestReplenishmentRow> embedded rows={repRows} columns={repColumns} rowKey={(r) => r.id}
@@ -368,7 +369,7 @@ const ImprestFloatDetail: React.FC = () => {
       </RecordSection>
 
       <RecordSection title={t('imprest:counts.title', 'Cash counts')}>
-          {counts.isError ? <ListState variant="error" title={t('imprest:counts.error', "Couldn't load counts")} onRetry={() => void counts.refetch()} />
+          {counts.isError ? <ListState variant="error" title={t('imprest:counts.error', 'Counts could not be loaded.')} onRetry={() => void counts.refetch()} />
             : counts.isPending ? <ListState variant="loading" rows={2} loadingRole="status" loadingLabel={t('imprest:counts.loading', 'Loading cash counts…')} loadingAriaLabel={t('imprest:counts.loading', 'Loading cash counts…')} />
             : noCounts ? <p className="text-sm text-muted-foreground">{t('imprest:history.noCounts', 'No cash counts yet')}</p>
             : <ul className="divide-y divide-border text-sm">
@@ -430,7 +431,7 @@ const ImprestFloatDetail: React.FC = () => {
           if (!repDialog) return;
           const to = REP_TO[repDialog.action];
           const extra = to === 'Paid' ? (reference.trim() ? { paymentReference: reference.trim() } : {}) : (notes.trim() ? { notes: notes.trim() } : {});
-          void run(() => transitionRep.mutateAsync({ id: repDialog.rep.id, to, ...extra }), t('imprest:toast.updated', 'Updated'));
+          void run(async () => { await transitionRep.mutateAsync({ id: repDialog.rep.id, to, ...extra }); if (to === 'Paid') safeTrack(() => trackJobDone('AP-5', 'CF-FIN-5')); }, t('imprest:toast.updated', 'Updated'));
         }}
         onCancel={close}
       />

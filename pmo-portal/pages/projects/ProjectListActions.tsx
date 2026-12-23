@@ -28,6 +28,7 @@ export function ProjectListActions({ editTarget, setEditTarget, archiveTarget, s
           initial={{
             ...pickClassification(editTarget),
             id: editTarget.id,
+            status: editTarget.status,
             name: editTarget.name,
             short_name: editTarget.short_name,
             code: editTarget.code,

@@ -23,6 +23,16 @@ export function useIncidents(status?: IncidentStatus, opts?: { enabled?: boolean
   });
 }
 
+/** Exact number of readable issues that are not closed, scoped to the signed-in user. */
+export function useOpenIncidentCount(enabled = true) {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['incidents', currentUser?.org_id, 'open-count', currentUser?.id],
+    queryFn: () => repositories.incident.count({ open: true }),
+    enabled: enabled && Boolean(currentUser?.org_id && currentUser?.id),
+  });
+}
+
 /**
  * One server page of the Incidents register (#1991) plus the unfiltered total for "Showing x of y".
  * Both keys sit under `['incidents', orgId, …]` so every incident mutation's invalidation refetches

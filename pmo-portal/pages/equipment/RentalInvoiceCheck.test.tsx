@@ -2,6 +2,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 
 const h = vi.hoisted(() => ({ reset: vi.fn(), mutate: vi.fn(), proofUrl: vi.fn(), unproven: false, diff: '500.00', searchScope: vi.fn(), searchPages: {} as Record<string, Array<{ id: string; code: string; name: string }>> }));
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({ useRentalCheck: () => ({
@@ -175,3 +176,26 @@ describe('rental invoice check', () => {
 });
 
 it('ux3551 says how many machines are loaded and that the search reaches past them', () => { renderCheck(); expect(screen.getByText(/1 machines on the loaded pages/)).toBeInTheDocument(); expect(screen.getByText(/search lists every rented machine/)).toBeInTheDocument(); });
+
+describe('E13 CF-EQ-3 job events', () => {
+  beforeEach(() => resetJobTap());
+
+  it('starts once at the first machine pick, and finishes when the check resolves', async () => {
+    renderCheck();
+    expect(jobTap()).toEqual([]);
+    await pickMachine(/EQU-1/);
+    expect(jobTap()).toEqual(['started:CF-EQ-3']);
+    await userEvent.click(screen.getByRole('button', { name: 'Check invoice' }));
+    await vi.waitFor(() => expect(h.mutate).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(jobTap()).toEqual(['started:CF-EQ-3', 'done:CF-EQ-3']));
+  });
+
+  it('sends no done when the check rejects', async () => {
+    h.mutate.mockRejectedValueOnce(new Error('refused'));
+    renderCheck();
+    await pickMachine(/EQU-1/);
+    await userEvent.click(screen.getByRole('button', { name: 'Check invoice' }));
+    await vi.waitFor(() => expect(h.mutate).toHaveBeenCalledTimes(1));
+    expect(jobTap()).toEqual(['started:CF-EQ-3']);
+  });
+});

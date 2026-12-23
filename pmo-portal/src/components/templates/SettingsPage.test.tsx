@@ -157,8 +157,8 @@ describe('SettingsPage', () => {
     render(<SettingSwitch label="Revenue" consequence="Show daily revenue." checked={false} onChange={() => {}} controlPosition="end" />);
     const control = screen.getByRole('switch', { name: 'Revenue' });
     expect(control).toHaveAccessibleDescription('Show daily revenue.');
-    expect(control).toHaveClass('md:col-start-2');
-    expect(control).toHaveClass('md:justify-self-start');
+    expect(control.parentElement).toHaveClass('md:col-start-2');
+    expect(control.parentElement).toHaveClass('md:justify-self-start');
   });
 
   it('the nav drops a section that stops rendering', async () => {

@@ -387,6 +387,15 @@ describe('AC-S20-001: one decision area on phone', () => {
     expect(screen.queryByTestId('mobile-sticky-action')).toBeNull();
   });
 
+  it('keeps the phone menu in the header while the main action is docked', () => {
+    detailState.data = { ...draftByAlice };
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getByRole('button', { name: 'More procurement actions' })).toBeVisible();
+    expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: /submit for approval/i })).toBeVisible();
+    expect(header.getByText('PROC-2026-S6-001')).toBeVisible();
+  });
+
   it('AC-S20-001: a terminal request has no mirrored bar or transition action', () => {
     mockEffectiveRole = 'Finance';
     detailState.data = { ...paidByAlice };

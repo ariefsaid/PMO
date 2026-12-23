@@ -1,8 +1,8 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import type { Tables } from '@/src/lib/supabase/database.types';
-import type { EntryUpsert } from '@/src/lib/timesheet-edit';
+import type { DeletePrecondition, EntryUpsert } from '@/src/lib/timesheet-edit';
 
 export type TimesheetRow = Tables<'timesheets'>;
 export type TimesheetEntryRow = Tables<'timesheet_entries'>;
@@ -12,6 +12,7 @@ export type TimesheetEntryWithProject = TimesheetEntryRow & {
   project: { name: string; short_name?: string | null; code: string | null } | null;
   /** Only where the read joins it (the approval queue). */
   work_order?: { wo_number: string | null; title: string | null } | null;
+  discipline?: { name: string } | null;
 };
 
 /** A timesheet header with its entries (each carrying the joined project) resolved in one query. */
@@ -35,13 +36,14 @@ export type TimesheetForReview = TimesheetRow & {
     Pick<TimesheetEntryRow, 'id' | 'project_id' | 'work_order_id' | 'entry_date' | 'hours'> & Partial<TimesheetEntryRow> & {
       project: { id: string; name: string; short_name?: string | null; code: string | null } | null;
       work_order?: { wo_number: string | null; title: string | null } | null;
+      discipline?: { name: string } | null;
     }
   >;
 };
 
-const SELECT = '*, entries:timesheet_entries(*, project:projects(name,short_name,code)), rejecter:profiles!timesheets_rejected_by_fkey(full_name)';
+const SELECT = '*, entries:timesheet_entries(*, project:projects(name,short_name,code), work_order:work_orders(wo_number,title), discipline:cost_disciplines(name)), rejecter:profiles!timesheets_rejected_by_fkey(full_name)';
 const SELECT_FOR_REVIEW =
-  '*, owner:profiles!timesheets_user_id_fkey(id,full_name), entries:timesheet_entries(id,project_id,work_order_id,entry_date,hours, project:projects(id,name,short_name,code), work_order:work_orders(wo_number,title))';
+  '*, owner:profiles!timesheets_user_id_fkey(id,full_name), entries:timesheet_entries(id,project_id,work_order_id,discipline_id,entry_date,hours, project:projects(id,name,short_name,code), work_order:work_orders(wo_number,title), discipline:cost_disciplines(name))';
 
 function shiftIsoDays(iso: string, delta: number): string {
   const [y, m, d] = iso.split('-').map(Number);
@@ -176,49 +178,59 @@ export async function createDraftTimesheet(
   return data as TimesheetRow;
 }
 
-/**
- * Upserts entries on the (timesheet_id, project_id, entry_date) unique key (ADR-0015), so a retried
- * Save converges (FR-TSE-012/017). org_id is NEVER sent. A no-op for an empty list.
- */
-export async function upsertTimesheetEntries(entries: EntryUpsert[]): Promise<void> {
-  if (entries.length === 0) return;
-  const { data, error } = await supabase
-    .from('timesheet_entries')
-    .upsert(entries, { onConflict: 'timesheet_id,project_id,entry_date' })
-    .select('id');
-  if (error) throwWrite(error);
-  // ⚑ #541 — this is an UPSERT, so `!data?.length` (the shared `assertWriteLanded` oracle) is the
-  // WRONG question. A batch can land PARTIALLY: rows the writer may touch are written while rows on
-  // a submitted/approved sheet, another user's sheet or another org are hidden by the
-  // `timesheet_entries_write` USING clause and silently skipped — no error, some hours saved, some
-  // not. "Some of it saved" reported as success is the same defect one level up from a total no-op.
-  // The oracle is therefore a COUNT: every submitted row must come back. It cannot false-positive —
-  // `timesheet_entries_select` admits the sheet's own owner, so a row this caller could write is a
-  // row this caller can read back.
-  const landed = data?.length ?? 0;
-  if (landed !== entries.length) {
-    throw new AppError(
-      `Only ${landed} of ${entries.length} timesheet entries were saved; ` +
-        `${entries.length - landed} were refused. Reload before trusting the week's total.`,
-      '42501',
-    );
-  }
+/** Validate the entry day without guessing the sheet's stored week start. */
+function validateEntryDay(entryDate: string): void {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) throw new AppError('Invalid entry date.', '22023');
+  const date = new Date(`${entryDate}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== entryDate) throw new AppError('Invalid entry date.', '22023');
 }
 
-/**
- * Deletes a single entry by id (a zeroed/cleared cell). org_id is NEVER sent — RLS
- * (timesheet_entries_write USING) scopes the delete to the caller's own Draft sheet (FR-TSE-012/017).
- */
-export async function deleteTimesheetEntry(id: string): Promise<void> {
-  const { data, error } = await supabase
-    .from('timesheet_entries')
-    .delete()
-    .eq('id', id)
-    .select('id');
+function weekUpsert(entry: EntryUpsert) {
+  const { id, is_new, original_work_order_id, original_discipline_id, original_hours, original_notes,
+    project_id, entry_date, hours, notes, work_order_id, discipline_id } = entry;
+  if (id && !is_new && (original_work_order_id === undefined || original_discipline_id === undefined ||
+      original_hours === undefined || original_notes === undefined)) {
+    throw new AppError('Reload the week before changing this entry.', '40001');
+  }
+  return {
+    project_id, entry_date, hours, notes,
+    ...(id && !is_new ? { id, original_work_order_id: original_work_order_id ?? null,
+      original_discipline_id: original_discipline_id ?? null, original_hours, original_notes: original_notes ?? null }
+      : { is_new: true, ...(id ? { id } : {}) }),
+    work_order_id: work_order_id ?? null,
+    discipline_id: discipline_id ?? null,
+  };
+}
+
+/** Atomic multi-sheet writes through the same owner, Draft and preimage checks as week save. */
+export async function upsertTimesheetEntries(entries: EntryUpsert[]): Promise<void> {
+  if (entries.length === 0) return;
+  const groups = new Map<string, { timesheet_id: string; upserts: ReturnType<typeof weekUpsert>[] }>();
+  for (const entry of entries) {
+    if (!entry.timesheet_id) throw new AppError('A timesheet is required.', '22023');
+    validateEntryDay(entry.entry_date);
+    const key = entry.timesheet_id;
+    let group = groups.get(key);
+    if (!group) {
+      group = { timesheet_id: entry.timesheet_id, upserts: [] };
+      groups.set(key, group);
+    }
+    group.upserts.push(weekUpsert(entry));
+  }
+  const { data, error } = await supabase.rpc('save_timesheet_entries_batch', { p_groups: [...groups.values()] });
   if (error) throwWrite(error);
-  // #541: a `using`-denied DELETE (submitted sheet, someone else's sheet) removes 0 rows and
-  // reports no error — the cleared cell reappears on the next refetch, hours intact.
-  assertWriteLanded(data, 'Timesheet entry not found or you do not have permission to delete it.');
+  if (data !== entries.length) throw new AppError('The timesheet entries were not all saved. Reload the week.', '42501');
+}
+
+export type TimesheetEntryDelete = DeletePrecondition & { timesheet_id: string; week_start_date: string };
+
+/** Delete using the caller's observed preimage; an id alone cannot protect concurrent edits. */
+export async function deleteTimesheetEntry(input: string | TimesheetEntryDelete): Promise<void> {
+  if (typeof input === 'string') throw new AppError('Reload the week before deleting this entry.', '40001');
+  const { timesheet_id, week_start_date, ...preimage } = input;
+  validateEntryDay(preimage.entry_date);
+  validateEntryDay(week_start_date);
+  await saveTimesheetWeek(timesheet_id, week_start_date, [], [preimage.id], [preimage]);
 }
 
 /**
@@ -232,23 +244,14 @@ export async function saveTimesheetWeek(
   weekStartDate: string,
   upserts: EntryUpsert[],
   deleteIds: string[],
+  deletePreconditions: DeletePrecondition[] = [],
 ): Promise<string> {
   const { data, error } = (await supabase.rpc('save_timesheet_week', {
     // Runtime-legal explicit NULL (resolve-or-create flow); typegen cannot express a nullable required arg.
     p_timesheet_id: timesheetId as string,
     p_week_start_date: weekStartDate,
-    // The RPC re-targets entries at the resolved sheet id, so timesheet_id in the payload is
-    // ignored; send only the cell coordinates + values it reads (project_id/entry_date/hours/notes).
-    // #2517 (0952): a line's work order and discipline travel only when the row carries them.
-    p_upserts: upserts.map(({ project_id, entry_date, hours, notes, work_order_id, discipline_id }) => ({
-      project_id,
-      entry_date,
-      hours,
-      notes,
-      ...(work_order_id !== undefined || discipline_id !== undefined
-        ? { work_order_id: work_order_id ?? null, discipline_id: discipline_id ?? null }
-        : {}),
-    })),
+    // Send explicit identity and preimage values so the RPC can reject stale edits and deletes.
+    p_upserts: [...upserts.map(weekUpsert), ...deletePreconditions.map((cell) => ({ ...cell, delete: true }))],
     p_delete_ids: deleteIds,
   })) as unknown as { data: string | null; error: PostgrestErrorLike | null };
   if (error) throwWrite(error);

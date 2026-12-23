@@ -1,4 +1,6 @@
 {
+  "countNoun_one": "insiden",
+  "countNoun_other": "insiden",
   "recordActivity": { "title": "Aktivitas", "description": "Tanggal yang tersedia pada catatan ini.", "reported": "Tanggal insiden" },
   "recordFrame": {
     "next": "Langkah berikutnya dan siapa yang dapat menutup masalah ini.",
@@ -12,6 +14,9 @@
     "status": "Kelompokkan menurut: Status",
     "severity": "Kelompokkan menurut: Keparahan",
     "assignee": "Kelompokkan menurut: Penanggung jawab"
+  },
+  "views": {
+    "all": "Semua insiden"
   },
   "title": "Insiden",
   "file": "Laporkan insiden",
@@ -32,8 +37,7 @@
   "action": {
     "edit": "Ubah",
     "delete": "Hapus",
-    "next": "Langkah berikutnya",
-    "clearFilters": "Hapus filter"
+    "next": "Langkah berikutnya"
   },
   "severity": {
     "Low": "Rendah",
@@ -42,17 +46,16 @@
     "Critical": "Kritis"
   },
   "error": {
-    "title": "Insiden tidak dapat dimuat",
+    "title": "Insiden tidak dapat dimuat.",
     "sub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi."
   },
   "empty": {
     "title": "Belum ada insiden",
     "sub": "Jika ada masalah di proyek atau lokasi, laporkan di sini agar bisa diselidiki dan ditutup.",
-    "noMatchTitle": "Tidak ada insiden yang cocok dengan filter",
-    "noMatchSub": "Coba status lain atau hapus pencarian."
+    "recordName": "insiden"
   },
   "groupBy": {
-    "label": "Kelompokkan berdasarkan",
+    "label": "Kelompokkan menurut",
     "none": "Tidak ada",
     "workOrder": "SPK",
     "noWorkOrder": "Tanpa SPK",
@@ -99,7 +102,7 @@
   "detail": {
     "notFoundTitle": "Insiden tidak ditemukan",
     "notFoundSub": "Insiden ini tidak ada atau tidak terlihat oleh Anda. Kembali ke daftar untuk mencarinya.",
-    "errorTitle": "Insiden tidak dapat dimuat",
+    "errorTitle": "Insiden tidak dapat dimuat.",
     "errorSub": "Terjadi kesalahan saat mengambil laporan insiden.",
     "section": "Detail insiden",
     "description": "Deskripsi",
@@ -200,6 +203,7 @@
     "total": "Total"
   },
   "closingReport": {
+    "loadFailed": "Laporan gagal dimuat.",
     "title": "Laporan waktu penyelesaian isu",
     "subtitle": "Waktu rata-rata dan median penutupan isu per departemen, menandai isu yang terhenti.",
     "backToRegister": "Kembali ke daftar",
@@ -271,7 +275,7 @@
     },
     "group": {
       "label": "Kelompokkan menurut",
-      "status": "Kelompok: Status"
+      "status": "Kelompokkan menurut: Status"
     }
   },
   "rootCause": {
@@ -283,6 +287,11 @@
     "placeholder": "Mengapa ini terjadi, terpisah dari hambatan yang terlihat.",
     "save": "Simpan",
     "cancel": "Batal"
+  },
+  "holder": {
+    "nextOpen": "penanggung jawab mulai memeriksanya.",
+    "nextInvestigating": "penanggung jawab memperbaikinya lalu menutupnya.",
+    "nobody": "Belum ada penanggung jawab."
   },
   "nextSteps": {
     "title": "Apa yang terjadi selanjutnya",

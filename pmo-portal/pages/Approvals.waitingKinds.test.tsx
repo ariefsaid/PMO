@@ -131,13 +131,19 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the inbox lists the decisions the database says are waiting', () => {
-  it('JOB-WAIT-1 a daily-report validator sees the report waiting, counted in All pending, opening the report', () => {
+  it('JOB-WAIT-1 a daily-report validator sees the report waiting, counted in All pending, opening the report', async () => {
     h.role = 'Project Manager';
     h.database.data = [row('daily_report', 'd1', 'WO-7 · Slab · 2026-11-20', '2026-11-20T08:00:00Z'), row('work_order_issue', 'w1', 'WO-9 · Roof', '2026-11-21T08:00:00Z')];
     renderPage('all');
+    const queue = screen.getByTestId('approvals-queue-region');
+    expect(within(queue).getByRole('button', { name: /WO-7 · Slab · 20 Nov 2026/ })).toBeInTheDocument();
+    expect(within(queue).getByRole('button', { name: /WO-9 · Roof/ })).toBeInTheDocument();
+
     const reports = screen.getByTestId('approvals-waiting-daily_report');
     expect(within(reports).getByText('Daily reports to validate (1)')).toBeInTheDocument();
     expect(within(reports).getByRole('link', { name: 'WO-7 · Slab · 2026-11-20' })).toHaveAttribute('href', '/site-reports/d1');
+
+    await userEvent.click(within(queue).getByRole('button', { name: /WO-9 · Roof/ }));
     expect(within(screen.getByTestId('approvals-waiting-work_order_issue')).getByRole('link', { name: 'WO-9 · Roof' })).toHaveAttribute('href', '/work-orders/w1');
     expect(within(screen.getByLabelText('Approvals scope')).getByText('All pending').closest('[role="tab"], button')).toHaveTextContent('2');
     expect(screen.queryByTestId('approvals-caught-up')).toBeNull();
@@ -257,7 +263,7 @@ describe('the inbox lists the decisions the database says are waiting', () => {
         refetch: vi.fn(),
       };
       renderPage('leave');
-      expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+      expect(screen.getAllByTestId('liststate-loading').length).toBeGreaterThan(0);
       expect(screen.queryByTestId('approvals-caught-up')).toBeNull();
     });
 
@@ -274,9 +280,9 @@ describe('the inbox lists the decisions the database says are waiting', () => {
         refetch: refetchLeave,
       };
       renderPage('leave');
-      expect(screen.getByText("Couldn't load the selected queue")).toBeInTheDocument();
-      expect(screen.getByText("Try again to refresh this queue.")).toBeInTheDocument();
-      const retryBtn = screen.getByRole('button', { name: /retry/i });
+      expect(screen.getByText('The selected queue could not be loaded.')).toBeInTheDocument();
+      expect(screen.getByText(/Try again to refresh this queue\./)).toBeInTheDocument();
+      const retryBtn = within(screen.getByTestId('approvals-waiting-error')).getByRole('button', { name: /retry/i });
       await userEvent.click(retryBtn);
       expect(refetchLeave).toHaveBeenCalled();
     });
@@ -294,10 +300,10 @@ describe('the inbox lists the decisions the database says are waiting', () => {
         refetch: refetchLeave,
       };
       renderPage('leave');
-      expect(screen.getByText("Couldn't load the selected queue")).toBeInTheDocument();
-      expect(screen.getByText("Try again to refresh this queue.")).toBeInTheDocument();
+      expect(screen.getByText(/Couldn't load leave requests/i)).toBeInTheDocument();
+      expect(screen.getByText(/Try again to refresh this queue\./)).toBeInTheDocument();
       expect(screen.getByText("Cached medical leave")).toBeInTheDocument();
-      const retryBtn = screen.getByRole('button', { name: /retry/i });
+      const retryBtn = within(screen.getByTestId('approvals-waiting-error')).getByRole('button', { name: /retry/i });
       await userEvent.click(retryBtn);
       expect(refetchLeave).toHaveBeenCalled();
     });
@@ -346,7 +352,7 @@ describe('the inbox lists the decisions the database says are waiting', () => {
         refetch: vi.fn(),
       };
       renderPage('imprest');
-      expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+      expect(screen.getAllByTestId('liststate-loading').length).toBeGreaterThan(0);
       expect(screen.queryByTestId('approvals-caught-up')).toBeNull();
     });
 
@@ -361,9 +367,9 @@ describe('the inbox lists the decisions the database says are waiting', () => {
         refetch: refetchImprest,
       };
       renderPage('imprest');
-      expect(screen.getByText("Couldn't load the selected queue")).toBeInTheDocument();
-      expect(screen.getByText("Try again to refresh this queue.")).toBeInTheDocument();
-      const retryBtn = screen.getByRole('button', { name: /retry/i });
+      expect(screen.getByText('The selected queue could not be loaded.')).toBeInTheDocument();
+      expect(screen.getByText(/Try again to refresh this queue\./)).toBeInTheDocument();
+      const retryBtn = within(screen.getByTestId('approvals-waiting-error')).getByRole('button', { name: /retry/i });
       await userEvent.click(retryBtn);
       expect(refetchImprest).toHaveBeenCalled();
     });

@@ -23,13 +23,14 @@ const FED_ROOTS = new Set([
  * and asks again (its poll, a retry, a refetch after a decision) always reaches the database: a result is never served twice to the
  * same list, and one that a decision made stale is never served at all.
  * A polled list that already holds rows and was not invalidated is on a poll tick: it keeps its own narrow read, so the
- * whole inbox is asked only for first load and after a decision. If the inbox request fails (a timeout, say), every list on the
+ * whole inbox is asked only for first load and after a decision. While the request is in flight each list also reads for itself
+ * and takes whichever answer comes first (useInboxQueryFn). If the inbox request fails (a timeout, say), every list on the
  * page reads for itself from then on, so one slow kind cannot blank the page.
  */
 function makeReader(client: QueryClient, key: readonly unknown[], role: Role | null): InboxReader {
   const seen = new Map<string, number>();
   let down = false; // ponytail: stays down for the page's life; a reload (or leaving and returning) tries the inbox again
-  return async (consumer, polled) => {
+  return (consumer, polled) => {
     if (down) return null;
     if (polled) {
       const own = client.getQueryState(consumer);
@@ -41,14 +42,10 @@ function makeReader(client: QueryClient, key: readonly unknown[], role: Role | n
       seen.set(who, cached.dataUpdatedAt);
       return cached.data;
     }
-    try {
-      const data = await client.fetchQuery({ queryKey: key, queryFn: () => readApprovalsInbox(role), staleTime: 0, retry: false });
-      seen.set(who, client.getQueryState(key)?.dataUpdatedAt ?? 0);
-      return data;
-    } catch {
-      down = true;
-      return null;
-    }
+    return client.fetchQuery({ queryKey: key, queryFn: ({ signal }) => readApprovalsInbox(role, undefined, signal), staleTime: 0, retry: false }).then(
+      (data) => { seen.set(who, client.getQueryState(key)?.dataUpdatedAt ?? 0); return data; },
+      () => { down = true; return null; },
+    );
   };
 }
 
@@ -70,7 +67,7 @@ export function ApprovalsInboxProvider({ children }: { children: React.ReactNode
       }
     });
     // Leaving the page ends the shared result: a decision made elsewhere must never meet one kept from before it.
-    return () => { unsubscribe(); client.removeQueries({ queryKey: ['approvals-inbox'] }); };
+    return () => { unsubscribe(); void client.cancelQueries({ queryKey: ['approvals-inbox'] }); client.removeQueries({ queryKey: ['approvals-inbox'] }); };
   }, [client]);
   return <InboxContext.Provider value={reader}>{children}</InboxContext.Provider>;
 }

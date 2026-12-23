@@ -9,6 +9,7 @@ import { parseExactCents } from '@/src/lib/exactDecimal';
 import { useProjectPerformance } from '@/src/hooks/useWorkOrderPerformance';
 import { useAreaHelp } from './useAreaHelp';
 import { OtherCurrencyNote } from './AreaHelp';
+import { usePlanFigureReport, type PlanFigureEntry } from './PlanFiguresContext';
 import {
   deriveWorkOrderPerformance,
   type Bands,
@@ -31,7 +32,8 @@ export const PerformanceFigures: React.FC<{
   recordedProgress?: number | null;
   /** `true`: an index that mixes currencies shows a dash; the page says why once for the area. */
   otherCurrencyNoted?: boolean;
-}> = ({ performance, currency, bands, idPrefix, showBand = true, otherCurrencyNoted = false, recordedProgress = null }) => {
+  workOrderLabels?: boolean;
+}> = ({ performance, currency, bands, idPrefix, showBand = true, otherCurrencyNoted = false, recordedProgress = null, workOrderLabels = false }) => {
   const { t } = useTranslation('workOrderPva');
   const money = (v: string | null) =>
     v === null ? '—' : formatTableMoney(v, currency) ?? '—';
@@ -81,10 +83,13 @@ export const PerformanceFigures: React.FC<{
       </div>
     );
   };
+  const summaryEntries: PlanFigureEntry[] = workOrderLabels ? [{ key: 'scheduled', label: t('performance.scheduledWork', 'Scheduled work value'), value: performance.pv === null ? null : formatTableMoney(performance.pv, currency), caption: t('performance.scheduledBasis', 'Straight line from start to finish'), state: 'value' }] : [];
+  const inStrip = usePlanFigureReport('performance-value', summaryEntries, () => undefined);
   const noRecordedData = performance.ev !== null && performance.ac !== null && parseExactCents(performance.ev) === 0n && parseExactCents(performance.ac) === 0n;
   const cv = noRecordedData ? null : sign(performance.costVariance);
   const sv = noRecordedData ? null : sign(performance.scheduleVariance);
-  if (noRecordedData) return <p className="text-control text-muted-foreground">{recordedProgress !== null && recordedProgress > 0 ? t('performance.recordCostsNext', 'Record actual costs or enter a cost plan to see performance.') : t('performance.recordNext', 'Record progress or costs to see performance.')}</p>;
+  const scheduledWork = <div hidden={inStrip && workOrderLabels} className="min-w-0"><dt className="text-muted-foreground">{workOrderLabels ? t('performance.scheduledWork', 'Scheduled work value') : t('performance.pv', 'Planned value')}</dt><dd data-testid={`${idPrefix}-pv`}><Figure>{money(performance.pv)}</Figure></dd>{workOrderLabels && <dd className="text-muted-foreground">{t('performance.scheduledBasis', 'Straight line from start to finish')}</dd>}</div>;
+  if (noRecordedData) return <><p className="text-control text-muted-foreground">{recordedProgress !== null && recordedProgress > 0 ? t('performance.recordCostsNext', 'Record actual costs or enter a cost plan to see performance.') : t('performance.recordNext', 'Record progress or costs to see performance.')}</p>{workOrderLabels && <dl className="mt-3 text-control">{scheduledWork}</dl>}</>;
   const acText = performance.ac === null && otherCurrencyNoted && performance.cpi.state === 'not-comparable'
     ? '—'
     : money(performance.ac);
@@ -97,7 +102,7 @@ export const PerformanceFigures: React.FC<{
       <div className="text-control text-muted-foreground">{(['cpi', 'spi'] as const).map((kind) => { const index = performance[kind]; return index.state !== 'value' && hidden(index) !== '—' ? <p key={kind} data-testid={`${idPrefix}-${kind}-hidden`}>{hidden(index)}</p> : null; })}</div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-control sm:grid-cols-3 sm:gap-x-6">
         <div className="min-w-0"><dt className="text-muted-foreground">{t('performance.ev', 'Earned value')}</dt><dd data-testid={`${idPrefix}-ev`}><Figure>{money(performance.ev)}</Figure></dd></div>
-        <div className="min-w-0"><dt className="text-muted-foreground">{t('performance.pv', 'Planned value')}</dt><dd data-testid={`${idPrefix}-pv`}><Figure>{money(performance.pv)}</Figure></dd></div>
+        {scheduledWork}
         <div className="min-w-0"><dt className="text-muted-foreground">{t('performance.ac', 'Actual cost')}</dt><dd data-testid={`${idPrefix}-ac`}><Figure>{acText}</Figure></dd></div>
       </dl>
       {(cv || sv) && (
@@ -127,20 +132,26 @@ export const PerformanceFigures: React.FC<{
   );
 };
 
+type CostPerformanceScope = { key: readonly unknown[]; read: (projectId: string) => Promise<import('@/src/lib/db/workOrderPerformance').ProjectPerformanceRead>; invalidate: (projectId: string) => Promise<unknown> };
+
 /** The work-order page's panel. Renders nothing at all, and issues no request, until the organisation turns it on. */
-export const PerformanceIndices: React.FC<{ projectId: string; workOrderId: string; recordedProgress?: number | null }> = ({ projectId, workOrderId, recordedProgress }) => (
-  <PerformanceGate><PerformancePanel projectId={projectId} workOrderId={workOrderId} recordedProgress={recordedProgress} /></PerformanceGate>
+export const PerformanceIndices: React.FC<{ projectId: string; workOrderId: string; recordedProgress?: number | null; scope?: CostPerformanceScope }> = ({ projectId, workOrderId, recordedProgress, scope }) => (
+  <PerformanceGate><PerformancePanel projectId={projectId} workOrderId={workOrderId} recordedProgress={recordedProgress} scope={scope} /></PerformanceGate>
 );
 
-const PerformancePanel: React.FC<{ projectId: string; workOrderId: string; recordedProgress?: number | null }> = ({ projectId, workOrderId, recordedProgress }) => {
+const PerformancePanel: React.FC<{ projectId: string; workOrderId: string; recordedProgress?: number | null; scope?: CostPerformanceScope }> = ({ projectId, workOrderId, recordedProgress, scope }) => {
   const { t } = useTranslation('workOrderPva');
-  const query = useProjectPerformance(projectId, true);
+  const query = useProjectPerformance(projectId, true, ...(scope ? [scope] as const : []));
   const title = t('performance.title', 'Cost and schedule performance');
-  if (query.isPending) return <RecordSection title={title} data-testid="wo-page-performance"><ListState variant="loading" rows={2} /></RecordSection>;
+  const sectionTitle = t('performance.sectionTitle', 'Cost and schedule performance index');
+  const allowed = (query.error as { code?: string } | null)?.code !== '42501';
+  const pendingFigure: PlanFigureEntry[] = allowed && (query.isPending || query.isError || !query.data) ? [{ key: 'scheduled', label: t('performance.scheduledWork', 'Scheduled work value'), value: null, caption: t('performance.scheduledBasis', 'Straight line from start to finish'), state: query.isPending ? 'loading' : 'error' }] : [];
+  usePlanFigureReport('performance-state', pendingFigure, () => void query.refetch());
+  if (query.isPending) return <RecordSection title={sectionTitle} data-testid="wo-page-performance"><ListState variant="loading" rows={2} /></RecordSection>;
   if (query.isError || !query.data) {
     return (
-      <RecordSection title={title} data-testid="wo-page-performance">
-        <ListState variant="error" title={t('performance.loadError', "Couldn't load cost and schedule performance")} retryLabel={t('performance.retry', 'Try again')} onRetry={() => void query.refetch()} />
+      <RecordSection title={sectionTitle} data-testid="wo-page-performance">
+        <ListState variant="error" title={t('performance.loadError', 'Cost and schedule performance could not be loaded.')} retryLabel={t('performance.retry', 'Try again')} onRetry={() => { if (scope) void scope.invalidate(projectId).then(() => query.refetch()); else void query.refetch(); }} />
       </RecordSection>
     );
   }
@@ -149,12 +160,12 @@ const PerformancePanel: React.FC<{ projectId: string; workOrderId: string; recor
   const perf = row ? deriveWorkOrderPerformance(row, bands) : null;
   const asOfText = row ? formatIsoDay(row.asOf) : asOf ? formatIsoDay(asOf) : '';
   return (
-    <RecordSection title={title} data-testid="wo-page-performance">
+    <RecordSection title={sectionTitle} data-testid="wo-page-performance">
       <PerformanceHelp title={title} bands={bands} />
       {asOfText && <p className="mb-3 text-control text-muted-foreground" data-testid="wo-page-performance-asof">{t('performance.asOf', 'As of {{date}}', { date: asOfText })}</p>}
       {perf && (perf.cpi.state === 'not-comparable' || perf.spi.state === 'not-comparable') && <OtherCurrencyNote />}
       {row && perf
-        ? <PerformanceFigures performance={perf} currency={row.currency} bands={bands} idPrefix="wo-page-performance" showBand={false} otherCurrencyNoted recordedProgress={recordedProgress} />
+        ? <PerformanceFigures performance={perf} currency={row.currency} bands={bands} idPrefix="wo-page-performance" showBand={false} otherCurrencyNoted recordedProgress={recordedProgress} workOrderLabels />
         : <p className="text-control text-muted-foreground">{t('performance.nothing', 'Nothing is recorded yet for this work order.')}</p>}
     </RecordSection>
   );

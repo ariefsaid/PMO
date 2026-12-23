@@ -189,7 +189,7 @@ beforeEach(() => {
 // terminal Paid offers no create affordance for them, an active stage offers the right form.
 const headerActions = () => within(screen.getByTestId('record-header-actions'));
 async function recordFromMenu(name: string) {
-  await userEvent.click(headerActions().getByRole('button', { name: 'Record another document' }));
+  await userEvent.click(headerActions().getByRole('button', { name: 'More procurement actions' }));
   await userEvent.click(await screen.findByRole('menuitem', { name }));
 }
 
@@ -207,7 +207,7 @@ describe('AC-IXD-PROC-005: terminal Paid has no persistent GR/VI create buttons'
   it.each(['Paid', 'Cancelled'] as const)('AC-IXD-PROC-005: a %s procurement offers no new document in the Record menu', async (status) => {
     detailState.data = { ...base, status };
     renderPage();
-    const trigger = headerActions().queryByRole('button', { name: 'Record another document' });
+    const trigger = headerActions().queryByRole('button', { name: 'More procurement actions' });
     if (trigger) { await userEvent.click(trigger); await screen.findByRole('menu'); }
     for (const name of ['Purchase request', 'Quote request', 'Purchase order', 'Receipt', 'Supplier invoice', 'Payment']) {
       await screen.findByRole('menu');
@@ -246,7 +246,7 @@ describe('AC-IXD-PROC-005: terminal Paid has no persistent GR/VI create buttons'
   it('AC-IXD-PROC-005: the VI create form IS offered while Vendor Invoiced, the GR form is NOT', async () => {
     detailState.data = { ...base, status: 'Vendor Invoiced', receipts: [], invoices: [] };
     renderPage();
-    await userEvent.click(headerActions().getByRole('button', { name: 'Record another document' }));
+    await userEvent.click(headerActions().getByRole('button', { name: 'More procurement actions' }));
     await screen.findByRole('menu');
     expect(screen.queryByRole('menuitem', { name: 'Receipt' })).toBeNull();
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Supplier invoice' }));
