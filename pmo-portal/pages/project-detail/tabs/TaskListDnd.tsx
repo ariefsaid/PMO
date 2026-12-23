@@ -11,11 +11,13 @@ import { Spinner } from '@/src/components/shadcn/spinner';
 import { KanbanCardSurface } from '@/src/components/blocks/Kanban';
 import { DropLine } from '@/src/components/kanban/DropLine';
 import { findDropTarget, pointerOf, type DropTarget } from '@/src/components/kanban/dropTarget';
+import type { ProjectTabTask } from '@/src/lib/db/tasks';
 
 export interface TaskListDndProps {
   /** The place a task may be dropped in (same parent, section and open or finished part). */
   placeOf: (id: string) => string | undefined;
-  nameOf: (id: string) => string;
+  /** The held task, for the lifted copy: its name, status and person. */
+  taskOf: (id: string) => ProjectTabTask | undefined;
   onDrop: (id: string, anchorId: string, edge: 'before' | 'after') => void;
   /** The task whose new order is being saved: every grip is off until the write ends. */
   savingId: string | null;
@@ -24,26 +26,72 @@ export interface TaskListDndProps {
   children: React.ReactNode;
 }
 
-const Live = createContext<{ dragOn: boolean; savingId: string | null; activeId: string | null }>({ dragOn: false, savingId: null, activeId: null });
+const Live = createContext<{ dragOn: boolean; savingId: string | null; activeId: string | null; blocked: string | null }>({ dragOn: false, savingId: null, activeId: null, blocked: null });
 
-export const TaskListDnd: React.FC<TaskListDndProps> = ({ placeOf, nameOf, onDrop, savingId, dragOn, children }) => {
+/** The heading row id (`section:<id>`) of the section the row `rowId` belongs to. */
+function headingOfRow(rowId: string): string | null {
+  let tr = document.querySelector(`tr[data-row-id="${CSS.escape(rowId)}"]`);
+  while (tr) {
+    const id = tr.getAttribute('data-row-id');
+    if (id?.startsWith('section:')) return id;
+    tr = tr.previousElementSibling;
+  }
+  return null;
+}
+
+/** The heading of another place under the pointer, or null. Over the held task's own section nothing is blocked. */
+function blockedHeading(point: { x: number; y: number }, activeId: string, placeOf: (id: string) => string | undefined): string | null {
+  if (typeof document.elementsFromPoint !== 'function') return null;
+  const row = document.elementsFromPoint(point.x, point.y).map((el) => el.closest('tr[data-row-id]')).find(Boolean);
+  const id = row?.getAttribute('data-row-id');
+  if (!id || id === activeId) return null;
+  const own = headingOfRow(activeId);
+  if (id.startsWith('section:')) return id === own ? null : id;
+  if (placeOf(id) === placeOf(activeId)) return null;
+  const heading = headingOfRow(id);
+  return heading && heading !== own ? heading : null;
+}
+
+/** A section heading. While a held task is over another place it shows a dashed edge and says the move is not possible. */
+export const BlockedHeading: React.FC<{ id: string; children: React.ReactNode }> = ({ id, children }) => {
+  const { t } = useTranslation('boardDrag');
+  const { blocked } = useContext(Live);
+  if (blocked !== id) return <>{children}</>;
+  return <div data-testid="drop-blocked" className="rounded-md outline-dashed outline-2 -outline-offset-2 outline-border">
+    {children}
+    <span className="block px-1 text-xs font-medium text-muted-foreground">{t('boardDrag:cantMoveHere', "Can't move here")}</span>
+  </div>;
+};
+
+export const TaskListDnd: React.FC<TaskListDndProps> = ({ placeOf, taskOf, onDrop, savingId, dragOn, children }) => {
   const { t } = useTranslation('project');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
+  const [blocked, setBlocked] = useState<string | null>(null);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
   );
   const aim = (e: DragMoveEvent) => {
     const point = pointerOf(e.activatorEvent, e.delta);
-    setTarget(point ? findDropTarget(point, 'data-row-id', String(e.active.id), placeOf) : null);
+    const hit = point ? findDropTarget(point, 'data-row-id', String(e.active.id), placeOf) : null;
+    setTarget(hit);
+    setBlocked(point && !hit ? blockedHeading(point, String(e.active.id), placeOf) : null);
   };
-  const stop = () => { setActiveId(null); setTarget(null); };
+  const origin = (id: string, on: boolean) => {
+    // The whole row is the dashed slot. The data grid owns the row element, so the mark is set on it directly.
+    const tr = document.querySelector(`tr[data-row-id="${CSS.escape(id)}"]`);
+    if (on) tr?.setAttribute('data-drag-origin', ''); else tr?.removeAttribute('data-drag-origin');
+  };
+  const stop = () => {
+    if (activeId) origin(activeId, false);
+    setActiveId(null); setTarget(null); setBlocked(null);
+  };
   return (
-    <Live.Provider value={{ dragOn, savingId, activeId }}>
+    <Live.Provider value={{ dragOn, savingId, activeId, blocked }}>
       <DndContext
         sensors={sensors}
-        onDragStart={(e) => setActiveId(String(e.active.id))}
+        onDragStart={(e) => { setActiveId(String(e.active.id)); origin(String(e.active.id), true); }}
         onDragMove={aim}
         onDragEnd={(e) => {
           const hit = target;
@@ -56,7 +104,10 @@ export const TaskListDnd: React.FC<TaskListDndProps> = ({ placeOf, nameOf, onDro
         {children}
         <DropLine target={target} />
         <DragOverlay dropAnimation={null}>
-          {activeId ? <KanbanCardSurface overlay><span className="block text-sm font-medium">{nameOf(activeId)}</span></KanbanCardSurface> : null}
+          {activeId ? <KanbanCardSurface overlay>
+            <span className="block text-sm font-medium">{taskOf(activeId)?.name}</span>
+            <span className="block text-xs text-muted-foreground">{[taskOf(activeId)?.status, taskOf(activeId)?.assignee?.full_name].filter(Boolean).join(' · ')}</span>
+          </KanbanCardSurface> : null}
         </DragOverlay>
       </DndContext>
     </Live.Provider>

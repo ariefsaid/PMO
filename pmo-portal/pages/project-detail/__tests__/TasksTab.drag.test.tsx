@@ -45,6 +45,7 @@ vi.mock('@/src/hooks/useReorderTasks', () => ({ useReorderTasks: () => ({ mutate
 vi.mock('../tabs/TaskListDnd', () => ({
   TaskListDnd: (p: { children: React.ReactNode; placeOf: never; onDrop: never }) => { seam.list = p; return <>{p.children}</>; },
   DragGrip: () => <span data-testid="task-drag-grip" />,
+  BlockedHeading: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   RowPressHandle: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 vi.mock('@/src/components/kanban/BoardDnd', () => ({
@@ -130,6 +131,33 @@ describe('TasksTab — drag a task to its place (#3707)', () => {
     setProjectBindings([{ projectId: 'p1', externalTier: 'clickup' }]);
     renderTab();
     expect(screen.queryByTestId('task-drag-grip')).toBeNull();
+  });
+
+  it('REQ-11, REQ-17: a real column sort turns drag off, names the column and the button returns to the manual order', async () => {
+    listState.data = [t('a', 'First', { end_date: '2026-03-01' }), t('b', 'Second', { end_date: '2026-02-01' })];
+    renderTab();
+    expect(screen.queryByTestId('task-drag-sort-notice')).toBeNull();
+    const table = screen.getByRole('table', { name: 'Project tasks' });
+    await userEvent.click(within(table).getByRole('button', { name: /^Due/ }));
+    const notice = await screen.findByTestId('task-drag-sort-notice');
+    expect(notice).toHaveTextContent('Dragging is off because the list is sorted by Due.');
+    await act(async () => { seam.list!.onDrop('b', 'a', 'before'); });
+    expect(reorder).not.toHaveBeenCalled();
+    await userEvent.click(within(notice).getByRole('button', { name: 'Use manual order' }));
+    await waitFor(() => expect(screen.queryByTestId('task-drag-sort-notice')).toBeNull());
+  });
+
+  it('announces the new position to screen readers after a save', async () => {
+    renderTab();
+    await act(async () => { seam.list!.onDrop('c', 'a', 'before'); });
+    await waitFor(() => expect(screen.getByTestId('task-drop-announcement')).toHaveTextContent('Third moved to position 1 of 3.'));
+  });
+
+  it('REQ-06: the row of a refused save shows the soft danger surface', async () => {
+    reorder.mockRejectedValue(new Error('refused'));
+    renderTab();
+    await act(async () => { seam.list!.onDrop('c', 'a', 'before'); });
+    await waitFor(() => expect(screen.getByText('Third').closest('tr')).toHaveAttribute('data-row-status', 'dirty'));
   });
 
   it('REQ-16: the phone hint shows until it is closed, then stays closed for that person', async () => {

@@ -50,6 +50,8 @@ interface TaskBoardProps {
   statusBusy: boolean;
   externallyOwned: boolean;
   /** #3707: drop a card between two cards of its own column. Absent when the person may not reorder. */
+  /** The card whose new position is being saved. */
+  reorderingId?: string | null;
   onReorder?: (id: string, anchorId: string, edge: 'before' | 'after') => void;
   pendingPushByTask: Record<string, PendingPushState>;
   orgId: string | undefined;
@@ -72,6 +74,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
   statusBusy,
   externallyOwned,
   onReorder,
+  reorderingId = null,
   pendingPushByTask,
   orgId,
   projectId,
@@ -134,7 +137,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
             emptyMessage={t('projectDetail.tasks.board.noTasks', 'No tasks')}
             totals={<HelpPopover subject={s} ariaLabel={t('projectDetail.tasks.board.countHelp', 'Explain status count')}>{t('projectDetail.tasks.board.countTooltip', 'Count of current filtered project tasks in this status. Source: the current task list and filters.')}</HelpPopover>}
           >
-            {col.map((task) => <DraggableCard key={task.id} id={task.id} place={s} disabled={!canSetStatus(task)} moveState={moves.stateOf(task.id)}>
+            {col.map((task) => <DraggableCard key={task.id} id={task.id} place={s} disabled={!canSetStatus(task)} moveState={reorderingId === task.id ? 'saving' : moves.stateOf(task.id)}>
             <KanbanCardSurface onClick={() => onActivate(task)}>
               <div className="flex items-start justify-between gap-2">
                 <button type="button" aria-label={t('projectDetail.tasks.openTask', 'Open task {{name}}', { name: task.name })} onClick={(event) => { event.stopPropagation(); onActivate(task); }} className="min-w-0 text-left text-sm font-semibold leading-snug hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
@@ -156,7 +159,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
                   </span>
                 </Tooltip>}
               </div>
-              {moves.stateOf(task.id) === 'saving' && (
+              {(reorderingId === task.id || moves.stateOf(task.id) === 'saving') && (
                 <p className="mt-1 text-sm text-muted-foreground">{t('boardDrag:saving', 'Saving…')}</p>
               )}
             </KanbanCardSurface>

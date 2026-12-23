@@ -519,13 +519,23 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // #3707: drag to a place. The save is the one all-or-nothing write Move up and Move down use. A refused write changes
   // nothing on screen: the order only moves once the saved one is read back, so the task is still where it was.
   const [reorderingId, setReorderingId] = useState<string | null>(null);
+  const [failedId, setFailedId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
   const onDropTask = useCallback(async (id: string, anchor: string, edge: 'before' | 'after') => {
     const ids = sort ? [] : moves?.drop(id, anchor, edge);
     if (!ids?.length) return;
     setReorderingId(id);
+    setFailedId(null);
     try {
       await reorderAsync(ids);
+      // For screen readers: where the task now stands among the tasks of its place.
+      const placeOf = (taskId: string) => view === 'board' ? all.find((x) => x.id === taskId)?.status : listPlaces.byId.get(taskId);
+      const mates = ids.filter((x) => placeOf(x) === placeOf(id));
+      setAnnouncement(t('projectDetail.tasks.reorder.dropped', '{{name}} moved to position {{position}} of {{total}}.', {
+        name: all.find((x) => x.id === id)?.name ?? '', position: mates.indexOf(id) + 1, total: mates.length,
+      }));
     } catch (err) {
+      setFailedId(id);
       const { headline, detail } = classifyWriteError(err);
       toast(
         t('projectDetail.tasks.reorder.failedTitle', 'The order was not saved'),
@@ -535,7 +545,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     } finally {
       setReorderingId(null);
     }
-  }, [classifyWriteError, moves, reorderAsync, sort, t, toast]);
+  }, [all, classifyWriteError, listPlaces, moves, reorderAsync, sort, t, toast, view]);
   const onReorder = useCallback(async (task: ProjectTabTask, step: -1 | 1) => {
     const ids = moves?.order(task.id, step);
     if (!ids?.length) return;
@@ -768,9 +778,10 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     placeOf: (id: string) => listPlaces.byId.get(id),
     onDrop: (id: string, anchor: string, edge: 'before' | 'after') => void onDropTask(id, anchor, edge),
     savingId: reorderingId,
+    failedId,
     userId: currentUserId,
     onUseManualOrder: () => setSort(undefined),
-  } : undefined, [currentUserId, listPlaces, moves, onDropTask, reorderingId, view]);
+  } : undefined, [currentUserId, failedId, listPlaces, moves, onDropTask, reorderingId, view]);
   const groupedList = <MilestoneGroupedList
     milestones={milestoneList}
     taskGroups={activeTaskGroups}
@@ -795,6 +806,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
 
   return (
     <div className="min-w-0 space-y-[var(--space-section)]">
+      <div role="status" aria-live="polite" className="sr-only" data-testid="task-drop-announcement">{announcement}</div>
       {libraryList ? <TasksGrid
         title={t('projectDetail.tasks.heading', 'Tasks')}
         loading={state === 'loading'}
@@ -860,6 +872,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           today={today}
           statusBusy={updateStatus.isPending}
           externallyOwned={externallyOwned}
+          reorderingId={reorderingId}
           onReorder={moves ? (id, anchor, edge) => void onDropTask(id, anchor, edge) : undefined}
           pendingPushByTask={pendingPushByTask}
           orgId={currentUser?.org_id}

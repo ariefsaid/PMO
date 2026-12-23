@@ -21,6 +21,9 @@ const ids: string[] = [];
 /** Four tasks of one place, due on consecutive days. A and D belong to the project manager. */
 const nameOf = (letter: string) => `${TAG} ${letter}`;
 
+// All four cards of a column fit on screen, so the last one can be grabbed without scrolling.
+test.use({ viewport: { width: 1440, height: 1100 } });
+
 test.beforeEach(async () => {
   PROJECT_ID = crypto.randomUUID();
   TAG = `JOB3707-${crypto.randomUUID().slice(0, 6)}`;
@@ -50,9 +53,9 @@ test.afterEach(async () => {
 
 const openTasks = async (page: Page, view: 'list' | 'board', scope: 'all' | 'mine' = 'all') => {
   await signIn(page, 'pm@acme.test');
-  await page.goto(`/projects/${PROJECT_ID}`);
-  await page.getByRole('tab', { name: /tasks/i }).click();
-  await page.getByRole('button', { name: new RegExp(`^${view}$`, 'i') }).click();
+  await page.goto(`/projects/${PROJECT_ID}/tasks`);
+  // The list is the default view. A phone has no tab strip, so the address is the way in.
+  if (view === 'board') await page.getByRole('button', { name: /^board$/i }).click();
   if (scope === 'mine') await page.getByRole('button', { name: /^mine$/i }).click();
   await waitForFonts(page);
 };
@@ -82,7 +85,6 @@ test('JOB-3707 REQ-01, REQ-03: the third task dragged to the top of the List sta
   await dragBefore(page, listRow(page, 'C').getByTestId('task-drag-grip'), listRow(page, 'A'));
   await expect.poll(() => listNames(page)).toEqual(['C', 'A', 'B', 'D']);
   await page.reload();
-  await page.getByRole('tab', { name: /tasks/i }).click();
   await expect.poll(() => listNames(page)).toEqual(['C', 'A', 'B', 'D']);
   await page.getByRole('button', { name: /^board$/i }).click();
   await expect.poll(() => boardNames(page)).toEqual(['C', 'A', 'B', 'D']);
@@ -94,7 +96,6 @@ test('JOB-3707 REQ-02, REQ-03: the last To Do card dragged to the top of its col
   await dragBefore(page, boardCard(page, 'D'), boardCard(page, 'A'));
   await expect.poll(() => boardNames(page)).toEqual(['D', 'A', 'B', 'C']);
   await page.reload();
-  await page.getByRole('tab', { name: /tasks/i }).click();
   await expect.poll(() => boardNames(page)).toEqual(['D', 'A', 'B', 'C']);
   await page.getByRole('button', { name: /^list$/i }).click();
   await expect.poll(() => listNames(page)).toEqual(['D', 'A', 'B', 'C']);
@@ -106,7 +107,6 @@ test('JOB-3707 REQ-05, REQ-14: with the list filtered to the manager, the newest
   await dragBefore(page, listRow(page, 'D').getByTestId('task-drag-grip'), listRow(page, 'A'));
   await expect.poll(() => listNames(page)).toEqual(['D', 'A']);
   await page.reload();
-  await page.getByRole('tab', { name: /tasks/i }).click();
   await page.getByRole('button', { name: /^all$/i }).click();
   // The hidden tasks keep their order: B before C.
   await expect.poll(() => listNames(page)).toEqual(['D', 'A', 'B', 'C']);

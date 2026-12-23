@@ -30,7 +30,7 @@ import { daysLate, outlineRows, shownStatus } from './taskViewModel';
 import type { TaskColumn, TaskTreeView } from './TaskList';
 import { ProgressMark } from './TaskRollupCells';
 import { TaskRowStack } from '@/src/components/tasks/TaskRowStack';
-import { DragGrip, RowPressHandle, TaskListDnd } from './TaskListDnd';
+import { BlockedHeading, DragGrip, RowPressHandle, TaskListDnd } from './TaskListDnd';
 
 /** One entry of a row's ⋯ menu. */
 export interface TaskRowMenuItem { label: string; onClick: () => void; danger?: boolean; disabled?: boolean }
@@ -46,6 +46,8 @@ export interface TaskReorder {
   placeOf: (id: string) => string | undefined;
   onDrop: (id: string, anchorId: string, edge: 'before' | 'after') => void;
   savingId: string | null;
+  /** The task whose last save was refused: its row shows the soft danger surface. */
+  failedId?: string | null;
   /** Who the phone hint is remembered for. */
   userId: string | null;
   onUseManualOrder: () => void;
@@ -78,6 +80,11 @@ interface MilestoneGroupedListProps {
   reorder?: TaskReorder;
 }
 
+const ROW_STATE_CLASSES = [
+  'data-[row-status=new]:bg-transparent data-[row-status=new]:ring-2 data-[row-status=new]:ring-inset data-[row-status=new]:ring-primary/40',
+  'data-[row-status=dirty]:bg-destructive/10',
+  'data-[drag-origin]:outline-dashed data-[drag-origin]:outline-2 data-[drag-origin]:-outline-offset-2 data-[drag-origin]:outline-border data-[drag-origin]:[&>td>*]:invisible',
+].join(' ');
 const EMPTY_ROLLUPS = new Map<string, TaskRollup>();
 const EMPTY_GROUPS: TaskGroupRow[] = [];
 const EMPTY_LABELS: ReadonlyMap<string, string> = new Map();
@@ -587,6 +594,8 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
       // A fixed-width grid shares its width in proportion to these sizes, so on a phone the name's size is
       // the card's inner width (358 at 390) less the select and actions columns: the other two keep theirs.
       size: phone ? 262 : c.size ?? 240,
+      // A column the table cannot read a value from cannot sort, so the sort value is its accessor.
+      accessorFn: (r: GridRow) => (r.kind === 'task' ? c.sortValue?.(r.task) ?? null : null),
       enableSorting: !!onSort && !!c.sortValue,
       enableResizing: false,
       meta: { headerTitle: c.header, headerMenu: false, ...(c.kind === 'primary' ? { fillWidth: true } : {}) },
@@ -622,15 +631,18 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
     onSortingChange,
   });
 
+  // A saving row takes the ring a saving card has; a refused one takes the soft danger surface. The origin of a held row is a dashed slot.
+  const rowStatus = useCallback((r: GridRow) => r.kind !== 'task' ? undefined : r.id === reorder?.savingId ? 'new' as const : r.id === reorder?.failedId ? 'dirty' as const : undefined, [reorder?.failedId, reorder?.savingId]);
   const grid = <DataGrid
     table={table}
     recordCount={taskCount}
     tableLabel={t('projectDetail.tasks.listAriaLabel', 'Project tasks')}
     emptyMessage={t('projectDetail.tasks.filteredEmptyTitle', 'No tasks match these filters')}
     onRowClick={(r: GridRow) => { if (r.kind === 'task') onActivate(r.task); }}
-    renderFullWidthRow={(r: GridRow) => (r.kind === 'section' ? sectionHeading(r.section) : undefined)}
+    renderFullWidthRow={(r: GridRow) => (r.kind === 'section' ? (reorder ? <BlockedHeading id={r.id}>{sectionHeading(r.section)}</BlockedHeading> : sectionHeading(r.section)) : undefined)}
     tableLayout={{ dense: true, headerBackground: true, headerBorder: true, headerSticky: rowWindow.enabled, rowBorder: true, width: 'fixed' }}
-    tableClassNames={{ fullWidthCell: 'bg-muted/40' }}
+    getRowStatus={reorder ? rowStatus : undefined}
+    tableClassNames={{ fullWidthCell: 'bg-muted/40', bodyRow: ROW_STATE_CLASSES }}
   >
     <div ref={rowWindow.viewport} data-testid="task-grid-viewport" onScroll={rowWindow.onScroll}
       role={rowWindow.enabled ? 'region' : undefined} tabIndex={rowWindow.enabled ? 0 : undefined}
@@ -655,7 +667,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
       <span>{t('projectDetail.tasks.reorder.hint', 'Press and hold a task, then drag.')}</span>
       <Button variant="ghost" size="icon-sm" className="size-11" aria-label={t('projectDetail.tasks.reorder.hintClose', 'Close hint')} onClick={closeHint}><XIcon aria-hidden /></Button>
     </div>}
-    {reorder ? <TaskListDnd placeOf={reorder.placeOf} nameOf={(id) => byId.get(id)?.name ?? ''} onDrop={dragged} savingId={reorder.savingId} dragOn={!sort}>{grid}</TaskListDnd> : grid}
+    {reorder ? <TaskListDnd placeOf={reorder.placeOf} taskOf={(id) => byId.get(id)} onDrop={dragged} savingId={reorder.savingId} dragOn={!sort}>{grid}</TaskListDnd> : grid}
   </GridLiveContext.Provider>;
 };
 
