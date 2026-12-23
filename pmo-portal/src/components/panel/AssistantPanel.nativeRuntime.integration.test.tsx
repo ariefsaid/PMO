@@ -137,9 +137,9 @@ describe('AssistantPanel + PmoNativeRuntime: write approval', () => {
 
     expect(await screen.findByText(HUMAN_SUMMARY)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /deny/i })).toBeInTheDocument();
-    // Composer is locked while the approval is pending (Stop replaces Send).
-    expect(screen.getByRole('button', { name: /stop generating/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^send$/i })).not.toBeInTheDocument();
+    // While the approval is pending nothing runs: Send shows, off, and there is no Stop (#3445).
+    expect(screen.getByRole('button', { name: /^send$/i })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /approve/i }));
 
