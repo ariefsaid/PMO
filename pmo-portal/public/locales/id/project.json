@@ -737,7 +737,8 @@
       "approveTooltip": "Menghitung permintaan pengadaan proyek yang menunggu persetujuan Anda."
     },
     "money": {
-      "positionTitle": "Posisi keuangan",
+      "itemsExceed": "Item kontrak berjumlah {{amount}}. Persentase di atas memakai jumlah itu.",
+      "positionTitle": "Keuangan",
       "details": "Detail",
       "contract": "Kontrak",
       "contractSourceBoq": "Jumlah kuantitas kontrak dikalikan harga satuan dari daftar kuantitas proyek.",
@@ -785,6 +786,11 @@
       "invoicedAndPaid": "Ditagihkan dan dibayar"
     },
     "cost": {
+      "total": "Total",
+      "totalUse": "Proyek memakai {{percent}}% anggaran",
+      "over": "Lebih {{amount}}",
+      "left": "Sisa {{amount}}",
+      "colVariance": "Selisih",
       "colCategory": "Kategori",
       "colBudget": "Anggaran",
       "colSpentOfBudget": "Terpakai dari anggaran",
@@ -885,7 +891,7 @@
       "lateByDays_other": "{{count}} hari",
       "weightPct": "{{pct}}%",
       "tasksOf": "{{done}} dari {{total}}",
-      "timelineTitle": "Linimasa tahapan",
+      "timelineTitle": "Kemajuan",
       "emptyPipeline": "Tahapan direncanakan setelah peluang dimenangkan.",
       "doneManaging": "Selesai",
       "manage": "Perbarui tahapan",
@@ -917,6 +923,7 @@
       "updated": "Diperbarui {{when}}"
     },
     "header": {
+      "changeValueShort": "Ubah nilai",
       "holderRole": "manajer proyek",
       "toast": {
         "linkCopied": "Tautan proyek disalin",
@@ -950,7 +957,9 @@
       "contract": "Kontrak",
       "activity": "Aktivitas",
       "materials": "Material",
-      "issues": "Isu"
+      "issues": "Isu",
+      "pickerTitle": "Bagian proyek",
+      "position": "{{index}} dari {{total}}"
     },
     "action": {
       "chasePayment": "Tindak lanjuti pembayaran",

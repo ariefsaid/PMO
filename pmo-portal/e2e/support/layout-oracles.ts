@@ -1137,8 +1137,7 @@ export async function assertStepperFocusRingNotClipped(page: Page) {
 
 /** Open the milestone card grid on a project overview (the seeded phase-editor surface). */
 export async function openMilestoneCardGrid(page: Page) {
-  await page.getByRole('region', { name: 'Phase timeline' })
-    .getByRole('button', { name: 'Update phases', exact: true }).click();
+  await page.getByRole('button', { name: 'Update phases', exact: true }).first().click();
   await expect(page.getByTestId('milestone-card-grid')).toBeVisible({ timeout: 20_000 });
   await waitForFonts(page);
 }
@@ -1213,15 +1212,15 @@ export async function assertMilestoneNamesWrapAtWords(page: Page) {
 export async function assertCompactProjectHeader(page: Page) {
   const moneyPosition = page.getByRole('region', { name: 'Money position' });
   const stages = moneyPosition.locator('dl[aria-label="Contract to payment"] > div');
-  await expect(moneyPosition.getByTestId('contract-value-amount')).toBeVisible();
+  await expect(page.getByTestId('contract-value-amount')).toBeVisible();
   // Net fewer always-visible elements: the header's own disclosure is gone, the rail owns the codes.
   await expect(page.getByText('More project details', { exact: true })).toHaveCount(0);
   await openProjectDetails(page);
   await expect(page.getByTestId('project-detail-rail')).toBeVisible();
   // No prose in a figure slot: every figure is a money amount, a percentage or an em dash.
-  // Contract and Spent are the strip's two stat tiles; the later stages (invoiced, paid ...) are the list below it
-  // and each appears only once its figure is known, so a project with none still has the two tiles.
-  const statTiles = moneyPosition.getByTestId('stat-tile');
+  // The contract value is a header fact; the panel's tiles are the client's money (in work orders, delivered, billed, paid)
+  // and each appears only once its figure is known.
+  const statTiles = moneyPosition.locator('[data-testid^="money-figure-"]');
   await expect(statTiles.first()).toBeVisible();
   for (let i = 0; i < await statTiles.count(); i++) {
     const tile = statTiles.nth(i);

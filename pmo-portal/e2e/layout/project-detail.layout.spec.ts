@@ -20,7 +20,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { login, signIn, waitForFonts, openProjectDetails } from '../helpers';
+import { login, signIn, waitForFonts, openProjectDetails, openProjectSection, expectProjectSectionShown } from '../helpers';
 import { formatDay } from '../../src/lib/format';
 import { registerLayoutSweep } from '../support/layout-sweep';
 import {
@@ -98,7 +98,7 @@ async function aboveFold(page: Page, target: Locator) {
 }
 
 // The project's area navigation (ProjectSections.tsx) is the same "Project sections" tab strip at every
-// width: below md it scrolls sideways inside [data-testid="mobile-project-area-select"]. Only the
+// width: below md it scrolls sideways inside [data-testid="mobile-project-area-select"], and below 640 px it is one picker button that opens a sheet. Only the
 // check that the selected label sits wholly inside the strip is limited to md and wider.
 const NARROW_AREA_NAV = 768;
 /** The project and list reads have answered: no request in flight, so the first record is a render away
@@ -106,7 +106,8 @@ const NARROW_AREA_NAV = 768;
 const readsSettled = (page: Page) => page.waitForLoadState('networkidle');
 const narrowAreaNav = (page: Page) => (page.viewportSize()?.width ?? 1440) < NARROW_AREA_NAV;
 const areaTabs = (page: Page) => page.getByRole('tablist', { name: 'Project sections' });
-const areaNav = async (page: Page) => areaTabs(page);
+// Below 640 px the strip is the section picker button, so the navigation to measure is the strip's wrapper.
+const areaNav = async (page: Page) => ((page.viewportSize()?.width ?? 1440) < 640 ? page.getByTestId('project-section-tabs') : areaTabs(page));
 
 /** Area id per project tab; the old work-orders and billing routes remain Contract aliases. */
 const AREA_BY_TAB: Record<ProjectTab, string> = {
@@ -133,13 +134,12 @@ const areaTabName = (area: string) => new RegExp(`^${AREA_LABELS[area]}(?: \\d+)
 
 /** Switch the project's area the way this width lets a user do it. */
 async function chooseArea(page: Page, area: string) {
-  await areaTabs(page).getByRole('tab', { name: areaTabName(area) }).click();
+  await openProjectSection(page, areaTabName(area));
 }
 
 /** The arriving area is identifiable: the phone control shows it, or the strip selects its tab. */
 async function expectAreaShown(page: Page, area: string) {
-  const tab = areaTabs(page).getByRole('tab', { name: areaTabName(area) });
-  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expectProjectSectionShown(page, areaTabName(area));
 }
 
 async function arrivesOnScreen(page: Page, target: Locator) {
@@ -310,14 +310,15 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
     // chrome Playwright cannot drive, so the option itself is chosen through the control's own API —
     // the same selection the user makes in the popup. The tab strip's ArrowRight walk has no phone
     // equivalent.
-    const selected = areaTabs(page).getByRole('tab', { selected: true });
-    await selected.focus();
-    await expect(selected).toBeFocused();
-    await areaTabs(page).getByRole('tab', { name: areaTabName('overview') }).click();
+    // On the phone the area control is the section picker button: it takes focus from the keyboard and opens the sheet.
+    const picker = page.getByTestId('project-section-tabs').locator('button[aria-haspopup="dialog"]');
+    await picker.focus();
+    await expect(picker).toBeFocused();
+    await openProjectSection(page, areaTabName('overview'));
     await expectAreaShown(page, 'overview');
     const moneyPosition = page.getByRole('region', { name: 'Money position', exact: true });
     await expect(moneyPosition.getByRole('heading', { name: 'Money position', exact: true })).toBeVisible();
-    await expect(moneyPosition.getByTestId('contract-value-amount')).toBeVisible();
+    await expect(page.getByTestId('contract-value-amount')).toBeVisible();
     // The journey returns to Tasks (the old walk ended on the Tasks tab) so the tab-work oracles
     // below measure the Tasks panel, not Overview.
     await chooseArea(page, 'tasks');
@@ -337,8 +338,9 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
     // #1402 recomposition: Money position is the current primary-work target on phone and desktop.
     const moneyPosition = panel.getByRole('region', { name: 'Money position', exact: true });
     await arrivesOnScreen(page, moneyPosition.getByRole('heading', { name: 'Money position', exact: true }));
-    await arrivesOnScreen(page, moneyPosition.getByTestId('contract-value-amount'));
-    await panel.getByRole('region', { name: 'Phase timeline', exact: true }).getByRole('button', { name: 'Update phases', exact: true }).click();
+    await arrivesOnScreen(page, page.getByTestId('contract-value-amount'));
+    // The filled header action opens the phase planner in the timeline panel.
+    await page.getByRole('button', { name: 'Update phases', exact: true }).click();
     await panel.getByRole('button', { name: 'Edit progress for Engineering Design', exact: true }).click();
     if (viewport.width === 1440) {
       await expect(panel.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
@@ -348,7 +350,7 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
       await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
     }
     await panel.getByRole('region', { name: 'Phase timeline', exact: true }).getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(panel.getByRole('region', { name: 'Phase timeline', exact: true }).getByRole('button', { name: 'Update phases', exact: true })).toBeVisible();
+    await expect(panel.getByRole('region', { name: 'Phase timeline', exact: true }).getByRole('table')).toBeVisible();
     if (viewport.width === 390) {
       // #2057: Project details is closed at rest, opens from the header menu by keyboard, and Escape closes it.
       await expect(page.getByTestId('project-detail-rail')).not.toBeVisible();
@@ -416,7 +418,7 @@ test.describe('UX-006: effective phone action targets', () => {
   test('@layout UX-006: the routine phase-edit action receives the coarse-pointer hit area', async ({ page }) => {
     await login(page, 'pm@acme.test');
     await page.goto(`${projectPath}/overview`);
-    await page.getByRole('region', { name: 'Phase timeline', exact: true }).getByRole('button', { name: 'Update phases', exact: true }).click();
+    await page.getByRole('button', { name: 'Update phases', exact: true }).click();
     const edit = page.getByRole('button', { name: 'Edit progress for Engineering Design', exact: true });
     await expect(edit).toBeVisible();
     // #1888: CSS visibility alone does not establish an in-viewport pointer target — the edit

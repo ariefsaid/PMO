@@ -163,8 +163,8 @@ test('AC-FX-015 Finance uploads isolated JISDOR rates, sees equivalents, and can
 
   await page.goto(`/projects/${owned.projectId}/overview`);
   await expect(page.getByRole('heading', { name: /FX Project/ })).toBeVisible();
-  const moneyPosition = page.getByRole('region', { name: 'Money position' });
-  await expect(moneyPosition.getByTestId('contract-value-amount')).toContainText('100');
+  // The contract value is a header fact, with its rupiah equivalent under it.
+  await expect(page.getByTestId('contract-value-amount')).toContainText('100');
   await expect(page.getByText('≈ IDR 1,623,456 (using IDR 16,234.56 rate)', { exact: true }).first()).toBeVisible();
 
   await page.goto(`/sales-invoices/${owned.invoiceId}`);

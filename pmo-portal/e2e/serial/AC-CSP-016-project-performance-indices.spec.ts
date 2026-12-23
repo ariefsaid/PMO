@@ -97,6 +97,8 @@ test('AC-CSP-016 the project and the work order show the same cost and schedule 
     await page.goto('/projects/' + ids.project);
     const panel = page.getByTestId('project-performance');
     await expect(panel).toBeVisible({ timeout: 20_000 });
+    // The indices are one closed row under Budget: open it to read them.
+    await panel.getByRole('button', { name: /^Cost and schedule performance/ }).click();
     await expect(panel.getByTestId('project-performance-cpi-value')).toHaveText('1.20');
     await expect(panel.getByTestId('project-performance-cpi-reading')).toHaveText('Earned value exceeds actual cost');
     await expect(panel.getByTestId('project-performance-spi-reading')).toHaveText('Behind plan');

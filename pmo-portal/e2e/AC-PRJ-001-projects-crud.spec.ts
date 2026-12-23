@@ -1,7 +1,7 @@
 // @e2e-isolation: self-isolated — creates unique project names (Date.now()), full CRUD journey creates/edits/archives own data; no seed coupling.
 import { test, expect, type Page } from '@playwright/test';
 import { throwawayLike } from './support/throwawaySession';
-import { login, pickComboboxOption, visibleToast, stubErpProjectSync } from './helpers';
+import { openProjectEdit, login, pickComboboxOption, visibleToast, stubErpProjectSync } from './helpers';
 
 /**
  * AC-PRJ-001  Projects CRUD — real user journeys (binding BDD authoring principle).
@@ -72,7 +72,7 @@ test(
     // ── Step 2: AC-PRJ-004 — PM edits the header on the canonical detail page ───
     // Follow the record panel’s full-page link to edit the canonical project page.
     await openProjectPage(page, dealName);
-    await page.getByRole('button', { name: /^Edit$/i }).click();
+    await openProjectEdit(page);
 
     const editDialog = page.getByRole('dialog');
     await expect(editDialog).toBeVisible({ timeout: 8_000 });

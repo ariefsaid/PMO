@@ -1,6 +1,6 @@
 // @e2e-isolation: serial — temporarily adds options to the org-wide project setup lists and restores them.
 import { test, expect } from '@playwright/test';
-import { login, pickComboboxOption, stubErpProjectSync, visibleToast, openProjectDetails } from '../helpers';
+import { openProjectEdit, login, pickComboboxOption, stubErpProjectSync, visibleToast, openProjectDetails } from '../helpers';
 import { addBuilderFilter, builderChip } from '../support/filter-builder';
 
 test.setTimeout(120_000);
@@ -67,7 +67,7 @@ test('AC-TAG-002 classifications persist through form, detail editing, Projects 
     const rail = page.getByTestId('project-detail-rail');
     await openProjectDetails(page);
     for (const value of [serviceLine, sector, 'West Java', 'Tender', 'Consortium']) await expect(rail.getByText(value, { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: /^Edit$/ }).click();
+    await openProjectEdit(page);
     const edit = page.getByRole('dialog');
     await edit.getByLabel('Location').fill('Bali');
     await edit.getByLabel('Award type').selectOption('direct');

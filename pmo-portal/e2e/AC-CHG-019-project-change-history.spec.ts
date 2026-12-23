@@ -1,7 +1,7 @@
 // @e2e-isolation: self-isolated — creates its own unique project (Date.now()), edits only that row, and archives it at the end; reads the seed client companies without writing them.
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { throwawayLike } from './support/throwawaySession';
-import { login, pickComboboxOption, openPipelineCard, waitForFonts, visibleToast } from './helpers';
+import { openProjectEdit, login, pickComboboxOption, openPipelineCard, waitForFonts, visibleToast } from './helpers';
 
 /**
  * AC-CHG-019 — Project change history (record-change-history spec D5), real user journey.
@@ -21,7 +21,7 @@ const CLIENT_B = 'Cascade Foods Processing';
 
 /** Open the header edit form, apply `edit`, save, and wait for the dialog to close. */
 async function editProject(page: Page, edit: (dialog: Locator) => Promise<void>) {
-  await page.getByRole('button', { name: /^Edit$/i }).click();
+  await openProjectEdit(page);
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 8_000 });
   await edit(dialog);

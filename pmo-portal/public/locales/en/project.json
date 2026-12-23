@@ -737,6 +737,7 @@
       "approveTooltip": "Counts project procurements that are waiting for your approval."
     },
     "money": {
+      "itemsExceed": "Contract items add up to {{amount}}. The shares above use that total.",
       "positionTitle": "Money position",
       "details": "Details",
       "contract": "Contract",
@@ -785,6 +786,11 @@
       "invoicedAndPaid": "Invoiced and paid"
     },
     "cost": {
+      "total": "Total",
+      "totalUse": "The project uses {{percent}}% of budget",
+      "over": "{{amount}} over",
+      "left": "{{amount}} left",
+      "colVariance": "Difference",
       "colCategory": "Category",
       "colBudget": "Budget",
       "colSpentOfBudget": "Spent of budget",
@@ -917,6 +923,7 @@
       "updated": "Updated {{when}}"
     },
     "header": {
+      "changeValueShort": "Change value",
       "holderRole": "project manager",
       "toast": {
         "linkCopied": "Project link copied",
@@ -950,7 +957,9 @@
       "contract": "Contract",
       "activity": "Activity",
       "materials": "Materials",
-      "issues": "Issues"
+      "issues": "Issues",
+      "pickerTitle": "Project sections",
+      "position": "{{index}} of {{total}}"
     },
     "action": {
       "chasePayment": "Chase payment",
