@@ -393,7 +393,7 @@ const ProjectDetailBody: React.FC = () => {
       {/* #735: the top-bar breadcrumb hides its parent crumbs at <= 920px, so the record shows the in-page BackBar there. */}
       {!isPipelineRecord && showsOverview && <React.Suspense fallback={null}><ProjectPerformancePrefetch projectId={project.id} /></React.Suspense>}
       <ProjectStatementCatalogueProvider projectId={project.id} enabled={showsOverview && moneyInScope && may('view', 'salesInvoice')}>
-        <ContractBatchProvider projectId={project.id} enabled={area === 'contract'}><ProjectSections
+        <ContractBatchProvider projectId={project.id} enabled={area === 'contract'} waiting={overview.isLoading}><ProjectSections
           project={project}
           area={area}
           setArea={setArea}
