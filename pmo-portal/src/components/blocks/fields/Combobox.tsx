@@ -405,9 +405,9 @@ export const Combobox: React.FC<ComboboxProps> = ({
                     option row; a longer specification takes its own muted line, so two records with one name still differ. */}
                 {selected.sub && selected.inlineSub ? (
                   // The name is cut, the code never: below about 120px of name the code drops to a second line.
-                  <span className="flex min-w-0 flex-1 flex-wrap items-baseline">
+                  <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
                     <span className="min-w-0 flex-1 basis-[7.5rem] truncate">{selected.label}</span>
-                    <span className="shrink-0 whitespace-pre text-muted-foreground">{' · '}{selected.sub}</span>
+                    <span className="shrink-0 text-muted-foreground"><span className="sr-only">{' · '}</span>{selected.sub}</span>
                   </span>
                 ) : selected.sub && (selected.wrapLabel || selected.badges?.length) ? (
                   // w-0: the line is cut short to the field, never widens it (a fieldset grows to its content's width).

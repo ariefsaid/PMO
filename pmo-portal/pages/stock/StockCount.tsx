@@ -42,7 +42,10 @@ const COUNTED = /^\d+(\.\d{1,3})?$/;
 // #3362: one sheet for the lines. A grid when the sheet's own card is wide enough for a real Item column: # · Item · In system ·
 // Counted (Quantity) · Difference (Direction) · Unit cost · Remove. Below that every line is a card (see useSheetLayout).
 const SHEET_COLUMNS = '2rem minmax(0,1fr) 6.5rem 9rem 7.5rem 9rem 2.75rem';
-const SHEET_CARD_COLUMNS = '4rem minmax(0,1fr) 4.75rem';
+// An adjustment has a choice (Add stock, Remove stock) where a count has a figure: that column takes room from the two before it.
+const ADJUST_COLUMNS = '2rem minmax(0,1fr) 5.5rem 8rem 9.5rem 9rem 2.75rem';
+// The number box stops at 10rem, so it does not stretch on a wide card; the last column takes the rest.
+const SHEET_CARD_COLUMNS = '4rem minmax(0,10rem) minmax(4.75rem,1fr)';
 const FINE_POINTER_HEIGHT = '[@media(pointer:fine)]:sheet-grid:min-h-[calc(var(--control-height)-2px)]!';
 const ROW_ERROR = 'items-start [&>svg]:mt-0.5';
 
@@ -98,7 +101,7 @@ const CountLineCard = React.memo(function CountLineCard({
     </>
   );
   const directionField = (
-    <div className="min-w-0 sheet-card:col-span-full">
+    <div className="min-w-0 sheet-card:col-span-full sheet-card:max-w-xs">
       <SelectField label={`${t('count.direction')}${number}`} required hideLabel={grid} value={line.direction} onChange={(d) => onPatch(line.key, { direction: d as 'in' | 'out' })}
         options={[{ value: 'out', label: t('count.out') }, { value: 'in', label: t('count.in') }]} />
     </div>
@@ -134,7 +137,7 @@ const CountLineCard = React.memo(function CountLineCard({
       )}
       {kind !== 'count' && directionField}
       {needsCost ? (
-        <div className="min-w-0 sheet-card:col-span-full">
+        <div className="min-w-0 sheet-card:col-span-full sheet-card:max-w-xs">
           <NumberField id={`${base}-cost`} errorElsewhere label={<>{costLabel}<span className="sr-only">{number}</span></>} required={system === '0' && !line.costOnFile} hideLabel={grid} hideHelper={grid && system === '0' && !line.costOnFile} prefix={currency} autoComplete="off" value={line.unitCost} onChange={(x) => onPatch(line.key, { unitCost: x })}
             helper={line.costOnFile ? t('count.costOnFile') : system === '0' ? t('count.costNeededBecause', 'Needed because the book shows none.') : t('count.costDefault')} error={costError} />
         </div>
@@ -297,7 +300,8 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
   const canTryCountPost = selfPostable || countHasFormatError;
   const busy = m.create.isPending || m.saveDraft.isPending || m.post.isPending;
   const heading = draft ? draft.number : t(`kinds.${kind}`);
-  const sheet = useSheetLayout(SHEET_COLUMNS);
+  const sheetColumns = kind === 'count' ? SHEET_COLUMNS : ADJUST_COLUMNS;
+  const sheet = useSheetLayout(sheetColumns);
   const differingLines = variances.filter((v) => v !== undefined && v !== '0').length;
   const knownLines = variances.filter((v) => v !== undefined).length;
   const sheetSummary = [
@@ -479,7 +483,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
             {warehouseId && onHand.isError && (
               <div className="px-4 pb-3"><ListState variant="error" title={t('count.onHandFailed')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void onHand.refetch()} /></div>
             )}
-            <SheetLines layout={sheet} columns={SHEET_COLUMNS} cardColumns={SHEET_CARD_COLUMNS}
+            <SheetLines layout={sheet} columns={sheetColumns} cardColumns={SHEET_CARD_COLUMNS}
               heads={[
                 { label: '#' },
                 { label: t('form.item') },
