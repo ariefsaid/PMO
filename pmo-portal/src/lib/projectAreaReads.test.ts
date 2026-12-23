@@ -32,6 +32,7 @@ describe('the reads a project section needs start with the navigation', () => {
     expect(keys('Admin', 'overview')).toEqual(keys('Admin'));
   });
   it('(N) the summary carries prices, so it does not start before the price answer', () => {
+    setHidePricesActive(null);
     expect(keys('Admin').map((key) => key[0])).not.toContain('project-overview-read');
   });
   it('(N) an Engineer Overview starts no invoice or purchase read', () => {

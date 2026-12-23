@@ -24,7 +24,7 @@ export function projectAreaReads(client: QueryClient, identity: EarlyIdentity, p
   const { orgId, profileRole, builtInRoleKey = null } = identity;
   const may = (action: Parameters<typeof can>[0], entity: Parameters<typeof can>[1]) => can(action, entity, { realRole: profileRole, builtInRoleKey });
   if (area === 'procurement') {
-    if (!may('view', 'procurement')) return [];
+    // The section reads its rows for every role that opens it; an Engineer's list shows no accounting documents.
     return [projectProcurementsQuery(orgId, projectId, true), ...(profileRole === 'Engineer' ? [] : [erpPurchasesQuery(orgId, projectId)])];
   }
   if (area === 'issues') {
