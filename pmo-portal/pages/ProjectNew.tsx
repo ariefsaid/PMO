@@ -55,7 +55,7 @@ const ProjectNew: React.FC = () => {
           toast(
             t('projects.toast.created', 'Project created'),
             row.contract_value_awaiting
-              ? t('project:valueAwaiting.toast', '{{name}} is saved. The contract value is awaiting confirmation.', { name: input.name })
+              ? t('projects:create.valueAwaiting', '{{name}} is saved. The contract value is awaiting confirmation.', { name: input.name })
               : row.erpSetup === 'pending'
               ? t('projectDetail.erpLink.createdPending', '{{name}} saved. ERP linking needs attention; retry from the project page.', { name: input.name })
               : row.erpSetup === 'syncing'

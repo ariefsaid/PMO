@@ -1738,7 +1738,6 @@
     "dialogTitle": "Konfirmasi nilai kontrak?",
     "dialogBody": "Anda memastikan nilai yang diajukan {{name}}. Ini dicatat atas nama Anda dan tidak dapat dibatalkan.",
     "dialogEffect": "Nilai ini berlaku untuk proyek setelah Anda mengonfirmasi.",
-    "dialogConfirm": "Konfirmasi nilai",
-    "toast": "{{name}} tersimpan. Nilai kontrak menunggu konfirmasi."
+    "dialogConfirm": "Konfirmasi nilai"
   }
 }

@@ -269,6 +269,8 @@ describe('ProjectNew — one-step create page (#806)', () => {
     it('asks for the reference and the date on the press, and refuses a date after today', async () => {
       renderPage();
       await chooseWon();
+      // The browser's own check would stop the press on a phone before these messages show.
+      expect(screen.getByLabelText(/project name/i).closest('form')).toHaveAttribute('novalidate');
       await save();
       expect((await screen.findAllByText('Customer contract reference is required')).length).toBeGreaterThan(0);
       expect(screen.getAllByText('Contract date is required').length).toBeGreaterThan(0);

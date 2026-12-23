@@ -542,7 +542,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
         const reason = onError(err);
         setRefusal(reason ?? null);
         const fact = failure.code ? WON_REFUSALS[failure.code] : undefined;
-        if (fact && reason) setRefusedFact({ field: fact, value: values[fact], message: failure.code === 'PW003' ? futureDateError(t, today) : reason });
+        if (fact && reason) setRefusedFact({ field: fact, value: values[fact], message: reason });
       }
     });
   };
@@ -965,7 +965,8 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
 
   if (variant === 'page') {
     return (<>
-      <form onSubmit={handleSubmit} className="mx-auto w-full max-w-[880px] pb-24 sm:pb-0">
+      {/* The form checks its own values in the person's language; the browser's own check would stop the press first. */}
+      <form onSubmit={handleSubmit} noValidate className="mx-auto w-full max-w-[880px] pb-24 sm:pb-0">
         <PageHeader title={isEdit ? t('projectForm.title.edit', 'Edit project') : t('projectForm.title.create', 'New project')} />
         {refusal && (
           <StatusNotice ref={refusalRef} tabIndex={-1} tone="error" density="roomy" layout="row" role="alert" className="mb-4 scroll-mt-20" data-testid="project-create-refused">

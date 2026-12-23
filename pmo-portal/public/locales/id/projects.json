@@ -30,7 +30,8 @@
     "leave": "Keluar",
     "stay": "Tetap di sini",
     "limitReached": "Batas proyek aktif pada paket Anda sudah tercapai",
-    "limitReachedDetail": "Tidak ada yang dibuat. Arsipkan proyek yang tidak lagi diperlukan, atau minta Operator meningkatkan paket."
+    "limitReachedDetail": "Tidak ada yang dibuat. Arsipkan proyek yang tidak lagi diperlukan, atau minta Operator meningkatkan paket.",
+    "valueAwaiting": "{{name}} tersimpan. Nilai kontrak menunggu konfirmasi."
   },
   "erpLink": {
     "createdSyncing": "{{name}} tersimpan. Penghubungan ERP berjalan di latar belakang; proyek PMO siap digunakan."

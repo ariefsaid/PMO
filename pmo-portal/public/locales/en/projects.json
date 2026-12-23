@@ -30,7 +30,8 @@
     "leave": "Leave",
     "stay": "Stay",
     "limitReached": "You've reached your plan's active-project limit",
-    "limitReachedDetail": "Nothing was created. Archive a project you no longer need, or ask your Operator to upgrade the plan."
+    "limitReachedDetail": "Nothing was created. Archive a project you no longer need, or ask your Operator to upgrade the plan.",
+    "valueAwaiting": "{{name}} is saved. The contract value is awaiting confirmation."
   },
   "erpLink": {
     "createdSyncing": "{{name}} saved. ERP linking is running in the background; the PMO project is ready to use."
