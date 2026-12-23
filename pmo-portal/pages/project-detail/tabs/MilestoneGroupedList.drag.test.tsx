@@ -25,7 +25,7 @@ describe('MilestoneGroupedList drag to reorder', () => {
     const grips = screen.getAllByTestId('task-drag-grip');
     expect(grips).toHaveLength(2);
     expect(grips[0]).toHaveAttribute('tabindex', '-1');
-    expect(grips[0]).toHaveAttribute('aria-label', 'Drag to reorder');
+    expect(grips[0]).toHaveAttribute('title', 'Drag to reorder');
     expect(within(screen.getByRole('table')).getByRole('columnheader', { name: 'Order' })).toBeInTheDocument();
   });
 
@@ -37,7 +37,7 @@ describe('MilestoneGroupedList drag to reorder', () => {
 
   it('REQ-11, REQ-17: under a column sort the grips are off and the notice names the column and clears the sort', async () => {
     view({ reorder, sort: { key: 'due', dir: 'asc' } });
-    for (const grip of screen.getAllByTestId('task-drag-grip')) expect(grip).toHaveAttribute('aria-disabled', 'true');
+    for (const grip of screen.getAllByTestId('task-drag-grip')) expect(grip).toHaveAttribute('data-disabled', 'true');
     const notice = screen.getByTestId('task-drag-sort-notice');
     expect(notice).toHaveTextContent('Dragging is off because the list is sorted by Due.');
     await userEvent.click(within(notice).getByRole('button', { name: 'Use manual order' }));

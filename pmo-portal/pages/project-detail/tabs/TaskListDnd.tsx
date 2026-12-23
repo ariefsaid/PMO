@@ -3,15 +3,17 @@
  * same drag. The landing line comes from the pointer position (see dropTarget.ts), so no row moves while one is held.
  * The save and the permission rule stay in TasksTab; this module owns the gesture only.
  */
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useDraggable, useSensor, useSensors, type DragMoveEvent } from '@dnd-kit/core';
-import { GripVerticalIcon } from 'lucide-react';
+import { GripVerticalIcon, HandIcon } from 'lucide-react';
+import { Avatar } from '@/src/components/blocks/Avatar';
 import { Spinner } from '@/src/components/shadcn/spinner';
 import { KanbanCardSurface } from '@/src/components/blocks/Kanban';
 import { DropLine } from '@/src/components/kanban/DropLine';
-import { findDropTarget, pointerOf, type DropTarget } from '@/src/components/kanban/dropTarget';
+import { findDropTarget, PointerTracker, type DropTarget } from '@/src/components/kanban/dropTarget';
 import type { ProjectTabTask } from '@/src/lib/db/tasks';
+import { TaskStatusBadge } from './TaskStatusCell';
 
 export interface TaskListDndProps {
   /** The place a task may be dropped in (same parent, section and open or finished part). */
@@ -68,12 +70,16 @@ export const TaskListDnd: React.FC<TaskListDndProps> = ({ placeOf, taskOf, onDro
   const [activeId, setActiveId] = useState<string | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
+  // The lifted copy is as wide as the row it copies, not as wide as the grip that started the drag.
+  const [rowWidth, setRowWidth] = useState<number>();
+  const [pointer] = useState(() => new PointerTracker());
+  useEffect(() => () => pointer.stop(), [pointer]);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
   );
   const aim = (e: DragMoveEvent) => {
-    const point = pointerOf(e.activatorEvent, e.delta);
+    const point = pointer.point;
     const hit = point ? findDropTarget(point, 'data-row-id', String(e.active.id), placeOf) : null;
     setTarget(hit);
     setBlocked(point && !hit ? blockedHeading(point, String(e.active.id), placeOf) : null);
@@ -81,17 +87,19 @@ export const TaskListDnd: React.FC<TaskListDndProps> = ({ placeOf, taskOf, onDro
   const origin = (id: string, on: boolean) => {
     // The whole row is the dashed slot. The data grid owns the row element, so the mark is set on it directly.
     const tr = document.querySelector(`tr[data-row-id="${CSS.escape(id)}"]`);
-    if (on) tr?.setAttribute('data-drag-origin', ''); else tr?.removeAttribute('data-drag-origin');
+    if (on) { setRowWidth(tr?.getBoundingClientRect().width || undefined); tr?.setAttribute('data-drag-origin', ''); } else tr?.removeAttribute('data-drag-origin');
   };
   const stop = () => {
+    pointer.stop();
     if (activeId) origin(activeId, false);
     setActiveId(null); setTarget(null); setBlocked(null);
   };
+  const held = activeId ? taskOf(activeId) : undefined;
   return (
     <Live.Provider value={{ dragOn, savingId, activeId, blocked }}>
       <DndContext
         sensors={sensors}
-        onDragStart={(e) => { setActiveId(String(e.active.id)); origin(String(e.active.id), true); }}
+        onDragStart={(e) => { pointer.start(e.activatorEvent); setActiveId(String(e.active.id)); origin(String(e.active.id), true); }}
         onDragMove={aim}
         onDragEnd={(e) => {
           const hit = target;
@@ -103,10 +111,16 @@ export const TaskListDnd: React.FC<TaskListDndProps> = ({ placeOf, taskOf, onDro
       >
         {children}
         <DropLine target={target} />
-        <DragOverlay dropAnimation={null}>
-          {activeId ? <KanbanCardSurface overlay>
-            <span className="block text-sm font-medium">{taskOf(activeId)?.name}</span>
-            <span className="block text-xs text-muted-foreground">{[taskOf(activeId)?.status, taskOf(activeId)?.assignee?.full_name].filter(Boolean).join(' · ')}</span>
+        <DragOverlay dropAnimation={null} style={rowWidth ? { width: rowWidth } : undefined}>
+          {held ? <KanbanCardSurface overlay className="flex items-center gap-3">
+            <HandIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <span className="flex min-w-0 flex-1 flex-col gap-1 md:flex-row md:items-center md:gap-3">
+              <span className="min-w-0 truncate text-sm font-medium md:flex-1">{held.name}</span>
+              <span><TaskStatusBadge status={held.status} /></span>
+            </span>
+            {held.assignee && <span className="hidden shrink-0 items-center gap-2 text-sm md:flex">
+              <Avatar name={held.assignee.full_name} size="xs" decorative fallback="" />{held.assignee.full_name}
+            </span>}
           </KanbanCardSurface> : null}
         </DragOverlay>
       </DndContext>
@@ -121,16 +135,15 @@ export const DragGrip: React.FC<{ taskId: string }> = ({ taskId }) => {
   const busy = savingId !== null;
   const { setNodeRef, listeners } = useDraggable({ id: taskId, disabled: !dragOn || busy });
   const label = t('projectDetail.tasks.reorder.gripLabel', 'Drag to reorder');
-  if (savingId === taskId) return <Spinner aria-hidden className="size-4" />;
+  if (savingId === taskId) return <span className="grid size-8 place-items-center"><Spinner aria-hidden className="size-4" /></span>;
   return (
     <span
       ref={setNodeRef}
       {...(dragOn && !busy ? listeners : {})}
       data-testid="task-drag-grip"
       title={label}
-      aria-label={label}
-      aria-disabled={!dragOn || busy || undefined}
-      tabIndex={-1}
+      aria-hidden
+      data-disabled={!dragOn || busy || undefined}
       onClick={(e) => e.stopPropagation()}
       className={`grid size-8 touch-none place-items-center rounded-md text-muted-foreground ${dragOn && !busy ? 'cursor-grab hover:bg-accent' : 'opacity-40'} ${activeId === taskId ? 'outline-dashed outline-2 outline-border' : ''}`}
     >

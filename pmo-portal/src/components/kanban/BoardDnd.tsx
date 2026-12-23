@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
@@ -9,7 +9,7 @@ import { prefersReducedMotion } from '@/src/lib/motion';
 import type { MoveState } from './useOptimisticMoves';
 import { buildAnnouncements, type BoardLabels } from './boardAnnouncements';
 import { DropLine } from './DropLine';
-import { findDropTarget, pointerOf, type DropTarget } from './dropTarget';
+import { findDropTarget, PointerTracker, type DropTarget } from './dropTarget';
 
 export interface BoardDndProps extends BoardLabels {
   onMove: (cardId: string, columnId: string) => void;
@@ -39,13 +39,16 @@ export const BoardDnd: React.FC<BoardDndProps> = ({ onMove, isHome, renderOverla
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
   );
   const [target, setTarget] = useState<DropTarget | null>(null);
+  const [pointer] = useState(() => new PointerTracker());
+  useEffect(() => () => pointer.stop(), [pointer]);
   const placeOf = (id: string) => document.querySelector(`[data-drop-id="${id}"]`)?.getAttribute('data-drop-place') ?? undefined;
   const aim = (e: DragMoveEvent) => {
-    const point = onReorder ? pointerOf(e.activatorEvent, e.delta) : null;
+    const point = onReorder ? pointer.point : null;
     setTarget(point ? findDropTarget(point, 'data-drop-id', String(e.active.id), placeOf) : null);
   };
   const end = (e: DragEndEvent) => {
     const hit = target;
+    pointer.stop();
     setActiveId(null);
     setTarget(null);
     const id = String(e.active.id);
@@ -61,10 +64,10 @@ export const BoardDnd: React.FC<BoardDndProps> = ({ onMove, isHome, renderOverla
           collisionDetection={underPointer}
           // Narrow edge zones: the default 20% band scrolled a wide board past the column the pointer was aiming at.
           autoScroll={{ threshold: { x: 0.08, y: 0.15 }, acceleration: 5 }}
-          onDragStart={(e: DragStartEvent) => setActiveId(String(e.active.id))}
+          onDragStart={(e: DragStartEvent) => { pointer.start(e.activatorEvent); setActiveId(String(e.active.id)); }}
           onDragMove={aim}
           onDragEnd={end}
-          onDragCancel={() => { setActiveId(null); setTarget(null); }}
+          onDragCancel={() => { pointer.stop(); setActiveId(null); setTarget(null); }}
           accessibility={{
             announcements: buildAnnouncements(t, labels),
             screenReaderInstructions: { draggable: t('boardDrag:instructions', "To change status with the keyboard, use the card's status control.") },

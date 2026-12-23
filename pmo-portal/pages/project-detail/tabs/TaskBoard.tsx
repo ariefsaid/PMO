@@ -6,6 +6,7 @@
  * optimistic-move choreography around that single write.
  */
 import React, { useMemo } from 'react';
+import { statusLabel } from '@/src/lib/status/statusMap';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
@@ -80,6 +81,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
   projectId,
 }) => {
   const { t } = useTranslation('project');
+  const { t: tStatus } = useTranslation('status');
   const qc = useQueryClient();
   const moves = useOptimisticMoves();
   const byId = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
@@ -120,6 +122,10 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
         // The card being held, at its own width (dnd-kit sizes the overlay to the source card).
         <KanbanCardSurface overlay>
           <span className="block whitespace-normal break-words text-sm font-semibold leading-snug">{byId.get(id)?.name}</span>
+          {byId.get(id)?.assignee && <span className="mt-2 flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+            <Avatar name={byId.get(id)!.assignee!.full_name} size="xs" decorative fallback="" />
+            <span className="truncate">{byId.get(id)!.assignee!.full_name}</span>
+          </span>}
         </KanbanCardSurface>
       )}
     >
@@ -130,7 +136,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
           <DroppableColumn key={s} id={s} testId={`task-col-${s}`} className="flex min-w-0 flex-col">
             {(dropState) => (
           <KanbanColumn
-            title={s}
+            title={statusLabel('task', s, tStatus)}
             presentation="flat"
             dropState={dropState}
             count={col.length}

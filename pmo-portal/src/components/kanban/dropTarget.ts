@@ -11,13 +11,24 @@ export interface DropTarget {
   width: number;
 }
 
-/** The pointer position of a drag event: the position where it started plus how far it has moved. */
-export function pointerOf(activator: Event | null, delta: { x: number; y: number }): { x: number; y: number } | null {
-  if (!activator) return null;
-  const touch = (activator as TouchEvent).touches?.[0] ?? (activator as TouchEvent).changedTouches?.[0];
-  const source = touch ?? (activator as MouseEvent);
-  if (typeof source.clientX !== 'number') return null;
-  return { x: source.clientX + delta.x, y: source.clientY + delta.y };
+/**
+ * Where the pointer is on the screen while something is held. dnd-kit's `delta` also counts how far the page scrolled
+ * since the start, so start plus delta points at the wrong row once the page scrolls.
+ */
+export class PointerTracker {
+  point: { x: number; y: number } | null = null;
+  private readonly read = (e: Event) => {
+    const source = (e as TouchEvent).touches?.[0] ?? (e as TouchEvent).changedTouches?.[0] ?? (e as MouseEvent);
+    if (typeof source.clientX === 'number') this.point = { x: source.clientX, y: source.clientY };
+  };
+  start(activator: Event | null): void {
+    this.point = null;
+    if (activator) this.read(activator);
+    for (const type of ['mousemove', 'touchmove']) window.addEventListener(type, this.read, { capture: true, passive: true });
+  }
+  stop(): void {
+    for (const type of ['mousemove', 'touchmove']) window.removeEventListener(type, this.read, { capture: true });
+  }
 }
 
 /**

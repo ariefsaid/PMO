@@ -14,7 +14,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTable, type CellContext, type ColumnDef, type SortingState, type Updater } from '@tanstack/react-table';
-import { ChevronRightIcon, EllipsisIcon, FolderIcon, PlusIcon, XIcon } from 'lucide-react';
+import { ChevronRightIcon, EllipsisIcon, FolderIcon, PlusIcon, XIcon, HandIcon, LockIcon } from 'lucide-react';
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
 import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
@@ -576,7 +576,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
   const columns = useMemo<ColumnDef<DataGridFeatures, GridRow>[]>(() => {
     const orderLabel = t('projectDetail.tasks.reorder.columnHeader', 'Order');
     const grip: ColumnDef<DataGridFeatures, GridRow> = {
-      id: 'drag', size: 32, enableSorting: false, enableResizing: false,
+      id: 'drag', size: 48, enableSorting: false, enableResizing: false,
       meta: { headerTitle: orderLabel },
       header: () => <span className="sr-only">{orderLabel}</span>,
       cell: GripCell,
@@ -660,12 +660,14 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
   const byId = useMemo(() => new Map(tasks.map((x) => [x.id, x])), [tasks]);
   const dragged = useCallback((id: string, anchor: string, edge: 'before' | 'after') => { closeHint(); reorder?.onDrop(id, anchor, edge); }, [closeHint, reorder]);
   return <GridLiveContext.Provider value={live}>
-    {reorder && sort && <div role="status" data-testid="task-drag-sort-notice" className="mb-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+    {reorder && sort && <div role="status" data-testid="task-drag-sort-notice" className="flex flex-wrap items-center gap-3 border-b bg-muted/40 px-3 py-2 text-sm">
+      <LockIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <span>{t('projectDetail.tasks.reorder.sortNotice', 'Dragging is off because the list is sorted by {{column}}.', { column: sortHeader })}</span>
       <Button variant="outline" size="sm" onClick={reorder.onUseManualOrder}>{t('projectDetail.tasks.reorder.useManual', 'Use manual order')}</Button>
     </div>}
-    {reorder && phone && !sort && !hintGone && <div data-testid="task-drag-hint" className="mb-2 flex items-center justify-between gap-2 text-sm text-muted-foreground">
-      <span>{t('projectDetail.tasks.reorder.hint', 'Press and hold a task, then drag.')}</span>
+    {reorder && phone && !sort && !hintGone && <div data-testid="task-drag-hint" className="flex items-center gap-2 border-b bg-muted/40 ps-3 text-sm text-muted-foreground">
+      <HandIcon aria-hidden className="size-4 shrink-0" />
+      <span className="flex-1">{t('projectDetail.tasks.reorder.hint', 'Press and hold a task, then drag.')}</span>
       <Button variant="ghost" size="icon-sm" className="size-11" aria-label={t('projectDetail.tasks.reorder.hintClose', 'Close hint')} onClick={closeHint}><XIcon aria-hidden /></Button>
     </div>}
     {reorder ? <TaskListDnd placeOf={reorder.placeOf} taskOf={(id) => byId.get(id)} onDrop={dragged} savingId={reorder.savingId} dragOn={!sort}>{grid}</TaskListDnd> : grid}

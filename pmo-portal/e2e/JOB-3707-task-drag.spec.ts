@@ -120,6 +120,8 @@ test.describe('on a phone', () => {
   test('JOB-3707 REQ-13: a long press and drag on a row reorders it and the page does not scroll', async ({ page }) => {
     await openTasks(page, 'list');
     await expect.poll(() => listNames(page)).toEqual(['A', 'B', 'C', 'D']);
+    // The list starts below the fold on a phone: bring rows A to C on the screen first.
+    await listRow(page, 'B').evaluate((row) => row.scrollIntoView({ block: 'center' }));
     const from = await listRow(page, 'C').boundingBox();
     const over = await listRow(page, 'A').boundingBox();
     if (!from || !over) throw new Error('JOB-3707: rows not visible');
@@ -127,13 +129,14 @@ test.describe('on a phone', () => {
     const cdp = await page.context().newCDPSession(page);
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y: number) =>
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-    const scrollBefore = await page.evaluate(() => window.scrollY);
+    const scrolled = () => page.evaluate(() => [window.scrollY, document.querySelector('main')?.scrollTop ?? 0]);
+    const scrollBefore = await scrolled();
     await touch('touchStart', from.y + from.height / 2);
     await page.waitForTimeout(400); // the 250 ms press that lifts the row
     for (let step = 1; step <= 12; step++) await touch('touchMove', from.y + from.height / 2 + ((over.y + 4 - (from.y + from.height / 2)) * step) / 12);
     await expect(page.getByTestId('drop-line')).toBeVisible();
     await touch('touchEnd', 0);
-    expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+    expect(await scrolled()).toEqual(scrollBefore);
     await expect.poll(() => listNames(page)).toEqual(['C', 'A', 'B', 'D']);
   });
 });
