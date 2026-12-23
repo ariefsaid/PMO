@@ -1,7 +1,7 @@
 // @e2e-isolation: self-isolated — creates one uniquely named project with three tasks, all deleted in afterEach; no seed row is touched.
 /** QA PMO-013 — a project manager opens a project row in the Projects list, sees the second-level subtask and opens it. */
 import { test, expect } from '@playwright/test';
-import { signIn } from './helpers';
+import { signIn, waitForFonts } from './helpers';
 import { serviceClient, need, ok, uniq } from './support/jobFixtures';
 
 const admin = serviceClient('JOB-QA13');
@@ -30,7 +30,7 @@ test('JOB-QA13 a project manager reads the task tree in the project list and ope
   await expect(show).toBeVisible({ timeout: 20_000 });
   // Opening a row leaves the list's own columns as they were.
   const widths = () => page.locator('thead th[data-col-key]').evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().width)));
-  await expect.poll(async () => JSON.stringify(await widths()) === JSON.stringify(await page.waitForTimeout(300).then(widths))).toBe(true);
+  await waitForFonts(page);
   const before = await widths();
   await show.click();
   const panel = page.getByRole('region', { name: `Tasks of ${name}` });
