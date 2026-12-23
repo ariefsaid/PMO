@@ -1,6 +1,7 @@
 import { projectsToolbar } from './projects/ProjectsToolbar';
 import { useProjectListModel } from './projects/useProjectListModel';
 import { projectTableColumns } from './projects/projectTableColumns';
+import { ProjectTreeContext, ProjectTreeToggle, ProjectTreeDetail, useProjectTree } from './projects/ProjectTree';
 import { LeadsInPipelineHint } from './projects/LeadsInPipelineHint';
 import { ProjectsFinding } from './projects/ProjectsFinding';
 import { useNavigate } from 'react-router';
@@ -58,6 +59,10 @@ const ProjectsHiddenFigures: React.FC<{ reason: string | null; setupLink?: { to:
  * Ongoing / Completed / at-risk (AC-IXD-DASH-W5-C2A: drill destination from dashboard KPIs).
  */
 
+// The table caches cells per row, so these stay the same functions and read the open state from context.
+const treeToggle = (project: ProjectWithRefs) => <ProjectTreeToggle project={project} />;
+const treeDetail = (project: ProjectWithRefs, card: boolean) => <ProjectTreeDetail project={project} card={card} />;
+
 type ProjectGroupBy = 'none' | 'status' | 'pm' | 'client';
 
 const Projects: React.FC = () => {
@@ -66,6 +71,7 @@ const Projects: React.FC = () => {
   const statusLabel = useProjectStatusLabel();
   const { effectiveRole, realRole } = useEffectiveRole();
   const may = usePermission();
+  const projectTree = useProjectTree();
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const prefetchProject = usePrefetchProject();
@@ -395,7 +401,11 @@ const Projects: React.FC = () => {
         />
         </React.Suspense>
       ) : view === 'table' ? (
+          <ProjectTreeContext.Provider value={projectTree}>
           <DataTable<ProjectWithRefs>
+            rowExpander={treeToggle}
+            rowDetail={treeDetail}
+            openRowIds={projectTree.openIds}
             rows={tableShellLoading ? [] : pageRows}
             total={displayFiltered.length}
             pagination={{ page: currentPage, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
@@ -421,6 +431,7 @@ const Projects: React.FC = () => {
             emptySub={emptyState.sub}
             emptyAction={emptyState.action}
           />
+          </ProjectTreeContext.Provider>
       ) : displayFiltered.length === 0 && !secondaryReadUnavailable ? (
         <ListState
           variant="empty"

@@ -124,9 +124,8 @@
     "contractInline": "{{amount}} contract",
     "spentInline": "{{amount}} spent"
   },
-  "contractBasisNote": "Contract amounts are {{basis}}.",
-  "sharedManagerNote": "Project manager: {{name}}",
   "contractBasisNote": "Contract {{basis}}",
+  "sharedManagerNote": "Project manager: {{name}}",
   "projectForm": {
     "stage": {
       "helper": "A lead is listed in Sales Pipeline until it is won. An internal project is listed in Projects."
@@ -201,5 +200,27 @@
   "calendar": {
     "startAria": "{{project}} — start",
     "endAria": "{{project}} — end"
+  },
+  "tree": {
+    "show": "Show tasks of {{name}}",
+    "hide": "Hide tasks of {{name}}",
+    "title": "Work in this project",
+    "region": "Tasks of {{name}}",
+    "section": "Tasks",
+    "count": "{{count}} tasks",
+    "late": "{{count}} late",
+    "blocked": "{{count}} blocked",
+    "viewAll": "View all tasks",
+    "viewAllN": "View all {{count}} tasks",
+    "showing": "Showing {{shown}} of {{total}} tasks",
+    "collapse": "Fold subtasks of {{name}}",
+    "expand": "Open subtasks of {{name}}",
+    "empty": "No tasks in this project yet.",
+    "openTasks": "Open the project tasks",
+    "failed": "Tasks could not be loaded.",
+    "failedWhy": "The connection or the server has a problem.",
+    "loaded": "{{count}} tasks loaded",
+    "count_one": "{{count}} task",
+    "loaded_one": "{{count}} task loaded"
   }
 }
