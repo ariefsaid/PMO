@@ -118,6 +118,8 @@ export interface DataGridColumnMeta<TData> {
   headerDescribedBy?: string
   /** pmo: this column's cell is its row's header (`th scope="row"`), for every row or per row. */
   rowHeader?: boolean | ((row: TData) => boolean)
+  /** pmo: `cell` is a plain function without hooks, so the grid calls it instead of mounting a component for each cell. */
+  plainCell?: boolean
   /** pmo: false keeps a pinned column fixed with no header menu, so a header click sorts (the list block's contract). */
   headerMenu?: boolean
   headerClassName?: string

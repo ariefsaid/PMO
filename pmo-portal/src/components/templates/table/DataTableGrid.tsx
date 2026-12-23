@@ -348,9 +348,9 @@ export function DataTableGrid<Row>({
     [columns, t, numberLocale, Boolean(onActivate)],
   );
 
-  // flexRender draws a function cell or header as a component, so a new function on each rebuild is a new
-  // component type: React would remount every cell (a checkbox loses its focus and its node) whenever the
-  // screen passes new columns. Each column keeps one function that calls the newest renderer instead.
+  // flexRender draws a function header as a component, so a new function on each rebuild is a new component
+  // type: React would remount every header whenever the screen passes new columns. Each column keeps one
+  // function that calls the newest renderer instead. Cells are called as plain functions (`plainCell`).
   const renderers = useRef(new Map<string, { latest: (ctx: never) => React.ReactNode; stable: (ctx: never) => React.ReactNode }>());
   const stableRenderer = <F,>(slot: string, render: F): F => {
     let entry = renderers.current.get(slot);
@@ -523,7 +523,7 @@ export function DataTableGrid<Row>({
     }
     for (const def of defs) {
       if (typeof def.header === 'function') def.header = stableRenderer(`${def.id}:header`, def.header);
-      if (typeof def.cell === 'function') def.cell = stableRenderer(`${def.id}:cell`, def.cell);
+      def.meta = { ...def.meta, plainCell: true };
     }
     return defs;
   }, [instanceId, caveatId, hasSelection, columns, columnSizing, fittedSizing, sortableKeys, live, canActivate, hasRowMenu, hasRowExpander, hasRowDetail, onRowMenuOpenChange, t, cellCache, fillIndex, compactRows]);

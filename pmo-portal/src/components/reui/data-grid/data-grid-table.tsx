@@ -2557,6 +2557,13 @@ function DataGridTableBodyRowCell<TData extends object>({
   )
 }
 
+function renderDataGridTableCell<TData extends object>(cell: Cell<DataGridFeatures, TData, unknown>): ReactNode {
+  const { cell: render, meta } = cell.column.columnDef
+  return meta?.plainCell && typeof render === "function"
+    ? (render(cell.getContext()) as ReactNode)
+    : flexRender(render, cell.getContext())
+}
+
 function DataGridTableRenderedRow<TData extends object>({
   row,
   pinnedBoundary,
@@ -2618,7 +2625,7 @@ function DataGridTableRenderedRow<TData extends object>({
         {startVisibleCells.map(
           (cell: Cell<DataGridFeatures, TData, unknown>) => (
             <DataGridTableBodyRowCell cell={cell} key={cell.id}>
-              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              {renderDataGridTableCell(cell)}
             </DataGridTableBodyRowCell>
           )
         )}
@@ -2642,7 +2649,7 @@ function DataGridTableRenderedRow<TData extends object>({
                 centerWindow ? centerWindow.start + cellIndex : undefined
               }
             >
-              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              {renderDataGridTableCell(cell)}
             </DataGridTableBodyRowCell>
           )
         )}
@@ -2658,7 +2665,7 @@ function DataGridTableRenderedRow<TData extends object>({
         ) : null}
         {endVisibleCells.map((cell: Cell<DataGridFeatures, TData, unknown>) => (
           <DataGridTableBodyRowCell cell={cell} key={cell.id}>
-            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            {renderDataGridTableCell(cell)}
           </DataGridTableBodyRowCell>
         ))}
         {props.tableLayout?.columnsResizable && !hasRightPinnedColumns ? (
