@@ -103,7 +103,7 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
     ) : (
       // Owner-approved order (2026-12-23): what needs me beside the money, then progress, then the budget by category.
       // A panel whose data does not exist yet (no active budget, no phases) is one line: two of those share a row.
-      <div className="grid min-w-0 gap-[var(--space-panel-gap)] xl:[&:has(>:nth-child(2)_[data-empty]):has(>:nth-child(3)_[data-empty])]:grid-cols-2 [&>:not(:nth-child(2)):not(:nth-child(3))]:col-[1/-1]">
+      <div className="grid min-w-0 grid-cols-1 gap-[var(--space-panel-gap)] xl:[&:has(>:nth-child(2)_[data-empty]):has(>:nth-child(3)_[data-empty])]:grid-cols-2 [&>:not(:nth-child(2)):not(:nth-child(3))]:col-[1/-1]">
         <div className={`grid min-w-0 gap-[var(--space-panel-gap)] ${canSeeMoney ? 'xl:grid-cols-2' : ''}`}>
           <ProjectAttention items={attention.items} isPending={attention.isPending} pendingSources={attention.pendingSources} error={attention.error} band={!canSeeMoney} fillRow={canSeeMoney} className="min-w-0" />
           {canSeeMoney && <MoneyBlock project={project} fillRow />}
