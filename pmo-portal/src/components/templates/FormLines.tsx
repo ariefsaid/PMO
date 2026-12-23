@@ -31,7 +31,7 @@ export const FormLines: React.FC<FormLinesProps> = ({ columns, heads, children, 
       aria-hidden
       className={cn(
         'hidden gap-2 border-b border-border pb-1.5 text-control font-semibold text-muted-foreground md:grid md:[grid-template-columns:var(--form-lines-cols)]',
-        tinted && 'border-t bg-secondary/50 py-2 font-medium',
+        tinted && 'border-t bg-secondary/50 py-2 font-medium md:gap-x-4',
       )}
     >
       {heads.map((h, i) => (

@@ -42,7 +42,7 @@ export const PriorRequestsList: React.FC<Props & { open: boolean; unit?: string 
   const requested = (list.data ?? []).reduce((sum, r) => sum + r.quantity, 0);
   const sent = Math.max(0, Math.round((prior - requested) * 1000) / 1000);
   const qty = (n: number) => <>{quantityText(n)}{unit && <span className="text-muted-foreground"> {unit}</span>}</>;
-  const row = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5 border-b border-border py-2.5 last:border-b-0 max-md:first:pt-0 max-md:last:pb-0 md:items-center md:[grid-template-columns:var(--form-lines-cols)]';
+  const row = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 md:gap-x-4 gap-y-0.5 border-b border-border py-2.5 last:border-b-0 max-md:first:pt-0 max-md:last:pb-0 md:items-center md:[grid-template-columns:var(--form-lines-cols)]';
   const qtyCell = 'col-start-2 row-start-1 text-right tabular-nums md:col-start-3';
   return (
     <FormLineSubRows role="region" aria-label={t('form.priorTitle', 'Earlier requests for this item')} data-testid="mrq-prior-list" className="text-control text-foreground">
@@ -50,7 +50,7 @@ export const PriorRequestsList: React.FC<Props & { open: boolean; unit?: string 
         : list.isError ? <p className="py-2.5">{t('form.priorError', 'The earlier requests could not be loaded.')}</p>
           : (
             <>
-              <div aria-hidden className="hidden gap-2 border-b border-border py-1.5 text-muted-foreground md:grid md:[grid-template-columns:var(--form-lines-cols)]">
+              <div aria-hidden className="hidden gap-2 border-b border-border py-1.5 text-muted-foreground md:grid md:gap-x-4 md:[grid-template-columns:var(--form-lines-cols)]">
                 <span>{t('form.priorHeads.request', 'Earlier request')}</span>
                 <span className="text-right">{t('form.priorHeads.needed', 'Needed by')}</span>
                 <span className="text-right">{t('form.priorHeads.quantity', 'Quantity')}</span>

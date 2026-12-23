@@ -381,7 +381,7 @@ const MaterialRequestNewPage: React.FC = () => {
             );
             const showFigures = Boolean(l.itemId && (p || workOrderId) && !planRetry.visible);
             return (
-              <FormLine key={l.key} data-testid="mrq-line" phoneCard className="max-md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+              <FormLine key={l.key} data-testid="mrq-line" phoneCard className="max-md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-x-4">
                 <span className="text-control text-muted-foreground max-md:order-1 max-md:col-span-2 md:hidden">{t('form.lineNumber', 'Line {{n}}', { n: i + 1 })}</span>
                 <div className="min-w-0 max-md:order-3 max-md:col-span-3">
                   <MaterialItemCombobox mayAddMaterial={may('create', 'stockItem')} label={t('form.item', 'Item')} required hideLabel compactSelected value={l.itemId || null} onChange={(v) => patch(l.key, { itemId: v })}

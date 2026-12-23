@@ -8,7 +8,7 @@ import { writeOffLinesReserve } from '@/src/components/stock/linesLoadingHeights
 import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
-import { FormGrid, FormSection } from '@/src/components/blocks/form';
+import { FieldError, FormGrid, FormSection } from '@/src/components/blocks/form';
 import { FormLine, FormLineFigure, FormLines } from '@/src/components/templates/FormLines';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { cn } from '@/src/lib/ui/cn';
@@ -78,12 +78,12 @@ const CountLineCard = React.memo(function CountLineCard({
 }) {
   const { t } = useTranslation('stock');
   const needsCost = kind === 'count' ? system === '0' && variance !== undefined && variance !== '0' : line.direction === 'in';
-  const costLabel = `${canSeeCost ? t('form.unitCost') : t('form.unitCostBlind')}${number}`;
+  const costLabel = canSeeCost ? t('form.unitCost') : t('form.unitCostBlind');
   const unitShown = unitCode ? stockUnitCode(unitCode, t) : '';
   const unitText = (u: string) => (u ? <span className="text-muted-foreground"> {u}</span> : null);
   const varianceText = variance === undefined ? undefined : variance === '0' || variance.startsWith('-') ? quantityText(variance) : `+${quantityText(variance)}`;
   return (
-    <FormLine data-testid={`count-line-${index}`} phoneCard className={cn('max-md:grid-cols-[4rem_minmax(0,1fr)_4.75rem] max-md:gap-x-2', (qtyError || costError) && 'md:pb-9')}>
+    <FormLine data-testid={`count-line-${index}`} phoneCard className={cn('max-md:grid-cols-[4rem_minmax(0,1fr)_4.75rem] max-md:gap-x-2 md:gap-x-4', (qtyError || costError) && 'md:pb-9')}>
       <span className="text-control text-muted-foreground max-md:order-1 max-md:col-span-2 md:flex md:min-h-[var(--control-height)] md:items-center md:tabular-nums">
         <span className="md:hidden">{t('count.lineNumber', 'Line {{n}}', { n: index })}</span>
         <span className="hidden md:inline">{index}</span>
@@ -94,11 +94,11 @@ const CountLineCard = React.memo(function CountLineCard({
       <FormLineFigure stacked className="max-md:order-4" label={t('count.inSystem', 'In system')}>
         {system !== undefined ? <span data-testid={`system-${index}`}>{quantityText(system)}{unitText(unitCode)}</span> : '—'}
       </FormLineFigure>
-      <div className={cn('flex min-w-0 flex-col gap-1 max-md:order-4', ERROR_UNDER_ROW, 'md:relative')}>
-        {/* The phone shows the plain word; the field's own label (with the line number) stays its accessible name. */}
-        <span aria-hidden className="text-control text-muted-foreground md:hidden">{t(kind === 'count' ? 'count.counted' : 'form.quantity')}</span>
+      <div className={cn('flex min-w-0 flex-col gap-1 max-md:order-4 max-md:[&_[id$=-err]]:sr-only', ERROR_UNDER_ROW, 'md:relative')}>
+        {/* The phone shows the plain word and the unit; the field's own label (with the line number) stays its accessible name. */}
+        <span aria-hidden className="whitespace-nowrap text-control text-muted-foreground md:hidden">{t(kind === 'count' ? 'count.counted' : 'form.quantity')}{unitShown ? ` (${unitShown})` : ''}</span>
         <NumberField label={`${t(kind === 'count' ? 'count.counted' : 'form.quantity')}${number}`} required hideLabel autoComplete="off"
-          suffix={unitShown || undefined} hideHelper style={wide ? { minHeight: 'calc(var(--control-height) - 2px)' } : undefined}
+          suffix={wide ? unitShown || undefined : undefined} hideHelper style={wide ? { minHeight: 'calc(var(--control-height) - 2px)' } : undefined}
           value={kind === 'count' ? line.counted : line.quantity} onChange={(x) => onPatch(line.key, kind === 'count' ? { counted: x } : { quantity: x })} error={qtyError}
           helper={unitCode ? t('form.qtyUnitHelp', 'Enter the quantity in {{unit}}.', { unit: unitShown }) : undefined} />
       </div>
@@ -112,9 +112,12 @@ const CountLineCard = React.memo(function CountLineCard({
             options={[{ value: 'out', label: t('count.out') }, { value: 'in', label: t('count.in') }]} />
         </div>
       )}
+      {!wide && qtyError && (
+        <div aria-hidden className="col-span-3 max-md:order-4"><FieldError className="items-start [&>svg]:mt-0.5">{qtyError}</FieldError></div>
+      )}
       {needsCost ? (
         <div className={cn('min-w-0 max-md:order-5 max-md:col-span-3', ERROR_UNDER_ROW, 'md:relative')}>
-          <NumberField label={costLabel} required={system === '0' && !line.costOnFile} hideLabel={wide} hideHelper={wide} prefix={currency} autoComplete="off" value={line.unitCost} onChange={(x) => onPatch(line.key, { unitCost: x })}
+          <NumberField label={<>{costLabel}<span className="sr-only">{number}</span></>} required={system === '0' && !line.costOnFile} hideLabel={wide} hideHelper={wide} prefix={currency} autoComplete="off" value={line.unitCost} onChange={(x) => onPatch(line.key, { unitCost: x })}
             helper={line.costOnFile ? t('count.costOnFile') : system === '0' ? t('count.costNeededBecause', 'Needed because the book shows none.') : t('count.costDefault')} error={costError} />
         </div>
       ) : line.costOnFile ? (
@@ -517,16 +520,16 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
               helper={kind === 'count' ? `${t('count.reasonNeeded', { count: differingLines, defaultValue: 'Needed because {{count}} lines differ.' })} ${t('count.reasonHelp')}` : t('count.reasonHelp')} />
           )}
 
-          <FormSection legend={t('form.sections.details')}>
+          <FormSection legend={t('form.sections.details')} className="space-y-3.5">
             {kind === 'count' && (
-              <>
+              <FormGrid>
                 <TextField label={t('count.externalRef')} helper={t('count.externalRefHelp')} value={externalRef} onChange={setExternalRef} maxLength={80} autoComplete="off" />
-                <div>
-                  <label htmlFor="count-signed-copy" className="mb-1 block text-sm font-medium">{t('count.signedCopy')}</label>
+                <div data-slot="field" className="flex flex-col gap-2">
+                  <label htmlFor="count-signed-copy" className="text-control font-semibold text-foreground">{t('count.signedCopy')}</label>
                   <FileInput id="count-signed-copy" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => setSignedCopy(e.currentTarget.files?.[0] ?? null)} />
-                  <p className="mt-1 text-sm text-muted-foreground">{t('count.signedCopyHelp')}</p>
+                  <span className="text-control text-muted-foreground">{t('count.signedCopyHelp')}</span>
                 </div>
-              </>
+              </FormGrid>
             )}
             <TextArea label={t('form.note')} value={note} onChange={setNote} rows={2} />
           </FormSection>

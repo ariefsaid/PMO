@@ -88,7 +88,7 @@ export const PlanFigures: React.FC<Props> = ({ workOrderId, itemId, excludeReque
         <div className="min-w-0 space-y-2 max-md:order-6 max-md:col-span-3 md:col-span-full">
           {source && <p className="text-control text-muted-foreground" data-testid="mrq-plan-source">{source}</p>}
           {section && (
-            <div className="grid grid-cols-3 gap-x-3 rounded-md bg-secondary px-3 py-2 md:[grid-template-columns:var(--form-lines-cols)]" data-testid="mrq-section-plan">
+            <div className="grid grid-cols-3 gap-x-3 rounded-md bg-secondary px-3 py-2 md:gap-x-4 md:[grid-template-columns:var(--form-lines-cols)]" data-testid="mrq-section-plan">
               <span className="col-span-3 text-control text-muted-foreground md:col-span-1">{t('form.figures.sectionPlan', '{{section}} plan', { section: section.label })}</span>
               <span className={cn(value, 'md:col-start-2')} data-testid="mrq-section-plan-qty">{figure(section.plan)}</span>
               <span className={cn(value, 'md:col-start-3')} data-testid="mrq-section-prior-qty">{figure(section.prior)}</span>
