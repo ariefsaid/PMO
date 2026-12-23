@@ -55,7 +55,7 @@ export const FieldShell: React.FC<FieldShellProps> = ({
     [error ? errId : null, helper ? helpId : null].filter(Boolean).join(' ') || undefined;
 
   return (
-    <div className={cn('flex flex-col gap-2', fullWidth && 'w-full col-span-full', className)}>
+    <div data-slot="field" className={cn('flex flex-col gap-2', fullWidth && 'w-full col-span-full', className)}>
       <label
         htmlFor={fieldId}
         className={cn(
