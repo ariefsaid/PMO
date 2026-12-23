@@ -23,6 +23,7 @@ import { useMilestones } from '@/src/hooks/useMilestones';
 import { completionPct, formatDayYear, daysOverdue, formatPercent, formatTableMoney, formatTileMoney } from '@/src/lib/format';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { isTaxTreatment } from '@/src/lib/taxTreatment';
+import { HALF_CENT, contractBases, contractShare } from '@/src/lib/contractShares';
 import { budgetLeftAfterOrders, deriveMargin } from '@/src/lib/projectFinances';
 import { isMoneyAtRisk } from '@/src/lib/dashboardConstants';
 import { useProjectCommittedSpend, useProjectProcurements } from '@/src/hooks/useProcurements';
@@ -103,7 +104,8 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean }> 
   const hasBoq = boqItems.length > 0;
   const rates = new Map(boqItems.map((item) => [item.id, Number(item.rate)]));
   const itemsTotal = hasBoq ? boqItems.reduce((sum, item) => sum + Number(item.quantity) * Number(item.rate), 0) : null;
-  const contractValue = itemsTotal ?? project.contract_value;
+  const approvedNet = billing.data.contractNet;
+  const contract = contractBases(project, approvedNet, itemsTotal);
   const allocations = billing.data.contractLines.flatMap((line) => line.allocations);
   const ordered = hasBoq
     ? allocations.reduce((sum, allocation) => sum + allocation.quantity * (rates.get(allocation.boqItemId) ?? 0), 0)
@@ -149,7 +151,7 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean }> 
           ? t('projectDetail.money.marginOutActuals', 'Gross margin is left out until spending is linked for every budget category.')
           : t('projectDetail.money.marginOutNoInvoices', 'Gross margin starts with the first invoice in the project currency.');
   const hidden: HiddenFigure[] = [
-    ...(contractValue === null ? [{ label: t('projectDetail.money.contract', 'Contract'), reason: t('projectDetail.money.contractUnavailable', 'Contract value is not recorded.') }] : []),
+    ...(project.contract_value === null && !hasBoq ? [{ label: t('projectDetail.money.contract', 'Contract'), reason: t('projectDetail.money.contractUnavailable', 'Contract value is not recorded.') }] : []),
     ...(ordered === null ? [{ label: stepLabels.ordered, reason: t('projectDetail.money.noBoq', 'Ordered and delivered values are not tracked until the project has a BoQ.') }] : []),
     ...(delivered === null ? [{ label: stepLabels.delivered, reason: t('projectDetail.money.noBoq', 'Ordered and delivered values are not tracked until the project has a BoQ.') }] : []),
     ...(settlementCurrencyUnknown
@@ -178,7 +180,6 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean }> 
       link: may('view', 'finance') ? { to: '/finance/receivables?view=payments', label: t('projectDetail.money.matchPayments', 'Match payments') } : undefined,
     }] : []),
   ];
-  const share = (value: number | null) => value !== null && contractValue !== null && contractValue > 0 ? pctOf(value, contractValue) : null;
   const tile = (value: number) => formatTileMoney(value, project.currency) ?? whole(value);
   const figures = [
     ...steps,
@@ -199,7 +200,8 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean }> 
       {/* The client's money, two figures a row: each amount with its name and its share of the contract. The contract value
           itself is a header fact. Tiles carry 2–3 significant digits; the exact amount is the hover title and the screen-reader text. */}
       {figures.length > 0 && <StatTiles columns={2} captionBeside tiles={figures.map((step) => {
-        const pct = step.key === 'received' || step.key === 'margin' || step.value === 0 ? null : share(step.value);
+        const pct = step.key === 'received' || step.key === 'margin' || step.value === 0 ? null
+          : contractShare(step.value, step.key === 'ordered' || step.key === 'delivered' ? contract.net : contract.withTax);
         return {
           label: explain(step.source, step.label, 'text-foreground'),
           value: tile(step.value),
@@ -212,7 +214,9 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean }> 
           </>,
         };
       })} />}
-      {itemsTotal !== null && itemsTotal !== billing.data.contractNet && <Note>{t('projectDetail.money.itemsExceed', 'Contract items add up to {{amount}}. The shares above use that total.', { amount: whole(itemsTotal) })}</Note>}
+      {itemsTotal !== null && Math.abs(itemsTotal - approvedNet) >= HALF_CENT && <Note>{contract.itemsAreContract
+        ? t('projectDetail.money.itemsExceed', 'Contract items add up to {{amount}}. The shares above use that total.', { amount: whole(itemsTotal) })
+        : t('projectDetail.money.itemsBelow', 'Contract items add up to {{amount}} so far. The shares above use the approved contract value.', { amount: whole(itemsTotal) })}</Note>}
       {invoices.isError && <Note>{t('projectDetail.money.invoiceError', 'Invoice settlement could not be loaded.')} <Button variant="ghost" size="sm" onClick={() => void invoices.refetch()}>{t('common.retry', 'Retry')}</Button></Note>}
       {cashReceived !== null && paid !== null && paid > cashReceived && (
         <Note>
