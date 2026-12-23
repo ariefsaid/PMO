@@ -72,6 +72,13 @@ export function useUnwrappedColumnWidths(
           const cell = row.children[index + offset] as HTMLElement | undefined;
           // A heading that spans the whole row measures no column.
           if (!cell || !/^T[DH]$/.test(cell.tagName) || (cell as HTMLTableCellElement).colSpan > 1) return;
+          // A one-line badge needs its dot, its padding and its whole word, not only the width of its text.
+          for (const badge of index === 0 && !column.unwrapped ? [] : cell.querySelectorAll<HTMLElement>('[data-slot=badge], [data-slot=status-badge]')) {
+            if (!badge.offsetWidth || endsInEllipsis(badge, cell) || getComputedStyle(badge).whiteSpace !== 'nowrap') continue;
+            const cut = Array.from(badge.children).reduce((sum, part) => sum + Math.max(0, part.scrollWidth - part.clientWidth), 0);
+            const width = badge.offsetWidth + (badge.lastElementChild?.clientWidth ? cut : 0);
+            if (width < 240) next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(width + paddingOf(index, cell)) + 1);
+          }
           if (!column.unwrapped) {
             // A text column may wrap, but a button in it never does: its natural width is the least the column needs.
             for (const control of cell.querySelectorAll<HTMLElement>('button, [role=button], [data-slot=progress-cell]')) {

@@ -78,3 +78,23 @@ it('counts a progress bar inside a flex cell at its minimum plus its percentage'
   // 48 bar + 6 gap + 40 percentage + 24 padding
   await vi.waitFor(() => expect(screen.getByTestId('width')).toHaveTextContent('118'));
 });
+
+it('counts a one-line badge with its padding and dot, in a text column too', async () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.dataset.w ? Number(this.dataset.w) : 0;
+  });
+  const textColumns = [{ key: 'name', unwrapped: false }, { key: 'stage', unwrapped: false }];
+  function BadgeTable() {
+    const ref = useRef<HTMLDivElement>(null);
+    const widths = useUnwrappedColumnWidths(ref, textColumns, null, null);
+    return <>
+      <output data-testid="width">{widths.least.stage ?? 0}</output>
+      <div ref={ref}><table><tbody><tr><td>Name</td><td style={{ padding: 0, paddingLeft: 8, paddingRight: 8 }}>
+        <span data-slot="status-badge" data-w="110" style={{ whiteSpace: 'nowrap' }}>Supplier invoice</span>
+      </td></tr></tbody></table></div>
+    </>;
+  }
+  render(<BadgeTable />);
+  // 110 badge + 16 padding + 1 for part pixels
+  await vi.waitFor(() => expect(screen.getByTestId('width')).toHaveTextContent('127'));
+});
