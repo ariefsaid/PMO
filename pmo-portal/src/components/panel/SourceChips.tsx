@@ -6,9 +6,12 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Badge } from '@/src/components/shadcn/badge';
 import type { AnswerSource } from '@/src/lib/agent/runtime/port';
 import { sourceLink } from './sourceLinks';
+import { shortTitle, SOURCE_NAV_PATH } from './sourceLabel';
+import { MODULES } from '@/src/components/shell/routeMatch';
 import { useListPathAccess } from './useListPathAccess';
 
 const iconProps = { 'aria-hidden': true, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', className: 'size-3 text-muted-foreground' } as const;
@@ -21,8 +24,24 @@ const GuideIcon = () => (
 
 const chipClass = 'h-6 max-w-full gap-1 rounded-badge px-2 text-xs max-sm:h-8 max-sm:px-2.5 focus-visible:ring-2 focus-visible:ring-ring motion-safe:animate-[fade-in_150ms_ease-out_both]';
 
+/** Short name: the menu's own label where the type is a menu page, else the panel's short name, else the cut title. */
+function chipLabel(source: AnswerSource, t: TFunction, tMenu: TFunction, i18n: { language: string; getResource: (l: string, n: string, k: string) => unknown }): string {
+  if (source.kind !== 'record') return source.title;
+  const navPath = Object.hasOwn(SOURCE_NAV_PATH, source.key) ? SOURCE_NAV_PATH[source.key] : undefined;
+  const menu = navPath ? MODULES.find((m) => m.path === navPath) : undefined;
+  if (menu) return menu.labelKey ? String(tMenu(menu.labelKey, menu.label)) : menu.label;
+  for (const lng of [i18n.language, 'en']) {
+    const names = i18n.getResource(lng, 'assistantPanel', 'sources.types') as Record<string, unknown> | undefined;
+    if (names && Object.hasOwn(names, source.key) && typeof names[source.key] === 'string') {
+      return String(t(`sources.types.${source.key}`, { lng }));
+    }
+  }
+  return shortTitle(source.title);
+}
+
 export const SourceChips: React.FC<{ sources: AnswerSource[]; allowedPaths: ReadonlySet<string> }> = ({ sources, allowedPaths }) => {
-  const { t } = useTranslation('assistantPanel');
+  const { t, i18n } = useTranslation('assistantPanel');
+  const { t: tMenu } = useTranslation();
   if (sources.length === 0) return null;
   return (
     <div role="group" aria-label={t('sources.label', 'Sources')} className="mt-0.5 flex flex-wrap gap-1">
@@ -31,7 +50,7 @@ export const SourceChips: React.FC<{ sources: AnswerSource[]; allowedPaths: Read
         const body = (
           <>
             {source.kind === 'guide' ? <GuideIcon /> : <RecordIcon />}
-            <span className="truncate">{source.title}</span>
+            <span className="truncate">{chipLabel(source, t, tMenu, i18n)}</span>
             {link?.external && <span className="sr-only">{t('sources.newTab', '(opens in a new tab)')}</span>}
           </>
         );

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PromptBar } from './PromptBar';
 
@@ -174,6 +174,13 @@ describe('PromptBar: Send and Stop slot (#3445)', () => {
     await user.click(send);
     await user.type(screen.getByRole('textbox', { name: /ask a question/i }), '{Enter}');
     expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('Enter while a write waits for a decision adds no blank line, and Shift+Enter still does', () => {
+    render(<PromptBar value="draft" onChange={() => {}} running={false} needsApproval onSend={() => {}} onStop={() => {}} />);
+    const field = screen.getByRole('textbox', { name: /ask a question/i });
+    expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false);
+    expect(fireEvent.keyDown(field, { key: 'Enter', shiftKey: true })).toBe(true);
   });
 
   it('paints a ready Send in the foreground colour, not the brand colour', () => {

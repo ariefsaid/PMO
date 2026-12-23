@@ -100,7 +100,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       // While the answer streams Enter does nothing: no send, and no stray newline in the draft.
-      if (running) e.preventDefault();
+      if (running || needsApproval) e.preventDefault();
       else if (canSend) {
         e.preventDefault();
         onSend();

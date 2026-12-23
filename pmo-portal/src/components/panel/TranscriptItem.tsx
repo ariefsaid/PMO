@@ -125,7 +125,7 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
                 <Icon name="chev" aria-hidden="true" className="size-3.5 text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none" />
                 <span className="font-medium capitalize text-foreground">{toolLabel ? t(`entities.${summarySourceKey}`, { defaultValue: summarySourceKey.replace(/_/g, ' ') }) : t('turnSummary.toolCalls', { count: toolCount, defaultValue: '{{count}} tool calls' })}</span>
                 {toolLabel && <span>{t(`toolChips.${toolVerbKey}`, { defaultValue: toolVerbKey })}{summaryRowCount !== undefined ? ` · ${t('toolChips.rowCount', { count: summaryRowCount, defaultValue: '{{count}} rows' })}` : ''}</span>}
-                {durationSeconds !== undefined && <span className="tabular-nums">{t('reasoning.forSeconds', { count: durationSeconds, defaultValue: 'for {{count}}s' })}</span>}
+                {durationSeconds !== undefined && <span className="tabular-nums text-foreground">{t('reasoning.forSeconds', { count: durationSeconds, defaultValue: 'for {{count}}s' })}</span>}
               </summary>
               <div className="pl-2"><ToolChips payloads={toolPayloads} compact /></div>
             </details>

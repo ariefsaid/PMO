@@ -657,7 +657,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
               next?.focus();
               next?.click();
             }}>
-            <button id="assistant-chat-tab" type="button" role="tab" aria-controls="assistant-chat-panel" tabIndex={historyOpen ? -1 : 0} aria-selected={!historyOpen} onClick={() => setHistoryOpen(false)} className={`min-h-[26px] rounded-badge px-2 py-[3px] text-panel font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 ${!historyOpen ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+            <button id="assistant-chat-tab" type="button" role="tab" aria-controls="assistant-chat-panel" tabIndex={historyOpen ? -1 : 0} aria-selected={!historyOpen} onClick={() => setHistoryOpen(false)} className={`min-h-[26px] rounded-badge px-2 py-[3px] text-panel font-medium max-sm:px-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 ${!historyOpen ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
               {t('chat', 'Chat')}
             </button>
             <button
@@ -671,7 +671,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
               aria-label={t('history', 'History')}
               data-testid="assistant-history"
               aria-expanded={historyOpen}
-              className={`min-h-[26px] rounded-badge px-2 py-[3px] text-panel font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 ${historyOpen ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+              className={`min-h-[26px] rounded-badge px-2 py-[3px] text-panel font-medium max-sm:px-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 ${historyOpen ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
             >
               {t('history', 'History')}
             </button>

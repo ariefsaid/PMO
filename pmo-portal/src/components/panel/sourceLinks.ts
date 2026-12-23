@@ -31,7 +31,6 @@ export const RECORD_LIST_PATH: Readonly<Record<string, string>> = {
   work_orders: '/work-orders',
   stock_on_hand: '/stock',
   person_clearances: '/clearance',
-  quantity_change_requests: '/quantity-changes',
   purchase_requests: '/procurement',
   sales_invoices: '/finance/receivables/invoices',
   incoming_payments: '/finance/receivables/payments',
@@ -43,6 +42,7 @@ export const RECORD_LIST_PATH: Readonly<Record<string, string>> = {
  * A type that is neither here nor in RECORD_LIST_PATH fails the catalog test, so a new type gets a decision.
  */
 export const NO_LIST_PAGE: readonly string[] = [
+  'quantity_change_requests',
   'absence_reports',
   'approval_chain_steps',
   'attendance_days',
@@ -129,7 +129,7 @@ export interface SourceLink {
 /** The link for a chip, or undefined. `allowedPaths` holds the menu pages this reader may open. */
 export function sourceLink(source: AnswerSource, allowedPaths: ReadonlySet<string>): SourceLink | undefined {
   if (source.kind === 'record') {
-    const path = RECORD_LIST_PATH[source.key];
+    const path = Object.hasOwn(RECORD_LIST_PATH, source.key) ? RECORD_LIST_PATH[source.key] : undefined;
     return path && mayOpen(path, allowedPaths) ? { href: path, external: false } : undefined;
   }
   const href = guideUrl(source.path);

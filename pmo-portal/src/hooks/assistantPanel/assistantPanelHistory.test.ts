@@ -109,6 +109,11 @@ describe('buildThreadHistory: saved answer sources (#3448)', () => {
     expect(history.transcript[0].event.text).toBe('Hi there');
     expect(history.transcript[0].event.sources).toEqual(sources);
   });
+  it('keeps only well-formed saved sources', () => {
+    const bad = [{ kind: 'x', key: 'a', title: 'A' }, { kind: 'record', key: 1, title: 'A' }, { kind: 'record', key: 'a' }, null, 'z'];
+    const history = buildThreadHistory([row({ type: 'assistant', text: 'Hi', payload: { sources: [...bad, sources[0]] } })]);
+    expect(history.transcript[0].event.sources).toEqual(sources);
+  });
   it('ignores a malformed sources value', () => {
     const history = buildThreadHistory([row({ type: 'assistant', text: 'Hi', payload: { sources: 'x' } })]);
     expect(history.transcript[0].event.sources).toBeUndefined();

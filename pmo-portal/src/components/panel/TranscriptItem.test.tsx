@@ -222,6 +222,10 @@ describe('TranscriptItem: answer sources (#3448)', () => {
     expect(chips.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(chips).getByText('Tasks')).toBeInTheDocument();
   });
+  it('shows the step time in the dark ink, like the picture', () => {
+    renderItem(answer(), { toolCount: 1, toolLabel: 'read', durationSeconds: 2 });
+    expect(screen.getByText('for 2s').className).toContain('text-foreground');
+  });
   it('shows no chip row for an older saved answer without sources', () => {
     renderItem(answer(), { onRate: () => {} });
     expect(screen.queryByRole('group', { name: 'Sources' })).toBeNull();

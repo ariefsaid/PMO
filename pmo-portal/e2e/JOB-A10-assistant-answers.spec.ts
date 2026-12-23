@@ -44,7 +44,11 @@ test('JOB-A10 the executive asks which work orders are over plan and the assista
       {
         id: `${run}-1`, runId: run, type: 'assistant',
         text: `One work order is over plan: ${workOrder.title} (${workOrder.wo_number}).`,
-        sources: [{ kind: 'record', key: 'projects', title: 'Projects' }, { kind: 'record', key: 'work_orders', title: 'Work orders' }],
+        sources: [
+          { kind: 'record', key: 'projects', title: 'Projects' },
+          { kind: 'record', key: 'work_orders', title: 'Work orders (client jobs): number, title, status, dates and value' },
+          { kind: 'record', key: 'absence_reports', title: 'Absence reports: person, work date and reason' },
+        ],
         createdAt: new Date().toISOString(),
       },
       { id: `${run}-2`, runId: run, type: 'status', payload: { status: 'completed' }, createdAt: new Date().toISOString() },
@@ -63,10 +67,13 @@ test('JOB-A10 the executive asks which work orders are over plan and the assista
   await expect(panel.getByText(new RegExp(workOrder.title))).toBeVisible({ timeout: 15_000 });
   await expect(panel.getByText(new RegExp(workOrder.wo_number!))).toBeVisible();
 
-  // The answer shows where it came from: a record type with a list page links to it, one without stays plain.
+  // The answer shows where it came from, as short names (the server sends the catalog sentence as the title).
+  // A record type with a list page the executive may open links to it; a type with none stays plain.
   const sources = panel.getByRole('group', { name: 'Sources' });
   await expect(sources).toBeVisible();
   await expect(sources.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
-  await expect(sources.getByText('Work orders')).toBeVisible();
-  await expect(sources.getByRole('link', { name: 'Work orders' })).toHaveCount(0);
+  await expect(sources.getByRole('link', { name: /Orders|Work orders|SPK/ })).toHaveAttribute('href', '/work-orders');
+  await expect(sources.getByText('Absence reports')).toBeVisible();
+  await expect(sources.getByRole('link', { name: 'Absence reports' })).toHaveCount(0);
+  await expect(sources).not.toContainText('number, title');
 });
