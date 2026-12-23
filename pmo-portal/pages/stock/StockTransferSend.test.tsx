@@ -9,10 +9,11 @@ import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
+import statusEn from '@/public/locales/en/status.json';
 
-const h = vi.hoisted(() => ({ realRole: 'Engineer', effectiveRole: 'Engineer', hasSource: true, sourceError: false, retrySource: vi.fn(), twoStep: true, send: vi.fn(), navigate: vi.fn(), supervised: [] as string[], destSupervisor: null as string | null, kept: ['w1', 'w2'] as string[], key: null as string | null }));
+const h = vi.hoisted(() => ({ realRole: 'Engineer', effectiveRole: 'Engineer', hasSource: true, sourceError: false, retrySource: vi.fn(), twoStep: true, send: vi.fn(), navigate: vi.fn(), supervised: [] as string[], destSupervisor: null as string | null, kept: ['w1', 'w2'] as string[], key: null as string | null, refs: { data: [] as object[], isError: false, isPending: false, refetch: vi.fn() }, refSearch: vi.fn() }));
 vi.mock('react-router', async (orig) => ({ ...(await orig<typeof import('react-router')>()), useNavigate: () => h.navigate }));
-vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => ({ data: { mode: h.twoStep ? 'two_step' : 'one_step' } }), useDestinationSupervisor: () => ({ data: h.destSupervisor }), useTransferRefresh: () => async () => [] }));
+vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => ({ data: { mode: h.twoStep ? 'two_step' : 'one_step' } }), useDestinationSupervisor: () => ({ data: h.destSupervisor }), useTransferRefresh: () => async () => [], useReferenceDocuments: (search: string, open: boolean) => { h.refSearch(search, open); return h.refs; } }));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockWarehouses: () => ({ data: [
     { id: 'w1', code: 'CEN', name: 'Central', kind: 'central' }, { id: 'w2', code: 'SITE1', name: 'Site one', kind: 'site' },
@@ -36,14 +37,14 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 
 import StockTransferSend from './StockTransferSend';
 
-beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
-beforeEach(() => { vi.clearAllMocks(); h.twoStep = true; h.realRole = 'Engineer'; h.effectiveRole = 'Engineer'; h.hasSource = true; h.sourceError = false; h.supervised = []; h.destSupervisor = null; h.kept = ['w1', 'w2']; h.key = null; h.send.mockResolvedValue('tr-1'); });
+beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); i18next.addResourceBundle('en', 'status', statusEn, true, true); });
+beforeEach(() => { vi.clearAllMocks(); h.twoStep = true; h.realRole = 'Engineer'; h.effectiveRole = 'Engineer'; h.hasSource = true; h.sourceError = false; h.supervised = []; h.destSupervisor = null; h.kept = ['w1', 'w2']; h.key = null; h.refs = { data: [], isError: false, isPending: false, refetch: vi.fn() }; h.send.mockResolvedValue('tr-1'); });
 const renderPage = () => render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><StockTransferSend /></MemoryRouter></ToastProvider></QueryClientProvider>);
 
 describe('StockTransferSend (AC-TST-023)', () => {
   it('QA PMO-014: the note says what to write and gives an example', () => {
     renderPage();
-    expect(screen.getByLabelText('Note')).toHaveAccessibleDescription(/reference letter number.*Example: Letter 014/);
+    expect(screen.getByLabelText('Note')).toHaveAccessibleDescription(/outside the document.*Example: pipe for work order 12/);
   });
 
   it('disables sending and links the missing-field reason', () => {
@@ -108,6 +109,41 @@ describe('StockTransferSend (AC-TST-023)', () => {
     await userEvent.click(await screen.findByRole('option', { name: 'PIPE - Pipe' }));
     await userEvent.type(screen.getByRole('textbox', { name: /^Quantity/ }), qty);
   };
+
+  const letter = { id: 'd1', label: 'SK-014/LOG/XII/2026 · Pipe move order', project: 'PLTS Cikarang', category: 'Letters', date: '2026-12-22', status: 'Approved' };
+  const reference = () => screen.getByRole('combobox', { name: /Reference document/ });
+
+  it('QA PMO-014: a letter is searched by number or title, named in the confirmation and sent with the transfer', async () => {
+    h.refs.data = [letter];
+    renderPage();
+    expect(h.refSearch).toHaveBeenLastCalledWith('', false);                // nothing is read before the picker opens
+    await fillValidTransfer();
+    await userEvent.click(reference());
+    await userEvent.type(await screen.findByPlaceholderText('Search number or title'), 'sk 014');
+    await waitFor(() => expect(h.refSearch).toHaveBeenLastCalledWith('sk 014', true));
+    const option = await screen.findByRole('option', { name: /SK-014/ });
+    expect(option).toHaveTextContent(/PLTS Cikarang · Letters · .*2026 · Approved/);
+    await userEvent.click(option);
+    expect(reference()).toHaveTextContent('SK-014/LOG/XII/2026 · Pipe move order');
+    await userEvent.click(screen.getByRole('button', { name: 'Send stock transfer' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Reference document: SK-014/LOG/XII/2026 · Pipe move order')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send transfer' }));
+    await waitFor(() => expect(h.send).toHaveBeenCalledTimes(1));
+    expect(h.send.mock.calls[0][0]).toMatchObject({ referenceDocumentId: 'd1' });
+  });
+
+  it('QA PMO-014: no match points to the note, and a failed list says that sending still works', async () => {
+    const view = renderPage();
+    await userEvent.click(reference());
+    expect(await screen.findByText('No matching document. Write the reference in Note.')).toBeInTheDocument();
+    view.unmount();
+    h.refs = { ...h.refs, isError: true };
+    renderPage();
+    expect(reference()).toHaveAccessibleDescription(/could not load. You can still send without a reference/);
+    await fillValidTransfer();
+    expect(screen.getByRole('button', { name: 'Send stock transfer' })).toBeEnabled();
+  });
 
   it('AC-TST-023 sending refuses a blank form without asking, then confirms once and sends the lines with a named receiver and one request id', async () => {
     renderPage();

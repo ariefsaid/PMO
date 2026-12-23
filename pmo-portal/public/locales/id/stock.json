@@ -942,7 +942,18 @@
     "scopeNoCost": "Lokasi yang menyimpan stok. Peran Anda tidak menampilkan nilai atau perlindungan; stok di bawah batas ada di Pemesanan ulang."
   },
   "transfers": {
-    "noteHelp": "Tulis nomor surat referensi, tanggalnya, dan alasannya. Contoh: Surat 014/LOG/XII/2026, 22 Des 2026, pipa untuk SPK 12.",
+    "noteHelp": "Gunakan untuk hal di luar dokumen: alasan khusus atau pengecualian. Contoh: pipa untuk SPK 12, diambil sebelum surat terbit.",
+    "reference": {
+      "label": "Dokumen rujukan (opsional)",
+      "noun": "dokumen",
+      "placeholder": "Pilih dokumen",
+      "search": "Cari nomor atau judul",
+      "help": "Cari nomor atau judul surat dari daftar dokumen proyek. Hanya dokumen Diterbitkan atau Disetujui.",
+      "empty": "Tidak ada dokumen cocok. Tulis rujukan di Catatan.",
+      "failed": "Daftar dokumen belum bisa dimuat. Transfer tetap bisa dikirim tanpa rujukan.",
+      "detail": "Dokumen rujukan",
+      "line": "Dokumen rujukan: {{document}}"
+    },
     "storesFailed": "Nama gudang tidak dapat dimuat.",
     "proofFailed": "Status bukti pengiriman tidak dapat dimuat.",
     "title": "Transfer stok",

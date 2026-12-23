@@ -942,7 +942,18 @@
     "scopeNoCost": "Locations holding stock. Your role does not display value or cover; stock below its reorder level is in Reorder."
   },
   "transfers": {
-    "noteHelp": "Write the reference letter number, its date and the reason. Example: Letter 014/LOG/XII/2026, 22 Dec 2026, pipe for work order 12.",
+    "noteHelp": "Use for anything outside the document: a special reason or an exception. Example: pipe for work order 12, taken before the letter was issued.",
+    "reference": {
+      "label": "Reference document (optional)",
+      "noun": "document",
+      "placeholder": "Select a document",
+      "search": "Search number or title",
+      "help": "Search the number or title of a letter in the project documents. Only Issued or Approved documents.",
+      "empty": "No matching document. Write the reference in Note.",
+      "failed": "The document list could not load. You can still send without a reference.",
+      "detail": "Reference document",
+      "line": "Reference document: {{document}}"
+    },
     "storesFailed": "Warehouse names could not be loaded.",
     "proofFailed": "Delivery evidence status could not be loaded.",
     "title": "Stock transfers",

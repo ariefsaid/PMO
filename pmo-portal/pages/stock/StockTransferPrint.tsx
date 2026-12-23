@@ -60,6 +60,7 @@ const StockTransferPrint: React.FC = () => {
             { label: t('transfers.print.date'), value: formatDayYear(transfer.sentAt) },
             { label: t('transfers.print.from'), value: wh(transfer.fromWarehouseId) },
             { label: t('transfers.print.to'), value: wh(transfer.toWarehouseId) },
+            ...(transfer.referenceLabel ? [{ label: t('transfers.reference.detail'), value: transfer.referenceLabel }] : []),
             ...(transfer.note ? [{ label: t('form.note'), value: transfer.note }] : []),
           ]} />
           <PrintTable<StockTransferLine> columns={columns} data={transfer.lines} keyExtractor={(l) => l.id} />

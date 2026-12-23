@@ -73,12 +73,15 @@ test('JOB-W19 storekeeper sends a transfer to a field user who confirms handover
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
     await page.getByRole('option', { name: new RegExp(item.code) }).click();
     await page.getByRole('textbox', { name: /^Quantity/ }).fill('1');
+    // QA PMO-014: the storekeeper names the document the transfer follows (seeded, Issued).
+    await pickComboboxOption(page, page, /Reference document/, /SP2401-ENG-002/, 'eng-002 meridian');
     await page.getByTestId('form-bar').getByRole('button', { name: 'Send stock transfer' }).click();
     const confirm = page.getByRole('dialog', { name: 'Send this transfer?' });
-    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText('Reference document: SP2401-ENG-002');
     await confirm.getByRole('button', { name: 'Send transfer', exact: true }).click();
     await expect(page.getByText('In transit').first()).toBeVisible({ timeout: 20_000 });
     transferId = page.url().split('/').pop() ?? '';
+    await expect(page.getByTestId('record-header').getByRole('link', { name: /SP2401-ENG-002/ })).toHaveAttribute('href', /\/documents\?open=/);
     expect(transferId).toMatch(/^[0-9a-f-]{36}$/);
 
     // 2. Field user signs in on a phone, lands on /my, and opens the delivery addressed to them.
