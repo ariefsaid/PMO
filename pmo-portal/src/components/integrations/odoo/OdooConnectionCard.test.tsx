@@ -297,3 +297,15 @@ it('#2092 AC3: the connect form Site URL is typed as a URL', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Connect Odoo' }));
   expect(screen.getByLabelText(/Site URL/)).toHaveAttribute('type', 'url');
 });
+
+it('a wrong Site URL is said at the field and nothing is sent', async () => {
+  mount('Admin', NONE);
+  fireEvent.click(await screen.findByRole('button', { name: 'Connect Odoo' }));
+  const url = screen.getByLabelText(/Site URL/);
+  fireEvent.change(url, { target: { value: 'example' } });
+  fireEvent.change(screen.getByLabelText(/Database/), { target: { value: 'db' } });
+  fireEvent.change(screen.getByLabelText(/API key/), { target: { value: 'key' } });
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Connect Odoo' }));
+  expect(screen.getByText(/Enter a full web address/)).toBeInTheDocument();
+  expect(url).toHaveAttribute('aria-invalid', 'true');
+});
