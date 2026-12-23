@@ -2,18 +2,22 @@ import React, { createContext, useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
-  type CollisionDetection, type DragEndEvent, type DragStartEvent,
+  type CollisionDetection, type DragEndEvent, type DragMoveEvent, type DragStartEvent,
 } from '@dnd-kit/core';
 import type { DropState } from '@/src/components/blocks/Kanban';
 import { prefersReducedMotion } from '@/src/lib/motion';
 import type { MoveState } from './useOptimisticMoves';
 import { buildAnnouncements, type BoardLabels } from './boardAnnouncements';
+import { DropLine } from './DropLine';
+import { findDropTarget, pointerOf, type DropTarget } from './dropTarget';
 
 export interface BoardDndProps extends BoardLabels {
   onMove: (cardId: string, columnId: string) => void;
   /** The card's own column: dropping there is a silent no-op, so it shows no drop cue at all. */
   isHome: (cardId: string, columnId: string) => boolean;
   renderOverlay: (cardId: string) => React.ReactNode;
+  /** #3707: a card dropped between two cards of its own column. Absent when the person may not reorder. */
+  onReorder?: (cardId: string, anchorId: string, edge: 'before' | 'after') => void;
   children: React.ReactNode;
 }
 
@@ -27,16 +31,27 @@ const underPointer: CollisionDetection = (args) => {
   return hits.length ? hits : rectIntersection(args);
 };
 
-export const BoardDnd: React.FC<BoardDndProps> = ({ onMove, isHome, renderOverlay, children, ...labels }) => {
+export const BoardDnd: React.FC<BoardDndProps> = ({ onMove, isHome, renderOverlay, onReorder, children, ...labels }) => {
   const { t } = useTranslation('boardDrag');
   const [activeId, setActiveId] = useState<string | null>(null);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
   );
+  const [target, setTarget] = useState<DropTarget | null>(null);
+  const placeOf = (id: string) => document.querySelector(`[data-drop-id="${id}"]`)?.getAttribute('data-drop-place') ?? undefined;
+  const aim = (e: DragMoveEvent) => {
+    const point = onReorder ? pointerOf(e.activatorEvent, e.delta) : null;
+    setTarget(point ? findDropTarget(point, 'data-drop-id', String(e.active.id), placeOf) : null);
+  };
   const end = (e: DragEndEvent) => {
+    const hit = target;
     setActiveId(null);
-    if (e.over) onMove(String(e.active.id), String(e.over.id));
+    setTarget(null);
+    const id = String(e.active.id);
+    // Over a gap of its own column the drop is a reorder; over any other column it stays a status change.
+    if (hit && onReorder && (!e.over || isHome(id, String(e.over.id)))) { onReorder(id, hit.anchorId, hit.edge); return; }
+    if (e.over) onMove(id, String(e.over.id));
   };
   return (
     <ActiveCard.Provider value={{ activeId, canDrop: labels.canDrop, isHome }}>
@@ -47,14 +62,16 @@ export const BoardDnd: React.FC<BoardDndProps> = ({ onMove, isHome, renderOverla
           // Narrow edge zones: the default 20% band scrolled a wide board past the column the pointer was aiming at.
           autoScroll={{ threshold: { x: 0.08, y: 0.15 }, acceleration: 5 }}
           onDragStart={(e: DragStartEvent) => setActiveId(String(e.active.id))}
+          onDragMove={aim}
           onDragEnd={end}
-          onDragCancel={() => setActiveId(null)}
+          onDragCancel={() => { setActiveId(null); setTarget(null); }}
           accessibility={{
             announcements: buildAnnouncements(t, labels),
             screenReaderInstructions: { draggable: t('boardDrag:instructions', "To change status with the keyboard, use the card's status control.") },
           }}
         >
           {children}
+          <DropLine target={target} />
           {/* --motion-drawer-in / --ease-out: WAAPI easing can't read CSS vars */}
           <DragOverlay dropAnimation={prefersReducedMotion() ? null : { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }}>{activeId ? renderOverlay(activeId) : null}</DragOverlay>
         </DndContext>
@@ -92,12 +109,14 @@ export const DroppableColumn: React.FC<{
 };
 
 /** Pointer/touch drag wrapper. Spreads listeners only: no role/tabIndex, the menu stays the keyboard path. */
-export const DraggableCard: React.FC<{ id: string; disabled?: boolean; moveState?: MoveState | null; children: React.ReactNode }> = ({ id, disabled = false, moveState = null, children }) => {
+export const DraggableCard: React.FC<{ id: string; place?: string; disabled?: boolean; moveState?: MoveState | null; children: React.ReactNode }> = ({ id, place, disabled = false, moveState = null, children }) => {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id, disabled: disabled || moveState !== null });
   return (
     <div
       ref={setNodeRef}
       {...(disabled ? {} : listeners)}
+      data-drop-id={id}
+      data-drop-place={place}
       data-drag-state={moveState ?? undefined}
       aria-busy={moveState === 'saving' ? true : undefined}
       // The held card leaves an empty dashed slot (its picture is the overlay); hidden, not dimmed, so no low-contrast text remains.

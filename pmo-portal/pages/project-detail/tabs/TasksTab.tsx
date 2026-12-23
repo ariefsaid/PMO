@@ -493,25 +493,59 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const { mutateAsync: reorderAsync, isPending: reordering } = useReorderTasks(projectId);
   const canReorder = canStructure && routeKnown && !externallyOwned && (view === 'board' || view === 'list');
   const boardTasks = useMemo(() => boardOrder(leafTasks), [leafTasks]);
-  const moves = useMemo(() => {
-    if (!canReorder) return null;
+  // The same places the list draws: under a parent, else the group or phase (or the work order), finished apart.
+  const listPlaces = useMemo(() => {
     const live = all.filter((task) => task.archived_at == null);
-    const visible = new Set((view === 'board' ? leafTasks : filteredTasks).map((task) => task.id));
-    if (view === 'board') return taskMoves(boardOrder(live.filter((task) => !rollups.has(task.id))), visible, (task) => task.status, () => 0);
     const ids = new Set(live.map((task) => task.id));
     const groupIds = new Set(activeTaskGroups.map((group) => group.id));
     const shown = live.map((task) => {
       const rollup = rollups.get(task.id);
       return rollup ? { ...task, status: rollup.status, end_date: rollup.end } : task;
     });
-    // The same places the list draws: under a parent, else the group or phase (or the work order), finished apart.
-    return taskMoves(shown, visible, (task) => [
+    const keyOf = (task: ProjectTabTask) => [
       task.status === 'Done',
       task.parent_task_id && ids.has(task.parent_task_id) ? task.parent_task_id
         : groupMode === 'workOrder' ? task.work_order_id
           : task.task_group_id && groupIds.has(task.task_group_id) ? task.task_group_id : task.milestone_id,
-    ].join(':'), compareTaskOrder);
-  }, [activeTaskGroups, all, canReorder, filteredTasks, groupMode, leafTasks, rollups, view]);
+    ].join(':');
+    return { shown, keyOf, byId: new Map(shown.map((task) => [task.id, keyOf(task)])) };
+  }, [activeTaskGroups, all, groupMode, rollups]);
+  const moves = useMemo(() => {
+    if (!canReorder) return null;
+    const visible = new Set((view === 'board' ? leafTasks : filteredTasks).map((task) => task.id));
+    if (view === 'board') return taskMoves(boardOrder(all.filter((task) => task.archived_at == null && !rollups.has(task.id))), visible, (task) => task.status, () => 0);
+    return taskMoves(listPlaces.shown, visible, listPlaces.keyOf, compareTaskOrder);
+  }, [all, canReorder, filteredTasks, leafTasks, listPlaces, rollups, view]);
+  // #3707: drag to a place. The save is the one all-or-nothing write Move up and Move down use. A refused write changes
+  // nothing on screen: the order only moves once the saved one is read back, so the task is still where it was.
+  const [reorderingId, setReorderingId] = useState<string | null>(null);
+  const [failedId, setFailedId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const onDropTask = useCallback(async (id: string, anchor: string, edge: 'before' | 'after') => {
+    const ids = sort ? [] : moves?.drop(id, anchor, edge);
+    if (!ids?.length) return;
+    setReorderingId(id);
+    setFailedId(null);
+    try {
+      await reorderAsync(ids);
+      // For screen readers: where the task now stands among the tasks of its place.
+      const placeOf = (taskId: string) => view === 'board' ? all.find((x) => x.id === taskId)?.status : listPlaces.byId.get(taskId);
+      const mates = ids.filter((x) => placeOf(x) === placeOf(id));
+      setAnnouncement(t('projectDetail.tasks.reorder.dropped', '{{name}} moved to position {{position}} of {{total}}.', {
+        name: all.find((x) => x.id === id)?.name ?? '', position: mates.indexOf(id) + 1, total: mates.length,
+      }));
+    } catch (err) {
+      setFailedId(id);
+      const { headline, detail } = classifyWriteError(err);
+      toast(
+        t('projectDetail.tasks.reorder.failedTitle', 'The order was not saved'),
+        t('projectDetail.tasks.reorder.failedDetail', '{{reason}} The task is back where it was.', { reason: detail || headline }),
+        'warning',
+      );
+    } finally {
+      setReorderingId(null);
+    }
+  }, [all, classifyWriteError, listPlaces, moves, reorderAsync, sort, t, toast, view]);
   const onReorder = useCallback(async (task: ProjectTabTask, step: -1 | 1) => {
     const ids = moves?.order(task.id, step);
     if (!ids?.length) return;
@@ -740,6 +774,14 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     peopleStatus={profilesPending ? 'loading' : profilesError ? 'error' : undefined}
     onRetryPeople={() => void refetchProfiles()}
   />;
+  const listReorder = useMemo(() => moves && view === 'list' ? {
+    placeOf: (id: string) => listPlaces.byId.get(id),
+    onDrop: (id: string, anchor: string, edge: 'before' | 'after') => void onDropTask(id, anchor, edge),
+    savingId: reorderingId,
+    failedId,
+    userId: currentUserId,
+    onUseManualOrder: () => setSort(undefined),
+  } : undefined, [currentUserId, failedId, listPlaces, moves, onDropTask, reorderingId, view]);
   const groupedList = <MilestoneGroupedList
     milestones={milestoneList}
     taskGroups={activeTaskGroups}
@@ -759,10 +801,12 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     hiddenColumns={columnVisibility.hiddenColumns}
     sort={sort}
     onSort={onSort}
+    reorder={listReorder}
   />;
 
   return (
     <div className="min-w-0 space-y-[var(--space-section)]">
+      <div role="status" aria-live="polite" className="sr-only" data-testid="task-drop-announcement">{announcement}</div>
       {libraryList ? <TasksGrid
         title={t('projectDetail.tasks.heading', 'Tasks')}
         loading={state === 'loading'}
@@ -828,6 +872,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           today={today}
           statusBusy={updateStatus.isPending}
           externallyOwned={externallyOwned}
+          reorderingId={reorderingId}
+          onReorder={moves ? (id, anchor, edge) => void onDropTask(id, anchor, edge) : undefined}
           pendingPushByTask={pendingPushByTask}
           orgId={currentUser?.org_id}
           projectId={projectId}
