@@ -594,7 +594,6 @@
       "sheet": "Lembar hitung"
     },
     "counted": "Terhitung",
-    "unitAfterItem": "Satuan tampil setelah barang dipilih.",
     "externalRef": "Nomor formulir klien (opsional)",
     "externalRefHelp": "Nomor yang tercetak pada formulir hitung bersama dari klien.",
     "signedCopy": "Salinan bertanda tangan (opsional)",
@@ -609,6 +608,7 @@
       "confirm": "Ganti baris"
     },
     "reason": "Alasan",
+    "reasonForDifference": "Alasan selisih",
     "reasonHelp": "Misalnya: rusak, hilang, ditemukan di halaman.",
     "direction": "Arah",
     "out": "Kurangi stok",

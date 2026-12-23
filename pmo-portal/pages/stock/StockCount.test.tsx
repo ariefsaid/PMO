@@ -525,9 +525,9 @@ describe('StockCount', () => {
     renderAt('/stock/new/count');
     const warehouse = await screen.findByLabelText(/^Warehouse/);
     const reserve = () => screen.getByTestId('stock-lines-loading').style.getPropertyValue('--lines-phone');
-    expect(reserve()).toBe('234px');
+    expect(reserve()).toBe('276px');
     await pickOption(warehouse, /SITE-A/);
-    expect(reserve()).toBe('290px');
+    expect(reserve()).toBe('246px');
   });
 
   it('AC-NBR-032 (F) units failed: the header stays editable and the line editor shows the error with retry', async () => {
@@ -643,7 +643,7 @@ describe('#3362 count sheet grid', () => {
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '92');
     const sheet = screen.getByTestId('count-sheet');
-    const heads = Array.from(sheet.querySelectorAll('[aria-hidden="true"].md\\:grid > span')).map((e) => e.textContent);
+    const heads = Array.from(sheet.querySelectorAll('[data-sheet] > [aria-hidden="true"] > span')).map((e) => e.textContent);
     expect(heads).toEqual(['#', 'Item', 'In system', 'Counted', 'Difference', 'Unit cost (enter only)', '']);
     const row = within(sheet).getByTestId('count-line-1');
     expect(within(row).getByTestId('system-1')).toHaveTextContent('100');
@@ -689,7 +689,65 @@ describe('#3362 count sheet grid', () => {
     renderAt('/stock/new/adjustment', 'Project Manager');
     await screen.findByLabelText(/^Warehouse/);
     const sheet = await screen.findByTestId('count-sheet');
-    const heads = Array.from(sheet.querySelectorAll('[aria-hidden="true"].md\\:grid > span')).map((e) => e.textContent);
+    const heads = Array.from(sheet.querySelectorAll('[data-sheet] > [aria-hidden="true"] > span')).map((e) => e.textContent);
     expect(heads).toEqual(['#', 'Item', 'In system', 'Quantity', 'Direction', 'Unit cost', '']);
+  });
+
+  const visible = (el: HTMLElement) => {
+    expect(el).toBeVisible();
+    expect(el.closest('.sr-only')).toBeNull();
+  };
+  const adjIn = (over: Record<string, unknown> = {}) => draft({ number: 'ADJ-1', kind: 'adjustment', reason: 'found', lines: [{ ...draft().lines[0], quantity: '10', counted_quantity: null, direction: 'in' }], ...over });
+
+  it('shows the average-cost hint beside the cost field of an adjust-in line on the grid', async () => {
+    documents.get.mockResolvedValue(adjIn());
+    renderAt('/stock/documents/d1/edit', 'Project Manager');
+    visible(await screen.findByText('Leave empty to use the average cost.'));
+  });
+
+  it('shows "a unit cost is on file" beside the cost field on the grid', async () => {
+    documents.get.mockResolvedValue(adjIn());
+    documents.costs.mockResolvedValue([{ lineId: 'l1', hasCost: true }]);
+    renderAt('/stock/documents/d1/edit');
+    visible(await screen.findByText('A unit cost is on file. Leave empty to keep it.'));
+  });
+
+  it('puts every error of a row in one full-width row under it, and each field points at its message there', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), 'abc');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    const errors = await screen.findByTestId('count-line-1-errors');
+    expect(errors.querySelectorAll('[role="alert"], [id$="-err"]').length).toBeGreaterThanOrEqual(2);
+    const counted = screen.getByLabelText(/^Counted/);
+    const item = screen.getByRole('combobox', { name: /^Item/ });
+    for (const field of [counted, item]) {
+      const ids = (field.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+      expect(ids.some((id) => errors.querySelector(`[id="${id}"]`))).toBe(true);
+    }
+  });
+
+  it('on a card the Remove button comes first in tab order, as it does on the screen; on the grid it comes last', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await userEvent.click(screen.getByRole('button', { name: 'Add another line' }));
+    const row = screen.getByTestId('count-line-1');
+    const remove = within(row).getByRole('button', { name: 'Remove line 1' });
+    const item = within(row).getByRole('combobox', { name: /^Item/ });
+    // grid (the jsdom default): Remove is the last control of its row
+    expect(item.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('names the count reason for the difference, and keeps "Reason" for an adjustment', async () => {
+    const view = renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '92');
+    expect(await screen.findByLabelText(/^Reason for the difference/)).toBeInTheDocument();
+    view.unmount();
+    renderAt('/stock/new/adjustment', 'Project Manager');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    expect(await screen.findByLabelText(/^Reason/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Reason for the difference/)).toBeNull();
   });
 });

@@ -14,10 +14,13 @@ export interface ItemPickerProps {
   hideLabel?: boolean;
   /** The closed field shows the name first and the code after it in grey (the options keep `code - name`). */
   nameFirst?: boolean;
+  /** The error message is drawn elsewhere under `{id}-err`. */
+  errorElsewhere?: boolean;
+  errorId?: string;
 }
 
 /** Active items only; the search matches the code or the name (Combobox filters label and sub). */
-export const ItemPicker: React.FC<ItemPickerProps> = ({ label, value, onChange, error, id, required, hideLabel, nameFirst }) => {
+export const ItemPicker: React.FC<ItemPickerProps> = ({ label, value, onChange, error, id, required, hideLabel, nameFirst, errorElsewhere, errorId }) => {
   const { t } = useTranslation('stock');
   const items = useStockItems(false);
   const load = useCallback(async (): Promise<ComboboxOption[]> => {
@@ -42,6 +45,8 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({ label, value, onChange, 
       noun={t('form.itemNoun')}
       emptyMessage={(query) => query ? undefined : t('empty.itemPicker', 'No stock items yet: add one in Stock setup.')}
       error={error}
+      errorElsewhere={errorElsewhere}
+      errorId={errorId}
     />
   );
 };

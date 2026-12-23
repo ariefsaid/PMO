@@ -1,7 +1,7 @@
 import { StatusPill } from '@/src/components/blocks/StatusPill';
-import { cn } from '@/src/lib/ui/cn';
+import { cn } from '@/src/components/shadcn/cn';
 import { Icon } from '@/src/components/blocks/Icon';
-import { FormLineSubRows } from '@/src/components/templates/FormLines';
+import { SheetSubRows } from '@/src/components/templates/FormLines';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDay } from '@/src/lib/format';
@@ -21,7 +21,7 @@ export const PriorRequestsToggle: React.FC<{ prior: number; open: boolean; onTog
   const { t } = useTranslation('materialRequests');
   return (
     <button type="button" aria-expanded={open} onClick={onToggle} aria-label={t('form.priorToggle', { defaultValue: 'already requested {{prior}}', prior })}
-      className="touch-target inline-flex min-h-11 items-center gap-1 md:min-h-[var(--control-height)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      className="touch-target inline-flex min-h-11 items-center gap-1 sheet-grid:min-h-[var(--control-height)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       data-testid="mrq-prior-toggle">
       {children}
       <Icon name="chev" aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
@@ -42,15 +42,15 @@ export const PriorRequestsList: React.FC<Props & { open: boolean; unit?: string 
   const requested = (list.data ?? []).reduce((sum, r) => sum + r.quantity, 0);
   const sent = Math.max(0, Math.round((prior - requested) * 1000) / 1000);
   const qty = (n: number) => <>{quantityText(n)}{unit && <span className="text-muted-foreground"> {unit}</span>}</>;
-  const row = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 md:gap-x-4 gap-y-0.5 border-b border-border py-2.5 last:border-b-0 max-md:first:pt-0 max-md:last:pb-0 md:items-center md:[grid-template-columns:var(--form-lines-cols)]';
-  const qtyCell = 'col-start-2 row-start-1 text-right tabular-nums md:col-start-3';
+  const row = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5 border-b border-border py-2.5 last:border-b-0 sheet-card:first:pt-0 sheet-card:last:pb-0 sheet-grid:items-center sheet-grid:gap-x-4 sheet-grid:[grid-template-columns:var(--form-lines-cols)]';
+  const qtyCell = 'col-start-2 row-start-1 text-right tabular-nums sheet-grid:col-start-3';
   return (
-    <FormLineSubRows role="region" aria-label={t('form.priorTitle', 'Earlier requests for this item')} data-testid="mrq-prior-list" className="text-control text-foreground">
+    <SheetSubRows role="region" aria-label={t('form.priorTitle', 'Earlier requests for this item')} data-testid="mrq-prior-list" className="text-control text-foreground sheet-card:order-5 sheet-card:col-span-3">
       {list.isPending ? <p className="py-2.5">…</p>
         : list.isError ? <p className="py-2.5">{t('form.priorError', 'The earlier requests could not be loaded.')}</p>
           : (
             <>
-              <div aria-hidden className="hidden gap-2 border-b border-border py-1.5 text-muted-foreground md:grid md:gap-x-4 md:[grid-template-columns:var(--form-lines-cols)]">
+              <div aria-hidden className="hidden gap-2 border-b border-border py-1.5 text-muted-foreground sheet-grid:grid sheet-grid:gap-x-4 sheet-grid:[grid-template-columns:var(--form-lines-cols)]">
                 <span>{t('form.priorHeads.request', 'Earlier request')}</span>
                 <span className="text-right">{t('form.priorHeads.needed', 'Needed by')}</span>
                 <span className="text-right">{t('form.priorHeads.quantity', 'Quantity')}</span>
@@ -60,26 +60,26 @@ export const PriorRequestsList: React.FC<Props & { open: boolean; unit?: string 
                   <li key={r.requestId} className={row}>
                     <span className="flex min-w-0 flex-wrap items-center gap-2"><span className="record-id">{r.number}</span><StatusPill record="materialRequest" state={r.status} dot /></span>
                     <span className={qtyCell}>{qty(r.quantity)}</span>
-                    <span className="col-start-1 row-start-2 text-muted-foreground md:col-start-2 md:row-start-1 md:text-right md:text-foreground">
-                      <span className="md:hidden">{t('form.priorNeeded', 'Needed by {{date}}', { date: formatDay(r.neededBy) })}</span>
-                      <span className="hidden md:inline">{formatDay(r.neededBy)}</span>
+                    <span className="col-start-1 row-start-2 text-muted-foreground sheet-grid:col-start-2 sheet-grid:row-start-1 sheet-grid:text-right sheet-grid:text-foreground">
+                      <span className="sheet-grid:hidden">{t('form.priorNeeded', 'Needed by {{date}}', { date: formatDay(r.neededBy) })}</span>
+                      <span className="hidden sheet-grid:inline">{formatDay(r.neededBy)}</span>
                     </span>
                   </li>
                 ))}
                 {sent > 0 && (
                   <li className={cn(row, 'text-muted-foreground')}>
-                    <span className="md:col-span-2">{t('form.priorSentLabel', 'Stock already sent to this work order')}</span>
+                    <span className="sheet-grid:col-span-2">{t('form.priorSentLabel', 'Stock already sent to this work order')}</span>
                     <span className={qtyCell}>{qty(sent)}</span>
                   </li>
                 )}
                 {(list.data ?? []).length === 0 && sent === 0 && <li className="py-2.5">{t('form.priorNone', 'No earlier request for this item')}</li>}
                 <li className={cn(row, 'font-semibold')}>
-                  <span className="md:col-span-2">{t('form.figures.prior', 'Requested before')}</span>
+                  <span className="sheet-grid:col-span-2">{t('form.figures.prior', 'Requested before')}</span>
                   <span className={qtyCell}>{qty(prior)}</span>
                 </li>
               </ul>
             </>
           )}
-    </FormLineSubRows>
+    </SheetSubRows>
   );
 };

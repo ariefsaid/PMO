@@ -9,10 +9,8 @@ import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FieldError, FormGrid, FormSection } from '@/src/components/blocks/form';
-import { FormLine, FormLineFigure, FormLines } from '@/src/components/templates/FormLines';
+import { SheetFigure, SheetLine, SheetLines, useSheetLayout } from '@/src/components/templates/FormLines';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
-import { cn } from '@/src/lib/ui/cn';
-import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { Combobox, NumberField, SelectField, TextArea, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -41,20 +39,23 @@ interface Line { key: number; itemId: string | null; counted: string; quantity: 
 const blank = (key: number, itemId: string | null = null): Line => ({ key, itemId, counted: '', quantity: '', direction: 'out', unitCost: '' });
 const COUNTED = /^\d+(\.\d{1,3})?$/;
 
-// #3362: one grid for the sheet. Columns from `md` up: # · Item · In system · Counted (Quantity) · Difference (Direction) · Unit cost · Remove.
-// From `md` up a field's message sits under the row, in one line, ending at its own column (it never wraps inside a narrow cell).
-const ERROR_UNDER_ROW = 'md:[&_[id$=-err]]:absolute md:[&_[id$=-err]]:right-0 md:[&_[id$=-err]]:top-full md:[&_[id$=-err]]:mt-1 md:[&_[id$=-err]]:whitespace-nowrap md:[&_[id$=-err]]:text-right';
+// #3362: one sheet for the lines. A grid when the sheet's own card is wide enough for a real Item column: # · Item · In system ·
+// Counted (Quantity) · Difference (Direction) · Unit cost · Remove. Below that every line is a card (see useSheetLayout).
 const SHEET_COLUMNS = '2rem minmax(0,1fr) 6.5rem 9rem 7.5rem 9rem 2.75rem';
+const SHEET_CARD_COLUMNS = '4rem minmax(0,1fr) 4.75rem';
+const FINE_POINTER_HEIGHT = '[@media(pointer:fine)]:sheet-grid:min-h-[calc(var(--control-height)-2px)]!';
+const ROW_ERROR = 'items-start [&>svg]:mt-0.5';
 
 /**
  * One count/adjustment line. Memoised on primitives (#2103): a 500-line count used to re-render every
  * line card — and re-scan the whole on-hand list twice per line — on each quantity keystroke. The
  * stable `onPatch`/`onRemove` callbacks and primitive props mean typing in one line re-renders only
- * that line's row. From `md` up the row is one grid row under the column heads (the heads are aria-hidden:
- * each input keeps its own accessible name); on a phone it is a compact card.
+ * that line's row. In the grid the heads are aria-hidden: each input keeps its own accessible name. The cells are in the
+ * order a keyboard walks them: on a card Remove comes right after the line label, in the grid it is the last column.
+ * A row's messages are drawn together under the row (each field keeps `aria-describedby` to its message).
  */
 const CountLineCard = React.memo(function CountLineCard({
-  line, number, index, kind, canSeeCost, showRemove, wide, system, variance, unitCode, currency,
+  line, number, index, kind, canSeeCost, showRemove, grid, system, variance, unitCode, currency,
   itemError, qtyError, costError, onPatch, onRemove,
 }: {
   line: Line;
@@ -65,8 +66,8 @@ const CountLineCard = React.memo(function CountLineCard({
   canSeeCost: boolean;
   currency?: string;
   showRemove: boolean;
-  /** Desktop width: the labels become the column heads and stay only as accessible names. */
-  wide: boolean;
+  /** The sheet is a grid: the labels are the column heads and stay only as accessible names. */
+  grid: boolean;
   system: string | undefined;
   variance: string | undefined;
   unitCode: string;
@@ -82,56 +83,73 @@ const CountLineCard = React.memo(function CountLineCard({
   const unitShown = unitCode ? stockUnitCode(unitCode, t) : '';
   const unitText = (u: string) => (u ? <span className="text-muted-foreground"> {u}</span> : null);
   const varianceText = variance === undefined ? undefined : variance === '0' || variance.startsWith('-') ? quantityText(variance) : `+${quantityText(variance)}`;
+  const base = `count-line-${line.key}`;
+  const qtyName = `${t(kind === 'count' ? 'count.counted' : 'form.quantity')}${number}`;
+  const removeButton = showRemove ? (
+    <Button type="button" variant="ghost" iconOnly className="size-11 sheet-card:col-start-3 sheet-card:-my-3.5 sheet-card:-mr-2 sheet-card:justify-self-end sheet-grid:justify-self-center [@media(pointer:fine)]:sheet-grid:size-8"
+      aria-label={`${t('form.removeLine')}${number}`} onClick={() => onRemove(line.key)}>
+      <Icon name="trash" />
+    </Button>
+  ) : null;
+  const rowErrors = (
+    <>
+      {itemError && <FieldError id={`${base}-item-err`} className={ROW_ERROR}>{itemError}</FieldError>}
+      {qtyError && <FieldError id={`${base}-qty-err`} className={ROW_ERROR}>{qtyError}</FieldError>}
+    </>
+  );
+  const directionField = (
+    <div className="min-w-0 sheet-card:col-span-full">
+      <SelectField label={`${t('count.direction')}${number}`} required hideLabel={grid} value={line.direction} onChange={(d) => onPatch(line.key, { direction: d as 'in' | 'out' })}
+        options={[{ value: 'out', label: t('count.out') }, { value: 'in', label: t('count.in') }]} />
+    </div>
+  );
   return (
-    <FormLine data-testid={`count-line-${index}`} phoneCard className={cn('max-md:grid-cols-[4rem_minmax(0,1fr)_4.75rem] max-md:gap-x-2 md:gap-x-4', (qtyError || costError) && 'md:pb-9')}>
-      <span className="text-control text-muted-foreground max-md:order-1 max-md:col-span-2 md:flex md:min-h-[var(--control-height)] md:items-center md:tabular-nums">
-        <span className="md:hidden">{t('count.lineNumber', 'Line {{n}}', { n: index })}</span>
-        <span className="hidden md:inline">{index}</span>
+    <SheetLine data-testid={`count-line-${index}`}>
+      <span className="text-control text-muted-foreground sheet-card:col-span-2 sheet-grid:flex sheet-grid:min-h-[var(--control-height)] sheet-grid:items-center sheet-grid:tabular-nums">
+        <span className="sheet-grid:hidden">{t('count.lineNumber', 'Line {{n}}', { n: index })}</span>
+        <span className="sheet-card:hidden">{index}</span>
       </span>
-      <div className="min-w-0 max-md:order-3 max-md:col-span-3">
-        <ItemPicker label={`${t('form.item')}${number}`} required hideLabel nameFirst value={line.itemId} onChange={(id) => onPatch(line.key, { itemId: id })} error={itemError} />
+      {!grid && removeButton}
+      <div className="min-w-0 sheet-card:col-span-full">
+        <ItemPicker id={`${base}-item`} errorElsewhere errorId={`${base}-item-err`} label={`${t('form.item')}${number}`} required hideLabel nameFirst value={line.itemId} onChange={(id) => onPatch(line.key, { itemId: id })} error={itemError} />
       </div>
-      <FormLineFigure stacked className="max-md:order-4" label={t('count.inSystem', 'In system')}>
+      <SheetFigure label={t('count.inSystem', 'In system')}>
         {system !== undefined ? <span data-testid={`system-${index}`}>{quantityText(system)}{unitText(unitCode)}</span> : '—'}
-      </FormLineFigure>
-      <div className={cn('flex min-w-0 flex-col gap-1 max-md:order-4 max-md:[&_[id$=-err]]:sr-only', ERROR_UNDER_ROW, 'md:relative')}>
-        {/* The phone shows the plain word and the unit; the field's own label (with the line number) stays its accessible name. */}
-        <span aria-hidden className="whitespace-nowrap text-control text-muted-foreground md:hidden">{t(kind === 'count' ? 'count.counted' : 'form.quantity')}{unitShown ? ` (${unitShown})` : ''}</span>
-        <NumberField label={`${t(kind === 'count' ? 'count.counted' : 'form.quantity')}${number}`} required hideLabel autoComplete="off"
-          suffix={wide ? unitShown || undefined : undefined} hideHelper style={wide ? { minHeight: 'calc(var(--control-height) - 2px)' } : undefined}
+      </SheetFigure>
+      <div className="flex min-w-0 flex-col gap-1">
+        {/* On a card the plain word and the unit stand above the box; the field's own label (with the line number) stays its accessible name. */}
+        <span aria-hidden className="whitespace-nowrap text-control text-muted-foreground sheet-grid:hidden">{t(kind === 'count' ? 'count.counted' : 'form.quantity')}{unitShown ? ` (${unitShown})` : ''}</span>
+        <NumberField id={`${base}-qty`} errorElsewhere label={qtyName} required hideLabel autoComplete="off" className={FINE_POINTER_HEIGHT}
+          suffix={grid ? unitShown || undefined : undefined} hideHelper
           value={kind === 'count' ? line.counted : line.quantity} onChange={(x) => onPatch(line.key, kind === 'count' ? { counted: x } : { quantity: x })} error={qtyError}
           helper={unitCode ? t('form.qtyUnitHelp', 'Enter the quantity in {{unit}}.', { unit: unitShown }) : undefined} />
       </div>
       {kind === 'count' ? (
-        <FormLineFigure stacked className="max-md:order-4" label={t('count.variance')}>
-          {varianceText !== undefined ? <span className="font-semibold" data-testid={`variance-${index}`}>{varianceText}<span className="max-md:sr-only">{unitText(unitCode)}</span></span> : '—'}
-        </FormLineFigure>
-      ) : (
-        <div className="min-w-0 max-md:order-4 max-md:col-span-3">
-          <SelectField label={`${t('count.direction')}${number}`} required hideLabel={wide} value={line.direction} onChange={(d) => onPatch(line.key, { direction: d as 'in' | 'out' })}
-            options={[{ value: 'out', label: t('count.out') }, { value: 'in', label: t('count.in') }]} />
-        </div>
+        <SheetFigure label={t('count.variance')}>
+          {varianceText !== undefined ? <span className="font-semibold" data-testid={`variance-${index}`}>{varianceText}<span className="sheet-card:sr-only">{unitText(unitCode)}</span></span> : '—'}
+        </SheetFigure>
+      ) : null}
+      {(itemError || qtyError) && (
+        <div data-testid={`count-line-${index}-errors`} className="min-w-0 space-y-1 sheet-card:col-span-full sheet-grid:order-[99] sheet-grid:col-span-full">{rowErrors}</div>
       )}
-      {!wide && qtyError && (
-        <div aria-hidden className="col-span-3 max-md:order-4"><FieldError className="items-start [&>svg]:mt-0.5">{qtyError}</FieldError></div>
-      )}
+      {kind !== 'count' && directionField}
       {needsCost ? (
-        <div className={cn('min-w-0 max-md:order-5 max-md:col-span-3', ERROR_UNDER_ROW, 'md:relative')}>
-          <NumberField label={<>{costLabel}<span className="sr-only">{number}</span></>} required={system === '0' && !line.costOnFile} hideLabel={wide} hideHelper={wide} prefix={currency} autoComplete="off" value={line.unitCost} onChange={(x) => onPatch(line.key, { unitCost: x })}
+        <div className="min-w-0 sheet-card:col-span-full">
+          <NumberField id={`${base}-cost`} errorElsewhere label={<>{costLabel}<span className="sr-only">{number}</span></>} required={system === '0' && !line.costOnFile} hideLabel={grid} hideHelper={grid && system === '0' && !line.costOnFile} prefix={currency} autoComplete="off" value={line.unitCost} onChange={(x) => onPatch(line.key, { unitCost: x })}
             helper={line.costOnFile ? t('count.costOnFile') : system === '0' ? t('count.costNeededBecause', 'Needed because the book shows none.') : t('count.costDefault')} error={costError} />
         </div>
       ) : line.costOnFile ? (
-        <span className="text-control text-muted-foreground max-md:order-5 max-md:col-span-3 md:flex md:min-h-[var(--control-height)] md:items-center md:justify-end">{t('count.costOnFileShort', 'cost on file')}</span>
+        <span className="text-control text-muted-foreground sheet-card:col-span-full sheet-grid:flex sheet-grid:min-h-[var(--control-height)] sheet-grid:items-center sheet-grid:justify-end">{t('count.costOnFileShort', 'cost on file')}</span>
       ) : (
-        <span aria-hidden className="hidden text-control text-muted-foreground md:flex md:min-h-[var(--control-height)] md:items-center md:justify-end">—</span>
+        <span aria-hidden className="text-control text-muted-foreground sheet-card:hidden sheet-grid:flex sheet-grid:min-h-[var(--control-height)] sheet-grid:items-center sheet-grid:justify-end">—</span>
       )}
-      {showRemove ? (
-        <Button type="button" variant="ghost" iconOnly className="size-11 max-md:order-2 max-md:-my-3.5 max-md:-mr-2 max-md:justify-self-end md:size-8 md:justify-self-center"
-          aria-label={`${t('form.removeLine')}${number}`} onClick={() => onRemove(line.key)}>
-          <Icon name="trash" />
-        </Button>
-      ) : <span aria-hidden className="hidden md:block" />}
-    </FormLine>
+      {grid && removeButton}
+      {costError && (
+        <div data-testid={`count-line-${index}-cost-errors`} className="min-w-0 sheet-card:col-span-full sheet-grid:order-[100] sheet-grid:col-span-full">
+          <FieldError id={`${base}-cost-err`} className={ROW_ERROR}>{costError}</FieldError>
+        </div>
+      )}
+    </SheetLine>
   );
 });
 
@@ -279,7 +297,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
   const canTryCountPost = selfPostable || countHasFormatError;
   const busy = m.create.isPending || m.saveDraft.isPending || m.post.isPending;
   const heading = draft ? draft.number : t(`kinds.${kind}`);
-  const wide = useIsDesktop();
+  const sheet = useSheetLayout(SHEET_COLUMNS);
   const differingLines = variances.filter((v) => v !== undefined && v !== '0').length;
   const knownLines = variances.filter((v) => v !== undefined).length;
   const sheetSummary = [
@@ -461,8 +479,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
             {warehouseId && onHand.isError && (
               <div className="px-4 pb-3"><ListState variant="error" title={t('count.onHandFailed')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void onHand.refetch()} /></div>
             )}
-            <FormLines tinted className="mb-0 max-md:px-4 md:[&>*]:px-4"
-              columns={SHEET_COLUMNS}
+            <SheetLines layout={sheet} columns={SHEET_COLUMNS} cardColumns={SHEET_CARD_COLUMNS}
               heads={[
                 { label: '#' },
                 { label: t('form.item') },
@@ -486,7 +503,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
                     canSeeCost={canSeeCost}
                     currency={currency}
                     showRemove={lines.length > 1}
-                    wide={wide}
+                    grid={sheet.grid}
                     system={sys}
                     variance={variances[idx]}
                     unitCode={unit ? unitCodeById.get(unit.unit_id) ?? '' : ''}
@@ -498,7 +515,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
                   />
                 );
               })}
-            </FormLines>
+            </SheetLines>
             <div className="flex flex-wrap items-center gap-3 px-4 py-4">
               <Button type="button" variant="outline" size="sm" onClick={() => setLines((ls) => [...ls, blank(nextKey.current++)])}>
                 <Icon name="plus" />
@@ -515,7 +532,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
           {kind === 'count' && <StatusNotice tone="plain" density="inset" flow role="note" data-testid="stock-count-who-posts">{t('count.whoPosts')}</StatusNotice>}
 
           {(kind === 'adjustment' || hasDifference) && (
-            <TextField label={t('count.reason')} required value={reason} onChange={setReason} error={errors.reason}
+            <TextField label={kind === 'count' ? t('count.reasonForDifference') : t('count.reason')} required value={reason} onChange={setReason} error={errors.reason}
               placeholder={kind === 'count' ? t('count.reasonPlaceholder', 'Why do the counts differ from the book?') : undefined}
               helper={kind === 'count' ? `${t('count.reasonNeeded', { count: differingLines, defaultValue: 'Needed because {{count}} lines differ.' })} ${t('count.reasonHelp')}` : t('count.reasonHelp')} />
           )}

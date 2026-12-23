@@ -228,6 +228,27 @@ describe('recover material request lookups', () => {
     expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
   });
 
+  it('#3362 keeps the Quantity field and its focus while the plan arrives and when another line gets an item', async () => {
+    h.query.plans = { data: undefined, isPending: true };
+    const view = render(form());
+    await pick(/^project/i, 'Site Alpha');
+    await pick(/^work order/i, 'WO-1 · Slab');
+    await pickItem('i1');
+    const qty = screen.getByLabelText(/^quantity/i);
+    await userEvent.type(qty, '1');
+    h.query.plans = {};
+    view.rerender(form());
+    const after = screen.getByLabelText(/^quantity/i);
+    expect(after).toBe(qty);
+    expect(after).toHaveFocus();
+    await userEvent.type(after, '2');
+    expect(after).toHaveValue('12');
+    await userEvent.click(screen.getByRole('button', { name: /add item/i }));
+    await pickItem('i2', 1);
+    expect(screen.getAllByLabelText(/^quantity/i)[0]).toBe(qty);
+    expect(qty).toHaveValue('12');
+  });
+
   it('distinguishes a missing unit from a failed read', async () => {
     h.query.units = { data: [] };
     render(form());
