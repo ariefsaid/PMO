@@ -331,7 +331,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
   }, [open, statusOverride]);
 
   return (
-    <div className={cn('flex flex-col', compact ? 'gap-1.5' : 'gap-2', className)}>
+    <div data-slot="field" className={cn('flex flex-col', compact ? 'gap-1.5' : 'gap-2', className)}>
       <span id={labelId} className={cn('font-semibold text-foreground', 'text-control', hideLabel && 'sr-only')}>
         {label}
         {required && (

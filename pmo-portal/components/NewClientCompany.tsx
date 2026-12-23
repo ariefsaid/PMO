@@ -9,9 +9,14 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 /** The company form opened from the project form. Mounted only while open, so the project form reads nothing extra. */
 const NewClientCompany: React.FC<{
   onClose: () => void;
-  /** Called only for a client: the project's client picker offers no other type. */
+  /**
+   * Which picker opened the dialog (#3709): 'client' fills the client picker, which offers only
+   * Client-type companies; 'endCustomer' fills the end-customer picker, which offers every
+   * company type (#758).
+   */
+  field: 'client' | 'endCustomer';
   onCreated: (company: { id: string; name: string; short_name?: string | null }) => void;
-}> = ({ onClose, onCreated }) => {
+}> = ({ onClose, field, onCreated }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { create, pendingPush } = useCompanyMutations();
@@ -25,7 +30,7 @@ const NewClientCompany: React.FC<{
       onCreate={async (input) => {
         const company = await create.mutateAsync(input);
         toast(t('companies.toast.created', 'Company created'), input.name, 'success');
-        if (input.type === 'Client') onCreated(company);
+        if (field === 'endCustomer' || input.type === 'Client') onCreated(company);
         onClose();
       }}
       onUpdate={async () => undefined}

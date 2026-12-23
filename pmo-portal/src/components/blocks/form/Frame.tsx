@@ -118,9 +118,9 @@ export interface FormSectionProps extends React.FieldsetHTMLAttributes<HTMLField
   framed?: boolean;
 }
 
-/** `fieldset`/`legend` group with a subheading title (`field-grouping`). */
+/** `fieldset`/`legend` group with a subheading title (`field-grouping`). Fields placed straight in it stand as far apart as in a `FormGrid`. */
 export const FormSection: React.FC<FormSectionProps> = ({ legend, children, framed = false, className, ...props }) => (
-  <fieldset className={cn(framed ? formFrameClass : 'm-0 mb-4 border-0 p-0 last:mb-0', className)} {...props}>
+  <fieldset className={cn('[&>[data-slot=field]+[data-slot=field]]:mt-3.5', framed ? formFrameClass : 'm-0 mb-4 border-0 p-0 last:mb-0', className)} {...props}>
     {legend && (
       <legend className="mb-2 p-0 text-group font-semibold text-foreground">
         {legend}
