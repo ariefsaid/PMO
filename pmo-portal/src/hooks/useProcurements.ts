@@ -6,6 +6,7 @@ import { procurementsKey, requestedProcurementsKey } from './approvalsQueryKeys'
 import { useOrgReadsErpLedger } from './useOrgReadsErpLedger';
 import { useInboxQueryFn } from './inboxQueryFn';
 import { requestedProcurementsOf } from '@/src/lib/approvals/inboxMappers';
+import { projectProcurementsQuery } from '@/src/lib/routeQueries/projectArea';
 
 export { procurementsKey } from './approvalsQueryKeys';
 
@@ -50,10 +51,7 @@ export function useProjectProcurements(projectId: string | null | undefined, opt
   // keep the default, whose rows carry `open_commitment`.
   const rowsOnly = opts?.openCommitments === false;
   return useQuery<ProcurementWithRefs[]>({
-    queryKey: ['procurements', orgId, rowsOnly ? 'by-project-rows' : 'by-project', projectId],
-    queryFn: ({ signal }) => rowsOnly
-      ? repositories.procurement.listByProject(projectId as string, signal, { openCommitments: false })
-      : repositories.procurement.listByProject(projectId as string, signal),
+    ...projectProcurementsQuery(orgId, projectId, rowsOnly),
     enabled: Boolean(orgId && projectId),
   });
 }

@@ -1,0 +1,45 @@
+import type { QueryClient } from '@tanstack/react-query';
+import { can } from '@/src/auth/policy';
+import { projectOverviewFlags } from '@/src/auth/projectOverviewAccess';
+import type { EarlyIdentity } from './earlyPrimaryRead';
+import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
+import { isPriceVisibilityResolved } from './priceReadPath';
+import { projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
+import { erpPurchasesQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
+
+interface AreaRead {
+  queryKey: readonly unknown[];
+  queryFn: (context: { signal: AbortSignal; client: QueryClient }) => Promise<unknown>;
+  staleTime?: number;
+}
+
+/** The address parameters that make the Issues tab read a different page. */
+const ISSUE_PARAMS = ['status', 'q', 'due', 'page', 'pageSize'];
+
+/**
+ * What a project section shows first, read with the navigation instead of after its code has loaded. The keys and
+ * permission checks are the sections' own, and the database still decides what each person may read.
+ */
+export function projectAreaReads(client: QueryClient, identity: EarlyIdentity, projectId: string, area: string | undefined, params: URLSearchParams): AreaRead[] {
+  const { orgId, profileRole, builtInRoleKey = null } = identity;
+  const may = (action: Parameters<typeof can>[0], entity: Parameters<typeof can>[1]) => can(action, entity, { realRole: profileRole, builtInRoleKey });
+  if (area === 'procurement') {
+    if (!may('view', 'procurement')) return [];
+    return [projectProcurementsQuery(orgId, projectId, true), ...(profileRole === 'Engineer' ? [] : [erpPurchasesQuery(orgId, projectId)])];
+  }
+  if (area === 'issues') {
+    if (ISSUE_PARAMS.some((key) => params.get(key))) return [];
+    return [incidentsPageQuery(orgId, { page: 1, pageSize: INCIDENTS_PAGE_SIZE, projectId }), incidentsCountQuery(orgId, { projectId })];
+  }
+  if (area === undefined || area === 'overview') {
+    const flags = projectOverviewFlags({ may, realRole: profileRole });
+    return [
+      projectTasksQuery(orgId, projectId),
+      // The summary carries prices and does not wait for the price answer by itself, so it starts only once that is known.
+      ...(isPriceVisibilityResolved() ? [projectOverviewQuery(client, orgId, projectId, flags)] : []),
+      ...(flags.budget && flags.money ? [salesInvoicesQuery(orgId, projectId)] : []),
+      ...(flags.budget && flags.commitments ? [projectProcurementsQuery(orgId, projectId)] : []),
+    ];
+  }
+  return [];
+}

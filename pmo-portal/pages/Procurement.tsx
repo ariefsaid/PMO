@@ -324,7 +324,8 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   // L12: unpaid totals read each procurement's linked accounting documents, as the record does (Engineers see no money).
   // Older cached rows have no embedded document list. Never treat missing evidence as zero.
   const includesDocuments = scopedPurchaseRead && (data ?? scopedQuery.loaded ?? scopedQuery.first?.rows ?? []).every(row => Array.isArray(row.linkedPurchaseDocuments));
-  const legacyDocuments = useErpPurchases(fixedProjectId, { enabled: !includesDocuments && !isEngineer && afterFirstData });
+  // A project's list shows nothing until it has them, so there they start with the rows.
+  const legacyDocuments = useErpPurchases(fixedProjectId, { enabled: !includesDocuments && !isEngineer && (Boolean(fixedProjectId) || afterFirstData) });
   const scopedDocuments = useMemo(() => data?.flatMap(row => row.linkedPurchaseDocuments ?? []), [data]);
   const linkedDocuments = includesDocuments ? { data: scopedDocuments, isPending: false, isError: false, refetch } : legacyDocuments;
   const all = useMemo(() => {

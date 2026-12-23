@@ -189,7 +189,6 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   const [paletteSeen, setPaletteSeen] = useState(false);
   useEffect(() => { if (paletteOpen) setPaletteSeen(true); }, [paletteOpen]);
   const [railOpen, setRailOpen] = useState(false);
-  usePriceVisibilitySync();
   const paletteTriggerRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (router) return subscribeToRoutePreloads(router, preload);
@@ -640,6 +639,8 @@ export interface AppProps {
 export const RoutedApp: React.FC<AppProps> = ({ router: injectedRouter }) => {
   const { currentUser, role } = useAuth();
   const [router] = useState<DataRouter>(() => injectedRouter ?? createAppRouter());
+  // Before the early reads: every purchase read waits for the price answer, which the sign-in read already brought.
+  usePriceVisibilitySync();
   usePrimaryRoutePrefetch(router, role, true);
   return (
     <>

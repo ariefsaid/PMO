@@ -2,7 +2,7 @@ import { lazyWithPreload, type PreloadableLazy } from '@/src/lib/lazyWithPreload
 import { preloadNamespaces } from '@/src/lib/i18n';
 import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorPreload';
 import { preloadAdministrationSection } from './pages/admin/panels';
-import { OverviewContent, PROJECT_TAB_CHUNKS, TasksTab } from './pages/project-detail/lazyProjectChunks';
+import { OverviewContent, PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
 import { LoginPage, TermsPage, PrivacyPage, ResetPasswordPage, UpdatePasswordPage, OAuthConsentPage } from './publicPages';
 
 export { LoginPage, TermsPage, PrivacyPage, ResetPasswordPage, UpdatePasswordPage, OAuthConsentPage };
@@ -126,9 +126,10 @@ const PROJECT_TAB_CHUNKS_BY_PATH: Record<string, PreloadableRouteChunk[]> = Obje
 const PROJECT_TAB_NAMESPACES: Record<string, readonly string[]> = {
   orders: ['project', 'workOrderPva', 'workOrders', 'status', 'commonPages'],
   budget: ['project', 'commonPages', 'finance', 'ui', 'status', 'dashboard', 'projects', 'home', 'recordFolders'],
-  procurement: ['project', 'procurement', 'commonPages'],
+  procurement: ['project', 'procurement', 'procurementList', 'projects', 'status', 'finance', 'recordFolders', 'ui', 'commonPages'],
   materials: ['project', 'stock', 'commonPages'],
   tasks: ['project', 'commonPages', 'tasks'],
+  issues: ['project', 'incidents', 'projects', 'status', 'finance', 'recordFolders', 'ui', 'commonPages'],
   documents: ['project', 'documentViewer', 'commonPages'],
   contract: ['project', 'projectTabs', 'stock', 'timeAndMaterials', 'commonPages'],
 };
@@ -303,10 +304,7 @@ function routePatternMatches(pattern: string, pathname: string): boolean {
 
 /** The chunks `preloadForPath` will fire for this pathname (unit-test seam). */
 export function preloadsForPath(pathname: string): PreloadableRouteChunk[] {
-  const rule = preloadRuleForPath(pathname);
-  if (!rule) return [];
-  return rule.path.startsWith('/projects/:projectId') && !rule.chunks.includes(TasksTab)
-    ? [...rule.chunks, TasksTab] : rule.chunks;
+  return preloadRuleForPath(pathname)?.chunks ?? [];
 }
 
 export function normalizePath(pathname: string): string {

@@ -48,8 +48,14 @@ it('/finance loads the financeHub translation file with the route chunk', () => 
   expect(namespacesForPath('/finance')).toContain('financeHub');
 });
 
-it.each(['/projects/p1', '/projects/p1/overview', '/projects/p1/budget', '/projects/p1/tasks', '/projects/p1/activity'])('starts the tasks script on project route %s', (path) => {
-  expect(preloadsForPath(path)).toContain(TasksTab);
+it('starts the tasks script on the tasks route only; other sections load it after their own content', () => {
+  expect(preloadsForPath('/projects/p1/tasks')).toContain(TasksTab);
+  for (const path of ['/projects/p1', '/projects/p1/overview', '/projects/p1/budget', '/projects/p1/activity']) expect(preloadsForPath(path)).not.toContain(TasksTab);
+});
+
+it('the Procurement and Issues list text loads with the route, not when the list mounts', () => {
+  expect(namespacesForPath('/projects/p1/procurement')).toContain('procurementList');
+  expect(namespacesForPath('/projects/p1/issues')).toContain('incidents');
 });
 
 it('starts the tasks repository with the project repository on a task route', async () => {
