@@ -39,20 +39,20 @@ export function useOpenIncidentCount(enabled = true) {
  * them. The previous page stays on screen while the next loads. The unfiltered count is only fetched
  * while a filter is active; unfiltered, the page total IS the denominator.
  */
-export function useIncidentsPage(args: { page: number; pageSize: number; status?: IncidentStatus; search?: string; overdue?: boolean; projectId?: string; workOrderId?: string }) {
+export function useIncidentsPage(args: { page: number; pageSize: number; status?: IncidentStatus; search?: string; overdue?: boolean; projectId?: string; workOrderId?: string }, enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const filtered = Boolean(args.status || args.search || args.overdue || args.projectId || args.workOrderId);
   const list = useQuery({
     queryKey: ['incidents', orgId, 'page', args.status ?? 'all', args.search ?? '', args.overdue ? 'overdue' : 'any', args.projectId ?? '', args.workOrderId ?? '', args.page, args.pageSize],
     queryFn: () => repositories.incident.listPage(args),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
     placeholderData: keepPreviousData,
   });
   const all = useQuery({
     queryKey: ['incidents', orgId, 'count', args.projectId ?? '', args.workOrderId ?? ''],
     queryFn: () => repositories.incident.count({ projectId: args.projectId, workOrderId: args.workOrderId }),
-    enabled: Boolean(orgId) && filtered,
+    enabled: Boolean(orgId) && filtered && enabled,
   });
   return { list, allTotal: filtered ? all.data : list.data?.total };
 }

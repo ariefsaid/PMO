@@ -6,6 +6,7 @@ import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
+vi.mock('./IssuesReadAhead', () => ({ IssuesReadAhead: ({ projectId }: { projectId: string }) => <div data-testid="issues-read-ahead">{projectId}</div> }));
 vi.mock('./OverviewReadAhead', () => ({ OverviewReadAhead: ({ projectId }: { projectId: string }) => <div data-testid="read-ahead">{projectId}</div> }));
 vi.mock('./lazyProjectChunks', () => {
   const stub = Object.assign(() => null, { preload: () => Promise.resolve() });
@@ -15,7 +16,7 @@ vi.mock('./lazyProjectChunks', () => {
 import ProjectSections from './ProjectSections';
 
 const project = { id: 'p1', name: 'P', status: 'Ongoing Project', currency: 'USD' } as ProjectWithRefs;
-const view = (props: { isPipeline?: boolean; area?: 'overview' | 'tasks'; overviewPending?: boolean }) => renderWithQueryClient(
+const view = (props: { isPipeline?: boolean; area?: 'overview' | 'tasks' | 'issues'; overviewPending?: boolean }) => renderWithQueryClient(
   <MemoryRouter><ProjectSections project={project} area={props.area ?? 'overview'} setArea={() => {}} isPipeline={props.isPipeline ?? false} header={null} overviewPending={props.overviewPending ?? true} /></MemoryRouter>,
 );
 
@@ -31,5 +32,16 @@ describe('Overview reads start while the summary read is pending', () => {
   it('(N) a deal has no cost or delivery blocks to feed', () => {
     view({ isPipeline: true });
     expect(screen.queryByTestId('read-ahead')).toBeNull();
+  });
+});
+
+describe('Issues read starts with the project record', () => {
+  it('(P) the Issues tab mounts the read-ahead', () => {
+    view({ area: 'issues', overviewPending: false });
+    expect(screen.getByTestId('issues-read-ahead')).toHaveTextContent('p1');
+  });
+  it('(N) another tab does not', () => {
+    view({ area: 'tasks', overviewPending: false });
+    expect(screen.queryByTestId('issues-read-ahead')).toBeNull();
   });
 });
