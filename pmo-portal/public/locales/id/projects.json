@@ -131,7 +131,8 @@
       "nounPlural": "perusahaan"
     },
     "clientCode": {
-      "helper": "Kode opsional yang digunakan organisasi Anda untuk proyek klien ini."
+      "helper": "Kode opsional yang digunakan organisasi Anda untuk proyek klien ini.",
+      "duplicate": "Proyek lain sudah memakai Kode Proyek Klien {{code}}. Masukkan kode lain."
     },
     "projectNumber": {
       "assignedOnChooseClient": "Terisi otomatis setelah Anda memilih klien.",

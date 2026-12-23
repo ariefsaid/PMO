@@ -131,7 +131,8 @@
       "nounPlural": "companies"
     },
     "clientCode": {
-      "helper": "Optional code your organization uses for this client project."
+      "helper": "Optional code your organization uses for this client project.",
+      "duplicate": "Another project already uses the Client Project Code {{code}}. Enter a different code."
     },
     "projectNumber": {
       "assignedOnChooseClient": "Assigned automatically once you choose a client.",

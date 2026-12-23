@@ -250,6 +250,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   const appliedProposal = useRef<string | null>(null);
   const [numberConflict, setNumberConflict] = useState(false);
   const [shortNameConflict, setShortNameConflict] = useState(false);
+  const [codeConflict, setCodeConflict] = useState<string | null>(null);
   useEffect(() => {
     if (!isEdit && numberProposal.status === 'success' && numberProposal.number !== appliedProposal.current) {
       form.setValue('pmoProjectNumber', numberProposal.number);
@@ -358,12 +359,20 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   // error (non-blank but unparseable) — it is anchored here so a still-invalid
   // submit moves focus to it (the completeness gate cannot block a non-blank field).
   const shortNameDuplicate = t('projects:shortName.duplicate', 'Another project already uses this short name');
+  const codeDuplicate = codeConflict
+    ? t('projects:projectForm.clientCode.duplicate', 'Another project already uses the Client Project Code {{code}}. Enter a different code.', { code: codeConflict })
+    : undefined;
+  const onCodeChange = (value: string) => {
+    codeField.onChange(value);
+    setCodeConflict(null);
+  };
   const errorSummary = [
     form.errors.name ? { fieldId: nameField.id, message: form.errors.name } : null,
     form.errors.clientId ? { fieldId: nameField.id, message: form.errors.clientId } : null,
     form.errors.endDate ? { fieldId: endField.id, message: form.errors.endDate } : null,
     form.errors.value ? { fieldId: valueField.id, message: form.errors.value } : null,
     shortNameConflict ? { fieldId: shortNameField.id, message: shortNameDuplicate } : null,
+    codeDuplicate ? { fieldId: codeField.id, message: codeDuplicate } : null,
     numberConflict ? { fieldId: pmoNumberField.id, message: t('projectForm.projectNumber.duplicate', 'That PMO Project Number is already in use. Choose another number.') } : null,
   ].filter((x): x is { fieldId: string; message: string } => x != null);
 
@@ -455,6 +464,8 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
         const failure = err as { code?: string; message?: string };
         if (failure.code === '23505' && failure.message?.includes('projects_org_short_name_uidx')) {
           setShortNameConflict(true);
+        } else if (failure.code === '23505' && failure.message?.includes('projects_org_id_code_key')) {
+          setCodeConflict(values.code.trim());
         } else if (failure.code === '23505' && (!failure.message || failure.message.includes('pmo_project_number'))) {
           setNumberConflict(true);
         }
@@ -587,8 +598,9 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
               id={codeField.id}
               label={t('projectForm.clientCode.label', 'Client Project Code')}
               value={codeField.value}
-              onChange={codeField.onChange}
+              onChange={onCodeChange}
               onBlur={codeField.onBlur}
+              error={codeDuplicate}
               helper={t('projects:projectForm.clientCode.helper', 'Optional code your organization uses for this client project.')}
               code
             />
@@ -628,8 +640,9 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
                 id={codeField.id}
                 label={t('projectForm.clientCode.label', 'Client Project Code')}
                 value={codeField.value}
-                onChange={codeField.onChange}
+                onChange={onCodeChange}
                 onBlur={codeField.onBlur}
+                error={codeDuplicate}
                 helper={t('projects:projectForm.clientCode.helper', 'Optional code your organization uses for this client project.')}
                 code
               />
