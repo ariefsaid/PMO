@@ -102,6 +102,8 @@ function routes(unexpected: FetchCall[]): MockRoute[] {
       site_url: ERP_SITE_URL, secret_ref: SECRET_REF, activated_at: '2026-01-01T00:00:00+00:00', version_major: 15,
       config: { company: COMPANY, cost_center: 'Main - DEMO', default_receivable_account: 'Debtors - DEMO' },
     })),
+    // 3047: the project gate asks whether the contract value still awaits a second person.
+    supabaseSelect('projects', () => objectResponse({ contract_value_awaiting: false })),
     supabaseSelect('sales_invoices', revenueRow('sales_invoices')),
     supabaseSelect('incoming_payments', revenueRow('incoming_payments')),
     supabaseSelect('external_refs', (call) => {

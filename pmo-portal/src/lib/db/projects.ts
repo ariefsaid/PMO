@@ -51,6 +51,8 @@ export type ProjectWithRefs = ProjectRow & {
   /** The end customer, when set (#758) — a nullable FK resolved by name in SQL. */
   end_client: { name: string; short_name?: string | null } | null;
   pm: { full_name: string } | null;
+  /** #3708: who last set the contract value, read with one project only: it names the person a waiting value waits on. */
+  value_author?: { full_name: string } | null;
 };
 
 // ⚑ The `profiles` embed MUST name its constraint. `projects` has had TWO foreign keys to
@@ -82,7 +84,8 @@ function throwWrite(error: PostgrestErrorLike): never {
 }
 
 /**
- * The only two statuses a project/opportunity may be CREATED in (Director decision,
+ * The only two statuses a project/opportunity may be CREATED in, unless it is recorded as already won
+ * (`RECORDED_WON_STATUSES` below, #3708) (Director decision,
  * crud-components §9.1): a sales `Leads` opportunity or an `Internal Project`. An
  * on-hand/won project is reached ONLY via the `transition_project` win path — never
  * created directly — so the state-machine seam stays intact. Used by the create form
@@ -102,6 +105,13 @@ export const PROJECT_ORIGINATION_STATUSES: readonly ProjectStatus[] = [
   'Leads',
   'Internal Project',
 ];
+
+/**
+ * #3708: the two first statuses of a project recorded as already won (a contract signed before PMO). This is the one
+ * exception to the rule above, and the database holds it: the same trigger (3047) accepts a won status only together
+ * with `recorded_as_won`, a contract reference and a contract date that is not in the future.
+ */
+export const RECORDED_WON_STATUSES: readonly ProjectStatus[] = ['Won, Pending KoM', 'Ongoing Project'];
 
 /**
  * The tax facts a STATED contract value must carry (#513, migration 0197).
@@ -128,8 +138,10 @@ interface CreateProjectBase extends ProjectClassification {
   name: string;
   /** Optional display identity; contractual `name` remains required. */
   short_name?: string | null;
-  /** Must be an origination status (Leads / Internal Project). */
+  /** An origination status (Leads / Internal Project), or a `RECORDED_WON_STATUSES` one together with `won`. */
   status: ProjectStatus;
+  /** #3708: the project was already won before PMO was in use. */
+  won?: { customer_contract_ref: string; contract_date: string };
   /** Optional, separately supplied Client Project Code (OD-ID-1). */
   code?: string | null;
   /** Editable PMO proposal; omitted writers use the database minting fallback. */
@@ -338,7 +350,7 @@ export async function listProjectNumbers(ids: readonly string[]): Promise<Array<
 }
 
 export async function getProject(id: string, client: typeof supabase = supabase, orgId?: string): Promise<ProjectWithRefs | null> {
-  const query = client.from('projects').select(SELECT).eq('id', id);
+  const query = client.from('projects').select(`${SELECT}, value_author:profiles!projects_contract_value_set_by_fkey(full_name)`).eq('id', id);
   const { data, error } = await (orgId ? query.eq('org_id', orgId) : query).maybeSingle();
   if (error) throw toAppError(error);
   return (data as unknown as ProjectWithRefs) ?? null;
@@ -356,7 +368,7 @@ export async function getProject(id: string, client: typeof supabase = supabase,
  * preserved, e.g. `42501` when a non-write-role is denied) on failure.
  */
 export async function createProject(input: CreateProjectInput): Promise<ProjectRow> {
-  if (!PROJECT_ORIGINATION_STATUSES.includes(input.status)) {
+  if (!(input.won ? RECORDED_WON_STATUSES : PROJECT_ORIGINATION_STATUSES).includes(input.status)) {
     throw new AppError(
       `Invalid origination status "${input.status}". A project can only be created as a Lead or an Internal Project; an on-hand project is reached by winning a deal.`,
       'P0001',
@@ -382,6 +394,7 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectR
       name: input.name,
       ...(input.short_name !== undefined ? { short_name: input.short_name?.trim() || null } : {}),
       status: input.status,
+      ...(input.won ? { recorded_as_won: true, ...input.won } : {}),
       ...(input.code !== undefined ? { code: input.code } : {}),
       ...(input.pmo_project_number !== undefined ? { pmo_project_number: input.pmo_project_number } : {}),
       client_id: input.client_id,
@@ -585,5 +598,14 @@ export async function setProjectContractValue(
     ...(input.taxBaseDenominator !== undefined ? { p_tax_base_denominator: input.taxBaseDenominator } : {}),
     ...(input.subjectToVat !== undefined ? { p_subject_to_vat: input.subjectToVat } : {}),
   });
+  if (error) throwWrite(error as PostgrestErrorLike);
+}
+
+/**
+ * #3708: the second person confirms the contract value a Project Manager entered. `value` is the figure they read; the
+ * database refuses when it is no longer the one on record, when they entered it, or when their role does not hold won values.
+ */
+export async function confirmProjectContractValue(id: string, value: number): Promise<void> {
+  const { error } = await supabase.rpc('confirm_project_contract_value', { p_id: id, p_value: value });
   if (error) throwWrite(error as PostgrestErrorLike);
 }

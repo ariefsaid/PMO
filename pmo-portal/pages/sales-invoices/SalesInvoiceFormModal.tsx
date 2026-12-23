@@ -44,7 +44,7 @@ export const SalesInvoiceFormModal: React.FC<SalesInvoiceFormModalProps> = ({
   pendingPush,
   native,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['common', 'refusals']);
   const wide = useIsDesktop();
   // The hook is called unconditionally. Unscoped creation keeps the org default; native project
   // entry follows the selected authorized project's source currency, and unknown stays explicit.

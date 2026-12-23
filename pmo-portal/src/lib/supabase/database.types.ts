@@ -19166,6 +19166,7 @@ export type Database = {
           code: string | null
           contract_date: string | null
           contract_value: number
+          contract_value_awaiting: boolean
           contract_value_set_at: string | null
           contract_value_set_by: string | null
           created_at: string
@@ -19192,6 +19193,7 @@ export type Database = {
           pmo_project_number: string
           project_manager_id: string | null
           receipt_withholding_article: string | null
+          recorded_as_won: boolean
           retention_pct: number
           sector: string | null
           service_line: string | null
@@ -19216,6 +19218,7 @@ export type Database = {
           code?: string | null
           contract_date?: string | null
           contract_value?: number
+          contract_value_awaiting?: boolean
           contract_value_set_at?: string | null
           contract_value_set_by?: string | null
           created_at?: string
@@ -19242,6 +19245,7 @@ export type Database = {
           pmo_project_number?: string
           project_manager_id?: string | null
           receipt_withholding_article?: string | null
+          recorded_as_won?: boolean
           retention_pct?: number
           sector?: string | null
           service_line?: string | null
@@ -19266,6 +19270,7 @@ export type Database = {
           code?: string | null
           contract_date?: string | null
           contract_value?: number
+          contract_value_awaiting?: boolean
           contract_value_set_at?: string | null
           contract_value_set_by?: string | null
           created_at?: string
@@ -19292,6 +19297,7 @@ export type Database = {
           pmo_project_number?: string
           project_manager_id?: string | null
           receipt_withholding_article?: string | null
+          recorded_as_won?: boolean
           retention_pct?: number
           sector?: string | null
           service_line?: string | null
@@ -32924,6 +32930,10 @@ export type Database = {
       confirm_outbox: {
         Args: { p_generation: number; p_id: string }
         Returns: number
+      }
+      confirm_project_contract_value: {
+        Args: { p_id: string; p_value: number }
+        Returns: undefined
       }
       confirm_subcontract_acceptance: {
         Args: { p_id: string }

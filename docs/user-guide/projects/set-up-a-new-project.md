@@ -26,7 +26,8 @@ Open **Projects** from the menu, then choose **New project**.
    Leave it empty when it is the client.
 5. Assign the **Project manager** and, optionally, a **Deputy manager**.
 6. Pick the **Origination stage** — where this job starts: **Leads** (a prospective job, which
-   appears on the sales pipeline) or **Internal** (an internal project).
+   appears on the sales pipeline), **Internal** (an internal project) or **Already won** (a
+   contract that was signed before you used PMO). See "A contract that is already running" below.
 7. Enter the **Estimated value**. As soon as you enter a value above zero, two more fields are
    required: **Tax treatment** ("Inclusive: the amount already includes tax" or "Exclusive:
    tax is on top of the amount") and **Tax amount** — enter 0 if there is no tax. A hint under
@@ -36,6 +37,24 @@ Open **Projects** from the menu, then choose **New project**.
    "Not set".
 9. Enter **Expected start** and **Expected end** under **Schedule**.
 10. Choose **Create project**. The project opens on its own page.
+
+### A contract that is already running
+
+Choose **Already won** under **Origination stage**. A **Contract** section replaces the estimated
+value.
+
+1. Enter the **Customer contract ref** and the **Contract date**. Both are required, and the date
+   cannot be after today.
+2. Choose the **First status**: **Won, Pending KoM** or **Ongoing Project**.
+3. Enter the **Contract value** with its tax, or leave it empty and let an Admin, Executive or
+   Finance enter it later.
+
+The project appears in **Projects**, not on the sales pipeline, and stays out of the win rate.
+
+A contract value that a Project Manager enters needs a second person. It shows **Awaiting
+confirmation** until an Admin, Executive or Finance opens the project and chooses **Confirm
+contract value**. Until then you cannot raise an invoice or a work order for the project. Planning
+and tasks stay open. A value that an Admin or Executive enters takes effect at once.
 
 After the project exists, set up its budget on the **Budget** tab — you can type the lines or
 paste them from a spreadsheet. See [Budget and budget changes](budget-and-budget-changes.md).
@@ -62,6 +81,8 @@ paste them from a spreadsheet. See [Budget and budget changes](budget-and-budget
   project you no longer need, or ask your Operator to upgrade the plan.
 - **"You can't create projects"** — your role does not create projects; ask an Admin,
   Executive or Project Manager.
+- **"The contract value of this project awaits confirmation."** — ask an Admin, Executive or
+  Finance to confirm the contract value on the project page, then try again.
 - **Leaving with unsaved changes** — the page asks "Discard your changes?". Choose **Keep
   editing** to stay, or **Discard** to leave and lose what you typed.
 
@@ -99,7 +120,8 @@ Buka **Proyek** dari menu, lalu pilih **Proyek baru**.
    Kosongkan bila sama dengan klien.
 5. Tetapkan **Manajer proyek** dan, bila perlu, **Wakil manajer**.
 6. Pilih **Tahap awal** — di mana pekerjaan ini dimulai: **Prospek** (pekerjaan calon, yang
-   muncul di pipeline penjualan) atau **Internal** (proyek internal).
+   muncul di pipeline penjualan), **Internal** (proyek internal) atau **Sudah menang** (kontrak
+   yang ditandatangani sebelum Anda memakai PMO). Lihat "Kontrak yang sudah berjalan" di bawah.
 7. Masukkan **Nilai estimasi**. Begitu Anda mengisi nilai di atas nol, dua kolom lagi wajib:
    **Perlakuan pajak** ("Inklusif: nilai sudah termasuk pajak" atau "Eksklusif: pajak
    ditambahkan di atas nilai") dan **Jumlah pajak** — isi 0 bila tidak ada pajak. Petunjuk di
@@ -108,6 +130,23 @@ Buka **Proyek** dari menu, lalu pilih **Proyek baru**.
    **Jenis perolehan**, **Entitas penawar**, dan **Lokasi**. Semua boleh "Belum diatur".
 9. Isi **Perkiraan mulai** dan **Perkiraan selesai** di bagian **Jadwal**.
 10. Pilih **Buat proyek**. Halaman proyeknya terbuka.
+
+### Kontrak yang sudah berjalan
+
+Pilih **Sudah menang** di **Tahap awal**. Bagian **Kontrak** menggantikan nilai estimasi.
+
+1. Isi **Ref. kontrak klien** dan **Tanggal kontrak**. Keduanya wajib, dan tanggalnya tidak boleh
+   setelah hari ini.
+2. Pilih **Status awal**: menunggu rapat awal atau proyek berjalan.
+3. Isi **Nilai kontrak** beserta pajaknya, atau kosongkan agar Admin, Eksekutif, atau Keuangan
+   mengisinya nanti.
+
+Proyek tampil di **Proyek**, bukan di pipeline penjualan, dan di luar tingkat kemenangan.
+
+Nilai kontrak yang diisi Manajer Proyek memerlukan orang kedua. Nilainya bertanda **Menunggu
+konfirmasi** sampai Admin, Eksekutif, atau Keuangan membuka proyek dan memilih **Konfirmasi nilai
+kontrak**. Sebelum itu, invoice dan perintah kerja untuk proyek ini belum bisa dibuat. Perencanaan
+dan tugas tetap terbuka. Nilai yang diisi Admin atau Eksekutif langsung berlaku.
 
 Setelah proyek ada, siapkan anggarannya di tab **Anggaran** — barisnya bisa diketik atau
 ditempel dari lembar kerja. Lihat [Anggaran dan perubahan anggaran](budget-and-budget-changes.md).
@@ -135,6 +174,8 @@ ditempel dari lembar kerja. Lihat [Anggaran dan perubahan anggaran](budget-and-b
   proyek yang tidak lagi diperlukan, atau minta Operator meningkatkan paketnya.
 - **"Anda tidak dapat membuat proyek"** — peran Anda tidak membuat proyek; minta Admin,
   Eksekutif, atau Manajer Proyek.
+- **"Nilai kontrak proyek ini menunggu konfirmasi."** — minta Admin, Eksekutif, atau Keuangan
+  mengonfirmasi nilai kontrak di halaman proyek, lalu coba lagi.
 - **Meninggalkan halaman dengan perubahan yang belum disimpan** — halaman menanyakan "Buang
   perubahan Anda?". Pilih **Lanjut mengedit** untuk tetap di halaman, atau **Buang** untuk
   keluar dan kehilangan yang Anda tulis.

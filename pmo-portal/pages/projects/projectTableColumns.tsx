@@ -45,6 +45,8 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
   moneyPending, moneyError, canViewMoney, isAtRiskActual, isOverBudget = () => false, lateDays = () => null,
   viewerId, onOpen, onPrefetch, t }: ProjectTableColumnInputs) {
   // An internal project has no customer contract: its Contract cell is absent (—), never a figure.
+  /** #3708: a value a second person has not confirmed yet. */
+  const awaitingLabel = t('projects:columns.valueAwaiting', 'Awaiting confirmation');
   const contractAbsent = (p: ProjectWithRefs) => INTERNAL_STATUSES.includes(p.status as string) || p.contract_value == null;
   const hasDeliveryData = deliveryPending || deliveryError || filtered.some((project) => availability?.[project.id]?.hasDelivery ?? (deliverySummary?.[project.id]?.deliveryPct != null));
   const hasBudgetData = moneyPending || moneyError || filtered.some((project) => availability?.[project.id]?.hasBudget ?? projectMoney?.[project.id]?.hasActiveBudget);
@@ -98,6 +100,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
       return (
         <div className="flex min-w-0 flex-col items-end gap-0.5" aria-describedby={detailsId}>
           <span>{formatCurrency(p.contract_value, p.currency)}</span>
+          {p.contract_value_awaiting && <span className="text-xs text-warning-foreground">{awaitingLabel}</span>}
           {!sharedBasis && (
             <TaxBasisLabel
               treatment={p.tax_treatment}
@@ -485,6 +488,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
         {canViewMoney && (
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
             <span className="whitespace-nowrap tabular-nums">{contractAbsent(p) ? '—' : t('projects:card.contractInline', '{{amount}} contract', { amount: formatCurrency(p.contract_value, p.currency) })}</span>
+            {p.contract_value_awaiting && <span className="text-warning-foreground">{awaitingLabel}</span>}
             {!contractAbsent(p) && !contractBasisNote && <TaxBasisLabel treatment={p.tax_treatment} showDetails={false} className="leading-tight" />}
             {actual && <span className="whitespace-nowrap tabular-nums text-muted-foreground">{t('projects:card.spentInline', '{{amount}} spent', { amount: actual })}</span>}
             {moneyPending && <span aria-label={t('common:ui.listState.loading', 'Loading…')} className="text-muted-foreground">…</span>}
