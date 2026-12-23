@@ -262,7 +262,7 @@ const CostBlockView: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () => v
 );
 
 const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () => void; showUnit?: boolean; footer?: React.ReactNode }> = ({ project, onOpenBudget, showUnit = true, footer: footerRows }) => {
-  const footer = footerRows && <div className="mt-4 min-w-0 divide-y divide-border/70 border-t border-border/70 [&>*]:py-3 [&>*:last-child]:pb-0 [&>:empty]:hidden">{footerRows}</div>;
+  const footer = footerRows && <div className="mt-4 min-w-0 divide-y divide-border/70 border-t border-border/70 [&>*]:py-3 [&>*:last-child]:pb-0 [&>[data-near-viewport=seen]:empty]:hidden">{footerRows}</div>;
   const { t } = useTranslation('project');
   const whole = moneyIn(project.currency);
   const may = usePermission();

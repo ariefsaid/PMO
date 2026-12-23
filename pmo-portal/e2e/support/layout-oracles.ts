@@ -1229,7 +1229,8 @@ export async function assertCompactProjectHeader(page: Page) {
   // The contract value is a header fact; the panel's tiles are the client's money (in work orders, delivered, billed, paid)
   // and each appears only once its figure is known.
   const statTiles = moneyPosition.locator('[data-testid^="money-figure-"]');
-  await expect(statTiles.first()).toBeVisible();
+  // A project whose figures are all unknown has no tile; its panel then says how many figures are hidden.
+  await expect(statTiles.or(moneyPosition.getByText(/figures? hidden/)).first()).toBeVisible();
   for (let i = 0; i < await statTiles.count(); i++) {
     const tile = statTiles.nth(i);
     const value = tile.locator('[data-figure-tier]').first();

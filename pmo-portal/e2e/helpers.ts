@@ -554,7 +554,8 @@ export async function openProjectSection(page: Page, name: RegExp | string): Pro
 export async function expectProjectSectionShown(page: Page, name: RegExp | string): Promise<void> {
   const picker = projectSectionPicker(page);
   if (await picker.count()) {
-    await expect(picker).toHaveText(name instanceof RegExp ? name : new RegExp(name));
+    // The button also says where the section stands ("1 of 9"), so a pattern that ends at the name must not end there.
+    await expect(picker).toHaveText(new RegExp((name instanceof RegExp ? name.source : name).replace(/\$$/, '')));
     return;
   }
   await expect(page.getByRole('tab', { name, selected: true })).toBeVisible();
