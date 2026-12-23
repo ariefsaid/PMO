@@ -58,7 +58,7 @@ const ProjectDetailRail: React.FC<ProjectDetailRailProps> = ({ project, showActi
   const canOpenCompany = can('view', 'company', { realRole: auth?.role ?? null });
   const companyValue = (id: string | null | undefined, company: ProjectWithRefs['client'] | ProjectWithRefs['end_client']) =>
     canOpenCompany && company
-      ? <CompanyNameLink companyId={id} name={companyDisplayName(company)} />
+      ? <CompanyNameLink companyId={id} name={companyDisplayName(company)} className="text-primary-text" />
       : company ? companyDisplayName(company) : null;
   const notSet = t('projectDetail.rail.notSet', 'Not set');
   const detailSection = (

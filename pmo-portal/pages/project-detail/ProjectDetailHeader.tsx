@@ -405,7 +405,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // #3709: the client's name opens its company page wherever it stands on the project page (the
   // list already links it); a role that may not open companies keeps the plain text.
   const customerValue = canOpenCompany && project.client ? (
-    <CompanyNameLink companyId={project.client_id} name={customerName} className="inline font-normal text-muted-foreground" />
+    <CompanyNameLink companyId={project.client_id} name={customerName} className="inline font-normal text-primary-text" />
   ) : customerName;
   const taxDetailsNeeded = project.tax_rate == null
     || (project.tax_base_numerator ?? 1) !== 1 || (project.tax_base_denominator ?? 1) !== 1;
