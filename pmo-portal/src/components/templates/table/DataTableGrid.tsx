@@ -407,10 +407,10 @@ export function DataTableGrid<Row>({
           rowHeader: (datum: GridDatum<Row>) => (datum.kind === 'group' ? colIndex === 0 : col.rowHeader === true),
           headerMenu: false, // a header click sorts on every column (the list block's contract); the identity column stays pinned
           // The last header keeps the inset of its cells, so its name lines up with its figures.
-          headerClassName: cn(alignClass, 'pe-2 whitespace-nowrap text-sm text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end', columnAlignmentClass(col) === 'text-center' && '[&>div]:justify-center'),
+          headerClassName: cn('px-3', alignClass, 'whitespace-nowrap text-sm text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end', columnAlignmentClass(col) === 'text-center' && '[&>div]:justify-center'),
           // DESIGN.md: a cell holds its text whole (a customer or project name wraps, never an ellipsis); the full text is also its title tooltip.
           // A cell's own `.truncate` span (a column's `cell()` often returns one) is rewritten like the hand-built table does: left alone, an inline `truncate` span neither clips nor wraps and its text runs over the next column.
-          cellClassName: cn(alignClass, compactRows && 'py-0.5', 'text-sm break-words overflow-visible! text-clip! [&_.truncate]:break-words [&_.truncate]:overflow-visible [&_.truncate]:text-clip', col.kind === 'date' || isNumericColumn(col) ? 'whitespace-nowrap [&_.truncate]:whitespace-nowrap' : 'whitespace-normal! [&_.truncate]:whitespace-normal'),
+          cellClassName: cn('px-3', alignClass, compactRows && 'py-0.5', 'text-sm break-words overflow-visible! text-clip! [&_.truncate]:break-words [&_.truncate]:overflow-visible [&_.truncate]:text-clip', col.kind === 'date' || isNumericColumn(col) ? 'whitespace-nowrap [&_.truncate]:whitespace-nowrap' : 'whitespace-normal! [&_.truncate]:whitespace-normal'),
           fillWidth: colIndex === fillIndex && columnSizing[col.key] === undefined,
           ...(colIndex === 0 && rowDetail ? { expandedContent: (datum: GridDatum<Row>) => (datum.kind === 'row' ? rowDetail(datum.row, false) : null) } : {}),
         },
@@ -554,7 +554,7 @@ export function DataTableGrid<Row>({
       getRowDomId={(datum: GridDatum<Row>) => (datum.kind === 'row' ? rowTarget?.(datum.row) : undefined)}
       getRowTestId={(datum: GridDatum<Row>) => (datum.kind === 'row' ? rowTestId?.(datum.row) : undefined)}
       renderFullWidthRow={groupHeaderSpan ? (datum: GridDatum<Row>) => (datum.kind === 'group' ? groupHeading(datum) : undefined) : undefined}
-      tableClassNames={{ header: failed ? 'sr-only' : '', fullWidthCell: 'px-2 py-1.5' }}
+      tableClassNames={{ header: failed ? 'sr-only' : '', fullWidthCell: 'px-3 py-1.5' }}
       tableLayout={{
         dense,
         headerSticky: !failed,
@@ -612,7 +612,7 @@ export function DataTableGrid<Row>({
           <DataGridTableFootRow key={total.key} fillCell={false} className="h-[var(--table-row-min-height)] bg-secondary font-semibold tabular [&>td]:border-t-[1.5px] [&>td]:border-border [&>td]:bg-secondary">
             {selection && <DataGridTableFootRowCell columnId={SELECT_COLUMN} />}
             {columns.map((column, index) => (
-              <DataGridTableFootRowCell key={column.key} columnId={column.key} className={cn('font-semibold text-foreground', columnAlignmentClass(column), numericColumnClass(column), column.colClassName)}>
+              <DataGridTableFootRowCell key={column.key} columnId={column.key} className={cn('px-3 font-semibold text-foreground', columnAlignmentClass(column), numericColumnClass(column), column.colClassName)}>
                 {total.values?.[column.key] ?? (index === 0 ? total.label : null)}
               </DataGridTableFootRowCell>
             ))}
