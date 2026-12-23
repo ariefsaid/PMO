@@ -45,3 +45,14 @@ export async function sendTransfer(svc: SupabaseClient, receiverId: string, qty:
   const number = need('transfer number', await svc.from('stock_transfers').select('number').eq('id', sent.data as string).single()).number;
   return { number: String(number), transferId: sent.data as string, itemCode: item.code, site: { code: site.code, name: site.name } };
 }
+
+/** An Admin closes the transfer's open shortfalls (the short unit goes back to the source), as the Shortfalls section does. */
+export async function closeShortfalls(svc: SupabaseClient, transferId: string): Promise<void> {
+  const admin = await userClient(ADMIN_SEED_EMAIL);
+  const open = await svc.from('stock_transfer_lines').select('id').eq('transfer_id', transferId).is('short_resolution', null).not('qty_counted', 'is', null);
+  if (open.error) throw new Error(`open shortfalls: ${open.error.message}`);
+  for (const line of open.data ?? []) {
+    const done = await admin.rpc('resolve_stock_transfer_shortfall', { p_line: line.id, p_resolution: 'returned' });
+    if (done.error) throw new Error(`resolve shortfall: ${done.error.message}`);
+  }
+}

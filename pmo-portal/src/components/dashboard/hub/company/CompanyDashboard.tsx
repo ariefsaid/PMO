@@ -474,9 +474,9 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
 
   if (overview) {
     // The page is the `DashboardPage` template (one 12-column grid, one gutter). Hub order:
-    // Executive/Admin (approved 21 Dec 2026): Figure tiles (12) · Project health (8) beside Waits on you (4) · Billing (12) ·
+    // Every role (approved 21 Dec 2026, Finance since 23 Dec): Figure tiles (12) · Project health (8) beside Waits on you (4) · Billing (12) ·
     //   Finances beside Purchasing · Sales (12) · SPK beside work in hand · Portfolio. A phone moves the health and waits row above the tiles, waits first.
-    // Finance (unchanged): Waits on you (12) · Project health (12) · Figure tiles (12) · Billing (12) · Finances ·
+    // Finance has a fifth figure tile, and below Billing its own rows: Finances ·
     //   Client overdue (12) · Ready to pay (12) · SPK beside work in hand · Portfolio.
     // Below 1100px every block takes the full width in the same order, so the phone stacks the groups the same way.
     const lossRange = figures.winRateRange;
@@ -521,13 +521,13 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         retry={retryOwed} />
     );
     // 900px and wider: Project health is the work queue, one table across the page. A phone keeps the list.
-    const positionLabel = groupLabel('position', t('home.groupPosition', 'Position · {{period}}', { period: periodLabel }), !finance);
+    const positionLabel = groupLabel('position', t('home.groupPosition', 'Position · {{period}}', { period: periodLabel }), true);
     const healthState = !afterFirstData || projectsPending ? <ListState variant="loading" shape="rows" rows={5} section={t('home.projectHealth', 'Project health')} waiting={dashboardWaiting} readKey={dashboardReadKey} />
       : projectsError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} holdClass="min-h-[480px]" retrying={dashboardHold.retrying} onRetry={figures.dashboardRetry} quiet /> : undefined;
     // Director: the table sits in two thirds of the page, so the contract column shows only where it fits (1440px and wider, or below 1100px).
-    const healthClass = finance ? 'min-w-0 min-[900px]:col-span-12' : 'min-w-0 max-sm:order-[-1]';
+    const healthClass = 'min-w-0 max-sm:order-[-1]';
     const healthCard = wide
-      ? <React.Suspense fallback={<div className={healthClass}>{tableHold}</div>}><ProjectHealthTable className={healthClass} showContract={finance || contractFits} rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} headerFigure={marginFigure} /></React.Suspense>
+      ? <React.Suspense fallback={<div className={healthClass}>{tableHold}</div>}><ProjectHealthTable className={healthClass} showContract={contractFits} rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} headerFigure={marginFigure} /></React.Suspense>
       : (
         <ProjectHealthCard className="min-w-0 max-sm:order-[-1]" total={activeProjectCount} rows={healthRows} delivery={healthDelivery.data}
           pending={projectsPending} error={projectsError} retry={figures.dashboardRetry}
@@ -587,7 +587,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
           aside={<LossReasonsCard embedded range={lossRange} refreshToken={refreshToken} enabled={salesReads} />} />
       </div>,
     ];
-    // The finding chips: the director's sit in the grid so a phone can show what waits first, then the chips; Finance keeps them in the header.
+    // The finding chips: they sit in the grid so a phone can show what waits first, then the chips.
     const findingStrip = (
               <div className="flex min-h-7 flex-wrap items-center justify-start gap-x-6 gap-y-2">
                 <FindingLine offTrack={figures.dashboardPending || figures.dashboardError ? undefined : { count: offTrackCount, atLeast: offTrackSaturated, total: activeProjectCount, unchecked }} overdue={overdue /* undefined until its own invoices read and the org day resolve */} approvals={needs.approvals?.length}
@@ -602,7 +602,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         {!finance && <PipelineCurrencyReport mixed={pipelineMixed} margin={marginMismatch} />}
         <div data-company-role={role} data-home-layout="overview" data-first-content={firstContentState}>
           {/* Every card ends at its own content in every state: a column may end higher than its neighbour, never a blank band inside a card. */}
-          {/* Hub order (epic-ux-hub-order): what waits on you full width first, then project health, then the figures and cards, then the list links. */}
+          {/* Hub order (epic-ux-hub-order): the figures, project health beside what waits on you, the cards, then the list links. */}
           <DashboardPage
             header={(
               <PageHeader
@@ -613,25 +613,18 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
                 action={refreshAction}
               />
             )}
-            summary={finance ? findingStrip : undefined}
             figuresLabel={t('dashboard:hub.company.keyFigures', 'Company figures')}
             tiles={[]}
             testId="home-grid"
             rowClasses={{ main: 'max-[1099px]:contents', chips: 'max-sm:order-[-2]' }}
           >
-            {/* Director: the four figure tiles first, then Project health (two thirds) beside Waits on you (one third). */}
-            {!finance && <div key="chips" data-testid="finding-chips" className="min-[640px]:-mb-1 min-[640px]:-mt-2.5">{findingStrip}</div>}
-            {!finance && <div ref={bandRef}>{positionLabel}{tilesRow(bandTiles)}</div>}
-            {!finance && (
-              <div key="main" data-testid="health-waits-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] max-[1099px]:contents min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                {healthCard}
-                <div data-testid="waits-slot" className="min-w-0 max-sm:order-[-3]">{waits}</div>
-              </div>
-            )}
-            {/* Finance: Menunggu Anda first at full width, then Kesehatan proyek, then the position figures. */}
-            {finance && waits}
-            {finance && healthCard}
-            {finance && <div ref={bandRef}>{positionLabel}{tilesRow(bandTiles)}</div>}
+            {/* The figure tiles first, then Project health (two thirds) beside Waits on you (one third). */}
+            <div key="chips" data-testid="finding-chips" className="min-[640px]:-mb-1 min-[640px]:-mt-2.5">{findingStrip}</div>
+            <div ref={bandRef}>{positionLabel}{tilesRow(bandTiles)}</div>
+            <div key="main" data-testid="health-waits-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] max-[1099px]:contents min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              {healthCard}
+              <div data-testid="waits-slot" className="min-w-0 max-sm:order-[-3]">{waits}</div>
+            </div>
             {billingBand}
             {finance ? owedCard : (
               <DashboardPair fit>
