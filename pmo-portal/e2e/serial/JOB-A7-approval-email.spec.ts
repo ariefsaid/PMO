@@ -2,7 +2,7 @@
 /**
  * JOB-A7 / TC-PA-14 — an approver is told outside the app about a request waiting for them.
  *
- * The admin switches approval emails on (Administration → Organization integrations → Email notifications).
+ * The admin switches approval emails on (Administration → Email notifications).
  * A purchase request routed to the approver then arrives on their in-app notification list, and the app queues the
  * approval email addressed to that person, which the background sender delivers to their mailbox. The mailbox itself
  * is outside the browser (the local stack has no mail sender configured), so the journey's last leg asserts the queued
@@ -50,13 +50,12 @@ test('JOB-A7 an approver is told by email about a request waiting for approval',
 
   // 1. The admin switches approval emails on.
   await administrator.signIn(page);
-  await page.goto('/administration/integrations');
-  await page.getByRole('button', { name: 'Organization settings', exact: true }).click();
+  await page.goto('/administration/email-notifications');
   const toggle = page.getByRole('switch', { name: 'Approval requests' });
   await expect(toggle).toBeVisible({ timeout: 20_000 });
   if (!(await toggle.isChecked())) {
     await toggle.click();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: /^Save( changes)?$/ }).click();
   }
   await expect(toggle).toBeChecked();
   await expect.poll(async () => (await admin.from('email_event_settings').select('enabled').eq('org_id', ORG_ID).eq('event_key', 'approval_request').single()).data?.enabled).toBe(true);

@@ -13,6 +13,7 @@ import { seedWorkOrder } from './support/crewJourney';
 import { roleJobUser } from './support/roleJobUser';
 import { runId } from './support/jobFixtures';
 import { openWorkOrderArea } from './support/workOrderArea';
+import { openCostLedgerIfOffered } from './costLedger';
 
 test.setTimeout(240_000);
 const must = need('JOB-E6');
@@ -69,6 +70,7 @@ test('JOB-E6 a crane used on two work orders in a day carries 5 hours on one and
   for (const [x, hours] of [[a, 5], [b, 3]] as const) {
     await page.goto(`/work-orders/${x.workOrderId}`);
     await openWorkOrderArea(page, 'cost');
+    await openCostLedgerIfOffered(page);
     // Each cost record is one row: the machine's usage line, not its #3163 total row.
     const equipment = page.locator('tr', { hasText: run }).filter({ hasNotText: /: total/ });
     await expect(equipment).toContainText(run, { timeout: 20_000 });

@@ -73,6 +73,8 @@ export interface StatTilesProps {
   wideFigures?: boolean;
   /** Labels on one line and figures on one line across each row, with equal row gaps (see the tile classes). */
   alignRows?: boolean;
+  /** The caption sits beside the figure where it fits, so the tile stays two lines high. */
+  captionBeside?: boolean;
   /** Use table-sized figures for a breakdown inside a decision panel. */
   figureTier?: 'tile' | 'table';
   /** Classes for the strip's frame: how the strip sits in ITS parent (a grid span, a margin). `className` styles the grid. */
@@ -177,6 +179,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
   className,
   wideFigures = false,
   alignRows = false,
+  captionBeside = false,
   figureTier = 'tile',
   frameClassName,
 }) => {
@@ -279,6 +282,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
               // a wide figure's row span ends at @md (two tiles fit abreast), before any N-col layout starts, so it
               // never spans 2 of 3 columns beside a gap; the odd last tile keeps the N-col reset
               rowSpan[i] && cn('col-span-2', isLastOdd ? spanReset : '@md:col-span-1'),
+              captionBeside && 'flex flex-wrap items-baseline gap-x-2 py-2.5 [&>:first-child]:basis-full',
               alignRows && 'row-span-3 grid grid-rows-subgrid content-start gap-y-0',
             )}
           >

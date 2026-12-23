@@ -1,6 +1,7 @@
 // @e2e-isolation: self-isolated — creates unique company name (Date.now()), CRUD journey creates/edits/archives own data; no seed coupling.
 import { test, expect, type Page } from '@playwright/test';
 import { login } from './helpers';
+import { returnTo } from './support/returnTo';
 
 /**
  * AC-CO-001  Companies CRUD — real user journey (binding BDD authoring principle).
@@ -157,10 +158,7 @@ test(
 
     // ── Back returns to the directory — the breadcrumb "Companies" crumb is the desktop
     //    back affordance (the in-content BackBar is the mobile-only escape). ────────────
-    await page
-      .getByRole('navigation', { name: /breadcrumb/i })
-      .getByRole('link', { name: /^companies$/i })
-      .click();
+    await returnTo(page, 'Companies');
     await expect(page).toHaveURL(/\/companies$/, { timeout: 10_000 });
     await waitReady(page);
     await expect(companyRow(page, coName)).toBeVisible({ timeout: 15_000 });

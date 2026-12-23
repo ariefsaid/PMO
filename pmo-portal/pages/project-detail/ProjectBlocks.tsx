@@ -1,8 +1,7 @@
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
-import { FigureDetailsGrid } from '@/src/components/templates/FigureDetailsGrid';
-import FxEquivalent from '@/src/components/fx/FxEquivalent';
 import { useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
-import React, { useMemo, useState } from 'react';
+import { scrollBehavior } from '@/src/lib/motion';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FigureHiddenLine, ProgressBar, TaxBasisLabel, useFigureReport, type HiddenFigure } from '@/src/components/blocks/figures';
@@ -12,7 +11,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { cn } from '@/src/lib/ui/cn';
-import { Figure, FigureContent, StatTiles } from '@/src/components/blocks/figures';
+import { Figure, StatTiles } from '@/src/components/blocks/figures';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { usePermission } from '@/src/auth/usePermission';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -21,7 +20,7 @@ import { useTasks } from '@/src/hooks/useTasks';
 import { useBoqItems, useProjectBilling } from '@/src/hooks/useProgressBilling';
 import { useSalesInvoices } from '@/src/hooks/useRevenue';
 import { useMilestones } from '@/src/hooks/useMilestones';
-import { completionPct, formatDayYear, daysOverdue, formatTableMoney, formatTileMoney } from '@/src/lib/format';
+import { completionPct, formatDayYear, daysOverdue, formatPercent, formatTableMoney, formatTileMoney } from '@/src/lib/format';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { isTaxTreatment } from '@/src/lib/taxTreatment';
 import { budgetLeftAfterOrders, deriveMargin } from '@/src/lib/projectFinances';
@@ -49,13 +48,9 @@ export const BlockAction: React.FC<{ onClick?: () => void; to?: string; children
 };
 
 /** Block chrome: heading, its unit/basis once, an optional action on the same baseline. */
-export const Block: React.FC<{ id: string; title: string; unit?: React.ReactNode; action?: React.ReactNode; fillRow?: boolean; children: React.ReactNode }> = ({ id, title, unit, action, fillRow = false, children }) => {
-  const { t } = useTranslation('project');
-  const description = id === 'pd-money' ? t('recordFrame.money', 'Contract, billing and payment position.')
-    : id === 'pd-cost' ? t('recordFrame.budget', 'Budget, commitments and spending.')
-      : id === 'pd-delivery' ? t('recordFrame.delivery', 'Project phases and delivery progress.')
-        : t('recordFrame.billing', 'Billing milestones for this project.');
-  return <RecordSection headingId={id} title={title} subline={<>{description}{unit && <> · {unit}</>}</>} actions={action} className={cn('min-w-0', fillRow && 'flex h-full flex-col')} bodyClassName={fillRow ? 'flex flex-1 flex-col' : undefined}>
+export const Block: React.FC<{ id: string; title: string; unit?: React.ReactNode; action?: React.ReactNode; /** A short state beside the title. */ note?: React.ReactNode; fillRow?: boolean; children: React.ReactNode }> = ({ id, title, unit, action, note, fillRow = false, children }) => {
+  // The unit sits on the heading row; beside an action it takes the line under the title.
+  return <RecordSection headingId={id} title={title} badge={note} subline={action ? unit : undefined} actions={action ?? (unit && <span className="text-sm text-muted-foreground">{unit}</span>)} className={cn('min-w-0', fillRow && 'flex h-full flex-col')} bodyClassName={fillRow ? 'flex flex-1 flex-col' : undefined}>
     {children}
   </RecordSection>;
 };
@@ -76,7 +71,7 @@ const FixLink: React.FC<{ to: string; children: React.ReactNode }> = ({ to, chil
 
 /* ── Money: how much of the contract have we billed and collected? ─────────────────────────── */
 
-const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /** One line at the panel foot (the empty billing milestones). */ footer?: React.ReactNode }> = ({ project, fillRow = false, footer }) => {
+const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean }> = ({ project, fillRow = false }) => {
   const { t } = useTranslation('project');
   const whole = moneyIn(project.currency);
   const [financeDetailsOpen, setFinanceDetailsOpen] = useState(false);
@@ -86,8 +81,6 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
   const boq = useBoqItems(project.id);
   const billing = useProjectBilling(project.id);
   const invoices = useSalesInvoices(project.id, { enabled: canViewMoney });
-  // Spent closes the row (contracted, billed, paid, spent): the same read the Budget panel below uses, so the two agree.
-  const pos = useBudgetPosition(project, true, { refetchOnMount: false });
   const unit = (
     <>
       {project.currency}
@@ -109,9 +102,8 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
   const boqItems = boq.data ?? [];
   const hasBoq = boqItems.length > 0;
   const rates = new Map(boqItems.map((item) => [item.id, Number(item.rate)]));
-  const contractValue = hasBoq
-    ? boqItems.reduce((sum, item) => sum + Number(item.quantity) * Number(item.rate), 0)
-    : project.contract_value;
+  const itemsTotal = hasBoq ? boqItems.reduce((sum, item) => sum + Number(item.quantity) * Number(item.rate), 0) : null;
+  const contractValue = itemsTotal ?? project.contract_value;
   const allocations = billing.data.contractLines.flatMap((line) => line.allocations);
   const ordered = hasBoq
     ? allocations.reduce((sum, allocation) => sum + allocation.quantity * (rates.get(allocation.boqItemId) ?? 0), 0)
@@ -141,9 +133,6 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
   );
   // C4: a figure the system cannot know is left out of the strip; the reason is said once below it.
   const steps = [
-    { key: 'contract', label: t('projectDetail.money.contract', 'Contract'), value: contractValue, source: hasBoq
-      ? t('projectDetail.money.contractSourceBoq', 'Sum of contract quantities multiplied by unit rates from the project BoQ.')
-      : t('projectDetail.money.contractSourceRecord', 'Approved contract value from the project record.') },
     { key: 'ordered', label: t('projectDetail.money.ordered', 'In work orders'), value: ordered, source: t('projectDetail.money.orderedSource', 'Sum of issued work-order allocations multiplied by BoQ unit rates.') },
     { key: 'delivered', label: t('projectDetail.money.delivered', 'Delivered'), value: delivered, source: t('projectDetail.money.deliveredSource', 'Sum of accepted quantities multiplied by BoQ unit rates.') },
     { key: 'invoiced', label: t('projectDetail.money.invoiced', 'Invoiced'), value: invoiced, source: t('projectDetail.money.invoicedSource', 'Sum of non-draft, non-cancelled invoices in the project currency, including tax.') },
@@ -191,9 +180,6 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
   ];
   const share = (value: number | null) => value !== null && contractValue !== null && contractValue > 0 ? pctOf(value, contractValue) : null;
   const tile = (value: number) => formatTileMoney(value, project.currency) ?? whole(value);
-  // Cash received is a figure of its own (receipts), so it joins the strip after Paid.
-  const spentKnown = pos.canSeeActual && !pos.isPending && !pos.isError && pos.spent !== null;
-  const spentShown = pos.canSeeActual && (spentKnown || pos.isPending || pos.isError);
   const figures = [
     ...steps,
     // Received qualifies Paid (settled in accounting vs cash matched), so it is Paid's caption; its own figure only when Paid is unknown.
@@ -201,57 +187,32 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
       key: 'received', label: t('projectDetail.money.cashReceivedFigure', 'Received'), value: cashReceived,
       source: t('projectDetail.money.cashReceivedSource', 'Customer receipts matched to this project’s invoices.'),
     }]),
-    ...(spentShown ? [{
-      key: 'spent', label: t('projectDetail.budget.spent', 'Spent'), value: spentKnown ? pos.spent as number : 0,
-      source: t('projectDetail.cost.summaryTooltip', 'Spent as a share of budget, before tax.'),
-    }] : []),
+    // Gross margin is a tile only while it is known; the hidden-figures line says why it is not.
+    ...(marginAmount === null ? [] : [{
+      key: 'margin', label: t('projectDetail.money.grossMargin', 'Gross margin'), value: marginAmount,
+      source: t('projectDetail.money.marginSource', 'Billed-work revenue less complete recorded spending in the same currency.'),
+    }]),
   ];
 
   return (
     <Block id="pd-money" title={title} unit={unit} fillRow={fillRow}>
-      {/* The client's money as one row of figures, contract first: label over figure, its share of the contract
-          under it, so each amount sits with its name (no label-to-amount gap across the panel). Tiles carry
-          2–3 significant digits; the exact amount is the hover title and the screen-reader text. */}
-      <div className="@container min-w-0">
-      <StatTiles columns={2} tiles={figures.filter((step) => step.key === 'contract' || step.key === 'spent').map((step) => ({
-        label: explain(step.source, step.label, 'text-foreground'),
-        value: tile(step.value),
-        valueTestId: step.key === 'contract' ? 'contract-value-amount' : undefined,
-        exactValue: whole(step.value),
-        ...(step.key === 'spent' ? { loading: pos.isPending, error: !pos.isPending && pos.isError, onRetry: () => { void pos.refetch(); } } : {}),
-        sub: step.key === 'contract'
-          ? <FxEquivalent amount={step.value} currency={project.currency} date={project.contract_date} compact />
-          : pos.hasBudget && pos.budgetComparisonKnown && pos.budget !== null
-            ? t('projectDetail.money.ofBudget', 'of {{amount}} budget', { amount: tile(Number(pos.budget)) }) : undefined,
-      }))} />
-      <FigureDetailsGrid variant="cascade" aria-label={t('projectDetail.money.cascadeLabel', 'Contract to payment')}>
-        {figures.filter((step) => step.key !== 'contract' && step.key !== 'spent').map((step) => {
-          // A share under a zero says nothing; known zeros keep their figure but lose the caption.
-          const pct = step.key === 'received' || step.value === 0 ? null : share(step.value);
-          return (
-            // relative: the exact amount's screen-reader copy (sr-only, absolutely placed) stays inside its tile.
-            <div key={step.key} data-testid={step.key === 'received' ? 'money-lead-cash' : undefined} className="relative min-w-0">
-              <dt className="text-control font-medium text-foreground">{explain(step.source, step.label, 'text-foreground')}</dt>
-              <dd className={cn('mt-1 whitespace-nowrap', step.value === 0 ? 'text-muted-foreground' : 'text-foreground')}>
-                <Figure><FigureContent value={tile(step.value)} exactValue={whole(step.value)} /></Figure>
-              </dd>
-              {pct !== null && <dd className="mt-1 text-control tabular-nums text-muted-foreground">{t('projectDetail.money.shareOfContract', '{{percent}}% of contract', { percent: pct })}</dd>}
-              {step.key === 'paid' && cashReceived !== null && <dd data-testid="money-lead-cash" className="mt-1 text-control tabular-nums text-muted-foreground">{t('projectDetail.money.receivedCaption', 'Received {{amount}}', { amount: tile(cashReceived) })}</dd>}
-            </div>
-          );
-        })}
-      </FigureDetailsGrid>
-      </div>
-      {marginAmount !== null && (
-        <dl className="mt-4 flex min-w-0 flex-wrap gap-x-8 gap-y-3 border-t border-border/70 pt-3">
-          {marginAmount !== null && (
-            <div className="min-w-0">
-              <dt className="text-sm text-muted-foreground">{t('projectDetail.money.grossMargin', 'Gross margin')}</dt>
-              <dd className={cn('mt-0.5 text-sm', marginAmount < 0 && '[&>span]:text-destructive-text')}>{explain(t('projectDetail.money.marginSource', 'Billed-work revenue less complete recorded spending in the same currency.'), <Figure className={marginAmount < 0 ? 'text-destructive-text' : 'text-foreground'}>{whole(marginAmount)}</Figure>, 'text-foreground')}</dd>
-            </div>
-          )}
-        </dl>
-      )}
+      {/* The client's money, two figures a row: each amount with its name and its share of the contract. The contract value
+          itself is a header fact. Tiles carry 2–3 significant digits; the exact amount is the hover title and the screen-reader text. */}
+      {figures.length > 0 && <StatTiles columns={2} captionBeside tiles={figures.map((step) => {
+        const pct = step.key === 'received' || step.key === 'margin' || step.value === 0 ? null : share(step.value);
+        return {
+          label: explain(step.source, step.label, 'text-foreground'),
+          value: tile(step.value),
+          exactValue: whole(step.value),
+          testId: `money-figure-${step.key}`,
+          tone: step.key === 'margin' && step.value < 0 ? 'neg' as const : undefined,
+          sub: pct === null && !(step.key === 'paid' && cashReceived !== null) ? undefined : <>
+            {pct !== null && t('projectDetail.money.shareOfContract', '{{percent}}% of contract', { percent: pct })}
+            {step.key === 'paid' && cashReceived !== null && <span data-testid="money-lead-cash" className="block tabular-nums">{t('projectDetail.money.receivedCaption', 'Received {{amount}}', { amount: tile(cashReceived) })}</span>}
+          </>,
+        };
+      })} />}
+      {itemsTotal !== null && itemsTotal !== billing.data.contractNet && <Note>{t('projectDetail.money.itemsExceed', 'Contract items add up to {{amount}}. The shares above use that total.', { amount: whole(itemsTotal) })}</Note>}
       {invoices.isError && <Note>{t('projectDetail.money.invoiceError', 'Invoice settlement could not be loaded.')} <Button variant="ghost" size="sm" onClick={() => void invoices.refetch()}>{t('common.retry', 'Retry')}</Button></Note>}
       {cashReceived !== null && paid !== null && paid > cashReceived && (
         <Note>
@@ -259,17 +220,15 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
           <FixLink to="/finance/receivables?view=payments">{t('projectDetail.money.matchPayments', 'Match payments')}</FixLink>
         </Note>
       )}
-      {/* The figures this panel cannot compute yet are named here, beside the ones it shows. */}
-      {hidden.length > 0 && <FigureHiddenLine compact figures={hidden.map((figure) => ({ ...figure, label: figure.label.replace(/\s*\(.*\)$/u, '') }))} className="mt-4 text-control text-muted-foreground" />}
-      {/* Details and the empty-milestones line share one row on the panel foot (margin-top:auto beside a taller Needs attention). */}
-      <div aria-hidden="true" className="h-4 shrink-0" />
-      <div className={cn('flex flex-wrap items-center justify-between gap-x-4 border-t border-border/70 pt-3', fillRow && 'mt-auto')} data-testid="money-position-details">
+      {/* One foot row: the figures this panel cannot compute yet, and the full finance details. */}
+      <div aria-hidden="true" className="h-3 shrink-0" />
+      <div className={cn('flex flex-wrap items-center justify-between gap-x-4', fillRow && 'mt-auto')} data-testid="money-position-details">
+        {hidden.length > 0 && <FigureHiddenLine compact figures={hidden.map((figure) => ({ ...figure, label: figure.label.replace(/\s*\(.*\)$/u, '') }))} className="text-control text-muted-foreground" />}
         <button type="button" aria-expanded={financeDetailsOpen} onClick={() => setFinanceDetailsOpen((open) => !open)}
           className="touch-target inline-flex items-center gap-2 cursor-pointer text-sm font-semibold text-muted-foreground hover:text-foreground">
           <Icon name="chev" className={`size-3.5 transition-transform motion-reduce:transition-none ${financeDetailsOpen ? 'rotate-90' : ''}`} />
           {t('projectDetail.money.details', 'Details')}
         </button>
-        {footer}
         {financeDetailsOpen && <div className="basis-full space-y-4 pt-4"><ProjectFinancesSection project={project} /></div>}
       </div>
       <ProjectProfitLossSection key="statements" projectId={project.id} />
@@ -298,11 +257,12 @@ const EstimatedBudgetBlock: React.FC<{ project: ProjectWithRefs }> = ({ project 
   );
 };
 
-const CostBlockView: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () => void; isPipeline?: boolean; showUnit?: boolean }> = ({ project, onOpenBudget, isPipeline = false, showUnit = true }) => (
-  isPipeline ? <EstimatedBudgetBlock project={project} /> : <ActiveCostBlock project={project} onOpenBudget={onOpenBudget} showUnit={showUnit} />
+const CostBlockView: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () => void; isPipeline?: boolean; showUnit?: boolean; /** Rows under the categories: billing milestones, performance. */ footer?: React.ReactNode }> = ({ project, onOpenBudget, isPipeline = false, showUnit = true, footer }) => (
+  isPipeline ? <EstimatedBudgetBlock project={project} /> : <ActiveCostBlock project={project} onOpenBudget={onOpenBudget} showUnit={showUnit} footer={footer} />
 );
 
-const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () => void; showUnit?: boolean }> = ({ project, onOpenBudget, showUnit = true }) => {
+const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () => void; showUnit?: boolean; footer?: React.ReactNode }> = ({ project, onOpenBudget, showUnit = true, footer: footerRows }) => {
+  const footer = footerRows && <div className="mt-4 min-w-0 divide-y divide-border/70 border-t border-border/70 [&>*]:py-3 [&>*:last-child]:pb-0 [&>[data-near-viewport=seen]:empty]:hidden">{footerRows}</div>;
   const { t } = useTranslation('project');
   const whole = moneyIn(project.currency);
   const may = usePermission();
@@ -325,14 +285,15 @@ const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () =>
     : []);
   const action = onOpenBudget && <BlockAction onClick={onOpenBudget}>{t('projectDetail.cost.openBudgetArea', 'Open budget')}</BlockAction>;
 
-  if (cost.pending) return <Block id="pd-cost" title={title}><ListState variant="loading" rows={4} section={title} holdClass="min-h-32" /></Block>;
+  if (cost.pending) return <Block id="pd-cost" title={title}><ListState variant="loading" rows={4} section={title} holdClass="min-h-32" />{footer}</Block>;
   if (cost.failed) {
-    return <Block id="pd-cost" title={title}><ListState variant="error" section={title} holdClass="min-h-32" retrying={cost.retrying} onRetry={() => void pos.refetch()} /></Block>;
+    return <Block id="pd-cost" title={title}><ListState variant="error" section={title} holdClass="min-h-32" retrying={cost.retrying} onRetry={() => void pos.refetch()} />{footer}</Block>;
   }
   if (!pos.hasBudget) {
     return (
       <Block id="pd-cost" title={title} action={action}>
         <p data-empty="" className="text-sm text-muted-foreground">{t('projectDetail.cost.noBudget', 'No active budget yet, so spending can’t be compared.')}</p>
+        {footer}
       </Block>
     );
   }
@@ -371,22 +332,46 @@ const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () =>
       : worst ? <Headline tone="danger" tooltip={summaryTooltip}>{t('projectDetail.cost.categoryOver', '{{category}} is {{amount}} over budget', { category: label(worst.category), amount: whole(worst.actual! - worst.budget) })}</Headline>
         : <Headline tooltip={summaryTooltip}>{overOnceCommitted ? t('projectDetail.cost.withinOnSpend', 'Within budget on spend') : t('projectDetail.cost.within', 'Within budget')}</Headline>;
 
+  // Spending known only as a total has no column to sit in, so the words carry it.
+  const totalShown = rows.length > 0 && !noActuals && pos.canSeeActual && pos.spent !== null && pos.budget !== null && budgetAvailable;
   const answer = pos.canSeeActual && pos.spent !== null && !budgetAvailable ? (
     <Sub>{t('projectDetail.cost.spentOnly', 'Spent {{spent}}', { spent: whole(pos.spent) })}</Sub>
   ) : !pos.canSeeActual || pos.spent === null ? (
     <Headline tooltip={summaryTooltip}>{t('projectDetail.cost.budgetOnly', 'Budget {{budget}}', { budget: whole(pos.budget) })}</Headline>
   ) : (
     <Sub tooltip={summaryTooltip}>
-      {t('projectDetail.cost.withinSub', 'Spent {{spent}} of {{budget}}', { spent: whole(pos.spent), budget: whole(pos.budget) })}
+      {t('projectDetail.cost.withinSub', 'Spent {{spent}} of {{budget}}', { spent: whole(pos.spent), budget: whole(pos.budget) })}{Number(pos.budget) > 0 && ` (${formatPercent(budgetUse(Number(pos.budget), pos.spent) / 100, 0)})`}
       {atRisk && <span className="ml-2 font-semibold text-warning-foreground">{t('projectDetail.cost.atRisk', 'At risk')}</span>}
     </Sub>
   );
 
+  // One row's cells. A narrow panel reads three lines: name and percent, the full-width bar, then "spent of budget" and what is left.
+  const costCells = (name: string, budget: number, actual: number | null, bar: React.ReactNode, total = false) => {
+    const over = actual !== null && actual > budget;
+    const variance = actual === null ? '—' : over
+      ? t('projectDetail.cost.over', '{{amount}} over', { amount: whole(actual - budget) })
+      : t('projectDetail.cost.left', '{{amount}} left', { amount: whole(budget - actual) });
+    const figure = cn('whitespace-nowrap text-right @3xl:block', total ? 'text-foreground' : 'text-muted-foreground');
+    return <>
+      <span className={cn('min-w-0 break-words text-foreground', !total && 'font-normal')}>{name}</span>
+      <Figure className={cn(figure, !noActuals && 'hidden')}>{whole(budget)}</Figure>
+      {!noActuals && <>
+        <Figure className={cn(figure, 'hidden')}>{actual === null ? '—' : whole(actual)}</Figure>
+        <span aria-hidden="true" className={cn('text-right tabular-nums @3xl:hidden', over ? 'text-destructive-text' : 'text-foreground')}>{actual === null ? '' : budget > 0 || actual === 0 ? formatPercent(budgetUse(budget, actual) / 100, 0) : '—'}</span>
+        <Figure className={cn('whitespace-nowrap text-right @max-3xl:order-3 @max-3xl:text-control', over ? 'text-destructive-text' : total ? 'text-foreground' : 'text-muted-foreground')}>{variance}</Figure>
+        <Figure className="text-control text-muted-foreground @max-3xl:order-2 @3xl:hidden">{actual === null ? whole(budget) : t('projectDetail.cost.rowSpent', '{{spent}} of {{budget}}', { spent: whole(actual), budget: whole(budget) })}</Figure>
+      </>}
+      <span className={cn('flex min-w-0 items-center', '@max-3xl:order-1 @max-3xl:col-span-2')}>{bar}</span>
+    </>;
+  };
+
   return (
     <Block id="pd-cost" title={title} unit={showUnit ? <CostUnit project={project} /> : undefined} action={action}>
-      {verdict}
-      {answer}
-      <Sub>
+      {/* The Total row carries spent, budget and what is left; the words lead only where no table can. */}
+      {!totalShown && verdict}
+      {!totalShown && answer}
+      <p className="text-sm tabular-nums text-muted-foreground">
+        {totalShown && atRisk && <span className="mr-2 font-semibold text-warning-foreground">{t('projectDetail.cost.atRisk', 'At risk')}</span>}
         {committedFigure === null
           ? t('projectDetail.cost.commitmentsUnknown', 'Open orders are unknown')
           : t('projectDetail.cost.committedInOrders', 'Committed {{amount}}', { amount: whole(committedFigure) })}
@@ -400,7 +385,7 @@ const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () =>
               ? t('projectDetail.cost.snapshotOverOnCommitments', '{{amount}} over once committed orders land', { amount: whole(Math.abs(remaining)) })
               : t('projectDetail.budget.overAfterOrdersAmount', '{{amount}} over after open orders', { amount: whole(Math.abs(remaining)) })
             : t('projectDetail.cost.leftAfterOrders', 'Left after open orders {{amount}}', { amount: whole(remaining) })}</>}
-      </Sub>
+      </p>
       {pos.actualsPending && <Note>{t('projectDetail.cost.spendingChecking', 'Checking spending…')}</Note>}
       {pos.actualsError && <Note>{t('projectDetail.cost.spendingError', "Couldn't check spending")} <Button variant="ghost" size="sm" onClick={() => void pos.refetchActuals()}>{t('common.retry', 'Retry')}</Button></Note>}
       {pos.budgetPositionError && <Note>{t('projectDetail.cost.spendingError', "Couldn't check spending")} <Button variant="ghost" size="sm" onClick={() => void pos.refetchActuals()}>{t('common.retry', 'Retry')}</Button></Note>}
@@ -419,38 +404,35 @@ const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () =>
         </Note>
       )}
       {rows.length > 0 && (
-        // One row grid with the Phase timeline: category, figure, then the bar column at the right edge.
-        <div className="mt-5 text-sm">
+        // Category, budget, spent, what is left, then the bar column at the right edge. The project total leads.
+        <div className="@container mt-4 text-sm">
           {/* Visual column heads; each row link already names its category and use for assistive tech. */}
-          <div aria-hidden="true" className={cn(BUDGET_GRID, 'max-md:hidden border-b border-border/70 pb-2 text-control text-muted-foreground')}>
+          <div aria-hidden="true" className={cn(noActuals ? SHARE_GRID : BUDGET_GRID, 'hidden border-b border-border/70 bg-muted/50 px-3 py-2 text-control text-muted-foreground')}>
             <span>{t('projectDetail.cost.colCategory', 'Category')}</span>
-            <span className="text-right">{noActuals ? t('projectDetail.cost.colBudget', 'Budget') : t('projectDetail.cost.colSpentOfBudget', 'Spent of budget')}</span>
+            <span className="text-right">{t('projectDetail.cost.colBudget', 'Budget')}</span>
+            {!noActuals && <><span className="text-right">{t('projectDetail.budget.spent', 'Spent')}</span><span className="text-right">{t('projectDetail.cost.colVariance', 'Difference')}</span></>}
             <span>{noActuals ? t('projectDetail.cost.colShare', 'Share of budget') : t('projectDetail.cost.colUsed', 'Used')}</span>
           </div>
+          {totalShown && <div data-testid="budget-total-row" className={cn(BUDGET_GRID, 'border-b border-border/70 bg-muted/30 px-3 py-2.5 font-semibold')}>
+            {costCells(t('projectDetail.cost.total', 'Total'), Number(pos.budget), pos.spent, <ProgressBar value={budgetUse(Number(pos.budget), pos.spent!)} showValue={Number(pos.budget) > 0 || pos.spent === 0} widthless className={USE_BAR} aria-label={t('projectDetail.cost.totalUse', 'The project uses {{percent}}% of budget', { percent: budgetUse(Number(pos.budget), pos.spent!) })} />, true)}
+          </div>}
           {rows.map((r) => {
-            const over = r.actual !== null && r.actual > r.budget;
-            const pct = r.actual === null ? null : r.budget > 0 ? pctOf(r.actual, r.budget) : r.actual > 0 ? 101 : 0;
+            const pct = r.actual === null ? null : budgetUse(r.budget, r.actual);
             const detail = t('projectDetail.cost.categoryTooltip', 'Active category budget and mapped spending before tax. Source: the active budget and project finance records.');
             return (
               <div key={r.category} className="border-b border-border/70 last:border-b-0">
                 <Tooltip content={detail} block>
                   <Link to={`/projects/${project.id}/budget`} onClick={onOpenBudget ? (event) => { event.preventDefault(); onOpenBudget(); } : undefined}
                     aria-label={t('projectDetail.cost.openCategory', 'Open {{category}} in Budget', { category: label(r.category) })}
-                    className={cn(BUDGET_GRID, 'w-full py-2.5 hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}>
-                    <span className="min-w-0 break-words font-normal text-foreground max-md:basis-full">{label(r.category)}</span>
-                    <Figure className={cn('whitespace-nowrap text-right max-md:text-left', over ? 'text-destructive-text' : 'text-muted-foreground')}>
-                      {r.actual === null
-                        ? whole(r.budget)
-                        : t('projectDetail.cost.rowSpent', '{{spent}} of {{budget}}', { spent: whole(r.actual), budget: whole(r.budget) })}
-                    </Figure>
-                    <span className="flex min-w-0 items-center max-md:min-w-32 max-md:flex-1">
+                    className={cn(noActuals ? SHARE_GRID : BUDGET_GRID, 'w-full px-3 py-2.5 hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}>
+                    {costCells(label(r.category), r.budget, r.actual, <>
                       {pct === null && maxBudget > 0 && <span aria-hidden="true" data-testid="category-budget-bar" className="h-1.5 w-full rounded-full bg-secondary">
                         <span className="block h-full rounded-full bg-mark-neutral/60" style={{ width: `${Math.round((r.budget / maxBudget) * 100)}%` }} />
                       </span>}
-                      {pct !== null && <ProgressBar value={pct} showValue widthless className="w-full [&>span:last-child]:w-12" aria-label={r.budget === 0 && r.actual! > 0
+                      {pct !== null && <ProgressBar value={pct} showValue={r.budget > 0 || r.actual === 0} widthless className={USE_BAR} aria-label={r.budget === 0 && r.actual! > 0
                         ? t('projectDetail.cost.categoryNoBudget', '{{category}} has spending with no budget', { category: label(r.category) })
                         : t('projectDetail.cost.categoryUse', '{{category}} uses {{percent}}% of budget', { category: label(r.category), percent: pct })} />}
-                    </span>
+                    </>)}
                   </Link>
                 </Tooltip>
               </div>
@@ -458,6 +440,7 @@ const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () =>
           })}
         </div>
       )}
+      {footer}
     </Block>
   );
 };
@@ -465,26 +448,44 @@ const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () =>
 /* ── Delivery: phase progress, dated task work, and phase planning ────────────────────────── */
 
 
-const DeliveryBlockView: React.FC<{ projectId: string; isPipeline?: boolean; children?: React.ReactNode }> = ({ projectId, isPipeline = false, children }) => {
+/** The header's "Update phases": `requested` opens the planner once, `onOpened` clears the request. */
+export interface PhasePlannerRequest { requested: boolean; onOpened: () => void }
+
+const DeliveryBlockView: React.FC<{ projectId: string; isPipeline?: boolean; /** The page header holds "Update phases" and asks for the planner here. */ planner?: PhasePlannerRequest; children?: React.ReactNode }> = ({ projectId, isPipeline = false, planner, children }) => {
   const { t } = useTranslation('project');
   const title = t('projectDetail.delivery.timelineTitle', 'Phase timeline');
   if (isPipeline) {
     return <Block id="pd-delivery" title={title}><MilestoneStrip projectId={projectId} compactWhenEmpty /></Block>;
   }
-  return <ActiveDeliveryBlock projectId={projectId} title={title}>{children}</ActiveDeliveryBlock>;
+  return <ActiveDeliveryBlock projectId={projectId} title={title} planner={planner}>{children}</ActiveDeliveryBlock>;
 };
 
 /** The overview's shared row grid: the name column flexes, figure columns are fixed, and the bar column (10rem) ends every row on the panel inset. Literal strings so Tailwind sees them. */
-const PHASE_GRID = 'grid min-w-0 grid-cols-[minmax(0,1fr)_8rem] items-center gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1fr)_7rem_6rem_4.5rem_5rem_10rem]';
-// Phone: one wrapping line under the category, so the bar sits beside the figure only when both fit, never over it.
-const BUDGET_GRID = 'flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 md:grid md:grid-cols-[minmax(0,1fr)_minmax(10rem,auto)_10rem]';
+const PHASE_GRID = 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1fr)_7rem_5rem_4.5rem_8.5rem]';
+// The budget rows follow their panel's own width: two lines when narrow, one table row when wide.
+const BUDGET_GRID = 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 @3xl:grid @3xl:grid-cols-[minmax(0,1fr)_9rem_9rem_10rem_10rem]';
+/** The bar's value: spending with no budget fills the bar as an overrun, but it has no percentage to print. */
+const budgetUse = (budget: number, actual: number) => budget > 0 ? pctOf(actual, budget) : actual > 0 ? 101 : 0;
+// A narrow panel writes the percent beside the name, so the bar takes the whole row.
+const USE_BAR = 'w-full [&>span:last-child]:w-12 @max-3xl:[&>span:last-child]:hidden';
+const SHARE_GRID = 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 @3xl:grid @3xl:grid-cols-[minmax(0,1fr)_9rem_10rem]';
 
-const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; children?: React.ReactNode }> = ({ projectId, title, children }) => {
+const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; planner?: PhasePlannerRequest; children?: React.ReactNode }> = ({ projectId, title, planner, children }) => {
   const { t } = useTranslation('project');
   const may = usePermission();
   // #2088: phase lateness is judged against the organization's business day, never the UTC day.
   const today = useOrgToday();
   const [managing, setManaging] = useState(false);
+  const { requested = false, onOpened } = planner ?? {};
+  useEffect(() => {
+    if (!requested) return;
+    setManaging(true);
+    // Only the page scrolls: scrollIntoView also moves the app frame around it, which hides the phone's bottom bar.
+    const heading = document.getElementById('pd-delivery');
+    const page = heading?.closest('main');
+    if (heading && page) page.scrollBy?.({ top: heading.getBoundingClientRect().top - page.getBoundingClientRect().top - 88, behavior: scrollBehavior() });
+    onOpened?.();
+  }, [requested, onOpened]);
   const q = useMilestones(projectId);
   const phases = useHeldFailure(q.isError, q.isPending, { identity: projectId, fetching: q.isFetching });
   const tasks = useTasks(projectId);
@@ -501,7 +502,7 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; children
   const action = (
     <span className="flex items-center gap-x-4">
       <BlockAction to={`/projects/${projectId}/tasks?view=timeline`}>{t('projectDetail.delivery.openTimeline', 'Open timeline')}</BlockAction>
-      {manage}
+      {!planner && manage}
     </span>
   );
   if (managing) return <Block id="pd-delivery" title={title} action={manage}><MilestoneStrip projectId={projectId} /></Block>;
@@ -538,26 +539,26 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; children
     return days > worst.days ? { id: milestone.id, days } : worst;
   }, { id: null, days: 0 });
   return (
-    <Block id="pd-delivery" title={title} action={action}>
-      <div data-testid="phase-read-details">
-        {/* The weighted % lives once, in the header facts; this block answers "which phase are we in?". */}
-        {/* #design-1115: the card leads with its answer — "Current phase: X" — and how many phases are done. */}
-        <Headline tooltip={t('projectDetail.delivery.currentTooltip', 'The first phase in plan order that is not complete. Source: the project phase plan and linked task progress.')}>
-          {current
-            ? t('projectDetail.delivery.currentPhaseIs', 'Current phase: {{name}}', { name: current.name })
-            : t('projectDetail.delivery.allPhasesDone', 'All phases complete')}
-        </Headline>
-        <Sub>{phasesDone}</Sub>
+    // The card's answer sits beside its title: which phase runs now, and how many are done. The weighted % is a header fact.
+    <Block id="pd-delivery" title={title} action={action} note={<span className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
+      <Tooltip content={t('projectDetail.delivery.currentTooltip', 'The first phase in plan order that is not complete. Source: the project phase plan and linked task progress.')}><span tabIndex={0}>
+        {current
+          ? t('projectDetail.delivery.currentPhaseIs', 'Current phase: {{name}}', { name: current.name })
+          : t('projectDetail.delivery.allPhasesDone', 'All phases complete')}
+      </span></Tooltip>
+      <span>{phasesDone}</span>
+    </span>}>
+      <div className="@container"><div className="grid min-w-0 gap-x-8 gap-y-6 @5xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div data-testid="phase-read-details" className="min-w-0">
         {tasks.isError
           ? <ListState variant="error" quiet title={t('projectDetail.delivery.tasksError', "Couldn't load task counts. Phase progress is shown without them.")} onRetry={retryFailed} />
           : !tasksKnown && <p role="status" className="sr-only">{t('projectDetail.delivery.tasksPending', 'Counting phase tasks…')}</p>}
         {/* One row grid with the Budget block: name, figures, then the bar column (fixed width) at the right edge. */}
-        <div role="table" aria-label={title} className="mt-4 text-sm">
+        <div role="table" aria-label={title} className="text-sm">
           <div role="row" className={cn(PHASE_GRID, 'max-md:sr-only border-b border-border/70 pb-2 text-control text-muted-foreground')}>
             <span role="columnheader">{t('projectDetail.delivery.colPhase', 'Phase')}</span>
             <span role="columnheader" className="md:text-right">{t('projectDetail.delivery.colDue', 'Due')}</span>
             <span role="columnheader" className="md:text-right">{t('projectDetail.delivery.colLateBy', 'Late by')}</span>
-            <span role="columnheader" className="md:text-right">{t('projectDetail.delivery.colWeight', 'Weight')}</span>
             <span role="columnheader" className="md:text-right">{t('projectDetail.delivery.colTasks', 'Tasks')}</span>
             <span role="columnheader">{t('projectDetail.delivery.colProgress', 'Progress')}</span>
           </div>
@@ -568,46 +569,48 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; children
             const weightShare = totalWeight > 0 ? Math.round((milestone.weight / totalWeight) * 100) : 0;
             const pct = completionPct(milestone.effective_pct);
             const lateDays = lateDaysOf(milestone);
-            // On a phone the header row is hidden, so each figure carries its column name in front.
-            const cue = (label: string) => <span className="md:sr-only">{label} </span>;
             return (
               <div role="row" key={milestone.id} className={cn(PHASE_GRID, 'border-b border-border/70 py-2.5 last:border-b-0')}>
                 <span role="cell" className={cn('min-w-0 break-words text-foreground max-md:col-span-1', milestone.id === current?.id ? 'font-medium' : 'font-normal')}>
-                  {milestone.name}
+                  {milestone.name}{' '}
+                  <span className="whitespace-nowrap text-control font-normal text-muted-foreground max-md:hidden">{t('projectDetail.milestones.weightShare', '{{pct}}% of project', { pct: String(weightShare) })}</span>
                   {tasksKnown && blockingTasks.length > 0 && <span className="mt-0.5 flex flex-wrap gap-x-3">{blockingTasks.map((task) => <Link key={task.id} to={`/projects/${projectId}/tasks?open=${encodeURIComponent(task.id)}`} className="font-medium text-primary-text hover:underline">{task.name}</Link>)}</span>}
                 </span>
-                <span role="cell" className="tabular-nums text-muted-foreground md:text-right max-md:col-span-2 max-md:row-start-2 max-md:inline">
-                  {milestone.target_date ? <>{cue(t('projectDetail.delivery.colDue', 'Due'))}{formatDayYear(milestone.target_date)}</> : '—'}
+                <span role="cell" className="tabular-nums text-muted-foreground md:text-right max-md:hidden">
+                  {milestone.target_date ? formatDayYear(milestone.target_date) : '—'}
                 </span>
                 <span role="cell" className={cn('tabular-nums md:text-right max-md:hidden', lateDays === null ? 'text-muted-foreground' : milestone.id === worstLate.id ? 'font-medium text-destructive-text' : 'text-foreground')}>
                   {lateDays === null ? '—' : t('projectDetail.delivery.lateByDays', '{{count}} days', { count: lateDays })}
                 </span>
-                <span role="cell" className="tabular-nums text-muted-foreground md:text-right max-md:hidden">{t('projectDetail.delivery.weightPct', '{{pct}}%', { pct: String(weightShare) })}</span>
                 <span role="cell" className="tabular-nums text-muted-foreground md:text-right max-md:hidden">{tasksKnown ? t('projectDetail.delivery.tasksOf', '{{done}} of {{total}}', { done: doneTasks, total: phaseTasks.length || milestone.task_count }) : '—'}</span>
                 {/* N3: a block tooltip trigger spans the cell, so the bar keeps its full track on phone. */}
-                <span role="cell" className="min-w-0 max-md:col-start-2 max-md:row-start-1">
+                <span aria-hidden="true" className="text-right tabular-nums text-foreground md:hidden">{pct}%</span>
+                <span role="cell" className="min-w-0 max-md:col-span-2">
                   <Tooltip block content={t('projectDetail.delivery.phaseProgressTooltip', 'Manual phase progress when set; otherwise done phase tasks divided by the phase task count. Source: the project phase plan.')}>
                     <span tabIndex={0} className="flex w-full min-w-0">
                       {/* Delivery progress stays primary until the phase is complete, then success. */}
-                      <ProgressBar value={pct} tone={milestone.effective_pct >= 100 ? 'success' : 'primary'} showValue widthless className="w-full [&>span:last-child]:w-12"
+                      <ProgressBar value={pct} tone={milestone.effective_pct >= 100 ? 'success' : 'primary'} showValue widthless className="w-full [&>span:last-child]:w-12 max-md:[&>span:last-child]:hidden"
                         aria-label={t('projectDetail.delivery.phaseProgressAria', '{{name}} {{pct}}% complete', { name: milestone.name, pct })} />
                     </span>
                   </Tooltip>
                 </span>
-                {/* Phone: late by, weight and tasks read as one line under the name. */}
-                <span className="col-span-2 text-control tabular-nums text-muted-foreground md:hidden" aria-hidden="true">
-                  {[
-                    lateDays === null ? null : t('projectDetail.delivery.phaseLate', '{{count}} days late', { count: lateDays }),
+                {/* Phone: due date and weight under the bar, and at the right how late the phase is, or its tasks when it is not. */}
+                <span className="col-span-2 flex flex-wrap justify-between gap-x-3 text-control tabular-nums text-muted-foreground md:hidden">
+                  <span>{[
+                    milestone.target_date ? `${t('projectDetail.delivery.colDue', 'Due')} ${formatDayYear(milestone.target_date)}` : null,
                     t('projectDetail.milestones.weightShare', '{{pct}}% of project', { pct: String(weightShare) }),
-                    tasksKnown ? t('projectDetail.milestones.taskCount', '{{done}} of {{total}} tasks', { done: doneTasks, total: phaseTasks.length || milestone.task_count }) : null,
-                  ].filter(Boolean).join(' · ')}
+                  ].filter(Boolean).join(' · ')}</span>
+                  <span className={cn(milestone.id === worstLate.id && 'text-destructive-text')}>{lateDays !== null
+                    ? t('projectDetail.delivery.phaseLate', '{{count}} days late', { count: lateDays })
+                    : tasksKnown ? t('projectDetail.milestones.taskCount', '{{done}} of {{total}} tasks', { done: doneTasks, total: phaseTasks.length || milestone.task_count }) : null}</span>
                 </span>
               </div>
             );
           })}
         </div>
       </div>
-      {children && <div className="mt-8">{children}</div>}
+      {children && <div className="min-w-0">{children}</div>}
+      </div></div>
     </Block>
   );
 };

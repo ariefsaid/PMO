@@ -93,6 +93,7 @@ const canonicalPosition = (overrides: Partial<CanonicalBudgetReading> = {}): Can
 // FR-L10N-020: this component reads useOrgCurrency for its ACROSS-record aggregates. Pinned here
 // rather than left to a real query. ⚑ At LINE-START on purpose — inserted inside a neighbouring
 // vi.mock call it parses as a syntax error and hides every real error beneath it.
+vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 // #758: the end-customer filter + form list ALL the org's companies via useCompanies().
 const { companiesState } = vi.hoisted(() => ({
@@ -317,8 +318,9 @@ describe('Projects index — IA-3 (real data)', () => {
     }] as unknown as ProjectWithRefs[];
     try {
       renderPage();
-      // One basis across the visible rows is said once, in the column header, not under every figure.
-      expect(screen.getByRole('columnheader', { name: 'Contract (excl. PPN)' })).toBeInTheDocument();
+      // One basis across the visible rows is said once, in the note above the table, not under every figure.
+      expect(screen.getByRole('columnheader', { name: 'Contract' })).toBeInTheDocument();
+      expect(screen.getByText(/Contract excl\. PPN$/)).toBeInTheDocument();
       expect(screen.queryByTestId('tax-basis')).not.toBeInTheDocument();
       const detail = screen.getByText('excl. tax 11% · DPP 1/1');
       expect(detail).toHaveAttribute('data-testid', 'contract-tax-label-p1');

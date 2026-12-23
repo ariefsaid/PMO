@@ -1,3 +1,4 @@
+import { wholeCount } from '@/src/lib/stockFormat';
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { CrewChoice } from '@/src/components/crews/CrewChoice';
@@ -45,7 +46,7 @@ const ReportSheet: React.FC<{ line: ToolLineRow; reportId: string; onSubmitted: 
   const [note, setNote] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const n = Number(qty);
+  const n = wholeCount(qty);
   const check = canReport(line.held_qty, [
     { id: 'open', kind: 'lost', qty: line.damaged_qty + line.lost_qty, status: 'open', due_on: null }], n);
   const qtyError = qty.trim() !== '' && !check.ok
@@ -99,7 +100,7 @@ const LineModal: React.FC<{ crewId: string; line: ToolLineRow | null; onClose: (
   const [note, setNote] = useState(line?.note ?? '');
   const [crew, setCrew] = useState(line?.crew_id ?? crewId);
   const [problem, setProblem] = useState<string | null>(null);
-  const qty = serial.trim() ? 1 : Number(held);
+  const qty = serial.trim() ? 1 : wholeCount(held);
   const valid = name.trim() !== '' && Number.isInteger(qty) && qty >= 1;
   // A blank name or count keeps the primary off. A wrong count (0, 1.5, letters) keeps it on: the press shows the message at the field.
   const missing = name.trim() === '' || (!serial.trim() && held.trim() === '');
@@ -186,7 +187,7 @@ const CorrectModal: React.FC<{ report: ToolReportRow; onClose: () => void }> = (
   const [qty, setQty] = useState(String(report.qty));
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
-  const n = Number(qty);
+  const n = wholeCount(qty);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setProblem(null);
@@ -262,7 +263,7 @@ const SettingsCard: React.FC = () => {
     setProblem(null);
     void (async () => {
       try {
-        await setSettings.mutateAsync({ coordinatorId: coordValue || null, dueDays: Number(daysValue) });
+        await setSettings.mutateAsync({ coordinatorId: coordValue || null, dueDays: wholeCount(daysValue) });
         setCoordinator(null); setDays(null);
         toast(t('crewTools:settingsSaved', 'Coordinator saved'), undefined, 'success');
       } catch (err) { setProblem(writeError(err)); }
@@ -283,7 +284,7 @@ const SettingsCard: React.FC = () => {
             disabled={coordValue === UNRESOLVED} aria-busy={settings.isPending || undefined}
             helper={coordValue === '' ? t('crewTools:noCoordinatorHelp', 'None: Admin and Project Manager users are told instead.') : undefined} />
           <NumberField label={t('crewTools:dueDays', 'Due in days')} value={daysValue} onChange={setDays} inputMode="numeric" />
-          <Button variant="outline" onClick={save} disabled={!settings.isSuccess || setSettings.isPending || daysValue.trim() === '' || !Number.isInteger(Number(daysValue))}>{t('crewTools:save', 'Save')}</Button>
+          <Button variant="outline" onClick={save} disabled={!settings.isSuccess || setSettings.isPending || daysValue.trim() === '' || !Number.isInteger(wholeCount(daysValue))}>{t('crewTools:save', 'Save')}</Button>
         </div>
         {problem && <p role="alert" className="mt-2 text-sm text-destructive-text">{problem}</p>}
       </CardPad>
@@ -302,7 +303,7 @@ const KitCard: React.FC = () => {
   const [code, setCode] = useState('');
   const [qty, setQty] = useState('1');
   const [problem, setProblem] = useState<string | null>(null);
-  const n = Number(qty);
+  const n = wholeCount(qty);
   const add = () => {
     setProblem(null);
     void (async () => {

@@ -109,7 +109,7 @@ test('JOB-F21 the project administrator enters consumables on the daily report a
 
     // On screen: the issue document names the work order and the item, and the site store's on hand fell from 10 to 8.
     await page.goto(`/stock/documents/${doc.id}`);
-    await expect(page.getByRole('heading', { name: new RegExp(issueNumber) })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('record-header')).toContainText(issueNumber, { timeout: 20_000 });
     await expect(page.getByRole('main')).toContainText(`${run} pipe run`);
     await expect(page.getByRole('main')).toContainText(item.code);
     await expectOnHand(page, site, item.code, '8');

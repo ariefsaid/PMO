@@ -18,7 +18,14 @@
   "actual": {
     "restrictedTag": "Dikecualikan (terbatas)"
   },
+  "empty": {
+    "leadsElsewhere": "Prospek dan tender tidak ada di daftar ini. Cari di <1>Pipeline Penjualan</1>."
+  },
+  "actions": {
+    "viewTasks": "Lihat tugas"
+  },
   "create": {
+    "leadListed": "{{name}} tampil di Pipeline Penjualan sampai dimenangkan.",
     "accessDenied": "Anda tidak dapat membuat proyek",
     "leave": "Keluar",
     "stay": "Tetap di sini",
@@ -117,9 +124,13 @@
     "contractInline": "{{amount}} kontrak",
     "spentInline": "{{amount}} terpakai"
   },
-  "contractBasisNote": "Nilai kontrak {{basis}}.",
+  "contractBasisNote": "Kontrak {{basis}}",
   "sharedManagerNote": "Manajer proyek: {{name}}",
   "projectForm": {
+    "stage": {
+      "helper": "Prospek tampil di Pipeline Penjualan sampai dimenangkan. Proyek internal tampil di Proyek."
+    },
+    "valueNote": "Nilai kontrak diubah dari Tindakan proyek, Ubah nilai kontrak. Kuantitas dan harga satuan diubah di tab Kontrak, Ubah baris.",
     "deputy": {
       "label": "Wakil manajer",
       "placeholder": "Tetapkan wakil…",
@@ -127,10 +138,12 @@
     },
     "endDateBeforeStart": "Tanggal selesai yang diharapkan harus pada atau setelah tanggal mulai.",
     "client": {
+      "new": "Perusahaan baru",
       "nounPlural": "perusahaan"
     },
     "clientCode": {
-      "helper": "Kode opsional yang digunakan organisasi Anda untuk proyek klien ini."
+      "helper": "Kode opsional yang digunakan organisasi Anda untuk proyek klien ini.",
+      "duplicate": "Proyek lain sudah memakai Kode Proyek Klien {{code}}. Masukkan kode lain."
     },
     "projectNumber": {
       "assignedOnChooseClient": "Terisi otomatis setelah Anda memilih klien.",
@@ -187,5 +200,27 @@
   "calendar": {
     "startAria": "{{project}} — mulai",
     "endAria": "{{project}} — selesai"
+  },
+  "tree": {
+    "show": "Tampilkan tugas {{name}}",
+    "hide": "Sembunyikan tugas {{name}}",
+    "title": "Pekerjaan di proyek ini",
+    "region": "Tugas {{name}}",
+    "section": "Tugas",
+    "count": "{{count}} tugas",
+    "late": "{{count}} terlambat",
+    "blocked": "{{count}} terhambat",
+    "viewAll": "Lihat semua tugas",
+    "viewAllN": "Lihat semua {{count}} tugas",
+    "showing": "Menampilkan {{shown}} dari {{total}} tugas",
+    "collapse": "Lipat subtugas {{name}}",
+    "expand": "Buka subtugas {{name}}",
+    "empty": "Belum ada tugas di proyek ini.",
+    "openTasks": "Buka tugas proyek",
+    "failed": "Tugas tidak dapat dimuat.",
+    "failedWhy": "Koneksi atau server bermasalah.",
+    "loaded": "{{count}} tugas dimuat",
+    "count_one": "{{count}} tugas",
+    "loaded_one": "{{count}} tugas dimuat"
   }
 }

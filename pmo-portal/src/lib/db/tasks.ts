@@ -12,10 +12,12 @@ export type TaskStatus = Enums<'task_status'>;
 export type TaskPriority = Enums<'task_priority'>;
 export type TaskDependencyRow = Tables<'task_dependencies'>;
 
-type FullReadOnlyColumns = 'crew_tool_report_id' | 'section_id' | 'source_updated_at';
+type FullReadOnlyColumns = 'crew_tool_report_id' | 'section_id' | 'source_updated_at' | 'sort_order';
 
 /** The project tab shares task components with full reads but omits three source fields. */
 export type ProjectTabTask = Omit<TaskRow, FullReadOnlyColumns> & {
+  /** Manual position (3045). Only the project tab reads it; null or absent = not placed by hand. */
+  sort_order?: number | null;
   assignee: { id: string; full_name: string } | null;
   task_group?: Pick<Tables<'task_groups'>, 'milestone_id' | 'archived_at'> | null;
   /** The task_dependencies rows where this task depends on another (task_id = this row). */
@@ -492,6 +494,12 @@ export async function createTaskTree(
 /** One all-or-nothing write for a task and its descendants (#2996). The database function runs as the caller, so RLS and the task triggers judge every row. */
 export async function moveTaskBranch(id: string, patch: Pick<TaskPatch, 'parent_task_id' | 'milestone_id' | 'task_group_id'>): Promise<void> {
   const { error } = await supabase.rpc('move_task_branch', { p_task: id, p_patch: patch });
+  if (error) throwWrite(error);
+}
+
+/** QA PMO-009: the manual order of a project's tasks, written in one all-or-nothing request. */
+export async function reorderTasks(ids: string[]): Promise<void> {
+  const { error } = await supabase.rpc('reorder_tasks', { p_ids: ids });
   if (error) throwWrite(error);
 }
 

@@ -76,8 +76,8 @@ test('AC-DSF-016 a count on the monthly safety summary opens exactly the rows be
 
   await chooseOption(page, page, /^Project/, `${tag} quiet`, `${tag} quiet`, `${tag} quiet`);
   await expect(page.getByTestId('safety-figure-workedMinutes')).toHaveText('—', { timeout: 20_000 });
-  // The reasons sit behind the "Why" button of the hidden-figures line (shared figure strip, 793010959).
+  // The reasons open under the hidden-figures line itself ("2 figures hidden · Why").
   await expect(page.getByTestId('safety-hidden')).toContainText('figures hidden');
-  await page.getByTestId('safety-hidden').getByRole('button', { name: 'Why' }).click();
+  await page.getByTestId('safety-hidden').locator('summary').click();
   await expect(page.getByText('no locked or approved attendance').first()).toBeVisible();
 });

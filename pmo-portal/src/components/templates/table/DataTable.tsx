@@ -155,6 +155,14 @@ interface DataTablePropsBase<Row> {
   /** Compact mobile title and details for record cards that do not need a field-by-field definition list. */
   mobileCardTitle?: (row: Row) => React.ReactNode;
   mobileCardDetails?: (row: Row) => React.ReactNode;
+  /** `engine="grid"` and cards: a control before the first cell's content (cards: before the row menu) that opens
+   *  `rowDetail`. Cells and cards are cached per row, so it must read its open state from context, and be a stable function. */
+  rowExpander?: (row: Row) => React.ReactNode;
+  /** The full-width block under a row (in the card, under its text). On cards it renders for every row: return a
+   *  component that draws nothing while closed. */
+  rowDetail?: (row: Row, card: boolean) => React.ReactNode;
+  /** The `rowKey`s whose detail row the grid draws. */
+  openRowIds?: ReadonlySet<string>;
   /** Cards: render this column's cell as one bounded line at the card's foot instead of a mid-card
    *  dl row (#3403). For a cell whose tap must never be the card's centre (e.g. the work-order link),
    *  so the card's main tap area stays the record's own. */
@@ -191,7 +199,7 @@ interface DataTablePropsBase<Row> {
   /** Drawn at the start of the standalone column chooser strip, so search and Columns share one toolbar row. */
   toolbarStart?: React.ReactNode;
   emptyTitle?: string;
-  emptySub?: string;
+  emptySub?: React.ReactNode;
   emptyAction?: { label: string; onClick: () => void };
   /** Select outline when the page header already carries the create action. */
   emptyActionVariant?: ButtonVariant;
@@ -344,6 +352,9 @@ export function DataTable<Row>({
   accessibleName,
   mobileCardTitle,
   mobileCardDetails,
+  rowExpander,
+  rowDetail,
+  openRowIds,
   cardValuesEnd,
   cardFootColumn,
   cardMenuCorner,
@@ -651,6 +662,9 @@ export function DataTable<Row>({
           rowHref={rowHref}
           rowTarget={rowTarget}
           rowMenu={rowMenu}
+          rowExpander={rowExpander}
+          rowDetail={rowDetail}
+          openRowIds={openRowIds}
           onRowMenuOpenChange={onRowMenuOpenChange}
           sort={activeSort}
           onSortChange={setSortExact}
@@ -727,6 +741,8 @@ export function DataTable<Row>({
           totals={totals}
           mobileCardTitle={mobileCardTitle}
           mobileCardDetails={mobileCardDetails}
+          rowExpander={rowExpander}
+          rowDetail={rowDetail}
           cardValuesEnd={cardValuesEnd}
           cardFootColumn={cardFootColumn}
           cardMenuCorner={cardMenuCorner}

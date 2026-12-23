@@ -6,7 +6,7 @@
  * the pill goes and the day can be recorded.
  * Goal oracle: attendance for the person is refused until the direct manager approves, and allowed after.
  */
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { signIn, visibleToast, pickComboboxOption, exactly } from './helpers';
 import { serviceClient, need, ORG_ID, PM_ID, inDays } from './support/jobJourney';
@@ -40,10 +40,14 @@ test.afterEach(async () => {
   await db.from('crew_members').delete().eq('worker_id', personId);
 });
 
+// The releases sit in a closed panel below the approvals queue.
+const openReleases = (page: Page) => page.getByRole('region', { name: 'Medical releases' }).getByText('Medical releases', { exact: true }).first().click();
+
 test('AC-MR-009 the people team opens a release, the direct manager approves it, and only then can the person be recorded', async ({ page }) => {
   // 1. The people team opens the release.
   await signIn(page, 'admin@acme.test');
   await page.goto('/approvals');
+  await openReleases(page);
   await page.getByRole('button', { name: 'Open a release' }).click();
   await pickComboboxOption(page.getByRole('dialog'), page, /^Person/, exactly(`${run} Worker`), `${run} Worker`);
   await page.getByLabel(/^Return date/).fill(today);
@@ -63,6 +67,7 @@ test('AC-MR-009 the people team opens a release, the direct manager approves it,
 
   // 3. The direct manager approves.
   await page.goto('/approvals');
+  await openReleases(page);
   await page.getByRole('listitem', { name: new RegExp(`${run} Worker`) }).getByRole('button', { name: 'Approve' }).click();
   await expect(visibleToast(page, 'Release approved')).toBeVisible({ timeout: 15_000 });
 

@@ -1,6 +1,7 @@
 // @e2e-isolation: self-isolated — creates one uniquely named project and searches only its own row.
 import { test, expect } from '@playwright/test';
 import { login, pickComboboxOption, openProjectDetails } from './helpers';
+import { chooseStatus } from './support/statusFilter';
 
 test.setTimeout(90_000);
 
@@ -34,7 +35,7 @@ test('AC-CODE-003: PMO Project Number and Client Project Code are separately vis
   const findProjectBy = async (value: string) => {
     await page.goto('/projects');
     await expect(page.getByTestId('projects-loading')).not.toBeVisible({ timeout: 20_000 });
-    await page.getByRole('tab', { name: /^All\s*\d*$/ }).click();
+    await chooseStatus(page, /^All\s*\d*$/);
     await page.getByRole('tab', { name: 'Table', exact: true }).click();
     const search = page.getByLabel('Search projects');
     await search.fill(value);

@@ -74,7 +74,8 @@ test('JOB-RR-S1 the site supervisor records a delivery count the keeper posts, l
     await supervisor.signIn(page);
     await page.goto('/stock/transfers');
     await page.locator(`a[href="/stock/transfers/${delivery.id}"]`).click();
-    await expect(page.getByRole('heading', { name: new RegExp(String(delivery.number)) })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Stock transfer', level: 1 })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('main').getByText(String(delivery.number)).first()).toBeVisible();
     const counted = page.getByRole('textbox', { name: /^Counted/ });
     await expect(counted).toHaveValue(/10/);
     await counted.fill('9');

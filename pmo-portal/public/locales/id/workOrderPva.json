@@ -161,6 +161,8 @@
     "note": "Bagian dari biaya langsung di atas, dari jam yang disetujui dengan tarif biaya tiap orang."
   },
   "performance": {
+    "cpiShort": "indeks biaya",
+    "spiShort": "indeks jadwal",
     "title": "Kinerja biaya dan jadwal",
     "basis": "Nilai yang diperoleh adalah progres laporan harian yang telah divalidasi pada tarif kontrak. Nilai rencana berjalan lurus antara tanggal mulai dan selesai $t(common:terms.clientWorkOrder). Biaya aktual adalah biaya langsung yang tercatat pada $t(common:terms.clientWorkOrder).",
     "projectBasis": "$t(common:terms.clientWorkOrder) yang diterbitkan atau ditutup, dijumlahkan. Nilai yang diperoleh adalah progres tervalidasi pada tarif kontrak; rencana linear menurut kalender.",

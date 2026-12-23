@@ -89,6 +89,9 @@ export interface DataTableGridProps<Row> {
   /** Hears whether content is hidden past the right edge. */
   onOverflowChange?: (overflowing: boolean) => void;
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
+  rowExpander?: (row: Row) => React.ReactNode;
+  rowDetail?: (row: Row, card: boolean) => React.ReactNode;
+  openRowIds?: ReadonlySet<string>;
   onRowMenuOpenChange?: (open: boolean) => void;
   sort?: SortState;
   onSortChange: (next: SortState | undefined) => void;
@@ -178,6 +181,9 @@ export function DataTableGrid<Row>({
   caveatId,
   onOverflowChange,
   rowMenu,
+  rowExpander,
+  rowDetail,
+  openRowIds,
   onRowMenuOpenChange,
   sort,
   onSortChange,
@@ -221,8 +227,8 @@ export function DataTableGrid<Row>({
   }, [rows, rowIds, groupBy, groupOrder]);
 
   const expanded = useMemo<ExpandedState>(
-    () => Object.fromEntries(data.filter((datum) => datum.kind === 'group' && !collapsedGroups.has(datum.label)).map((datum) => [datum.id, true])),
-    [data, collapsedGroups],
+    () => Object.fromEntries([...data.filter((datum) => datum.kind === 'group' && !collapsedGroups.has(datum.label)).map((datum) => datum.id), ...(openRowIds ?? [])].map((id) => [id, true])),
+    [data, collapsedGroups, openRowIds],
   );
 
   const sorting = useMemo<SortingState>(() => {
@@ -405,6 +411,7 @@ export function DataTableGrid<Row>({
           // A cell's own `.truncate` span (a column's `cell()` often returns one) is rewritten like the hand-built table does: left alone, an inline `truncate` span neither clips nor wraps and its text runs over the next column.
           cellClassName: cn(alignClass, compactRows && 'py-0.5', 'text-sm break-words overflow-visible! text-clip! [&_.truncate]:break-words [&_.truncate]:overflow-visible [&_.truncate]:text-clip', col.kind === 'date' || isNumericColumn(col) ? 'whitespace-nowrap [&_.truncate]:whitespace-nowrap' : 'whitespace-normal! [&_.truncate]:whitespace-normal'),
           fillWidth: colIndex === fillIndex && columnSizing[col.key] === undefined,
+          ...(colIndex === 0 && rowDetail ? { expandedContent: (datum: GridDatum<Row>) => (datum.kind === 'row' ? rowDetail(datum.row, false) : null) } : {}),
         },
         header: ({ column }) => (!sortable
           // A column that does not sort offers no button.
@@ -439,7 +446,7 @@ export function DataTableGrid<Row>({
           // would wrap the cell's own link in a button with no name.
           const open = colIndex === 0 && onActivate && label && col.ownActivation !== true;
           const node = colIndex !== 0 ? guarded(content) : (
-            <LeadSlot lead={col.lead?.(record)}>
+            <LeadSlot lead={rowExpander ? <>{guarded(rowExpander(record))}{col.lead?.(record)}</> : col.lead?.(record)}>
               {open
                 ? <RowOpenControl href={href} label={label} onActivate={() => latest.current.onActivate?.(record)}>{content}</RowOpenControl>
                 : guarded(content)}
@@ -497,7 +504,7 @@ export function DataTableGrid<Row>({
       if (typeof def.cell === 'function') def.cell = stableRenderer(`${def.id}:cell`, def.cell);
     }
     return defs;
-  }, [instanceId, caveatId, groupHeading, selection, columns, columnSizing, fittedSizing, sortableColumn, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, cellCache, fillIndex, compactRows]);
+  }, [instanceId, caveatId, groupHeading, selection, columns, columnSizing, fittedSizing, sortableColumn, accessibleRowLabel, onActivate, rowHref, rowMenu, rowExpander, rowDetail, onRowMenuOpenChange, t, cellCache, fillIndex, compactRows]);
 
   const table = useTable<DataGridFeatures, GridDatum<Row>>({
     features: dataGridFeatures,

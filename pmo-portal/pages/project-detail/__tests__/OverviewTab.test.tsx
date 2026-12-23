@@ -26,16 +26,15 @@ vi.mock('@/src/auth/usePermission', () => ({
 }));
 vi.mock('../ProjectAttention', () => ({ ProjectAttention: () => <section aria-label="Project attention" /> }));
 vi.mock('../ProjectBlocks', () => ({
-  CostBlock: () => <section aria-label="Project costs">Cost content</section>,
+  CostBlock: ({ footer }: { footer?: React.ReactNode }) => <section aria-label="Project costs">Cost content{footer}</section>,
   DeliveryBlock: () => <section aria-label="Project delivery">Delivery content</section>,
   MoneyBlock: () => <section aria-label="Project finances">Money content</section>,
 }));
 vi.mock('../BillingMilestonesBlock', () => ({ BillingMilestonesBlock: () => <section aria-label="Billing milestones" /> }));
 vi.mock('../ProjectActivity', () => ({
-  ActivityFooter: () => <section aria-label="Project activity" />,
   MyOpenTasks: () => <section aria-label="My open tasks" />,
   ProjectActivity: () => <section aria-label="Project activity" />,
-  ProjectSideActivity: () => null,
+  ProjectSideActivity: () => <section aria-label="Project activity" />,
 }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({
   useOverdueReceivables: () => ({ data: null, isPending: false, isError: false, refetch: vi.fn() }),
@@ -77,9 +76,10 @@ describe('active project Overview role composition', () => {
     const costs = within(panel).getByRole('region', { name: 'Project costs' });
     const delivery = within(panel).getByRole('region', { name: 'Project delivery' });
     expect(attention.compareDocumentPosition(money) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(money.compareDocumentPosition(costs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(costs.compareDocumentPosition(delivery) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Project activity' })).toBeInTheDocument();
+    // Owner-approved order (2026-12-23): progress comes before the budget by category.
+    expect(money.compareDocumentPosition(delivery) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(delivery.compareDocumentPosition(costs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Project activity' })).toBeInTheDocument();
   });
 
   it('AC-PFIN-019: an Engineer gets the delivery lens without finance figures', async () => {

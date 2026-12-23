@@ -461,6 +461,16 @@ export async function openProjectDetails(page: Page): Promise<void> {
   await page.getByRole('menuitem', { name: 'Project details', exact: true }).click();
 }
 
+/** Open the project edit form: a button on a deal, a menu item on a running project (its filled action is "Update phases"). */
+export async function openProjectEdit(page: Page): Promise<void> {
+  const header = page.getByTestId('record-header');
+  await header.getByRole('button', { name: 'Project actions', exact: true }).waitFor();
+  const edit = header.getByRole('button', { name: 'Edit', exact: true });
+  if (await edit.isVisible()) { await edit.click(); return; }
+  await header.getByRole('button', { name: 'Project actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+}
+
 /** A purchase's further documents (order, receipt, supplier invoice, payment) are items of its one header menu. */
 export async function openPurchaseMenu(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'More procurement actions', exact: true }).click();
@@ -524,4 +534,52 @@ export async function chooseOptionById(
     return;
   }
   await pickComboboxOption(scope, page, name, exactly(pickerText), search);
+}
+
+/** The phone's one-button section picker, when the project page shows it (below 640 px). */
+const projectSectionPicker = (page: Page): Locator => page.getByTestId('project-section-tabs').locator('button[aria-haspopup="dialog"]');
+
+/** Wait for the section navigation, then say whether it is the phone picker: asked before the page has loaded, neither is there. */
+async function hasSectionPicker(page: Page): Promise<boolean> {
+  await page.getByTestId('project-section-tabs').locator('button[aria-haspopup="dialog"], [role="tab"]').first().waitFor();
+  return (await projectSectionPicker(page).count()) > 0;
+}
+
+/** Open the phase planner on the Overview: the header's button, or its menu item when another action holds the filled slot. */
+export async function openPhasePlanner(page: Page): Promise<void> {
+  const done = page.getByRole('region', { name: 'Phase timeline', exact: true }).getByRole('button', { name: 'Done', exact: true });
+  const header = page.getByTestId('record-header');
+  // The invoice action arrives after its own read and then moves "Update phases" into the menu, so a missed click tries again.
+  await expect(async () => {
+    const button = page.getByRole('button', { name: 'Update phases', exact: true }).first();
+    if (await button.isVisible()) await button.click({ timeout: 2_000 });
+    else {
+      const item = page.getByRole('menuitem', { name: 'Update phases', exact: true });
+      if (!(await item.isVisible())) await header.getByRole('button', { name: 'Project actions', exact: true }).click({ timeout: 2_000 });
+      await item.click({ timeout: 2_000 });
+    }
+    await expect(done).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
+}
+
+/** Open a project section the way the width allows: the phone picker sheet when present, the tab otherwise. */
+export async function openProjectSection(page: Page, name: RegExp | string): Promise<void> {
+  const picker = projectSectionPicker(page);
+  if (await hasSectionPicker(page)) {
+    await picker.click();
+    await page.getByRole('dialog').getByRole('button', { name }).click();
+    return;
+  }
+  await page.getByRole('tab', { name }).click();
+}
+
+/** The section is the current one: the picker names it, or its tab is selected. */
+export async function expectProjectSectionShown(page: Page, name: RegExp | string): Promise<void> {
+  const picker = projectSectionPicker(page);
+  if (await hasSectionPicker(page)) {
+    // The button also says where the section stands ("1 of 9"), so a pattern that ends at the name must not end there.
+    await expect(picker).toHaveText(new RegExp((name instanceof RegExp ? name.source : name).replace(/\$$/, '')));
+    return;
+  }
+  await expect(page.getByRole('tab', { name, selected: true })).toBeVisible();
 }

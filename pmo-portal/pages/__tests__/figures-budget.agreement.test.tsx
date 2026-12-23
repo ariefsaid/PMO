@@ -131,12 +131,10 @@ describe('S01 budget figure agreement on real screens', () => {
 
     const overview = renderFigureAgreementRoute(projectOverviewRoute);
     // The project record's first draw takes 0.5 to 0.8 s on its own, close to the default 1 s wait.
-    await waitFor(() => expect(overview.container.textContent).toContain('Budget used'), { timeout: 3000 });
-    await waitFor(() => expect(overview.container.querySelector('[data-testid="project-budget-figures"]')).toHaveTextContent('50%'));
+    await waitFor(() => expect(overview.container.querySelector('[role="region"][aria-labelledby="pd-cost"]')).toHaveTextContent('Spent $500 of $1,000'), { timeout: 3000 });
     expect(overview.container.textContent).not.toContain('Spent (% of budget before tax)');
     await waitFor(() => expect(overview.container.textContent).toContain('Committed'));
     expect(overview.container.textContent).toContain('Left after open orders');
-    expect(overview.container.textContent).toContain('50%');
     expect(overview.container.textContent).toContain('$500');
     expect(overview.container.textContent).toContain('Not split by category');
   });
@@ -222,14 +220,15 @@ describe('S01 budget figure agreement on real screens', () => {
       });
       const view = route === projectBudgetRoute ? await renderBudgetAgreementRoute() : renderFigureAgreementRoute(route);
       // Every surface names the same figure "budget used" (the list header says it as a share: "% of budget used").
-      await waitFor(() => expect(view.container.textContent).toMatch(/budget used/iu));
+      // The Overview says it in money: with no category split of the spending there is no total row to carry the share.
+      if (route !== projectOverviewRoute) await waitFor(() => expect(view.container.textContent).toMatch(/budget used/iu));
       await waitFor(() => { if (route === projectBudgetRoute) expect(view.container.querySelector('[aria-label="Budget figures"]')).toBeInTheDocument(); });
       const surface = route === projectOverviewRoute
-        ? view.container.querySelector('[data-testid="project-budget-figures"]')
+        ? await screen.findByRole('region', { name: 'Budget' })
         : route === projectBudgetRoute
           ? view.container.querySelector('[aria-label="Budget figures"]')
           : route === tableRoute ? screen.getByRole('row', { name: /S01 Primary Project/u }) : view.container;
-      await waitFor(() => expect(surface).toHaveTextContent('50%'));
+      await waitFor(() => expect(surface).toHaveTextContent(route === projectOverviewRoute ? 'Spent $500 of $1,000' : '50%'));
       expect(surface).not.toHaveTextContent('90%');
       view.unmount();
     });
@@ -257,8 +256,10 @@ describe('S01 budget figure agreement on real screens', () => {
     expect(home.container).not.toHaveTextContent(/Budget used\s*\d+(?:\.\d+)?%/u);
     home.unmount();
     const overview = renderFigureAgreementRoute(projectOverviewRoute);
-    await waitFor(() => expect(overview.container.querySelector('[data-testid="project-budget-figures"]')).toHaveTextContent('Budget used —'));
-    expect(overview.container.querySelector('[data-testid="project-budget-figures"]')).not.toHaveTextContent('0%');
+    const budgetCard = () => overview.container.querySelector('[role="region"][aria-labelledby="pd-cost"]');
+    await waitFor(() => expect(budgetCard()).toHaveTextContent("Spending isn't linked yet."));
+    expect(overview.container.querySelector('[data-testid="budget-total-row"]')).toBeNull();
+    expect(budgetCard()).not.toHaveTextContent('0%');
     overview.unmount();
     const budget = await renderBudgetAgreementRoute();
     await waitFor(() => expect(budget.container.textContent).toContain('Spending is not linked'), { timeout: 3_000 }); // The same late read as above.

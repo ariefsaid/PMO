@@ -2,12 +2,13 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
 import { addBuilderFilter } from './support/filter-builder';
+import { chooseStatus } from './support/statusFilter';
 
 test('a project manager filters and opens a project and a purchase', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page, 'pm@acme.test');
   await page.goto('/projects?view=table');
-  await page.getByRole('tab', { name: /^Ongoing$/i }).click();
+  await chooseStatus(page, /^Ongoing$/i);
   await page.getByRole('searchbox', { name: /search projects/i }).fill('Innovate');
   const project = page.getByRole('link', { name: 'Innovate Corp HQ Fit-Out', exact: true });
   await expect(project).toBeVisible();

@@ -14,6 +14,7 @@ import { seedWorkOrder } from './support/crewJourney';
 import { roleJobUser } from './support/roleJobUser';
 import { runId } from './support/jobFixtures';
 import { openWorkOrderArea } from './support/workOrderArea';
+import { openCostLedgerIfOffered } from './costLedger';
 
 test.setTimeout(180_000);
 const must = need('JOB-E1');
@@ -129,6 +130,7 @@ test('JOB-E1 the equipment officer registers a rented crane with vendor and rate
   await officer.signIn(page);
   await page.goto(`/work-orders/${wo.workOrderId}`);
   await openWorkOrderArea(page, 'cost');
+  await openCostLedgerIfOffered(page);
   // Each cost record is one row: the machine's dated usage line, not its #3163 total row.
   const crane = page.locator('tr', { hasText: pmCode }).filter({ hasNotText: /: total/ });
   await expect(crane).toContainText(pmCode, { timeout: 20_000 });

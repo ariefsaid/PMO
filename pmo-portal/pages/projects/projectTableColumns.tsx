@@ -68,7 +68,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
   const actualHiddenReason = !actualHidden ? null : moneyError
     ? t('projects:coverage.hiddenReadError', 'spending could not be read')
     : t('projects:coverage.hiddenNotLinked', 'spending is not linked');
-  // One tax basis across the visible contracts is said once, in the header; a mix keeps it on each figure.
+  // One tax basis across the visible contracts is said once, in the note above the table; a mix keeps it on each figure.
   const bases = [...new Set(filtered.map((p) => p.tax_treatment).filter((x): x is NonNullable<typeof x> => x === 'inclusive' || x === 'exclusive'))];
   const sharedBasis = bases.length === 1
     ? bases[0] === 'inclusive' ? t('tax.basis.inclusive', 'incl. PPN') : t('tax.basis.exclusive', 'excl. PPN')
@@ -77,10 +77,8 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
   // conditional spread — so the surrounding array literal keeps its contextual `Column` typing.
   const contractColumn: Column<ProjectWithRefs> | null = canViewMoney ? {
     key: 'contract',
-    label: sharedBasis ? t('projects:columns.contractWithBasis', 'Contract ({{basis}})', { basis: sharedBasis }) : t('projects.columns.contract', 'Contract'),
-    header: sharedBasis
-      ? t('projects:columns.contractWithBasis', 'Contract ({{basis}})', { basis: sharedBasis })
-      : t('projects.columns.contract', 'Contract'),
+    // Short on purpose: with the basis inside, the Indonesian heading took 235 px and cut the last column at 1440.
+    header: t('projects.columns.contract', 'Contract'),
     kind: 'money',
     size: 162,
     minSize: 132,
@@ -121,6 +119,9 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
       );
     },
   } : null;
+  const contractBasisNote = contractColumn && sharedBasis
+    ? t('projects:contractBasisNote', 'Contract {{basis}}', { basis: sharedBasis })
+    : null;
   const actualProjection = (p: ProjectWithRefs) => {
     const position = actualPosition(p);
     // Restricted rows have a distinct row-level cause, so the export keeps the plain-language tag.
@@ -484,7 +485,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
         {canViewMoney && (
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
             <span className="whitespace-nowrap tabular-nums">{contractAbsent(p) ? '—' : t('projects:card.contractInline', '{{amount}} contract', { amount: formatCurrency(p.contract_value, p.currency) })}</span>
-            {!contractAbsent(p) && <TaxBasisLabel treatment={p.tax_treatment} showDetails={false} className="leading-tight" />}
+            {!contractAbsent(p) && !contractBasisNote && <TaxBasisLabel treatment={p.tax_treatment} showDetails={false} className="leading-tight" />}
             {actual && <span className="whitespace-nowrap tabular-nums text-muted-foreground">{t('projects:card.spentInline', '{{amount}} spent', { amount: actual })}</span>}
             {moneyPending && <span aria-label={t('common:ui.listState.loading', 'Loading…')} className="text-muted-foreground">…</span>}
           </div>
@@ -492,6 +493,6 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
       </div>
     );
   };
-  return { visibleColumns, tableColumns, exportColumns, actualHiddenReason, absenceNote, sharedBasis, sharedManager, mobileCardTitle, mobileCardDetails };
+  return { visibleColumns, tableColumns, exportColumns, actualHiddenReason, absenceNote, contractBasisNote, sharedManager, mobileCardTitle, mobileCardDetails };
 
 }

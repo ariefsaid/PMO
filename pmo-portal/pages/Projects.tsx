@@ -1,7 +1,11 @@
 import { projectsToolbar } from './projects/ProjectsToolbar';
 import { useProjectListModel } from './projects/useProjectListModel';
 import { projectTableColumns } from './projects/projectTableColumns';
+import { ProjectTreeToggle, ProjectTreeDetail } from './projects/ProjectTree';
+import { ProjectTreeContext, useProjectTree } from './projects/projectTreeState';
+import { LeadsInPipelineHint } from './projects/LeadsInPipelineHint';
 import { ProjectsFinding } from './projects/ProjectsFinding';
+import { useNavigate } from 'react-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FigureScope, FigureHiddenLine, useFigureReport } from '@/src/components/blocks/figures';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -56,6 +60,10 @@ const ProjectsHiddenFigures: React.FC<{ reason: string | null; setupLink?: { to:
  * Ongoing / Completed / at-risk (AC-IXD-DASH-W5-C2A: drill destination from dashboard KPIs).
  */
 
+// The table caches cells per row, so these stay the same functions and read the open state from context.
+const treeToggle = (project: ProjectWithRefs) => <ProjectTreeToggle project={project} />;
+const treeDetail = (project: ProjectWithRefs, card: boolean) => <ProjectTreeDetail project={project} card={card} />;
+
 type ProjectGroupBy = 'none' | 'status' | 'pm' | 'client';
 
 const Projects: React.FC = () => {
@@ -64,6 +72,7 @@ const Projects: React.FC = () => {
   const statusLabel = useProjectStatusLabel();
   const { effectiveRole, realRole } = useEffectiveRole();
   const may = usePermission();
+  const projectTree = useProjectTree();
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const prefetchProject = usePrefetchProject();
@@ -118,6 +127,7 @@ const Projects: React.FC = () => {
       byProjectId: new Map<string, boolean>(all.map((project) => [project.id, isAtRiskActual(project)] as const)),
     };
   }, [all, currentUser?.id, isAtRiskActual, moneyError, moneyPending]);
+  const navigate = useNavigate();
   const { openRecord } = useListReturn({ list: 'projects', contentReady: !isPending && !isError });
   const { updateHeader, archive } = useProjectMutations();
 
@@ -150,7 +160,7 @@ const Projects: React.FC = () => {
   // Mirrors Companies.tsx:141-147 pattern. Gated by the same can() checks the
   // detail-header uses (edit | archive project). ARCHIVE_ROLES = Admin·Exec.
   const rowMenu = (p: ProjectWithRefs): RowMenuItem[] => {
-    const items: RowMenuItem[] = [];
+    const items: RowMenuItem[] = [{ label: t('projects:actions.viewTasks', 'View tasks'), onClick: () => navigate(`/projects/${p.id}/tasks`) }];
     if (canEdit)
       items.push({ label: t('projects.actions.edit', 'Edit'), onClick: () => { setActionsRequested(true); setEditTarget(p); } });
     if (canArchive)
@@ -175,7 +185,7 @@ const Projects: React.FC = () => {
     }
   };
 
-  const { tableColumns, actualHiddenReason, absenceNote, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
+  const { tableColumns, actualHiddenReason, absenceNote, contractBasisNote, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
     filtered: displayFiltered, availability, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
     moneyError, canViewMoney, viewerId: currentUser?.id, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
   });
@@ -286,7 +296,7 @@ const Projects: React.FC = () => {
         : copy.empty(t('projects:recordPlural', 'projects')),
     sub: filter === 'at-risk'
       ? t('projects.empty.nothingAtRiskSub', "No confirmed budget-risk signal is showing. Missing spending or Active budget data can't be assessed.")
-      : undefined,
+      : model.search.trim() ? <LeadsInPipelineHint /> : undefined,
     action: filter !== 'at-risk' && filtersActive
       ? { label: copy.clearAll, onClick: clearFilters } : undefined,
   };
@@ -346,7 +356,9 @@ const Projects: React.FC = () => {
             <FigureScope>
               <ProjectsHiddenFigures reason={actualHiddenReason} setupLink={canManageAccounting ? { to: '/administration/accounting#budget-account-map', label: t('projects:coverage.setUp', 'Set up') } : undefined} />
             </FigureScope>
-            {sharedManager && <p>{t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager })}</p>}
+            {(sharedManager || contractBasisNote) && (
+              <p>{[sharedManager && t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager }), contractBasisNote].filter(Boolean).join(' · ')}</p>
+            )}
           </>
         )}
       >
@@ -390,7 +402,11 @@ const Projects: React.FC = () => {
         />
         </React.Suspense>
       ) : view === 'table' ? (
+          <ProjectTreeContext.Provider value={projectTree}>
           <DataTable<ProjectWithRefs>
+            rowExpander={treeToggle}
+            rowDetail={treeDetail}
+            openRowIds={projectTree.openIds}
             rows={tableShellLoading ? [] : pageRows}
             total={displayFiltered.length}
             pagination={{ page: currentPage, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
@@ -416,6 +432,7 @@ const Projects: React.FC = () => {
             emptySub={emptyState.sub}
             emptyAction={emptyState.action}
           />
+          </ProjectTreeContext.Provider>
       ) : displayFiltered.length === 0 && !secondaryReadUnavailable ? (
         <ListState
           variant="empty"

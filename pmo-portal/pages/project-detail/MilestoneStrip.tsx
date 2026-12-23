@@ -218,7 +218,7 @@ const MilestoneStrip: React.FC<MilestoneStripProps> = ({ projectId, compactWhenE
         </div>
       ) : (
         <div>
-          <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h2 className="text-[14px] font-bold tracking-[-0.01em]">
               {t('projectDetail.milestones.heading', 'Delivery phases')}
             </h2>

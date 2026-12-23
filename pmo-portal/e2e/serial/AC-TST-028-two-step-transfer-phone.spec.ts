@@ -49,7 +49,7 @@ test('AC-TST-028 AC-WAIT-076 a keeper sends, the receiver counts short on a phon
   // destination keeper, not a generic "Waiting" label and not the sender themselves.
   await expect(page.getByTestId('transfer-waiting')).toContainText('Tomas Beck', { timeout: 20_000 });
   await expect(page.getByTestId('transfer-waiting')).toContainText('Engineer');
-  expect(await page.getByTestId('transfer-waiting').textContent()).toMatch(/^Waiting for /);
+  expect(await page.getByTestId('transfer-waiting').textContent()).toMatch(/^Held by /);
 
   // The Engineer (keeper of the destination) counts 7 of 10; a guest with no account signs on this phone.
   await signIn(page, 'engineer@acme.test');

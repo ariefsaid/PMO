@@ -48,22 +48,14 @@ test.describe('story 11.1 — the director dashboard order', () => {
 
     // E11-REQ-02: follow a waiting row to its fix. Decisions come first: the first approval item
     // links to the record it decides; with no decision waiting, the first follow-up row does.
-    const decision = waits.getByTestId('approval-item').first().getByRole('link');
-    if (await decision.count()) {
-      const href = await decision.getAttribute('href');
-      if (!href) throw new Error('The waiting item needs a destination');
-      const destination = new URL(href, page.url()).href;
-      await decision.click();
-      await expect(page).toHaveURL(destination);
-      return;
-    }
-    const row = waits.getByRole('listitem').filter({ has: page.getByRole('link') }).first().getByRole('link');
+    // The two groups load apart, so the first row can change under the test: read its link and press it in one step.
+    const decision = waits.getByTestId('approval-item').first().getByRole('link').first();
+    const row = waits.getByRole('listitem').filter({ has: page.getByRole('link') }).first().getByRole('link').first();
     await expect(row).toBeVisible();
-    const href = await row.getAttribute('href');
+    const target = await decision.isVisible() ? decision : row;
+    const href = await target.evaluate((link: HTMLAnchorElement) => { const to = link.getAttribute('href'); link.click(); return to; });
     if (!href) throw new Error('The waiting item needs a destination');
-    const destination = new URL(href, page.url()).href;
-    await row.click();
-    await expect(page).toHaveURL(destination);
+    await expect(page).toHaveURL(new URL(href, new URL(page.url()).origin).href);
   });
 
   test('phone: the waiting block is the first group, above the figures', async ({ page }) => {

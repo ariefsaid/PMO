@@ -19,15 +19,22 @@ test('JOB-PU3 a request without a needed-by date is refused; with one it is save
   await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);
   await page.getByLabel(/^quantity/i).fill('2');
 
+  // A project with several locations asks where the material goes before it asks for the date.
+  const deliverTo = page.getByRole('combobox', { name: /^Deliver to/ });
+  if (await deliverTo.isVisible() && /choose a location/i.test((await deliverTo.textContent()) ?? '')) await pickComboboxOption(page, page, /^Deliver to/, 'first');
+
   const neededBy = page.getByLabel(/needed by/i);
   await neededBy.fill('');
   await neededBy.blur();
-  await sendForApproval(page);
-  await expect(page.getByText('Choose the date you need it.')).toBeVisible();
+  // The page says what is missing and does not let the request go.
+  await expect(page.getByText('Needed-by date is missing.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send for approval' })).toBeDisabled();
   await expect(page).toHaveURL(/\/material-requests\/new/);
 
   await neededBy.fill(needed);
   await neededBy.blur();
+  const reason = page.getByLabel(/why do you need this without a plan/i);
+  if (await reason.isVisible()) await reason.fill('Extra for the slab');
   await sendForApproval(page);
   await expect(page).toHaveURL(/\/material-requests\/[0-9a-f-]{36}$/, { timeout: 20_000 });
 
@@ -37,5 +44,5 @@ test('JOB-PU3 a request without a needed-by date is refused; with one it is save
   await signIn(page, 'pm@acme.test');
   await page.goto(requestUrl);
   const shown = new Date(needed).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  await expect(page.getByText(/needed by/i).first()).toContainText(shown, { timeout: 15_000 });
+  await expect(page.getByTestId('record-header')).toContainText(new RegExp(`Needed by\\s*${shown}`), { timeout: 15_000 });
 });

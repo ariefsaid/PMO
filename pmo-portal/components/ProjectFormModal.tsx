@@ -9,7 +9,10 @@ import { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';
 import { initials } from '@/src/lib/initials';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthContext } from '@/src/auth/AuthContext';
-import { projectPeopleRights } from '@/src/auth/policy';
+import { projectStatusGroup } from '@/src/lib/db/projectTransitions';
+import { can, projectPeopleRights } from '@/src/auth/policy';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useTranslation } from 'react-i18next';
 import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import type { TFunction } from 'i18next';
@@ -58,6 +61,8 @@ import { DateField } from '@/src/components/blocks/fields';
 // Strictly DESIGN.md-tokened (it composes the shipped form primitives only).
 // ---------------------------------------------------------------------------
 
+const NewClientCompany = React.lazy(() => import('./NewClientCompany'));
+
 /** A two-letter avatar for a combobox option (client / PM chips). */
 const initialsOf = (name: string): string => initials(name, { style: 'tile' });
 
@@ -78,6 +83,8 @@ export interface ProjectFormInitial extends ProjectClassification {
   pmName?: string | null;
   start_date?: string | null;
   end_date?: string | null;
+  /** The stage, when the host knows it: a delivery project's form says where its value and quantities are changed. */
+  status?: ProjectStatus;
   /** #1275: when the host supplies it (even null) the header form shows and writes the default receipt article. */
   receipt_withholding_article?: 'pph23' | 'pph4_2' | null;
 }
@@ -184,6 +191,8 @@ export interface ProjectFormModalProps {
    * instead of a dialog; `onClose` is then the Cancel action and the host owns the unsaved guard.
    */
   variant?: 'modal' | 'page';
+  /** The viewer's organisation lists leads in Sales Pipeline, so the stage field says where each kind of project appears. */
+  leadsInPipeline?: boolean;
   /** Reports whether the form holds unsaved entries (host guards leaving). */
   onDirtyChange?: (dirty: boolean) => void;
 }
@@ -196,6 +205,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   onSave,
   onError,
   variant = 'modal',
+  leadsInPipeline = false,
   onDirtyChange,
 }) => {
   const classificationOptions = useProjectClassificationOptions();
@@ -250,6 +260,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   const appliedProposal = useRef<string | null>(null);
   const [numberConflict, setNumberConflict] = useState(false);
   const [shortNameConflict, setShortNameConflict] = useState(false);
+  const [codeConflict, setCodeConflict] = useState<string | null>(null);
   useEffect(() => {
     if (!isEdit && numberProposal.status === 'success' && numberProposal.number !== appliedProposal.current) {
       form.setValue('pmoProjectNumber', numberProposal.number);
@@ -261,6 +272,8 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   // Who may set the manager and the deputy here: the database decides (guard_project_people_fields); the form follows it.
   const people = projectPeopleRights(auth?.role ?? null, auth?.currentUser?.built_in_role, auth?.currentUser?.id,
     { existing: isEdit, managerId: isEdit ? initial?.project_manager_id : form.values.pmId });
+  const [newCompanyOpen, setNewCompanyOpen] = useState(false);
+  const canCreateCompany = !isEdit && can('create', 'company', { realRole: auth?.role ?? null });
   const [deputyLabel, setDeputyLabel] = useState<string | null>(null);
   // The deputy's name comes from the managers list until one is picked here.
   const deputyName = deputyLabel ?? managers.find((m) => m.id === form.values.deputyId)?.full_name ?? null;
@@ -303,6 +316,16 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   const taxIncomplete = taxRequired && parsedTax === null;
   const startField = form.fieldProps('startDate');
   const endField = form.fieldProps('endDate');
+
+  const chooseClient = (id: string, label: string) => {
+    if (form.values.clientId !== id) {
+      form.setValue('pmoProjectNumber', '');
+      appliedProposal.current = null;
+      setNumberConflict(false);
+    }
+    form.setValue('clientId', id);
+    setClientLabel(label);
+  };
 
   const loadClients = async (): Promise<ComboboxOption[]> => {
     if (clientsError) throw new Error('client load failed');
@@ -358,12 +381,20 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   // error (non-blank but unparseable) — it is anchored here so a still-invalid
   // submit moves focus to it (the completeness gate cannot block a non-blank field).
   const shortNameDuplicate = t('projects:shortName.duplicate', 'Another project already uses this short name');
+  const codeDuplicate = codeConflict
+    ? t('projects:projectForm.clientCode.duplicate', 'Another project already uses the Client Project Code {{code}}. Enter a different code.', { code: codeConflict })
+    : undefined;
+  const onCodeChange = (value: string) => {
+    codeField.onChange(value);
+    setCodeConflict(null);
+  };
   const errorSummary = [
     form.errors.name ? { fieldId: nameField.id, message: form.errors.name } : null,
     form.errors.clientId ? { fieldId: nameField.id, message: form.errors.clientId } : null,
     form.errors.endDate ? { fieldId: endField.id, message: form.errors.endDate } : null,
     form.errors.value ? { fieldId: valueField.id, message: form.errors.value } : null,
     shortNameConflict ? { fieldId: shortNameField.id, message: shortNameDuplicate } : null,
+    codeDuplicate ? { fieldId: codeField.id, message: codeDuplicate } : null,
     numberConflict ? { fieldId: pmoNumberField.id, message: t('projectForm.projectNumber.duplicate', 'That PMO Project Number is already in use. Choose another number.') } : null,
   ].filter((x): x is { fieldId: string; message: string } => x != null);
 
@@ -455,6 +486,8 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
         const failure = err as { code?: string; message?: string };
         if (failure.code === '23505' && failure.message?.includes('projects_org_short_name_uidx')) {
           setShortNameConflict(true);
+        } else if (failure.code === '23505' && failure.message?.includes('projects_org_id_code_key')) {
+          setCodeConflict(values.code.trim());
         } else if (failure.code === '23505' && (!failure.message || failure.message.includes('pmo_project_number'))) {
           setNumberConflict(true);
         }
@@ -495,6 +528,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             error={shortNameConflict ? shortNameDuplicate : undefined}
           />
 
+          <div className="min-w-0">
           <Combobox searchSurface="company-picker" module="projects"
             label={t('projectForm.client.label', 'Client company')}
             required
@@ -504,15 +538,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
                 ? { value: form.values.clientId, label: clientLabel, initials: initialsOf(clientLabel) }
                 : null
             }
-            onChange={(v, opt) => {
-              if (form.values.clientId !== v) {
-                form.setValue('pmoProjectNumber', '');
-                appliedProposal.current = null;
-                setNumberConflict(false);
-              }
-              form.setValue('clientId', v);
-              setClientLabel(opt.label);
-            }}
+            onChange={(v, opt) => chooseClient(v, opt.label)}
             loadOptions={loadClients}
             placeholder={t('projectForm.client.placeholder', 'Select a company…')}
             searchPlaceholder={t('projectForm.client.search', 'Search companies…')}
@@ -520,6 +546,12 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             nounPlural={t('projects:projectForm.client.nounPlural', 'companies')}
             error={form.errors.clientId}
           />
+          {canCreateCompany && (
+            <Button type="button" variant="ghost" size="sm" className="touch-target mt-1" onClick={() => setNewCompanyOpen(true)}>
+              <Icon name="plus" />{t('projects:projectForm.client.new', 'New company')}
+            </Button>
+          )}
+          </div>
 
           {/* #758: optional end customer (the company the work is ultimately for). NOT required;
               lists the org's companies; clearable back to null. Sits directly after Client. */}
@@ -587,8 +619,9 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
               id={codeField.id}
               label={t('projectForm.clientCode.label', 'Client Project Code')}
               value={codeField.value}
-              onChange={codeField.onChange}
+              onChange={onCodeChange}
               onBlur={codeField.onBlur}
+              error={codeDuplicate}
               helper={t('projects:projectForm.clientCode.helper', 'Optional code your organization uses for this client project.')}
               code
             />
@@ -628,8 +661,9 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
                 id={codeField.id}
                 label={t('projectForm.clientCode.label', 'Client Project Code')}
                 value={codeField.value}
-                onChange={codeField.onChange}
+                onChange={onCodeChange}
                 onBlur={codeField.onBlur}
+                error={codeDuplicate}
                 helper={t('projects:projectForm.clientCode.helper', 'Optional code your organization uses for this client project.')}
                 code
               />
@@ -639,6 +673,9 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
                 value={statusField.value}
                 onChange={(v) => statusField.onChange(v as ProjectStatus)}
                 options={originationOptions}
+                helper={leadsInPipeline
+                  ? t('projects:projectForm.stage.helper', 'A lead is listed in Sales Pipeline until it is won. An internal project is listed in Projects.')
+                  : undefined}
               />
               <NumberField
                 id={valueField.id}
@@ -755,6 +792,13 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
     </>
   );
 
+  const statusGroup = initial?.status ? projectStatusGroup(initial.status) : null;
+  const valueNote = isEdit && (statusGroup === 'onHand' || statusGroup === 'internal') ? (
+    <p className="text-sm text-muted-foreground">
+      {t('projects:projectForm.valueNote', 'The contract value is changed from Project actions, Change contract value. Quantities and unit rates are changed on the Contract tab, Edit lines.')}
+    </p>
+  ) : null;
+
   const submitDisabled = !form.isComplete || taxIncomplete || (!isEdit && numberProposal.status !== 'success');
   const submitLabel = isEdit ? t('projectForm.submit.edit', 'Save project') : t('projectForm.submit.create', 'Create project');
   const barReason = !form.values.name.trim()
@@ -771,8 +815,15 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
               ? t('projects:projectForm.bar.enterTax', 'Choose tax treatment and amount first')
               : undefined;
 
+  // Beside the project form, never inside it: a submit in a nested form also reaches the outer form's handler.
+  const newCompany = newCompanyOpen ? (
+    <React.Suspense fallback={null}>
+      <NewClientCompany onClose={() => setNewCompanyOpen(false)} onCreated={(c) => chooseClient(c.id, companyDisplayName(c))} />
+    </React.Suspense>
+  ) : null;
+
   if (variant === 'page') {
-    return (
+    return (<>
       <form onSubmit={handleSubmit} className="mx-auto w-full max-w-[880px] pb-24 sm:pb-0">
         <PageHeader title={isEdit ? t('projectForm.title.edit', 'Edit project') : t('projectForm.title.create', 'New project')} />
         <div className="rounded-lg border border-border bg-card px-5 py-4">
@@ -795,10 +846,11 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
           reason={form.isSubmitting ? undefined : barReason}
         />
       </form>
-    );
+      {newCompany}
+    </>);
   }
 
-  return (
+  return (<>
     <EntityFormModal
       open
       title={isEdit ? t('projectForm.title.edit', 'Edit project') : t('projectForm.title.create', 'New project')}
@@ -811,8 +863,10 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
       errorSummary={errorSummary.length ? errorSummary : undefined}
     >
       {fields}
+      {valueNote}
     </EntityFormModal>
-  );
+    {newCompany}
+  </>);
 };
 
 export default ProjectFormModal;

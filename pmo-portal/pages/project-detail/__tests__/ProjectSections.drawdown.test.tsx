@@ -58,7 +58,6 @@ vi.mock('@/src/hooks/useProjectPosition', () => ({
 }));
 vi.mock('../ProjectAttention', () => ({ ProjectAttention: () => <section aria-label="Project attention" /> }));
 vi.mock('../ProjectActivity', () => ({
-  ActivityFooter: () => null,
   MyOpenTasks: () => null,
   ProjectActivity: () => null,
   ProjectSideActivity: () => null,

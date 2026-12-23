@@ -10,8 +10,9 @@ import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native
 import { Combobox, personOption, type ComboboxOption } from '@/src/components/blocks/fields';
 import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import {
-  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/src/components/shadcn/dropdown-menu';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import type { TaskStatus } from '@/src/lib/db/tasks';
 import { STATUS_OPTIONS, type BulkAction } from './taskViewModel';
 import type { ProfileRow } from '@/src/lib/db/profiles';
@@ -42,6 +43,13 @@ export const TasksHeaderMenus: React.FC<{
   onNewPhase?: () => void;
 }> = ({ toolbarMenuOpen, setToolbarMenuOpen, showArchived, setShowArchived, onClearSelection, integrationsRef, onManageTaskGroups, onNewGroup, onNewPhase }) => {
   const { t } = useTranslation('project');
+  // On a phone Add group sits in the ⋯ menu, so the title and Create share one row.
+  const phone = !useIsDesktop(640);
+  const canGroup = Boolean(onNewGroup || onNewPhase);
+  const groupItems = <>
+    {onNewGroup && <DropdownMenuItem onClick={onNewGroup}>{t('projectDetail.tasks.newTaskGroup', 'Task group')}</DropdownMenuItem>}
+    {onNewPhase && <DropdownMenuItem onClick={onNewPhase}>{t('projectDetail.tasks.newPhase', 'Phase')}</DropdownMenuItem>}
+  </>;
   return (
   <>
     <DropdownMenu open={toolbarMenuOpen} onOpenChange={setToolbarMenuOpen}>
@@ -62,15 +70,21 @@ export const TasksHeaderMenus: React.FC<{
             {t('projectDetail.tasks.taskGroups.menu', 'Task groups')}
           </DropdownMenuItem>
         )}
+        {phone && canGroup && <>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t('projectDetail.tasks.addGrouping', 'Add group')}</DropdownMenuLabel>
+            {groupItems}
+          </DropdownMenuGroup>
+        </>}
       </DropdownMenuContent>
     </DropdownMenu>
-    {(onNewGroup || onNewPhase) && <DropdownMenu>
+    {!phone && canGroup && <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="outline" />}>
         <FolderIcon aria-hidden />{t('projectDetail.tasks.addGrouping', 'Add group')}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-48">
-        {onNewGroup && <DropdownMenuItem onClick={onNewGroup}>{t('projectDetail.tasks.newTaskGroup', 'Task group')}</DropdownMenuItem>}
-        {onNewPhase && <DropdownMenuItem onClick={onNewPhase}>{t('projectDetail.tasks.newPhase', 'Phase')}</DropdownMenuItem>}
+        {groupItems}
       </DropdownMenuContent>
     </DropdownMenu>}
   </>

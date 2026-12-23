@@ -2,6 +2,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { login } from './helpers';
 import { addBuilderFilter, builderFilter } from './support/filter-builder';
+import { returnTo } from './support/returnTo';
 
 /**
  * AC-LRC-005 (list-working-set-return, #682): a narrowed Procurement list, opened record, and a
@@ -68,10 +69,7 @@ test(
     await expect(page.getByTestId('record-header')).toContainText('PV Modules — Meridian 4.2 MW');
 
     // ── Desktop parent breadcrumb return ──────────────────────────────────────────────────────
-    await page
-      .getByRole('navigation', { name: /breadcrumb/i })
-      .getByRole('link', { name: /^procurement$/i })
-      .click();
+    await returnTo(page, 'Procurement');
     await expect(page).toHaveURL(/[?&]status=Paid/, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=Meridian/);
     await waitReady(page);
@@ -96,7 +94,7 @@ test(
     const mobileScrolledTop = await main.evaluate((el) => el.scrollTop);
     await page.getByRole('link', { name: 'PV Modules — Meridian 4.2 MW' }).click();
     await expect(page).toHaveURL(/\/procurement\/[0-9a-f-]+$/i, { timeout: 15_000 });
-    await page.getByRole('navigation', { name: /breadcrumb/i }).getByRole('link', { name: /^procurement$/i }).click();
+    await returnTo(page, 'Procurement');
     await expect(page).toHaveURL(/[?&]status=Paid/, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=Meridian/);
     await waitReady(page);

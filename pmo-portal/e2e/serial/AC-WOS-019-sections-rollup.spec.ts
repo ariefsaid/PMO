@@ -95,7 +95,7 @@ test('AC-WOS-019: sections with foremen and planned amounts, a request on one, r
   await pickComboboxOption(material, page, /^Item$/, exactly(item.name), item.code);
   await material.getByLabel('Planned quantity').fill('60');
   await material.getByRole('button', { name: 'Add' }).click();
-  await expect(material.getByTestId('wos-allocations')).toContainText('60.000');
+  await expect(material.getByTestId('wos-allocations')).toContainText(`${item.name}60 `);
   await material.getByRole('button', { name: 'Close', exact: true }).last().click();
 
   // The rest of the fixture (section B's figures, the unsectioned plan, two more requests) is written through the same

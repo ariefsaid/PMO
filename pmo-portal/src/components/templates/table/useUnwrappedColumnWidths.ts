@@ -65,7 +65,9 @@ export function useUnwrappedColumnWidths(
           + (parseFloat(style.paddingInlineStart) || 0) + (parseFloat(style.paddingInlineEnd) || 0)
           + (parseFloat(style.borderInlineEndWidth) || 0) + (parseFloat(rail.marginInlineStart) || 0));
       }
-      scroller.querySelectorAll('tbody tr').forEach((row, rowIndex) => {
+      const ownTable = scroller.querySelector('table');
+      // A table inside an open row's detail has its own columns.
+      Array.from(scroller.querySelectorAll('tbody tr')).filter((row) => row.closest('table') === ownTable).forEach((row, rowIndex) => {
         columns.forEach((column, index) => {
           const cell = row.children[index + offset] as HTMLElement | undefined;
           // A heading that spans the whole row measures no column.

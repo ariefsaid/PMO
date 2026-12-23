@@ -115,7 +115,7 @@ vi.mock('../ProjectAttention', () => ({ ProjectAttention: () => null }));
 vi.mock('../ProjectBlocks', () => ({ CostBlock: () => null, DeliveryBlock: () => null, MoneyBlock: () => null }));
 vi.mock('../ProjectFinancesSection', () => ({ ProjectFinancesSection: () => null }));
 vi.mock('../BillingMilestonesBlock', () => ({ BillingMilestonesBlock: () => null }));
-vi.mock('../ProjectActivity', () => ({ ActivityFooter: () => null, MyOpenTasks: () => null, ProjectActivity: () => null, ProjectSideActivity: () => <div>Project activity side panel</div>, ProjectActivityDrawer: () => null }));
+vi.mock('../ProjectActivity', () => ({ MyOpenTasks: () => null, ProjectActivity: () => null, ProjectSideActivity: () => <div>Project activity side panel</div>, ProjectActivityDrawer: () => null }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({
   useProjectAttention: () => ({ items: [], isPending: false }),
   useOverdueReceivables: () => ({
@@ -201,9 +201,10 @@ describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
 
   it('uses the top-bar parent in place of a wide-screen Back to Projects button', async () => {
     await renderAt('/projects/p1');
-    expect(screen.queryByRole('button', { name: /Back to Projects/i })).not.toBeInTheDocument();
-    const back = screen.getByRole('button', { name: /Back to Projects/i, hidden: true });
-    expect(back).not.toBeVisible();
+    // A phone keeps the link, because its top bar drops the parent. jsdom reads no media query, so the classes are the check.
+    const back = screen.getByRole('button', { name: /Back to Projects/i });
+    expect(back.closest('.sm\\:hidden')).not.toBeNull();
+    expect(back.parentElement).toHaveClass('hidden', 'max-[1100px]:flex');
     fireEvent.click(within(screen.getByRole('navigation', { name: /breadcrumb/i })).getByRole('link', { name: 'Projects' }));
     await waitFor(() => expect(screen.getByTestId('return-list-location')).toHaveTextContent('/projects'));
   });
