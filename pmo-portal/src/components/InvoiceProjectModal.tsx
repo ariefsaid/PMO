@@ -31,7 +31,7 @@ export function InvoiceProjectModal({
   onSave,
   projectLocked = false,
 }: InvoiceProjectModalProps) {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['common', 'refusals']);
   const [confirming, setConfirming] = useState(false);
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
   const [saving, setSaving] = useState(false);

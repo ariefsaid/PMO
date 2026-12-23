@@ -87,7 +87,7 @@ describe('ProjectFormModal in Bahasa (#693 F-2)', () => {
     const options = Array.from(select.options).map((o) => [o.value, o.textContent]);
     expect(options).toEqual([
       ['Leads', 'Prospek'],
-      ['Internal Project', 'Proyek internal'],
+      ['Internal Project', 'Proyek internal'], ['won', 'Sudah menang'],
     ]);
   });
 

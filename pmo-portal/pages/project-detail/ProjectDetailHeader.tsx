@@ -124,6 +124,8 @@ export interface ProjectDetailHeaderProps {
   extraMenuItems?: RecordMenuItem[];
   /** The key-facts row (manager, dates, progress, updated), rendered inside the header band. */
   facts?: React.ReactNode;
+  /** A notice about the project's own contract, under the facts (#3708). The facts then name the contract, so the identity line does not. */
+  notice?: React.ReactNode;
   /** Existing phone-only facts which are loaded on opening project details. */
   detailsFacts?: React.ReactNode;
 }
@@ -321,6 +323,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   menuContent,
   extraMenuItems,
   facts,
+  notice,
   detailsFacts,
 }) => {
   const { t } = useTranslation('project');
@@ -405,7 +408,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // #3709: the client's name opens its company page wherever it stands on the project page (the
   // list already links it); a role that may not open companies keeps the plain text.
   const customerValue = canOpenCompany && project.client ? (
-    <CompanyNameLink companyId={project.client_id} name={customerName} className="inline font-normal text-muted-foreground" />
+    <CompanyNameLink companyId={project.client_id} name={customerName} className="inline font-normal text-primary-text" />
   ) : customerName;
   const taxDetailsNeeded = project.tax_rate == null
     || (project.tax_base_numerator ?? 1) !== 1 || (project.tax_base_denominator ?? 1) !== 1;
@@ -684,7 +687,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // The days past the end date sit under the project's dates in the facts row, not in a second pill.
   const statusWithEndDate = statusPill;
   const compactMeta = <div className="flex min-w-0 flex-col gap-1">
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{phone && <StatusDotProvider>{statusPill}</StatusDotProvider>}{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && !(phone && !facts) && <span>{orderReference}</span>}</div>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{phone && <StatusDotProvider>{statusPill}</StatusDotProvider>}{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && !notice && !(phone && !facts) && <span>{orderReference}</span>}</div>
   </div>;
   /** Existing explicit editor + role explanation; the idle value lives only in the metric. */
   const sodRow = isDelivery || (isLead && canEditValue) ? (
@@ -827,7 +830,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         menuLabel={t('projectDetail.header.projectActions', 'Project actions')}
         holder={holder}
         factsRow={compact ? facts : undefined}
-      /></div>
+      >{notice}</RecordHeader></div>
       {detailsPanel}
       {compact && secondaryAction}
 
