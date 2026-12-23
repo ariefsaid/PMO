@@ -107,7 +107,17 @@
         "due": "Due {{date}}",
         "ofGross": "of {{amount}}",
         "headingCount_one": "Overdue · {{count}} invoice",
-        "headingCount_other": "Overdue · {{count}} invoices"
+        "headingCount_other": "Overdue · {{count}} invoices",
+        "tableName": "Overdue invoices",
+        "colClient": "Client · invoice",
+        "colProject": "Project",
+        "colDue": "Due",
+        "colOverdue": "Overdue",
+        "colOutstanding": "Outstanding",
+        "colTotal": "Invoice total",
+        "daysShort_one": "{{count}} day",
+        "daysShort_other": "{{count}} days",
+        "outstandingTotal": "{{amount}} outstanding"
       },
       "waiting": {
         "draftsApprove_one": "{{count}} draft to approve",
@@ -218,7 +228,23 @@
       "supplier": "Group by: Supplier",
       "project": "Group by: Project"
     },
-    "invoiceAgeContext": "since supplier invoice date"
+    "invoiceAgeContext": "since supplier invoice date",
+    "ordersToReceive": {
+      "title": "Purchase orders to receive",
+      "colOrder": "Purchase order · Supplier",
+      "colAction": "Action",
+      "receive": "Receive",
+      "open": "Open",
+      "receiveOrder": "Receive {{number}}",
+      "openOrder": "Open {{number}}",
+      "none": "Nothing is waiting to be received.",
+      "showing": "Showing {{shown}} of {{total}}",
+      "openReceiving": "Open receiving"
+    },
+    "receivablesByAge": "Receivables by age",
+    "receivablesByAgeCaption": "Days past the due date, tax included",
+    "payablesByAge": "Payables by age",
+    "payablesByAgeCaption": "Days since the supplier invoice was recorded or last updated"
   },
   "nav": {
     "finance": "Finance",

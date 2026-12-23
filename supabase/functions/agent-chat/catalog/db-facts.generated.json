@@ -51255,6 +51255,21 @@
     },
     {
       "schema": "public",
+      "name": "list_orders_to_receive",
+      "arguments": "p_limit integer DEFAULT 5",
+      "argumentNames": [
+        "p_limit",
+        "id",
+        "number",
+        "title",
+        "project_name",
+        "supplier_name",
+        "total_count"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "list_receiving_orders",
       "arguments": "",
       "argumentNames": null,
