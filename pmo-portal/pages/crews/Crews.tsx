@@ -57,7 +57,7 @@ const CrewsPage: React.FC = () => {
     ...(rateOffered ? [{ value: 'rate' as View, label: t('crews:tabs.rate', 'Attendance rate') }] : []),
   ];
   return (
-    <ListPage forceFrame
+    <ListPage forceFrame bodyInset={view !== 'crews'}
       title={t('crews:title', 'Crews')}
       countLine={view === 'crews' && crewCount !== undefined ? t('crews:countLine', { count: crewCount, defaultValue: '{{count}} crews' }) : undefined}
       sectionNavigation={<Tabs kind="section" items={tabs} value={view} onChange={(v) => setFilter('view', v === 'crews' ? '' : v)}

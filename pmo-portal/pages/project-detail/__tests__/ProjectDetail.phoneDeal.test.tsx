@@ -187,10 +187,10 @@ describe('#2421: the deal page at phone width', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('#2421: the page carries every menu once, and no two buttons share a name', async () => {
+  it('#2421: the page has one menu', async () => {
     await renderPhone();
     const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '').filter((n) => /actions/i.test(n));
-    expect(new Set(names).size).toBe(names.length);
+    expect(names).toEqual(['Project actions']);
   });
 
   it('#2421: the stage is read once on the phone band', async () => {
@@ -200,7 +200,7 @@ describe('#2421: the deal page at phone width', () => {
 
   it('#2421: Mark lost is tapped from the phone menu and asks for a reason', async () => {
     await renderPhone();
-    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: /Mark lost/i }));
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
   });
@@ -210,9 +210,8 @@ describe('#2421: one Bahasa term for the More actions menu', () => {
   it('#2421: every "More actions" string in Bahasa is the same words', async () => {
     const read = async (ns: string) => (await import(`../../../public/locales/id/${ns}.json`)).default;
     const common = await read('common');
-    const project = await read('project');
     const finance = await read('finance');
-    const terms = new Set([common.uxs14.moreActions, project.projectDetail.pipeline.moreActions, finance.receivables.moreActions]);
+    const terms = new Set([common.uxs14.moreActions, finance.receivables.moreActions]);
     expect([...terms]).toEqual(['Tindakan lainnya']);
   });
 });

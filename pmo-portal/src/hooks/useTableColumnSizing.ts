@@ -24,6 +24,9 @@ export function columnDefaultSize(column: ColumnSizeConfig): number | undefined 
   return column.size ?? (column.kind === 'primary' ? 320 : column.kind === 'status' ? 140 : undefined);
 }
 
+/** A stored width under this is damaged: no header fits in it. */
+const NARROWEST = 40;
+
 export function readColumnSizing(
   tableId: string | undefined,
   userId: string | undefined,
@@ -40,9 +43,9 @@ export function readColumnSizing(
       Object.entries(value).flatMap(([key, width]) => {
         const column = known.get(key);
         if (!column || typeof width !== 'number' || !Number.isFinite(width)) return [];
-        const min = columnMinSize(column) ?? 20;
+        // The table measures its text, so a person can hold a column narrower than its declared minimum. That width stays.
         const max = columnMaxSize(column) ?? 900;
-        return [[key, Math.min(max, Math.max(min, width))]];
+        return [[key, Math.min(max, width < NARROWEST ? columnMinSize(column) ?? NARROWEST : width)]];
       }),
     );
   } catch {

@@ -62,7 +62,7 @@ const CrewPunctuality: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="hidden max-[920px]:block"><BackBar label={t('title', 'Site reports')} onBack={() => navigate('/site-reports')} /></div>
-      <ListPage forceFrame title={t('crews.title', 'Crews on time')} help={t('crews.help', 'Counts the days each crew recorded the work-start checkpoint within its target time. The share is a count of days, never an average of minutes.')}>
+      <ListPage forceFrame bodyInset={false} title={t('crews.title', 'Crews on time')} help={t('crews.help', 'Counts the days each crew recorded the work-start checkpoint within its target time. The share is a count of days, never an average of minutes.')}>
       <div className="space-y-6 p-3">
       <div className="flex flex-wrap items-end gap-3">
         <DateField label={t('crews.from', 'From')} value={from} onChange={setFrom} max={to || undefined} />

@@ -1558,12 +1558,20 @@ describe('ProjectBudget Archived version actions', () => {
 // ---------------------------------------------------------------------------
 describe('ProjectBudget line-item add form (Draft)', () => {
   it('AC-CAT-007: keeps positioned input labels inside the editor scrolling region', async () => {
+    // Loaded here, not at the top: a test above checks that opening the page does not load the editor.
+    await import('./project-budget/BudgetLineItemEditor');
     budgetState.data = 0;
     versionsState.data = [draftVersion];
     renderPage();
-    await userEvent.click(screen.getByText(/\+ Add line item/i));
-    const scrollRegion = screen.getByRole('combobox', { name: 'Line item category' }).closest('table')!.parentElement;
-    expect(scrollRegion).toHaveClass('relative', 'overflow-x-auto');
+    await userEvent.click(await screen.findByText(/\+ Add line item/i));
+    const table = screen.getByRole('combobox', { name: 'Line item category' }).closest('table')!;
+    // The grid scrolls one element further out than the positioned frame around its table. A hidden label is placed
+    // against that frame, so the scrolling region outside it still clips the label.
+    const frame = table.parentElement!;
+    expect(frame).toHaveClass('relative');
+    const scrollRegion = frame.parentElement;
+    expect(scrollRegion).toBe(table.closest('[data-testid="dt-table-branch"]'));
+    expect(scrollRegion).toHaveClass('overflow-x-auto');
   });
 
   it('AC-CAT-005: the Bahasa picker uses Biaya khusus but saves the canonical enum value', async () => {

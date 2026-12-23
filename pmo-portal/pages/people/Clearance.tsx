@@ -24,7 +24,7 @@ const ClearancePage: React.FC = () => {
     );
   }
   return (
-    <ListPage forceFrame title={t('clearance.title', 'Clearance')}>
+    <ListPage forceFrame bodyInset={false} title={t('clearance.title', 'Clearance')}>
       <Clearance />
     </ListPage>
   );

@@ -33,4 +33,9 @@ describe('the library grid keeps its cells when the screen passes new columns', 
     expect(box).toHaveAttribute('aria-checked', 'false');
     expect(document.activeElement).toBe(box);
   });
+
+  it('keeps the sticky header and pinned cells in the table\'s own layer, under a form bar on the page', () => {
+    render(<Picker />);
+    expect(screen.getByRole('table').closest('[data-slot=data-grid-table-viewport]')).toHaveClass('isolate');
+  });
 });

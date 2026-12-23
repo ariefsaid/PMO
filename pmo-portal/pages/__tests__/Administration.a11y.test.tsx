@@ -205,7 +205,11 @@ afterEach(() => {
 });
 
 // Each section's panel is its own chunk (#3243): warm them so the a11y waits measure the shell.
-beforeAll(() => warmAdministrationPanels(['users', 'integrations', 'accounting', 'credits', 'usage', 'features']));
+// The account maps are a second chunk inside the accounting panel.
+beforeAll(async () => {
+  await warmAdministrationPanels(['users', 'integrations', 'accounting', 'credits', 'usage', 'features']);
+  await import('../admin/panels/AccountingLater');
+});
 
 beforeEach(() => {
   isOperatorState.value = false;

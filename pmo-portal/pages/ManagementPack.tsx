@@ -633,6 +633,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     <ListPage
       dashboard={!embedded}
       forceFrame={!embedded}
+      bodyInset={false}
       summary={!embedded ? reportFigures : undefined}
       title={embedded
         ? t('finance:area.reportTitle', 'Revenue by project and month')

@@ -59,7 +59,8 @@ describe('DataTable hierarchy contract', () => {
     const table = screen.getByRole('table');
     const headings = within(table).getAllByRole('rowheader');
     expect(headings.map((heading) => heading.textContent)).toEqual(['Ledger USD', 'Ledger EUREUR has no rows', 'Ledger IDR']);
-    expect(headings[0]).toHaveAttribute('colspan', String(columns.length));
+    // Every track of the table: its columns and the grid's own filler track.
+    expect(headings[0]).toHaveAttribute('colspan', String(table.querySelectorAll('col').length));
     expect(within(table).getByRole('button', { name: 'Ledger USD' })).toHaveAttribute('aria-expanded', 'true');
   });
 

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ListPage, type ListPageProps } from './ListPage';
 import { axeViolations } from '../__tests__/axe';
 
@@ -351,10 +352,22 @@ describe('ListPage template', () => {
 
     it('draws the figure strip after a phone list as one line per figure, label left and value right', () => {
       phoneOn();
-      renderPage({ phoneSummaryAfterList: true, summary: { exceptions: [{ key: 'a', label: 'Late', value: 5, sub: 'of 16' }, { key: 'b', label: 'Billed', value: 'Rp 687 jt', sub: 'of 16' }] } });
+      renderPage({ summary: { exceptions: [{ key: 'a', label: 'Late', value: 5, sub: 'of 16' }, { key: 'b', label: 'Billed', value: 'Rp 687 jt', sub: 'of 16' }] } });
       const band = screen.getByTestId('list-figure-band');
       expect(band).toHaveAttribute('data-phone-rows', 'true');
       expect(band.textContent).toContain('Late');
+    });
+
+    it('puts the figures after the list on a phone inside a record tab too', () => {
+      phoneOn();
+      render(<ListPage title="Orders" embedded summary={{ exceptions: [{ key: 'a', label: 'Late', value: 5 }] }}><p>First order</p></ListPage>);
+      const list = screen.getByText('First order');
+      expect(list.compareDocumentPosition(screen.getByTestId('list-figure-band')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('starts the loading bars inside the card, not on its border', () => {
+      const { container } = render(<ListPage title="Orders" searchConfig={{ value: '', onChange: () => {}, ariaLabel: 'Search orders' }}><ListState variant="loading" shape="table" /></ListPage>);
+      expect(container.querySelector('[data-loading-feedback]')).toHaveClass('px-3');
     });
   });
 });

@@ -184,8 +184,8 @@ describe('#879: project tabs keep focus on arrow keys (WCAG 2.4.3)', () => {
 
     fireEvent.keyDown(overviewTab, { key: 'ArrowRight' });
 
-    // Focus moved to the NEXT tab (the work orders, #2805) — not to the main content, not stuck on the old tab.
-    const nextTab = screen.getByRole('tab', { name: 'Work order' });
+    // Focus moved to the NEXT tab (Tasks) — not to the main content, not stuck on the old tab.
+    const nextTab = screen.getByRole('tab', { name: /^Tasks/ });
     await waitFor(() => expect(nextTab).toHaveAttribute('aria-selected', 'true'), { timeout: 10000 });
     expect(nextTab).toHaveFocus();
     expect(nextTab).toHaveAttribute('aria-selected', 'true');
@@ -194,12 +194,12 @@ describe('#879: project tabs keep focus on arrow keys (WCAG 2.4.3)', () => {
     // The URL followed the tab switch (tab lives in the route param).
   });
 
-  it('AC #879: ArrowLeft walks back up the tab bar (Overview ← after one step left from the work orders)', async () => {
-    await renderAs('Admin', '/projects/p1/orders');
-    const ordersTab = screen.getByRole('tab', { name: 'Work order' });
-    ordersTab.focus();
+  it('AC #879: ArrowLeft walks back up the tab bar (Overview ← after one step left from Tasks)', async () => {
+    await renderAs('Admin', '/projects/p1/tasks');
+    const tasksTab = screen.getByRole('tab', { name: /^Tasks/ });
+    tasksTab.focus();
 
-    fireEvent.keyDown(ordersTab, { key: 'ArrowLeft' });
+    fireEvent.keyDown(tasksTab, { key: 'ArrowLeft' });
 
     const overviewTab = screen.getByRole('tab', { name: 'Overview' });
     await waitFor(() => expect(overviewTab).toHaveAttribute('aria-selected', 'true'), { timeout: 10000 });

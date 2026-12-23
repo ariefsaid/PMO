@@ -28,6 +28,9 @@ import { ContextCard } from './widgets/ContextCard';
 import { RecordsTable } from './widgets/RecordsTable';
 import { BahasaProvider } from '@/test/bahasa';
 
+/** The shared table's own labels live in the `ui` catalogue, which the app loads with the table. */
+const UI = ['ui'];
+
 const listThreads = vi.fn();
 vi.mock('@/src/lib/db/agentThreads', () => ({ listAgentThreads: (...a: unknown[]) => listThreads(...a) }));
 vi.mock('@/src/lib/db/agentEvents', () => ({
@@ -111,14 +114,14 @@ function runtimeWith(events: AgentEvent[]): AgentRuntime {
 }
 function renderPanel(runtime: AgentRuntime) {
   return render(
-    <BahasaProvider>
+    <BahasaProvider namespaces={UI}>
       <AgentRuntimeContext.Provider value={{ runtime, open: true, openPanel: () => {}, closePanel: () => {}, togglePanel: () => {} }}>
         <MemoryRouter><AssistantPanel /></MemoryRouter>
       </AgentRuntimeContext.Provider>
     </BahasaProvider>,
   );
 }
-const inBahasa = (ui: React.ReactElement) => render(<BahasaProvider><MemoryRouter>{ui}</MemoryRouter></BahasaProvider>);
+const inBahasa = (ui: React.ReactElement) => render(<BahasaProvider namespaces={UI}><MemoryRouter>{ui}</MemoryRouter></BahasaProvider>);
 
 const THREADS = [
   { id: 't1', title: 'Proyek terlambat', scope: { type: 'project', id: 'p', label: 'Proyek A' }, pinned_at: '2026-01-01', latestRunId: 'r1' },

@@ -890,7 +890,6 @@ const ProcurementDetails: React.FC = () => {
     <RecordShell
       headerCard
       parentInBreadcrumb
-      backOnPhone
       trail={trail}
       header={<RecordHeader panelInset name={p.title} status={<ProcurementStatusPill status={p.status} />} meta={<>{p.code && <span className="record-id">{p.code} </span>}{maySeePrices ? p.vendor?.name : null}{' '}<time dateTime={p.updated_at}>{t('ui:recordShell.updated', 'Updated {{when}}', { when: formatRelativeTime(p.updated_at) })}</time></>}>
         {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} hideSupplierName={!maySeePrices} />}
@@ -999,7 +998,6 @@ const ProcurementDetails: React.FC = () => {
         actions and the notes that gate them; the tabs directly under it; every section a panel on the same inset. */}
     <RecordShell
       parentInBreadcrumb
-      backOnPhone
       trail={trail}
       header={procurementHeader}
       headerCard

@@ -14,7 +14,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTable, type CellContext, type ColumnDef, type SortingState, type Updater } from '@tanstack/react-table';
-import { ChevronRightIcon, EllipsisIcon, FolderIcon, PlusIcon } from 'lucide-react';
+import { ChevronRightIcon, EllipsisIcon, FolderIcon, PlusIcon, XIcon, HandIcon, LockIcon } from 'lucide-react';
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
 import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
@@ -30,6 +30,7 @@ import { daysLate, outlineRows, shownStatus } from './taskViewModel';
 import type { TaskColumn, TaskTreeView } from './TaskList';
 import { ProgressMark } from './TaskRollupCells';
 import { TaskRowStack } from '@/src/components/tasks/TaskRowStack';
+import { BlockedHeading, DragGrip, RowPressHandle, TaskListDnd } from './TaskListDnd';
 
 /** One entry of a row's ⋯ menu. */
 export interface TaskRowMenuItem { label: string; onClick: () => void; danger?: boolean; disabled?: boolean }
@@ -40,6 +41,17 @@ export interface TaskSelection {
   rowLabel?: (task: ProjectTabTask) => string;
 }
 export interface TaskSort { key: string; dir: 'asc' | 'desc' }
+/** #3707: present only for a person who may reorder. The drop and its save belong to the caller. */
+export interface TaskReorder {
+  placeOf: (id: string) => string | undefined;
+  onDrop: (id: string, anchorId: string, edge: 'before' | 'after') => void;
+  savingId: string | null;
+  /** The task whose last save was refused: its row shows the soft danger surface. */
+  failedId?: string | null;
+  /** Who the phone hint is remembered for. */
+  userId: string | null;
+  onUseManualOrder: () => void;
+}
 
 interface MilestoneGroupedListProps {
   milestones: MilestoneWithProgress[];
@@ -65,8 +77,14 @@ interface MilestoneGroupedListProps {
   hiddenColumns?: ReadonlySet<string>;
   sort?: TaskSort;
   onSort?: (key: string) => void;
+  reorder?: TaskReorder;
 }
 
+const ROW_STATE_CLASSES = [
+  'data-[row-status=new]:bg-transparent data-[row-status=new]:ring-2 data-[row-status=new]:ring-inset data-[row-status=new]:ring-primary/40',
+  'data-[row-status=dirty]:bg-destructive/10',
+  'data-[drag-origin]:outline-dashed data-[drag-origin]:outline-2 data-[drag-origin]:-outline-offset-2 data-[drag-origin]:outline-border data-[drag-origin]:[&>td>*]:invisible',
+].join(' ');
 const EMPTY_ROLLUPS = new Map<string, TaskRollup>();
 const EMPTY_GROUPS: TaskGroupRow[] = [];
 const EMPTY_LABELS: ReadonlyMap<string, string> = new Map();
@@ -223,6 +241,8 @@ interface GridLive {
   phoneIndent: (task: ProjectTabTask) => number;
   selectAllLabel: string;
   rowActionsLabel: string;
+  /** A phone drags from a long press on the name cell, so that cell carries the drag handle. */
+  pressToDrag: boolean;
 }
 const GridLiveContext = createContext<GridLive | null>(null);
 const useGridLive = () => useContext(GridLiveContext)!;
@@ -257,15 +277,19 @@ const SelectCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({
 };
 
 const TaskCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({ row, column }) => {
-  const { cellsByKey, phoneDetail, phoneIndent } = useGridLive();
+  const { cellsByKey, phoneDetail, phoneIndent, pressToDrag } = useGridLive();
   if (row.original.kind !== 'task') return null;
   const { task } = row.original;
   const own = cellsByKey.get(column.id)?.(task);
   if (!phoneDetail.length || column.id !== 'name') return <>{own}</>;
-  return <TaskRowStack name={own} indent={phoneIndent(task)}>
+  const stack = <TaskRowStack name={own} indent={phoneIndent(task)}>
     {phoneDetail.map((cell, i) => <React.Fragment key={i}>{cell(task)}</React.Fragment>)}
   </TaskRowStack>;
+  return pressToDrag ? <RowPressHandle taskId={task.id}>{stack}</RowPressHandle> : stack;
 };
+
+const GripCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({ row }) =>
+  row.original.kind === 'task' ? <DragGrip taskId={row.original.task.id} /> : null;
 
 const ActionsCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({ row }) => {
   const { rowMenu, rowActionsLabel } = useGridLive();
@@ -293,6 +317,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
   hiddenColumns = EMPTY_HIDDEN,
   sort,
   onSort,
+  reorder,
 }) => {
   const { t } = useTranslation('project');
   const phone = useIsPhone();
@@ -543,10 +568,21 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
     },
     selectAllLabel: t('projectDetail.tasks.selectAll', 'Select all tasks'),
     rowActionsLabel: t('table.rowActions', 'Row actions'),
-  }), [onSelect, outline.depths, phoneDetail, rollups, rowLabel, rowMenu, rows, selectedIds, shownColumns, t]);
+    pressToDrag: !!reorder && phone,
+  }), [onSelect, outline.depths, phone, phoneDetail, reorder, rollups, rowLabel, rowMenu, rows, selectedIds, shownColumns, t]);
   // The column structure only: headers and sizes. Every cell reads its live state from GridLiveContext.
   const columnShape = shownColumns.map((c) => `${c.sortKey ?? c.key}:${c.header}:${c.size ?? ''}:${c.kind ?? ''}:${c.sortValue ? 1 : 0}`).join('|');
-  const columns = useMemo<ColumnDef<DataGridFeatures, GridRow>[]>(() => [
+  const showGrip = !!reorder && !phone;
+  const columns = useMemo<ColumnDef<DataGridFeatures, GridRow>[]>(() => {
+    const orderLabel = t('projectDetail.tasks.reorder.columnHeader', 'Order');
+    const grip: ColumnDef<DataGridFeatures, GridRow> = {
+      id: 'drag', size: 48, enableSorting: false, enableResizing: false,
+      meta: { headerTitle: orderLabel },
+      header: () => <span className="sr-only">{orderLabel}</span>,
+      cell: GripCell,
+    };
+    return [
+    ...(showGrip ? [grip] : []),
     {
       id: 'select', size: phone ? 44 : 40, enableSorting: false, enableResizing: false,
       meta: { headerTitle: t('projectDetail.tasks.selectAll', 'Select all tasks') },
@@ -556,8 +592,11 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
     ...shownColumns.map((c): ColumnDef<DataGridFeatures, GridRow> => ({
       id: c.sortKey ?? c.key,
       // A fixed-width grid shares its width in proportion to these sizes, so on a phone the name's size is
-      // the card's inner width (358 at 390) less the select and actions columns: the other two keep theirs.
-      size: phone ? 262 : c.size ?? 240,
+      // the narrowest card's inner width (on a project: 48 less than the screen) less the select and actions columns
+      // (96). A wider size pushes the row actions past the card's edge.
+      size: phone ? Math.max(160, window.innerWidth - 144) : c.size ?? 240,
+      // A column the table cannot read a value from cannot sort, so the sort value is its accessor.
+      accessorFn: (r: GridRow) => (r.kind === 'task' ? c.sortValue?.(r.task) ?? null : null),
       enableSorting: !!onSort && !!c.sortValue,
       enableResizing: false,
       meta: { headerTitle: c.header, headerMenu: false, ...(c.kind === 'primary' ? { fillWidth: true } : {}) },
@@ -571,8 +610,9 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
       cell: ActionsCell,
     },
   // Keyed on the shape so a data change never rebuilds (and remounts) the cells.
+    ];
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [columnShape, onSort, phone, t]);
+  }, [columnShape, onSort, phone, showGrip, t]);
 
   const sorting = useMemo<SortingState>(() => (sort ? [{ id: sort.key, desc: sort.dir === 'desc' }] : []), [sort]);
   const onSortingChange = useCallback((updater: Updater<SortingState>) => {
@@ -592,15 +632,18 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
     onSortingChange,
   });
 
-  return <GridLiveContext.Provider value={live}><DataGrid
+  // A saving row takes the ring a saving card has; a refused one takes the soft danger surface. The origin of a held row is a dashed slot.
+  const rowStatus = useCallback((r: GridRow) => r.kind !== 'task' ? undefined : r.id === reorder?.savingId ? 'new' as const : r.id === reorder?.failedId ? 'dirty' as const : undefined, [reorder?.failedId, reorder?.savingId]);
+  const grid = <DataGrid
     table={table}
     recordCount={taskCount}
     tableLabel={t('projectDetail.tasks.listAriaLabel', 'Project tasks')}
     emptyMessage={t('projectDetail.tasks.filteredEmptyTitle', 'No tasks match these filters')}
     onRowClick={(r: GridRow) => { if (r.kind === 'task') onActivate(r.task); }}
-    renderFullWidthRow={(r: GridRow) => (r.kind === 'section' ? sectionHeading(r.section) : undefined)}
+    renderFullWidthRow={(r: GridRow) => (r.kind === 'section' ? (reorder ? <BlockedHeading id={r.id}>{sectionHeading(r.section)}</BlockedHeading> : sectionHeading(r.section)) : undefined)}
     tableLayout={{ dense: true, headerBackground: true, headerBorder: true, headerSticky: rowWindow.enabled, rowBorder: true, width: 'fixed' }}
-    tableClassNames={{ fullWidthCell: 'bg-muted/40' }}
+    getRowStatus={reorder ? rowStatus : undefined}
+    tableClassNames={{ fullWidthCell: 'bg-muted/40', bodyRow: ROW_STATE_CLASSES }}
   >
     <div ref={rowWindow.viewport} data-testid="task-grid-viewport" onScroll={rowWindow.onScroll}
       role={rowWindow.enabled ? 'region' : undefined} tabIndex={rowWindow.enabled ? 0 : undefined}
@@ -608,7 +651,29 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
       className="w-full overflow-x-auto" style={rowWindow.enabled ? { maxHeight: 'max(20rem, calc(100dvh - 14rem))', overflowY: 'auto' } : undefined}>
       <DataGridTable topSpacerHeight={rowWindow.top} bottomSpacerHeight={rowWindow.bottom} />
     </div>
-  </DataGrid></GridLiveContext.Provider>;
+  </DataGrid>;
+
+  const hintKey = `pmo.taskDragHint.${reorder?.userId ?? ''}`;
+  // The person is known only after the first draw, so the stored answer is read again when the key changes.
+  const [closedKey, setClosedKey] = useState<string | null>(null);
+  const hintGone = useMemo(() => { if (closedKey === hintKey) return true; try { return localStorage.getItem(hintKey) === '1'; } catch { return false; } }, [closedKey, hintKey]);
+  const closeHint = useCallback(() => { setClosedKey(hintKey); try { localStorage.setItem(hintKey, '1'); } catch { /* the hint then shows again next visit */ } }, [hintKey]);
+  const sortHeader = sort ? taskColumns.find((c) => (c.sortKey ?? c.key) === sort.key)?.header ?? sort.key : '';
+  const byId = useMemo(() => new Map(tasks.map((x) => [x.id, x])), [tasks]);
+  const dragged = useCallback((id: string, anchor: string, edge: 'before' | 'after') => { closeHint(); reorder?.onDrop(id, anchor, edge); }, [closeHint, reorder]);
+  return <GridLiveContext.Provider value={live}>
+    {reorder && sort && <div role="status" data-testid="task-drag-sort-notice" className="flex flex-wrap items-center gap-3 border-b bg-muted/40 px-3 py-2 text-sm">
+      <LockIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <span>{t('projectDetail.tasks.reorder.sortNotice', 'Dragging is off because the list is sorted by {{column}}.', { column: sortHeader })}</span>
+      <Button variant="outline" size="sm" onClick={reorder.onUseManualOrder}>{t('projectDetail.tasks.reorder.useManual', 'Use manual order')}</Button>
+    </div>}
+    {reorder && phone && !sort && !hintGone && <div data-testid="task-drag-hint" className="flex items-center gap-2 border-b bg-muted/40 ps-3 text-sm text-muted-foreground">
+      <HandIcon aria-hidden className="size-4 shrink-0" />
+      <span className="flex-1">{t('projectDetail.tasks.reorder.hint', 'Press and hold a task, then drag.')}</span>
+      <Button variant="ghost" size="icon-sm" className="size-11" aria-label={t('projectDetail.tasks.reorder.hintClose', 'Close hint')} onClick={closeHint}><XIcon aria-hidden /></Button>
+    </div>}
+    {reorder ? <TaskListDnd placeOf={reorder.placeOf} taskOf={(id) => byId.get(id)} onDrop={dragged} savingId={reorder.savingId} dragOn={!sort}>{grid}</TaskListDnd> : grid}
+  </GridLiveContext.Provider>;
 };
 
 /**

@@ -255,6 +255,7 @@ const WorkInHand: React.FC = () => {
   const frame = (body: React.ReactNode, summary?: { tiles: StatTile[] }) => (
     <ListPage
       forceFrame
+      bodyInset={false}
       title={isProjectManager ? t('titleManaged', 'My work in hand') : t('title', 'Work in hand')}
       countLine={facts ? t(facts.truncated ? 'table.loadedCount' : 'table.count', {
         count: rows.filter((row) => row.state === 'figures').length,
