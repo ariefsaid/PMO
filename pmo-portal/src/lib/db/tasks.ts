@@ -12,17 +12,19 @@ export type TaskStatus = Enums<'task_status'>;
 export type TaskPriority = Enums<'task_priority'>;
 export type TaskDependencyRow = Tables<'task_dependencies'>;
 
-type FullReadOnlyColumns = 'crew_tool_report_id' | 'section_id' | 'source_updated_at';
+type FullReadOnlyColumns = 'crew_tool_report_id' | 'section_id' | 'source_updated_at' | 'sort_order';
 
 /** The project tab shares task components with full reads but omits three source fields. */
 export type ProjectTabTask = Omit<TaskRow, FullReadOnlyColumns> & {
+  /** Manual position (3045). Only the project tab reads it; null or absent = not placed by hand. */
+  sort_order?: number | null;
   assignee: { id: string; full_name: string } | null;
   task_group?: Pick<Tables<'task_groups'>, 'milestone_id' | 'archived_at'> | null;
   /** The task_dependencies rows where this task depends on another (task_id = this row). */
   dependencies: { depends_on_id: string }[];
 };
 
-export type TaskWithRefs = ProjectTabTask & TaskRow;
+export type TaskWithRefs = ProjectTabTask & Omit<TaskRow, 'sort_order'>;
 
 /** The fields a create form supplies. org_id is NEVER among them — RLS stamps it. */
 export interface TaskInput {

@@ -20881,7 +20881,6 @@ export type Database = {
         }
         Relationships: []
       }
-      reorder_tasks: { Args: { p_ids: string[] }; Returns: number }
       request_rate_counters: {
         Row: {
           bucket_key: string
@@ -39575,6 +39574,7 @@ export type Database = {
         Args: { p_ids: string[] }
         Returns: undefined
       }
+      reorder_tasks: { Args: { p_ids: string[] }; Returns: number }
       replace_connect_proposals: {
         Args: {
           p_kind: string
