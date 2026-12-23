@@ -72,7 +72,7 @@ test('JOB-A10 the executive asks which work orders are over plan and the assista
   const sources = panel.getByRole('group', { name: 'Sources' });
   await expect(sources).toBeVisible();
   await expect(sources.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
-  await expect(sources.getByRole('link', { name: /Orders|Work orders|SPK/ })).toHaveAttribute('href', '/work-orders');
+  await expect(sources.getByRole('link', { name: 'Work order', exact: true })).toHaveAttribute('href', '/work-orders');
   await expect(sources.getByText('Absence reports')).toBeVisible();
   await expect(sources.getByRole('link', { name: 'Absence reports' })).toHaveCount(0);
   await expect(sources).not.toContainText('number, title');
