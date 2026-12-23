@@ -55,6 +55,8 @@ interface DataTableMobileCardProps<Row> {
   selectionLabel: (row: Row, primaryColumn?: Column<Row>) => string;
   mobileCardTitle?: (row: Row) => React.ReactNode;
   mobileCardDetails?: (row: Row) => React.ReactNode;
+  rowExpander?: (row: Row) => React.ReactNode;
+  rowDetail?: (row: Row, card: boolean) => React.ReactNode;
   cardValuesEnd?: boolean;
   cardFootColumn?: string;
   /** Cards: pin the row menu in the card's top-right corner so it adds no height; the first line leaves room for it. Default off. */
@@ -88,6 +90,8 @@ function mobileCardPropsEqual<Row>(a: Readonly<DataTableMobileCardProps<Row>>, b
     && a.canActivate === b.canActivate
     && Boolean(a.onActivate) === Boolean(b.onActivate)
     && Boolean(a.rowMenu) === Boolean(b.rowMenu)
+    && Boolean(a.rowExpander) === Boolean(b.rowExpander)
+    && Boolean(a.rowDetail) === Boolean(b.rowDetail)
     && a.onRowMenuOpenChange === b.onRowMenuOpenChange
     && Boolean(a.selection) === Boolean(b.selection);
 }
@@ -111,6 +115,8 @@ function DataTableMobileCardInner<Row>({
   selectionLabel,
   mobileCardTitle,
   mobileCardDetails,
+  rowExpander,
+  rowDetail,
   cardValuesEnd,
   cardFootColumn,
   cardMenuCorner,
@@ -190,6 +196,7 @@ function DataTableMobileCardInner<Row>({
             </LeadSlot>
           </div>
         </div>
+        {rowExpander && <div className="shrink-0">{rowExpander(row)}</div>}
         {/* rowMenu ⋯ — top-right of the card, .touch-target for ≥44px on coarse pointer */}
         {hasMenu && menuItems.length > 0 && (
           <div className={cn('shrink-0', cardMenuCorner && 'absolute end-1 top-1')}>
@@ -238,6 +245,7 @@ function DataTableMobileCardInner<Row>({
           })}
         </dl>
       )}
+      {rowDetail?.(row, true)}
       {/* The foot column as one bounded line under the card body (#3403): its own edge, off the
           card's centre, so the record's tap area stays the card and the cell's own control (a
           linked work-order number) stays clearly its own target. */}
@@ -281,6 +289,8 @@ export interface DataTableMobileProps<Row> {
   totals?: Array<{ key: string; label: React.ReactNode; values?: Record<string, React.ReactNode> }>;
   mobileCardTitle?: (row: Row) => React.ReactNode;
   mobileCardDetails?: (row: Row) => React.ReactNode;
+  rowExpander?: (row: Row) => React.ReactNode;
+  rowDetail?: (row: Row, card: boolean) => React.ReactNode;
   cardValuesEnd?: boolean;
   cardFootColumn?: string;
   /** Cards: pin the row menu in the card's top-right corner so it adds no height; the first line leaves room for it. Default off. */
@@ -314,6 +324,8 @@ export function DataTableMobile<Row>({
   totals,
   mobileCardTitle,
   mobileCardDetails,
+  rowExpander,
+  rowDetail,
   cardValuesEnd,
   cardFootColumn,
   cardMenuCorner,
@@ -401,6 +413,8 @@ export function DataTableMobile<Row>({
               contentKey={rowContentKey(modelRow.original, { onActivate, rowHref, rowMenu, accessibleRowLabel, selectionLabel, rowTarget }, columns[0])}
               mobileCardTitle={mobileCardTitle}
               mobileCardDetails={mobileCardDetails}
+              rowExpander={rowExpander}
+              rowDetail={rowDetail}
               cardValuesEnd={cardValuesEnd}
               cardFootColumn={cardFootColumn}
               cardMenuCorner={cardMenuCorner}
