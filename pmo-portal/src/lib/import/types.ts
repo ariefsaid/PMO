@@ -193,6 +193,8 @@ export interface MatchExisting {
 export interface ParsedSheet {
   headers: string[];
   rows: string[][];
+  /** Parallel to `rows`: true where the cell was text in the file (every pasted or CSV cell; an .xlsx text cell, not a number cell). Absent = none known to be text. */
+  textCells?: boolean[][];
   /** The second worksheet (`extraSheet`), when the descriptor reads one and the file has it. */
   extra?: { headers: string[]; rows: string[][] };
   /** The template marker stored in the workbook's properties, when the file came from a downloaded template. */

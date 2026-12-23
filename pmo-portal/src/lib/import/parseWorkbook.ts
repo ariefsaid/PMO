@@ -13,18 +13,22 @@ export async function parseWorkbook(buf: ArrayBuffer, maxRows: number = MAX_IMPO
   const grid = await readWorkbookGrid(buf, { maxRows: preflightRows, maxColumns: 100 });
   const headers = (grid.rows[0] ?? []).map(cell => cell.text);
   const rows: string[][] = [];
+  const textCells: boolean[][] = [];
   for (const row of grid.rows.slice(1)) {
     const cells = headers.map((_, index) => {
       const cell = row[index];
       return cell?.value instanceof Date && !Number.isNaN(cell.value.getTime()) ? cell.value.toISOString().slice(0, 10) : cell?.text ?? '';
     });
-    if (cells.some(value => value !== '')) rows.push(cells);
+    if (cells.some(value => value !== '')) {
+      rows.push(cells);
+      textCells.push(headers.map((_, index) => typeof row[index]?.value === 'string'));
+    }
   }
   if (rows.length === 0) throw new ImportParseError('empty', 'The sheet has no data rows to import.');
   if (rows.length > maxRows) {
     throw new ImportParseError('too_many_rows', `Too many rows: ${rows.length}. Import at most ${maxRows} rows at a time.`);
   }
-  return { headers, rows, templateMarker: grid.marker ?? null };
+  return { headers, rows, textCells, templateMarker: grid.marker ?? null };
 }
 
 /**

@@ -18,6 +18,7 @@ import { buildFailedRowsWorkbook } from '@/src/lib/import/failedRowsFile';
 import { buildTemplateWorkbook } from '@/src/lib/import/templateFile';
 import { triggerBlobDownload } from '@/src/lib/download';
 import { useImportWizard, type WizardStep } from './useImportWizard';
+import { NumberReadingQuestion, useNumberReadingWords } from './NumberReadingQuestion';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import type { TFunction } from 'i18next';
 
@@ -252,8 +253,8 @@ export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: I
                     variant="primary"
                     size="sm"
                     onClick={() => void wiz.commit()}
-                    disabled={wiz.counts.valid === 0 || (descriptor.allOrNothing != null && (wiz.counts.invalid > 0 || wiz.alreadyCount > 0)) || wiz.existingStatus === 'loading' || (matchOf(descriptor) != null && wiz.existingStatus === 'failed')}
-                    aria-describedby={nothingNew(wiz) ? NOTHING_NEW_ID : undefined}
+                    disabled={wiz.numberReading.pending || wiz.counts.valid === 0 || (descriptor.allOrNothing != null && (wiz.counts.invalid > 0 || wiz.alreadyCount > 0)) || wiz.existingStatus === 'loading' || (matchOf(descriptor) != null && wiz.existingStatus === 'failed')}
+                    aria-describedby={wiz.numberReading.pending ? NUMBER_READING_BLOCKED_ID : nothingNew(wiz) ? NOTHING_NEW_ID : undefined}
                   >
                     {matchOf(descriptor) && wiz.existingStatus === 'ready' ? matchButtonLabel(t, wiz.matchCounts) : t('import:wizard.importButton', {
                       count: wiz.counts.valid,
@@ -292,6 +293,7 @@ export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: I
 type Wiz<Input> = ReturnType<typeof useImportWizard<Input>>;
 
 const NOTHING_NEW_ID = 'import-nothing-new';
+const NUMBER_READING_BLOCKED_ID = 'import-number-reading-blocked';
 
 /** What the confirm will do, in words: "Add 3 and update 12". Only adds or only updates drop the empty half; nothing at all keeps both halves ("Add 0 and update 0"). */
 function matchButtonLabel(t: TFunction, c: { added: number; updated: number }): string {
@@ -458,6 +460,7 @@ function MappingRow<Input>({
 const CHIP_VARIANT: StatusVariant = 'won';
 
 function PreviewStep<Input>({ wiz, descriptor }: { wiz: Wiz<Input>; descriptor: ImportDescriptor<Input> }) {
+  const numberWords = useNumberReadingWords();
   const { t, i18n } = useTranslation('import');
   const rows = wiz.parsed?.rows ?? [];
   // `hideInPreview` fields stay mapped + validated but hold no column (round A item 6: the import key is
@@ -588,6 +591,8 @@ function PreviewStep<Input>({ wiz, descriptor }: { wiz: Wiz<Input>; descriptor: 
           ? <b className="font-semibold">{t('import:match.summary', '{{added}} to add, {{updated}} to update', wiz.matchCounts)}</b>
           : <b className="font-semibold">{t('import:preview.validCount', '{{n}} valid', { n: wiz.counts.valid })}</b>}, {t('import:preview.invalidCount', '{{n}} invalid', { n: wiz.counts.invalid })}, {wiz.alreadyCount > 0 && <>{descriptor.matchExisting ? t('import:match.noChangeCount', '{{n}} no change', { n: wiz.alreadyCount }) : t('import:preview.alreadyCount', '{{n}} already there', { n: wiz.alreadyCount })}, </>}{t('import:preview.totalCount', '{{n}} total', { n: wiz.counts.total })}
       </p>
+      <NumberReadingQuestion state={wiz.numberReading} />
+      {wiz.numberReading.pending && <p role="status" id={NUMBER_READING_BLOCKED_ID} className="text-control text-foreground">{numberWords.blocked}</p>}
       {wiz.existingStatus === 'failed' && (
         <p role={descriptor.matchExisting ? 'alert' : 'status'} className="flex flex-wrap items-center gap-2 text-control text-muted-foreground">
           {descriptor.matchExisting?.unavailable ?? descriptor.existingKeys?.unavailable}

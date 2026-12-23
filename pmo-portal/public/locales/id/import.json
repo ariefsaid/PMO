@@ -446,5 +446,14 @@
       "scopeOver": "Lembar lingkup baris {{row}}: kuantitas {{qty}} melebihi baris kontrak ({{max}}).",
       "scopeTwice": "Lembar lingkup baris {{row}}: \"{{code}}\" muncul dua kali untuk perintah kerja ini."
     }
+  },
+  "numberReading": {
+    "count_other": "{{count}} angka di berkas ini punya titik dan tiga digit di belakangnya.",
+    "question": "{{example}} di berkas ini berarti",
+    "choose": "— Pilih cara baca —",
+    "thousands": "{{value}} (titik memisahkan ribuan)",
+    "decimal": "{{value}} (titik adalah tanda desimal)",
+    "blocked": "Pilih cara membaca angka bertitik sebelum mengimpor.",
+    "rowMarked": "{{example}} bisa dibaca dua cara. Pilih cara baca di atas."
   }
 }
