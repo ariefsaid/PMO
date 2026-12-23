@@ -44,7 +44,8 @@ test('AC-2421-1: on a phone the deal page has one More actions menu and the stag
   await signIn(page, 'exec@acme.test');
   await page.goto('/projects/' + PROJECT_ID);
 
-  await expect(page.getByRole('button', { name: 'More actions' })).toHaveCount(1);
+  // First content after a cold load: the stage menu needs the overview read, which a slow runner answers after 5 s.
+  await expect(page.getByRole('button', { name: 'More actions' })).toHaveCount(1, { timeout: 15_000 });
   // The stage reads once as the status pill; the journey's own step list is the only other place it appears.
   await expect(page.locator('xpath=//main//*[normalize-space(text())="Negotiation" and not(ancestor::li) and not(ancestor::*[@role="listitem"])]')).toHaveCount(1);
   await expect(page.getByText('Current stage')).toHaveCount(0);
