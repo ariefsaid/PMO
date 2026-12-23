@@ -1,7 +1,8 @@
 import { SaxesParser } from 'saxes';
 import { ImportParseError } from './types';
 
-export type WorkbookCell = { text: string; value: string | number | Date | null; formula: boolean };
+/** `isText`: the cell holds text, also when a formula or a formatted cell gives it (`value` is null for those). */
+export type WorkbookCell = { text: string; value: string | number | Date | null; formula: boolean; isText?: boolean };
 export type WorkbookGrid = { rows: WorkbookCell[][]; date1904: boolean; marker?: string | null };
 
 const MAX_EXPANDED_BYTES = 20 * 1024 * 1024;
@@ -233,7 +234,9 @@ export async function readWorkbookGrid(
           : typeof raw === 'string' || typeof raw === 'number'
             ? raw
             : null;
-      cells.push({ text: String(cell.text ?? '').trim(), value, formula });
+      const held = formula ? cell.result : raw;
+      const isText = typeof held === 'string' || (typeof held === 'object' && held !== null && ('richText' in held || 'hyperlink' in held));
+      cells.push({ text: String(cell.text ?? '').trim(), value, formula, isText });
     }
     rows.push(cells);
   }

@@ -61,6 +61,23 @@ describe('opening stock history: a dotted number in a text cell (#3698)', () => 
     expect(h.load.mock.calls[0][1][0]).toMatchObject({ quantity: '1250' });
   });
 
+  it('checks the file again when the answer changes, so the preview always shows the number that is saved', async () => {
+    h.sheet = { headers: HEADERS, rows: [['2026-01-10', 'WH-01', 'CEM-50', 'in', '1.250', '5', '']], textCells: [[true, true, true, true, true, true, true]] };
+    renderPage();
+    fireEvent.change(screen.getByLabelText(/Go-live date/), { target: { value: '2026-02-01' } });
+    await chooseFile();
+    const select = await screen.findByLabelText(/1\.250 in this file means/i);
+    await userEvent.selectOptions(select, 'thousands');
+    await waitFor(() => expect(h.preview).toHaveBeenCalledTimes(1));
+    await userEvent.selectOptions(select, 'decimal');
+    await waitFor(() => expect(h.preview).toHaveBeenCalledTimes(2));
+    expect(h.preview.mock.calls[1][1][0]).toMatchObject({ quantity: '1.250' });
+    await waitFor(() => expect(screen.getByTestId('opening-confirm')).toBeEnabled());
+    await userEvent.click(screen.getByTestId('opening-confirm'));
+    await waitFor(() => expect(h.load).toHaveBeenCalled());
+    expect(h.load.mock.calls[0][1][0]).toMatchObject({ quantity: '1.250' });
+  });
+
   it('draws no question block for a file with no dotted number', async () => {
     h.sheet = { headers: HEADERS, rows: [['2026-01-10', 'WH-01', 'CEM-50', 'in', '10', '5', '']], textCells: [[true, true, true, true, true, true, true]] };
     renderPage();

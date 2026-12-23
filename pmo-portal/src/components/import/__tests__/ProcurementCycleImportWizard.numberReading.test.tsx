@@ -27,7 +27,8 @@ describe('procurement cycle import: a dotted number in a text amount (#3698)', (
     vi.mocked(buildDryRunConflictReport).mockResolvedValue({ wouldCreate: 1, wouldSkip: 0, wouldCollide: 0 });
   });
 
-  it('asks once, marks the row, holds the import, and then shows and uses the chosen number', async () => {
+  it.each([['thousands', '$1,250.00', '1250'], ['decimal', '$1.25', '1.250']])('asks once, marks the row, holds the import, then shows and saves the number read as %s', async (reading, shown, saved) => {
+    vi.mocked(commitGroups).mockResolvedValue({ created: 1, failed: 0, cases: [] });
     vi.mocked(parseWorkbook).mockResolvedValue({ headers: HEADERS, rows: ROWS, textCells: ROWS.map((r) => r.map(() => true)) });
     const user = userEvent.setup();
     render(
@@ -45,11 +46,14 @@ describe('procurement cycle import: a dotted number in a text amount (#3698)', (
     expect(screen.getByText(/1\.250 can be read two ways/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^import \d+ record/i })).toBeDisabled();
 
-    await user.selectOptions(select, 'thousands');
+    await user.selectOptions(select, reading);
     await waitFor(() => expect(screen.queryByText(/1\.250 can be read two ways/i)).toBeNull());
-    expect(screen.getByText('$1,250.00')).toBeInTheDocument();
+    expect(screen.getByText(shown)).toBeInTheDocument();
     expect(screen.queryByText(/references changed/i)).toBeNull();
     await waitFor(() => expect(screen.getByRole('button', { name: /^import \d+ record/i })).toBeEnabled());
     expect(commitGroups).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: /^import \d+ record/i }));
+    await waitFor(() => expect(commitGroups).toHaveBeenCalled());
+    expect(JSON.stringify(vi.mocked(commitGroups).mock.calls[0][0])).toContain(`"amount":"${saved}"`);
   });
 });

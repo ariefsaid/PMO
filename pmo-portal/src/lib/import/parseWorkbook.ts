@@ -21,7 +21,7 @@ export async function parseWorkbook(buf: ArrayBuffer, maxRows: number = MAX_IMPO
     });
     if (cells.some(value => value !== '')) {
       rows.push(cells);
-      textCells.push(headers.map((_, index) => typeof row[index]?.value === 'string'));
+      textCells.push(headers.map((_, index) => row[index]?.isText === true));
     }
   }
   if (rows.length === 0) throw new ImportParseError('empty', 'The sheet has no data rows to import.');
@@ -50,7 +50,7 @@ export async function parseSecondSheet(buf: ArrayBuffer, maxRows: number = MAX_I
     const cells = headers.map((_, index) => row[index]?.text ?? '');
     if (cells.some((value) => value !== '')) {
       rows.push(cells);
-      textCells.push(headers.map((_, index) => typeof row[index]?.value === 'string'));
+      textCells.push(headers.map((_, index) => row[index]?.isText === true));
     }
   }
   if (rows.length > maxRows) throw new ImportParseError('too_many_rows', `Too many rows on the second sheet: ${rows.length}. At most ${maxRows}.`);

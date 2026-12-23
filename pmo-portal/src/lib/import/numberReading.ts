@@ -9,8 +9,8 @@ export type NumberReading = 'thousands' | 'decimal';
 export type TextCellMask = readonly (readonly boolean[])[] | undefined;
 
 // A leading zero ("0.250") has only the decimal reading, so it is not ambiguous.
-const AMBIGUOUS = /^-?[1-9]\d{0,2}\.\d{3}$/;
-const THOUSANDS_ONLY = /^-?[1-9]\d{0,2}(\.\d{3}){2,}$/;
+const AMBIGUOUS = /^[-+]?[1-9]\d{0,2}\.\d{3}$/;
+const THOUSANDS_ONLY = /^[-+]?[1-9]\d{0,2}(\.\d{3}){2,}$/;
 
 export const isAmbiguousNumberText = (text: string): boolean => AMBIGUOUS.test(text.trim());
 

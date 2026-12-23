@@ -107,7 +107,7 @@ const StockOpeningHistory: React.FC = () => {
 
   const ready = Boolean(file) && file!.problem === null && file!.clientErrors.length === 0 && !numberReading.pending && asOf !== '';
   const preview = useQuery({
-    queryKey: ['stock-opening-preview', orgId, file?.id, asOf],
+    queryKey: ['stock-opening-preview', orgId, file?.id, asOf, numberReading.reading],
     queryFn: () => repositories.stockOpening.preview(asOf, file?.rows ?? []),
     enabled: ready && canLoad,
     retry: false,

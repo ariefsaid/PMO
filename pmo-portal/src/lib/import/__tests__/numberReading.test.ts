@@ -5,7 +5,7 @@ const T = true;
 const F = false;
 
 describe('isAmbiguousNumberText', () => {
-  it.each(['1.250', '-1.250', '999.000', '12.345', ' 1.250 '])('%s has two readings', (s) => expect(isAmbiguousNumberText(s)).toBe(true));
+  it.each(['1.250', '-1.250', '+1.250', '999.000', '12.345', ' 1.250 '])('%s has two readings', (s) => expect(isAmbiguousNumberText(s)).toBe(true));
   it.each(['0.250', '1.25', '1250', '1.250.000', '1,5', '1.2500', '1234.567', ''])('%s has one reading or none', (s) => expect(isAmbiguousNumberText(s)).toBe(false));
 });
 
@@ -33,6 +33,9 @@ describe('applyNumberReading', () => {
   });
   it('reads decimal: the ambiguous cell stays, a multi-dot cell still has one reading', () => {
     expect(applyNumberReading(rows, mask, cols, 'decimal')).toEqual([['1.250', '1250000', '0.250', '1,5', '1250']]);
+  });
+  it('reads a plus sign the same way as a minus sign', () => {
+    expect(applyNumberReading([['+1.250', '-1.250', '+1.250.000']], [[T, T, T]], [0, 1, 2], 'thousands')).toEqual([['+1250', '-1250', '+1250000']]);
   });
   it('with no choice leaves the ambiguous cell as written', () => {
     expect(applyNumberReading(rows, mask, cols, null)[0][0]).toBe('1.250');
