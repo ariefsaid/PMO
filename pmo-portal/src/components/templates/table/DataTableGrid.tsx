@@ -599,6 +599,8 @@ export function DataTableGrid<Row>({
         '[&_tbody_th]:border-border/70 [&_td]:border-border/70 [&_tr]:border-border [&_thead_th]:h-10 [&_thead_th]:whitespace-nowrap [&_tbody_tr[data-row-id^=group]>*]:h-10',
         // One row height per table: two lines when the first cell carries a name and a second line, else one.
         columns.some((column) => column.kind === 'primary') ? '[&_tbody_tr:not([data-row-id^=group])>*]:h-14' : '[&_tbody_tr:not([data-row-id^=group])>*]:h-10',
+        // Whole-pixel lines keep whole-pixel rows. On a half pixel, a pinned cell covers the rule of the row above it.
+        '[&_tbody_.leading-tight]:leading-4.25',
         // Header: faint tint, muted regular type. Column rules are fainter than row rules. A group row takes the wash of its state.
         '[&_thead_th]:font-normal [&_thead_th]:text-muted-foreground [&_thead_th]:border-border/60 [&_tbody_th]:border-e-border/60 [&_td]:border-e-border/60',
         '[&_tbody_tr[data-row-id^=group]>*]:bg-muted/50',
