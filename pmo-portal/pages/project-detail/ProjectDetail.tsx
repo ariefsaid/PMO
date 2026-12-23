@@ -377,6 +377,7 @@ const ProjectDetailBody: React.FC = () => {
           initial={{
             ...pickClassification(project),
             id: project.id,
+            status: project.status,
             name: project.name,
             short_name: project.short_name,
             code: project.code,

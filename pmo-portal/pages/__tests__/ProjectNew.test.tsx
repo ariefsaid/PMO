@@ -26,6 +26,8 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { AppError } from '@/src/lib/appError';
 
+const feature = vi.hoisted(() => ({ salesPipeline: true }));
+vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => feature.salesPipeline }));
 const { roleBox, createMutation, navigate, returnToList } = vi.hoisted(() => ({
   roleBox: { value: 'Project Manager' },
   createMutation: vi.fn(),
@@ -71,6 +73,7 @@ async function fillValid(name = 'Harborside Terminal') {
 
 describe('ProjectNew — one-step create page (#806)', () => {
   beforeEach(() => {
+    feature.salesPipeline = true;
     navigate.mockClear();
     returnToList.mockClear();
     createMutation.mockReset();
@@ -90,6 +93,21 @@ describe('ProjectNew — one-step create page (#806)', () => {
     expect(within(bar).getByTestId('form-bar-reason')).toHaveTextContent('Enter a project name first');
     expect(primary).toHaveAccessibleDescription('Enter a project name first');
     expect(createMutation).not.toHaveBeenCalled();
+  });
+
+  it('QA PMO-010: says where a new lead is listed, on the form and after saving', async () => {
+    createMutation.mockResolvedValueOnce({ id: 'project-new', erpSetup: 'ready' });
+    renderPage();
+    expect(screen.getByLabelText(/origination stage/i)).toHaveAccessibleDescription(/A lead is listed in Sales Pipeline/);
+    await fillValid('AJO Lead');
+    await userEvent.click(screen.getByRole('button', { name: /^Create project$/i }));
+    expect(await findToastAnnouncement('status', /AJO Lead is listed in Sales Pipeline until it is won/)).toBeTruthy();
+  });
+
+  it('QA PMO-010: never names Sales Pipeline when the organisation has it off', () => {
+    feature.salesPipeline = false;
+    renderPage();
+    expect(screen.queryByText(/Sales Pipeline/)).toBeNull();
   });
 
   it('moves the FormBar reason through missing required fields and clears it once ready', async () => {

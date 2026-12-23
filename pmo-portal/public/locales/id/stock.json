@@ -942,6 +942,7 @@
     "scopeNoCost": "Lokasi yang menyimpan stok. Peran Anda tidak menampilkan nilai atau perlindungan; stok di bawah batas ada di Pemesanan ulang."
   },
   "transfers": {
+    "noteHelp": "Tulis nomor surat referensi, tanggalnya, dan alasannya. Contoh: Surat 014/LOG/XII/2026, 22 Des 2026, pipa untuk SPK 12.",
     "storesFailed": "Nama gudang tidak dapat dimuat.",
     "proofFailed": "Status bukti pengiriman tidak dapat dimuat.",
     "title": "Transfer stok",

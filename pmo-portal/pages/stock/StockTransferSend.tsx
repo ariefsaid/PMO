@@ -218,7 +218,7 @@ const StockTransferSend: React.FC = () => {
           <Button variant="outline" className="mt-3" onClick={() => setLines((ls) => [...ls, { key: nextKey.current++, itemId: null, quantity: '' }])}>{t('form.addLine')}</Button>
         </FormSection>
         <FormSection legend={t('form.sections.details')}>
-          <TextField label={t('form.note')} value={note} onChange={setNote} />
+          <TextField label={t('form.note')} value={note} onChange={setNote} helper={t('transfers.noteHelp', 'Write the reference letter number, its date and the reason. Example: Letter 014/LOG/XII/2026, 22 Dec 2026, pipe for work order 12.')} />
         </FormSection>
       </div>
         <FormBar placement="card" submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} disabled={Boolean(barReason)} reason={barReason} />

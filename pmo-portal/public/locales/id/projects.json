@@ -18,7 +18,14 @@
   "actual": {
     "restrictedTag": "Dikecualikan (terbatas)"
   },
+  "empty": {
+    "leadsElsewhere": "Prospek dan tender tidak ada di daftar ini. Cari di <1>Pipeline Penjualan</1>."
+  },
+  "actions": {
+    "viewTasks": "Lihat tugas"
+  },
   "create": {
+    "leadListed": "{{name}} tampil di Pipeline Penjualan sampai dimenangkan.",
     "accessDenied": "Anda tidak dapat membuat proyek",
     "leave": "Keluar",
     "stay": "Tetap di sini",
@@ -121,6 +128,10 @@
   "sharedManagerNote": "Manajer proyek: {{name}}",
   "contractBasisNote": "Kontrak {{basis}}",
   "projectForm": {
+    "stage": {
+      "helper": "Prospek tampil di Pipeline Penjualan sampai dimenangkan. Proyek internal tampil di Proyek."
+    },
+    "valueNote": "Nilai kontrak diubah dari Tindakan proyek, Ubah nilai kontrak. Kuantitas dan harga satuan diubah di tab Kontrak, Ubah baris.",
     "deputy": {
       "label": "Wakil manajer",
       "placeholder": "Tetapkan wakil…",
@@ -128,10 +139,12 @@
     },
     "endDateBeforeStart": "Tanggal selesai yang diharapkan harus pada atau setelah tanggal mulai.",
     "client": {
+      "new": "Perusahaan baru",
       "nounPlural": "perusahaan"
     },
     "clientCode": {
-      "helper": "Kode opsional yang digunakan organisasi Anda untuk proyek klien ini."
+      "helper": "Kode opsional yang digunakan organisasi Anda untuk proyek klien ini.",
+      "duplicate": "Proyek lain sudah memakai Kode Proyek Klien {{code}}. Masukkan kode lain."
     },
     "projectNumber": {
       "assignedOnChooseClient": "Terisi otomatis setelah Anda memilih klien.",

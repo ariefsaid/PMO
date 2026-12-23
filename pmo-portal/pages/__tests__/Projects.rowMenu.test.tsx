@@ -109,9 +109,10 @@ vi.mock('@/src/auth/impersonation', () => ({
 vi.mock('@/src/hooks/useProjectTransitions', () => ({
   useProjectTransition: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isError: false, error: null, isPending: false }),
 }));
+const navigate = vi.hoisted(() => vi.fn());
 vi.mock('react-router', async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
-  return { ...actual, useNavigate: () => vi.fn() };
+  return { ...actual, useNavigate: () => navigate };
 });
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -169,6 +170,15 @@ describe('AC-PJ-RM-001: Projects rowMenu RBAC gating', () => {
     renderPage('Finance');
     expect(screen.queryByRole('button', { name: /Row actions/i })).not.toBeInTheDocument();
   });
+});
+
+it('QA PMO-013: "View tasks" is first in the row menu and opens the task list of that project', async () => {
+  renderPage('Project Manager');
+  await openRowMenu();
+  const items = screen.getAllByRole('menuitem');
+  expect(items[0]).toHaveTextContent('View tasks');
+  await userEvent.click(items[0]);
+  expect(navigate.mock.calls[0][0]).toBe('/projects/p1/tasks');
 });
 
 // ── AC-PJ-RM-002: Edit opens ProjectFormModal in editHeader mode ──────────────
