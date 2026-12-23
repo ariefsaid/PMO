@@ -2,6 +2,7 @@ import React from 'react';
 import { ChevronRightIcon } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { ListState } from '@/src/components/blocks/ListState';
 import { Button } from '@/src/components/shadcn/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/src/components/shadcn/table';
@@ -77,8 +78,8 @@ const ProjectTreePanel: React.FC<{ projectId: string; card: boolean }> = ({ proj
     </span>;
   };
 
-  return (
-    <div className={cn('flex flex-col', card ? 'gap-2' : 'rounded-lg border border-border bg-card')}>
+  const content = (
+    <>
       <span role="status" className="sr-only">{t('tree.loaded', '{{count}} tasks loaded', { count: live.length })}</span>
       <div className={cn('flex flex-wrap items-baseline gap-x-3 gap-y-1', !card && 'px-3 py-2')}>
         <span className="font-semibold text-foreground">{t('tree.title', 'Work in this project')}</span>
@@ -128,8 +129,9 @@ const ProjectTreePanel: React.FC<{ projectId: string; card: boolean }> = ({ proj
           <Link to={tasksHref} className={LINK}>{t('tree.viewAllN', 'View all {{count}} tasks', { count: live.length })}</Link>
         </div>
       )}
-    </div>
+    </>
   );
+  return card ? <div className="flex flex-col gap-2">{content}</div> : <InsetSection as="div" variant="plain" flush>{content}</InsetSection>;
 };
 
 export default ProjectTreePanel;
