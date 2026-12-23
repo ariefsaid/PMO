@@ -223,6 +223,9 @@ const StockTransferDetail: React.FC = () => {
     <>
       {transfer.receivedAt && <p>{t('transfers.receivedBy', { name: person(transfer.receivedBy), at: formatDecisionDateTime(new Date(transfer.receivedAt)) })}</p>}
       {proofRow && <p className="font-medium text-foreground">{proofRow.proofStatus === 'complete' ? t('proof.complete') : t('proof.outstandingMissing', { missing: proofRow.missing?.split(',').map((m) => t(`proof.rule.${m}`)).join(', ') })}</p>}
+      {transfer.referenceLabel && <p>{t('transfers.reference.detail')}: {transfer.referenceDocument
+        ? <Link className="font-medium text-primary-text hover:underline" to={`/projects/${transfer.referenceDocument.projectId}/documents?open=${transfer.referenceDocument.id}`}>{transfer.referenceLabel}</Link>
+        : transfer.referenceLabel}</p>}
       {transfer.note && <p>{t('form.note')}: {transfer.note}</p>}
     </>
   );
