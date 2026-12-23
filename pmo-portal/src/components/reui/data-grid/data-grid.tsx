@@ -118,6 +118,8 @@ export interface DataGridColumnMeta<TData> {
   headerDescribedBy?: string
   /** pmo: this column's cell is its row's header (`th scope="row"`), for every row or per row. */
   rowHeader?: boolean | ((row: TData) => boolean)
+  /** pmo: `cell` is a plain function without hooks, so the grid calls it instead of mounting a component for each cell. */
+  plainCell?: boolean
   /** pmo: false keeps a pinned column fixed with no header menu, so a header click sorts (the list block's contract). */
   headerMenu?: boolean
   headerClassName?: string
@@ -841,6 +843,9 @@ export interface DataGridProps<
   canClickRow?: (row: TData) => boolean
   /** pmo: DOM id for a body row (list return-to-row and prefetch read `tr[id]`). */
   getRowDomId?: (row: TData) => string | undefined
+  /** pmo: everything that changes what a body row draws. A row with the same key is not drawn again when the grid
+   *  redraws; column widths still follow, because they are CSS variables on the table. undefined draws the row every time. */
+  getRowRenderKey?: (row: TData) => readonly unknown[] | undefined
   /** pmo: `data-testid` for a body row, so a selector scoped to a record reaches every cell of it. */
   getRowTestId?: (row: TData) => string | undefined
   /** pmo: marks the one row that is open beside the list (`data-current`); a ticked row is `data-state=selected`. */
@@ -1347,6 +1352,7 @@ function DataGridContainer({
 export {
   useDataGrid,
   useDataGridAtom,
+  DataGridContext,
   DataGridProvider,
   DataGrid,
   DataGridContainer,
