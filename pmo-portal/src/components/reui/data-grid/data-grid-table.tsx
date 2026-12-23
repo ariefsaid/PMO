@@ -1268,7 +1268,9 @@ function DataGridTableViewport({
     <div
       data-slot="data-grid-table-viewport"
       ref={handleViewportRef}
-      className={cn("relative min-w-full align-top", className)}
+      // pmo: isolate keeps the sticky header (z-40) and pinned cells (z-30) inside the table, so a
+      // sticky form bar (z-20) on the page is drawn over them and takes its own clicks.
+      className={cn("relative isolate min-w-full align-top", className)}
       style={{
         ...(isColumnsResizable
           ? {
