@@ -10,6 +10,13 @@ Each released section pins the full deploy manifest (app sha · DB migration hig
 edge-function state) so "what's in production" is unambiguous. The DB schema version (migration
 high-water mark) moves independently of the product tag.
 
+## [0.54.0](https://github.com/ariefsaid/PMO/compare/v0.52.0...v0.54.0) (2026-12-23)
+
+
+### Features
+
+* drag a task to its place, the shared table engine and the phone project page ([#3712](https://github.com/ariefsaid/PMO/issues/3712)) ([dae3ffb](https://github.com/ariefsaid/PMO/commit/dae3ffb49346d68c449282dee557f2e0e2881369))
+
 ## [0.52.0](https://github.com/ariefsaid/PMO/compare/v0.51.1...v0.52.0) (2026-12-17)
 
 
