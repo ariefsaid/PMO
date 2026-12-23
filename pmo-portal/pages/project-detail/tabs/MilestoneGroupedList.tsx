@@ -566,13 +566,16 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
   // The column structure only: headers and sizes. Every cell reads its live state from GridLiveContext.
   const columnShape = shownColumns.map((c) => `${c.sortKey ?? c.key}:${c.header}:${c.size ?? ''}:${c.kind ?? ''}:${c.sortValue ? 1 : 0}`).join('|');
   const showGrip = !!reorder && !phone;
-  const columns = useMemo<ColumnDef<DataGridFeatures, GridRow>[]>(() => [
-    ...(showGrip ? [{
+  const columns = useMemo<ColumnDef<DataGridFeatures, GridRow>[]>(() => {
+    const orderLabel = t('projectDetail.tasks.reorder.columnHeader', 'Order');
+    const grip: ColumnDef<DataGridFeatures, GridRow> = {
       id: 'drag', size: 32, enableSorting: false, enableResizing: false,
-      meta: { headerTitle: t('projectDetail.tasks.reorder.columnHeader', 'Order') },
-      header: () => <span className="sr-only">{t('projectDetail.tasks.reorder.columnHeader', 'Order')}</span>,
+      meta: { headerTitle: orderLabel },
+      header: () => <span className="sr-only">{orderLabel}</span>,
       cell: GripCell,
-    } satisfies ColumnDef<DataGridFeatures, GridRow>] : []),
+    };
+    return [
+    ...(showGrip ? [grip] : []),
     {
       id: 'select', size: phone ? 44 : 40, enableSorting: false, enableResizing: false,
       meta: { headerTitle: t('projectDetail.tasks.selectAll', 'Select all tasks') },
@@ -597,8 +600,9 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
       cell: ActionsCell,
     },
   // Keyed on the shape so a data change never rebuilds (and remounts) the cells.
+    ];
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [columnShape, onSort, phone, showGrip, t]);
+  }, [columnShape, onSort, phone, showGrip, t]);
 
   const sorting = useMemo<SortingState>(() => (sort ? [{ id: sort.key, desc: sort.dir === 'desc' }] : []), [sort]);
   const onSortingChange = useCallback((updater: Updater<SortingState>) => {
