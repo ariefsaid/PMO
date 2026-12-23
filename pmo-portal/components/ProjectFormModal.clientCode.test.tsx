@@ -43,3 +43,18 @@ describe('ProjectFormModal duplicate Client Project Code (QA PMO-011)', () => {
     expect(screen.getByLabelText('Client Project Code')).toHaveAccessibleDescription(new RegExp(MESSAGE));
   });
 });
+
+describe('ProjectFormModal value pointer (QA PMO-012)', () => {
+  const edit = (status: 'Leads' | 'Ongoing Project') => render(<ProjectFormModal mode="editHeader" onClose={vi.fn()} onError={vi.fn()} onSave={vi.fn()}
+    initial={{ id: 'p1', status, name: 'Second project', code: null, client_id: 'c1', project_manager_id: null }} />);
+
+  it('says where the value and quantities of a delivery project are changed', () => {
+    edit('Ongoing Project');
+    expect(screen.getByText(/contract value is changed from Project actions/)).toBeInTheDocument();
+  });
+
+  it('gives no such direction on a lead, which has no Contract tab', () => {
+    edit('Leads');
+    expect(screen.queryByText(/contract value is changed from Project actions/)).toBeNull();
+  });
+});

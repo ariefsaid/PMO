@@ -6,6 +6,7 @@ import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { useToast } from '@/src/components/blocks/Toast';
 import { usePermission } from '@/src/auth/usePermission';
+import { useFeature } from '@/src/auth/useFeature';
 import { useProjectMutations } from '@/src/hooks/useProjects';
 import { useListReturn } from '@/src/hooks/useListReturn';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
@@ -24,6 +25,7 @@ const ProjectNew: React.FC = () => {
   const location = useLocation();
   const { create } = useProjectMutations();
   const { returnToList } = useListReturn({ list: 'projects' });
+  const leadsInPipeline = useFeature('sales_pipeline');
   const [dirty, setDirty] = useState(false);
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const holdLeave = useCallback((leave: () => void) => setPendingLeave(() => leave), []);
@@ -43,6 +45,7 @@ const ProjectNew: React.FC = () => {
     <>
       <ProjectFormModal
         variant="page"
+        leadsInPipeline={leadsInPipeline}
         onDirtyChange={setDirty}
         onClose={() => guardLeave(() => returnToList())}
         onSubmit={async (input) => {
@@ -53,7 +56,9 @@ const ProjectNew: React.FC = () => {
               ? t('projectDetail.erpLink.createdPending', '{{name}} saved. ERP linking needs attention; retry from the project page.', { name: input.name })
               : row.erpSetup === 'syncing'
                 ? t('projects:erpLink.createdSyncing', '{{name}} saved. ERP linking is running in the background; the PMO project is ready to use.', { name: input.name })
-                : input.name,
+                : leadsInPipeline && input.status === 'Leads'
+                  ? t('projects:create.leadListed', '{{name}} is listed in Sales Pipeline until it is won.', { name: input.name })
+                  : input.name,
             row.erpSetup === 'pending' ? 'warning' : 'success',
           );
           navigate(`/projects/${row.id}`, { replace: true, state: location.state });

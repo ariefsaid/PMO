@@ -19,6 +19,7 @@ import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
+vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
 const { roleBox, createMutation, navigate, returnToList } = vi.hoisted(() => ({
   roleBox: { value: 'Project Manager' },
   createMutation: vi.fn(),
