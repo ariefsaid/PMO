@@ -80,7 +80,7 @@ export const TaskListDnd: React.FC<TaskListDndProps> = ({ placeOf, taskOf, onDro
   );
   const aim = (e: DragMoveEvent) => {
     const point = pointer.point;
-    const hit = point ? findDropTarget(point, 'data-row-id', String(e.active.id), placeOf) : null;
+    const hit = point ? findDropTarget(point, 'data-row-id', String(e.active.id), placeOf, false, (id) => taskOf(id)?.parent_task_id) : null;
     setTarget(hit);
     setBlocked(point && !hit ? blockedHeading(point, String(e.active.id), placeOf) : null);
   };

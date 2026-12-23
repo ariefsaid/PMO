@@ -47,3 +47,31 @@ describe('findDropTarget on the Board', () => {
     expect(at(43, 'c', false)).toBeNull();
   });
 });
+
+describe('findDropTarget in the List with an open parent', () => {
+  afterEach(() => { document.body.innerHTML = ''; });
+  // Rows of 40 px: a 0-40, its subtasks a1 40-80 and a2 80-120, a deeper a2x 120-160, then b 160-200.
+  const parents: Record<string, string | undefined> = { a1: 'a', a2: 'a', a2x: 'a2' };
+  const rows = ['a', 'a1', 'a2', 'a2x', 'b'];
+  const at = (y: number, active: string) => {
+    document.body.innerHTML = '';
+    const drawn = rows.map((id, i) => {
+      const row = document.createElement('div');
+      row.setAttribute('data-row-id', id);
+      row.getBoundingClientRect = () => new DOMRect(0, i * 40, 200, 40);
+      document.body.append(row);
+      return row;
+    });
+    document.elementsFromPoint = () => [drawn[Math.floor(y / 40)]];
+    const hit = findDropTarget({ x: 100, y }, 'data-row-id', active, (id) => parents[id] ?? 'top', false, (id) => parents[id]);
+    return hit && [hit.anchorId, hit.edge, hit.top];
+  };
+
+  it('#3707: "after" an open parent is drawn below its last visible subtask', () => expect(at(30, 'b')).toEqual(['a', 'after', 160]));
+  it('#3707: the lower half of the last subtask means the same place', () => expect(at(150, 'b')).toEqual(['a', 'after', 160]));
+  it('gives no place in the middle of the subtasks, or under the held task\'s own branch', () => {
+    expect(at(70, 'b')).toBeNull();
+    expect(at(150, 'a')).toBeNull();
+  });
+  it('"before" a parent stays at its top', () => expect(at(5, 'b')).toEqual(['a', 'before', 0]));
+});
