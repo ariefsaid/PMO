@@ -9,6 +9,7 @@ import { SourceChips } from './SourceChips';
 import { sourceLink, guideUrl, RECORD_LIST_PATH, NO_LIST_PAGE } from './sourceLinks';
 import { CATALOG } from '../../../../supabase/functions/agent-chat/catalog/catalog.generated';
 import type { AnswerSource } from '@/src/lib/agent/runtime/port';
+import { NAV_REGISTRY } from '@/src/components/shell/navRegistry';
 
 const projects: AnswerSource = { kind: 'record', key: 'projects', title: 'Projects' };
 const guide: AnswerSource = { kind: 'guide', key: 'projects/schedule.md', title: 'Reading the project schedule', path: 'projects/schedule.md' };
@@ -57,6 +58,12 @@ describe('the catalog record types', () => {
   it('each has a list page or is named as having none', () => {
     const unknown = keys.filter((k) => !(k in RECORD_LIST_PATH) && !NO_LIST_PAGE.includes(k));
     expect(unknown, 'decide a list page for each, or add it to NO_LIST_PAGE').toEqual([]);
+  });
+  it('links every type whose name is a menu page, such as work orders', () => {
+    const menu = new Set(NAV_REGISTRY.map((item) => item.path));
+    const missed = NO_LIST_PAGE.filter((k) => menu.has(`/${k.replaceAll('_', '-')}`));
+    expect(missed).toEqual([]);
+    expect(RECORD_LIST_PATH.work_orders).toBe('/work-orders');
   });
   it('lists no type twice, and no type the catalog lacks', () => {
     expect(Object.keys(RECORD_LIST_PATH).filter((k) => NO_LIST_PAGE.includes(k))).toEqual([]);
