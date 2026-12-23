@@ -35,7 +35,7 @@ function makeTask(
     closed_by_record_type: null, closed_by_record_status: null, closed_by_record_at: null,
     crew_tool_report_id: null,
     meeting_id: null,
-    source_updated_at: null,
+    sort_order: null, source_updated_at: null,
     description: null,
     priority: null,
     parent_task_id: null,
