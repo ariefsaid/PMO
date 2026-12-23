@@ -150,6 +150,8 @@
       "assignedAndEditable": "Assigned once you choose a client. You can change it before creating."
     },
     "endCustomer": {
+      "new": "New company",
+      "newAria": "New company for the end customer",
       "nounPlural": "companies",
       "helper": "Optional. The company the work is finally for; leave empty when it is the client."
     },

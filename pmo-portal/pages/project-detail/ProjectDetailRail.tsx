@@ -1,9 +1,12 @@
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
-import React from 'react';
+import React, { useContext } from 'react';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { useTranslation } from 'react-i18next';
 import { formatDay } from '@/src/lib/format';
 import { Icon } from '@/src/components/blocks/Icon';
+import { CompanyNameLink } from '@/src/components/blocks/CompanyNameLink';
+import { AuthContext } from '@/src/auth/AuthContext';
+import { can } from '@/src/auth/policy';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import ProjectStatusControl from '../../components/ProjectStatusControl';
 import { ProjectErpLink } from './ProjectErpLink';
@@ -49,6 +52,14 @@ const ProjectClassificationRows: React.FC<{ project: ProjectWithRefs }> = ({ pro
 
 const ProjectDetailRail: React.FC<ProjectDetailRailProps> = ({ project, showActionSection = true, summaryLabel, quiet = false, detailsOnly = false }) => {
   const { t } = useTranslation('project');
+  const auth = useContext(AuthContext);
+  // #3709: the labelled names open the company page for a person who may open companies (the
+  // project list already links the client); a person who may not sees plain text. RLS stays the authority.
+  const canOpenCompany = can('view', 'company', { realRole: auth?.role ?? null });
+  const companyValue = (id: string | null | undefined, company: ProjectWithRefs['client'] | ProjectWithRefs['end_client']) =>
+    canOpenCompany && company
+      ? <CompanyNameLink companyId={id} name={companyDisplayName(company)} />
+      : company ? companyDisplayName(company) : null;
   const notSet = t('projectDetail.rail.notSet', 'Not set');
   const detailSection = (
     <section aria-labelledby="project-details-heading">
@@ -60,13 +71,13 @@ const ProjectDetailRail: React.FC<ProjectDetailRailProps> = ({ project, showActi
         {projectDisplayName(project) !== project.name && (
           <DetailRow label={t('projects:shortName.contractName', 'Contract name')} value={project.name} />
         )}
-        <DetailRow label={t('projectDetail.rail.customer', 'Customer')} value={project.client ? companyDisplayName(project.client) : notSet} />
+        <DetailRow label={t('projectDetail.rail.customer', 'Customer')} value={companyValue(project.client_id, project.client) ?? notSet} />
         {/* #758: the end customer shows ONLY when set — an optional value, so an unset one
             is omitted rather than rendered as "Not set". */}
         {project.end_client && (
           <DetailRow
             label={t('projectDetail.rail.endCustomer', 'End customer')}
-            value={companyDisplayName(project.end_client)}
+            value={companyValue(project.end_client_id, project.end_client)}
           />
         )}
         <DetailRow
