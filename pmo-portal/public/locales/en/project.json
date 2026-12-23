@@ -1407,6 +1407,18 @@
         "assigneePlaceholder": "Assignee",
         "duePlaceholder": "Due date"
       },
+      "reorder": {
+        "gripLabel": "Drag to reorder",
+        "columnHeader": "Order",
+        "sortNotice": "Dragging is off because the list is sorted by {{column}}.",
+        "useManual": "Use manual order",
+        "failedTitle": "The order was not saved",
+        "failedDetail": "{{reason}} The task is back where it was.",
+        "hint": "Press and hold a task, then drag.",
+        "hintClose": "Close hint",
+        "keyboard": "To move with the keyboard, use Move up and Move down in the task menu.",
+        "dropped": "{{name}} moved to position {{position}} of {{total}}."
+      },
       "action": {
         "addSubtask": "Add subtask",
         "move": "Move…",

@@ -11,6 +11,7 @@
   "cardActions": "Tindakan untuk {{name}}",
   "columnScrollRegion": "Kolom {{title}}, dapat digulir secara vertikal",
   "dropHere": "Lepas untuk memindahkan ke sini",
+  "landHere": "Lepas di sini",
   "instructions": "Untuk mengubah status dengan keyboard, gunakan item \"Pindah ke\" pada menu kartu.",
   "lostChoice": {
     "legend": "Hasil yang mana?"

@@ -1407,6 +1407,18 @@
         "assigneePlaceholder": "Penanggung jawab",
         "duePlaceholder": "Tenggat"
       },
+      "reorder": {
+        "gripLabel": "Seret untuk mengubah urutan",
+        "columnHeader": "Urutan",
+        "sortNotice": "Seret nonaktif karena daftar diurutkan menurut {{column}}.",
+        "useManual": "Pakai urutan manual",
+        "failedTitle": "Urutan tidak tersimpan",
+        "failedDetail": "{{reason}} Tugas kembali ke tempat semula.",
+        "hint": "Tekan lama sebuah tugas lalu seret.",
+        "hintClose": "Tutup petunjuk",
+        "keyboard": "Untuk memindahkan dengan keyboard, gunakan Naikkan dan Turunkan pada menu tugas.",
+        "dropped": "{{name}} dipindah ke urutan {{position}} dari {{total}}."
+      },
       "action": {
         "addSubtask": "Tambah subtugas",
         "move": "Pindahkan…",
