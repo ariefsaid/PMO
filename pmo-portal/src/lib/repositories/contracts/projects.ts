@@ -52,6 +52,8 @@ export interface ProjectRepository {
    * TypeScript forbids a required parameter after an optional one.
    */
   setContractValue(input: SetProjectContractValueInput): Promise<void>;
+  /** #3708: a second person confirms the waiting contract value; `value` is the figure they read. */
+  confirmContractValue(id: string, value: number): Promise<void>;
   /** Read advisory server-side VAT editability for this project. */
   getVatEditability(id: string): Promise<ProjectVatEditability>;
   /** Reserve one editable PMO project-number proposal for the selected client. */

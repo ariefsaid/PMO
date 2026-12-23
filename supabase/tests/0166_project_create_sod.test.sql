@@ -60,17 +60,18 @@ insert into projects (id, org_id, name, status, client_id, contract_value, tax_t
    'PCS Pipeline Deal','Negotiation','01660000-0000-0000-0000-0000000000c1', 400000, 'exclusive', 0);
 
 -- ════════════════════════════════════════════════════════════════════════════════════════════════
--- AC-PCS-006 (FR-PCS-004) — the GRANT layer: `authenticated` holds no INSERT privilege on the three
--- win artifacts, and still holds it on every column a legitimate origination create supplies.
+-- AC-PCS-006 (FR-PCS-004) — the GRANT layer: `authenticated` holds no INSERT privilege on decided_at.
+-- ⚑ 3047 (#3708) grants the contract reference and date for an already won project; without that mark the
+-- trigger still refuses them (the isolated AC-PCS-002 assertions below). A client still holds it on every column a legitimate origination create supplies.
 -- These two run FIRST, before assertion 16-18's deliberate in-transaction re-grant.
 -- ════════════════════════════════════════════════════════════════════════════════════════════════
 select is(
   (select count(*)::int from information_schema.column_privileges
      where table_schema = 'public' and table_name = 'projects'
        and grantee = 'authenticated' and privilege_type = 'INSERT'
-       and column_name in ('decided_at','customer_contract_ref','contract_date')),
+       and column_name = 'decided_at'),
   0,
-  'AC-PCS-006 authenticated holds NO INSERT privilege on decided_at / customer_contract_ref / contract_date');
+  'AC-PCS-006 authenticated holds NO INSERT privilege on decided_at');
 
 -- No-over-revoke control: the seven columns createProject() and the bulk importer actually send must
 -- all still be insertable. A blanket `revoke insert on projects from authenticated` passes the

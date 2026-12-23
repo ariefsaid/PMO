@@ -130,3 +130,11 @@ the future `opportunities` detail page largely intact.
 - **Tabs-as-URL (F5) is explicitly out of scope here** (deferred to Wave 2/IA): this ADR does not
   promote project tabs to a URL param; the `/projects/:id/budget` deep-link is left as-is. Model B does
   not require it.
+
+## Amendment (2026-12-23, #3708): a contract signed before PMO
+
+The owner approved one exception to "an on-hand project is reached only by winning a deal". A project may start as
+Won, Pending KoM or Ongoing Project when it is recorded as already won. The database requires the client contract
+reference and a contract date that is not in the future, and marks the row with `recorded_as_won`. The win rate leaves
+these projects out, because PMO did not see the bid. A contract value that a Project Manager enters waits for a second
+person (Admin, Executive or Finance). Invoices and work orders wait with it (migration 3047).

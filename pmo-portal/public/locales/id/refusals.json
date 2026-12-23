@@ -594,5 +594,14 @@
   "ABS_CLOCKED_IN": "Anda sudah absen masuk hari ini, jadi Anda tidak dapat juga melaporkan diri tidak masuk.",
   "PCI_REPORTED_ABSENT": "Anda sudah memberi tahu mandor bahwa Anda tidak masuk hari ini, jadi absen masuk ini tidak dicatat.",
   "ATT_REPORTED_ABSENT": "Orang ini melaporkan tidak masuk pada hari itu, jadi absen masuknya tidak dapat disetujui. Catat harinya di daftar hadir.",
-  "DSR_STALE": "Laporan ini berubah sejak Anda membukanya. Versi Anda masih ada di perangkat ini. Tinjau perubahan sebelum menyimpan."
+  "DSR_STALE": "Laporan ini berubah sejak Anda membukanya. Versi Anda masih ada di perangkat ini. Tinjau perubahan sebelum menyimpan.",
+  "AWP_STATUS": "Proyek yang sudah menang dimulai sebagai menunggu rapat awal atau proyek berjalan. Pilih salah satunya.",
+  "AWP_REFERENCE": "Isi referensi kontrak klien.",
+  "AWP_DATE": "Isi tanggal kontrak.",
+  "AWP_DATE_FUTURE": "Tanggal kontrak melewati hari ini menurut tanggal organisasi. Pilih hari ini atau tanggal sebelumnya.",
+  "AWP_CONFIRM_ROLE": "Hanya Admin, Eksekutif, atau Keuangan yang dapat mengonfirmasi nilai kontrak ini.",
+  "AWP_NOT_WAITING": "Nilai kontrak ini tidak lagi menunggu konfirmasi. Muat ulang halaman untuk melihat nilai terkini.",
+  "AWP_CONFIRM_AUTHOR": "Anda memasukkan nilai kontrak ini, jadi Admin, Eksekutif, atau Keuangan lain yang harus mengonfirmasinya.",
+  "AWP_VALUE_CHANGED": "Nilai kontrak berubah setelah Anda membuka halaman ini. Muat ulang halaman lalu periksa nilai barunya.",
+  "AWP_VALUE_AWAITING": "Nilai kontrak proyek ini menunggu konfirmasi. Admin, Eksekutif, atau Keuangan harus mengonfirmasinya dulu."
 }

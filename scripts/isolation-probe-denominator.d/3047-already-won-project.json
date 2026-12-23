@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "confirm_project_contract_value(uuid,numeric)"
+  ]
+}

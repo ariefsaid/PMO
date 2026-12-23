@@ -32,6 +32,8 @@ export function fieldLabels(t: TFunction): Record<string, string> {
     bidding_entity: t('projectClassification.biddingEntity', 'Bidding entity'),
     tax_treatment: t('history.field.tax_treatment', 'Tax treatment'),
     subject_to_vat: t('history.field.subject_to_vat', 'Subject to VAT'),
+    recorded_as_won: t('projects:history.recordedAsWon', 'Recorded as already won'),
+    contract_value_awaiting: t('projects:history.valueAwaiting', 'Contract value awaits confirmation'),
     project_id: t('history.field.project_id', 'Project'),
     version: t('history.field.version', 'Version'),
     budget_version_id: t('history.field.budget_version_id', 'Budget version'),

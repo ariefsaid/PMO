@@ -32,6 +32,7 @@ import {
   archiveProject,
   deleteProject,
   setProjectContractValue,
+  confirmProjectContractValue,
   getProjectVatEditability,
   proposeProjectNumber,
 } from './projects';
@@ -314,6 +315,18 @@ describe('AC-PRJ-003 createProject (create a Leads / Internal opportunity)', () 
     });
     const insert = calls.insert[0] as Record<string, unknown>;
     expect(insert.end_client_id).toBeNull();
+  });
+
+  it('#3708: records an already won project with its contract facts, and refuses a lead recorded that way', async () => {
+    const calls = makeWriteBuilder({ data: { id: 'won' }, error: null });
+    const input = {
+      name: 'Gudang', client_id: 'c2', end_client_id: null, project_manager_id: null, contract_value: 0 as const, start_date: null, end_date: null,
+      won: { customer_contract_ref: 'CPO-1', contract_date: '2026-11-18' },
+    };
+    await createProject({ ...input, status: 'Ongoing Project' });
+    expect(calls.insert[0]).toMatchObject({ status: 'Ongoing Project', recorded_as_won: true, customer_contract_ref: 'CPO-1', contract_date: '2026-11-18' });
+    await expect(createProject({ ...input, status: 'Leads' })).rejects.toThrow(/Invalid origination status/);
+    expect(calls.insert).toHaveLength(1);
   });
 
   it('AC-PRJ-003: an on-hand origination status is rejected client-side (win-transition only)', async () => {
@@ -660,6 +673,14 @@ describe('AC-PRJ-006 setProjectContractValue (SoD-gated RPC, ADR-0019)', () => {
     }).catch((e) => e);
     expect(err).toBeInstanceOf(AppError);
     expect(err.code).toBe('42501');
+  });
+
+  it('#3708: a second person confirms the figure they read, and a refusal keeps its code', async () => {
+    mockRpc.mockResolvedValueOnce({ error: null });
+    await confirmProjectContractValue('p1', 4_850_000_000);
+    expect(mockRpc).toHaveBeenCalledWith('confirm_project_contract_value', { p_id: 'p1', p_value: 4_850_000_000 });
+    mockRpc.mockResolvedValueOnce({ error: { message: 'AWP_VALUE_CHANGED: changed', code: 'PW006' } });
+    await expect(confirmProjectContractValue('p1', 1)).rejects.toMatchObject({ code: 'PW006' });
   });
 });
 
