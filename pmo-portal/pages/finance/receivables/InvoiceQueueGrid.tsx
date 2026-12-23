@@ -111,7 +111,7 @@ export function InvoiceQueueGrid<Row>({
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const scrollerRef = useRef<HTMLDivElement>(null);
   const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.align === 'num' || col.kind === 'date' || col.kind === 'status' || col.kind === 'money' || col.kind === 'number' || col.kind === 'percent' })), [columns]);
-  const contentWidths = useUnwrappedColumnWidths(scrollerRef, measuredColumns, groups, t, 1);
+  const { least: contentWidths } = useUnwrappedColumnWidths(scrollerRef, measuredColumns, groups, t, 1);
   // The columns that may wrap give back width when the table is wider than its card, so no column is cut off.
   const [available, setAvailable] = useState<number>();
   useEffect(() => {

@@ -25,12 +25,15 @@ let observed: ((w: number) => void) | null = null;
 beforeEach(() => {
   width = 0;
   observed = null;
+  // The column's width reaches every observer on the page, as in a browser.
+  const callbacks = new Set<() => void>();
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
     () => ({ width, height: 0, top: 0, left: 0, right: width, bottom: 0, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect,
   );
   vi.stubGlobal('ResizeObserver', class {
     constructor(cb: ResizeObserverCallback) {
-      observed = (w: number) => { width = w; cb([] as unknown as ResizeObserverEntry[], this as unknown as ResizeObserver); };
+      callbacks.add(() => cb([] as unknown as ResizeObserverEntry[], this as unknown as ResizeObserver));
+      observed = (w: number) => { width = w; callbacks.forEach((notify) => notify()); };
     }
     observe() {}
     unobserve() {}

@@ -656,7 +656,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           <DateField id="pack-as-at" label={t("managementPack.asAt", "As at")} value={(params.get("to") ?? pack?.to.slice(0, 7)) ? (params.get("to") ?? pack?.to.slice(0, 7)) + "-01" : ""} onChange={(v) => setMonth("to", v.slice(0, 7))} />
         </div>
         <TextField id="pack-search" type="search" label={t('financeHub:managementPack.search', 'Search projects')} value={search} onChange={setSearch} />
-        {pack && state === undefined && <ViewToggle semantics="toggle" variant="segmented" ariaLabel={t('finance:area.reportView', 'Report view')}
+        {pack && state === undefined && <ViewToggle wrap semantics="toggle" variant="segmented" ariaLabel={t('finance:area.reportView', 'Report view')}
           value={monthlyTotalsExpanded ? 'both' : 'projects'} onChange={(value) => setMonthlyTotalsExpanded(value === 'both')}
           options={[
             { value: 'projects', label: t('finance:area.projectsOnly', 'Projects only') },
@@ -698,7 +698,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
         <div className="flex flex-col">
           {/* Keep the comparison and trend after the project rows at every width. */}
           {(earnedBars.length > 1 || trendCurrencies.length > 0) && (
-            <div className="order-last mt-6 grid min-w-0 gap-6 lg:grid-cols-2">
+            <div className="order-last mt-6 grid min-w-0 gap-6 px-4 pb-4 lg:grid-cols-2">
               <EarnedAgainstContract rows={earnedBars} />
               {trendCurrencies.map((tot) => <EarnedInvoicedTrend key={tot.currency} currency={tot.currency} months={tot.months.map((m) => ({ month: m.month, earnedToDate: m.recognisedToDate, invoicedToDate: m.invoicedToDate }))} />)}
             </div>

@@ -173,8 +173,7 @@ describe('DataTable overflow lifecycle (responsive switch)', () => {
 
     const scrollport = screen.getByTestId('dt-table-branch');
     stubScrollMetrics(scrollport, { scrollWidth: 500, clientWidth: 300, scrollLeft: 0 });
-    const observer = TestResizeObserver.instances[0];
-    act(() => observer.trigger());
+    act(() => TestResizeObserver.instances.forEach((observer) => observer.trigger()));
     expect(scrollport).toHaveAttribute('data-dt-overflowing', '');
     expect(onOverflowChange).toHaveBeenLastCalledWith(true);
 
@@ -203,8 +202,7 @@ describe('DataTable overflow lifecycle (responsive switch)', () => {
 
     const scrollport = screen.getByTestId('dt-table-branch');
     stubScrollMetrics(scrollport, { scrollWidth: 600, clientWidth: 300, scrollLeft: 0 });
-    const observer = TestResizeObserver.instances[0];
-    act(() => observer.trigger());
+    act(() => TestResizeObserver.instances.forEach((observer) => observer.trigger()));
     expect(screen.getByTestId('data-table-widget-scroll-mask')).toBeInTheDocument();
 
     act(() => viewport.setDesktop(false));

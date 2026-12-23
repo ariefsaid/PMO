@@ -113,12 +113,17 @@ describe('ExpenseClaims page', () => {
     expect(within(row).queryByText('$13')).not.toBeInTheDocument();
   });
 
-  it('repeats the number under the title only where the Number column is hidden', () => {
+  it.each([
+    ['below the wide step: under the title only, with no Number column', false, 1],
+    ['from the wide step: in its column, and hidden under the title', true, 2],
+  ])('says the claim number once %s', (_case, wide, copies) => {
+    const real = window.matchMedia;
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation((query) => (query.includes('1536px') ? { ...real(query), matches: wide } : real(query)));
     renderPage();
-    const row = screen.getByRole('row', { name: /Site visit/ });
-    const copies = within(row).getAllByText(/EXP-2610060001/);
-    expect(copies).toHaveLength(2);
-    expect(copies.filter((el) => el.closest('[class~="2xl:hidden"]'))).toHaveLength(1);
+    const found = within(screen.getByRole('row', { name: /Site visit/ })).getAllByText(/EXP-2610060001/);
+    expect(found).toHaveLength(copies);
+    expect(found.filter((el) => el.closest('[class~="2xl:hidden"]'))).toHaveLength(1);
+    matchMedia.mockRestore();
   });
 
   it('shows the claim type under the title only where the Type column is hidden', () => {

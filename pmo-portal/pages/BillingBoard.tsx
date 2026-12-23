@@ -184,6 +184,7 @@ const BillingBoard: React.FC = () => {
   return (
     <ListPage
       dashboard
+      bodyClassName="p-3"
       title={t('billingBoard.title', 'Billing board')}
       count={query.isSuccess ? total : undefined}
       countLine={query.isSuccess ? t('billingBoard.countLine', { count: total, defaultValue_one: '{{count}} claim', defaultValue_other: '{{count}} claims' }) : undefined}

@@ -174,8 +174,7 @@ interface DataTablePropsBase<Row> {
   /** Optional DOM target id for a row that a route will scroll to and focus programmatically. */
   rowTarget?: (row: Row) => string | undefined;
   /** Optional `data-testid` for each row's own element: the `<tr>` at desktop width, the card `<li>` on a phone.
-   *  A cell keeps its own test id; this names the row, so a selector scoped to a record reaches every cell of it.
-   *  (The library grid has no per-row DOM hook, so setting this draws the hand-built table.) */
+   *  A cell keeps its own test id; this names the row, so a selector scoped to a record reaches every cell of it. */
   rowTestId?: (row: Row) => string | undefined;
   selectedKey?: string;
   sort?: SortState;
@@ -270,6 +269,9 @@ export type DataTableProps<Row> = DataTablePropsBase<Row> & (
   | { state?: 'loading' | 'empty' | 'error'; onRetry: () => void }
   | { state?: 'loading' | 'empty'; onRetry?: () => void }
 );
+
+/** One identity, so a table without rows does not rebuild its grid on every render. */
+const NO_ROWS: never[] = [];
 
 /** Whether `ref`'s width is below `below` px — measured before paint, then followed with a ResizeObserver. An unmeasured
  *  width (0, e.g. no layout) reads as wide, so the table stays the default. Switching branches never changes the width
@@ -439,12 +441,9 @@ export function DataTable<Row>({
   const wideViewport = useIsDesktop();
   const narrowTable = useNarrowerThan(rootRef, cardBelow);
   const isDesktop = wideViewport && !narrowTable;
-  // The grid carries sorting, groups, links, row menus, resize, pinning and list states. A table that
-  // also uses a feature below stays on the hand-built renderer (a per-table check, not a per-screen edit).
-  const gridCarries = state !== 'error' && !selection && !totals && !groupHeader && !groupHeaderSpan && selectedKey === undefined
-    && !onOverflowChange && !accessibleName && !cardBelow && !rowTarget && !rowTestId
-    && !(onActivate && rowLabel && rows.some((row) => rowLabel(row) === ''))
-    && !columns.some((column) => column.stickyLeft || column.rowHeader || column.caveat || column.kind === 'select');
+  // The grid carries every feature but one: it pins columns from the left edge inward, so a `stickyLeft`
+  // column that is not the first would move beside the first. Such a table keeps the hand-built renderer.
+  const gridCarries = !columns.some((column, index) => index > 0 && column.stickyLeft);
   const useGrid = engine === 'grid' || (engine === undefined && gridCarries);
   // Overflow-lifecycle contract: whenever the branch decision is NOT desktop, report
   // `onOverflowChange?.(false)` so the consumer's scroll mask (the assistant records table's
@@ -631,14 +630,33 @@ export function DataTable<Row>({
       )}
       {state === 'empty' ? listStateNode : isDesktop && useGrid ? (
         <DataTableGrid
-          // The grid reads its open groups when it mounts; a new set of groups mounts it afresh.
-          key={groupBy ? `groups:${[...new Set(displayRows.map(groupBy))].join('|')}` : 'flat'}
+          instanceId={tableInstanceId}
           columns={columns}
-          rows={displayRows}
+          // A table that is loading or failed shows its state in place of rows and groups.
+          rows={state ? NO_ROWS as Row[] : displayRows}
           rowIds={currentRowIds}
           groupBy={groupBy}
-          groupOrder={groupOrder}
+          groupOrder={state ? undefined : groupOrder}
+          collapsedGroups={collapsedGroups}
+          onToggleGroup={toggleGroup}
+          accessibleName={accessibleName}
+          rowTestId={rowTestId}
+          selectedKey={selectedKey}
+          selection={selection && {
+            state: rowSelectionState,
+            onChange: updateSelection,
+            rowLabel: selectionLabel,
+            allChecked: selectAllChecked,
+            onToggleAll: toggleAllRows,
+            disabled: state !== undefined || visibleSelectionIds.length === 0,
+          }}
+          totals={totals}
           groupLabel={groupLabel}
+          groupHeader={groupHeader}
+          groupHeaderSpan={groupHeaderSpan}
+          caveatId={caveatId}
+          onOverflowChange={onOverflowChange}
+          failed={state === 'error'}
           onActivate={onActivate}
           accessibleRowLabel={accessibleRowLabel}
           rowHref={rowHref}
@@ -656,6 +674,7 @@ export function DataTable<Row>({
           persistColumnSizing={persistColumnSizing}
           emptyMessage={listStateNode}
           dense
+          compactRows={compactRows}
         />
       ) : isDesktop ? (
         <DataTableDesktop

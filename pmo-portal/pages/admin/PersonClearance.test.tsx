@@ -82,7 +82,7 @@ describe('AC-CLR-009 the person checklist', () => {
     h.checklist.mockResolvedValue([row({})]);
     renderAt(<PersonClearance />);
     await screen.findByText('Item A');
-    expect(screen.getByTestId('clearance-back')).not.toBeVisible();
+    expect(screen.getByTestId('clearance-back').querySelector('button')!.parentElement).toHaveClass('hidden', 'max-[1100px]:flex');
   });
 
   it('shows the Cleared badge when the database says cleared', async () => {
