@@ -328,14 +328,15 @@ export async function listProcurements(
  * the browser; same row shape as `listProcurements` (refs + approval routes). org_id is NEVER sent —
  * RLS scopes rows.
  */
-export async function listProcurementsByProject(projectId: string, signal?: AbortSignal): Promise<ProcurementWithRefs[]> {
+export async function listProcurementsByProject(projectId: string, signal?: AbortSignal, opts?: { openCommitments?: boolean }): Promise<ProcurementWithRefs[]> {
   const data = await fetchAllRowsByKeyset((afterId, limit) => {
     let query = supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(PROJECT_DETAIL_SELECT))
       .eq('project_id', projectId).order('id', { ascending: true }).limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
     return query as unknown as PromiseLike<{ data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null }>;
   }, undefined, signal);
-  return attachCommitmentsAndRoutes(data);
+  // The rows-first read: a list that shows no commitment figure need not wait for them.
+  return opts?.openCommitments === false ? attachApprovalRoutes(data) : attachCommitmentsAndRoutes(data);
 }
 
 /**

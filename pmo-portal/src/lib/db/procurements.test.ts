@@ -506,6 +506,18 @@ describe('listProcurementsByProject', () => {
   });
 });
 
+describe('listProcurementsByProject without open commitments', () => {
+  it('rows-first: the open commitments read is not made, the approval routes still are, and no figure is invented', async () => {
+    makeBuilder({ data: [{ id: 'pr1', project_id: 'proj-1', status: 'Requested' }], error: null });
+    rpcSpy.mockReset().mockResolvedValue({ data: [], error: null });
+    const out = await listProcurementsByProject('proj-1', undefined, { openCommitments: false });
+    expect(rpcSpy).not.toHaveBeenCalledWith('procurement_open_commitments', expect.anything());
+    expect(rpcSpy).toHaveBeenCalledWith('get_procurement_approval_routes', { p_ids: ['pr1'] });
+    expect(out.map((r) => r.id)).toEqual(['pr1']);
+    expect(out[0]).not.toHaveProperty('open_commitment');
+  });
+});
+
 describe('listProcurementsByProject starts its two follow-up reads together', () => {
   const requested = [{ id: 'pr1', project_id: 'proj-1', status: 'Requested' }, { id: 'pr2', project_id: 'proj-1', status: 'Ordered' }];
   const route = { procurement_id: 'pr1', route: 'amount', reason: 'x', approvers: [{ id: 'a1', full_name: 'A' }], request_amount: 5, line_budget: null, line_used: null };

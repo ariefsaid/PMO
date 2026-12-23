@@ -245,7 +245,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const mayOrder = scopedPurchaseRead ? scopedQuery.first?.mayOrder === true : legacyMayOrder;
   const mayReadAllCases = scopedPurchaseRead ? scopedQuery.first?.mayReadAllCases === true : legacyMayReadAllCases;
   const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !fixedProjectId && !scopedPurchaseRead && listScope.ready && loadProcurements && (!stageHeadline || fullListStarted) });
-  const projectProcurementsQuery = useProjectProcurements(fixedProjectId);
+  const projectProcurementsQuery = useProjectProcurements(fixedProjectId, { openCommitments: false });
   const { data, isPending, isError, refetch } = fixedProjectId ? projectProcurementsQuery : scopedPurchaseRead ? scopedQuery : companyQuery;
   // The import wizards' project and supplier lists are read when the More menu (their only entry) first opens.
   const [referencesWanted, setReferencesWanted] = useState(false);
