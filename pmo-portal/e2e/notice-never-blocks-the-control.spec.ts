@@ -120,9 +120,9 @@ async function createOwnProject(admin: Admin, label: string) {
 
 /** The project's area switcher: tabs at ≥768px (md), the labelled select below it. */
 async function openTaskArea(page: Page) {
-  // The areas are one tab strip at every width; it scrolls sideways on a phone.
+  // The areas are one tab strip at every width; it scrolls sideways on a phone. The search is the Tasks control every width shows.
   await page.getByRole('tab', { name: /tasks/i }).click();
-  await expect(page.getByRole('tabpanel', { name: /tasks/i }).getByRole('group', { name: 'Task view', exact: true }))
+  await expect(page.getByRole('tabpanel', { name: /tasks/i }).getByRole('searchbox', { name: 'Search tasks', exact: true }))
     .toBeVisible({ timeout: 20_000 });
   await waitForFonts(page);
 }
