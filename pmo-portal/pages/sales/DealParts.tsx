@@ -17,7 +17,7 @@ import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
 type Fig = { key: string; label: string; value: React.ReactNode; sub?: React.ReactNode };
 
 /** The deal's figures, one list: open deals show what is in play, decided deals show the decision. */
-function useDealFigures(d: DealActions): Fig[] {
+function useDealFigures(d: DealActions, onEditValue?: () => void): Fig[] {
   const { t } = useTranslation('project');
   const blurSubmit = React.useRef(false);
   const p = d.project;
@@ -55,7 +55,14 @@ function useDealFigures(d: DealActions): Fig[] {
   };
   const contractValue = p.contract_value ?? d.cached?.contract_value;
   const value: Fig = {
-    key: 'value', label: t('projectDetail.pipeline.stat.value', 'Value'), value: contractValue == null ? '—' : formatCurrency(contractValue, p.currency),
+    key: 'value', label: d.isTerminal ? t('projectDetail.pipeline.stat.value', 'Value') : t('projectDetail.header.estimatedValue', 'Estimated value'), value: !onEditValue ? (contractValue == null ? '—' : formatCurrency(contractValue, p.currency)) : (
+      <span className="inline-flex flex-wrap items-baseline gap-x-2">
+        {contractValue == null ? <span className="font-normal text-muted-foreground">{t('projectDetail.pipeline.valueEmpty', 'Not entered')}</span> : formatCurrency(contractValue, p.currency)}
+        <button type="button" onClick={onEditValue} className="touch-target text-control font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          {contractValue == null ? t('projectDetail.pipeline.enterEstimate', 'Enter estimate') : t('projectDetail.pipeline.editValue', 'Edit value')}
+        </button>
+      </span>
+    ),
     sub: <TaxBasisLabel treatment={p.tax_treatment} taxRate={p.tax_rate} taxBaseNumerator={p.tax_base_numerator} taxBaseDenominator={p.tax_base_denominator} />,
   };
   const owner: Fig = { key: 'owner', label: t('projectDetail.pipeline.stat.owner', 'Owner'), value: p.pm?.full_name ?? t('projectDetail.pipeline.notSet', 'Not set') };
@@ -80,8 +87,8 @@ function useDealFigures(d: DealActions): Fig[] {
   ];
 }
 
-export const DealFigures: React.FC<{ d: DealActions; className?: string }> = ({ d, className }) => {
-  const figs = useDealFigures(d);
+export const DealFigures: React.FC<{ d: DealActions; className?: string; onEditValue?: () => void }> = ({ d, className, onEditValue }) => {
+  const figs = useDealFigures(d, onEditValue);
   const isLost = d.project.status === 'Loss Tender' || d.project.status === 'Declined';
   return (
     <>

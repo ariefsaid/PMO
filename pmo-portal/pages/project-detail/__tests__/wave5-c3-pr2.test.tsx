@@ -357,9 +357,9 @@ describe('AC-IXD-PROJ-W5-C3 D9-pipeline: PQ → Pre-Qualification label', () => 
 describe('SUB-I: opportunity lens figures and notices', () => {
   const tileLabels = () => Array.from(document.querySelectorAll('dl dt')).map((label) => label.textContent);
 
-  it('SUB-I: an open project shows Value, Go, Get, Weighted, Owner — no Decision tile or "Ready to advance." box', () => {
+  it('SUB-I: an open project shows Estimated value, Go, Get, Weighted, Owner — no Decision tile or "Ready to advance." box', () => {
     renderLens();
-    expect(tileLabels()).toEqual(['Value', '% Go', '% Get', 'Weighted', 'Owner']);
+    expect(tileLabels()).toEqual(['Estimated value', '% Go', '% Get', 'Weighted', 'Owner']);
     expect(screen.queryByText('Ready to advance.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Advance to/i })).toBeInTheDocument();
   });

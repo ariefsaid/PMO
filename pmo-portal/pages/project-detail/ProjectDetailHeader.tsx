@@ -1,4 +1,5 @@
 import { InsetSection } from '@/src/components/blocks/RecordSection';
+import { useTaxTreatmentOptions } from '@/src/hooks/useTaxTreatmentOptions';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -34,8 +35,6 @@ import { projectVatRefusal } from '@/src/lib/projectVatRefusal';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { currencySymbol, formatCurrency, formatDay, formatMoneyInputValue, formatNumber, parseMoneyInputAtScale } from '@/src/lib/format';
 import {
-  TAX_TREATMENT_OPTIONS,
-  TAX_TREATMENT_PLACEHOLDER,
   CONTRACT_TAX_REQUIRED_HINT,
 } from '@/src/lib/taxTreatment';
 import type { ProjectWithRefs, TaxTreatment } from '@/src/lib/db/projects';
@@ -382,6 +381,9 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // figures live in the DealBand (Value / Win probability / Weighted) instead.
   const group = projectStatusGroup(project.status as never);
   const isDelivery = group === 'onHand' || group === 'internal';
+  // QA PMO-012: a lead's value is an estimate. The same editor and database rule change it; only the words differ.
+  const isLead = group === 'pipeline';
+  const taxTreatmentOptions = useTaxTreatmentOptions();
 
   // D15 (OD-W5-C3-A): delivery-forward roles (Engineer) have the finance strip and SoD row
   // relocated to the Overview "Financial summary" aside. Finance-forward roles (Admin·Exec·Finance·PM)
@@ -476,6 +478,11 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     if (editValueRequest > 0) beginValueEdit();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a request counter, not a dependency
   }, [editValueRequest]);
+  // The request comes from further down the page: focus brings the editor into view.
+  const valueEditorRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (valueEditing && editValueRequest > 0) valueEditorRef.current?.querySelector('input')?.focus();
+  }, [valueEditing, editValueRequest]);
 
   const cancelValueEditNow = () => {
     setValueEditing(false);
@@ -522,7 +529,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     try {
       await setContractValue.mutateAsync({ id: project.id, ...next });
       toast(
-        t('projectDetail.header.toast.contractValueUpdated', 'Contract value updated'),
+        isLead ? t('projectDetail.header.estimatedValueUpdated', 'Estimated value updated') : t('projectDetail.header.toast.contractValueUpdated', 'Contract value updated'),
         formatCurrency(next.value, project.currency),
         'success',
       );
@@ -576,7 +583,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     }
   };
 
-  const canChangeValue = isDelivery && canEditValue && isFinanceForward;
+  const canChangeValue = (isDelivery || isLead) && canEditValue && isFinanceForward;
   // Compact/drawer header: the same quiet lock-icon button as the full header's Contract tile
   // (ux/1110 option C — accessible name only, no visible words), in the action row.
   const showCompactContractLock = compact && isDelivery && isOnHand && isFinanceForward && !canEditValue && !valueEditing;
@@ -611,7 +618,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     ...(canEdit && onUpdatePhases && primaryRendered ? [{ key: 'phases', label: t('projectDetail.delivery.manage', 'Update phases'), onSelect: onUpdatePhases }] : []),
     ...(editInMenu ? [{ key: 'edit', label: t('projectDetail.header.action.edit', 'Edit'), onSelect: () => onEditProject?.() }] : []),
     ...(compact && (menuContent || (canViewMoney && project.tax_treatment) || showCompactContractLock) ? [{ key: 'details', label: t('projectDetail.header.projectDetails', 'Project details'), onSelect: () => setDetailsOpen(true) }] : []),
-    ...(compact && canChangeValue ? [{ key: 'change-value', label: t('projectDetail.header.changeContractValue', 'Change contract value'), onSelect: () => beginValueEdit() }] : []),
+    ...(compact && canChangeValue ? [{ key: 'change-value', label: isLead ? t('projectDetail.header.changeEstimatedValue', 'Edit estimated value') : t('projectDetail.header.changeContractValue', 'Change contract value'), onSelect: () => beginValueEdit() }] : []),
     ...(incidentsHref ? [{ key: 'incidents', label: t('projectDetail.projectIncidents', 'Project incidents'), onSelect: () => navigate(incidentsHref) }] : []),
     ...(canArchive ? [{ key: 'archive', label: t('projectDetail.header.action.archive', 'Archive'), onSelect: () => setArchiveOpen(true) }] : []),
     ...(canDelete ? [{ key: 'delete', label: t('projectDetail.header.action.delete', 'Delete'), onSelect: () => setDeleteOpen(true), danger: true }] : []),
@@ -668,8 +675,9 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && !(phone && !facts) && <span>{orderReference}</span>}</div>
   </div>;
   /** Existing explicit editor + role explanation; the idle value lives only in the metric. */
-  const sodRow = isDelivery ? (
+  const sodRow = isDelivery || (isLead && canEditValue) ? (
     <div
+      ref={valueEditorRef}
       data-testid="contract-value-sod"
       className={`flex flex-wrap items-center gap-3 ${valueEditing ? 'py-1' : ''}`}
     >
@@ -677,7 +685,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         <div className="flex flex-wrap items-end gap-2">
           <div className="w-[180px]">
             <NumberField
-              label={t('projectDetail.header.contractValue', 'Contract value')}
+              label={isLead ? t('projectDetail.header.estimatedValue', 'Estimated value') : t('projectDetail.header.contractValue', 'Contract value')}
               prefix={currencySymbol(project.currency)}
               value={valueDraft}
               onChange={setValueDraft}
@@ -695,8 +703,8 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
               label={t('projectDetail.header.taxTreatment', 'Tax treatment')}
               value={taxTreatmentDraft}
               onChange={setTaxTreatmentDraft}
-              placeholder={TAX_TREATMENT_PLACEHOLDER}
-              options={TAX_TREATMENT_OPTIONS}
+              placeholder={taxTreatmentOptions.placeholder}
+              options={taxTreatmentOptions.options}
               data-testid="contract-tax-treatment"
             />
           </div>
@@ -755,7 +763,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
             disabled={stagedValue === null}
             loading={setContractValue.isPending}
           >
-            {t('projectDetail.header.action.save', 'Save')}
+            {isLead ? t('projectDetail.header.saveEstimate', 'Save estimate') : t('projectDetail.header.action.save', 'Save')}
           </Button>
           <Button variant="ghost" size="sm" onClick={cancelValueEdit}>
             {t('projectDetail.header.action.cancel', 'Cancel')}
@@ -765,7 +773,9 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
               data-testid="contract-tax-required-hint"
               className="basis-full text-sm text-muted-foreground"
             >
-              {CONTRACT_TAX_REQUIRED_HINT}
+              {isLead
+                ? t('projectDetail.header.estimateTaxHint', 'State the tax treatment and the tax amount for this estimate. Enter 0 if there is no tax.')
+                : t('common:projectForm.taxRequiredHint', CONTRACT_TAX_REQUIRED_HINT)}
             </p>
           )}
         </div>
