@@ -43,6 +43,73 @@ export function isOverdue(task: Pick<ProjectTabTask, 'status' | 'end_date'>, tod
 
 export { orderedTasks } from '@/src/lib/tasks/taskTree';
 
+type Ordered = Pick<ProjectTabTask, 'sort_order'>;
+/** Tasks placed by hand come first, in their order. 0 = neither, or both in the same place. */
+const compareManual = (a: Ordered, b: Ordered): number =>
+  a.sort_order == null || b.sort_order == null
+    ? Number(a.sort_order == null) - Number(b.sort_order == null)
+    : a.sort_order - b.sort_order;
+
+/** Order of siblings in the list: finished last, then the manual order, then the due date. */
+export function compareTaskOrder(a: ProjectTabTask, b: ProjectTabTask): number {
+  return Number(a.status === 'Done') - Number(b.status === 'Done') || compareManual(a, b) || compareTaskUrgency(a, b);
+}
+
+/** Order of the cards in a board column: the manual order, then as read. */
+export const boardOrder = (tasks: ProjectTabTask[]): ProjectTabTask[] => [...tasks].sort(compareManual);
+
+export interface TaskMoves {
+  /** The task shown directly above (-1) or below (1) in the same place, if there is one. */
+  neighbour: (id: string, step: -1 | 1) => string | undefined;
+  /** Every id to renumber, in the new order, when `id` moves one step. */
+  order: (id: string, step: -1 | 1) => string[];
+}
+
+/**
+ * QA PMO-009: Move up / Move down. `placeOf` names the place a task may move inside (same parent and section, or same
+ * board column). A move steps over the next VISIBLE task, but it numbers every task of the place: a task hidden by a
+ * filter would otherwise lose its turn. Tasks placed elsewhere keep their order among themselves.
+ */
+export function taskMoves(
+  all: ProjectTabTask[],
+  visible: ReadonlySet<string>,
+  placeOf: (task: ProjectTabTask) => string,
+  compare: (a: ProjectTabTask, b: ProjectTabTask) => number,
+): TaskMoves {
+  const places = new Map<string, ProjectTabTask[]>();
+  const placeById = new Map<string, ProjectTabTask[]>();
+  for (const task of all) {
+    const key = placeOf(task);
+    const rows = places.get(key) ?? [];
+    if (!rows.length) places.set(key, rows);
+    rows.push(task);
+    placeById.set(task.id, rows);
+  }
+  const next = new Map<string, string>();
+  const previous = new Map<string, string>();
+  for (const rows of places.values()) {
+    rows.sort(compare);
+    const shown = rows.filter((task) => visible.has(task.id));
+    shown.forEach((task, i) => {
+      if (i > 0) { previous.set(task.id, shown[i - 1].id); next.set(shown[i - 1].id, task.id); }
+    });
+  }
+  const neighbour = (id: string, step: -1 | 1) => (step === -1 ? previous : next).get(id);
+  return {
+    neighbour,
+    order: (id, step) => {
+      const target = neighbour(id, step);
+      const ids = [
+        ...all.filter((task) => task.sort_order != null).sort(compareManual),
+        ...(placeById.get(id) ?? []).filter((task) => task.sort_order == null),
+      ].map((task) => task.id).filter((x) => x !== id);
+      if (!target) return [];
+      ids.splice(ids.indexOf(target) + (step === 1 ? 1 : 0), 0, id);
+      return ids;
+    },
+  };
+}
+
 /**
  * #2807 outline: the visible rows of one list section in tree order. Roots (a task whose parent is not in `tasks`)
  * and each parent's children are ordered by urgency; a parent ranks by its roll-up (status and latest due date).
@@ -66,7 +133,7 @@ export function outlineRows(
   };
   const sort = (rows: ProjectTabTask[]) => rows
     .map((task, index) => ({ task, index, key: shown(task) }))
-    .sort((a, b) => compareTaskUrgency(a.key, b.key) || a.index - b.index)
+    .sort((a, b) => compareTaskOrder(a.key, b.key) || a.index - b.index)
     .map(({ task }) => task);
   const depths = new Map<string, number>();
   const walk = (t: ProjectTabTask, depth: number, out: ProjectTabTask[] | null, seen: Set<string>) => {

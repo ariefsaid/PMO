@@ -495,6 +495,12 @@ export async function moveTaskBranch(id: string, patch: Pick<TaskPatch, 'parent_
   if (error) throwWrite(error);
 }
 
+/** QA PMO-009: the manual order of a project's tasks, written in one all-or-nothing request. */
+export async function reorderTasks(ids: string[]): Promise<void> {
+  const { error } = await supabase.rpc('reorder_tasks', { p_ids: ids });
+  if (error) throwWrite(error);
+}
+
 export async function updateTask(id: string, patch: TaskPatch, projectId?: string): Promise<void> {
   if (routeTaskWrite(projectId) === 'external') {
     // parent_task_id (re-parent, or null = promote) and milestone_id ride along: the dispatch maps the

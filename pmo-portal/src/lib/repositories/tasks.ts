@@ -13,6 +13,7 @@ import {
   createTaskTree,
   updateTask,
   moveTaskBranch,
+  reorderTasks,
   updateTaskStatus,
   deleteTask,
   archiveTask,
@@ -45,6 +46,7 @@ export const taskRepository: TaskRepository = {
   createTree: (root, parentId, drafts, place) => wrap(() => createTaskTree(root, parentId, drafts, place)),
   update: (id, patch, projectId) =>
     wrap(() => (projectId === undefined ? updateTask(id, patch) : updateTask(id, patch, projectId))),
+  reorder: (ids) => wrap(() => reorderTasks(ids)),
   moveBranch: (id, patch) => wrap(() => moveTaskBranch(id, patch)),
   updateStatus: (id, status, projectId) =>
     wrap(() => (projectId === undefined ? updateTaskStatus(id, status) : updateTaskStatus(id, status, projectId))),

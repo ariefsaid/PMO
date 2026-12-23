@@ -1391,7 +1391,9 @@
       },
       "action": {
         "addSubtask": "Add subtask",
-        "move": "Move…"
+        "move": "Move…",
+        "moveDown": "Move down",
+        "moveUp": "Move up"
       },
       "toast": {
         "moved": "Task moved"

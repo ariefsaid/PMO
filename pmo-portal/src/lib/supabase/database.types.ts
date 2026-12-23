@@ -20881,6 +20881,7 @@ export type Database = {
         }
         Relationships: []
       }
+      reorder_tasks: { Args: { p_ids: string[] }; Returns: number }
       request_rate_counters: {
         Row: {
           bucket_key: string
@@ -25770,6 +25771,7 @@ export type Database = {
           project_id: string | null
           proof_required: boolean
           section_id: string | null
+          sort_order: number | null
           source_updated_at: string | null
           start_date: string | null
           status: Database["public"]["Enums"]["task_status"]
@@ -25802,6 +25804,7 @@ export type Database = {
           project_id?: string | null
           proof_required?: boolean
           section_id?: string | null
+          sort_order?: number | null
           source_updated_at?: string | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["task_status"]
@@ -25834,6 +25837,7 @@ export type Database = {
           project_id?: string | null
           proof_required?: boolean
           section_id?: string | null
+          sort_order?: number | null
           source_updated_at?: string | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["task_status"]
