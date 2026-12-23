@@ -125,7 +125,6 @@ describe('AC-PRJUX-004 — blank-name manager profiles get a readable label and 
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: /^add filter$/i }, { timeout: 5000 }));
     await userEvent.click(await screen.findByRole('option', { name: 'Project manager' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'is' }));
     const blankOption = await screen.findByRole('option', { name: /unnamed user/i });
     expect(blankOption.textContent!.trim().length).toBeGreaterThan(0);
     expect(blankOption.textContent).toContain('Unnamed user');

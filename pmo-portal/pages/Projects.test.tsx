@@ -1262,7 +1262,6 @@ describe('#758 — End customer column + filter on the Projects list (AC-EC-003)
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: /^Add filter$/ }));
     await userEvent.click(await screen.findByRole('option', { name: 'End customer' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'is' }));
     expect(await screen.findByRole('option', { name: 'Asset Owner Alpha' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Unrelated Supplier' })).not.toBeInTheDocument();
   });
@@ -1303,7 +1302,6 @@ describe('#758 — End customer column + filter on the Projects list (AC-EC-003)
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /^Add filter$/ }));
     await user.click(await screen.findByRole('option', { name: 'End customer' }));
-    await user.click(await screen.findByRole('option', { name: 'is' }));
     // Includes linked end customers regardless of company type (Site Owner Beta is a Vendor).
     expect(await screen.findByRole('option', { name: 'Site Owner Beta' })).toBeInTheDocument();
     await user.click(screen.getByRole('option', { name: 'Asset Owner Alpha' }));

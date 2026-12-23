@@ -58,11 +58,10 @@ beforeEach(() => {
   reports.ledgerPage.mockResolvedValue({ rows: [entry(2)], nextBeforeSeq: null });
 });
 
-async function addDateFilter(field: string, operator: string, value: string) {
+async function addDateFilter(field: string, value: string) {
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
   await user.click(await screen.findByRole('option', { name: field }));
-  await user.click(await screen.findByRole('option', { name: operator }));
   await user.type(await screen.findByLabelText(field), value);
   await user.keyboard('{Enter}');
 }
@@ -127,7 +126,7 @@ describe('StockLedger floor controls', () => {
     renderPage();
     const table = await screen.findByRole('table');
     expect(within(table).getByText('ISS-1')).toBeVisible();
-    await addDateFilter('From', 'is on or after', '2026-10-01');
+    await addDateFilter('From', '2026-10-01');
     await vi.waitFor(() => expect(reports.ledgerPage.mock.calls.at(-1)?.[0]).toMatchObject({ from: '2026-10-01' }));
     expect(screen.getByLabelText('Current URL filters')).toHaveTextContent('from=2026-10-01');
     expect(within(table).queryByText('ISS-1')).not.toBeInTheDocument();
@@ -143,7 +142,7 @@ describe('StockLedger floor controls', () => {
     renderPage();
     const table = await screen.findByRole('table');
     expect(within(table).getByText('ISS-2')).toBeVisible();
-    await addDateFilter('To', 'is on or before', '2026-10-01');
+    await addDateFilter('To', '2026-10-01');
     await vi.waitFor(() => expect(reports.ledgerPage.mock.calls.at(-1)?.[0]).toMatchObject({ to: '2026-10-01' }));
     expect(screen.getByLabelText('Current URL filters')).toHaveTextContent('to=2026-10-01');
     expect(within(table).queryByText('ISS-2')).not.toBeInTheDocument();

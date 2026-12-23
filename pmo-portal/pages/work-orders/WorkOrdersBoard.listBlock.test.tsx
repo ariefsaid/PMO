@@ -53,7 +53,6 @@ const row = (id: string, title: string, status: DashboardRow['status'], late = 0
 async function openStatusOptions() {
   await userEvent.click(await screen.findByRole('button', { name: 'Add filter' }));
   await userEvent.click(await screen.findByRole('option', { name: 'Status' }));
-  await userEvent.click(await screen.findByRole('option', { name: 'is' }));
   await screen.findByRole('option', { name: 'Draft' });
 }
 
