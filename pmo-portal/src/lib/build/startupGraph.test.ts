@@ -67,13 +67,12 @@ describe('#3428 startup graph', () => {
       '/app/nearTable.ts': { importedIds: [table], code: small }, // would drag the table chunk to every page
       [table]: { importedIds: [], code: small },
       '/app/rare.ts': { importedIds: [], code: small }, // 1 of 5 pages
-      '/app/twoOfFive.ts': { importedIds: [], code: small }, // 40%: under the half share (0.25 would have grouped it)
+      '/app/twoOfFive.ts': { importedIds: [], code: small }, // 40%: over the quarter share, grouped (0.5 left it in a file of its own)
       '/x/node_modules/react/index.js': { importedIds: [] },
     });
-    expect([...pageCommonModules]).toEqual(['/app/tiny.ts']);
+    expect([...pageCommonModules].sort()).toEqual(['/app/tiny.ts', '/app/twoOfFive.ts']);
     expect(isPageCommonModule('/app/rare.ts')).toBe(false);
-    expect(isPageCommonModule('/app/twoOfFive.ts')).toBe(false);
-    expect(PAGE_COMMON_SHARE).toBe(0.5);
+    expect(PAGE_COMMON_SHARE).toBe(0.25);
   });
 
   it('#3617 keeps the first-paint hint modules and their imports out of the common chunk', () => {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { registerServiceWorker } from './pwa';
+import { FIRST_INSTALL_DELAY_MS, registerServiceWorker } from './pwa';
 
 describe('registerServiceWorker (#2713)', () => {
   const originalNavigator = global.navigator;
@@ -23,6 +23,7 @@ describe('registerServiceWorker (#2713)', () => {
       value: {
         serviceWorker: {
           register: registerMock,
+          controller: {},
         },
       },
       configurable: true,
@@ -47,6 +48,7 @@ describe('registerServiceWorker (#2713)', () => {
       value: {
         serviceWorker: {
           register: registerMock,
+          controller: {},
         },
       },
       configurable: true,
@@ -77,12 +79,29 @@ describe('registerServiceWorker (#2713)', () => {
     expect(registerMock).toHaveBeenCalledWith('/sw.js', { scope: '/' });
   });
 
+  it('a first install waits until the first screen has had its time, so it never competes for files', () => {
+    vi.useFakeTimers();
+    try {
+      const registerMock = vi.fn().mockResolvedValue({} as ServiceWorkerRegistration);
+      Object.defineProperty(global, 'navigator', { value: { serviceWorker: { register: registerMock, controller: null } }, configurable: true, writable: true });
+      Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true, writable: true });
+      registerServiceWorker();
+      vi.advanceTimersByTime(FIRST_INSTALL_DELAY_MS - 1);
+      expect(registerMock).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(registerMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('AC-PWA-006: swallows registration rejection gracefully without throwing', async () => {
     const registerMock = vi.fn().mockRejectedValue(new Error('Service Worker disabled by security policy'));
     Object.defineProperty(global, 'navigator', {
       value: {
         serviceWorker: {
           register: registerMock,
+          controller: {},
         },
       },
       configurable: true,
