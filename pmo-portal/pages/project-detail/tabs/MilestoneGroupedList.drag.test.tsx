@@ -24,7 +24,7 @@ describe('MilestoneGroupedList drag to reorder', () => {
     view({ reorder });
     const grips = screen.getAllByTestId('task-drag-grip');
     expect(grips).toHaveLength(2);
-    expect(grips[0]).toHaveAttribute('tabindex', '-1');
+    expect(grips[0]).not.toHaveAttribute('tabindex');
     expect(grips[0]).toHaveAttribute('title', 'Drag to reorder');
     expect(within(screen.getByRole('table')).getByRole('columnheader', { name: 'Order' })).toBeInTheDocument();
   });
