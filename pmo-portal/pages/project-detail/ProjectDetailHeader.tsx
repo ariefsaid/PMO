@@ -658,7 +658,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // The days past the end date sit under the project's dates in the facts row, not in a second pill.
   const statusWithEndDate = statusPill;
   const compactMeta = <div className="flex min-w-0 flex-col gap-1">
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && <span>{orderReference}</span>}{metaEnd}</div>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && !(phone && !facts) && <span>{orderReference}</span>}{metaEnd}</div>
   </div>;
   /** Existing explicit editor + role explanation; the idle value lives only in the metric. */
   const sodRow = isDelivery ? (
