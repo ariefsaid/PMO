@@ -256,7 +256,7 @@ export function Tabs<V extends string = string>({
                   segmented ? (active ? 'rounded-md bg-background font-medium text-foreground shadow-sm' : 'rounded-md text-muted-foreground hover:text-foreground') : active
                     ? 'border-foreground font-medium text-foreground'
                     : 'border-transparent font-normal text-muted-foreground hover:text-foreground',
-                  !segmented && 'border-b-2 first:ps-0 first:pe-0',
+                  !segmented && 'border-b-2 first:ps-0',
                 )}
               >
                 {t.icon && <Icon name={t.icon} />}
@@ -319,7 +319,7 @@ export function Tabs<V extends string = string>({
                     ? 'first:ps-[calc(var(--panel-inset)+1px)]'
                     : insetFirstTab
                       ? 'first:ps-[calc(var(--space-content-inset)+1px)]'
-                      : 'first:ps-0 first:pe-0'),
+                      : 'first:ps-0'),
                 ),
             )}
           >
@@ -344,7 +344,7 @@ export function Tabs<V extends string = string>({
 
 // eslint-disable-next-line react-refresh/only-export-components -- a class-name constant shared with sibling parts
 export const sectionLinkClass = ({ isActive }: { isActive: boolean }) => cn(
-  'touch-target inline-flex h-11 min-w-0 shrink-0 items-center whitespace-nowrap border-b-2 px-4 py-2 text-sm font-normal first:ps-0 first:pe-0',
+  'touch-target inline-flex h-11 min-w-0 shrink-0 items-center whitespace-nowrap border-b-2 px-4 py-2 text-sm font-normal first:ps-0',
   isActive ? 'border-foreground font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
 );
 

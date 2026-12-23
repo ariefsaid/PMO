@@ -28,3 +28,10 @@ export function useOrderReceiving(orderId: string) {
   const org = useAuth().currentUser?.org_id;
   return useQuery({ queryKey: ['order-receiving', org, orderId], queryFn: () => orderReceivingRepository.read(orderId), enabled: Boolean(org && orderId) });
 }
+
+/** The finance hub's block: its own read, so it never holds another section. The count is the true total, the rows the newest few. */
+export const ORDERS_TO_RECEIVE_SHOWN = 5;
+export function useOrdersToReceive(enabled: boolean) {
+  const org = useAuth().currentUser?.org_id;
+  return useQuery({ queryKey: ['orders-to-receive', org], queryFn: () => orderReceivingRepository.toReceive(ORDERS_TO_RECEIVE_SHOWN), enabled: Boolean(org) && enabled });
+}

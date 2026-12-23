@@ -151,6 +151,8 @@ export function useProcurementMutations(id: string) {
     },
     onSuccess: () => {
       invalidateDetail();
+      // The Finance hub lists orders with goods left to receive: a recorded receipt changes that list.
+      void queryClient.invalidateQueries({ queryKey: ['orders-to-receive', orgId] });
       safeTrack(() => trackJobDone('PUR-4'));
       if (isExternal()) setPendingPush(pendingPushAfterWrite('external', { ok: true }));
     },

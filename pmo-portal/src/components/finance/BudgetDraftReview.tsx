@@ -185,12 +185,12 @@ export function BudgetDraftReview() {
 
   return (
     <section aria-labelledby="budget-draft-review" className="mb-4 rounded-card border border-border bg-card p-4">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h2 id="budget-draft-review" className="text-base font-semibold">{t('draftReview.title', 'Review and activate drafts')}</h2>
           <p className="text-sm text-muted-foreground">{t('draftReview.hint', 'Check each draft against its source, tick the ones to activate, then confirm once. Each draft is activated and recorded on its own.')}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch sm:shrink-0">
           {rows.length > 0 && <Button variant="outline" aria-expanded={open} disabled={running} onClick={() => setOpen((o) => !o)}>
             {open
               ? t('draftReview.hide', 'Hide drafts')

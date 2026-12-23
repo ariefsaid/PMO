@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach, onTestFinished } from 'vitest';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -228,6 +228,27 @@ describe('recover material request lookups', () => {
     expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
   });
 
+  it('#3362 keeps the Quantity field and its focus while the plan arrives and when another line gets an item', async () => {
+    h.query.plans = { data: undefined, isPending: true };
+    const view = render(form());
+    await pick(/^project/i, 'Site Alpha');
+    await pick(/^work order/i, 'WO-1 · Slab');
+    await pickItem('i1');
+    const qty = screen.getByLabelText(/^quantity/i);
+    await userEvent.type(qty, '1');
+    h.query.plans = {};
+    view.rerender(form());
+    const after = screen.getByLabelText(/^quantity/i);
+    expect(after).toBe(qty);
+    expect(after).toHaveFocus();
+    await userEvent.type(after, '2');
+    expect(after).toHaveValue('12');
+    await userEvent.click(screen.getByRole('button', { name: /add item/i }));
+    await pickItem('i2', 1);
+    expect(screen.getAllByLabelText(/^quantity/i)[0]).toBe(qty);
+    expect(qty).toHaveValue('12');
+  });
+
   it('distinguishes a missing unit from a failed read', async () => {
     h.query.units = { data: [] };
     render(form());
@@ -272,11 +293,27 @@ describe('raise a material request on a section (#2576)', () => {
     await pick(/^work order/i, 'WO-1 · Slab');
     await pickItem('i1');
     expect(screen.queryByTestId('mrq-prior-list')).toBeNull();
+    // #3362: the figure carries a chevron (right closed, down open) and stays a keyboard button
+    const toggle = screen.getByTestId('mrq-prior-toggle');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle.querySelector('svg')).not.toHaveClass('rotate-90');
+    toggle.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle.querySelector('svg')).toHaveClass('rotate-90');
+    await userEvent.keyboard('{Enter}');
+    expect(screen.queryByTestId('mrq-prior-list')).toBeNull();
     await userEvent.click(screen.getByTestId('mrq-prior-toggle'));
     const list = screen.getByTestId('mrq-prior-list');
-    expect(list).toHaveTextContent('MR-009 · Approved · 3');
+    // #3362: rows on the line grid's columns: number and status, needed-by, quantity
+    const row = within(list).getByText('MR-009').closest('li')!;
+    expect(row).toHaveTextContent('Approved');
+    expect(row).toHaveTextContent('3');
+    expect(within(list).getAllByText('20 Nov').length).toBeGreaterThan(0);
     // 4 already requested, 3 on the request, so 1 is stock already sent to the work order
-    expect(list).toHaveTextContent('Stock already sent to this work order: 1');
+    expect(within(list).getByText('Stock already sent to this work order').closest('li')).toHaveTextContent('1');
+    // the last row adds up to the figure in the same column
+    expect(within(list).getByText('Requested before').closest('li')).toHaveTextContent('4');
   });
 
   it('FR-WOS-015 a line within the work order\'s plan but over its section\'s allocation asks for a reason, and the header carries the section', async () => {
