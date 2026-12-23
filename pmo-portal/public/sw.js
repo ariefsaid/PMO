@@ -87,40 +87,6 @@ async function shellResponse(event) {
   return kept.redirected ? new Response(kept.body, { status: kept.status, statusText: kept.statusText, headers: kept.headers }) : kept;
 }
 
-// The addresses this worker already keeps, read once per worker lifetime. Until the read is done, every file takes the
-// lookup path below.
-let keptPaths = null;
-if (PRECACHE_FILES.length > 0) {
-  appCache()
-    .then((cache) => cache.keys())
-    .then((keys) => { keptPaths = new Set(keys.map((r) => new URL(r.url).pathname)); })
-    .catch(() => {});
-}
-
-// Files a page opened for the first time. They load without the worker, because a lookup, a second fetch, a copy and a
-// disk write for each of about 170 files held the page's first data request back. They are kept once the page is quiet.
-const QUIET_MS = 1500;
-const toKeep = new Set();
-let lastNewFile = 0;
-let keeping = null;
-
-async function keepWhenQuiet() {
-  while (Date.now() - lastNewFile < QUIET_MS) await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
-  const cache = await appCache();
-  for (const path of toKeep) {
-    toKeep.delete(path);
-    try {
-      // The browser's own cache answers this (hashed files are immutable), so nothing is downloaded twice.
-      const response = await fetch(path, { credentials: 'omit' });
-      if (response.status !== 200) continue;
-      await cache.put(path, response);
-      if (keptPaths) keptPaths.add(path);
-    } catch {
-      // No signal: the file is kept on a later open.
-    }
-  }
-}
-
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -135,15 +101,6 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (PRECACHE_FILES.length > 0 && isHashedBuildFile(url.pathname)) {
-    // First request for a file that is not kept: the browser loads it directly. A second request before it is kept
-    // (a quick reload) goes through the worker below, which keeps it at once.
-    if (keptPaths && !keptPaths.has(url.pathname) && !toKeep.has(url.pathname)) {
-      toKeep.add(url.pathname);
-      lastNewFile = Date.now();
-      keeping = keeping || keepWhenQuiet().finally(() => { keeping = null; });
-      event.waitUntil(keeping);
-      return;
-    }
     event.respondWith(
       // One lookup per file (a page loads about a hundred): no cache handle to open, no second promise.
       caches.match(url.pathname, { cacheName: CACHE_NAME }).then(async (kept) => {
@@ -162,8 +119,7 @@ self.addEventListener('fetch', (event) => {
         // A file opened for the first time is kept for the next open (same-origin 200 only).
         if (response.ok && response.status === 200) {
           const clone = response.clone();
-          toKeep.delete(url.pathname);
-          event.waitUntil(appCache().then((cache) => cache.put(url.pathname, clone)).then(() => keptPaths && keptPaths.add(url.pathname)));
+          event.waitUntil(appCache().then((cache) => cache.put(url.pathname, clone)));
         }
         return response;
       }),

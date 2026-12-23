@@ -127,7 +127,7 @@ export function sharedChunkFor(id: string): SharedChunk | undefined {
  *    evaluates before the app does (the login page paints without running the routed app).
  * 4. `app-routes` (#3617): the route table, its preloaders and route matching, loaded beside the startup code;
  * 5. narrow shared-route chunks; route entry modules remain separate;
- * 6. `app-data` and `app-common` (#3617): the first-paint hint's imports, and the modules several pages reach (PAGE_COMMON_SHARE).
+ * 6. `app-data` and `app-common` (#3617): the first-paint hint's imports, and small modules a quarter of the pages reach.
  * Do not add `maxSize` (it broke sign-in); changes to the shared set need byte and route measurements.
  */
 export function codeSplittingGroups() {

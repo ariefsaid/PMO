@@ -20,10 +20,10 @@ export const routeTableModules = new Set<string>();
  * not use one only a few kilobytes.
  */
 export const pageCommonModules = new Set<string>();
-/** The share of lazy pages that must reach a module. 0.04 with the 30000-byte limit (23 Dec): the project page loads 288 files instead of 390 at the same total size, and Finance Home 128 instead of 177 for 281 KB more script before compression. Earlier values: 0.5, 0.25 and 0.08 with an 8000-byte limit. */
-export const PAGE_COMMON_SHARE = 0.04;
+/** The share of lazy pages that must reach a module. 0.5 (22 Dec) halves app-common, so every page loads fewer bytes; 0.25 gave a median of 20.5 files per page for 46 KB more script; 0.08 gave 17.5 for 220 KB more (20 Dec). */
+export const PAGE_COMMON_SHARE = 0.5;
 /** Largest module source, in bytes, that may join the common chunk. */
-export const PAGE_COMMON_MAX_MODULE_BYTES = 30000;
+export const PAGE_COMMON_MAX_MODULE_BYTES = 8000;
 
 /** #3617: what the first-paint hint modules import, less those modules. One chunk keeps the hint light and saves pages several tiny files. */
 export const firstPaintDataModules = new Set<string>();
