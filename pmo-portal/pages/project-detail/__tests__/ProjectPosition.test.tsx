@@ -724,19 +724,9 @@ describe('contract billing block', () => {
     expect(figure('Paid')).toHaveTextContent(/\$200.*20% of contract.*Received \$150/);
   });
 
-  it('takes each share of the approved contract value while the entered contract items add up to less', () => {
-    // Items worth 1,000 on a 7,800,000 contract once read as "Contract 1,000" with "7700% of contract" invoiced.
-    state.boqItems = [{ id: 'boq-1', quantity: 10, rate: 100 }];
-    state.billing = { contractNet: 7_800_000, contractLines: [] };
-    state.finances = { contract_invoiced: '3900000', invoices: [usdBucket({ invoiced: '3900000', settled: '0', outstanding: '3900000' })], cash_received: null, actuals: null };
-    renderMoneyPosition(project({ contract_value: 7_800_000 }));
-    expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent('50% of contract');
-    expect(screen.queryByText(/Contract items add up to/)).not.toBeInTheDocument();
-  });
-
   it.each([
-    ['reach the approved value without its tax', 1_110, 1_000, false],
-    ['add up to more than the approved value', 900, 900, true],
+    ['equal the approved value without its tax', 1_110, 1_000, false],
+    ['differ from the approved value', 7_800_000, 7_800_000, true],
     ['are the only value recorded', null, 0, true],
   ])('takes each share of the contract items when they %s', (_case, contractValue, contractNet, saysTotal) => {
     state.boqItems = [{ id: 'boq-1', quantity: 10, rate: 100 }];

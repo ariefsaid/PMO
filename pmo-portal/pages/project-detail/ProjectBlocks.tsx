@@ -103,9 +103,7 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean }> 
   const hasBoq = boqItems.length > 0;
   const rates = new Map(boqItems.map((item) => [item.id, Number(item.rate)]));
   const itemsTotal = hasBoq ? boqItems.reduce((sum, item) => sum + Number(item.quantity) * Number(item.rate), 0) : null;
-  // Contract items are entered over time. Until they add up to the approved value, the approved value is the contract. Both sides exclude tax.
-  const itemsAreContract = itemsTotal !== null && itemsTotal >= billing.data.contractNet;
-  const contractValue = itemsAreContract ? itemsTotal : project.contract_value;
+  const contractValue = itemsTotal ?? project.contract_value;
   const allocations = billing.data.contractLines.flatMap((line) => line.allocations);
   const ordered = hasBoq
     ? allocations.reduce((sum, allocation) => sum + allocation.quantity * (rates.get(allocation.boqItemId) ?? 0), 0)
@@ -214,7 +212,7 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean }> 
           </>,
         };
       })} />}
-      {itemsAreContract && itemsTotal !== billing.data.contractNet && <Note>{t('projectDetail.money.itemsExceed', 'Contract items add up to {{amount}}. The shares above use that total.', { amount: whole(itemsTotal) })}</Note>}
+      {itemsTotal !== null && itemsTotal !== billing.data.contractNet && <Note>{t('projectDetail.money.itemsExceed', 'Contract items add up to {{amount}}. The shares above use that total.', { amount: whole(itemsTotal) })}</Note>}
       {invoices.isError && <Note>{t('projectDetail.money.invoiceError', 'Invoice settlement could not be loaded.')} <Button variant="ghost" size="sm" onClick={() => void invoices.refetch()}>{t('common.retry', 'Retry')}</Button></Note>}
       {cashReceived !== null && paid !== null && paid > cashReceived && (
         <Note>

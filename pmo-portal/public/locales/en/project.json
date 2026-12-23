@@ -52,7 +52,7 @@
     "cascade": {
       "error": "The contract could not be loaded.",
       "title": "Contract",
-      "contract": "Contract value",
+      "contract": "Contract value · sum of contract lines",
       "source": {
         "contract": "Source: priced contract lines (quantity × rate), excluding tax.",
         "contractFallback": "Source: the project billing summary, excluding tax.",
