@@ -8,7 +8,10 @@ import { writeOffLinesReserve } from '@/src/components/stock/linesLoadingHeights
 import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
-import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
+import { FormGrid, FormSection } from '@/src/components/blocks/form';
+import { FormLine, FormLineFigure, FormLines } from '@/src/components/templates/FormLines';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { Combobox, NumberField, SelectField, TextArea, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -37,14 +40,18 @@ interface Line { key: number; itemId: string | null; counted: string; quantity: 
 const blank = (key: number, itemId: string | null = null): Line => ({ key, itemId, counted: '', quantity: '', direction: 'out', unitCost: '' });
 const COUNTED = /^\d+(\.\d{1,3})?$/;
 
+// #3362: one grid for the sheet. Columns from `md` up: # · Item · In system · Counted (Quantity) · Difference (Direction) · Unit cost · Remove.
+const SHEET_COLUMNS = '2rem minmax(0,1fr) 6.5rem 9rem 7.5rem 9rem 2.75rem';
+
 /**
  * One count/adjustment line. Memoised on primitives (#2103): a 500-line count used to re-render every
  * line card — and re-scan the whole on-hand list twice per line — on each quantity keystroke. The
  * stable `onPatch`/`onRemove` callbacks and primitive props mean typing in one line re-renders only
- * that line's card.
+ * that line's row. From `md` up the row is one grid row under the column heads (the heads are aria-hidden:
+ * each input keeps its own accessible name); on a phone it is a compact card.
  */
 const CountLineCard = React.memo(function CountLineCard({
-  line, number, index, kind, canSeeCost, showRemove, system, variance, unitCode, currency,
+  line, number, index, kind, canSeeCost, showRemove, wide, system, variance, unitCode, currency,
   itemError, qtyError, costError, onPatch, onRemove,
 }: {
   line: Line;
@@ -55,6 +62,8 @@ const CountLineCard = React.memo(function CountLineCard({
   canSeeCost: boolean;
   currency?: string;
   showRemove: boolean;
+  /** Desktop width: the labels become the column heads and stay only as accessible names. */
+  wide: boolean;
   system: string | undefined;
   variance: string | undefined;
   unitCode: string;
@@ -67,34 +76,54 @@ const CountLineCard = React.memo(function CountLineCard({
   const { t } = useTranslation('stock');
   const needsCost = kind === 'count' ? system === '0' && variance !== undefined && variance !== '0' : line.direction === 'in';
   const costLabel = `${canSeeCost ? t('form.unitCost') : t('form.unitCostBlind')}${number}`;
+  const unitShown = unitCode ? stockUnitCode(unitCode, t) : '';
+  const unitText = (u: string) => (u ? <span className="text-muted-foreground"> {u}</span> : null);
+  const varianceText = variance === undefined ? undefined : variance === '0' || variance.startsWith('-') ? quantityText(variance) : `+${quantityText(variance)}`;
   return (
-    <FormLine surface="card">
-      <FormGrid>
-        <ItemPicker label={`${t('form.item')}${number}`} required value={line.itemId} onChange={(id) => onPatch(line.key, { itemId: id })} error={itemError} />
-        {kind === 'adjustment' && (
-          <SelectField label={`${t('count.direction')}${number}`} required value={line.direction} onChange={(d) => onPatch(line.key, { direction: d as 'in' | 'out' })}
-            options={[{ value: 'out', label: t('count.out') }, { value: 'in', label: t('count.in') }]} />
-        )}
-        <TextField label={`${t(kind === 'count' ? 'count.counted' : 'form.quantity')}${number}`} required inputMode="decimal" autoComplete="off"
+    <FormLine data-testid={`count-line-${index}`}
+      phoneCard>
+      <span className="text-control text-muted-foreground max-md:order-1 max-md:col-span-2 md:pt-2 md:tabular-nums">
+        <span className="md:hidden">{t('count.lineNumber', 'Line {{n}}', { n: index })}</span>
+        <span className="hidden md:inline">{index}</span>
+      </span>
+      <div className="min-w-0 max-md:order-3 max-md:col-span-3">
+        <ItemPicker label={`${t('form.item')}${number}`} required hideLabel value={line.itemId} onChange={(id) => onPatch(line.key, { itemId: id })} error={itemError} />
+      </div>
+      <FormLineFigure stacked className="max-md:order-4" label={t('count.inSystem', 'In system')}>
+        {system !== undefined ? <span data-testid={`system-${index}`}>{quantityText(system)}{unitText(unitCode)}</span> : '—'}
+      </FormLineFigure>
+      <div className="min-w-0 max-md:order-4">
+        <NumberField label={`${t(kind === 'count' ? 'count.counted' : 'form.quantity')}${number}`} required hideLabel={wide} autoComplete="off"
+          suffix={unitShown || undefined} hideHelper
           value={kind === 'count' ? line.counted : line.quantity} onChange={(x) => onPatch(line.key, kind === 'count' ? { counted: x } : { quantity: x })} error={qtyError}
-          helper={unitCode ? t('form.qtyUnitHelp', 'Enter the quantity in {{unit}}.', { unit: stockUnitCode(unitCode, t) }) : t('count.unitAfterItem', 'The unit shows once you pick the item.')} />
-        {needsCost && (
-          <NumberField label={costLabel} required={system === '0' && !line.costOnFile} prefix={currency} inputMode="decimal" autoComplete="off" value={line.unitCost} onChange={(x) => onPatch(line.key, { unitCost: x })}
-            helper={line.costOnFile ? t('count.costOnFile') : system === '0' ? undefined : t('count.costDefault')} error={costError} />
-        )}
-      </FormGrid>
-      {system !== undefined && (
-        <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-          <div className="flex gap-2"><dt className="text-muted-foreground">{t('count.systemNow')}</dt><dd className="tabular-nums" data-testid={`system-${index}`}>{quantityText(system)} {unitCode}</dd></div>
-          {kind === 'count' && variance !== undefined && (
-            <div className="flex gap-2"><dt className="text-muted-foreground">{t('count.variance')}</dt>
-              <dd className="font-semibold tabular-nums" data-testid={`variance-${index}`}>{variance === '0' || variance.startsWith('-') ? quantityText(variance) : `+${quantityText(variance)}`} {unitCode}</dd></div>
-          )}
-        </dl>
+          helper={unitCode ? t('form.qtyUnitHelp', 'Enter the quantity in {{unit}}.', { unit: unitShown }) : undefined} />
+      </div>
+      {kind === 'count' ? (
+        <FormLineFigure stacked className="max-md:order-4" label={t('count.variance')}>
+          {varianceText !== undefined ? <span className="font-semibold" data-testid={`variance-${index}`}>{varianceText}{unitText(unitCode)}</span> : '—'}
+        </FormLineFigure>
+      ) : (
+        <div className="min-w-0 max-md:order-4">
+          <SelectField label={`${t('count.direction')}${number}`} required hideLabel={wide} value={line.direction} onChange={(d) => onPatch(line.key, { direction: d as 'in' | 'out' })}
+            options={[{ value: 'out', label: t('count.out') }, { value: 'in', label: t('count.in') }]} />
+        </div>
       )}
-      {showRemove && (
-        <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => onRemove(line.key)}>{t('form.removeLine')}</Button>
+      {needsCost ? (
+        <div className="min-w-0 max-md:order-5 max-md:col-span-3">
+          <NumberField label={costLabel} required={system === '0' && !line.costOnFile} hideLabel={wide} hideHelper={wide} prefix={currency} autoComplete="off" value={line.unitCost} onChange={(x) => onPatch(line.key, { unitCost: x })}
+            helper={line.costOnFile ? t('count.costOnFile') : system === '0' ? t('count.costNeededBecause', 'Needed because the book shows none.') : t('count.costDefault')} error={costError} />
+        </div>
+      ) : line.costOnFile ? (
+        <span className="text-control text-muted-foreground max-md:order-5 max-md:col-span-3 md:pt-2 md:text-right">{t('count.costOnFileShort', 'cost on file')}</span>
+      ) : (
+        <span aria-hidden className="hidden text-control text-muted-foreground md:block md:pt-2 md:text-right">—</span>
       )}
+      {showRemove ? (
+        <Button type="button" variant="ghost" iconOnly className="size-11 max-md:order-2 max-md:justify-self-end md:justify-self-center"
+          aria-label={`${t('form.removeLine')}${number}`} onClick={() => onRemove(line.key)}>
+          <Icon name="trash" />
+        </Button>
+      ) : <span aria-hidden className="hidden md:block" />}
     </FormLine>
   );
 });
@@ -243,6 +272,13 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
   const canTryCountPost = selfPostable || countHasFormatError;
   const busy = m.create.isPending || m.saveDraft.isPending || m.post.isPending;
   const heading = draft ? draft.number : t(`kinds.${kind}`);
+  const wide = useIsDesktop();
+  const differingLines = variances.filter((v) => v !== undefined && v !== '0').length;
+  const knownLines = variances.filter((v) => v !== undefined).length;
+  const sheetSummary = [
+    t('count.sheet.lines', { count: lines.length, defaultValue: '{{count}} lines' }),
+    kind === 'count' && knownLines > 0 ? (differingLines > 0 ? t('count.sheet.differ', { count: differingLines, defaultValue: '{{count}} differ from the book' }) : t('count.sheet.noneDiffer', 'none differ from the book')) : null,
+  ].filter(Boolean).join(' · ');
   const countMissingReason = viewOnly ? t('form.viewOnly')
     : !warehouseId ? t('form.receiveBar.pickWarehouse')
     : !canAuthor ? t('form.receiveBar.notKeeper')
@@ -371,7 +407,6 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
       <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
       <FormCardTitle>{heading}</FormCardTitle>
           {viewOnly && <p className="text-sm text-muted-foreground">{t('form.viewOnly')}</p>}
-          {kind === 'count' && <StatusNotice tone="plain" density="inset" flow role="note" data-testid="stock-count-who-posts">{t('count.whoPosts')}</StatusNotice>}
           <div data-testid="stock-count-header">
           <FormSection legend={t('form.sections.where')}>
             <FormGrid>
@@ -398,25 +433,35 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
                   disabled={viewOnly}
                 />
               )}
-              {(kind === 'adjustment' || hasDifference) && (
-                <TextField label={t('count.reason')} required value={reason} onChange={setReason} helper={t('count.reasonHelp')} error={errors.reason} />
-              )}
             </FormGrid>
           </FormSection>
           </div>
 
-          <FormSection legend={t(kind === 'count' ? 'count.sections.sheet' : 'form.sections.lines')}>
-            <div data-testid="stock-lines-region">
-            {linesPending && <StockLinesLoading reserve={writeOffLinesReserve({ kind, hasWarehouse: !!warehouseId, draftLines: draft ? lines.length : undefined, inDirectionLines: lines.filter((l) => l.direction === 'in').length })} />}
-            {!linesPending && linesError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={retryLines} />}
+          <Card data-testid="count-sheet">
+            <CardHead level={2} subline={sheetSummary}
+              actions={kind === 'count' && linesSettled && warehouseId && onHand.data ? (
+                <Button type="button" variant="outline" size="sm" onClick={fillFromOnHand}>{t('count.fill')}</Button>
+              ) : undefined}>
+              {t(kind === 'count' ? 'count.sections.sheet' : 'form.sections.lines')}
+            </CardHead>
+            <CardPad flush data-testid="stock-lines-region">
+            {linesPending && <div className="px-4 pb-4"><StockLinesLoading reserve={writeOffLinesReserve({ kind, hasWarehouse: !!warehouseId, draftLines: draft ? lines.length : undefined, inDirectionLines: lines.filter((l) => l.direction === 'in').length })} /></div>}
+            {!linesPending && linesError && <div className="px-4 pb-4"><ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={retryLines} /></div>}
             {linesSettled && (<>
             {warehouseId && onHand.isError && (
-              <div className="mb-3"><ListState variant="error" title={t('count.onHandFailed')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void onHand.refetch()} /></div>
+              <div className="px-4 pb-3"><ListState variant="error" title={t('count.onHandFailed')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void onHand.refetch()} /></div>
             )}
-            {kind === 'count' && warehouseId && onHand.data && (
-              <Button type="button" variant="outline" size="sm" className="mb-3" onClick={fillFromOnHand}>{t('count.fill')}</Button>
-            )}
-            <div className="space-y-3">
+            <FormLines className="mb-0 max-md:px-4 md:[&>*]:px-4"
+              columns={SHEET_COLUMNS}
+              heads={[
+                { label: '#' },
+                { label: t('form.item') },
+                { label: t('count.inSystem', 'In system'), numeric: true },
+                { label: t(kind === 'count' ? 'count.counted' : 'form.quantity'), numeric: true },
+                { label: t(kind === 'count' ? 'count.variance' : 'count.direction'), numeric: kind === 'count' },
+                { label: canSeeCost ? `${t('form.unitCost')}${currency ? ` (${currency})` : ''}` : t('count.unitCostEnterOnly', 'Unit cost (enter only)'), numeric: true },
+                { label: '' },
+              ]}>
               {lines.map((l, idx) => {
                 const n = lines.length > 1 ? ` ${idx + 1}` : '';
                 const sys = systemOf(l.itemId);
@@ -431,6 +476,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
                     canSeeCost={canSeeCost}
                     currency={currency}
                     showRemove={lines.length > 1}
+                    wide={wide}
                     system={sys}
                     variance={variances[idx]}
                     unitCode={unit ? unitCodeById.get(unit.unit_id) ?? '' : ''}
@@ -442,14 +488,27 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
                   />
                 );
               })}
+            </FormLines>
+            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
               <Button type="button" variant="outline" size="sm" onClick={() => setLines((ls) => [...ls, blank(nextKey.current++)])}>
                 <Icon name="plus" />
                 {t('form.addLine')}
               </Button>
+              {!warehouseId && (
+                <p className="flex items-center gap-1.5 text-control text-muted-foreground"><Icon name="info" aria-hidden="true" className="size-3.5" />{t('form.receiveBar.pickWarehouse')}</p>
+              )}
             </div>
             </>)}
-            </div>
-          </FormSection>
+            </CardPad>
+          </Card>
+
+          {kind === 'count' && <StatusNotice tone="plain" density="inset" flow role="note" data-testid="stock-count-who-posts">{t('count.whoPosts')}</StatusNotice>}
+
+          {(kind === 'adjustment' || hasDifference) && (
+            <TextField label={t('count.reason')} required value={reason} onChange={setReason} error={errors.reason}
+              placeholder={kind === 'count' ? t('count.reasonPlaceholder', 'Why do the counts differ from the book?') : undefined}
+              helper={kind === 'count' ? `${t('count.reasonNeeded', { count: differingLines, defaultValue: 'Needed because {{count}} lines differ.' })} ${t('count.reasonHelp')}` : t('count.reasonHelp')} />
+          )}
 
           <FormSection legend={t('form.sections.details')}>
             {kind === 'count' && (

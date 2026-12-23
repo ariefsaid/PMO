@@ -157,8 +157,6 @@
     "planUnknown": "Angka rencana tidak tersedia",
     "priorError": "Permintaan sebelumnya tidak dapat dimuat.",
     "priorNone": "Belum ada permintaan sebelumnya untuk barang ini",
-    "priorRow": "{{number}} · {{status}} · {{quantity}} · dibutuhkan {{date}}",
-    "priorSent": "Stok yang sudah dikirim ke $t(common:terms.clientWorkOrder) ini: {{quantity}}",
     "priorTitle": "Permintaan sebelumnya untuk barang ini",
     "priorToggle": "sudah diminta {{prior}}",
     "project": "Proyek",
@@ -198,7 +196,17 @@
     "restored": "Permintaan Anda yang belum disimpan dari {{time}} dipulihkan.",
     "startOver": "Mulai ulang",
     "noWorkOrders": "Proyek ini tidak punya $t(common:terms.clientWorkOrder) yang terbuka. Minta manajer proyeknya menerbitkannya, atau pilih proyek lain.",
-    "warehousesError": "Lokasi pengiriman tidak dapat dimuat."
+    "warehousesError": "Lokasi pengiriman tidak dapat dimuat.",
+    "itemsCount_other": "{{count}} baris",
+    "headQuantity": "Jumlah",
+    "priorHeads": {
+      "request": "Permintaan sebelumnya",
+      "needed": "Dibutuhkan pada",
+      "quantity": "Jumlah"
+    },
+    "priorNeeded": "Dibutuhkan pada {{date}}",
+    "priorSentLabel": "Stok yang sudah dikirim ke $t(common:terms.clientWorkOrder) ini",
+    "itemsCount_one": "{{count}} baris"
   },
   "inbox": {
     "scope": "Permintaan material",

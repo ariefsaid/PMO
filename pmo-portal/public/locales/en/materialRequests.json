@@ -157,8 +157,6 @@
     "planUnknown": "Plan figures unavailable",
     "priorError": "The earlier requests could not be loaded.",
     "priorNone": "No earlier request for this item",
-    "priorRow": "{{number}} · {{status}} · {{quantity}} · needed {{date}}",
-    "priorSent": "Stock already sent to this work order: {{quantity}}",
     "priorTitle": "Earlier requests for this item",
     "priorToggle": "already requested {{prior}}",
     "project": "Project",
@@ -198,7 +196,17 @@
     "restored": "Your unsaved request from {{time}} is back.",
     "startOver": "Start over",
     "noWorkOrders": "This project has no open work order. Ask its project manager to issue one, or choose another project.",
-    "warehousesError": "Delivery locations could not be loaded."
+    "warehousesError": "Delivery locations could not be loaded.",
+    "itemsCount_one": "{{count}} line",
+    "itemsCount_other": "{{count}} lines",
+    "headQuantity": "Quantity",
+    "priorHeads": {
+      "request": "Earlier request",
+      "needed": "Needed by",
+      "quantity": "Quantity"
+    },
+    "priorNeeded": "Needed by {{date}}",
+    "priorSentLabel": "Stock already sent to this work order"
   },
   "inbox": {
     "scope": "Material requests",

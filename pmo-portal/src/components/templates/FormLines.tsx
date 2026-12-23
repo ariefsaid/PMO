@@ -38,10 +38,13 @@ export const FormLines: React.FC<FormLinesProps> = ({ columns, heads, children, 
 );
 
 /** One line: a grid row from `md` up, a stack on a phone. Children are the cells, in column order. */
-export const FormLine: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
+export const FormLine: React.FC<React.HTMLAttributes<HTMLDivElement> & { phoneCard?: boolean }> = ({ children, className, phoneCard, ...rest }) => (
   <div
+    {...rest}
     className={cn(
       'grid grid-cols-1 gap-2 border-b border-border py-2.5 md:items-start md:[grid-template-columns:var(--form-lines-cols)]',
+      // phoneCard: on a phone the line is one bordered card of three columns (figures side by side); cells order themselves with `max-md:order-*`.
+      phoneCard && 'max-md:mb-3 max-md:grid-cols-3 max-md:gap-x-3 max-md:rounded-md max-md:border max-md:border-border max-md:bg-card max-md:p-3 md:py-3',
       className,
     )}
   >
@@ -49,10 +52,13 @@ export const FormLine: React.FC<{ children: React.ReactNode; className?: string 
   </div>
 );
 
-/** A computed figure cell (a line amount): right-aligned, equal-width digits, level with a field's text. */
-export const FormLineFigure: React.FC<{ label: React.ReactNode; children: React.ReactNode }> = ({ label, children }) => (
-  <div className="flex items-baseline justify-between gap-2 md:justify-end md:pt-2">
-    <span className="text-control font-semibold text-foreground md:sr-only">{label}</span>
+/**
+ * A computed figure cell (a line amount): right-aligned, equal-width digits, level with a field's text.
+ * `stacked`: on a phone the label sits above the figure (three figures share one card row) instead of beside it.
+ */
+export const FormLineFigure: React.FC<{ label: React.ReactNode; children: React.ReactNode; stacked?: boolean; className?: string }> = ({ label, children, stacked, className }) => (
+  <div className={cn('flex items-baseline justify-between gap-2 md:justify-end md:pt-2', stacked && 'max-md:flex-col max-md:items-start max-md:justify-start max-md:gap-1', className)}>
+    <span className={cn('text-control md:sr-only', stacked ? 'font-normal text-muted-foreground' : 'font-semibold text-foreground')}>{label}</span>
     <span className="text-control tabular-nums">{children}</span>
   </div>
 );
@@ -64,4 +70,20 @@ export const FormLineControl: React.FC<{ label: React.ReactNode; unit: React.Rea
     {children}
     <span className="text-muted-foreground">{unit}</span>
   </label>
+);
+
+/**
+ * Rows that open under a line and run on the grid's own columns (earlier requests under a material request line).
+ * From `md` up a tinted band across the whole line; on a phone a small bordered list below the line's figures.
+ */
+export const FormLineSubRows: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ children, className, ...rest }) => (
+  <div
+    {...rest}
+    className={cn(
+      'min-w-0 border-y border-border bg-secondary/40 max-md:order-4 max-md:col-span-3 max-md:rounded-md max-md:border max-md:bg-transparent md:col-span-full md:-mx-4 md:px-4',
+      className,
+    )}
+  >
+    {children}
+  </div>
 );

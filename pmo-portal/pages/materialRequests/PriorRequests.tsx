@@ -1,7 +1,8 @@
-import { InsetSection } from '@/src/components/blocks/RecordSection';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { cn } from '@/src/lib/ui/cn';
+import { FormLineSubRows } from '@/src/components/templates/FormLines';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { statusLabel } from '@/src/lib/status/statusMap';
 import { formatDay } from '@/src/lib/format';
 import { quantityText } from '@/src/lib/stockFormat';
 import { usePriorRequests } from '@/src/hooks/useMaterialRequests';
@@ -27,29 +28,56 @@ export const PriorRequestsToggle: React.FC<{ prior: number; open: boolean; onTog
 };
 
 /**
- * The earlier requests (number, status, quantity, date) behind the "already requested" figure, read only while open.
- * What the requests do not cover is stock already sent to the work order, and the list says so instead of leaving the figure unexplained.
+ * The earlier requests behind the "already requested" figure, read only while open, as rows on the line grid's own columns:
+ * request number and status under Item, needed-by under Plan, quantity under Requested before (so the rows add up in the
+ * figure's column). What the requests do not cover is stock already sent to the work order, and the list says so instead of
+ * leaving the figure unexplained. From `md` up it spans the whole line; on a phone it is a small list, quantity at the right.
  */
-export const PriorRequestsList: React.FC<Props & { open: boolean }> = ({ workOrderId, itemId, excludeRequestId, prior, open }) => {
+export const PriorRequestsList: React.FC<Props & { open: boolean; unit?: string }> = ({ workOrderId, itemId, excludeRequestId, prior, open, unit }) => {
   const { t } = useTranslation('materialRequests');
-  const { t: tStatus } = useTranslation('status');
   const list = usePriorRequests(workOrderId, itemId, excludeRequestId, open);
   if (!open) return null;
   const requested = (list.data ?? []).reduce((sum, r) => sum + r.quantity, 0);
   const sent = Math.max(0, Math.round((prior - requested) * 1000) / 1000);
+  const qty = (n: number) => <>{quantityText(n)}{unit && <span className="text-muted-foreground"> {unit}</span>}</>;
+  const row = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5 border-b border-border py-2.5 last:border-b-0 md:items-center md:[grid-template-columns:var(--form-lines-cols)]';
+  const qtyCell = 'col-start-2 row-start-1 text-right tabular-nums md:col-start-3';
   return (
-    <InsetSection as="div" variant="surface" compact radius="compact" role="region" aria-label={t('form.priorTitle', 'Earlier requests for this item')} className="text-control text-foreground" data-testid="mrq-prior-list">
-      {list.isPending ? <p>…</p>
-        : list.isError ? <p>{t('form.priorError', 'The earlier requests could not be loaded.')}</p>
+    <FormLineSubRows role="region" aria-label={t('form.priorTitle', 'Earlier requests for this item')} data-testid="mrq-prior-list" className="text-control text-foreground">
+      {list.isPending ? <p className="py-2.5">…</p>
+        : list.isError ? <p className="py-2.5">{t('form.priorError', 'The earlier requests could not be loaded.')}</p>
           : (
-            <ul className="space-y-1">
-              {(list.data ?? []).map((r) => (
-                <li key={r.requestId}>{t('form.priorRow', { defaultValue: '{{number}} · {{status}} · {{quantity}} · needed {{date}}', number: r.number, status: statusLabel('materialRequest', r.status, tStatus), quantity: quantityText(r.quantity), date: formatDay(r.neededBy) })}</li>
-              ))}
-              {sent > 0 && <li>{t('form.priorSent', { defaultValue: 'Stock already sent to this work order: {{quantity}}', quantity: quantityText(sent) })}</li>}
-              {(list.data ?? []).length === 0 && sent === 0 && <li>{t('form.priorNone', 'No earlier request for this item')}</li>}
-            </ul>
+            <>
+              <div aria-hidden className="hidden gap-2 border-b border-border py-1.5 text-muted-foreground md:grid md:[grid-template-columns:var(--form-lines-cols)]">
+                <span>{t('form.priorHeads.request', 'Earlier request')}</span>
+                <span className="text-right">{t('form.priorHeads.needed', 'Needed by')}</span>
+                <span className="text-right">{t('form.priorHeads.quantity', 'Quantity')}</span>
+              </div>
+              <ul>
+                {(list.data ?? []).map((r) => (
+                  <li key={r.requestId} className={row}>
+                    <span className="flex min-w-0 flex-wrap items-center gap-2"><span className="record-id">{r.number}</span><StatusPill record="materialRequest" state={r.status} dot /></span>
+                    <span className={qtyCell}>{qty(r.quantity)}</span>
+                    <span className="col-start-1 row-start-2 text-muted-foreground md:col-start-2 md:row-start-1 md:text-right md:text-foreground">
+                      <span className="md:hidden">{t('form.priorNeeded', 'Needed by {{date}}', { date: formatDay(r.neededBy) })}</span>
+                      <span className="hidden md:inline">{formatDay(r.neededBy)}</span>
+                    </span>
+                  </li>
+                ))}
+                {sent > 0 && (
+                  <li className={cn(row, 'text-muted-foreground')}>
+                    <span className="md:col-span-2">{t('form.priorSentLabel', 'Stock already sent to this work order')}</span>
+                    <span className={qtyCell}>{qty(sent)}</span>
+                  </li>
+                )}
+                {(list.data ?? []).length === 0 && sent === 0 && <li className="py-2.5">{t('form.priorNone', 'No earlier request for this item')}</li>}
+                <li className={cn(row, 'font-semibold')}>
+                  <span className="md:col-span-2">{t('form.figures.prior', 'Requested before')}</span>
+                  <span className={qtyCell}>{qty(prior)}</span>
+                </li>
+              </ul>
+            </>
           )}
-    </InsetSection>
+    </FormLineSubRows>
   );
 };

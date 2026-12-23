@@ -39,6 +39,8 @@ interface Props {
   id?: string;
   required?: boolean;
   disabled?: boolean;
+  /** Keep the label as the accessible name only (a picker in a grid row under its column head). */
+  hideLabel?: boolean;
   /** The caller's `can('create', 'stockItem')`. Only then a missing item gets a link to the Materials screen; otherwise the person is told who to ask. Default: not permitted. */
   mayAddMaterial?: boolean;
 }
@@ -49,7 +51,7 @@ const DEBOUNCE_MS = 250;
  * Find a material by name, code or specification and store its id. The server searches and pages (20 a time, more on demand),
  * only while the list is open, so no screen downloads the catalogue. The chosen item's label comes from a read of that one id.
  */
-export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLabel, onChange, scope, error, id, required, disabled, mayAddMaterial = false }) => {
+export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLabel, onChange, scope, error, id, required, disabled, hideLabel, mayAddMaterial = false }) => {
   const { t } = useTranslation('stock');
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
@@ -90,7 +92,7 @@ export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLa
 
   return (
     <div>
-    <Combobox searchSurface="material-item-picker" module="stock" id={id} label={label} required={required} disabled={disabled} value={value} error={error} selectedOption={selectedOption}
+    <Combobox searchSurface="material-item-picker" module="stock" id={id} label={label} hideLabel={hideLabel} required={required} disabled={disabled} value={value} error={error} selectedOption={selectedOption}
       placeholder={t('form.itemPlaceholder')} searchPlaceholder={t('form.itemSearch')} noun={t('form.itemNoun')}
       onChange={(v, o) => { setPicked(o); onChange(v); }}
       serverSearch={{

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach, onTestFinished } from 'vitest';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -274,9 +274,15 @@ describe('raise a material request on a section (#2576)', () => {
     expect(screen.queryByTestId('mrq-prior-list')).toBeNull();
     await userEvent.click(screen.getByTestId('mrq-prior-toggle'));
     const list = screen.getByTestId('mrq-prior-list');
-    expect(list).toHaveTextContent('MR-009 · Approved · 3');
+    // #3362: rows on the line grid's columns: number and status, needed-by, quantity
+    const row = within(list).getByText('MR-009').closest('li')!;
+    expect(row).toHaveTextContent('Approved');
+    expect(row).toHaveTextContent('3');
+    expect(within(list).getAllByText('20 Nov').length).toBeGreaterThan(0);
     // 4 already requested, 3 on the request, so 1 is stock already sent to the work order
-    expect(list).toHaveTextContent('Stock already sent to this work order: 1');
+    expect(within(list).getByText('Stock already sent to this work order').closest('li')).toHaveTextContent('1');
+    // the last row adds up to the figure in the same column
+    expect(within(list).getByText('Requested before').closest('li')).toHaveTextContent('4');
   });
 
   it('FR-WOS-015 a line within the work order\'s plan but over its section\'s allocation asks for a reason, and the header carries the section', async () => {

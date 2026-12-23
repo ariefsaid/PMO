@@ -197,13 +197,14 @@ describe('StockCount', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('#3142 the counted box says where its unit comes from before an item is chosen, then names the unit', async () => {
+  it('#3362 the counted box shows no unit before an item is chosen, then the unit beside the figure', async () => {
     renderAt('/stock/new/count');
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
-    expect(screen.getByText('The unit shows once you pick the item.')).toBeInTheDocument();
-    await pickItem('cab', /CAB - Cable 4mm/);
     expect(screen.queryByText('The unit shows once you pick the item.')).not.toBeInTheDocument();
-    expect(screen.getByText(/^Enter the quantity in /)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Counted/)).not.toHaveAccessibleDescription(/Enter the quantity in/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    expect(screen.getByLabelText(/^Counted/)).toHaveAccessibleDescription(/Enter the quantity in /);
+    expect(screen.getByTestId('count-line-1')).toHaveTextContent(/\bm\b/);
   });
 
   it('asks before Cancel discards typed count quantities and Stay keeps the count', async () => {
@@ -632,5 +633,63 @@ describe('E13 STO-4 and CF-SK-6 job events', () => {
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '100');
     expect(within(screen.getByTestId('form-bar')).getByRole('button', { name: 'Post count of 1 item' })).toBeEnabled();
+  });
+});
+
+describe('#3362 count sheet grid', () => {
+  it('puts the sheet in one grid under the column heads, in the pictured order', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '92');
+    const sheet = screen.getByTestId('count-sheet');
+    const heads = Array.from(sheet.querySelectorAll('[aria-hidden="true"].md\\:grid > span')).map((e) => e.textContent);
+    expect(heads).toEqual(['#', 'Item', 'In system', 'Counted', 'Difference', 'Unit cost (enter only)', '']);
+    const row = within(sheet).getByTestId('count-line-1');
+    expect(within(row).getByTestId('system-1')).toHaveTextContent('100');
+    expect(within(row).getByTestId('variance-1')).toHaveTextContent('-8');
+    expect(within(row).getByLabelText(/^Counted/)).toHaveValue('92');
+    // the cost column keeps its place on a row that needs no cost
+    expect(within(row).queryByLabelText(/^Unit cost/)).toBeNull();
+    expect(within(sheet).getByText('1 line · 1 differs from the book')).toBeInTheDocument();
+    expect(within(within(sheet).getByRole('heading', { name: 'Count sheet' }).closest('div')!.parentElement!).getByRole('button', { name: 'Fill from stock on hand' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Add another line' })).toBeInTheDocument();
+  });
+
+  it('orders the page: Where, Count sheet, who posts, Reason, Details, then the bar', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '92');
+    const order = [
+      screen.getByLabelText(/^Warehouse/),
+      screen.getByTestId('count-sheet'),
+      screen.getByTestId('stock-count-who-posts'),
+      screen.getByLabelText(/^Reason/),
+      screen.getByLabelText(/^Client form number/),
+      screen.getByTestId('form-bar'),
+    ];
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(screen.getByText('Needed because 1 line differs.', { exact: false })).toBeInTheDocument();
+  });
+
+  it('removes a line with an icon button named for its line, only with two or more lines', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    expect(screen.queryByRole('button', { name: /^Remove line/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Add another line' }));
+    expect(screen.getAllByRole('button', { name: /^Remove line/ })).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove line 2' }));
+    expect(screen.queryByRole('button', { name: /^Remove line/ })).toBeNull();
+  });
+
+  it('an adjustment uses the same grid with Quantity and Direction', async () => {
+    renderAt('/stock/new/adjustment', 'Project Manager');
+    await screen.findByLabelText(/^Warehouse/);
+    const sheet = await screen.findByTestId('count-sheet');
+    const heads = Array.from(sheet.querySelectorAll('[aria-hidden="true"].md\\:grid > span')).map((e) => e.textContent);
+    expect(heads).toEqual(['#', 'Item', 'In system', 'Quantity', 'Direction', 'Unit cost (IDR)', '']);
   });
 });

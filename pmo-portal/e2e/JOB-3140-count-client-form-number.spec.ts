@@ -28,6 +28,12 @@ test('JOB-3140 storekeeper records the client form number and attaches the signe
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
     await page.getByRole('listbox').getByRole('option', { name: new RegExp(item.code) }).click();
     await page.getByLabel(/^Counted/).fill('3');
+    // #3362: the line is one row of the sheet grid: system figure, counted box, difference and the cost column in the same row
+    const row = page.getByTestId('count-line-1');
+    await expect(row.getByTestId('system-1')).toContainText('0');
+    await expect(row.getByTestId('variance-1')).toContainText('+3');
+    await expect(page.getByTestId('count-sheet')).toContainText('1 differs from the book');
+    await expect(row.getByLabel(/^Unit cost/)).toBeVisible();
     await page.getByLabel(/^Reason/).fill('Joint count found stock not in the system');
     await page.getByLabel(/^Unit cost/).fill('10');
     await page.getByLabel(/^Client form number/).fill(`JC-${sfx}`);
