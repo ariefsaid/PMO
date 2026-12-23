@@ -24,7 +24,7 @@ const { listState, profilesState, milestoneState, mutations, seam } = vi.hoisted
     archive: { mutateAsync: vi.fn(), isPending: false },
   },
   seam: {
-    list: null as null | { placeOf: (id: string) => string | undefined; savingId: string | null; onDrop: (id: string, a: string, e: 'before' | 'after') => void },
+    list: null as null | { placeOf: (id: string) => string | undefined; savingId?: string | null; onDrop: (id: string, a: string, e: 'before' | 'after') => void },
     board: null as null | { onReorder?: (id: string, a: string, e: 'before' | 'after') => void },
   },
 }));

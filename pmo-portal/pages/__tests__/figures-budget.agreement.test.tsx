@@ -130,7 +130,7 @@ describe('S01 budget figure agreement on real screens', () => {
     home.unmount();
 
     const overview = renderFigureAgreementRoute(projectOverviewRoute);
-    await waitFor(() => expect(overview.container.querySelector('[role="region"][aria-labelledby="pd-cost"]')).toHaveTextContent('Spent $500 of $1,000'), { timeout: 3000 });
+    await waitFor(() => expect(overview.container.querySelector('[role="region"][aria-labelledby="pd-cost"]')).toHaveTextContent('Spent $500 of $1,000'));
     expect(overview.container.textContent).not.toContain('Spent (% of budget before tax)');
     await waitFor(() => expect(overview.container.textContent).toContain('Committed'));
     expect(overview.container.textContent).toContain('Left after open orders');
@@ -184,8 +184,7 @@ describe('S01 budget figure agreement on real screens', () => {
       consumptionVariance: null, riskEligible: false, atRisk: null,
     });
     const { container } = await renderBudgetAgreementRoute();
-    // The budget page reads spending after its lines are painted, so it draws three times: 0.5 to 0.9 s measured, close to the 1 s default (#3524).
-    await waitFor(() => expect(container.textContent).toContain('Spending is not linked'), { timeout: 3_000 });
+    await waitFor(() => expect(container.textContent).toContain('Spending is not linked'));
     expect(container.textContent).not.toMatch(/Budget used\s*0%/u);
     expect(container.textContent).not.toMatch(/Budget used\s*0(?:\.0+)?% of/u);
   });
@@ -261,7 +260,7 @@ describe('S01 budget figure agreement on real screens', () => {
     expect(budgetCard()).not.toHaveTextContent('0%');
     overview.unmount();
     const budget = await renderBudgetAgreementRoute();
-    await waitFor(() => expect(budget.container.textContent).toContain('Spending is not linked'), { timeout: 3_000 }); // The same late read as above.
+    await waitFor(() => expect(budget.container.textContent).toContain('Spending is not linked'));
     expect(budget.container.textContent).not.toMatch(/Budget used\s*0%/u);
     budget.unmount();
   });
