@@ -98,3 +98,26 @@ it('counts a one-line badge with its padding and dot, in a text column too', asy
   // 110 badge + 16 padding + 1 for part pixels
   await vi.waitFor(() => expect(screen.getByTestId('width')).toHaveTextContent('127'));
 });
+
+it('measures a one-line text that is cut with an ellipsis once, not as two lines', async () => {
+  // A browser reports a cut text as two boxes: the whole text and the part that shows.
+  vi.spyOn(document, 'createRange').mockImplementation(() => ({
+    selectNodeContents() {},
+    getClientRects: () => [{ left: 0, right: 153, width: 153, top: 0 }, { left: 0, right: 129, width: 129, top: 0 }],
+  }) as unknown as Range);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(129);
+  const names = [{ key: 'name', unwrapped: false }];
+  function CodeTable() {
+    const ref = useRef<HTMLDivElement>(null);
+    const widths = useUnwrappedColumnWidths(ref, names, null, null);
+    return <>
+      <output data-testid="width">{widths.least.name ?? 0}</output>
+      <div ref={ref}><table><tbody><tr><td style={{ padding: 0 }}>
+        <span style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>CLIENT-1798007813971</span>
+      </td></tr></tbody></table></div>
+    </>;
+  }
+  render(<CodeTable />);
+  await vi.waitFor(() => expect(screen.getByTestId('width')).not.toHaveTextContent(/^0$/));
+  expect(screen.getByTestId('width')).toHaveTextContent(/^153$/);
+});

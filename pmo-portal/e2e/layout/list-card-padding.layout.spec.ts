@@ -20,15 +20,15 @@ const touchingEdge = (page: Page) => page.evaluate(() => [...document.querySelec
 }));
 
 for (const width of [1440, 390]) {
-  test(`@layout list card: nothing but tables, lists and cards touches the edge on the Crews tabs and Clearance @${width}`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await signIn(page, 'admin@acme.test');
-    for (const path of PATHS) {
+  for (const path of PATHS) {
+    test(`@layout list card: nothing but tables, lists and cards touches the edge on ${path} @${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await signIn(page, 'admin@acme.test');
       await openAppPath(page, path);
       await expect(page.locator('main [data-testid="list-page-slot"]').first()).toBeAttached({ timeout: 20_000 });
       await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
       await waitForFonts(page);
       expect(await touchingEdge(page), path).toEqual([]);
-    }
-  });
+    });
+  }
 }

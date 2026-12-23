@@ -103,7 +103,11 @@ export function useUnwrappedColumnWidths(
               const rowLeft = wrapping && cell.contains(wrapping) ? wrapping.getBoundingClientRect().left : undefined;
               const text = texts.get(parent) ?? { width: 0, left: Infinity, content: '', nowrap: getComputedStyle(parent).whiteSpace === 'nowrap' };
               text.content += node.textContent;
-              for (const rect of Array.from(range.getClientRects?.() ?? [])) {
+              let rects = Array.from(range.getClientRects?.() ?? []);
+              // A text that cannot wrap has one line. When an ellipsis cuts it, the browser reports two boxes: the whole text
+              // and the part that shows. Their sum would ask for more width, and the column would flip between two widths.
+              if (text.nowrap) rects = rects.sort((one, other) => other.width - one.width).slice(0, 1);
+              for (const rect of rects) {
                 // A line break swallows one space.
                 text.width += rect.width + (text.width > 0 ? 4 : 0);
                 text.left = Math.min(text.left, (rowLeft ?? rect.left) - cellLeft);
