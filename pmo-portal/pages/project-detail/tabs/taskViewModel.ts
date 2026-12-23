@@ -121,6 +121,7 @@ export function taskMoves(
       const above = edge === 'before' ? previous.get(anchor) : undefined;
       // After this task, or (above the first visible task) before it.
       const after = edge === 'after' ? anchor : above;
+      if (after === id) return [];
       const at = place.findIndex((task) => task.id === (after ?? anchor));
       const from = place.findIndex((task) => task.id === id);
       if (from === at + (after ? 1 : -1)) return [];
