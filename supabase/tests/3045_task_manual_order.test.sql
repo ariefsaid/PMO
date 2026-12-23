@@ -36,7 +36,7 @@ set local request.jwt.claims = '{"sub":"30450000-0000-0000-0000-0000000000a2","r
 select throws_ok($$select public.reorder_tasks(array['30450000-0000-0000-0000-0000000000c2','30450000-0000-0000-0000-0000000000c1']::uuid[])$$, '42501', null, 'an assignee may not reorder, even their own tasks');
 
 reset role;
-select is((select count(*)::int from record_changes where entity_type = 'task' and record_id in ('30450000-0000-0000-0000-0000000000c1','30450000-0000-0000-0000-0000000000c2','30450000-0000-0000-0000-0000000000c3') and action = 'update'), 0,
+select is((select count(*)::int from record_changes where entity_type = 'task' and entity_id in ('30450000-0000-0000-0000-0000000000c1','30450000-0000-0000-0000-0000000000c2','30450000-0000-0000-0000-0000000000c3') and op = 'update'), 0,
   'a reorder writes no change history');
 
 select * from finish();
