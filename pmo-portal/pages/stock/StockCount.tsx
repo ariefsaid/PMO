@@ -47,6 +47,11 @@ const ADJUST_COLUMNS = '2rem minmax(0,1fr) 5.5rem 8rem 9.5rem 9rem 2.75rem';
 // The number box stops at 10rem, so it does not stretch on a wide card; the last column takes the rest.
 const SHEET_CARD_COLUMNS = '4rem minmax(0,10rem) minmax(4.75rem,1fr)';
 const FINE_POINTER_HEIGHT = '[@media(pointer:fine)]:sheet-grid:min-h-[calc(var(--control-height)-2px)]!';
+/** The loading block holds the height of the layout the sheet will have: a wide window can still show cards. */
+const reserveFor = (grid: boolean, o: Parameters<typeof writeOffLinesReserve>[0]) => {
+  const r = writeOffLinesReserve(o);
+  return grid ? r : { phone: r.phone, md: r.phone };
+};
 const ROW_ERROR = 'items-start [&>svg]:mt-0.5';
 
 /**
@@ -477,7 +482,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
               {t(kind === 'count' ? 'count.sections.sheet' : 'form.sections.lines')}
             </CardHead>
             <CardPad flush data-testid="stock-lines-region">
-            {linesPending && <div className="px-4 pb-4"><StockLinesLoading reserve={writeOffLinesReserve({ kind, hasWarehouse: !!warehouseId, draftLines: draft ? lines.length : undefined, inDirectionLines: lines.filter((l) => l.direction === 'in').length })} /></div>}
+            {linesPending && <div ref={sheet.ref} className="px-4 pb-4"><StockLinesLoading reserve={reserveFor(sheet.grid, { kind, hasWarehouse: !!warehouseId, draftLines: draft ? lines.length : undefined, inDirectionLines: lines.filter((l) => l.direction === 'in').length })} /></div>}
             {!linesPending && linesError && <div className="px-4 pb-4"><ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={retryLines} /></div>}
             {linesSettled && (<>
             {warehouseId && onHand.isError && (

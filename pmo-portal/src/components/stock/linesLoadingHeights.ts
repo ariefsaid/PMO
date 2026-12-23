@@ -9,14 +9,14 @@ export const MOVEMENT_LINES_RESERVE: Record<string, LinesReserve> = {
   transfer: { phone: 238.4, md: 138.2 },
 };
 
-// Measured in the browser for #3362 (the sheet less its heading, less the 16px under the lines): a grid row is 61px blank and 79px
-// with an item (name, then code on a second line), a card is 174px (count) or 254px (adjustment, with Direction) blank and 14px more with an item.
+// Measured in the browser for #3362 (the sheet less its heading, less the 16px under the lines): a grid row is 61px, blank or
+// with an item (name and code on one line), a card is 174px (count) or 254px (adjustment, with Direction) blank and 14px more with an item.
 const COUNT_NEW = { noWarehouse: { phone: 276, md: 143 }, withWarehouse: { phone: 246, md: 143 } };
 const ADJUSTMENT_NEW: LinesReserve = { phone: 326, md: 143 };
 /** A reopened draft always shows each line's on-hand row; extra lines add a row or a card. */
-const COUNT_DRAFT = { first: { phone: 260, md: 161 }, extra: { phone: 188, md: 79 } };
+const COUNT_DRAFT = { first: { phone: 260, md: 143 }, extra: { phone: 188, md: 61 } };
 // ponytail: the phone cost figure (~90px) is an estimate: no in-direction line was measured. On the grid the cost sits in the row.
-const ADJUSTMENT_DRAFT = { first: { phone: 340, md: 161 }, extra: { phone: 268, md: 79 }, cost: { phone: 90, md: 0 } };
+const ADJUSTMENT_DRAFT = { first: { phone: 340, md: 143 }, extra: { phone: 268, md: 61 }, cost: { phone: 90, md: 0 } };
 
 /**
  * The count / adjustment editor's reserve. A new document is one blank line: a count shows its fill action once a

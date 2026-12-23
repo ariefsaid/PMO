@@ -97,7 +97,8 @@ export function useSheetLayout(columns: string, itemMin = SHEET_ITEM_MIN): Sheet
   useLayoutEffect(() => {
     if (!el) return undefined;
     const measure = () => {
-      const width = el.getBoundingClientRect().width;
+      // offsetWidth, not getBoundingClientRect: the text size setting zooms the page, and only offsetWidth stays in the same px as `min`.
+      const width = el.offsetWidth;
       if (width > 0) setGrid(width >= min);
     };
     measure();

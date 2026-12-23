@@ -727,15 +727,17 @@ describe('#3362 count sheet grid', () => {
     }
   });
 
-  it('on a card the Remove button comes first in tab order, as it does on the screen; on the grid it comes last', async () => {
+  it.each([[700, 'card'], [1100, 'grid']])('at %ipx the sheet is a %s: Remove is reached where it is drawn (first on a card, last in the grid)', async (width, mode) => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width);
     renderAt('/stock/new/count');
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('button', { name: 'Add another line' }));
     const row = screen.getByTestId('count-line-1');
     const remove = within(row).getByRole('button', { name: 'Remove line 1' });
     const item = within(row).getByRole('combobox', { name: /^Item/ });
-    // grid (the jsdom default): Remove is the last control of its row
-    expect(item.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row.closest('[data-sheet]')).toHaveAttribute('data-sheet', mode);
+    expect(item.compareDocumentPosition(remove) & (mode === 'card' ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+    vi.mocked(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!.get!).mockRestore();
   });
 
   it('names the count reason for the difference, and keeps "Reason" for an adjustment', async () => {

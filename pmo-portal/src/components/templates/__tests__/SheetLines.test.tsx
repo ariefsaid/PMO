@@ -17,7 +17,9 @@ describe('#3362 sheet layout follows the sheet\'s own width', () => {
   });
 
   it.each([[700, 'card'], [955, 'card'], [956, 'grid'], [1100, 'grid']])('a %ipx sheet is a %s', (width, mode) => {
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width } as DOMRect);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width);
+    // Large text zooms the page: the drawn width is bigger than the room the columns have, and must not decide.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: width * 1.25 } as DOMRect);
     const { container } = render(<Probe />);
     expect(container.querySelector('[data-sheet]')).toHaveAttribute('data-sheet', mode);
     expect(screen.queryAllByText('Item').length).toBe(mode === 'grid' ? 1 : 0);
