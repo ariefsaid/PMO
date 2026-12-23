@@ -152,8 +152,11 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     return;
   }
   if (path === '/projects') prefetch(client, identity, { ...projectsQuery(identity.orgId), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.list(sessionClient(), identity.orgId)) });
-  else if (path === '/' && identity.role && homeReadByRole[identity.role] === 'company') prefetch(client, identity, { ...dashboardQuery(identity.orgId), queryFn: () => import('./repositories/dashboard').then(({ sessionDashboardReads }) => sessionDashboardReads.executive(sessionClient())) });
-  else if (path === '/' && identity.role && homeReadByRole[identity.role] === 'manager') prefetch(client, identity, { ...homeNeedsQuery(identity.orgId, identity.userId, identity.role), queryFn: () => import('./db/homeNeeds').then(({ readHomeNeeds }) => readHomeNeeds(identity.role ?? undefined, false, sessionClient())) });
+  else if (path === '/' && identity.role && ['company', 'manager'].includes(homeReadByRole[identity.role] ?? '')) {
+    if (homeReadByRole[identity.role] === 'company') prefetch(client, identity, { ...dashboardQuery(identity.orgId), queryFn: () => import('./repositories/dashboard').then(({ sessionDashboardReads }) => sessionDashboardReads.executive(sessionClient())) });
+    // "Waits on you" is on the first screen of both homes, so it does not wait for the figures.
+    prefetch(client, identity, { ...homeNeedsQuery(identity.orgId, identity.userId, identity.role), queryFn: () => import('./db/homeNeeds').then(({ readHomeNeeds }) => readHomeNeeds(identity.role ?? undefined, false, sessionClient())) });
+  }
   else if (path === '/' && identity.role && homeReadByRole[identity.role] === 'engineer') {
     prefetch(client, identity, { ...myTasksQuery(identity.orgId, identity.userId), queryFn: () => import('./repositories/tasks').then(({ sessionTaskReads }) => sessionTaskReads.listByAssignee(sessionClient(), identity.userId)) });
     const fromWeek = timesheetWindowFloor(new Date(), 4);
