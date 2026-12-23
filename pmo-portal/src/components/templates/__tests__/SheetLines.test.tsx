@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { SheetLines, sheetMinWidth, useSheetLayout } from '../FormLines';
+import { SheetLines } from '../FormLines';
+import { sheetMinWidth, useSheetLayout } from '../sheetLayout';
 
 const COLUMNS = '2rem minmax(0,1fr) 6.5rem 9rem 7.5rem 9rem 2.75rem';
 

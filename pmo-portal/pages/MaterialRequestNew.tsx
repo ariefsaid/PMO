@@ -10,7 +10,8 @@ import { safeTrack, trackFormOutcome, trackFormRetried, trackFormValidationFaile
 import { PlanCell, PlanFigureGap, PlanNotes, PriorCell, TotalCell } from './materialRequests/PlanFigures';
 import { PriorRequestsList } from './materialRequests/PriorRequests';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
-import { SheetLine, SheetLines, useSheetLayout } from '@/src/components/templates/FormLines';
+import { SheetLine, SheetLines } from '@/src/components/templates/FormLines';
+import { useSheetLayout } from '@/src/components/templates/sheetLayout';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
