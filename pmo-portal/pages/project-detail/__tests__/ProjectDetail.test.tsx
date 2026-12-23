@@ -424,6 +424,7 @@ describe('ProjectDetail shell (decomposition)', () => {
     await renderAt('/projects/p1/documents');
     const header = screen.getByTestId('record-header');
     expect(within(header).getByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(within(header).queryByText(/^PO /)).not.toBeInTheDocument();
     expect(screen.queryByTestId('project-facts-line')).not.toBeInTheDocument();
     expect(within(header).queryByRole('button', { name: 'History' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('record-mobile-primary')).not.toBeInTheDocument();
