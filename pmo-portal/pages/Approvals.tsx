@@ -1,5 +1,5 @@
 import { QueueSummary } from '@/src/components/blocks/AttentionRow';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { useTranslation } from 'react-i18next';
@@ -413,28 +413,46 @@ const ApprovalsPageBody: React.FC = () => {
       ? urlScope
       : availableScopes[0];
 
+  // The router commits an address change as a transition. Build each write on the latest one made
+  // here, not on the last rendered address, or a kind picked just before the search text is lost
+  // (the same rule as `useListWorkingSet`). A commit of an older write never rolls the base back.
+  const latestParams = useRef(searchParams.toString());
+  const pendingParams = useRef<string[]>([]);
+  useLayoutEffect(() => {
+    const committed = searchParams.toString();
+    pendingParams.current = pendingParams.current.slice(pendingParams.current.indexOf(committed) + 1 || pendingParams.current.length);
+    if (pendingParams.current.length === 0) latestParams.current = committed;
+  }, [location.key, searchParams]);
+  const writeParams = useCallback((edit: (params: URLSearchParams) => void, replace: boolean) => {
+    const params = new URLSearchParams(latestParams.current);
+    edit(params);
+    latestParams.current = params.toString();
+    pendingParams.current.push(latestParams.current);
+    setSearchParams(params, { replace });
+  }, [setSearchParams]);
+
   const setPage = useCallback((nextPage: number, options?: { replace?: boolean }) => {
-    const params = new URLSearchParams(searchParams);
-    if (nextPage > 1) params.set('page', String(nextPage));
-    else params.delete('page');
-    setSearchParams(params, { replace: options?.replace ?? false });
-  }, [searchParams, setSearchParams]);
+    writeParams((params) => {
+      if (nextPage > 1) params.set('page', String(nextPage));
+      else params.delete('page');
+    }, options?.replace ?? false);
+  }, [writeParams]);
 
   const selectScope = (next: Scope) => {
     timesheetBulk.exitSelection();
     procurementBulk.exitSelection();
-    const params = new URLSearchParams(searchParams);
-    params.set('scope', next);
-    params.delete('page');
-    setSearchParams(params, { replace: true });
+    writeParams((params) => {
+      params.set('scope', next);
+      params.delete('page');
+    }, true);
   };
 
   const setSearch = (query: string) => {
-    const params = new URLSearchParams(searchParams);
-    if (query) params.set('q', query);
-    else params.delete('q');
-    params.delete('page');
-    setSearchParams(params, { replace: true });
+    writeParams((params) => {
+      if (query) params.set('q', query);
+      else params.delete('q');
+      params.delete('page');
+    }, true);
   };
 
   const pendingProc = canApproveProcurement ? procurementRows.length : 0;

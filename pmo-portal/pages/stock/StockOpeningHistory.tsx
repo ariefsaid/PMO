@@ -21,7 +21,9 @@ import { formatQuantity, formatStockValue } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { triggerBlobDownload } from '@/src/lib/download';
 import { exportFilename } from '@/src/lib/export';
-import { autoMap, parseWorkbook, rowToCells, validateRows } from '@/src/lib/import';
+import { autoMap, parseWorkbook, rowToCells, validateRows, type Mapping, type ParsedSheet } from '@/src/lib/import';
+import { NumberReadingQuestion } from '@/src/components/import/NumberReadingQuestion';
+import { useNumberReading, useNumberReadingWords } from '@/src/components/import/useNumberReading';
 import { buildTemplateWorkbook } from '@/src/lib/import/templateFile';
 import { ImportParseError } from '@/src/lib/import/types';
 import { makeStockMovementHistoryDescriptor, movementRowFromCells, STOCK_MOVEMENT_MAX_ROWS, type StockMovementRow } from '@/src/lib/import/stockMovementHistoryDescriptor';
@@ -32,6 +34,8 @@ const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 const MAX_SHOWN_CLIENT_ERRORS = 100;
 
 interface ClientError { row: number; column: string; message: string }
+/** What the file said, before its number reading: the sheet and its column match, or the problem that stopped it. */
+interface PickedFile { id: number; name: string; sheet: ParsedSheet | null; mapping: Mapping; problem: string | null }
 interface LoadedFile { id: number; name: string; rows: StockMovementRow[]; clientErrors: ClientError[]; problem: string | null }
 interface Closing { key: string; location: string; item: string; qty: number; value: number | null; zeroCost: boolean }
 
@@ -70,14 +74,40 @@ const StockOpeningHistory: React.FC = () => {
   const descriptor = useMemo(() => makeStockMovementHistoryDescriptor(t), [t]);
 
   const [asOf, setAsOf] = useState('');
-  const [file, setFile] = useState<LoadedFile | null>(null);
+  const [picked, setFile] = useState<PickedFile | null>(null);
+  const numberWords = useNumberReadingWords();
+  const numberColumns = useMemo(
+    () => descriptor.fields.flatMap((f) => (f.numeric && picked?.mapping[f.key] != null ? [picked.mapping[f.key] as number] : [])),
+    [descriptor.fields, picked],
+  );
+  const numberReading = useNumberReading(picked?.sheet ?? null, numberColumns);
+  // The one reading of the file's dotted numbers feeds the checks and the rows sent: preview and confirm see the same number.
+  const file = useMemo<LoadedFile | null>(() => {
+    if (!picked) return null;
+    const { sheet, mapping } = picked;
+    if (!sheet) return { id: picked.id, name: picked.name, rows: [], clientErrors: [], problem: picked.problem };
+    const checks = validateRows(numberReading.rows, descriptor.fields, mapping);
+    const clientErrors: ClientError[] = checks.flatMap((c) => {
+      const errors = { ...c.errors };
+      if (numberReading.pending) {
+        for (const col of numberReading.ambiguous.cells.get(c.index) ?? []) {
+          const field = descriptor.fields.find((f) => mapping[f.key] === col);
+          if (field && !errors[field.key]) errors[field.key] = numberWords.rowMarked(numberReading.rows[c.index][col].trim());
+        }
+      }
+      return Object.entries(errors).map(([key, message]) => ({ row: c.index + 1, column: descriptor.fields.find((x) => x.key === key)?.label ?? key, message: message ?? '' }));
+    });
+    const rows = numberReading.rows.map((r) => movementRowFromCells(rowToCells(r, descriptor.fields, mapping)));
+    return { id: picked.id, name: picked.name, rows, clientErrors, problem: null };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the words are stable per language
+  }, [picked, numberReading.rows, numberReading.pending, numberReading.ambiguous, descriptor.fields]);
   const [loaded, setLoaded] = useState<number | null>(null);
   const requestId = useRef<string>('');
   const seq = useRef(0);
 
-  const ready = Boolean(file) && file!.problem === null && file!.clientErrors.length === 0 && asOf !== '';
+  const ready = Boolean(file) && file!.problem === null && file!.clientErrors.length === 0 && !numberReading.pending && asOf !== '';
   const preview = useQuery({
-    queryKey: ['stock-opening-preview', orgId, file?.id, asOf],
+    queryKey: ['stock-opening-preview', orgId, file?.id, asOf, numberReading.reading],
     queryFn: () => repositories.stockOpening.preview(asOf, file?.rows ?? []),
     enabled: ready && canLoad,
     retry: false,
@@ -98,17 +128,12 @@ const StockOpeningHistory: React.FC = () => {
       if (id !== seq.current) return;
       const mapping = autoMap(sheet.headers, descriptor.fields);
       const missing = descriptor.fields.find((x) => x.required && mapping[x.key] == null);
-      if (missing) { setFile({ id, name: f.name, rows: [], clientErrors: [], problem: t('stock:opening.errors.missingColumn', { column: missing.label }) }); return; }
-      const checks = validateRows(sheet.rows, descriptor.fields, mapping);
-      const clientErrors: ClientError[] = checks.flatMap((c) => Object.entries(c.errors).map(([key, message]) => ({
-        row: c.index + 1, column: descriptor.fields.find((x) => x.key === key)?.label ?? key, message: message ?? '',
-      })));
-      const rows = sheet.rows.map((r) => movementRowFromCells(rowToCells(r, descriptor.fields, mapping)));
-      setFile({ id, name: f.name, rows, clientErrors, problem: null });
+      if (missing) { setFile({ id, name: f.name, sheet: null, mapping: {}, problem: t('stock:opening.errors.missingColumn', { column: missing.label }) }); return; }
+      setFile({ id, name: f.name, sheet, mapping, problem: null });
     } catch (err) {
       if (id !== seq.current) return;
       const tooMany = err instanceof ImportParseError && err.code === 'too_many_rows';
-      setFile({ id, name: f.name, rows: [], clientErrors: [], problem: tooMany ? t('stock:opening.errors.tooMany', { max: formatQuantity(String(STOCK_MOVEMENT_MAX_ROWS), loc) }) : t('stock:opening.errors.file') });
+      setFile({ id, name: f.name, sheet: null, mapping: {}, problem: tooMany ? t('stock:opening.errors.tooMany', { max: formatQuantity(String(STOCK_MOVEMENT_MAX_ROWS), loc) }) : t('stock:opening.errors.file') });
     }
   };
 
@@ -127,6 +152,7 @@ const StockOpeningHistory: React.FC = () => {
   const previewing = ready && preview.isPending;
 
   const blocker = !file ? t('stock:opening.confirm.noFile')
+    : numberReading.pending ? numberWords.blocked
     : file.problem || file.clientErrors.length > 0 ? t('stock:opening.confirm.fixFile')
     : asOf === '' ? t('stock:opening.confirm.noDate')
     : preview.isError ? t('stock:opening.confirm.checkFailed')
@@ -204,6 +230,8 @@ const StockOpeningHistory: React.FC = () => {
             </div>
             {file?.problem && <p role="alert" className="text-sm font-medium text-destructive-text">{file.problem}</p>}
           </RecordSection>
+
+          {file && numberReading.ambiguous.count > 0 && <div className="px-4 py-3"><NumberReadingQuestion state={numberReading} /></div>}
 
           {file && file.clientErrors.length > 0 && (
             <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('stock:opening.preview.title')} headingId="osh-errors" flush>

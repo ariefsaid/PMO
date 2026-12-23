@@ -34,7 +34,8 @@ export class PointerTracker {
 /**
  * The boundary under `point`, or null when the pointer is not over a task of the same place as `activeId`.
  * `attr` is the data attribute that holds a row's or card's task id. With `nearest`, a pointer between two cards or
- * below the last one takes the nearest card above or below it.
+ * below the last one takes the nearest card above or below it. With `parentOf`, "after" an open parent is drawn below
+ * its last visible subtask, and the lower half of that subtask means the same place.
  */
 export function findDropTarget(
   point: { x: number; y: number },
@@ -42,6 +43,7 @@ export function findDropTarget(
   activeId: string,
   placeOf: (id: string) => string | undefined,
   nearest = false,
+  parentOf?: (id: string) => string | null | undefined,
 ): DropTarget | null {
   if (typeof document.elementsFromPoint !== 'function') return null;
   const place = placeOf(activeId);
@@ -50,8 +52,19 @@ export function findDropTarget(
     const holder = el.closest(`[${attr}]`);
     const id = holder?.getAttribute(attr);
     if (!holder || !id) continue;
-    if (id === activeId || placeOf(id) !== place) return null;
-    return boundary(id, holder.getBoundingClientRect(), point.y);
+    if (id === activeId) return null;
+    const rect = holder.getBoundingClientRect();
+    if (placeOf(id) === place) {
+      const hit = boundary(id, rect, point.y);
+      return hit.edge === 'after' && parentOf ? { ...hit, top: lastOfBranch(holder, attr, id, parentOf).getBoundingClientRect().bottom } : hit;
+    }
+    if (!parentOf || point.y < rect.top + rect.height / 2) return null;
+    let top = parentOf(id);
+    while (top && placeOf(top) !== place) top = parentOf(top);
+    if (!top || top === activeId) return null;
+    const head = document.querySelector(`[${attr}="${CSS.escape(top)}"]`);
+    if (!head || lastOfBranch(head, attr, top, parentOf) !== holder) return null;
+    return { anchorId: top, edge: 'after', top: rect.bottom, left: rect.left, width: rect.width };
   }
   if (!nearest) return null;
   let best: { id: string; rect: DOMRect; distance: number } | null = null;
@@ -63,6 +76,18 @@ export function findDropTarget(
     if (!best || distance < best.distance) best = { id, rect, distance };
   }
   return best && best.id !== activeId ? boundary(best.id, best.rect, point.y) : null;
+}
+
+/** The last drawn row of the branch under `head`, or `head` itself when it has no open subtask. */
+function lastOfBranch(head: Element, attr: string, id: string, parentOf: (id: string) => string | null | undefined): Element {
+  const inBranch = (row: string | null) => {
+    let up = row ? parentOf(row) : null;
+    while (up && up !== id) up = parentOf(up);
+    return up === id;
+  };
+  let last = head;
+  for (let row = head.nextElementSibling; row && inBranch(row.getAttribute(attr)); row = row.nextElementSibling) last = row;
+  return last;
 }
 
 function boundary(anchorId: string, rect: DOMRect, y: number): DropTarget {

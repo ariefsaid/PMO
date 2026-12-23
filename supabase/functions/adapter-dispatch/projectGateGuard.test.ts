@@ -24,6 +24,9 @@ function fakeClient(opts: {
   invoices?: Record<string, { project_id: string | null }>;
   invoiceError?: { code: string; message: string };
   onRead?: (filters: Record<string, string>) => void;
+  /** #3708: projects whose contract value awaits a second person. */
+  awaiting?: string[];
+  projectError?: { code: string; message: string };
 }): ProjectGateClient {
   const gates = { require_so_before_si: false, require_bast_before_si: false, require_project_on_si: true, ...(opts.gates ?? {}) };
   return {
@@ -42,6 +45,11 @@ function fakeClient(opts: {
             return builder;
           },
           async maybeSingle() {
+            if (table === 'projects') {
+              if (opts.projectError) return { data: null, error: opts.projectError };
+              assertEquals(filters.org_id, 'org-1', 'the project read is scoped to the organisation');
+              return { data: { contract_value_awaiting: (opts.awaiting ?? []).includes(filters.id) }, error: null };
+            }
             opts.onRead?.(filters);
             if (opts.invoiceError) return { data: null, error: opts.invoiceError };
             if (table !== 'sales_invoices') return { data: null, error: null };
@@ -119,14 +127,24 @@ Deno.test('B8: with the gate OFF a project-less SUBMIT is allowed (the gate is r
   assertEquals(res.ok, true, res.message);
 });
 
-Deno.test('B8: the gate OFF does not even read the PMO record (no needless round trip)', async () => {
-  let reads = 0;
-  await checkSiProjectGate(
-    fakeClient({ gates: { require_project_on_si: false }, onRead: () => { reads += 1; } }),
-    'org-1',
-    submit(),
-  );
-  assertEquals(reads, 0);
+// #3708: the contract value of a project recorded as already won waits for a second person. No invoice reaches the
+// ERP meanwhile, whether or not the organisation requires a project on an invoice.
+for (const required of [true, false]) {
+  Deno.test(`#3708: an invoice for a project whose value waits is refused (project required: ${required})`, async () => {
+    const client = fakeClient({ gates: { require_project_on_si: required }, invoices: { 'si-1': { project_id: 'proj-1' } }, awaiting: ['proj-1'] });
+    const create = { domain: 'revenue', operation: 'create', record: { id: 'si-2', erp_doc_kind: 'sales-invoice', projectId: 'proj-1' } };
+    for (const command of [submit(), create]) {
+      const res = await checkSiProjectGate(client, 'org-1', command);
+      assertEquals([res.ok, res.status, res.message], [false, 422, 'AWP_VALUE_AWAITING: the contract value of this project awaits confirmation']);
+    }
+    assertEquals((await checkSiProjectGate(client, 'org-1', { ...create, record: { ...create.record, projectId: 'proj-2' } })).ok, true);
+  });
+}
+
+Deno.test('#3708: an unreadable project refuses the invoice', async () => {
+  const res = await checkSiProjectGate(
+    fakeClient({ invoices: { 'si-1': { project_id: 'proj-1' } }, projectError: { code: '08006', message: 'connection failure' } }), 'org-1', submit());
+  assertEquals([res.ok, res.message], [false, 'gate-check-failed']);
 });
 
 // ── The create/update/amend half is preserved byte-for-byte in behavior: the command's own projectId

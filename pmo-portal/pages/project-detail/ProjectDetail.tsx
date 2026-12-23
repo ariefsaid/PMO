@@ -35,6 +35,7 @@ import { completionPct, formatDay, formatDayRange, formatTableMoney, formatTileM
 import { formatRelativeTime } from '@/src/lib/relativeTime';
 import ProjectDetailHeader, { hasFinanceView } from './ProjectDetailHeader';
 import { HeaderFact } from './HeaderFact';
+import { AwaitingFacts, AwaitingHolderLine, AwaitingNotice, ConfirmContractValueAction, useAwaitingViewer } from './ContractValueAwaiting';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { RecordHolderLine } from '@/src/components/templates/RecordHolderLine';
 import { useFeature } from '@/src/auth/useFeature';
@@ -230,6 +231,8 @@ const ProjectDetailBody: React.FC = () => {
   const showsOverview = area === 'overview' || area === 'activity';
   const overview = useProjectOverviewRead(projectId, showsOverview && secondaryReady);
   const moneyInScope = useProjectMoneyInScope(project ?? { id: projectId });
+  // #3708: while the contract value waits, the header carries the contract, who confirms it and the confirm action.
+  const awaiting = useAwaitingViewer(project);
   const contractBatchEnabled = area === 'contract' && Boolean(project) && moneyInScope && may('view', 'salesInvoice');
   const contractBatch = useContractBatch(projectId, contractBatchEnabled);
   const contractBatchPending = area === 'contract' && (!project || (contractBatchEnabled && contractBatch.isPending));
@@ -363,13 +366,16 @@ const ProjectDetailBody: React.FC = () => {
   const managerNamed = Boolean(holderName);
   const mayEditValue = !isPipelineRecord && moneyInScope && hasFinanceView(realRole) && may('editContractValue', 'project', { record: { status: project.status } });
   const updatePhases = isPipelineRecord || brief ? undefined : () => { if (!showsOverview) setArea('overview'); setPlannerRequested(true); };
+  const openHistory = () => { setHistoryAsked(true); setActivityOpen(true); };
   const header = (
     <>
-      <ProjectDetailHeader project={project} holder={!holderName || brief ? undefined : <div className="[&>div]:max-sm:flex-row"><RecordHolderLine holder={holderName} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={() => { setHistoryAsked(true); setActivityOpen(true); }} /></div>} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest} onUpdatePhases={updatePhases}
-        primaryAction={primaryActionAllowed ? <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /> : undefined}
-        facts={brief ? undefined : (showsOverview && overview.isPending) || contractBatchPending ? <ProjectHeaderFactsPending managerNamed={managerNamed} /> : <ProjectHeaderFacts project={project} showContract managerNamed={managerNamed} onEditValue={mayEditValue ? () => setEditValueRequest((n) => n + 1) : undefined} />}
+      <ProjectDetailHeader project={project} holder={brief || !(awaiting || holderName) ? undefined : <div className="[&>div]:max-sm:flex-row">{awaiting ? <AwaitingHolderLine viewer={awaiting} onHistory={openHistory} /> : <RecordHolderLine holder={holderName} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={openHistory} />}</div>} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest} onUpdatePhases={updatePhases}
+        notice={awaiting && !brief ? <AwaitingNotice project={project} viewer={awaiting} /> : undefined}
+        // An invoice cannot be raised while the value waits, so the confirm action takes the slot, for the person who may confirm.
+        primaryAction={awaiting ? (awaiting === 'confirmer' && !brief ? <ConfirmContractValueAction project={project} /> : undefined) : primaryActionAllowed ? <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /> : undefined}
+        facts={brief ? undefined : awaiting ? <AwaitingFacts project={project} /> : (showsOverview && overview.isPending) || contractBatchPending ? <ProjectHeaderFactsPending managerNamed={managerNamed} /> : <ProjectHeaderFacts project={project} showContract managerNamed={managerNamed} onEditValue={mayEditValue ? () => setEditValueRequest((n) => n + 1) : undefined} />}
         // Phone: the header is short, so Project details holds the last update, and the facts on every tab but Overview.
-        detailsFacts={isPipelineRecord || !phone ? undefined : <div className="space-y-3">{brief && <ProjectHeaderFacts project={project} showContract managerNamed={managerNamed} />}<ProjectUpdated project={project} /></div>}
+        detailsFacts={isPipelineRecord || !(phone || awaiting) ? undefined : <div className="space-y-3">{(brief || awaiting) && <ProjectHeaderFacts project={project} showContract={brief} managerNamed={managerNamed && !awaiting} />}<ProjectUpdated project={project} /></div>}
         extraMenuItems={dealMenuItems}
         menuContent={(
           <>

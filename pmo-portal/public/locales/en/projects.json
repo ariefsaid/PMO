@@ -30,7 +30,8 @@
     "leave": "Leave",
     "stay": "Stay",
     "limitReached": "You've reached your plan's active-project limit",
-    "limitReachedDetail": "Nothing was created. Archive a project you no longer need, or ask your Operator to upgrade the plan."
+    "limitReachedDetail": "Nothing was created. Archive a project you no longer need, or ask your Operator to upgrade the plan.",
+    "valueAwaiting": "{{name}} is saved. The contract value is awaiting confirmation."
   },
   "erpLink": {
     "createdSyncing": "{{name}} saved. ERP linking is running in the background; the PMO project is ready to use."
@@ -116,7 +117,8 @@
     "budgetUsed": "Budget used",
     "budgetUsedShare": "% of budget used",
     "contractWithBasis": "Contract ({{basis}})",
-    "spent": "Spent"
+    "spent": "Spent",
+    "valueAwaiting": "Awaiting confirmation"
   },
   "card": {
     "progressShare": "{{percent}}% done",
@@ -128,7 +130,10 @@
   "sharedManagerNote": "Project manager: {{name}}",
   "projectForm": {
     "stage": {
-      "helper": "A lead is listed in Sales Pipeline until it is won. An internal project is listed in Projects."
+      "helper": "A lead is listed in Sales Pipeline until it is won. An internal project is listed in Projects.",
+      "won": "Already won",
+      "wonHelper": "For a contract already running. It appears in Projects, not in Sales Pipeline, and stays out of the win rate.",
+      "wonHelperNoPipeline": "For a contract already running. It appears in Projects."
     },
     "valueNote": "The contract value is changed from Project actions, Change contract value. Quantities and unit rates are changed on the Contract tab, Edit lines.",
     "deputy": {
@@ -150,6 +155,8 @@
       "assignedAndEditable": "Assigned once you choose a client. You can change it before creating."
     },
     "endCustomer": {
+      "new": "New company",
+      "newAria": "New company for the end customer",
       "nounPlural": "companies",
       "helper": "Optional. The company the work is finally for; leave empty when it is the client."
     },
@@ -161,7 +168,18 @@
       "retryNumber": "Select the client again to get a project number",
       "enterNumber": "Enter a PMO Project Number first",
       "enterTax": "Choose tax treatment and amount first"
-    }
+    },
+    "section": {
+      "contract": "Contract"
+    },
+    "firstStatus": "First status",
+    "contractValueBlank": "You may leave this empty. An Admin, Executive or Finance can enter it later.",
+    "contractValueOptional": "You may leave this empty.",
+    "valueNeedsSecondTitle": "This value needs a second person.",
+    "valueNeedsSecond": "The project is created now. The contract value is marked \"Awaiting confirmation\" until an Admin, Executive or Finance confirms it.",
+    "valueStandsAlone": "This value takes effect at once. You do not need a second person.",
+    "refusedTitle": "The project was not created.",
+    "refusedKept": "Your entries are still here."
   },
   "health": {
     "atRiskLabel": "Budget at risk",
@@ -222,5 +240,11 @@
     "loaded": "{{count}} tasks loaded",
     "count_one": "{{count}} task",
     "loaded_one": "{{count}} task loaded"
+  },
+  "history": {
+    "recordedAsWon": "Recorded as already won",
+    "valueAwaiting": "Contract value awaits confirmation",
+    "recordedAsWonSummary": "Project recorded as already won",
+    "valueConfirmedSummary": "Contract value confirmed"
   }
 }

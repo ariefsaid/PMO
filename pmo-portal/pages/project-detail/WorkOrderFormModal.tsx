@@ -127,6 +127,8 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
   project,
 }) => {
   const { t } = useTranslation('project');
+  // The words of a refused save.
+  useTranslation('refusals');
   const isEdit = !!workOrder;
   const needsProject = !isEdit && Boolean(project);
 

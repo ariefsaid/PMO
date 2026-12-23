@@ -10,6 +10,7 @@ import {
   archiveProject,
   deleteProject,
   setProjectContractValue,
+  confirmProjectContractValue,
   getProjectVatEditability,
   listProjectIdentity,
   listProjectPickerOptions,
@@ -52,6 +53,7 @@ export const projectRepository: ProjectRepository = {
   archive: (id) => wrap(() => archiveProject(id)),
   delete: (id) => wrap(() => deleteProject(id)),
   setContractValue: (input) => wrap(() => setProjectContractValue(input)),
+  confirmContractValue: (id, value) => wrap(() => confirmProjectContractValue(id, value)),
   getVatEditability: (id) => wrap(() => getProjectVatEditability(id)),
   proposeNumber: (clientId) => wrap(() => proposeProjectNumber(clientId)),
 };

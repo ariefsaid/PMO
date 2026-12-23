@@ -167,7 +167,7 @@ describe('RequireAuth profile-error states (AC-MSAUTH-010/011)', () => {
 
     render(tree('/settings/profile'));
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(/Unable to load your profile/);
+    expect(alert).toHaveTextContent(/Your profile could not be loaded/);
     // The body is fixed recovery copy, never the raw read error.
     expect(alert).toHaveTextContent(EN_AUTH.profileLoadError.body);
     expect(screen.queryByText('network timeout')).not.toBeInTheDocument();
@@ -281,7 +281,7 @@ describe('RequireAuth profile-error states (AC-MSAUTH-010/011)', () => {
     render(tree('/'));
 
     await waitFor(() =>
-      expect(screen.getByText('Unable to load your profile.')).toBeInTheDocument()
+      expect(screen.getByText('Your profile could not be loaded.')).toBeInTheDocument()
     );
     // The raw read error never reaches the document — only the console log keeps it.
     expect(screen.queryByText(/network timeout/i)).not.toBeInTheDocument();

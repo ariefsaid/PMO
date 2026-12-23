@@ -446,5 +446,15 @@
       "scopeOver": "Scope sheet row {{row}}: quantity {{qty}} is more than the contract line holds ({{max}}).",
       "scopeTwice": "Scope sheet row {{row}}: \"{{code}}\" appears twice for this work order."
     }
+  },
+  "numberReading": {
+    "count_one": "{{count}} number in this file has a dot and three digits after it.",
+    "count_other": "{{count}} numbers in this file have a dot and three digits after them.",
+    "question": "{{example}} in this file means",
+    "choose": "— Choose a reading —",
+    "thousands": "{{value}} (the dot groups thousands)",
+    "decimal": "{{value}} (the dot is a decimal point)",
+    "blocked": "Choose how to read the numbers with a dot before importing.",
+    "rowMarked": "{{example}} can be read two ways. Choose a reading above."
   }
 }

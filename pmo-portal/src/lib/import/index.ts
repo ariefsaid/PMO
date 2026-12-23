@@ -14,6 +14,7 @@ export {
 } from './types';
 export { parseWorkbook, parseSecondSheet } from './parseWorkbook';
 export { parsePastedRows } from './parsePaste';
+export { findAmbiguousNumbers, applyNumberReading, isAmbiguousNumberText, readingsOf, type NumberReading, type AmbiguousNumbers } from './numberReading';
 export { autoMap } from './autoMap';
 export { validateRows, rowToCells, applyMatches } from './validateRows';
 export { makeRefLookup, refValidate, refId, type RefLookup, type RefResolution } from './refLookup';

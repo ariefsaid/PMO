@@ -1,0 +1,2 @@
+# already won project (3047, #3708): a won-value holder confirms a waiting contract value; it checks active membership, the role, the caller's own organisation and that the author does not confirm; proven by 3047_already_won_project.test.sql.
+confirm_project_contract_value

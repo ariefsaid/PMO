@@ -21,6 +21,7 @@ import { StatusDotProvider, StatusPill } from '@/src/components/blocks/StatusPil
 import { Popover, PopoverContent } from '@/src/components/shadcn/popover';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { usePermission } from '@/src/auth/usePermission';
+import { CompanyNameLink } from '@/src/components/blocks/CompanyNameLink';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useProjectMutations } from '@/src/hooks/useProjects';
 import { useProjectFinances } from '@/src/hooks/useProjectFinances';
@@ -123,6 +124,8 @@ export interface ProjectDetailHeaderProps {
   extraMenuItems?: RecordMenuItem[];
   /** The key-facts row (manager, dates, progress, updated), rendered inside the header band. */
   facts?: React.ReactNode;
+  /** A notice about the project's own contract, under the facts (#3708). The facts then name the contract, so the identity line does not. */
+  notice?: React.ReactNode;
   /** Existing phone-only facts which are loaded on opening project details. */
   detailsFacts?: React.ReactNode;
 }
@@ -320,6 +323,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   menuContent,
   extraMenuItems,
   facts,
+  notice,
   detailsFacts,
 }) => {
   const { t } = useTranslation('project');
@@ -399,10 +403,16 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   const canEditValue = may('editContractValue', 'project', { record: { status } });
   const canSetVat = may('setVatFlag', 'project');
   const canViewMoney = useMayViewProjectMoney();
+  const canOpenCompany = may('view', 'company');
+  const customerName = project.client ? companyDisplayName(project.client) : null;
+  // #3709: the client's name opens its company page wherever it stands on the project page (the
+  // list already links it); a role that may not open companies keeps the plain text.
+  const customerValue = canOpenCompany && project.client ? (
+    <CompanyNameLink companyId={project.client_id} name={customerName} className="inline font-normal text-primary-text" />
+  ) : customerName;
   const taxDetailsNeeded = project.tax_rate == null
     || (project.tax_base_numerator ?? 1) !== 1 || (project.tax_base_denominator ?? 1) !== 1;
 
-  const customerName = project.client ? companyDisplayName(project.client) : null;
   const orderReference = project.customer_contract_ref
     ? project.contract_date
       ? t('projectDetail.header.poWithDate', 'PO {{ref}} ({{date}})', {
@@ -416,12 +426,12 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // A separator never starts or ends a line: each item carries its dot on its left, and the row sits 16px left of
   // an overflow-hidden box, so the dot of whichever item starts a line falls in the clipped gutter.
   const identityItem = 'relative min-w-0 break-words pl-4 before:absolute before:left-[5px] before:text-muted-foreground before:content-["·"]';
-  const identityLine = customerName ? (
+  const identityLine = customerValue ? (
     <span data-testid="project-identity-line" className="block min-w-0 overflow-hidden text-control text-muted-foreground">
       <span className="-ml-4 flex min-w-0 flex-wrap items-baseline">
-        {customerName && (
-          <span title={customerName} className={identityItem}>
-            <span className="sr-only">{t('projects:filterBuilder.customer', 'Customer')} </span>{customerName}
+        {customerValue && (
+          <span title={customerName ?? undefined} className={identityItem}>
+            <span className="sr-only">{t('projects:filterBuilder.customer', 'Customer')} </span>{customerValue}
           </span>
         )}
       </span>
@@ -429,7 +439,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   ) : null;
   const plainMeta = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      {customerName && <span className="font-medium text-foreground">{customerName}</span>}
+      {customerValue && <span className="font-medium text-foreground">{customerValue}</span>}
       {orderReference && <span>{orderReference}</span>}
     </div>
   );
@@ -677,7 +687,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // The days past the end date sit under the project's dates in the facts row, not in a second pill.
   const statusWithEndDate = statusPill;
   const compactMeta = <div className="flex min-w-0 flex-col gap-1">
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{phone && <StatusDotProvider>{statusPill}</StatusDotProvider>}{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && !(phone && !facts) && <span>{orderReference}</span>}</div>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{phone && <StatusDotProvider>{statusPill}</StatusDotProvider>}{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && !notice && !(phone && !facts) && <span>{orderReference}</span>}</div>
   </div>;
   /** Existing explicit editor + role explanation; the idle value lives only in the metric. */
   const sodRow = isDelivery || (isLead && canEditValue) ? (
@@ -820,7 +830,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         menuLabel={t('projectDetail.header.projectActions', 'Project actions')}
         holder={holder}
         factsRow={compact ? facts : undefined}
-      /></div>
+      >{notice}</RecordHeader></div>
       {detailsPanel}
       {compact && secondaryAction}
 
