@@ -539,7 +539,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       const { headline, detail } = classifyWriteError(err);
       toast(
         t('projectDetail.tasks.reorder.failedTitle', 'The order was not saved'),
-        t('projectDetail.tasks.reorder.failedDetail', '{{reason}} The task is back where it was.', { reason: detail || headline }),
+        t('projectDetail.tasks.reorder.failedDetail', '{{reason}} The task is back where it was.', { reason: (detail || headline).replace(/([^.!?])$/, '$1.') }),
         'warning',
       );
     } finally {
