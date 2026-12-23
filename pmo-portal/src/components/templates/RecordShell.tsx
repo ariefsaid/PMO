@@ -10,6 +10,8 @@ import { Tabs, type TabItem } from '@/src/components/blocks/Tabs';
 import { Card } from '@/src/components/shadcn/card';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { tabId } from '@/src/lib/ui/tabIds';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { RecordSectionPicker } from './RecordSectionPicker';
 
 export interface RecordTrailPart {
   label: string;
@@ -80,6 +82,8 @@ interface RecordPageShellProps<V extends string> extends RecordShellBaseProps {
   beforeTabs?: React.ReactNode;
   /** A control at the end of the section navigation row. */
   tabsEnd?: React.ReactNode;
+  /** Opt in: below 640 px the tab strip becomes one button that opens a bottom sheet of the sections. */
+  phonePicker?: { title: string; position: (index: number, total: number) => string };
   onTabIntent?: (event: React.PointerEvent<HTMLDivElement> | React.FocusEvent<HTMLDivElement>) => void;
 }
 
@@ -117,6 +121,7 @@ function renderHeader(header: HeaderRenderer, variant: HeaderVariant): React.Rea
 export function RecordShell<V extends string = string>(props: RecordShellProps<V>) {
   const { t } = useTranslation();
   const location = useLocation();
+  const isWide = useIsDesktop(640);
   const trailLabel = props.trailLabel ?? t('ui:recordShell.trail', 'Record trail');
   if (props.variant === 'panel') {
     const panel = props.panel;
@@ -176,7 +181,10 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
         >
           <div className="flex min-w-0 items-center gap-2">
           <div className="min-w-0 flex-1" data-testid={props.mobileSelectorTestId}>
-            <Tabs
+            {props.phonePicker && !isWide ? (
+              <RecordSectionPicker items={items} value={props.value} onChange={props.onChange} title={props.phonePicker.title}
+                position={props.phonePicker.position} id={tabId(props.idBase, props.value)} className="mb-3" />
+            ) : <Tabs
               kind="section"
               items={items}
               value={props.value}
@@ -185,7 +193,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
               idBase={props.idBase}
               cueSurface={headerCard ? 'card' : 'canvas'}
               className={props.tabListClassName}
-            />
+            />}
           </div>
           {props.tabsEnd && <div className="shrink-0">{props.tabsEnd}</div>}
           </div>

@@ -93,7 +93,7 @@ const fullTask: TaskWithRefs = {
   tombstoned_at: null,
   created_by: 'pm-1',
   created_at: '2026-12-01T00:00:00Z',
-  source_updated_at: null,
+  sort_order: null, source_updated_at: null,
   proof_required: false,
   dependencies: [],
 };

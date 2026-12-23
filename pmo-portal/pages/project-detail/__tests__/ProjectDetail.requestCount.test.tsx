@@ -17,7 +17,7 @@
  * then removes the read — green), so the file is the running before/after record of the fan-out work.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -177,6 +177,15 @@ const stub = vi.hoisted(() => {
     RPC_RESULTS.project_budget_positions = positions;
     TABLE_ROWS.survey_certified_lines = survey;
     const row: Record<string, unknown> = { ...(originalOverview as Record<string, unknown>[])[0], billing, survey_figures: survey, budget_positions: positions };
+    // One active budget of 100 with a line, so the Overview's Budget block has a budget to compare with.
+    const budgetRows = [{
+      version_id: 'bv-1', version_no: 1,
+      version_row: { id: 'bv-1', project_id: PROJECT_ID, version: 1, name: 'Version 1', status: 'Active', budget_mode: 'per_year', currency: 'USD', created_at: '2026-01-01T00:00:00Z' },
+      line_items: [{ id: 'line-1', budget_version_id: 'bv-1', category: 'Labor', description: 'Project team', budgeted_amount: 100 }],
+      editor_ids: [], total: 100,
+    }];
+    row.budget_versions = budgetRows;
+    RPC_RESULTS.budget_version_read = budgetRows;
     if (rollback) { delete row.survey_figures; delete row.budget_positions; }
     RPC_RESULTS.get_project_overview_read = [row];
   };
@@ -309,6 +318,9 @@ const stub = vi.hoisted(() => {
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: stub.client }));
 
 import ProjectDetail from '../ProjectDetail';
+
+/** The Overview's Budget block: spending against the active budget. Orders (40) never count as spending. */
+const budgetCard = () => screen.queryByRole('region', { name: 'Budget' });
 
 /** The finance-lens user the plan counts (Admin/Exec/Finance/PM all land on the money lens). */
 const financeAuth = {
@@ -511,11 +523,11 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     expect(endpointLabels()).toContain('read:tasks');
   });
 
-  it.each([['', 'Finance'], ['/contract', 'Finance'], ['', 'Admin'], ['', 'Executive']] as const)('renders the recorded budget figure on %s for %s without extra reads', async (tab, role) => {
+  it.each([['', 'Finance'], ['', 'Admin'], ['', 'Executive']] as const)('renders the recorded budget figure on %s for %s without extra reads', async (tab, role) => {
     stub.configureFigures();
     renderProjectDetail(tab, role);
     await settleRequests();
-    expect(screen.getByTestId('project-budget-figures')).toHaveTextContent('50%');
+    expect(budgetCard()).toHaveTextContent('Spent $50 of $100');
     expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
     expect(endpointLabels()).not.toContain('read:survey_certified_lines');
   });
@@ -523,9 +535,9 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
   it('shows the same budget figure to the assigned project manager', async () => {
     stub.configureFigures();
     stub.setProjectManager('user-1');
-    renderProjectDetail('/contract', 'Project Manager');
+    renderProjectDetail('', 'Project Manager');
     await settleRequests();
-    expect(screen.getByTestId('project-budget-figures')).toHaveTextContent('50%');
+    expect(budgetCard()).toHaveTextContent('Spent $50 of $100');
     expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
   });
 
@@ -533,7 +545,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     stub.configureFigures();
     renderProjectDetail('', 'Engineer');
     await settleRequests();
-    expect(screen.queryByTestId('project-budget-figures')).not.toBeInTheDocument();
+    expect(budgetCard()).toBeNull();
     expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
   });
 
@@ -545,14 +557,14 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
       renderProjectDetail('', 'Engineer');
       await settleRequests();
       const before = screen.getByTestId('project-facts-line').textContent;
-      expect(screen.queryByTestId('project-budget-figures')).not.toBeInTheDocument();
+      expect(budgetCard()).toBeNull();
       expect(before).not.toContain('50%');
       cleanup();
       stub.configureFigures(false);
       renderProjectDetail('', 'Engineer');
       await settleRequests();
       expect(screen.getByTestId('project-facts-line').textContent).toBe(before);
-      expect(screen.queryByTestId('project-budget-figures')).not.toBeInTheDocument();
+      expect(budgetCard()).toBeNull();
       expect(screen.getByTestId('project-facts-line')).not.toHaveTextContent('50%');
       const overviewCalls = stub.rpcArgs.filter(({ fn }) => fn === 'get_project_overview_read');
       expect(overviewCalls).toHaveLength(2);
@@ -566,7 +578,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     stub.configureFigures(true);
     renderProjectDetail();
     await settleRequests();
-    expect(screen.getByTestId('project-budget-figures')).toHaveTextContent('50%');
+    await waitFor(() => expect(budgetCard()).toHaveTextContent('Spent $50 of $100'));
     expect(endpointLabels()).toContain('rpc:project_budget_positions');
     expect(endpointLabels()).toContain('read:survey_certified_lines');
   });
@@ -578,7 +590,8 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     preloadProjectOverview(client, 'org-1', '6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f', { may: () => true, realRole: 'Finance' });
     renderProjectDetail('/contract', 'Finance', false, client);
     await settleRequests();
-    expect(screen.getByTestId('project-budget-figures')).toHaveTextContent('50%');
+    // The header carries the contract value here; budget use is read on Overview.
+    expect(screen.getByTestId('contract-value-amount')).toBeInTheDocument();
     expect(endpointLabels().filter((label) => label === 'rpc:get_project_overview_read')).toHaveLength(1);
     expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
   });
@@ -590,7 +603,8 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     preloadProjectHeader(client, 'org-1', '6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f', { may: () => true, realRole: 'Finance' }, false);
     renderProjectDetail('/contract', 'Finance', false, client);
     await settleRequests();
-    expect(screen.getByTestId('project-budget-figures')).toHaveTextContent('50%');
+    // The header carries the contract value here; budget use is read on Overview.
+    expect(screen.getByTestId('contract-value-amount')).toBeInTheDocument();
     expect(endpointLabels().filter((label) => label === 'rpc:get_project_overview_read')).toHaveLength(1);
     expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
   });
@@ -618,7 +632,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     await settleRequests();
     expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
     expect(endpointLabels()).not.toContain('read:survey_certified_lines');
-    expect(screen.getByTestId('project-budget-figures')).toHaveTextContent('50%');
+    expect(budgetCard()).toHaveTextContent('Spent $50 of $100');
     expect(client.getQueryData(['project-billing', 'org-1', '6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f'])).toMatchObject({ contractLines: [{ allocations: [{ surveyedQuantity: 4, qualityReadyQuantity: 3 }] }] });
   });
 
@@ -688,7 +702,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     renderProjectDetail('', 'Project Manager');
     await settleRequests();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Update phases' }));
+    await userEvent.click(within(screen.getByTestId('record-header-actions')).getByRole('button', { name: 'Update phases' }));
     await userEvent.click(screen.getByRole('button', { name: 'Plan delivery phases' }));
     expect(await screen.findByRole('dialog', { name: 'New phase' })).toBeInTheDocument();
   });
@@ -704,6 +718,8 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
 
     stub.releaseFirstReads();
     await settleRequests();
+    // The indices are one closed row under Budget: open it to read them.
+    await userEvent.click(within(screen.getByTestId('project-performance')).getByRole('button', { name: /^Cost and schedule performance/ }));
     expect(screen.getByTestId('project-performance-cpi-value')).toHaveTextContent('1.20');
     expect(screen.getByTestId('project-performance-spi-value')).toHaveTextContent('0.80');
     expect(endpointLabels().filter((label) => label === 'rpc:get_work_order_performance')).toHaveLength(1);

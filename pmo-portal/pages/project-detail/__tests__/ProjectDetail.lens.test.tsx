@@ -241,9 +241,9 @@ describe('ProjectDetail — stage-adaptive lens (AC-IXD-PROJ-004)', () => {
     const view = await renderAt('/projects/p1');
     expect(screen.getByRole('heading', { name: 'Money position' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Budget' })).toBeInTheDocument();
-    // L6: the contract value is shown once on the screen — in Money position, not again in the header facts.
-    expect(within(screen.getByRole('region', { name: /Money position/ })).getByText(formatCurrency(5_000_000, 'USD'))).toBeInTheDocument();
-    expect(within(screen.getByLabelText('Project facts')).queryByText(/5,000,000/)).not.toBeInTheDocument();
+    // L6: the contract value is shown once on the screen — in the header facts, not again in Money position.
+    expect(within(screen.getByLabelText('Project facts')).getByTestId('contract-value-amount')).toHaveTextContent(formatCurrency(5_000_000, 'USD'));
+    expect(within(screen.getByRole('region', { name: /Money position/ })).queryByText(/5,000,000/)).not.toBeInTheDocument();
     view.unmount();
   });
 
@@ -297,7 +297,7 @@ describe('ProjectDetail — stage-adaptive lens (AC-IXD-PROJ-004)', () => {
     expect(totals[0]).toHaveTextContent('Project totals p1');
     expect(within(screen.getByRole('region', { name: /Money position/ })).getByTestId('project-profit-loss')).toBe(totals[0]);
     const phases = screen.getByRole('heading', { name: 'Phase timeline' });
-    const activity = screen.getByRole('button', { name: /Activity · \d+ comments/ });
+    const activity = screen.getByTestId('record-shell-side');
     expect(totals[0].compareDocumentPosition(phases) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(phases.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
