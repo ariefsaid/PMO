@@ -124,9 +124,8 @@
     "contractInline": "{{amount}} kontrak",
     "spentInline": "{{amount}} terpakai"
   },
-  "contractBasisNote": "Nilai kontrak {{basis}}.",
-  "sharedManagerNote": "Manajer proyek: {{name}}",
   "contractBasisNote": "Kontrak {{basis}}",
+  "sharedManagerNote": "Manajer proyek: {{name}}",
   "projectForm": {
     "stage": {
       "helper": "Prospek tampil di Pipeline Penjualan sampai dimenangkan. Proyek internal tampil di Proyek."
@@ -201,5 +200,27 @@
   "calendar": {
     "startAria": "{{project}} — mulai",
     "endAria": "{{project}} — selesai"
+  },
+  "tree": {
+    "show": "Tampilkan tugas {{name}}",
+    "hide": "Sembunyikan tugas {{name}}",
+    "title": "Pekerjaan di proyek ini",
+    "region": "Tugas {{name}}",
+    "section": "Tugas",
+    "count": "{{count}} tugas",
+    "late": "{{count}} terlambat",
+    "blocked": "{{count}} terhambat",
+    "viewAll": "Lihat semua tugas",
+    "viewAllN": "Lihat semua {{count}} tugas",
+    "showing": "Menampilkan {{shown}} dari {{total}} tugas",
+    "collapse": "Lipat subtugas {{name}}",
+    "expand": "Buka subtugas {{name}}",
+    "empty": "Belum ada tugas di proyek ini.",
+    "openTasks": "Buka tugas proyek",
+    "failed": "Tugas tidak dapat dimuat.",
+    "failedWhy": "Koneksi atau server bermasalah.",
+    "loaded": "{{count}} tugas dimuat",
+    "count_one": "{{count}} tugas",
+    "loaded_one": "{{count}} tugas dimuat"
   }
 }

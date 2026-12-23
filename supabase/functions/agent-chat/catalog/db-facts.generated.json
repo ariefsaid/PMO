@@ -36814,6 +36814,13 @@
           "ordinal": 30,
           "description": null,
           "select": true
+        },
+        {
+          "name": "sort_order",
+          "udt_name": "int4",
+          "ordinal": 31,
+          "description": "Manual position inside the project; null = not placed by hand.",
+          "select": true
         }
       ]
     },
@@ -57516,6 +57523,15 @@
     {
       "schema": "public",
       "name": "reorder_document_categories",
+      "arguments": "p_ids uuid[]",
+      "argumentNames": [
+        "p_ids"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "reorder_tasks",
       "arguments": "p_ids uuid[]",
       "argumentNames": [
         "p_ids"

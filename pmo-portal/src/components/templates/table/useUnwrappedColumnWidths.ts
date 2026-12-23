@@ -29,7 +29,10 @@ export function useUnwrappedColumnWidths(
           + (parseFloat(style.paddingInlineStart) || 0) + (parseFloat(style.paddingInlineEnd) || 0)
           + (parseFloat(style.borderInlineEndWidth) || 0) + (parseFloat(rail.marginInlineStart) || 0));
       }
+      const ownTable = scroller.querySelector('table');
       for (const row of scroller.querySelectorAll('tbody tr')) {
+        // A table inside an open row's detail has its own columns.
+        if (row.closest('table') !== ownTable) continue;
         columns.forEach((column, index) => {
           const cell = row.children[index + offset] as HTMLElement | undefined;
           if (!cell || cell.tagName !== 'TD') return;

@@ -35,6 +35,7 @@ test('JOB-QA9 a project manager moves a task up and the order stays, in the list
   await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeDisabled();
   await page.keyboard.press('Escape');
 
-  await page.goto(`/projects/${projectId}/tasks?view=board`);
+  await page.getByRole('button', { name: 'Board' }).click();
+  await expect(page.getByTestId('task-col-To Do')).toBeVisible();
   await order([survey, pour, dig]);
 });

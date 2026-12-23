@@ -2229,7 +2229,9 @@ function DataGridTableBodyRowExpandded<TData extends object>({
   // Tree and grouped rows share row.getIsExpanded() with detail expansion.
   // Without a detail column there is nothing to render, and an empty <tr>
   // would break striping parity, rowBorder, and virtual row measurement.
-  if (!expandedContent) return null
+  // pmo: a group row shares this expanded state but has no detail of its own.
+  const content = expandedContent?.(row.original)
+  if (content == null) return null
 
   const bodyRowBottomBorderClasses = "[&:not(:last-child)>td]:border-b"
 
@@ -2243,7 +2245,7 @@ function DataGridTableBodyRowExpandded<TData extends object>({
           (props.tableLayout?.columnsResizable ? 1 : 0)
         }
       >
-        {expandedContent(row.original)}
+        {content}
       </td>
     </tr>
   )
