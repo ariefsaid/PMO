@@ -135,7 +135,7 @@ for (const required of [true, false]) {
     const create = { domain: 'revenue', operation: 'create', record: { id: 'si-2', erp_doc_kind: 'sales-invoice', projectId: 'proj-1' } };
     for (const command of [submit(), create]) {
       const res = await checkSiProjectGate(client, 'org-1', command);
-      assertEquals([res.ok, res.status, res.message], [false, 422, 'contract-value-awaiting']);
+      assertEquals([res.ok, res.status, res.message], [false, 422, 'AWP_VALUE_AWAITING: the contract value of this project awaits confirmation']);
     }
     assertEquals((await checkSiProjectGate(client, 'org-1', { ...create, record: { ...create.record, projectId: 'proj-2' } })).ok, true);
   });

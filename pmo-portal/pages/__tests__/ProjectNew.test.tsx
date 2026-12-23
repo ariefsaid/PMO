@@ -25,6 +25,7 @@ import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { AppError } from '@/src/lib/appError';
+import { AuthContext, type AuthContextValue, type Role } from '@/src/auth/AuthContext';
 
 const feature = vi.hoisted(() => ({ salesPipeline: true }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => feature.salesPipeline }));
@@ -52,14 +53,14 @@ vi.mock('react-router', async (orig) => {
 
 import ProjectNew from '../ProjectNew';
 
-const renderPage = (role = 'Project Manager') => {
+const renderPage = (role = 'Project Manager', signedInRole?: Role) => {
   roleBox.value = role;
-  return render(
+  return render(<AuthContext.Provider value={signedInRole ? { role: signedInRole } as AuthContextValue : undefined as never}>
     <MemoryRouter initialEntries={[{ pathname: '/projects/new', state: { pmoListReturn: { list: 'projects' } } }]}>
       <ToastProvider>
         <ProjectNew />
       </ToastProvider>
-    </MemoryRouter>,
+    </MemoryRouter></AuthContext.Provider>,
   );
 };
 
@@ -159,10 +160,12 @@ describe('ProjectNew — one-step create page (#806)', () => {
     }));
   });
 
-  it('AC-PRJ-003: the origination select offers only Leads + Internal Project (never on-hand)', () => {
+  it('AC-PRJ-003, #3708: the origination select offers Leads, Internal Project and Already won, and starts at Leads', () => {
     renderPage();
     const select = screen.getByLabelText(/origination stage/i) as HTMLSelectElement;
-    expect(Array.from(select.options).map((o) => o.value)).toEqual(['Leads', 'Internal Project']);
+    expect(Array.from(select.options).map((o) => o.value)).toEqual(['Leads', 'Internal Project', 'won']);
+    expect(select).toHaveValue('Leads');
+    expect(screen.queryByLabelText(/customer contract ref/i)).toBeNull();
   });
 
   it('gates the page like the old create action: Finance sees no form', () => {
@@ -214,8 +217,8 @@ describe('ProjectNew — one-step create page (#806)', () => {
     renderPage();
     await fillValid('Blocked Project');
     await userEvent.click(screen.getByRole('button', { name: /^Create project$/i }));
-    const toast = await findToastAnnouncement('alert', /don't have permission/i);
-    expect(toast).toBeInTheDocument();
+    // The reason stays on the form beside the entries (#3708); a toast would leave before the person has corrected it.
+    expect(await screen.findByTestId('project-create-refused')).toHaveTextContent(/not created.*entries are still here.*don't have permission/i);
     expect(navigate).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/project name/i)).toHaveValue('Blocked Project');
   });
@@ -227,12 +230,99 @@ describe('ProjectNew — one-step create page (#806)', () => {
     renderPage();
     await fillValid('One Too Many');
     await userEvent.click(screen.getByRole('button', { name: /^Create project$/i }));
-    const toast = await findToastAnnouncement('alert', /active-project limit/i);
+    const toast = await screen.findByTestId('project-create-refused');
     expect(toast).toHaveTextContent(/active-project limit/i);
     // Reviewed copy, never the backend's machine sentence.
     expect(toast).toHaveTextContent(/nothing was created/i);
     expect(toast).not.toHaveTextContent(/project_limit_reached/);
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  describe('already won (#3708)', () => {
+    const chooseWon = async () => {
+      await fillValid('Gudang Logistik Cikarang');
+      await userEvent.selectOptions(screen.getByLabelText(/origination stage/i), 'won');
+    };
+    const fillContract = async (date = '18 Nov 2020') => {
+      await userEvent.type(screen.getByLabelText(/customer contract ref/i), 'KBS/CPO-2026-0412');
+      await userEvent.type(screen.getByRole('textbox', { name: /contract date/i }), date);
+      await userEvent.tab();
+    };
+    const fillValue = async () => {
+      await userEvent.type(screen.getByLabelText(/^contract value/i), '4850000000');
+      await userEvent.type(await screen.findByLabelText(/tax amount/i), '0');
+    };
+    const save = () => userEvent.click(screen.getByRole('button', { name: /^Create project$/i }));
+
+    it('replaces the estimate with the contract section and says where the project is listed', async () => {
+      renderPage();
+      await chooseWon();
+      expect(screen.queryByLabelText(/estimated value/i)).toBeNull();
+      expect(screen.getByLabelText(/origination stage/i)).toHaveAccessibleDescription(/appears in Projects, not in Sales Pipeline, and stays out of the win rate/);
+      const first = screen.getByLabelText(/first status/i) as HTMLSelectElement;
+      expect(Array.from(first.options).map((o) => o.value)).toEqual(['Won, Pending KoM', 'Ongoing Project']);
+      expect(first).toHaveValue('Won, Pending KoM');
+      expect(screen.getByLabelText(/^contract value/i)).toHaveAccessibleDescription(/can enter it later/);
+      expect(screen.queryByTestId('project-value-needs-second')).toBeNull();
+    });
+
+    it('asks for the reference and the date on the press, and refuses a date after today', async () => {
+      renderPage();
+      await chooseWon();
+      await save();
+      expect((await screen.findAllByText('Customer contract reference is required')).length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Contract date is required').length).toBeGreaterThan(0);
+      await fillContract('18 Nov 2090');
+      await save();
+      expect((await screen.findAllByText(/Choose a date on or before/)).length).toBeGreaterThan(0);
+      expect(createMutation).not.toHaveBeenCalled();
+    });
+
+    it('sends the contract facts with the first status', async () => {
+      createMutation.mockResolvedValue({ id: 'project-won', erpSetup: 'ready' });
+      renderPage();
+      await chooseWon();
+      await fillContract();
+      await userEvent.selectOptions(screen.getByLabelText(/first status/i), 'Ongoing Project');
+      await save();
+      await waitFor(() => expect(createMutation).toHaveBeenCalledWith(expect.objectContaining({
+        status: 'Ongoing Project', won: { customer_contract_ref: 'KBS/CPO-2026-0412', contract_date: '2020-11-18' },
+      })));
+    });
+
+    it('tells a Project Manager before saving that the value needs a second person, and again after', async () => {
+      createMutation.mockResolvedValue({ id: 'project-won', erpSetup: 'ready', contract_value_awaiting: true });
+      renderPage();
+      await chooseWon();
+      await fillContract();
+      await fillValue();
+      expect(screen.getByTestId('project-value-needs-second')).toHaveTextContent(/until an Admin, Executive or Finance confirms it/);
+      await save();
+      expect(await findToastAnnouncement('alert', /contract value is awaiting confirmation/)).toBeTruthy();
+    });
+
+    it('tells an Executive that the value takes effect at once', async () => {
+      renderPage('Executive', 'Executive');
+      await chooseWon();
+      await fillValue();
+      expect(screen.getByText(/takes effect at once/)).toBeInTheDocument();
+      expect(screen.queryByTestId('project-value-needs-second')).toBeNull();
+    });
+
+    it('keeps every entry when the save is refused, and marks the field the reason names', async () => {
+      createMutation.mockRejectedValue(new AppError('AWP_DATE_FUTURE: the contract date of an already won project cannot be in the future', 'PW003'));
+      renderPage();
+      await chooseWon();
+      await fillContract();
+      await save();
+      const refused = await screen.findByTestId('project-create-refused');
+      expect(refused).toHaveTextContent(/entries are still here/);
+      expect(refused).not.toHaveTextContent(/AWP_|PW003/);
+      await waitFor(() => expect(refused).toHaveFocus());
+      expect(screen.getByLabelText(/customer contract ref/i)).toHaveValue('KBS/CPO-2026-0412');
+      expect(screen.getByRole('textbox', { name: /contract date/i })).toHaveAttribute('aria-invalid', 'true');
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
   it('Cancel on a pristine page returns to the list at once; nothing is created', async () => {

@@ -14,6 +14,7 @@ export const FIELD_KINDS: Record<string, Record<string, HistoryKind>> = {
     start_date: 'date', end_date: 'date', contract_date: 'date', archived_at: 'timestamp',
     customer_contract_ref: 'text', currency: 'text', tax_template: 'text', service_line: 'text', sector: 'text',
     location: 'text', award_type: 'text', bidding_entity: 'text', tax_treatment: 'enum', subject_to_vat: 'bool',
+    recorded_as_won: 'bool', contract_value_awaiting: 'bool',
   },
   budget_version: { project_id: 'ref', version: 'number', name: 'text', status: 'enum', currency: 'text' },
   budget_line_item: {

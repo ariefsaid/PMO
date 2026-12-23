@@ -51,10 +51,14 @@ export function historyEventSummary(t: TFunction, event: HistoryEvent): string {
 
   const kind = kindLabels(t)[event.entityType] ?? humanizeColumn(event.entityType);
   if (event.op === 'insert') {
+    if (event.changes.recorded_as_won) return t('projects:history.recordedAsWonSummary', 'Project recorded as already won');
     return t('uxs23.history.summaryCreated', '{{kind}} created', { kind });
   }
   if (event.op === 'update' && Object.prototype.hasOwnProperty.call(event.changes, 'status')) {
     return t('uxs23.history.summaryStatusChanged', 'Status changed');
+  }
+  if (event.op === 'update' && Object.prototype.hasOwnProperty.call(event.changes, 'contract_value_awaiting')) {
+    return t('projects:history.valueConfirmedSummary', 'Contract value confirmed');
   }
   if (event.op === 'update') {
     return t('uxs23.history.summaryUpdated', '{{kind}} updated', { kind });

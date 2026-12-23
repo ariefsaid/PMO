@@ -16,6 +16,9 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { useTranslation } from 'react-i18next';
 import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import type { TFunction } from 'i18next';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
+import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { NumberField } from '@/src/components/ui';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { PageHeader } from '@/src/components/templates/PageHeader';
@@ -32,6 +35,7 @@ import {
   numberSymbols,
   parseMoneyInput,
   parseMoneyInputAtScale,
+  formatIsoDay,
 } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { CONTRACT_TAX_REQUIRED_HINT } from '@/src/lib/taxTreatment';
@@ -41,6 +45,7 @@ import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { AWARD_TYPES, BIDDING_ENTITIES, CLASSIFICATION_MAX_LENGTH, classificationValueOptions } from '@/src/lib/projectClassification';
 import {
   PROJECT_ORIGINATION_STATUSES,
+  RECORDED_WON_STATUSES,
   type CreateProjectInput,
   type ProjectHeaderInput,
   type ProjectStatus,
@@ -89,6 +94,11 @@ export interface ProjectFormInitial extends ProjectClassification {
   receipt_withholding_article?: 'pph23' | 'pph4_2' | null;
 }
 
+/** The third starting point. Not a project status: the saved status is `firstStatus`. */
+const WON = 'won';
+/** The database's refusals of the contract facts (3047), and the field each one names. */
+const WON_REFUSALS: Record<string, 'contractRef' | 'contractDate'> = { PW001: 'contractRef', PW002: 'contractDate', PW003: 'contractDate' };
+
 interface FormValues {
   receiptWithholdingArticle: string;
   serviceLine: string;
@@ -104,7 +114,11 @@ interface FormValues {
   endClientId: string | null;
   pmId: string | null;
   deputyId: string | null;
-  status: ProjectStatus;
+  /** An origination stage, or `won`: a contract signed before the organisation used PMO (#3708). */
+  status: ProjectStatus | typeof WON;
+  firstStatus: ProjectStatus;
+  contractRef: string;
+  contractDate: string;
   value: string;
   /**
    * #513: the basis the estimated value is stated on. ⛔ Starts EMPTY and gets no default — a
@@ -158,14 +172,21 @@ function moneyError(raw: string, t: TFunction, locale = getNumberLocale()): stri
   return t('projectDetail.header.invalidContractValue', 'Enter a valid non-negative amount with no more than 2 decimal places.');
 }
 
+const futureDateError = (t: TFunction, today: string) => t('dateField.afterMax', { defaultValue: 'Choose a date on or before {{date}}', date: formatIsoDay(today) });
+
 const makeValidate =
-  (t: TFunction) =>
+  (t: TFunction, today: string) =>
   (v: FormValues): Partial<Record<keyof FormValues, string>> => {
     const errors: Partial<Record<keyof FormValues, string>> = {};
     if (!v.name.trim()) errors.name = t('projectForm.name.required', 'Project name is required.');
     if (!v.clientId) errors.clientId = t('projectForm.client.required', 'Select a client company.');
     if (v.startDate && v.endDate && v.endDate < v.startDate) {
       errors.endDate = t('projects:projectForm.endDateBeforeStart', 'Expected end date must be on or after the start date.');
+    }
+    if (v.status === WON) {
+      if (!v.contractRef.trim()) errors.contractRef = t('projectDetail.pipeline.refRequired', 'Customer contract reference is required');
+      if (!v.contractDate) errors.contractDate = t('projectDetail.pipeline.dateRequired', 'Contract date is required');
+      else if (v.contractDate > today) errors.contractDate = futureDateError(t, today);
     }
     const valueErr = moneyError(v.value, t);
     if (valueErr) errors.value = valueErr;
@@ -185,7 +206,8 @@ export interface ProjectFormModalProps {
   onSubmit?: (input: CreateProjectInput) => Promise<void>;
   /** Edit-header handler — receives id + ProjectHeaderInput (mode="editHeader"). */
   onSave?: (id: string, input: ProjectHeaderInput) => Promise<void>;
-  onError: (err: unknown) => void;
+  /** Return the reason to keep it on the form, beside the entries it is about; return nothing when the host shows it. */
+  onError: (err: unknown) => string | void;
   /**
    * `page` renders the same form inline as a full page (the one-step create at `/projects/new`)
    * instead of a dialog; `onClose` is then the Cancel action and the host owns the unsaved guard.
@@ -210,10 +232,14 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
 }) => {
   const classificationOptions = useProjectClassificationOptions();
   const isEdit = mode === 'editHeader';
-  const { t } = useTranslation(['common', 'projects']);
+  const { t } = useTranslation(['common', 'projects', 'boardDrag']);
+  const today = useOrgToday();
   const statusLabel = useProjectStatusLabel();
-  const originationOptions = PROJECT_ORIGINATION_STATUSES.map((s) => ({ value: s, label: statusLabel(s) }));
-  const validate = useMemo(() => makeValidate(t), [t]);
+  const originationOptions = [
+    ...PROJECT_ORIGINATION_STATUSES.map((s) => ({ value: s as string, label: statusLabel(s) })),
+    { value: WON as string, label: t('projects:projectForm.stage.won', 'Already won') },
+  ];
+  const validate = useMemo(() => makeValidate(t, today), [t, today]);
   const taxOptions = useTaxTreatmentOptions();
   const { data: clients = [], isError: clientsError } = useClientCompanies();
   const { data: managers = [], isError: pmError } = useProjectManagers();
@@ -239,6 +265,9 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
       pmId: initial?.project_manager_id ?? null,
       deputyId: initial?.deputy_manager_id ?? null,
       status: 'Leads',
+      firstStatus: 'Won, Pending KoM',
+      contractRef: '',
+      contractDate: '',
       value: '',
       taxTreatment: '',
       taxAmount: '',
@@ -261,6 +290,13 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   const [numberConflict, setNumberConflict] = useState(false);
   const [shortNameConflict, setShortNameConflict] = useState(false);
   const [codeConflict, setCodeConflict] = useState<string | null>(null);
+  /** The reason a create was refused; it stays until the next press. */
+  const [refusal, setRefusal] = useState<string | null>(null);
+  // Create is pressed from the bar at the foot of a long form, so the reason at the top is brought to the person.
+  const refusalRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (refusal) refusalRef.current?.focus(); }, [refusal]);
+  /** The contract fact the database refused, until that field changes. */
+  const [refusedFact, setRefusedFact] = useState<{ field: 'contractRef' | 'contractDate'; value: string; message: string } | null>(null);
   useEffect(() => {
     if (!isEdit && numberProposal.status === 'success' && numberProposal.number !== appliedProposal.current) {
       form.setValue('pmoProjectNumber', numberProposal.number);
@@ -284,6 +320,13 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   const codeField = form.fieldProps('code');
   const pmoNumberField = form.fieldProps('pmoProjectNumber');
   const statusField = form.fieldProps('status');
+  const contractRefField = form.fieldProps('contractRef');
+  const contractDateField = form.fieldProps('contractDate');
+  const factError = (field: 'contractRef' | 'contractDate') =>
+    form.errors[field] ?? (refusedFact?.field === field && refusedFact.value === form.values[field] ? refusedFact.message : undefined);
+  const won = !isEdit && form.values.status === WON;
+  // The database decides who states a won value alone (holds_won_value_authority); the policy mirrors it.
+  const valueStandsAlone = can('editContractValue', 'project', { realRole: auth?.role ?? null, record: { status: 'Ongoing Project' } });
   const valueField = form.fieldProps('value');
   const taxTreatmentField = form.fieldProps('taxTreatment');
   const taxAmountField = form.fieldProps('taxAmount');
@@ -392,6 +435,8 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
     form.errors.name ? { fieldId: nameField.id, message: form.errors.name } : null,
     form.errors.clientId ? { fieldId: nameField.id, message: form.errors.clientId } : null,
     form.errors.endDate ? { fieldId: endField.id, message: form.errors.endDate } : null,
+    factError('contractRef') ? { fieldId: contractRefField.id, message: factError('contractRef') as string } : null,
+    factError('contractDate') ? { fieldId: contractDateField.id, message: factError('contractDate') as string } : null,
     form.errors.value ? { fieldId: valueField.id, message: form.errors.value } : null,
     shortNameConflict ? { fieldId: shortNameField.id, message: shortNameDuplicate } : null,
     codeDuplicate ? { fieldId: codeField.id, message: codeDuplicate } : null,
@@ -411,6 +456,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setRefusal(null);
     void form.handleSubmit(async (values) => {
       try {
         const classification = {
@@ -445,7 +491,9 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             short_name: values.shortName.trim() || null,
             code: values.code.trim() || null,
             pmo_project_number: values.pmoProjectNumber.trim(),
-            status: values.status,
+            ...(values.status === WON
+              ? { status: values.firstStatus, won: { customer_contract_ref: values.contractRef.trim(), contract_date: values.contractDate } }
+              : { status: values.status }),
             client_id: values.clientId,
             end_client_id: values.endClientId,
             project_manager_id: values.pmId,
@@ -491,10 +539,60 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
         } else if (failure.code === '23505' && (!failure.message || failure.message.includes('pmo_project_number'))) {
           setNumberConflict(true);
         }
-        onError(err);
+        const reason = onError(err);
+        setRefusal(reason ?? null);
+        const fact = failure.code ? WON_REFUSALS[failure.code] : undefined;
+        if (fact && reason) setRefusedFact({ field: fact, value: values[fact], message: failure.code === 'PW003' ? futureDateError(t, today) : reason });
       }
     });
   };
+
+  /* #513: asked ONLY once a non-zero value is entered — a project originated at 0
+     states nothing and is asked nothing (migration 0197's conditional CHECK). No
+     pre-selected treatment: the select starts empty and Create stays disabled, with
+     the hint below saying why. Options/placeholder/parse are single-sourced in
+     src/lib/taxTreatment.ts, shared with the vendor-invoice forms. */
+  const taxBasis = taxRequired && (
+    <>
+      <div className="col-span-full"><TaxRateFields fields={taxFields} /></div>
+      <SelectField
+        id={taxTreatmentField.id}
+        label={t('projectDetail.header.taxTreatment', 'Tax treatment')}
+        required
+        value={taxTreatmentField.value}
+        onChange={taxTreatmentField.onChange}
+        placeholder={taxOptions.placeholder}
+        options={taxOptions.options}
+        data-testid="project-tax-treatment"
+      />
+      <NumberField
+        id={taxAmountField.id}
+        label={t('projectDetail.header.taxAmount', 'Tax amount')}
+        required
+        prefix={moneyPrefix}
+        value={taxAmountField.value}
+        readOnly={taxFields.hasRate}
+        onChange={taxAmountField.onChange}
+        onBlur={taxAmountField.onBlur}
+        localeAware
+        placeholder="0"
+        data-testid="project-tax-amount"
+      />
+      {parsedTax?.taxRate === null && (
+        <p role="status" className="col-span-full text-sm text-muted-foreground">
+          {t('projects:workOrderRateHint', 'Work orders need a nominal tax rate. Enter 0 for a zero rate. If you leave the rate blank, you must set it on the project before creating a work order.')}
+        </p>
+      )}
+      {taxIncomplete && (
+        <p
+          data-testid="project-tax-required-hint"
+          className="col-span-full text-sm text-muted-foreground"
+        >
+          {t('projectForm.taxRequiredHint', CONTRACT_TAX_REQUIRED_HINT)}
+        </p>
+      )}
+    </>
+  );
 
   const fields = (
     <>
@@ -671,13 +769,17 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
                 id={statusField.id}
                 label={t('projectForm.stage.label', 'Origination stage')}
                 value={statusField.value}
-                onChange={(v) => statusField.onChange(v as ProjectStatus)}
+                onChange={(v) => statusField.onChange(v as FormValues['status'])}
                 options={originationOptions}
-                helper={leadsInPipeline
+                helper={won
+                  ? leadsInPipeline
+                    ? t('projects:projectForm.stage.wonHelper', 'For a contract already running. It appears in Projects, not in Sales Pipeline, and stays out of the win rate.')
+                    : t('projects:projectForm.stage.wonHelperNoPipeline', 'For a contract already running. It appears in Projects.')
+                  : leadsInPipeline
                   ? t('projects:projectForm.stage.helper', 'A lead is listed in Sales Pipeline until it is won. An internal project is listed in Projects.')
                   : undefined}
               />
-              <NumberField
+              {!won && <NumberField
                 id={valueField.id}
                 label={t('projectForm.estimatedValue', 'Estimated value')}
                 prefix={moneyPrefix}
@@ -687,57 +789,72 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
                 error={valueField.error}
                 localeAware
                 placeholder="0"
-              />
-              {/* #513: asked ONLY once a non-zero value is entered — a project originated at 0
-                  states nothing and is asked nothing (migration 0197's conditional CHECK). No
-                  pre-selected treatment: the select starts empty and Create stays disabled, with
-                  the hint below saying why. Options/placeholder/parse are single-sourced in
-                  src/lib/taxTreatment.ts, shared with the vendor-invoice forms. */}
-              {taxRequired && (
-                <>
-                  <div className="col-span-full"><TaxRateFields fields={taxFields} /></div>
-                  <SelectField
-                    id={taxTreatmentField.id}
-                    label={t('projectDetail.header.taxTreatment', 'Tax treatment')}
-                    required
-                    value={taxTreatmentField.value}
-                    onChange={taxTreatmentField.onChange}
-                    placeholder={taxOptions.placeholder}
-                    options={taxOptions.options}
-                    data-testid="project-tax-treatment"
-                  />
-                  <NumberField
-                    id={taxAmountField.id}
-                    label={t('projectDetail.header.taxAmount', 'Tax amount')}
-                    required
-                    prefix={moneyPrefix}
-                    value={taxAmountField.value}
-                    readOnly={taxFields.hasRate}
-                    onChange={taxAmountField.onChange}
-                    onBlur={taxAmountField.onBlur}
-                    localeAware
-                    placeholder="0"
-                    data-testid="project-tax-amount"
-                  />
-                  {parsedTax?.taxRate === null && (
-                    <p role="status" className="col-span-full text-sm text-muted-foreground">
-                      {t('projects:workOrderRateHint', 'Work orders need a nominal tax rate. Enter 0 for a zero rate. If you leave the rate blank, you must set it on the project before creating a work order.')}
-                    </p>
-                  )}
-                  {taxIncomplete && (
-                    <p
-                      data-testid="project-tax-required-hint"
-                      className="col-span-full text-sm text-muted-foreground"
-                    >
-                      {t('projectForm.taxRequiredHint', CONTRACT_TAX_REQUIRED_HINT)}
-                    </p>
-                  )}
-                </>
-              )}
+              />}
+              {!won && taxBasis}
             </>
           )}
         </FormGrid>
       </FormSection>
+
+      {won && (
+        <FormSection legend={t('projects:projectForm.section.contract', 'Contract')}>
+          <FormGrid>
+            <TextField
+              id={contractRefField.id}
+              label={t('boardDrag:win.contractRef', 'Customer contract ref')}
+              required
+              value={contractRefField.value}
+              onChange={contractRefField.onChange}
+              onBlur={contractRefField.onBlur}
+              error={factError('contractRef')}
+              placeholder={t('boardDrag:win.contractRefPlaceholder', 'e.g. CPO-2026-001')}
+            />
+            <DateField
+              id={contractDateField.id}
+              label={t('boardDrag:win.contractDate', 'Contract date')}
+              required
+              max={today}
+              value={contractDateField.value}
+              onChange={contractDateField.onChange}
+              onBlur={contractDateField.onBlur}
+              error={factError('contractDate')}
+            />
+            <SelectField
+              id="project-form-first-status"
+              label={t('projects:projectForm.firstStatus', 'First status')}
+              value={form.values.firstStatus}
+              onChange={(value) => form.setValue('firstStatus', value as ProjectStatus)}
+              options={RECORDED_WON_STATUSES.map((s) => ({ value: s, label: statusLabel(s) }))}
+            />
+            <NumberField
+              id={valueField.id}
+              label={t('projectDetail.header.contractValue', 'Contract value')}
+              prefix={moneyPrefix}
+              value={valueField.value}
+              onChange={valueField.onChange}
+              onBlur={valueField.onBlur}
+              error={valueField.error}
+              helper={taxRequired ? undefined : valueStandsAlone
+                ? t('projects:projectForm.contractValueOptional', 'You may leave this empty.')
+                : t('projects:projectForm.contractValueBlank', 'You may leave this empty. An Admin, Executive or Finance can enter it later.')}
+              localeAware
+              placeholder="0"
+            />
+            {taxBasis}
+            {taxRequired && (valueStandsAlone ? (
+              <p className="col-span-full flex items-start gap-2 text-control text-muted-foreground">
+                <Icon name="check" className="mt-0.5 size-4 shrink-0" />
+                {t('projects:projectForm.valueStandsAlone', 'This value takes effect at once. You do not need a second person.')}
+              </p>
+            ) : (
+              <GateNotice variant="blocked" className="col-span-full" data-testid="project-value-needs-second">
+                <b className="font-medium">{t('projects:projectForm.valueNeedsSecondTitle', 'This value needs a second person.')}</b>{' '}
+                {t('projects:projectForm.valueNeedsSecond', 'The project is created now. The contract value is marked "Awaiting confirmation" until an Admin, Executive or Finance confirms it.')}
+              </GateNotice>
+            ))}
+          </FormGrid>
+        </FormSection>
+      )}
 
       <FormSection legend={t('projectClassification.title', 'Classification')}>
         <FormGrid>
@@ -826,6 +943,15 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
     return (<>
       <form onSubmit={handleSubmit} className="mx-auto w-full max-w-[880px] pb-24 sm:pb-0">
         <PageHeader title={isEdit ? t('projectForm.title.edit', 'Edit project') : t('projectForm.title.create', 'New project')} />
+        {refusal && (
+          <StatusNotice ref={refusalRef} tabIndex={-1} tone="error" density="roomy" layout="row" role="alert" className="mb-4 scroll-mt-20" data-testid="project-create-refused">
+            <Icon name="alert" className="mt-0.5 size-5 shrink-0" />
+            <p className="min-w-0 text-control">
+              <b className="font-medium">{t('projects:projectForm.refusedTitle', 'The project was not created.')}</b>{' '}
+              {t('projects:projectForm.refusedKept', 'Your entries are still here.')} {refusal}
+            </p>
+          </StatusNotice>
+        )}
         <div className="rounded-lg border border-border bg-card px-5 py-4">
           {errorSummary.length > 0 && form.hasAttemptedSubmit && (
             <div role="alert" className="mb-4 text-sm text-destructive-text">

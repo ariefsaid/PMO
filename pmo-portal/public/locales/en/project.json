@@ -1723,5 +1723,22 @@
     "noLocations": "No locations yet. Add a location."
   },
   "autoSave": "Auto-save",
-  "executionPlan": "Execution plan"
+  "executionPlan": "Execution plan",
+  "valueAwaiting": {
+    "label": "Awaiting confirmation",
+    "next": "confirming the contract value.",
+    "holders": "Admin, Executive or Finance",
+    "source": "Source",
+    "sourceWon": "Already won, recorded {{date}}",
+    "author": "<1>The contract value is awaiting confirmation.</1> You entered it on {{when}}. You cannot confirm it yourself and the value is locked for your role. Invoices and work orders that rely on this value wait until it is confirmed.",
+    "reviewer": "<1>{{name}} proposed the contract value</1> on {{when}}. Your confirmation is recorded in your name.",
+    "other": "<1>The contract value is awaiting confirmation.</1> {{name}} entered it on {{when}}. Invoices and work orders that rely on this value wait until it is confirmed.",
+    "confirm": "Confirm contract value",
+    "confirmed": "Contract value confirmed",
+    "dialogTitle": "Confirm the contract value?",
+    "dialogBody": "You are confirming the value {{name}} proposed. It is recorded in your name and cannot be undone.",
+    "dialogEffect": "The value takes effect for the project after you confirm it.",
+    "dialogConfirm": "Confirm value",
+    "toast": "{{name}} is saved. The contract value is awaiting confirmation."
+  }
 }

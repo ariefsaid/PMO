@@ -594,5 +594,14 @@
   "ABS_CLOCKED_IN": "You clocked in today, so you cannot also report yourself absent.",
   "PCI_REPORTED_ABSENT": "You told your crew leader you are not coming in today, so this clock-in is not recorded.",
   "ATT_REPORTED_ABSENT": "This person reported not coming in that day, so their check-in cannot be approved. Record the day on the roster instead.",
-  "DSR_STALE": "This report changed since you opened it. Your version is still on this device. Review the changes before you save."
+  "DSR_STALE": "This report changed since you opened it. Your version is still on this device. Review the changes before you save.",
+  "AWP_STATUS": "An already won project starts as Won, Pending KoM or Ongoing Project. Choose one of these.",
+  "AWP_REFERENCE": "Enter the customer contract reference.",
+  "AWP_DATE": "Enter the contract date.",
+  "AWP_DATE_FUTURE": "The contract date is after today in your organization. Choose today or an earlier date.",
+  "AWP_CONFIRM_ROLE": "Only an Admin, Executive or Finance can confirm this contract value.",
+  "AWP_NOT_WAITING": "This contract value no longer awaits confirmation. Refresh the page to see the current value.",
+  "AWP_CONFIRM_AUTHOR": "You entered this contract value, so another Admin, Executive or Finance must confirm it.",
+  "AWP_VALUE_CHANGED": "The contract value changed after you opened this page. Refresh the page and check the new value.",
+  "AWP_VALUE_AWAITING": "The contract value of this project awaits confirmation. An Admin, Executive or Finance must confirm it first."
 }

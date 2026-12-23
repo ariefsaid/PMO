@@ -116,7 +116,8 @@
     "budgetUsed": "Anggaran terpakai",
     "budgetUsedShare": "% anggaran terpakai",
     "contractWithBasis": "Kontrak ({{basis}})",
-    "spent": "Terpakai"
+    "spent": "Terpakai",
+    "valueAwaiting": "Menunggu konfirmasi"
   },
   "card": {
     "progressShare": "{{percent}}% selesai",
@@ -128,7 +129,10 @@
   "sharedManagerNote": "Manajer proyek: {{name}}",
   "projectForm": {
     "stage": {
-      "helper": "Prospek tampil di Pipeline Penjualan sampai dimenangkan. Proyek internal tampil di Proyek."
+      "helper": "Prospek tampil di Pipeline Penjualan sampai dimenangkan. Proyek internal tampil di Proyek.",
+      "won": "Sudah menang",
+      "wonHelper": "Untuk kontrak yang sudah berjalan. Tampil di Proyek, bukan di Pipeline Penjualan, dan di luar tingkat kemenangan.",
+      "wonHelperNoPipeline": "Untuk kontrak yang sudah berjalan. Tampil di Proyek."
     },
     "valueNote": "Nilai kontrak diubah dari Tindakan proyek, Ubah nilai kontrak. Kuantitas dan harga satuan diubah di tab Kontrak, Ubah baris.",
     "deputy": {
@@ -161,7 +165,18 @@
       "retryNumber": "Pilih klien lagi untuk membuat nomor proyek",
       "enterNumber": "Isi nomor proyek PMO dulu",
       "enterTax": "Pilih perlakuan dan jumlah pajak dulu"
-    }
+    },
+    "section": {
+      "contract": "Kontrak"
+    },
+    "firstStatus": "Status awal",
+    "contractValueBlank": "Boleh dikosongkan. Admin, Eksekutif, atau Keuangan dapat mengisinya nanti.",
+    "contractValueOptional": "Boleh dikosongkan.",
+    "valueNeedsSecondTitle": "Nilai ini perlu orang kedua.",
+    "valueNeedsSecond": "Proyek dibuat sekarang. Nilai kontrak ditandai “Menunggu konfirmasi” sampai Admin, Eksekutif, atau Keuangan mengonfirmasinya.",
+    "valueStandsAlone": "Nilai ini langsung berlaku. Anda tidak memerlukan orang kedua.",
+    "refusedTitle": "Proyek belum dibuat.",
+    "refusedKept": "Isian Anda masih ada."
   },
   "health": {
     "atRiskLabel": "Anggaran berisiko",
@@ -222,5 +237,11 @@
     "loaded": "{{count}} tugas dimuat",
     "count_one": "{{count}} tugas",
     "loaded_one": "{{count}} tugas dimuat"
+  },
+  "history": {
+    "recordedAsWon": "Dicatat sebagai sudah menang",
+    "valueAwaiting": "Nilai kontrak menunggu konfirmasi",
+    "recordedAsWonSummary": "Proyek dicatat sebagai sudah menang",
+    "valueConfirmedSummary": "Nilai kontrak dikonfirmasi"
   }
 }

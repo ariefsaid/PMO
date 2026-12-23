@@ -4317,3 +4317,12 @@ Dev delivery and main readiness are separate. The applicable browser, schema, UX
 acceptance evidence is still required for release, and merging to main still needs the owner's
 authorization. Production requires separate explicit production authorization. This ruling
 supersedes any earlier instruction requiring both CI and general box proof before a dev merge.
+
+## OD-AWP-1 — An already won project starts as a delivery project, and its contract value may wait for a second person (owner, 2026-12-23, #3708)
+
+A client contract that was signed before the organisation used PMO is recorded directly as Won, Pending KoM or Ongoing
+Project. It needs the client contract reference and a contract date that is not in the future. It stays out of the win
+rate and the sales pipeline.
+
+A contract value that a Project Manager enters waits for confirmation. Invoices and work orders for the project wait too.
+Planning and tasks stay open. Only an Admin, Executive or Finance who did not enter the value confirms it.

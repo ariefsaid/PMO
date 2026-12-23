@@ -40,7 +40,8 @@ export interface ProjectGateResult {
 const OK: ProjectGateResult = { ok: true, status: 200, message: '' };
 const PROJECT_REQUIRED: ProjectGateResult = { ok: false, status: 422, message: 'project-required' };
 const GATE_CHECK_FAILED: ProjectGateResult = { ok: false, status: 422, message: 'gate-check-failed' };
-const VALUE_AWAITING: ProjectGateResult = { ok: false, status: 422, message: 'contract-value-awaiting' };
+/** The database's own refusal code (3047), so the app reads its sentence from the one `refusals` catalogue. */
+const VALUE_AWAITING: ProjectGateResult = { ok: false, status: 422, message: 'AWP_VALUE_AWAITING: the contract value of this project awaits confirmation' };
 
 interface GateCommand {
   domain: string;

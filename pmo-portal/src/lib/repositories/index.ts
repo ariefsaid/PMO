@@ -57,7 +57,7 @@ export const repositories: Repositories = {
   supplyRisk: lazyRepository(() => import('./supplyRisk').then((module) => module.supplyRiskRepository),
     { suggestion: true, exposure: true, setStatus: true, setterName: true, warnings: true }),
   project: lazyRepository(() => import('./projects').then((module) => module.projectRepository),
-    { list: true, listByClient: true, getWithRefs: true, listPipelineStageConfig: true, listPickerOptions: true, searchPickerOptions: true, identitiesByIds: true, listIdentity: true, listNumbers: true, get: true, getMany: true, transition: true, winEligibility: true, create: true, updateHeader: true, updateGetProbability: true, updateGoProbability: true, archive: true, delete: true, setContractValue: true, getVatEditability: true, proposeNumber: true }),
+    { list: true, listByClient: true, getWithRefs: true, listPipelineStageConfig: true, listPickerOptions: true, searchPickerOptions: true, identitiesByIds: true, listIdentity: true, listNumbers: true, get: true, getMany: true, transition: true, winEligibility: true, create: true, updateHeader: true, updateGetProbability: true, updateGoProbability: true, archive: true, delete: true, setContractValue: true, confirmContractValue: true, getVatEditability: true, proposeNumber: true }),
   projectStage: lazyRepository(() => import('./projectStages').then((module) => module.projectStageRepository),
     { list: true, redate: true, addSkipped: true, importHistory: true }),
   projectMoney: lazyRepository(() => import('./projectMoney').then((module) => module.projectMoneyRepository),

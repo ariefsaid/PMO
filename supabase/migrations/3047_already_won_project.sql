@@ -56,17 +56,17 @@ begin
   -- #3708: a contract that was already won before the organisation used PMO.
   if new.recorded_as_won then
     if new.status is null or new.status not in ('Won, Pending KoM','Ongoing Project') then
-      raise exception 'an already won project starts as Won, Pending KoM or Ongoing Project' using errcode = 'P0001';
+      raise exception 'AWP_STATUS: an already won project starts as Won, Pending KoM or Ongoing Project' using errcode = 'P0001';
     end if;
     if nullif(btrim(new.customer_contract_ref), '') is null then
-      raise exception 'an already won project needs the client contract reference' using errcode = 'PW001';
+      raise exception 'AWP_REFERENCE: an already won project needs the client contract reference' using errcode = 'PW001';
     end if;
     if new.contract_date is null then
-      raise exception 'an already won project needs the contract date' using errcode = 'PW002';
+      raise exception 'AWP_DATE: an already won project needs the contract date' using errcode = 'PW002';
     end if;
     if not isfinite(new.contract_date)
        or new.contract_date > public.org_today(coalesce(new.org_id, public.auth_org_id())) then
-      raise exception 'the contract date of an already won project cannot be in the future' using errcode = 'PW003';
+      raise exception 'AWP_DATE_FUTURE: the contract date of an already won project cannot be in the future' using errcode = 'PW003';
     end if;
     new.customer_contract_ref := btrim(new.customer_contract_ref);
     new.decided_at := new.contract_date::timestamptz;
@@ -112,23 +112,24 @@ begin
   end if;
   if not public.is_active_member()
      or not coalesce(public.holds_won_value_authority(public.auth_role()), false) then
-    raise exception 'only Admin, Executive or Finance can confirm this contract value' using errcode = '42501';
+    raise exception 'AWP_CONFIRM_ROLE: only Admin, Executive or Finance can confirm this contract value' using errcode = '42501';
   end if;
   if not v.contract_value_awaiting then
-    raise exception 'this contract value is not awaiting confirmation' using errcode = 'PW005';
+    raise exception 'AWP_NOT_WAITING: this contract value is not awaiting confirmation' using errcode = 'PW005';
   end if;
   if v.contract_value_set_by is not distinct from auth.uid() then
-    raise exception 'the person who entered this contract value cannot confirm it' using errcode = '42501';
+    raise exception 'AWP_CONFIRM_AUTHOR: the person who entered this contract value cannot confirm it' using errcode = '42501';
   end if;
   if p_value is distinct from v.contract_value then
-    raise exception 'the contract value changed since it was read' using errcode = 'PW006';
+    raise exception 'AWP_VALUE_CHANGED: the contract value changed since it was read' using errcode = 'PW006';
   end if;
   -- Naming contract_value fires stamp_contract_value_witness: the confirmer becomes the recorded person.
   update public.projects
      set contract_value = v.contract_value, contract_value_awaiting = false, last_update = now()
    where id = p_id;
-  perform public.log_audit('project.contract_value.confirm', v.org_id, auth.uid(), p_id,
-    jsonb_build_object('contract_value', v.contract_value,
+  -- The same action as a set, so the project history shows one line (record_changes) and not two.
+  perform public.log_audit('project.contract_value.set', v.org_id, auth.uid(), p_id,
+    jsonb_build_object('from', v.contract_value, 'to', v.contract_value, 'confirmed', true,
                        'entered_by', v.contract_value_set_by, 'entered_at', v.contract_value_set_at));
 end; $$;
 revoke all on function public.confirm_project_contract_value(uuid, numeric) from public, anon;
@@ -143,7 +144,7 @@ begin
   if new.project_id is not null and exists (
     select 1 from public.projects p
      where p.id = new.project_id and p.org_id = new.org_id and p.contract_value_awaiting) then
-    raise exception 'the contract value of this project awaits confirmation by Admin, Executive or Finance'
+    raise exception 'AWP_VALUE_AWAITING: the contract value of this project awaits confirmation by Admin, Executive or Finance'
       using errcode = 'PW004';
   end if;
   return new;
@@ -170,7 +171,7 @@ begin
      'raise exception ''changing the contract value on a won project requires Executive or Finance'' using errcode=''42501''; end if;',
      'raise exception ''changing the contract value on a won project requires Executive or Finance'' using errcode=''42501''; end if;
     if exists (select 1 from public.projects w where w.id=p_id and w.contract_value_awaiting and w.contract_value_set_by is not distinct from auth.uid()) then
-      raise exception ''the person who entered this contract value cannot confirm it'' using errcode=''42501''; end if;'),
+      raise exception ''AWP_CONFIRM_AUTHOR: the person who entered this contract value cannot confirm it'' using errcode=''42501''; end if;'),
     ('public.set_project_contract_value(uuid,numeric,text,numeric,numeric,text,integer,integer,boolean)',
      'update public.projects set contract_value=p_value,',
      'update public.projects set contract_value=p_value, contract_value_awaiting=false,'),

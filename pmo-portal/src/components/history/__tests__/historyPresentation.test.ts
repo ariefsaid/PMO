@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HistoryEvent } from '@/src/lib/repositories/types';
-import { groupHistoryEvents } from '../historyPresentation';
+import type { TFunction } from 'i18next';
+import { groupHistoryEvents, historyEventSummary } from '../historyPresentation';
 
 const instant = '2026-10-18T10:00:00.000Z';
 
@@ -21,6 +22,12 @@ const event = (id: string, overrides: Partial<HistoryEvent> = {}): HistoryEvent 
 });
 
 describe('historyPresentation', () => {
+  it('#3708: names a project recorded as already won, and the confirmation of its contract value', () => {
+    const t = ((_key: string, fallback: string) => fallback) as unknown as TFunction;
+    expect(historyEventSummary(t, event('1', { changes: { recorded_as_won: { from: null, to: true } } as never }))).toBe('Project recorded as already won');
+    expect(historyEventSummary(t, event('2', { op: 'update', changes: { contract_value_awaiting: { from: true, to: false } } as never }))).toBe('Contract value confirmed');
+  });
+
   it('AC-S23-003 groups only consecutive same-kind, same-time system inserts and preserves every event', () => {
     const primary = [
       event('system-1'),

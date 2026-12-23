@@ -1723,5 +1723,22 @@
     "noLocations": "Belum ada lokasi. Tambahkan lokasi."
   },
   "autoSave": "Simpan otomatis",
-  "executionPlan": "Rencana pelaksanaan"
+  "executionPlan": "Rencana pelaksanaan",
+  "valueAwaiting": {
+    "label": "Menunggu konfirmasi",
+    "next": "mengonfirmasi nilai kontrak.",
+    "holders": "Admin, Eksekutif, atau Keuangan",
+    "source": "Sumber",
+    "sourceWon": "Sudah menang, dicatat {{date}}",
+    "author": "<1>Nilai kontrak menunggu konfirmasi.</1> Anda memasukkannya pada {{when}}. Anda tidak dapat mengonfirmasinya sendiri dan nilai terkunci untuk peran Anda. Invoice dan perintah kerja yang bergantung pada nilai ini menunggu konfirmasi.",
+    "reviewer": "<1>Nilai kontrak diajukan oleh {{name}}</1> pada {{when}}. Konfirmasi Anda dicatat atas nama Anda.",
+    "other": "<1>Nilai kontrak menunggu konfirmasi.</1> {{name}} memasukkannya pada {{when}}. Invoice dan perintah kerja yang bergantung pada nilai ini menunggu konfirmasi.",
+    "confirm": "Konfirmasi nilai kontrak",
+    "confirmed": "Nilai kontrak dikonfirmasi",
+    "dialogTitle": "Konfirmasi nilai kontrak?",
+    "dialogBody": "Anda memastikan nilai yang diajukan {{name}}. Ini dicatat atas nama Anda dan tidak dapat dibatalkan.",
+    "dialogEffect": "Nilai ini berlaku untuk proyek setelah Anda mengonfirmasi.",
+    "dialogConfirm": "Konfirmasi nilai",
+    "toast": "{{name}} tersimpan. Nilai kontrak menunggu konfirmasi."
+  }
 }

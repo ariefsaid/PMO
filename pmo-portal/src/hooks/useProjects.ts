@@ -180,5 +180,10 @@ export function useProjectMutations() {
     onSuccess: invalidate,
   });
 
-  return { create, updateHeader, archive, remove, setContractValue };
+  const confirmContractValue = useMutation({
+    mutationFn: ({ id, value }: { id: string; value: number }) => repositories.project.confirmContractValue(id, value),
+    onSuccess: invalidate,
+  });
+
+  return { create, updateHeader, archive, remove, setContractValue, confirmContractValue };
 }
